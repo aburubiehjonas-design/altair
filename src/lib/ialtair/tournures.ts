@@ -2170,6 +2170,36 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Heures d'un salarié de moins de 18 ans » : la règle, et non l'âge d'une personne (CA15-218).
+  [
+    /^(?:quelles? (?:sont )?)?(?:les |la )?(?:heures?|horaires?|duree|temps)(?: (?:de travail|maxi\w*|par (?:jour|semaine)))* (?:d |pour )(?:un |une |les )?(?:salariee?s?|employee?s?|jeunes?|serveu\w+|apprentie?s?) de moins de (1[68]) ans$/,
+    (m) => `combien d heures pour un ${m[1] === "16" ? "jeune de moins de 16 ans" : "mineur"}`,
+  ],
+  // « Karim et Emma ne sont pas venus », « Deux serveurs ne sont pas venus » : la consigne de l'absence, au pluriel.
+  [
+    /^(?:(?!(?:les|mes|des|nos|vos|clients?|et) )[a-z]+ et (?!(?:les|mes|des|nos|vos|moi|toi) )[a-z]+|(?:(?:mes |les |nos )?(?:deux|trois|quatre|\d) |mes |les |nos )(?:serveu\w+|cuisinie\w+|commis|plongeu\w+|salaries|employes|extras)) (?:ne |n )?sont (?:toujours |encore )?pas (?:venue?s?|la|arrivee?s?)$/,
+    "un serveur n est pas venu",
+  ],
+  // « J'ai oublié la déclaration d'embauche », « la DPAE de Karim » : le même conseil que « oublié de déclarer un salarié ».
+  [
+    /^(?:mince |merde )?(?:j ai|on a|nous avons) (?:completement |encore )?oublie\w* (?:de faire |d envoyer )?(?:la |une |sa )?(?:dpae|declaration (?:prealable )?(?:a l |d )embauche)(?: .*)?$/,
+    "j ai oublie de declarer un salarie",
+  ],
+  // « La tablette est perdue » : couper son accès.
+  [
+    /^(?:(?:la|une|notre|ma) tablette(?: (?:de|du|de la|d) \w+)? (?:est |a ete |a )?(?:perdue?|volee?|disparu)|(?:on a|j ai|nous avons) perdu (?:la|une|notre|ma) tablette(?: (?:de|du|de la|d) \w+)?|(?:on (?:m |nous )a|quelqu un a) vole (?:la|une|notre|ma) tablette(?: (?:de|du|de la|d) \w+)?)$/,
+    "comment deconnecter un appareil perdu",
+  ],
+  // « Lightspeed ne répond plus » : la caisse du restaurant, à faire tourner d'abord sur papier.
+  [
+    /^(?:mon |notre |le |la |l )?(?:lightspeed|zelty|innovorder|popina|l? ?addition|tiller|cashpad|sumup)(?: (?:ne |n )?(?:repond|marche|fonctionne|demarre|s allume) (?:plus|pas)| est (?:en panne|bloquee?|plantee?|hs)| (?:a plante|bug\w*|plante))$/,
+    "ma caisse ne repond plus",
+  ],
+  // « Je n'arrive pas à joindre Karim » : une personne, et non un fournisseur ou un service.
+  [
+    /^(?:je |on |nous )(?:n )?(?:arrive|arrivons) (?:pas|plus) a (?:joindre|contacter|avoir) (?!(?:l|le|la|les|un|une|mon|ma|mes|notre|nos|ce|cet|cette|des|du|de|metro|transgourmet|sysco|pomona|promocash|brake|episaveurs|passionfroid|terreazur|edf|engie|enedis|grdf|orange|sfr|free|bouygues|google|urssaf|altair|pennylane|cashpad|lightspeed|zelty|innovorder|popina|uber|deliveroo|personne|quelqu) ?)([a-z]{2,})(?: (?:au telephone|depuis .*))?$/,
+    (m) => `${m[1]} est injoignable`,
+  ],
   [
     /^(?:(?:je (?:veux|voudrais|pense|vais|peux|dois)|on (?:va|peut|doit)|faut il|comment) )?(?:reduire|diminuer|raccourcir) (?:mes |les |nos |l )?(?:(?:heures|horaires?) d )?ouverture$/,
     "raccourcir l ouverture du restaurant",

@@ -344,10 +344,19 @@ export function smicAutreDate(texte: string, today: string): Definition | null {
 const HEURES_MINEURS: Definition = {
   titre: "Les heures d'un salarié de moins de 18 ans",
   texte:
-    "8 heures par jour et 35 heures par semaine au plus. Une pause d'au moins 30 minutes dès 4 h 30 de travail d'affilée. Au moins 12 heures de repos entre deux journées, et deux jours de repos par semaine en principe. Des dépassements existent, mais il faut une autorisation. Pour un apprenti, les heures de cours comptent comme du travail. Source : Code du travail, L3162-1, L3162-3, L3164-1 et L3164-2.",
+    "8 heures par jour et 35 heures par semaine au plus. Une pause d'au moins 30 minutes dès 4 h 30 de travail d'affilée. Au moins 12 heures de repos entre deux journées, 14 heures avant 16 ans, et deux jours de repos par semaine en principe. Des dépassements existent, mais il faut une autorisation. Pour un apprenti, les heures de cours comptent comme du travail. Source : Code du travail, L3162-1, L3162-3, L3164-1 et L3164-2.",
   page: { href: "/planning", label: "Ouvrir le planning" },
   certitude: "partielle",
 };
+const HEURES_MOINS_DE_16: Definition = {
+  titre: "Les heures d'un salarié de moins de 16 ans",
+  texte:
+    "35 heures par semaine au plus. Par jour : 7 heures pour un travail de vacances scolaires, 8 heures pour un apprenti. Une pause d'au moins 30 minutes dès 4 h 30 de travail d'affilée. Au moins 14 heures de repos entre deux journées, et deux jours de repos de suite par semaine en principe. Pas de travail entre 20 h et 6 h. Avant 16 ans, embaucher n'est permis que dans certains cas, comme l'apprentissage dès 15 ans après la troisième ou un travail léger pendant les vacances, avec l'accord de l'inspection du travail. Source : Code du travail, L3162-1, L3162-3, L3163-1, L3164-1, L3164-2 et D4153-3.",
+  page: { href: "/planning", label: "Ouvrir le planning" },
+  certitude: "partielle",
+};
+const MOINS_DE_16 = /(?<= |^)(?:1[45] ans|moins de 1[56] ans)(?= |$)/;
+const SEIZE_OU_PLUS = /(?<= |^)(?<!moins de )(?:1[67] ans|1[45] (?:a|et|ou) 1[678] ans)(?= |$)/;
 const MINEURS: Definition = {
   titre: "Travail d'un mineur le soir",
   texte:
@@ -464,10 +473,10 @@ export function regleDuTravail(texte: string, sujets = 0): Definition | null {
     ) &&
     !/(?<= |^)(?:soirs?|nuits?|minuit|tard|apres|22 ?h|23 ?h|pay\w*|salaires?|cout\w*)(?= |$)/.test(texte)
   )
-    return HEURES_MINEURS;
+    return MOINS_DE_16.test(texte) && !SEIZE_OU_PLUS.test(texte) ? HEURES_MOINS_DE_16 : HEURES_MINEURS;
   if (
     /(?<= |^)(?:mineure?s?|1[4-7] ans)(?= |$)/.test(texte) &&
-    /(?<= |^)(?:soirs?|nuits?|minuit|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)
+    /(?<= |^)(?:soirs?|nuits?|minuit|tard|heures?|(?:19|2[0-3]) ?h)(?= |$)/.test(texte)
   )
     return MINEURS;
   if (sujets && !DROIT.test(texte)) return null;

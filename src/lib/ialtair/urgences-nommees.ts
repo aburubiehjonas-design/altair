@@ -39,7 +39,7 @@ export const S_EST_BLESSE = mots(
 );
 /** Des signes que la règle générale lit d'habitude plus tard, après le nom des salariés. */
 export const VA_MAL = mots(
-  "malaises?|delire|(?:recu|pris) (?:un )?(?:gros |mauvais )?(?:coup|choc)(?: \\w+){0,3} (?:tete|crane|front|nuque|visage)|(?:gonfle|enfle) (?:du |au |de la |de partout|a vue)(?: ?\\w+)?",
+  "malaises?|delire|vomit|(?:recu|pris) (?:un )?(?:gros |mauvais )?(?:coup|choc)(?: \\w+){0,3} (?:tete|crane|front|nuque|visage)|(?:gonfle|enfle) (?:du |au |de la |de partout|a vue)(?: ?\\w+)?",
 );
 export const PAS_UN_MAL = mots(
   "combien|en stock|en rupture|ruptures?|livraison|rayon|depuis (?:un|une|deux|trois|\\d+|quelques|plusieurs|des) (?:mois|semaines?|ans?|annees?)|cheveux|ongles?|barbe|coiffeur|du monde|des autres|de (?:l equipe|tout)|la parole|parole|au bureau|a (?:l idee|la lecture)|chez (?:lui|elle)|les ailes|le courant|ouverte? a (?:moi|nous|lui|elle)|tombee? (?:de fatigue|(?:un|le) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))",
