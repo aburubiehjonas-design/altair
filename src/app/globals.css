@@ -467,11 +467,22 @@ nav.fixed a[data-ouverture] > :first-child { border-radius: 9999px; background: 
   .nav-progress > div { animation: nav-progress 4s cubic-bezier(0.1, 0.7, 0.3, 1) 120ms both; }
 }
 
+@page paysage { size: A4 landscape; }
 /* Impression : toujours sur fond blanc, quel que soit le thème. */
 @media print {
   :root, :root[data-theme="light"] { --tabbar-h: 0px; --bg: #fff; --surface: #fff; --surface-2: #fff; --surface-3: #eee; --field: #fff; --border: #ccc; --border-strong: #999; --text: #000; --text-muted: #333; --elev-xs: none; --elev-sm: none; --elev-md: none; --elev-lg: none; color-scheme: light; }
   .sticky { position: static !important; }
   .app-grid { display: block !important; }
+  :root:has(.app-grid) { zoom: 1 !important; }
+  /* Rien ne défile sur une feuille (C11-130) : une liste sort en entier et le navigateur réduit la page à la largeur d'un tableau
+     large. Avant, les dernières colonnes (dimanche du planning, bénéfice du jour) manquaient. */
+  main :is(.overflow-x-auto, .overflow-auto, .overflow-y-auto, .overflow-hidden:has(table)):not(textarea) { overflow: visible; max-height: none; }
+  main { padding-inline: 0 !important; }
+  main nav { flex-wrap: wrap; }
+  /* Un jour par colonne : feuille couchée, la réduction du navigateur ne suffit pas debout. */
+  main:has([data-presence-month], [data-presence-week], [data-month-grid], [data-planning-grid]) { page: paysage; }
+  main tr { break-inside: avoid; }
+  nav.fixed { display: none; }
   * { animation: none !important; }
 }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
