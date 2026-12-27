@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 19, tour 123 : commissions, jour du seuil, clients gagnés ou perdus quand les prix changent (C19-346 à C19-348). */
+/** Audit 360°, chantier 19, tours 123 et 124 : commissions, jour du seuil, clients gagnés ou perdus quand les prix changent (C19-346 à C19-351). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -113,5 +113,23 @@ describe("clients quand les prix changent", () => {
     expect((await poser("si je baisse mes prix de 80 % combien de clients en plus")).texte).toContain(
       "aucun nombre de clients ne la rattrape",
     );
+  });
+});
+
+describe("tour 124", () => {
+  it.each(["évolution du ca sur un an", "évolution des ventes par rapport à l'an dernier"])(
+    "%s : l'année en cours, et non un mois face à janvier",
+    async (q) => {
+      // 84 jours à 2 000 €, du 1er octobre au 23 décembre.
+      expect((await poser(q)).texte).toContain("168 000,00 € HT");
+    },
+  );
+
+  it("« meilleur restaurant en marge » parle de la marge", async () => {
+    expect((await poser("quel est le meilleur restaurant en marge")).titre).toContain("Marge");
+  });
+
+  it("« dépenses non catégorisées » : les opérations à classer", async () => {
+    expect((await poser("dépenses non catégorisées")).sujet).toBe("tresorerie");
   });
 });

@@ -318,4 +318,19 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     .replace(
       /^(?:quand|a quelle date|quel jour(?: du mois)?|(?:a partir|depuis) (?:de )?(?:quand|quel jour|quelle date)) (?:est ce (?:que |qu )?)?(?:dans le mois )?(?:je |j |on |nous )(?:ai |a |avons |commence a |vais |peux )?(?:couvr\w*|couvert|gagn\w*|rembours\w*|suis (?:rentable|dans le vert)|fais (?:du |un )?(?:benefice|profit)) ?(?:toutes )?(?:(?:mes |les |nos )(?:charges|frais)(?: fixes)?|de l argent|de l argent)?(?: (?:dans|du|ce) (?:le )?mois(?: ci)?)?$/,
       "seuil de rentabilite atteint quand ce mois ci",
+    )
+    // « Évolution du CA sur un an » : cette année face à l'an dernier, et non le dernier mois face à janvier (C19-350).
+    .replace(
+      /^(?:quelle est l |donne moi l |l )?evolution (?:de |du |des )(?:mon |mes |le |les )?(?:ca|chiffre d affaires|ventes) (?:sur (?:un|1) an|(?:par rapport|compare\w*) (?:a |avec )l (?:an|annee) (?:dernier|derniere|passee?|precedente?))$|^(?:mon |le )?(?:ca|chiffre d affaires) a (?:evolue|augmente|baisse|bouge|progresse) (?:comment|de combien) (?:sur|en) (?:un|1) an$/,
+      "ca de cette annee par rapport a l an dernier",
+    )
+    // « Meilleur restaurant en marge » : la marge de chacun, et non le CA (C19-351).
+    .replace(
+      /^(?:quel est )?(?:le |mon )?(?:meilleur|plus rentable|pire) (?:restaurant|etablissement|site) en (marge|benefice|resultat)(?= |$)/,
+      (_m, sujet: string) => `quel restaurant a ${sujet === "marge" ? "la meilleure" : "le meilleur"} ${sujet}`,
+    )
+    // « Dépenses non catégorisées » : les opérations à classer.
+    .replace(
+      /^(?:quelles sont )?(?:les |mes )?depenses (?:non (?:categorisees|classees)|sans categorie|a (?:classer|categoriser))(?= |$)/,
+      "operations bancaires a classer",
     );
