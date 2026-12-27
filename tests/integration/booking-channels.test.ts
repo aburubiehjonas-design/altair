@@ -307,10 +307,12 @@ describe("bouton « Réserver » au choix", () => {
       .where(eq(schema.reservations.establishmentId, est))
       .limit(1);
     const links = async () => [
-      (await publicRestaurantPage("le-bistrot-test"))!.bookingToken,
-      (await publicReservationView(mine!.t!))!.bookingToken,
+      (await publicRestaurantPage("le-bistrot-test"))!.bookingUrl,
+      (await publicReservationView(mine!.t!))!.bookingUrl,
     ];
-    expect(await links()).toEqual([null, null]);
+    // Page fermée : la plateforme du restaurant prend le relais, comme sur son site (C04-351).
+    const thefork = "https://www.thefork.fr/restaurant/le-bistrot-r42";
+    expect(await links()).toEqual([thefork, thefork]);
     expect(await isPublicBookingOpen(token)).toBe(false);
     // C16-217 : sujet coupé par tous, la coupure reste à dire.
     const cut = async (enabled: boolean) => {
@@ -353,7 +355,10 @@ describe("bouton « Réserver » au choix", () => {
       });
     await reopen(A.ctx);
     expect(await isPublicBookingOpen(token)).toBe(true);
-    expect(await links()).toEqual([token, token]);
+    expect((await links()).map((u) => u?.replace(/^https?:..[^/]+/, ""))).toEqual([
+      `/reserver/${token}`,
+      `/reserver/${token}`,
+    ]);
     // Restaurant fermé définitivement sur Google : la page publique ne propose plus de réserver.
     await db.insert(schema.integrationConnections).values({
       organizationId: A.org.id,
@@ -362,7 +367,7 @@ describe("bouton « Réserver » au choix", () => {
       status: "connected",
       publicConfig: { insights: { info: { openStatus: "CLOSED_PERMANENTLY" } } },
     });
-    expect((await publicRestaurantPage("le-bistrot-test"))!).toMatchObject({ closed: "definitif", bookingToken: null });
+    expect((await publicRestaurantPage("le-bistrot-test"))!).toMatchObject({ closed: "definitif", bookingUrl: null });
     await settleSolvedAlerts();
     expect((await told())[0]!.readAt).not.toBeNull();
     // Enregistrée par quelqu'un qui règle la page sans prendre de réservations : elle reste ouverte.

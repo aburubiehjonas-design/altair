@@ -52,9 +52,3 @@ export function manageLink(token: string | null | undefined, env: NodeJS.Process
   const base = siteBase(env);
   return base && token && MANAGE_TOKEN_RE.test(token) ? `${base}/ma-reservation/${token}` : null;
 }
-
-/** Lien de la page de réservation du restaurant, à partir du jeton rendu par `openBookingToken` (page vraiment ouverte). */
-export function bookingLink(token: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
-  const base = siteBase(env);
-  return base && token ? `${base}/reserver/${token}` : null;
-}

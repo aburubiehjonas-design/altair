@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.2987.0 : aide, tours 123 à 125 (huit guides, 76 questions rejouées, thème « Les mots de l'écran » du lexique).
+- [x] Audit 360°, chantier 04 Marketing, tours 96 à 98 (v0.2988.0) : alertes de fermeture dans « Aujourd'hui », groupes du Club un jour fermé, plat retiré de la carte, lien « Réserver » de la plateforme choisie (C04-347 à C04-351).
 - [x] Audit 360°, chantier 08, tours 112 à 114 (v0.2975.0) : mots anglais, espagnols et chinois dans la recherche, appareils de cuisson vers les pannes (C08-274, C08-275).
 - [x] v0.2984.0 : Achats, tours 83 à 86 de l'audit 360° (C03-360 à C03-364)
 - [x] v0.2986.0 (audit 360°, chantier 20, tours 69 à 71) : AltairPDF, ajouts de « Modifier » près des champs et sur du texte, longues réponses de formulaire, « Comparer » sur un scan annoté (CA20-194 à CA20-198).

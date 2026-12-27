@@ -32,7 +32,7 @@ import { contactShown, getSeo, googleListingInfo } from "@/lib/services/marketin
 import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { openBookingToken } from "@/lib/services/reservations/online-booking";
+import { siteBookingUrl } from "@/lib/services/reservations/booking-channels";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { DomainError } from "@/lib/errors";
 
@@ -299,12 +299,12 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     est = r.e.id;
   const RS = schema.reservationServices,
     AP = schema.allergenPages;
-  const [services, bookingToken, [allergen], info] = await Promise.all([
+  const [services, bookingUrl, [allergen], info] = await Promise.all([
     dbx
       .select()
       .from(RS)
       .where(and(eq(RS.organizationId, org), eq(RS.establishmentId, est), eq(RS.active, true))),
-    openBookingToken(org, est, dbx),
+    siteBookingUrl(org, est, siteUrl(), dbx),
     dbx
       .select({ token: AP.token })
       .from(AP)
@@ -331,7 +331,7 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     specialDays: upcomingSpecialDays(info?.specialDays, todayParis()),
     closed: closedStatus(info?.openStatus),
     // Fermé définitivement sur Google : plus de bouton « Réserver ».
-    bookingToken: closedStatus(info?.openStatus) === "definitif" ? null : bookingToken,
+    bookingUrl: closedStatus(info?.openStatus) === "definitif" ? null : bookingUrl,
     menuUrl: p.menuUrl,
     allergenToken: allergen?.token ?? null,
     links: Object.entries(p.links).filter(

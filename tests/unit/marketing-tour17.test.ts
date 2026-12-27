@@ -41,7 +41,7 @@ describe("Page publique du restaurant", () => {
       city: "Paris",
       cuisines: ["Française"],
       description: null,
-      bookingToken: null,
+      bookingUrl: null,
     });
     const { generateMetadata } = await import("@/app/restaurant/[slug]/page");
     const m = await generateMetadata({ params: Promise.resolve({ slug: "chez-test" }) });
@@ -54,7 +54,7 @@ describe("Page publique du restaurant", () => {
       city: null,
       cuisines: [],
       description: "Une adresse pour déjeuner ; ".repeat(12),
-      bookingToken: null,
+      bookingUrl: null,
     });
     const { generateMetadata } = await import("@/app/restaurant/[slug]/page");
     const d = (await generateMetadata({ params: Promise.resolve({ slug: "chez-test" }) })).description!;
