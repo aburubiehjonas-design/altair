@@ -10,7 +10,7 @@
 - [x] v0.2995.0 (audit 360°, chantier 11, tours 112 et 113) : élément choisi au clavier toujours visible dans les onglets et tableaux qui défilent (C11-156, C11-157).
 - [x] Audit 360°, chantier 04 Marketing, tours 99 à 101 (v0.2997.0) : page de réservation fermée, liens renouvelés dans les newsletters et les publications, alertes contradictoires (C04-352 à C04-356).
 - [x] v0.3000.0 : Achats, tours 87 à 89 de l'audit 360° (C03-365 à C03-368)
-- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 106 à 111 (v0.3002.0) : propriétaire parti remplacé, inscriptions non confirmées visibles (C14-264 à C14-266).
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 106 à 114 (v0.3002.0) : propriétaire parti remplacé, inscriptions non confirmées visibles, compte bancaire après un changement de propriétaire signalé (C14-264 à C14-268).
 - [x] v0.3010.0 (audit 360°, chantier 20, tours 72 à 74) : AltairPDF, outils enchaînés sur 409 fusions, document fermé par un mot de passe, calques non déclarés, fichier abîmé nommé (CA20-199 à CA20-202).
 - [x] v0.2987.0 : aide, tours 123 à 125 (huit guides, 76 questions rejouées, thème « Les mots de l'écran » du lexique).
 - [x] Audit 360°, chantier 04 Marketing, tours 96 à 98 (v0.2988.0) : alertes de fermeture dans « Aujourd'hui », groupes du Club un jour fermé, plat retiré de la carte, lien « Réserver » de la plateforme choisie (C04-347 à C04-351).

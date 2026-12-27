@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Ban, KeyRound, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
 import {
   cancelClientDeletionAction,
   changeOwnerAction,
@@ -17,7 +17,7 @@ const sideButton =
   "inline-flex h-10 w-full items-center justify-center gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong disabled:opacity-50";
 
 /** Suspendre, réactiver, annuler un effacement, supprimer : le code de l'application est demandé. */
-export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedOrg">) {
+export function GestesSensibles({ c, protectedOrg, billing }: Pick<FicheClient, "c" | "protectedOrg" | "billing">) {
   return (
     <Card data-gestes-sensibles className="print:hidden">
       <CardTitle
@@ -62,6 +62,12 @@ export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "pr
                 buttonClass="inline-flex h-10 w-full items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
               >
                 <p className="text-muted">Plus personne ne pourra s&apos;y connecter. Rien n&apos;est supprimé.</p>
+                {!!billing?.live.length && (
+                  <Alert tone="info" title="Client abonné">
+                    Les mois de la suspension ne lui sont pas facturés. Une facture déjà émise reste due et sera
+                    prélevée, sauf si vous l&apos;annulez dans Abonnements.
+                  </Alert>
+                )}
                 <label htmlFor="pf-suspend-reason" className="mb-1 block text-xs font-medium text-muted">
                   Motif (facultatif, écrit au journal et dans l&apos;e-mail)
                 </label>
@@ -89,7 +95,7 @@ export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "pr
             buttonClass={sideButton}
           />
         )}
-        {!protectedOrg && !c.eraseOn && <ChangerProprietaire c={c} />}
+        {!protectedOrg && !c.eraseOn && <ChangerProprietaire c={c} billing={billing} />}
         {!protectedOrg && (
           <Link
             href={`/plateforme/${c.id}/supprimer`}
@@ -105,7 +111,7 @@ export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "pr
 }
 
 /** Restaurant vendu, propriétaire parti ou injoignable : la direction passe à un membre déjà connecté (C14-264). */
-function ChangerProprietaire({ c }: Pick<FicheClient, "c">) {
+function ChangerProprietaire({ c, billing }: Pick<FicheClient, "c" | "billing">) {
   const candidats = c.members.filter((m) => m.role !== "owner" && !m.disabled && m.lastLoginAt);
   return (
     <AdminDialog
@@ -140,6 +146,13 @@ function ChangerProprietaire({ c }: Pick<FicheClient, "c">) {
             Pour un restaurant vendu, ou un propriétaire parti ou injoignable. L&apos;ancien devient administrateur, et
             les deux sont prévenus par e-mail. Vérifiez d&apos;abord la demande, par exemple avec un extrait Kbis.
           </p>
+          {!!billing?.live.length && billing.mandates.length > 0 && (
+            <Alert tone="warning" title="Le même compte bancaire reste prélevé">
+              {billing.mandates.map((m) => `${m.name}, IBAN ···· ${m.last4}`).join(" ; ")}. Même société : le nouveau
+              propriétaire change l&apos;IBAN dans son Administration › Abonnement. Autre société : arrêtez aussi
+              l&apos;abonnement dans cette fiche, le repreneur signera le sien.
+            </Alert>
+          )}
           <div>
             <Label htmlFor="pf-owner" required>
               Nouveau propriétaire
