@@ -213,6 +213,19 @@ describe("export de Mon argent (C19-015)", () => {
     expect(chargesWithoutSales(rows, line(null, null, null, "1", null), "day")).toBeNull();
   });
 
+  it("jour vendu sans achats ni salaires connus : jamais dit « sans vente » (C11-146)", () => {
+    const { rows, total } = data.breakdown!;
+    const vendu = day("2026-12-06", line("5480.32", null, null, "85.95", null), null);
+    const ferme = day("2026-12-07", line(null, null, "350.5", "100.25", null), null);
+    const dit = (r: typeof rows) => chargesWithoutSales(r, total.line, "day")?.replace(/\s/g, " ") ?? null;
+    expect(dit([...rows, vendu])).toBe(
+      "1 jour avec des ventes, sans achats ni salaires connus : résultat non calculé sur cette ligne, ventes comptées dans le total.",
+    );
+    expect(dit([vendu, ferme, vendu])).toBe(
+      "1 jour sans vente : 450,75 € de charges, comptées dans le total seulement. 2 jours avec des ventes, sans achats ni salaires connus : résultat non calculé sur ces lignes, ventes comptées dans le total.",
+    );
+  });
+
   it("détail par heure : les ventes sans heure ont leur ligne, la somme fait la journée (C19-109)", () => {
     const hourly = {
       ...data,

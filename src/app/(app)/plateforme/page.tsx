@@ -91,6 +91,8 @@ export default async function PlatformPage({
         sum.closing ? pluriel(num(sum.closing), "suppression prévue", "suppressions prévues") : "",
       ]
         .filter(Boolean)
+        // Le nombre reste avec son mot quand la ligne passe à la suivante.
+        .map((x) => x.replace(" ", "\u00a0"))
         .join(" · "),
     },
     { label: "Nouveaux cette semaine", value: num(sum.newThisWeek), href: href({ filtre: "nouveaux" }) },
@@ -292,7 +294,7 @@ export default async function PlatformPage({
                   <th>Modules</th>
                   <th>Groupe</th>
                   <th>Dernière connexion</th>
-                  <th>
+                  <th className="print:hidden">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -331,7 +333,7 @@ export default async function PlatformPage({
                         )}
                       </span>
                     </td>
-                    <td>
+                    <td className="print:hidden">
                       <span className="flex items-center justify-end gap-1.5">
                         {canAssist(o) && (
                           <AssistButton

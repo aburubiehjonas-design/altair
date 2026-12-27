@@ -13,6 +13,7 @@
  * - Avis dans une autre langue : réponse écrite dans cette langue et envoyée sans relecture, sauf fait grave (25/12/2026).
  */
 
+import { graveAnywhere, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
 import { foreignGrave, otherGrave } from "./replies-foreign";
 import { detectReviewLanguage, isOtherLanguage, type ReplyLanguage } from "./review-language";
@@ -363,7 +364,7 @@ export function draftLanguage(
 const OFTEN_PRAISED = /\benceintes?\b|\bfauteuils? roulants?\b|\bhandicap\w*|\bwheelchair\b|\bpregnant\b/g;
 /** Un compliment, dans une des langues courantes : sans lui, un texte à 4 ou 5 ★ peut être une plainte mal notée. */
 const PRAISE =
-  /\b(?:bon|bonne|bons|bonnes|bien(?!venu)|super|top|parfait|excellen|delici|genial|merci|recommand|ador|aime|regal|agreabl|sympa|gentil|accueillant|chaleureu|souriant|magnifi|superbe|sublime|belle|beau|joli|charmant|formidabl|exceptionnel|incroyabl|impeccabl|savour|ravi|enchant|bravo|incontournabl|fabuleu|merveill|cool|rapide|attentionn|professionnel|copieu|frais|fraich|great|good|nice|lovely|amazing|awesome|love|best|perfect|tast|friendly|wonderful|fantastic|recommend|beautiful|enjoy|fresh|thank|happy|helpful|yum|worth|gem\b|spot on|die for|petits soins|meilleur|remarquabl|exquis|divin|soigne|imbattabl|fete|sans hesit|valide|dynamiqu|attentif|attentiv|serveuse? en or|serveur en or|pas besoin d'attendre|vacances|tomber par terre|typique|folle ambiance|ambiance folle|etoiles?|vaut le|bueno|buena|rico|gracias|recomend|buon|ottim|grazie|consigli|lecker|gut|schon|danke|empfehl)/;
+  /\b(?:bon|bonne|bons|bonnes|bien(?!venu)|super|top|parfait|excellen|delici|genial|merci|recommand|ador|aime|regal|agreabl|sympa|gentil|accueillant|chaleureu|souriant|magnifi|superbe|sublime|belle|beau|joli|charmant|formidabl|exceptionnel|incroyabl|impeccabl|savour|ravi|enchant|bravo|incontournabl|fabuleu|merveill|cool|rapide|attentionn|professionnel|copieu|frais|fraich|great|good|nice|lovely|amazing|awesome|love|best|perfect|tast|friendly|wonderful|fantastic|recommend|beautiful|enjoy|fresh|thank|happy|helpful|yum|worth|gem\b|spot on|die for|petits soins|meilleur|remarquabl|exquis|divin|soigne|imbattabl|fete|sans hesit|valide|dynamiqu|attentif|attentiv|serveuse? en or|serveur en or|pas besoin d'attendre|vacances|tomber par terre|typique|folle ambiance|ambiance folle|etoiles?|vaut le|un must|a retenir|bueno|buena|rico|gracias|recomend|buon|ottim|grazie|consigli|lecker|gut|schon|danke|empfehl)/;
 /** Mots de compliment que la liste des reproches ordinaires ne connaît pas : retirés avant de chercher un mot inhabituel. */
 const CHEERFUL =
   /\b(?:regal\w*|meilleure?s?|remarquables?|extraordinaires?|exquise?s?|divine?s?|soignee?s?|imbattables?|typiquement|chichis?|sans hesit\w*|n'hesitez|yeux fermes|a tomber(?! malade)|tres pro|gourmands?|restent (?:doux|raisonnables|corrects)|pensez a|petits soins|every penny|save room|spot on|hidden gem|to die for|petite police|police (?:du menu|de la carte|d'ecriture))\b/g;
@@ -433,7 +434,8 @@ export interface AutoReplyCheck {
 /** « No extra charge », « they never pushed us » : à 4 ou 5 ★, la négation annule le reproche d'argent ou de geste. */
 const DENIED =
   /\b(?:no|never|without|not|zero|didn't|wasn't|weren't|isn't) (?:\w+ ){0,2}(?:hidden|extra|cover|deposits?|push\w*|touch\w*|unsafe|uncomfortable|flies|cry\w*|rodents?|fake|bugs?|insects?|lock(?:ed)? in)\b/g;
-function englishGrave(t: string, rating: number): boolean {
+function englishGrave(text: string, rating: number): boolean {
+  const t = withoutDeniedReaction(text);
   if (ENGLISH_GRAVE.test(t)) return true;
   const said =
     rating >= 4
@@ -475,6 +477,10 @@ export function checkAutoReply(
       (other && (otherGrave(written) || englishGrave(norm(review.translation ?? ""), review.rating)))
     )
       topics.push("fait grave");
+  // C21-229 : ces faits attendent une personne à toute note, dans toute langue, même sans « mais ».
+  if (!topics.length && graveAnywhere(`${written}\n${review.translation ?? ""}`)) topics.push("fait grave");
+  // C21-230 : à 4 ou 5 ★, une phrase entière sans compliment peut être un reproche, même sans « mais ».
+  if (!topics.length && !low && troubleApart(whole, (s) => PRAISE.test(s))) topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
   // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
   const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;

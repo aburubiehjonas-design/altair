@@ -2,9 +2,13 @@
 
 **27/12/2026 (v0.14040.0)** : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
 
-**27/12/2026 (v0.13780.0)** : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
+**27/12/2026 (v0.2915)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.
 
 **27/12/2026 (v0.2896)** : Marketing, tours 81 à 83 : groupes acceptés gardés à l'écran jusqu'à leur jour et rappelés à l'accueil tant qu'ils ne sont pas notés, ce qui est déjà pris dit sur chaque demande.
+
+**27/12/2026 (v0.2899.0)** : Cybersécurité, tours 127 à 129 : chaque personne passe quelques pages à la fois pour laisser le site aux autres, caractères invisibles retirés des fichiers importés.
+**27/12/2026 (v0.2903.0)** : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
+**27/12/2026 (v0.2910)** : Google, tours 76 à 81 : un fait grave raconté dans un avis à 4 ou 5 étoiles attend une personne, langue des avis courts, attente et plats mieux compris dans les réponses, titre et horaires de la page publique.
 
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
 **27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.

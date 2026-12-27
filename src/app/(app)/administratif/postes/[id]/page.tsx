@@ -107,7 +107,10 @@ export default async function SheetPage({
       <RestaurantFiche id={sheet.establishmentId} />
       {sp.ok === "1" && (
         <div className="mb-4">
-          <Alert tone="success" title="Fiche enregistrée." />
+          <Alert tone="success" title="Fiche enregistrée.">
+            {Number(sp.annulees) > 0 &&
+              "L'ancien texte n'est plus à signer. Renvoyez la fiche aux salariés qui ne l'avaient pas encore signée."}
+          </Alert>
         </div>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">

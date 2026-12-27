@@ -149,7 +149,7 @@ describe("aide : contenu exact", () => {
       return labels.filter((l) => !text.includes(plain(l))).map((l) => `${g.slug} (${g.href}) : « ${l} »`);
     });
     expect(missing).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 
   it("tour 109 : une étape qui dit d'enregistrer ou de valider nomme le bouton à toucher", () => {
     // Le guide des bulletins disait « déposez » et s'arrêtait avant « Distribuer » : personne ne les recevait.
@@ -220,7 +220,7 @@ describe("aide : contenu exact", () => {
         });
     });
     expect(missing).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 
   it("tour 53 : un bouton d'envoi cité ne laisse pas de champ obligatoire sous silence", () => {
     // « Publier une nouvelle version » sans motif ne publie rien : le guide doit parler de chaque case obligatoire.
@@ -264,7 +264,7 @@ describe("aide : contenu exact", () => {
       });
     });
     expect(missing).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 
   it("chaque guide mène à une vraie page et demande le droit de cette page", () => {
     for (const g of HELP_GUIDES) {

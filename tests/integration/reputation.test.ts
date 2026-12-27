@@ -147,6 +147,15 @@ describe("réputation", () => {
       ],
     });
     expect((await listReviews(A.ctx, { selection: est, theme: "inconnu" }, TODAY)).rows).toHaveLength(3);
+    // Recherche (tour 109) : nom ou mots de l'avis, dans n'importe quel ordre, sans accents ni majuscules.
+    const cherche = async (q: string, more = {}) =>
+      (await listReviews(A.ctx, { selection: est, q, ...more }, TODAY)).rows.map((r) => r.author);
+    expect(await cherche("LENT màrie")).toEqual(["Marie Test"]);
+    expect(await cherche("marie", { theme: "attente" })).toEqual(["Marie Test"]);
+    expect(await cherche("introuvable")).toEqual([]);
+    expect(await cherche("marie\u0000%_")).toEqual([]);
+    expect(await cherche("  ")).toHaveLength(3);
+    expect(await listReviews(A.ctx, { selection: est, q: "marie", perPage: 1 }, TODAY)).toMatchObject({ total: 1 });
     // Page vidée par les réponses qu'on vient d'envoyer : la dernière page existante, jamais une liste vide.
     const last = await listReviews(A.ctx, { selection: est, page: 9, perPage: 2 }, TODAY);
     expect(last).toMatchObject({ total: 3 });

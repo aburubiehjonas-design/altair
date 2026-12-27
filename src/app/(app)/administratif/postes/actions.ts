@@ -46,7 +46,7 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
       team: str(f, "team"),
       positions: [...new Set(f.getAll("positions").map(String))],
     };
-    let saved: string;
+    let saved: { id: string; cancelled: number };
     try {
       const other =
         (await changedByOther(s.ctx, { entityType: "job_sheet", entityId: id ?? "", action: "job_sheet.update" }, f)) ??
@@ -56,25 +56,23 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
       if (str(f, "mode") === "pdf" && (!id || (file instanceof File && file.size))) {
         if (!(file instanceof File) || !file.size)
           return { status: "error", message: "Choisissez le PDF de la fiche." };
-        saved = (await importJobSheet(s.ctx, base, { fileName: file.name, bytes: await octetsRecus(file) }, id)).id;
+        saved = await importJobSheet(s.ctx, base, { fileName: file.name, bytes: await octetsRecus(file) }, id);
       } else {
-        saved = (
-          await saveJobSheet(
-            s.ctx,
-            {
-              ...base,
-              mission: str(f, "mission"),
-              sections: Object.fromEntries(SHEET_SECTIONS.map((x) => [x.code, linesOf(str(f, x.code))])),
-            },
-            id,
-          )
-        ).id;
+        saved = await saveJobSheet(
+          s.ctx,
+          {
+            ...base,
+            mission: str(f, "mission"),
+            sections: Object.fromEntries(SHEET_SECTIONS.map((x) => [x.code, linesOf(str(f, x.code))])),
+          },
+          id,
+        );
       }
     } catch (e) {
       return fail(e);
     }
     refresh();
-    redirect(`/administratif/postes/${saved}?e=${est}&ok=1`);
+    redirect(`/administratif/postes/${saved.id}?e=${est}&ok=1${saved.cancelled ? `&annulees=${saved.cancelled}` : ""}`);
   });
 }
 

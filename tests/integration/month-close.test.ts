@@ -14,6 +14,7 @@ import {
   monthFollowUp,
   monthVariables,
 } from "@/lib/services/finance/month-close";
+import { absencesOfMonth } from "@/lib/services/team/rh-overview";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { lockRhMonth } from "@/lib/services/team/rh-lock";
@@ -140,6 +141,24 @@ describe("RH › Fin de mois", () => {
     ).rejects.toThrow(PermissionDeniedError);
   });
 
+  it("une semaine de congés posée en entier : 7 jours posés, 6 décomptés, comme le solde (C02-255)", async () => {
+    await db.insert(schema.planningAbsences).values(
+      Array.from({ length: 7 }, (_, i) => ({
+        organizationId: A.org.id,
+        employeeId: eva,
+        date: `2026-02-0${2 + i}`,
+        kind: "conge_paye" as const,
+        part: "journee" as const,
+        createdBy: A.userId,
+      })),
+    );
+    const v = await monthVariables(A.ctx, est, "2026-02");
+    const line = JSON.stringify(v);
+    expect(line).toContain("CP 7 j dont 6 décomptés (du 02/02 au 08/02)");
+    const { lines } = await absencesOfMonth(A.ctx, est, "2026-02");
+    expect(lines).toMatchObject([{ byKind: { conge_paye: 14 }, cpCounted: "6" }]);
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, eva));
+  });
   it("variables de paie : heures, repas, absences, mouvements et montants", async () => {
     const v = await monthCloseView(A.ctx, est, "2026-11");
     const e = v.rows.find((r) => r.employeeId === eva)!.values;

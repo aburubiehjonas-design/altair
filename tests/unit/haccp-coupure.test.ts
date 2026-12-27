@@ -77,6 +77,11 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
     expect(list).toContain('name="clientRef"');
     expect(readFileSync(`${ROOT}/offline-sync.tsx`, "utf8")).not.toContain("useActionState(");
   });
+  it("C12-278 : un envoi en ligne efface l'ancien « Pas de réseau », sinon le refus du serveur reste caché", () => {
+    const list = readFileSync(`${ROOT}/checklists/fill-form.tsx`, "utf8");
+    const envoi = list.slice(list.indexOf("const actionSubmit"), list.indexOf("return keptSubmit(e)"));
+    expect(envoi).toContain("setOfflineMsg(null)");
+  });
   it("C01-311 : une création faite en cuisine n'attend pas plusieurs minutes un Wi-Fi sans Internet", () => {
     for (const [f, a] of [
       ["alerte/forms.tsx", "supplierRecallAction"],

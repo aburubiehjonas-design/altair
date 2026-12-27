@@ -114,15 +114,14 @@ function AddRow({ icons }: { icons: string[] }) {
   const [s, save, saving] = useActionState(sansCoupure(saveRecipeCategoryAction), IDLE);
   const [icon, setIcon] = useState("fork-and-knife-with-plate");
   const [name, setName] = useState("");
+  // Vidé seulement une fois la catégorie ajoutée : refusée (nom déjà pris, réseau coupé), le nom tapé reste à corriger.
+  const [vue, setVue] = useState(s);
+  if (s !== vue) {
+    setVue(s);
+    if (s.status === "success") setName("");
+  }
   return (
-    <form
-      action={async (f) => {
-        save(f);
-        setName("");
-      }}
-      className="mt-4 flex items-center gap-2 border-t border-border pt-4"
-      data-category-add
-    >
+    <form action={save} className="mt-4 flex items-center gap-2 border-t border-border pt-4" data-category-add>
       <input type="hidden" name="icon" value={icon} />
       <IconPicker icons={icons} value={icon} onChange={setIcon} label="Icône de la nouvelle catégorie" />
       <Input
