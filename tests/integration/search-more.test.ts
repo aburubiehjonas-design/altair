@@ -150,7 +150,8 @@ describe("recherche : fiches ajoutées", () => {
       expect(list[0]!.href).toBe(`/banque/operations/${list[0]!.id}?e=${est}`);
     }
     const keys = (await globalSearch(A.ctx, "4883,39", TODAY)).groups.map((g) => g.key);
-    expect(keys.at(-1)).toBe("lots");
+    // Un montant n'est pas un numéro de lot (C08-248) ; l'ordre du raccourci est vérifié avec un code-barres.
+    expect(keys).not.toContain("lots");
     // Déjà lue dans Pennylane le même jour pour le même montant : une seule ligne.
     expect((await find(A.ctx, "185,26", "operations")).map((x) => x.title).sort()).toEqual([
       "PRLV Annexe",
