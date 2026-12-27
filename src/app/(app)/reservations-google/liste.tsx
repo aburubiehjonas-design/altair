@@ -124,11 +124,13 @@ function FiltreSource({ est, onlyGoogle }: { est: { id: string }; onlyGoogle: bo
 /** Réservations passées dont la venue n'est pas notée. */
 function VenuesANoter({ upcoming, today }: { upcoming: AVenir; today: string }) {
   const toRecord = upcoming.toRecord.slice(0, TO_RECORD_SHOWN),
-    toRecordRest = upcoming.toRecord.length - toRecord.length;
+    toRecordRest = upcoming.toRecord.length - toRecord.length,
+    unanswered = upcoming.toRecord.filter((r) => r.status === "en_attente").length;
   return (
     <details data-to-record>
       <summary className={`${small} cursor-pointer list-none`}>
         Venues à noter : {pluriel(upcoming.toRecord.length, "réservation passée", "réservations passées")}
+        {unanswered > 0 && ` · ${unanswered} sans réponse`}
       </summary>
       <Card className="mt-3 !p-0">
         <p className="border-b border-border px-5 py-3 text-xs text-muted">

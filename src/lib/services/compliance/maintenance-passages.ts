@@ -1,7 +1,8 @@
 /**
  * Audit 360°, chantier 06, tours 76 et 77 : le passage prévu d'un dépanneur, pour une panne (C06-211) ou pour l'entretien d'un
  * équipement (C06-212). La date d'une panne est écrite avec sa nouvelle ; celle d'un entretien l'est ici. Les deux se lisent
- * dans le journal : le dernier rendez-vous écrit remplace l'autre, et une intervention notée ensuite le termine.
+ * dans le journal : le dernier rendez-vous écrit remplace l'autre. Une intervention faite depuis le termine, comme une panne
+ * marquée réparée ; une vieille visite recopiée après coup ne l'efface pas (C06-241).
  */
 import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { allFor } from "@/lib/db/concurrency";
@@ -38,7 +39,7 @@ export async function plannedVisits(
   const out = new Map<string, string>();
   if (!ids.length) return out;
   const target = of === "equipment" ? I.equipmentId : I.issueId;
-  const [rows, done] = await allFor(dbx, [
+  const [rows, done, repaired] = await allFor(dbx, [
     () =>
       dbx
         .selectDistinctOn([G.entityId], {
@@ -60,7 +61,7 @@ export async function plannedVisits(
         .orderBy(G.entityId, desc(G.createdAt), desc(G.id)),
     () =>
       dbx
-        .select({ id: target, at: max(I.createdAt) })
+        .select({ id: target, on: I.performedOn, at: I.createdAt })
         .from(I)
         .where(
           and(
@@ -70,13 +71,33 @@ export async function plannedVisits(
             // Réparer une panne n'est pas l'entretien prévu.
             of === "equipment" ? ne(I.kind, "curative") : undefined,
           ),
-        )
-        .groupBy(target),
+        ),
+    // Réparée sans intervention notée, puis rouverte : l'ancien rendez-vous ne revient pas (C06-242).
+    async () =>
+      of === "equipment"
+        ? []
+        : dbx
+            .select({ id: G.entityId, at: max(G.createdAt) })
+            .from(G)
+            .where(
+              and(
+                eq(G.organizationId, organizationId),
+                eq(G.entityType, of),
+                inArray(G.entityId, [...ids]),
+                eq(G.action, "maintenance_issue.status"),
+                sql`${G.after}->>'status' = 'resolu'`,
+              ),
+            )
+            .groupBy(G.entityId),
   ]);
-  const noted = new Map(done.map((d) => [d.id, d.at]));
+  const closed = new Map(repaired.map((r) => [r.id, r.at]));
   for (const r of rows) {
-    const after = noted.get(r.id);
-    if (r.on && !(after && after > r.at)) out.set(r.id!, r.on);
+    if (!r.on) continue;
+    const planned = todayParis(r.at);
+    // Notée après le rendez-vous et faite depuis. Le jour même, pour un passage prévu plus tard, c'est la visite d'avant.
+    const visited = done.some((d) => d.id === r.id && d.at > r.at && (d.on > planned || d.on >= r.on!));
+    const end = closed.get(r.id!);
+    if (!visited && !(end && end > r.at)) out.set(r.id!, r.on);
   }
   return out;
 }

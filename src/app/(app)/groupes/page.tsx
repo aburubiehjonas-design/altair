@@ -96,7 +96,8 @@ export default async function GroupesPage({
         <GroupRequests
           leads={leads}
           manage={hasPermission(s.ctx, "quotes.manage")}
-          book={hasPermission(s.ctx, "reservations.manage") ? { est: est.id, today } : null}
+          today={today}
+          book={hasPermission(s.ctx, "reservations.manage") ? { est: est.id } : null}
           closed={new Set(closed)}
           focus={typeof sp.demande === "string" ? sp.demande : null}
         />
