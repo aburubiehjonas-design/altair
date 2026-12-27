@@ -495,6 +495,31 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
   });
 
+  it("la garantie du matériel n'est jamais la fin d'un contrôle annuel ni d'une facture (CA05-10)", () => {
+    const control = "Vérification des extincteurs effectuée le 12/02/2027\n";
+    for (const t of [
+      "Matériel garanti, garantie valable 2 ans",
+      "Matériel garanti 2 ans",
+      "Matériel garanti, valable deux ans",
+      "Garantie jusqu'au 12/02/2029",
+      "Fin de garantie : 12/02/2029",
+      "Certificat valable 3 ans",
+    ]) {
+      expect(guessDocument(control + t, "scan.pdf"), t).toEqual({
+        piece: "ext",
+        issuedOn: "2027-02-12",
+        expiresOn: null,
+      });
+      expect(guessDocument(`Facture n° 12\nDate : 12/02/2027\n${t}`, "scan.pdf").expiresOn, t).toBeNull();
+    }
+    const next = "Garantie valable 2 ans\nProchaine vérification : 02/2028";
+    expect(guessDocument(control + next, "scan.pdf").expiresOn).toBe("2028-02-29");
+    expect(guessDocument("Ramonage fait le 09/08/2027\nValable 1 an", "scan.pdf").expiresOn).toBe("2028-08-09");
+    // Pour une assurance, la garantie est bien ce que le papier couvre.
+    const cover = "Attestation d'assurance\nGarantie valable du 01/03/2027 au 29/02/2028";
+    expect(guessDocument(cover, "scan.pdf").expiresOn).toBe("2028-02-29");
+  });
+
   it("« 1er » et « juillet » mal lus sur une photo gardent leur date (C05-165)", () => {
     // Textes rendus par la lecture optique de papiers fictifs photographiés.
     const cases: [string, string | null, string | null][] = [
@@ -534,6 +559,8 @@ describe("lecture d'un document déposé", () => {
       "Z du 12.jpg": "z",
       "caméra préfecture.pdf": "cam",
       "huile.jpg": "huile",
+      "huile olive fournisseur.jpg": null,
+      "souris ordinateur.jpg": null,
       // Une facture reste une facture, quoi qu'elle facture.
       "facture extincteurs.pdf": "fact",
       "huile d'olive facture.pdf": "fact",

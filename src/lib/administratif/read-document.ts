@@ -104,7 +104,7 @@ const NAME_WORDS: readonly [piece: string, pattern: RegExp][] = [
   ["gaz", /\bgaz\b/],
   ["hyg", /\bhaccp\b|\bformation hygiene\b/],
   ["pms", /\bpms\b/],
-  ["nuis", /\brats?\b|\bsouris\b|\bcafards?\b/],
+  ["nuis", /\brats?\b|\bcafards?\b/],
   ["duerp", /\bdocument unique\b/],
   ["rup", /\bregistre (?:unique )?(?:du )?personnel\b/],
   ["secu", /\bregistre (?:de )?securite\b/],
@@ -115,7 +115,7 @@ const NAME_WORDS: readonly [piece: string, pattern: RegExp][] = [
   ["z", /^z (?:de |du )?(?:caisse|\d)|\bcloture caisse\b/],
   ["compta", /\bliasse\b/],
   ["cam", /\bcameras?\b/],
-  ["huile", /\bhuiles?\b/],
+  ["huile", /\bhuiles?\b(?! (?:d.?)?(?:olives?|tournesol|colza|arachide|sesame|truffes?|pepins?)\b)/],
   ["voirie", /\bvoirie\b/],
 ];
 
@@ -299,7 +299,14 @@ const NUMBERS = ["un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit",
 const VALID_FOR = new RegExp(
   String.raw`\b(?:valable|valide|validite|(?:autorisation|agrement|certificat)[^.0-9]{0,40}(?:delivre|accorde|consenti)e?)(?: est)?(?: fixee?)?(?: de| a| pour| pendant)?(?: une (?:duree|periode) (?:maximale )?de)?(?: ?: ?| )(\d{1,2}|une?|${NUMBERS.join("|")}) (?:\(\d{1,2}\) )?(ans?|annees?|mois)\b(?: a (?:compter|partir) du ${DATE})?`,
 );
-function endOfDuration(body: string, issuedOn: string | null): string | null {
+/** Contrôles refaits tous les ans : une durée plus longue y est celle du matériel ou d'un contrat (CA05-10). */
+const YEARLY = new Set(["alarme", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio"]);
+/** « Matériel garanti 2 ans », « garantie jusqu'au … » : sur un rapport ou une facture, la garantie du matériel. */
+const GUARANTEE = new RegExp(
+  String.raw`\bgaranti(?:e?s?)\b(?:(?!\. ?[a-z])[^0-9]){0,40}(?:${DATE_CORE}(?:${TO}${DATE})?|\d{1,2} (?:ans?|annees?|mois)\b)?`,
+  "g",
+);
+function endOfDuration(body: string, issuedOn: string | null, yearly: boolean): string | null {
   if (/tacite|reconduction|\bdevis\b|\boffre\b|proposition/.test(body)) return null;
   const m = body.match(VALID_FOR);
   if (!m) return null;
@@ -308,7 +315,9 @@ function endOfDuration(body: string, issuedOn: string | null): string | null {
   if (!from) return null;
   const n = /^\d/.test(m[1]!) ? Number(m[1]) : m[1] === "une" ? 1 : NUMBERS.indexOf(m[1]!) + 1;
   const [y, mo, d] = from.split("-").map(Number) as [number, number, number];
-  const months = mo - 1 + (m[2] === "mois" ? n : n * 12);
+  const span = m[2] === "mois" ? n : n * 12;
+  if (yearly && span > 12) return null;
+  const months = mo - 1 + span;
   // 29 février ou 31 : le dernier jour du mois d'arrivée.
   const last = new Date(Date.UTC(y, months + 1, 0)).getUTCDate();
   return n > 0 ? new Date(Date.UTC(y, months, Math.min(d, last))).toISOString().slice(0, 10) : null;
@@ -340,7 +349,10 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
     );
     if (score && (!best || score > best.score)) best = { piece, score };
   }
-  const written = dateAfter(body, EXPIRY) ?? endOfPeriod(body) ?? nextMonth(body);
+  const yearly = !!best && YEARLY.has(best.piece),
+    bill = best?.piece === "fact";
+  const rights = yearly || bill ? body.replace(GUARANTEE, " ; ") : body;
+  const written = dateAfter(rights, EXPIRY) ?? endOfPeriod(rights) ?? nextMonth(rights);
   const issuedOn =
     best && CONTROLS.has(best.piece)
       ? controlDate(body, text)
@@ -352,7 +364,8 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
         (best?.piece === "fact" ? dateAfter(body, String.raw`\bfacture (?:n ?[°o] ?[\w/-]+ )?du\b`) : null) ??
         // Pièce inconnue : au moins la date de la visite ou de l'intervention.
         (best ? null : controlDate(body, text)));
-  const expiresOn = best && NEVER_EXPIRES.has(best.piece) ? null : (written ?? endOfDuration(body, issuedOn));
+  const expiresOn =
+    best && NEVER_EXPIRES.has(best.piece) ? null : (written ?? (bill ? null : endOfDuration(rights, issuedOn, yearly)));
   return {
     piece: best?.piece ?? null,
     expiresOn,
