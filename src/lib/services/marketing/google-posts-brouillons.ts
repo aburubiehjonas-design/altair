@@ -29,7 +29,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";

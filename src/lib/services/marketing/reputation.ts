@@ -49,7 +49,7 @@ import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
 import { checkAutoReply, draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
 import { mailWanted, nightWait } from "@/lib/services/core/notification-center";
