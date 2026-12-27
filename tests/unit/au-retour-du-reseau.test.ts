@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { auRetourDuReseau } from "@/lib/web/au-retour-du-reseau";
 import { rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
-import { SAISIE_A_GARDER } from "@/lib/web/saisie-gardee";
+import { SAISIE_A_GARDER } from "@/lib/web/saisie-signaux";
 
 const perdu = () => new Error("Failed to load chunk /_next/static/chunks/abc.js");
 
