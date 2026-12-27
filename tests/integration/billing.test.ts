@@ -1148,7 +1148,8 @@ describe("facture électronique", () => {
     const [i] = await invoices(m);
     // Dates du test en 2027 : l'envoi, lui, se fait à l'heure réelle.
     await db.update(X).set({ createdAt: new Date() });
-    await deliverOutbox(P.org.id);
+    // Comme « Renvoyer » sur la page des e-mails : la requête est liée à la société de l'éditeur (C13-221).
+    await withTenant(P.org.id, () => deliverOutbox(P.org.id));
     const refused = await db.select().from(X).where(eq(X.toEmail, email));
     expect(refused.length).toBeGreaterThan(0);
     expect(refused.every((x) => x.status === "echec")).toBe(true);
