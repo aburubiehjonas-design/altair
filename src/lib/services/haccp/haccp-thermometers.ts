@@ -28,10 +28,11 @@ import {
   type ThermoStatus,
   type ThermometerKind,
 } from "@/lib/haccp/thermometers";
+import { serviceDay } from "@/lib/haccp/service-time";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx, openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
@@ -520,6 +521,8 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
           r.createdAt.getTime() < now.getTime() - 86_400_000,
       );
       if (!names.some((r) => !r.lastReminderAt || r.lastReminderAt < since)) return;
+      // C01-358 : personne ne vérifie un thermomètre pendant les congés ; le rappel part le jour de la réouverture.
+      if (!(await openOnDay(dbx, e.est, serviceDay(now)))) return;
       const told = await ifSomeoneTold(dbx, async (tx) => {
         const who = await membersWith(tx, e.org, "haccp.manage", e.est);
         const href = `/haccp/thermometres?e=${e.est}`;
