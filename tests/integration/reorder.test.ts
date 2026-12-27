@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { supplierComment } from "@/lib/purchasing/order-note";
+import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -76,7 +78,8 @@ describe("Commander à nouveau", () => {
       o.order.supplierId,
       o.order.establishmentId,
       o.order.comment,
-    ]).toEqual(["draft", "2099-01-10", sup, est, "Livrer par l'arrière"]);
+    ]).toEqual(["draft", "2099-01-10", sup, est, "Livrer par l'arrière Non repris (archivé) : Beurre."]);
+    expect(supplierComment(o.order.comment)).toBe("Livrer par l'arrière");
     expect(o.lines.map((l) => [l.name, l.line.packs, l.line.quantity, l.line.unitPriceHt])).toEqual([
       ["Lait entier", "4.0000", "24.0000", "1.100000"], // prix catalogue actuel
       ["Œufs", null, "90.0000", "0.250000"], // pas de prix connu : prix de la commande d'origine
@@ -86,6 +89,20 @@ describe("Commander à nouveau", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityId, r.id)));
     expect(audit.map((a) => a.action)).toContain("purchase_order.reorder");
+  });
+
+  it("reliquat commandé à nouveau : sa note ne repart pas, le prix devenu connu n'est plus « inconnu » (C03-314)", async () => {
+    const O = schema.purchaseOrders;
+    await db
+      .update(O)
+      .set({
+        costCenter: "bar",
+        comment: `Reliquat de BC-2026-0094 (reste non livré le 20/11/2026). Sonner deux fois.${unpricedNote(["Lait entier"])}`,
+      })
+      .where(eq(O.id, po));
+    const o = (await getOrder(A.ctx, (await reorderOrder(A.ctx, po, "2099-01-11")).id))!;
+    expect(o.order.comment).toBe("Sonner deux fois. Non repris (archivé) : Beurre.");
+    expect(o.order.costCenter).toBe("bar");
   });
 
   it("refus : brouillon, date passée, lecture seule, autre organisation", async () => {

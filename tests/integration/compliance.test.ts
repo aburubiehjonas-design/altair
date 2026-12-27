@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
+import { withTenant } from "@/lib/db/tenant";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -394,13 +395,14 @@ describe("validation du référentiel (plateforme)", () => {
     );
     await expect(validateObligation(adminUser, "SOC-DUERP", VALID)).rejects.toThrow(/Source à documenter/);
 
-    await validateObligation(adminUser, "HYG-TRACABILITE", VALID);
+    // Comme depuis une page : la requête est liée à un restaurant, qui ne peut que lire le référentiel.
+    await withTenant(A.org.id, () => validateObligation(adminUser, "HYG-TRACABILITE", VALID));
     let [o] = await complianceOverview(A.ctx, [paris], T);
     expect(o!.activated).toHaveLength(0);
     expect(o!.pending.find((r) => r.obligation.code === "HYG-TRACABILITE")!.display.badge).toMatch(
       /^Validée par Me Exemple/,
     );
-    await setObligationActive(adminUser, "HYG-TRACABILITE", true);
+    await withTenant(A.org.id, () => setObligationActive(adminUser, "HYG-TRACABILITE", true));
     [o] = await complianceOverview(A.ctx, [paris], T);
     expect(o!.activated.map((r) => r.obligation.code)).toEqual(["HYG-TRACABILITE"]);
     expect(o!.activated[0]!.state).toBe("non_verifiable");
@@ -412,7 +414,7 @@ describe("validation du référentiel (plateforme)", () => {
       expect(a!.userId).toBe(adminUser);
     }
     await expect(revokeValidation(adminUser, "HYG-TRACABILITE", "")).rejects.toThrow(/motif/);
-    await revokeValidation(adminUser, "HYG-TRACABILITE", "Test terminé");
+    await withTenant(A.org.id, () => revokeValidation(adminUser, "HYG-TRACABILITE", "Test terminé"));
     const [r] = await db
       .select()
       .from(schema.regulatoryObligations)

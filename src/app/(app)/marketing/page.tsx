@@ -148,10 +148,12 @@ export default async function MarketingPage({
                       {scope.selection === "all" ? ` · ${c.establishment}` : ""}
                       {c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}
                     </span>
+                    {c.delivery?.failed ? (
+                      <Badge tone="warning" className="mt-1">
+                        {pluriel(c.delivery.failed, "e-mail non remis", "e-mails non remis")}
+                      </Badge>
+                    ) : null}
                   </span>
-                  {c.delivery?.failed ? (
-                    <Badge tone="warning">{pluriel(c.delivery.failed, "e-mail non remis", "e-mails non remis")}</Badge>
-                  ) : null}
                   <Badge tone={c.delivery?.pending ? "warning" : c.status === "envoyee" ? "success" : "neutral"}>
                     {c.delivery?.pending ? "Envoi en cours" : c.status === "envoyee" ? "Envoyée" : "Brouillon"}
                   </Badge>

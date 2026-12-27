@@ -19,7 +19,7 @@ export interface WorkPermitType {
 
 const AUTH = "Autorisation de travail à demander à l'employeur (ANEF) avant l'embauche.";
 const STUDENT =
-  "Sans autorisation : 964 heures par an au plus (60 % de la durée légale). Au-delà, autorisation de travail obligatoire.";
+  "Sans autorisation : 964 heures par an au plus (60 % de la durée légale). Au-delà, autorisation de travail obligatoire. L'année court depuis le début du titre : notez cette date, ALTAIR compte les heures.";
 /** Accord franco-algérien : pas de droit au travail accessoire sans autorisation (Service-Public F2713, relu le 25/12/2026). */
 const ALGERIAN_STUDENT =
   "Autorisation de travail à demander par l'employeur avant l'embauche. Ensuite, 50 % au plus de la durée annuelle de travail de la branche.";

@@ -69,6 +69,8 @@ describe("avis transmis", () => {
       .where(and(eq(schema.memberships.userId, lea), eq(schema.memberships.organizationId, org)));
     expect(await etat()).toEqual({ fiche: true, liste: true, alerte: true });
     expect((await getReview(ctx, avis)).assignee?.name).toBe("Léa");
+    // Transmis par qui et quand : gardé depuis toujours, montré sur la page de l'avis (C04-282).
+    expect((await getReview(ctx, avis)).assignee).toMatchObject({ by: expect.any(String), at: expect.any(Date) });
   });
   it("repris par quelqu'un d'autre : plus rien à signaler", async () => {
     await assignReview(ctx, avis, ctx.userId, undefined, undefined, lea);

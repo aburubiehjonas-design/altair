@@ -64,11 +64,17 @@ export async function createTransferAction(_p: TransferState, f: FormData): Prom
 export async function cancelTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
+  let counted: string[];
   try {
-    await cancelTransfer(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));
+    ({ counted } = await cancelTransfer(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? "")));
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/stocks", "layout");
-  return { status: "success", message: "Transfert annulé : les stocks des deux établissements sont rétablis." };
+  return {
+    status: "success",
+    message: counted.length
+      ? `Transfert annulé. Un inventaire validé depuis compte déjà cette journée : le stock affiché ne change pas pour ${counted.join(" et ")}.`
+      : "Transfert annulé : les stocks des deux établissements sont rétablis.",
+  };
 }

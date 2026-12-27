@@ -18,6 +18,7 @@ import {
 } from "@/lib/services/purchasing/supplier-offers";
 import { getOrder, listOrders, orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { supplierCatalogUnchecked } from "@/lib/services/purchasing/orders-lecture";
 import { orderingCatalog, receptionsByDate, submitCart } from "@/lib/services/purchasing/order-catalog";
 import {
   saveSupplierLogo,
@@ -399,7 +400,13 @@ describe("Fiche fournisseur", () => {
     let t = (await orderingCatalog(A.ctx, est, NOW)).items.find((i) => i.itemId === tomate)!;
     expect(t.offers.map((o) => o.supplierId)).toEqual([primeur]);
     expect((await listAllOffers(A.ctx)).find((o) => o.offer.id === off.id)!.offer.hiddenAt).not.toBeNull(); // toujours dans la mercuriale
+    // Ni proposée ni préremplie sur un bon ou une commande groupée chez ce fournisseur (C03-315).
+    const chez = async (supplierId: string) =>
+      (await supplierCatalogUnchecked(A.ctx, { supplierId, establishmentId: est })).map((c) => c.itemId);
+    expect(await chez(metro)).not.toContain(tomate);
+    expect(await chez(primeur)).toContain(tomate);
     await setOfferHidden(A.ctx, off.id, false);
+    expect(await chez(metro)).toContain(tomate);
     t = (await orderingCatalog(A.ctx, est, NOW)).items.find((i) => i.itemId === tomate)!;
     expect(t.offers.map((o) => o.supplierId)).toEqual([metro, primeur]);
     const audit = await db
