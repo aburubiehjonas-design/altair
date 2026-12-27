@@ -2166,6 +2166,40 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Est-ce que je dois fermer en août ? » : ce que la fermeture fait perdre, et non une facture due.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:dois |doit |devrais |devrait |fais bien de |ferme |peux |peut )?(?:je )?(?:fermer )?(?:le restaurant |le resto )?en (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    (m) => (/ferme/.test(m[0]) ? `si je ferme en ${m[1]} je perds combien` : m[0]),
+  ],
+  // « Qui a le droit de voir les salaires ? » : les accès, et non la masse salariale.
+  [
+    /^(?:qui (?:a le droit de |peut |a acces pour )(?:voir|lire|consulter)|qui voit|qui a acces a(?:ux)?|droits? d acces a(?:ux)?) (?:les |mes |nos )?(?:salaires?|paies?|chiffres?|resultats?|comptes?|finances?)$/,
+    "qui peut voir les salaires dans altair",
+  ],
+  // « J'embauche un serveur demain » : la démarche, et non les ventes de demain.
+  [
+    /^(?:j |je |on |nous )(?:embauche|recrute|embauchons|recrutons|vais embaucher|vais recruter|va embaucher|va recruter|viens d embaucher|viens de recruter) (?:un |une |deux |des |mon |ma )?(?:nouvel |nouvelle |nouveau )?(?:serveu\w+|cuisini\w+|commis|plongeu\w+|barman|chef|salariee?s?|personne|quelqu un)(?: (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine prochaine|bientot|ce soir))?$/,
+    "que faire avant l arrivee d un nouveau salarie",
+  ],
+  // « Quand sont payés mes salariés ? » : la date, et non le montant.
+  [
+    /^(?:quand|a quelle date|quel jour) (?:sont |est |je |on |dois je |faut il |il faut )(?:payee?s? |paie |paye |payer |verser |verse |dois payer )(?:mes |les |mon |l |la )?(?:salariee?s?|equipe|employee?s?|salaires?|paies?|serveurs|personnel)$|^date (?:limite )?(?:pour payer |de versement |de paiement )(?:les |des )salaires$/,
+    "quand payer les salaires",
+  ],
+  // Tour 115. « Est-ce que je paie trop d'intérêts ? » : ceux de l'emprunt, et non les salaires.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons|verse) (?:trop |beaucoup )?(?:d |des |les )(?:interets?|agios)(?: (?:a la banque|d emprunt))?$/,
+    "combien je paie d interets",
+  ],
+  // « Est-ce que le personnel est bien réparti ? » : le planning comparé aux ventes, et non son coût.
+  [
+    /^(?:est ce que )?(?:le |mon |l |mes |notre )?(?:personnel|equipe|salaries|horaires?|planning) (?:est|sont) (?:elle |il |ils )?(?:bien|mal) (?:repartie?s?|equilibree?s?)$/,
+    "est ce que j ai trop de monde au planning",
+  ],
+  [
+    /^faut il (?:baisser|couper|eteindre) (?:le |la |l )(?:chauffage|clim|climatisation)$/,
+    "comment reduire la facture de chauffage",
+  ],
   // Tour 109. « Combien coûte mon équipe ce week-end ? » : les horaires posés, et non le week-end passé ni toute la semaine.
   [
     /^(?:combien (?:me |nous )?(?:va (?:me |nous )?)?coute(?:r|ra)? |cout (?:de |du )|(?:le |la |mon |l )(?=(?:planning|equipe|personnel).* combien$))(?:le |la |l |mon |notre )?(?:planning|equipe|personnel) (?:de |du |pour )?(?:le |ce )?week end(?: prochain)?(?: (?:me |nous |va me )?coute(?:r|ra)? combien)?$/,

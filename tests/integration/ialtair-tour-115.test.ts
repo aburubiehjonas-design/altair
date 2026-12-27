@@ -148,3 +148,57 @@ describe("restes de la relecture", () => {
     expect(b.titre).not.toMatch(/salarié/);
   });
 });
+
+describe("suites qui perdaient le sujet", () => {
+  it.each([
+    [["Est-ce que mes salariés coûtent trop cher ?", "comment je fais pour baisser ?"], /masse salariale sans/],
+    [["Quelle est ma pire journée cette année ?", "c'était quel jour de la semaine ?"], /les plus faibles/],
+    [["Je peux ouvrir le 1er mai ?", "je paie combien mon équipe ?"], /Jour férié travaillé/],
+    [["Combien d'heures sup le mois dernier ?", "je dois les payer ou les récupérer ?"], /payer ou récupérer/],
+    [["Comment va le restaurant ?", "qu'est-ce qui va mal ?"], /anormaux/],
+    [["Est-ce que j'ai un problème de trésorerie ?", "à partir de quand ?"], /Trésorerie/],
+    [["Combien coûte la pub ?", "ça rapporte ?"], /publicité rapporte/],
+    [["Le compte est à découvert", "qu'est-ce que je paie d'abord ?"], /à découvert/],
+    [["Mon chef part dans un mois", "comment je le remplace ?"], /Embaucher/],
+    [["Emma arrive toujours en retard", "je peux la sanctionner ?"], /qui se répètent/],
+    [["Un client a glissé dans la salle", "je dois faire quoi pour l'assurance ?"], /se blesse/],
+    [["La livraison n'est pas arrivée", "je commande où ?"], /ne livre plus/],
+    [["Mes trois plus gros fournisseurs", "et leur part ?"], /Achats/],
+    [["Quel mois j'ai le plus dépensé ?", "en quoi ?"], /^Charges$/],
+    [["Comment je calcule mon coût matière ?", "quel est le mien ?"], /Coût matière/],
+    [["Il fait trop chaud en cuisine", "je suis obligé de faire quelque chose ?"], /Chaleur/],
+    [["Un salarié s'est coupé le doigt", "je dois le déclarer ?"], /Accident/],
+    [["J'embauche un serveur demain", "je dois le déclarer ?"], /DPAE/],
+    [["Mon fournisseur a changé ses prix", "je peux refuser ?"], /Négocier/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it("une augmentation est comptée sur un an", async () => {
+    const b = await dire("Je veux augmenter mon chef de 200 €", "ça me coûte combien par an ?");
+    expect(b.texte).toMatch(/2\s400,00\s€/);
+  });
+
+  it("la plus chère des factures est nommée", async () => {
+    const b = await dire("Combien de factures j'ai reçues ce mois-ci ?", "la plus chère ?");
+    expect(b.titre).toMatch(/Factures/);
+  });
+});
+
+describe("questions directes", () => {
+  it.each([
+    ["Mon chef part dans un mois", /veut partir/],
+    ["Le frigo du bar est vide", /plus rien en réserve/],
+    ["Le frigo est à 12 et vide", /Température/],
+    ["Est-ce que je paie trop d'intérêts ?", /Intérêts/],
+    ["Est-ce que le personnel est bien réparti ?", /planning/i],
+    ["Faut-il baisser le chauffage ?", /énergie/],
+    ["La salle est trop petite", /trop petit/],
+    ["Combien de temps il faut pour préparer une ouverture ?", /avant l'ouverture/],
+    ["Le service a été long hier soir", /trop long/],
+    ["Mon stagiaire peut-il travailler seul ?", /stagiaire/],
+    ["Quand sont payés mes salariés ?", /Date des salaires/],
+    ["Est-ce que je dois fermer en août ?", /Si vous fermez/],
+    ["Qui a le droit de voir les salaires ?", /accès/],
+    ["J'embauche un serveur demain", /nouveau salarié/],
+    ["Le nouveau serveur est mauvais", /pas au niveau/],
+  ])("« %s »", async (q, titre) => expect((await dire(q)).titre).toMatch(titre));
+});

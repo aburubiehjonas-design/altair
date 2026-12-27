@@ -340,6 +340,19 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   // La sécurité des personnes.
+  // Tour 115. « Le frigo du bar est vide » : il manque des produits, l'appareil n'a rien.
+  {
+    si: [
+      /(?<= |^)(?:frigos?|congelateurs?|chambre froide|reserve|cave|bar|etageres?)(?: (?:du|de la|de l|des) \w+)? (?:est|sont) (?:presque |completement |deja )?vides?$/,
+    ],
+    dit: {
+      titre: "Il n'y a plus rien en réserve",
+      texte:
+        "Regardez d'abord s'il reste des produits dans une autre réserve. Notez ce qui manque pour le prochain service, retirez de la carte ce que vous ne pouvez plus servir, puis commandez ou achetez un dépannage en gardant le ticket. Corrigez ensuite le stock dans ALTAIR : il date d'avant ce que vous voyez.",
+      page: { href: "/stocks", label: "Corriger le stock" },
+      certitude: "partielle",
+    },
+  },
   // Tour 111. Une alarme qui ne s'arrête plus : d'abord s'assurer que ce n'est pas un feu.
   {
     si: [

@@ -2718,7 +2718,9 @@ const USAGES: readonly RegleDite[] = [
     // « Réduire ma masse salariale sans licencier » : des pistes, et non la règle du licenciement.
     si: [
       mots("masse salariale|personnel|salaires?|equipe|heures"),
-      mots("sans (?:virer|licencier|renvoyer|se separer|perdre)(?: personne| quelqu un)?"),
+      mots(
+        "sans (?:virer|licencier|renvoyer|se separer|perdre)(?: personne| quelqu un)?|^comment (?:je |on )?(?:peux |peut )?(?:faire (?:pour )?)?(?:baisser|reduire|diminuer|alleger)",
+      ),
     ],
     sauf: mots("combien|qui"),
     dit: {
@@ -3578,7 +3580,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("comment|reduire|baisser|diminuer|economiser|astuces?|conseils?"),
-      mots("electricite|energie|gaz|note d eau|facture d eau|consommation"),
+      mots("electricite|energie|gaz|note d eau|facture d eau|consommation|chauffage"),
     ],
     sauf: mots("combien|si (?:je|on)|\\d+"),
     dit: {
@@ -4743,7 +4745,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("chef|cuisinier\\w*|serveu\\w+|salariee?|employee?|plongeu\\w+|barman|second"),
-      mots("(?:veut|voudrait|va|souhaite|pense) (?:partir|quitter|demissionner|arreter|me quitter|nous quitter)"),
+      mots(
+        "(?:veut|voudrait|va|souhaite|pense) (?:partir|quitter|demissionner|arreter|me quitter|nous quitter)|(?:part|quitte|s en va|nous quitte|me quitte) (?:dans|bientot|a la fin|fin|le mois prochain|la semaine prochaine|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))",
+      ),
     ],
     sauf: mots("combien|conges?|vacances|plus tot|tot|pause|preavis|indemnites?|\\d+"),
     dit: {
@@ -6779,6 +6783,114 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne peux pas le voir d'ici. Regardez l'étiquette : après une date limite de consommation (DLC), jetez, même si le produit a l'air bon. Après une date de durabilité minimale (DDM), il peut servir s'il est intact. Produit ouvert ou préparé chez vous : comptez depuis la date écrite dessus ; sans date, jetez. Vérifiez aussi que le frigo est resté froid. Au moindre doute, jetez et notez la perte.",
       page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 115.
+  {
+    si: [
+      mots("heures? sup\\w*(?: \\w+)?"),
+      mots("recuper\\w*|repos compensateur|en repos|en jours? de repos|en temps"),
+    ],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Heures supplémentaires : payer ou récupérer",
+      texte:
+        "Les deux sont possibles. Le paiement est le cas normal, avec la majoration : +10 % de la 36e à la 39e heure, +20 % de la 40e à la 43e, +50 % ensuite. Le repos peut le remplacer, mais il garde la majoration : une heure payée +20 % vaut 1 h 12 de repos. Écrivez ce choix, comptez les heures semaine par semaine, et demandez à votre gestionnaire de paie quelle règle d'accord s'applique chez vous.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+      source: {
+        label: "Code du travail numérique, heures supplémentaires en HCR",
+        url: "https://code.travail.gouv.fr/contribution/1979-heures-supplementaires",
+      },
+    },
+  },
+  {
+    si: [
+      mots("pub|pubs|publicites?|campagnes?|flyers?|affichage"),
+      mots(
+        "rapporte(?:nt)?|rentables?|marche(?:nt)?|fonctionne(?:nt)?|sert|servent|utiles?|vaut le coup|valent le coup|efficaces?",
+      ),
+    ],
+    sauf: mots("combien|comment|obligat\\w*"),
+    dit: {
+      titre: "Savoir si une publicité rapporte",
+      texte:
+        "Je ne peux pas le dire : vos ventes n'indiquent pas d'où vient chaque client. Pour le mesurer, donnez à la publicité une offre ou un code à elle, et comptez-les à la caisse. Comparez ensuite les mêmes jours avant et pendant, sans mélanger avec une fête ou des vacances. Elle rapporte seulement si la marge des ventes en plus dépasse son prix.",
+      page: { href: "/finance/charges", label: "Voir les charges" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salle|restaurant|resto|local|terrasse|cuisine"),
+      mots("(?:trop|tres|vraiment) (?:petite?s?|exigue?s?|etroite?s?)|manque de place|pas assez de (?:place|tables)"),
+    ],
+    sauf: mots("combien|frigo|chambre froide|reserv\\w*|demain|ce soir|stock\\w*|parking"),
+    dit: {
+      titre: "Un lieu trop petit",
+      texte:
+        "Avant de pousser les murs, gagnez des tables : deux services avec une heure de départ annoncée, tables de deux qui se collent, plats plus rapides aux heures pleines, vente à emporter. Gardez les passages et les sorties de secours libres, et ne dépassez pas le nombre de personnes autorisé dans votre salle. Une extension en terrasse sur le trottoir demande l'accord de la mairie.",
+      page: { href: "/reservations", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("combien de temps|a quelle heure|quand"),
+      mots("(?:preparer|avant|faire|pour) (?:une |l |la )?(?:ouverture|mise en place)"),
+    ],
+    sauf: mots("vente|ca|ouvrir un|travaux|dossier|licence|qui"),
+    dit: {
+      titre: "Le temps avant l'ouverture",
+      texte:
+        "Il n'y a pas de durée fixe : elle dépend de votre carte et de ce qui est préparé la veille. Chronométrez une semaine, poste par poste : cuisine, salle, bar. Faites la liste à cocher, gardez le temps le plus long hors incident, ajoutez 15 minutes, puis calez l'heure d'arrivée au planning. Ce temps est du travail : il se pointe et se paie.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("service|cuisine|envoi|plats?|attente"),
+      mots(
+        "(?:a ete|etait|est|a|sont|etaient) (?:ete )?(?:trop |tres |vraiment |super )?(?:longs?|lente?s?|interminables?)",
+      ),
+    ],
+    sauf: mots("combien|ventes?|ca|internet|site|avis|caisse|wifi|ordinateur"),
+    dit: {
+      titre: "Un service trop long",
+      texte:
+        "Cherchez où ça bloque pendant que c'est frais : prise de commande, envoi, un plat précis, ou l'addition. Demandez-le à la cuisine et à la salle séparément. Pour le prochain service : une mise en place plus complète, moins de plats longs à la carte, des arrivées espacées de 15 minutes et une personne qui ne fait que passer les assiettes. Si des clients ont attendu, prévenez l'équipe de le dire avant qu'ils ne le demandent.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("stagiaires?"),
+      mots("seule?s?|remplacer?|peut faire|droit de faire|service entier|fermeture|ouverture|a la place"),
+    ],
+    sauf: mots("combien|machine|trancheu\\w*|repas|pay\\w*|heures?"),
+    dit: {
+      titre: "Ce qu'un stagiaire peut faire",
+      texte:
+        "Un stagiaire apprend, il ne tient pas un poste. Il ne remplace pas un salarié absent et n'aide pas à passer un pic de travail. Gardez son tuteur ou un salarié avec lui pendant le service, surtout près du feu, des couteaux et des machines. Suivez les tâches écrites dans la convention de stage ; si vous avez besoin de bras, prenez un extra déclaré.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?|employee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|barman|chef|second|apprentie?"),
+      mots(
+        "travaille (?:tres |vraiment |super )?mal|(?:est|sont) (?:tres |vraiment |trop |super )?(?:mauvaise?s?|nulle?s?|incompetente?s?|pas (?:bonne?s?|a la hauteur|au niveau|doue\\w*))",
+      ),
+    ],
+    sauf: mots("combien|avis|clients?|ventes?|sommelier"),
+    dit: {
+      titre: "Un salarié qui n'est pas au niveau",
+      texte:
+        "Dites-lui des faits précis, pas un jugement : quelle tâche, quel jour, ce que vous attendiez. Montrez le bon geste, mettez-le à côté de quelqu'un d'expérimenté, puis refaites le point dans deux semaines avec un ou deux objectifs. S'il est en période d'essai, elle sert à cela : regardez sa date de fin et le délai de prévenance dans son contrat avant de décider.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
       certitude: "partielle",
     },
   },
