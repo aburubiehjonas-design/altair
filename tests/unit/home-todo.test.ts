@@ -44,6 +44,7 @@ describe("accueil « À faire » : règle de priorité", () => {
   it("range par niveau, puis date la plus proche, puis plus gros montant", () => {
     const list = rankTodos([
       t({ key: "temps" }),
+      t({ key: "ce-soir", level: "jour" }),
       t({ key: "semaine-tard", level: "semaine", date: "2026-12-20" }),
       t({ key: "semaine-petit", level: "semaine", date: "2026-12-15", amount: "10.00" }),
       t({ key: "semaine-gros", level: "semaine", date: "2026-12-15", amount: "1240.50" }),
@@ -52,11 +53,21 @@ describe("accueil « À faire » : règle de priorité", () => {
     ]);
     expect(list.map((x) => x.key)).toEqual([
       "urgent",
+      "ce-soir",
       "semaine-gros",
       "semaine-petit",
       "semaine-tard",
       "semaine-sans-date",
       "temps",
+    ]);
+  });
+
+  it("à échéance égale, l'heure limite la plus proche d'abord (C08-264)", () => {
+    const at = (key: string, hour?: string) => t({ key, level: "jour", date: "2026-12-30", hour });
+    expect(rankTodos([at("sans-heure"), at("15h", "15:00"), at("11h", "11:00")]).map((x) => x.key)).toEqual([
+      "11h",
+      "15h",
+      "sans-heure",
     ]);
   });
 
@@ -156,6 +167,7 @@ describe("accueil « À faire » : liste longue (C08-134)", () => {
     expect(foldTasks("semaine", list(9))).toEqual({ first: list(5), rest: [5, 6, 7, 8] });
     expect(foldTasks("semaine", list(6)).rest).toEqual([]);
     expect(foldTasks("temps", list(7)).rest).toHaveLength(2);
+    expect(foldTasks("jour", list(9)).rest).toEqual([]);
     expect(foldTasks("urgent", list(30))).toEqual({ first: list(30), rest: [] });
   });
 });
@@ -275,8 +287,8 @@ describe("accueil « À faire » : sources", () => {
       action: "Relever",
     });
     expect(out[0]!.detail).toContain("prévu à 11:00");
-    expect(out[1]).toMatchObject({ level: "semaine", title: "Nettoyage", href: "/haccp/Plonge", minutes: 5 });
-    expect(out[2]).toMatchObject({ level: "semaine", title: "Relevé de température", href: "/haccp/Soir" });
+    expect(out[1]).toMatchObject({ level: "jour", title: "Nettoyage", href: "/haccp/Plonge", minutes: 5 });
+    expect(out[2]).toMatchObject({ level: "jour", title: "Relevé de température", href: "/haccp/Soir" });
     expect(out[2]!.detail).toContain("avant 19:00");
   });
 
@@ -294,7 +306,7 @@ describe("accueil « À faire » : sources", () => {
     }));
     const out = fromHaccpNow(list, "2026-12-19", { homeHref: "/haccp" });
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ level: "semaine", title: "16 nettoyages", minutes: 80 });
+    expect(out[0]).toMatchObject({ level: "jour", title: "16 nettoyages", minutes: 80 });
     // L'heure d'abord : la liste des noms peut être coupée au téléphone (tour 42).
     expect(out[0]!.detail).toBe("avant 15:00 · Poste 0, Poste 1, Poste 2…");
     expect(out.some((t) => t.level === "urgent")).toBe(false);
@@ -385,6 +397,11 @@ describe("Accueil : nombres justes quand des tâches se regroupent (audit 360°,
     expect(fromDeliveries([...late, row("5", "a_venir"), row("6", "a_venir", true)], () => null)).toMatchObject([
       { title: "Transmettre la commande à Fournisseur 6", level: "urgent", href: "/achats/commandes/6" },
       { title: "4 livraisons en retard", minutes: 20, href: "/achats/receptions" },
+    ]);
+    // C08-264 : ce qui arrive aujourd'hui n'est pas « Cette semaine ».
+    expect(fromDeliveries([row("7", "aujourdhui"), row("8", "en_retard")], () => null)).toMatchObject([
+      { title: "Recevoir Fournisseur 8", level: "semaine" },
+      { title: "Recevoir Fournisseur 7", level: "jour" },
     ]);
     const tile = dayTiles({ deliveries: { today: ["Primeur A"], late: 2, unsent: 1 } }, undefined, null)[0]!;
     expect(tile).toMatchObject({ value: "Primeur A", detail: "1 commande à transmettre · 2 en retard", warn: true });
