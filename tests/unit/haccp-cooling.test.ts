@@ -109,6 +109,10 @@ describe("refroidissement rapide : courbe mesurée", () => {
     expect(dangerExitText({ ...row, dangerMinutes: null, dangerExitAt: null, endTemp: "8.0" })).toBe(
       "sous 10 °C à la dernière mesure (13:35)",
     );
+    // C01-302 : annulé avant la fin, il restait « en cours » pour toujours au registre, à l'export et au dossier.
+    const ouvert = { ...row, dangerMinutes: null, dangerExitAt: null, status: "en_cours", endAt: null };
+    expect(dangerExitText(ouvert)).toBe("en cours");
+    expect(dangerExitText({ ...ouvert, cancelledAt: at(20) })).toBe("annulé avant la mesure de fin");
   });
 });
 

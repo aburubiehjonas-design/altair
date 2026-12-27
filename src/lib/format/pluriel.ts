@@ -13,7 +13,7 @@ export function pluriel(n: number | string | bigint | null | undefined, one: str
             .replace(",", "."),
         );
   const plural = Number.isFinite(value) && Math.abs(value) >= 2;
-  return `${n ?? 0} ${plural ? (many ?? pluralWords(one)) : one}`;
+  return `${typeof n === "number" ? n.toLocaleString("fr-FR") : (n ?? 0)} ${plural ? (many ?? pluralWords(one)) : one}`;
 }
 
 /** Le mot seul, accordé au nombre : `${pluriel(n, "facture")} sans montant : ${accord(n, "non comptée")}` (C08-218). */

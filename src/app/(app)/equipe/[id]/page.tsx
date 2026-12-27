@@ -133,7 +133,7 @@ export default async function EmployeePage({
       )}
       {tab === "contrats" && contractAlerts.length > 0 && (
         <div className="mb-4" data-contract-warnings>
-          <Alert tone="warning" title="À vérifier sur le contrat en cours">
+          <Alert tone="warning" title="À vérifier sur les contrats">
             <ul className="list-disc space-y-1 pl-5">
               {contractAlerts.map((w) => (
                 <li key={w}>{w}</li>

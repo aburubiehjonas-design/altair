@@ -8,6 +8,7 @@ import { listCampaigns, segmentCounts } from "@/lib/services/marketing/marketing
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
@@ -56,27 +57,27 @@ export default async function MarketingPage({
           <Card>
             <p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p>
             <p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg" data-consenting>
-              {counts.accord}
+              {nombre(counts.accord ?? 0)}
             </p>
           </Card>
           <Card>
             <p className="text-xs text-muted">À faire revenir</p>
             <p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">
-              {counts.inactifs}
+              {nombre(counts.inactifs ?? 0)}
             </p>
             <p className="text-xs text-muted">pas venus depuis 90 jours</p>
           </Card>
           <Card>
             <p className="text-xs text-muted">Anniversaires à venir</p>
             <p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">
-              {counts.anniversaire}
+              {nombre(counts.anniversaire ?? 0)}
             </p>
             <p className="text-xs text-muted">30 prochains jours</p>
           </Card>
           <Card>
             <p className="text-xs text-muted">Habitués</p>
             <p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">
-              {counts.habitues}
+              {nombre(counts.habitues ?? 0)}
             </p>
             <p className="text-xs text-muted">3 visites et plus</p>
           </Card>
@@ -102,7 +103,7 @@ export default async function MarketingPage({
                     <span className="block text-xs text-muted">{segmentLabel(t.segment)}</span>
                   </span>
                   <span className="num shrink-0 text-right">
-                    <span className="block font-semibold">{count}</span>
+                    <span className="block font-semibold">{nombre(count)}</span>
                     <span className="block text-xs text-muted">{count >= 2 ? "clients" : "client"}</span>
                   </span>
                 </Link>
@@ -148,8 +149,11 @@ export default async function MarketingPage({
                       {c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}
                     </span>
                   </span>
-                  <Badge tone={c.status === "envoyee" ? "success" : "neutral"}>
-                    {c.status === "envoyee" ? "Envoyée" : "Brouillon"}
+                  {c.delivery?.failed ? (
+                    <Badge tone="warning">{pluriel(c.delivery.failed, "e-mail non remis", "e-mails non remis")}</Badge>
+                  ) : null}
+                  <Badge tone={c.delivery?.pending ? "warning" : c.status === "envoyee" ? "success" : "neutral"}>
+                    {c.delivery?.pending ? "Envoi en cours" : c.status === "envoyee" ? "Envoyée" : "Brouillon"}
                   </Badge>
                   {c.results && (
                     <span className="w-full pl-8 text-xs" data-campaign-stats>

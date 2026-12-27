@@ -5,6 +5,7 @@ import { buttonClass, type Variant } from "./button-class";
 import { cn } from "./cn";
 import { Bulle } from "./bulle";
 import { MonthInput } from "./month-input";
+import { UrlInput } from "./url-input";
 import { PageDescription } from "./page-description";
 
 export { buttonClass };
@@ -183,6 +184,7 @@ export function Input({ className, ...given }: ComponentProps<"input">) {
         className={cn(field, width(className), className)}
       />
     );
+  if (props.type === "url") return <UrlInput {...props} className={cn(field, width(className), className)} />;
   return <input className={cn(field, width(className), className)} {...props} />;
 }
 export function Select({ className, ...props }: ComponentProps<"select">) {

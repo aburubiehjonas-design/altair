@@ -13,7 +13,15 @@
  * Les mêmes accès que les avis (demande d'accès Business Profile) sont nécessaires ; sans eux, Google répond quota 0.
  */
 import { GBP_INFO, GoogleError, call, defaultFetcher, httpsUri, isLocationName, type GoogleFetcher } from "./business";
-import { fromGoogleHours, fromGoogleSpecialHours, type SpecialDay, type WeekHours } from "./fiche-edit";
+import {
+  DAYS as WEEK,
+  fromGoogleHours,
+  fromGoogleSpecialHours,
+  type Day,
+  type Slot,
+  type SpecialDay,
+  type WeekHours,
+} from "./fiche-edit";
 import { logged } from "@/lib/fallback";
 
 export const GBP_PERF = "https://businessprofileperformance.googleapis.com/v1";
@@ -204,7 +212,7 @@ export async function fetchSearchKeywords(
 
 const READ_MASK =
   "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,profile,openInfo,metadata";
-const DAYS: Record<string, string> = {
+const DAYS: Record<Day, string> = {
   MONDAY: "lun.",
   TUESDAY: "mar.",
   WEDNESDAY: "mer.",
@@ -213,10 +221,10 @@ const DAYS: Record<string, string> = {
   SATURDAY: "sam.",
   SUNDAY: "dim.",
 };
-const hm = (t: unknown) => {
-  const o = obj(t);
-  return `${num(o.hours)} h${o.minutes ? ` ${String(num(o.minutes)).padStart(2, "0")}` : ""}`;
-};
+const hm = (t: string, closing = false) =>
+  closing && t === "00:00" ? "24 h" : `${Number(t.slice(0, 2))} h${t.endsWith(":00") ? "" : ` ${t.slice(3)}`}`;
+const slotText = (s: Slot) =>
+  s.open === "00:00" && s.close === "00:00" ? "24 h sur 24" : `${hm(s.open)} – ${hm(s.close, true)}`;
 
 /** Fiche telle que Google l'affiche : coordonnées, catégories, horaires, description. */
 export async function fetchFicheInfo(
@@ -229,23 +237,16 @@ export async function fetchFicheInfo(
   const o = await get(token, `${GBP_INFO}/${locationId(locationName)}?readMask=${READ_MASK}`, f);
   const addr = obj(o.storefrontAddress);
   const cats = obj(o.categories);
-  const periods = arr(obj(o.regularHours).periods);
-  const days = Object.keys(DAYS).map((d) => ({ d, p: periods.filter((p) => p.openDay === d) }));
-  const open = days.filter((x) => x.p.length);
-  const same =
-    open.length > 0 &&
-    open.every(
-      (x) =>
-        JSON.stringify(x.p.map((p) => [p.openTime, p.closeTime])) ===
-        JSON.stringify(open[0]!.p.map((p) => [p.openTime, p.closeTime])),
-    );
+  // Mêmes règles que la semaine modifiable : une seule plage « lundi 0 h à dimanche 24 h » ouvre chaque jour, pas le lundi seul.
+  const week = fromGoogleHours(o.regularHours);
+  const open = WEEK.filter((d) => week[d].length);
+  const line = (d: Day) => week[d].map(slotText).join(" et ");
+  const same = open.length > 0 && open.every((d) => line(d) === line(open[0]!));
   const hours = !open.length
     ? null
     : same
-      ? `${open.length === 7 ? "Tous les jours" : open.map((x) => DAYS[x.d]).join(", ")}, ${open[0]!.p.map((p) => `${hm(p.openTime)} – ${hm(p.closeTime)}`).join(" et ")}`
-      : open
-          .map((x) => `${DAYS[x.d]} ${x.p.map((p) => `${hm(p.openTime)} – ${hm(p.closeTime)}`).join(" et ")}`)
-          .join(" · ");
+      ? `${open.length === 7 ? "Tous les jours" : open.map((d) => DAYS[d]).join(", ")}, ${line(open[0]!)}`
+      : open.map((d) => `${DAYS[d]} ${line(d)}`).join(" · ");
   return {
     title: str(o.title),
     phone: str(obj(o.phoneNumbers).primaryPhone),
@@ -272,7 +273,7 @@ export async function fetchFicheInfo(
       .slice(0, 100),
     reviewUri: httpsUri(obj(o.metadata).newReviewUri),
     mapsUri: httpsUri(obj(o.metadata).mapsUri),
-    week: open.length ? fromGoogleHours(o.regularHours) : null,
+    week: open.length ? week : null,
   };
 }
 

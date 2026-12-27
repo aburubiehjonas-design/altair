@@ -3,6 +3,8 @@ import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";
+import { monthQuote, priceLabel } from "@/lib/billing/pricing";
+import { PAGES } from "@/lib/site/nav-links";
 import { frNode } from "@/lib/site/typo";
 import { phoneVariant, shotSizes, shotSrcSet } from "@/lib/site/shots";
 
@@ -256,7 +258,15 @@ export function PageHero({
 }
 
 /** `second` : page Démonstration, où le deuxième bouton menait à la page elle-même (tour 48). */
-export function FinalCta({ signupOpen, second }: { signupOpen: boolean; second?: { href: string; label: string } }) {
+export function FinalCta({
+  signupOpen,
+  second,
+  prix = true,
+}: {
+  signupOpen: boolean;
+  second?: { href: string; label: string };
+  prix?: boolean;
+}) {
   return (
     <section className="st-wrap st-ecran py-20 sm:py-28">
       <div
@@ -281,6 +291,21 @@ export function FinalCta({ signupOpen, second }: { signupOpen: boolean; second?:
             {second?.label ?? "Découvrir la démonstration"}
           </Link>
         </div>
+        {/* « L'essai est gratuit » ne va jamais sans la suite : le prix n'était dit que sur l'accueil et la FAQ (tour 52). */}
+        {prix && (
+          <>
+            <p className="mx-auto mt-8 max-w-xl text-body leading-relaxed text-muted" data-prix-final>
+              {frNode(
+                `Après la période gratuite : ${priceLabel(monthQuote().ht)} HT par mois et par restaurant, tous les modules compris, avec un engagement d'un an.`,
+              )}
+            </p>
+            {!second && (
+              <Link href={PAGES.tarifs.href} className="st-link mt-2">
+                Voir les tarifs
+              </Link>
+            )}
+          </>
+        )}
       </div>
     </section>
   );

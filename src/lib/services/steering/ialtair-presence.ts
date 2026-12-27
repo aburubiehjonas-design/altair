@@ -9,8 +9,10 @@ import { D, Money, toDecimal } from "@/lib/finance";
 import { accord, pluriel } from "@/lib/format/pluriel";
 import {
   demandeJoursPris,
+  correspond,
   estCePoste,
   heuresDUnePersonne,
+  lieuDemande,
   momentDemande,
   motifAbsence,
   motsPropres,
@@ -969,11 +971,27 @@ export const heuresTravail: Reponseur = async (d) => {
   const { from, to } = p.period;
   const nom = heuresDUnePersonne(d.texte);
   const ids = d.ids.slice(0, SITES_MAX);
-  const tous = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
+  const fiches = await listEmployees(d.ctx, ids, { status: "tous" });
+  const tous = fiches.map((x) => x.employee);
   const cites = nommees(tous, d.ecrit);
-  const equipe = cites.length || nom ? cites : tous;
+  // « Quel serveur a fait le plus d'heures ? », « en cuisine » : ce poste ou cette équipe seulement.
+  const posteLu = cites.length || nom ? null : posteNomme(d.texte);
+  // « Quel serveur », « quel cuisinier » : toute l'équipe, car un chef de rang sert et un chef de partie cuisine aussi.
+  const metier = posteLu?.startsWith("serveu") ? "salle" : posteLu?.startsWith("cuisini") ? "cuisine" : null;
+  const deLEquipe = metier && tous.some((e) => correspond(e.team, metier)) ? metier : null;
+  const poste = deLEquipe ? null : posteLu,
+    lieu = deLEquipe ?? (cites.length || nom ? null : lieuDemande(d.texte));
+  const duGroupe = fiches
+    .filter(
+      (x) =>
+        (!poste || estCePoste(poste, normaliser(x.contract?.position ?? ""))) &&
+        (!lieu || correspond(x.employee.team, lieu)),
+    )
+    .map((x) => x.employee);
+  const groupe = poste ?? (lieu ? `équipe ${lieu}` : null);
+  const equipe = cites.length || nom ? cites : poste || lieu ? duGroupe : tous;
   const base = {
-    titre: "Heures de travail",
+    titre: `Heures de travail${groupe ? ` : ${groupe}` : ""}`,
     chiffres: [],
     liens: [
       equipe.length === 1
@@ -985,6 +1003,13 @@ export const heuresTravail: Reponseur = async (d) => {
     return blocChiffres("absences", d, p, {
       ...base,
       texte: `Je ne trouve personne du nom de « ${nom[0]!.toUpperCase()}${nom.slice(1)} » dans votre équipe.`,
+      certitude: "absente",
+      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+    });
+  if (groupe && !equipe.length)
+    return blocChiffres("absences", d, p, {
+      ...base,
+      texte: `Je ne trouve personne dans ce groupe (${groupe}) : je lis le poste du contrat et l'équipe de chaque fiche.`,
       certitude: "absente",
       liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
     });
@@ -1005,6 +1030,37 @@ export const heuresTravail: Reponseur = async (d) => {
       (l) => !borne || (borne[1] === "plus" ? l.minutes > Number(borne[2]) * 60 : l.minutes < Number(borne[2]) * 60),
     )
     .sort((a, b) => b.minutes - a.minutes);
+  // « Combien de dimanches a travaillé Lou ? » : ces jours-là, comptés un par un.
+  const lu = /(?<= |^)combien de (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?= |$)/.exec(
+    normaliser(d.ecrit),
+  )?.[1];
+  if (lu && lignes.length) {
+    const comptes = equipe
+      .map((e) => {
+        const jours = joursDe(e.id);
+        return { nom: nomDe(e), tous: jours.length, n: jours.filter((j) => nomJour(j.date) === lu).length };
+      })
+      .sort((a, b) => b.n - a.n);
+    const seul = comptes.length === 1 ? comptes[0]! : null;
+    return blocChiffres("absences", d, p, {
+      ...base,
+      titre: `${majuscule(lu)}s travaillés`,
+      texte: seul
+        ? `${seul.nom} : ${pluriel(seul.n, lu)} sur ${pluriel(seul.tous, "jour travaillé connu", "jours travaillés connus")}.`
+        : `${pluriel(comptes.filter((c) => c.n).length, "personne")} ${comptes.filter((c) => c.n).length > 1 ? "ont" : "a"} travaillé au moins un ${lu}.`,
+      certitude: "partielle",
+      ...(seul
+        ? {}
+        : {
+            tableau: {
+              colonnes: ["Personne", `${majuscule(lu)}s`],
+              nombres: [1],
+              lignes: comptes.map((c) => [c.nom, String(c.n)]),
+            },
+          }),
+      aSavoir: ["Compté d'après les heures validées, sinon pointées, sinon prévues au planning."],
+    });
+  }
   const total = lignes.reduce((n, l) => n + l.minutes, 0),
     jours = lignes.reduce((n, l) => n + l.jours, 0);
   const semaines = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) / 7;

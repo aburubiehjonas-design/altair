@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { CircleCheck, Link2Off } from "lucide-react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { confirmAction } from "../actions";
+import { AuthResult } from "../auth-result";
 import { MESSAGE_COUPURE, estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { Button, Label, buttonClass } from "@/components/ui/primitives";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -32,33 +34,43 @@ export function ConfirmBox() {
     );
   if (result === "ok")
     return (
-      <div role="status" className="space-y-3 text-sm" data-confirm-ok>
-        <p className="font-medium text-success">Adresse e-mail confirmée : votre compte est actif.</p>
+      <AuthResult
+        icon={CircleCheck}
+        tone="accent"
+        title="Adresse e-mail confirmée : votre compte est actif."
+        data-confirm-ok
+        actions={
+          <Link href="/login?confirme=1" className={buttonClass("primary")}>
+            Se connecter
+          </Link>
+        }
+      >
         <p>Connectez-vous avec votre adresse et le mot de passe choisi à l&apos;inscription.</p>
-        <Link href="/login?confirme=1" className={`${buttonClass()} w-full`}>
-          Se connecter
-        </Link>
-      </div>
+      </AuthResult>
     );
   if (!token || result === "invalid")
     return (
-      <div role="alert" className="space-y-3 text-sm" data-confirm-invalid>
+      <AuthResult
+        icon={Link2Off}
+        tone="warning"
+        title="Ce lien n'est plus valable"
+        data-confirm-invalid
+        actions={
+          <>
+            <Link href="/inscription/renvoyer" className={buttonClass("primary")}>
+              Recevoir un nouveau lien
+            </Link>
+            <Link href="/login" className={buttonClass("secondary")}>
+              Se connecter
+            </Link>
+          </>
+        }
+      >
         <p>
-          Ce lien n&apos;est plus valable : déjà utilisé, expiré (24 heures), incomplet ou bloqué après trop de mots de
-          passe incorrects.
+          Il a déjà servi, il a plus de 24 heures, il est incomplet ou trop de mots de passe faux l&apos;ont bloqué.
         </p>
-        <p className="text-muted">
-          Si votre adresse est déjà confirmée, connectez-vous simplement. Sinon, demandez un nouveau lien.
-        </p>
-        <div className="space-y-3 pt-2">
-          <Link href="/inscription/renvoyer" className={`${buttonClass()} w-full`}>
-            Recevoir un nouveau lien
-          </Link>
-          <Link href="/login" className={`${buttonClass("secondary")} w-full`}>
-            Se connecter
-          </Link>
-        </div>
-      </div>
+        <p>Votre adresse est déjà confirmée ? Connectez-vous. Sinon, demandez un nouveau lien.</p>
+      </AuthResult>
     );
   return (
     <form

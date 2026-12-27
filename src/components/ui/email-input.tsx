@@ -25,9 +25,9 @@ export function EmailInput({
   return (
     <>
       <Input
+        type="email"
         {...props}
         ref={champ}
-        type="email"
         aria-describedby={decrit ? `${decrit} ${aide}` : aide}
         onChange={(e) => {
           setProche(adresseProche(e.target.value));

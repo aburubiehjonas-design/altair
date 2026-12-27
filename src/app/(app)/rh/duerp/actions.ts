@@ -8,6 +8,7 @@ import {
   archiveDuerpRisk,
   archiveDuerpUnit,
   completeDuerpAction,
+  copyDuerp,
   loadDuerpTemplate,
   markDuerpSent,
   publishDuerp,
@@ -17,6 +18,7 @@ import {
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 
@@ -40,8 +42,20 @@ export async function loadTemplateAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
-    const r = await loadDuerpTemplate(s.ctx, str(f, "establishmentId"));
-    return ok(`Modèle chargé : ${r.units} unités et ${r.risks} risques à évaluer.`);
+    const r = await loadDuerpTemplate(s.ctx, str(f, "establishmentId"), undefined, f.getAll("units").map(String));
+    return ok(`Modèle chargé : ${pluriel(r.units, "unité")} et ${pluriel(r.risks, "risque")} à évaluer.`);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Unités et risques d'un autre restaurant, sans ses notes ni ses mesures (C06-196). */
+export async function copyDuerpAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    const r = await copyDuerp(s.ctx, str(f, "from"), str(f, "establishmentId"));
+    return ok(`Repris : ${pluriel(r.units, "unité")} et ${pluriel(r.risks, "risque")} à évaluer ici.`);
   } catch (e) {
     return fail(e);
   }
@@ -152,7 +166,9 @@ export async function completeAction(_p: FormState, f: FormData): Promise<FormSt
   const s = await requirePage("compliance.manage");
   try {
     await completeDuerpAction(s.ctx, str(f, "id"));
-    return ok("Action terminée. Publiez une nouvelle version pour la montrer en cas de contrôle.");
+    return ok(
+      "Action terminée, ajoutée aux mesures existantes. Le danger a baissé ? Revoyez la note du risque, puis publiez.",
+    );
   } catch (e) {
     return fail(e);
   }

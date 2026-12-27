@@ -53,6 +53,26 @@ export const marketingManagers = async (organizationId: string, establishmentId:
     .filter((m) => m.access && hasPermission(m.subject, "marketing.manage"))
     .map((m) => m.id);
 
+/**
+ * Publication déposée « à valider » par quelqu'un d'autre (campagne du groupe, copie d'un autre restaurant) : l'équipe du
+ * restaurant est prévenue, sauf son auteur. Personne ne l'apprenait, et l'heure prévue passait sans rien publier (C04-260).
+ */
+export async function tellPostToApprove(
+  tx: DB | Tx,
+  organizationId: string,
+  authorId: string,
+  p: { id: string; establishmentId: string; from: string },
+) {
+  const to = (await marketingManagers(organizationId, p.establishmentId, tx)).filter((id) => id !== authorId);
+  await notify(tx, organizationId, to, {
+    kind: "social_a_valider",
+    establishmentId: p.establishmentId,
+    title: "Publication Instagram / Facebook à valider",
+    body: `${p.from} : relisez, adaptez si besoin, puis validez ou annulez. Rien ne part sans votre accord.`,
+    href: `/reseaux-sociaux/${p.id}`,
+  });
+}
+
 /** Attente entre deux lectures de l'état d'un conteneur Instagram. */
 const publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

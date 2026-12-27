@@ -63,7 +63,7 @@ export async function GET(req: Request) {
       cell(r.employee.name),
       cell(r.employee.team),
       cell(r.contract ? contractKindLabel(r.contract.kind) : ""),
-      r.contract?.weeklyHours?.replace(".", ",") ?? "",
+      r.contract?.inDays ? "forfait jours" : (r.contract?.weeklyHours?.replace(".", ",") ?? ""),
       decimalHours(r.workedMin),
       decimalHours(r.plannedMin),
       decimalHours(r.split.complementary),

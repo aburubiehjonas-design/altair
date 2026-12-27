@@ -257,7 +257,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."pareille epoque stade et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
+  ..."sylvestre pareille epoque stade et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
     " ",
   ),
 ]);
@@ -284,6 +284,12 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
       ? prochainJour(nomme[1]!, base.entiere.to, true)
       : dernierJour(nomme[1]!, addDaysIso(base.entiere.from, -1));
     return `${Number(jour.slice(8))} ${MOIS[Number(jour.slice(5, 7)) - 1]} ${jour.slice(0, 4)}`;
+  }
+  // « Le 12 novembre », puis « et le 13 ? » : le 13 novembre, et non celui du mois en cours (C19-287).
+  const n = /^(?:et |puis )?(?:pour )?(?:le |du |au )(1er|\d{1,2})$/.exec(texte)?.[1];
+  if (n && base.nature === "jour") {
+    const meme = dateDe(annee(base.entiere.from), Number(base.entiere.from.slice(5, 7)), parseInt(n, 10));
+    return meme && `${Number(meme.slice(8))} ${MOIS[Number(meme.slice(5, 7)) - 1]} ${meme.slice(0, 4)}`;
   }
   if (/(?<= |^)trimestre (?:d apres|suivant)(?= |$)/.test(texte) && base.nature === "plage") {
     const debut = addDaysIso(base.entiere.to, 1);
@@ -316,6 +322,11 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
     if (base.nature === "annee") return y;
     if (base.nature === "mois") return moisDit(`${y}${from.slice(4)}`);
     if (base.nature === "semaine") return semaineDite(addDaysIso(from, sens * 364));
+    // « De janvier à mars », puis « et l'an dernier ? » : les mêmes dates, un an plus tôt (C19-287).
+    if (base.nature === "plage" && nbJours(base.entiere) < 366) {
+      const decale = (d: string) => jourDit(`${Number(d.slice(0, 4)) + sens}${d.slice(4).replace("02-29", "02-28")}`);
+      return `du ${decale(from)} au ${decale(base.entiere.to)}`;
+    }
     return base.nature === "jour" && from.slice(5) !== "02-29" ? jourDit(`${y}${from.slice(4)}`) : null;
   }
   if (unite === "jour") return base.nature === "jour" ? jourDit(addDaysIso(from, sens)) : null;

@@ -157,6 +157,10 @@ describe("À faire maintenant (v0.383)", () => {
     await accesArrete(A.ctx.organizationId, true);
     expect((await runHaccpLateAlerts(at("11:50"))).sent).toBe(0);
     await accesArrete(A.ctx.organizationId, false);
+    // C16-207 : personne pour le recevoir, le rappel n'est pas noté comme envoyé.
+    await db.update(schema.users).set({ disabledAt: new Date() });
+    expect(await runHaccpLateAlerts(at("11:50"))).toEqual({ sent: 0, establishments: 0 });
+    await db.update(schema.users).set({ disabledAt: null });
     const r1 = await runHaccpLateAlerts(at("11:50"));
     expect(r1.sent).toBe(1);
     const again = await runHaccpLateAlerts(at("12:05"));

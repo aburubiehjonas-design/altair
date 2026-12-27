@@ -20,6 +20,7 @@ import { nombre } from "@/lib/format/nombre";
 import { ALL_MAX } from "@/lib/purchasing/mercuriale-pages";
 import { mercurialesData } from "./mercuriales-donnees";
 import { MercurialesTable } from "./mercuriales-tableau";
+import { closeNote } from "@/lib/purchasing/product-search";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 
@@ -52,6 +53,7 @@ export default async function MercurialesPage({
     link,
     logos,
     matching,
+    close,
     noVat,
     offers,
     own,
@@ -169,7 +171,7 @@ export default async function MercurialesPage({
             </option>
           ))}
         </Select>
-        <label className="relative min-w-60 flex-1">
+        <label className="relative min-w-[min(15rem,100%)] flex-1">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
             aria-hidden
@@ -258,6 +260,11 @@ export default async function MercurialesPage({
             </Link>
           ))}
         </nav>
+      )}
+      {close && rows.length > 0 && (
+        <p role="status" className="mb-3 text-sm text-warning" data-close-names>
+          {closeNote(sp.q ?? "")}
+        </p>
       )}
       {!rows.length ? (
         <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>

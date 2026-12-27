@@ -182,7 +182,7 @@ describe("autres tournures", () => {
     ["Qui offre le plus de cafés ?", "Remises par personne"],
     ["Combien de clients viennent sans réserver ?", "Clients sans réservation"],
     ["Combien j'ai de tables ?", "Tables de la salle"],
-    ["Le SMIC augmente en janvier ?", "SMIC"],
+    ["Le SMIC augmente en janvier ?", "Le SMIC au 01/01/2027"],
     ["Je peux payer en espèces mon fournisseur ?", "Payer un fournisseur en espèces"],
     ["Combien coûte l'équipe de demain ?", "Masse salariale"],
   ])("%s", async (question, titre) => {

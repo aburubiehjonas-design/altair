@@ -1,6 +1,6 @@
 "use client";
 
-import { searchRank } from "@/lib/purchasing/product-search";
+import { closeNames, searchRank } from "@/lib/purchasing/product-search";
 
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -32,10 +32,19 @@ export function useListeProduits({
   const dq = useDeferredValue(q);
   const favSet = useMemo(() => new Set(favs), [favs]);
   // Recherche au fil de la frappe (v0.420) : seuls les produits dont un mot commence par la saisie restent, le nom qui commence par elle d'abord.
+  // Rien trouvé : les noms les plus proches (« mozarella »), annoncés comme tels.
+  const close = useMemo(() => {
+    const t = dq.trim();
+    if (!t || items.some((it) => searchRank(it.name, it.family, t) !== null)) return null;
+    return closeNames(
+      items.map((it) => it.name),
+      t,
+    );
+  }, [items, dq]);
   const base = useMemo(() => {
     const t = dq.trim();
     const kept = items
-      .map((it) => ({ it, r: t ? searchRank(it.name, it.family, t) : 0 }))
+      .map((it) => ({ it, r: close ? (close.has(it.name) ? 0 : null) : t ? searchRank(it.name, it.family, t) : 0 }))
       .filter(
         ({ it, r }) =>
           r !== null &&
@@ -44,7 +53,7 @@ export function useListeProduits({
       );
     if (t) kept.sort((a, b) => a.r! - b.r!);
     return kept.map((k) => k.it);
-  }, [items, onlySup, dq, favOnly, favSet]);
+  }, [items, onlySup, dq, favOnly, favSet, close]);
   // Catégorie touchée (v0.666) : la pastille change tout de suite, la liste suit juste après sans bloquer le doigt.
   const df = useDeferredValue(filter);
   const shown = useMemo(
@@ -146,6 +155,7 @@ export function useListeProduits({
   return {
     q,
     setQ,
+    closeTo: close && shown.length ? dq : null,
     filter,
     setFilter,
     favOnly,

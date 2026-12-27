@@ -39,8 +39,8 @@ describe("journée de service des ventes", () => {
     expect(t.find((x) => x.ticketRef === "A")!.time).toBe("23:40");
   });
 
-  it("affluence : 23 h puis 0 h, sans colonnes vides avant l'ouverture", () => {
-    const d = computeSalesDetail({
+  it("affluence : 23 h puis 0 h, sans colonnes vides avant l'ouverture", async () => {
+    const d = await computeSalesDetail({
       period: { from: "2026-12-18", to: "2026-12-18" },
       lines: [sale("A", "21:15"), sale("B", "23:40"), sale("C", "01:05")],
       lastSyncAt: null,

@@ -55,7 +55,8 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
 
 export type PayrollRow = {
   employee: { id: string; name: string; team: string };
-  contract: { kind: string; weeklyHours: string | null } | null;
+  /** `inDays` : forfait en jours ; la durée hebdomadaire d'origine reste enregistrée, mais elle ne se montre pas (CA02-92). */
+  contract: { kind: string; weeklyHours: string | null; inDays: boolean } | null;
   workedMin: number;
   plannedMin: number;
   /**
@@ -432,7 +433,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
       const c = own.filter((x) => !x.endDate || x.endDate >= from).at(-1) ?? null;
       const row: PayrollRow = {
         employee: { id: p.id, name: fullName(p), team: p.team },
-        contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours } : null,
+        contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours, inDays: workRegime(c) === "jours" } : null,
         workedMin: 0,
         plannedMin: 0,
         days: { validated: 0, clock: 0, planned: 0, plannedPast: 0 },

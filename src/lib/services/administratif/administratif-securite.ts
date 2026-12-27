@@ -224,7 +224,11 @@ async function remindersOf(
     out.push({
       key: "duerp-accident",
       label: "Document unique (DUERP) à relire après un accident",
-      detail: `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
+      // Le même jour, « version du 25, avant l'accident » ne se comprenait pas (C06-194).
+      detail:
+        duerp.accident === duerp.publishedOn
+          ? `accident noté le ${fr(duerp.accident)}, après la version publiée le même jour`
+          : `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
       late: false,
       date: null,
       href,

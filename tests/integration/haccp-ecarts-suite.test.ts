@@ -7,6 +7,7 @@ import { addExpiryLot, closeExpiryLot } from "@/lib/services/haccp/stock-expiry"
 import { closeCorrectiveAction, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { createSensor } from "@/lib/services/haccp/haccp-sensors";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { startSupplierRecall } from "@/lib/services/haccp/haccp-alerts";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Tour 18 : un écart par panne de sonde, et l'écart « DLC dépassée » suit le lot. Données fictives. */
@@ -102,4 +103,24 @@ it("C01-177 : pas de lot à date limite sur un produit archivé", async () => {
   await db.update(P).set({ archivedAt: new Date() }).where(eq(P.id, item));
   await expect(lot("2026-12-20")).rejects.toThrow(/archivé/);
   await db.update(P).set({ archivedAt: null }).where(eq(P.id, item));
+});
+
+it("C12-145 : le rappel ne dit plus « en stock » un lot déjà écoulé ou jeté", async () => {
+  const add = async () =>
+    (
+      await addExpiryLot(A.ctx, {
+        establishmentId: est,
+        itemId: item,
+        kind: "dlc",
+        expiresOn: "2026-12-20",
+        receivedOn: "2026-11-20",
+        quantity: "2",
+        lotNumber: "RAPPEL-145",
+      })
+    ).id;
+  const [consumed] = [await add(), await add()];
+  await closeExpiryLot(A.ctx, consumed!, "ecoule");
+  const r = await startSupplierRecall(A.ctx, { establishmentIds: [est], product: "Crème", lot: "RAPPEL-145" });
+  const [gap] = await db.select().from(CA).where(eq(CA.id, r.opened[0]!.actionId));
+  expect(gap!.detail).toContain("1 lot en stock, 1 lot clos");
 });

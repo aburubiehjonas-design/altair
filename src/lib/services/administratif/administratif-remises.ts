@@ -13,6 +13,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
 import { viewOf } from "@/lib/modules/packs";
+import { departedEmployees } from "./administratif-formations";
 import { openPacks } from "./administratif-annuaire";
 
 const R = schema.registerEntries,
@@ -26,12 +27,20 @@ const FORGET_AFTER_DAYS = 180;
 export async function workGear(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   const { entries } = await listRegister(ctx, establishmentId, "epi", today, dbx);
+  const left = await departedEmployees(
+    ctx.organizationId,
+    entries.flatMap((e) => (e.employeeId ? [e.employeeId] : [])),
+    today,
+    dbx,
+  );
   return entries.map((e) => ({
     id: e.id,
     topic: e.topic,
     title: e.title,
     employeeId: e.employeeId,
     employeeName: e.employeeName,
+    /** Dernier jour du contrat d'un salarié parti : rien n'est plus à remplacer, l'équipement est à récupérer (C06-202). */
+    leftOn: (e.employeeId && left.get(e.employeeId)) || null,
     performedOn: e.performedOn,
     nextDueOn: e.nextDueOn,
     quantity: e.quantity,
@@ -121,6 +130,12 @@ export async function handoversDue(
     )
     .orderBy(desc(R.performedOn), desc(R.createdAt));
   const followed = new Set(rows.filter((x) => x.establishmentId === establishmentId).map((x) => x.supplierId));
+  const left = await departedEmployees(
+    organizationId,
+    rows.flatMap((x) => (x.kind === "epi" && x.employeeId ? [x.employeeId] : [])),
+    today,
+    dbx,
+  );
   const seen = new Set<string>();
   const out = { gear: [] as string[], vigilance: [] as string[] };
   for (const x of rows) {
@@ -130,7 +145,7 @@ export async function handoversDue(
     const key = gear ? `${x.employeeId}|${topicKey(x)}` : `v|${x.supplierId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (gear ? x.gone : x.supplierArchived || x.supplierDeleted) continue;
+    if (gear ? x.gone || left.has(x.employeeId ?? "") : x.supplierArchived || x.supplierDeleted) continue;
     const due = gear ? x.nextDueOn : (x.nextDueOn ?? proposedNextDue("vigilance", "urssaf", x.performedOn));
     if (!due) continue;
     const { days } = dueState(due, within, today);

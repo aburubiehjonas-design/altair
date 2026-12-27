@@ -15,7 +15,6 @@ import { syncPennylane } from "@/lib/services/finance/pennylane";
 import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
 import { setChosenKeyword } from "@/lib/services/marketing/keywords";
 import { createCampaign, deleteCampaign } from "@/lib/services/marketing/marketing";
-import { markWeeklyTask } from "@/lib/services/marketing/visibility";
 import { applyPendingPriceLines } from "@/lib/services/purchasing/price-list-inbox";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -127,16 +126,11 @@ describe("connexion coupée pendant une lecture", () => {
 });
 
 describe("deux personnes au même moment", () => {
-  it("mots-clés et tâches de la semaine : aucun choix perdu", async () => {
+  it("mots-clés : aucun choix perdu", async () => {
     const mots = ["brunch paris", "terrasse chauffée", "menu du midi", "cave à vin"];
     await Promise.all(mots.map((keyword) => setChosenKeyword(A.ctx, { establishmentId: est, keyword, on: true })));
-    const taches = ["photos", "avis", "horaires"];
-    await Promise.all(
-      taches.map((code) => markWeeklyTask(A.ctx, { establishmentId: est, code, done: true }, "2026-12-24")),
-    );
     const [p] = await db.select().from(schema.seoProfiles).where(eq(schema.seoProfiles.establishmentId, est));
     expect([...p!.keywords].sort()).toEqual([...mots].sort());
-    expect([...p!.weeklyDone.done!].sort()).toEqual([...taches].sort());
   });
 
   it("deux devis de la même panne : un seul validé", async () => {

@@ -46,6 +46,11 @@ const B = schema.haccpImportBatches,
   R = schema.haccpImportedRecords;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHUNK = 1000;
+/**
+ * Version de la lecture d'un fichier, notée au journal avec chaque import. À augmenter quand une correction change la conformité
+ * lue : les fichiers importés avant sont alors relus une fois (haccp-import-relecture.ts). 2 : sens des titres (C01-298, C01-318).
+ */
+export const LECTURE = 2;
 const hash = (s: string | Uint8Array) => createHash("sha256").update(s).digest("hex");
 
 type BatchKind = ImportKind | typeof MIXED;
@@ -74,7 +79,7 @@ type Prepared = {
   sha256: string;
 };
 
-function parisNow(now: Date) {
+export function parisNow(now: Date) {
   const [d, time] = fmtDateTime(now).split(" ") as [string, string];
   return { day: d.split("/").reverse().join("-"), time };
 }
@@ -329,6 +334,7 @@ export async function commitHaccpImport(ctx: AccessContext, input: ImportInput, 
         kind,
         fileName: preview.fileName,
         sha256,
+        lecture: LECTURE,
         added,
         duplicates,
         unreadable: preview.unreadableCount,
@@ -418,7 +424,15 @@ export async function haccpImportFile(ctx: AccessContext, id: string, dbx: DB = 
   assertPermission(ctx, "haccp.view");
   if (!UUID.test(id)) throw new HaccpError("Import introuvable.", { code: "introuvable" });
   const [b] = await dbx
-    .select({ establishmentId: B.establishmentId, fileName: B.fileName, mime: B.mime, file: B.file })
+    .select({
+      establishmentId: B.establishmentId,
+      fileName: B.fileName,
+      mime: B.mime,
+      file: B.file,
+      kind: B.kind,
+      createdAt: B.createdAt,
+      cancelledAt: B.cancelledAt,
+    })
     .from(B)
     .where(and(eq(B.id, id), eq(B.organizationId, ctx.organizationId)));
   if (!b) throw new HaccpError("Import introuvable.", { code: "introuvable" });

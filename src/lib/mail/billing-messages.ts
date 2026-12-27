@@ -30,7 +30,7 @@ const REUSED =
 
 export const freeEndingMail = (o: Base & { offer: BillingOffer; until: Date; reused: boolean }): Mail => ({
   subject: `ALTAIR : votre accès devient payant le ${day(o.until)}`,
-  text: `Bonjour ${o.name},\n\n${OFFER_LABEL[o.offer]} ${deLieu(o.organization)} : votre accès est gratuit jusqu'à la veille du ${day(o.until)}.${o.reused ? ` ${REUSED}` : ""}\n\nPour continuer sans interruption, abonnez-vous dans Réglages, Abonnement. Il suffit de votre IBAN, et rien n'est prélevé pour la période gratuite. Chaque mois se paie d'avance.\n${o.link}\n\nPrix : ${PRICE}.\n\nSi vous ne faites rien, aucun paiement n'est demandé : l'accès s'arrête à cette date. Vos données sont conservées et vous pouvez les télécharger.${SIGN}`,
+  text: `Bonjour ${o.name},\n\n${OFFER_LABEL[o.offer]} ${deLieu(o.organization)} : votre accès est gratuit jusqu'au ${day(new Date(o.until.getTime() - 1))} compris.${o.reused ? ` ${REUSED}` : ""}\n\nPour continuer sans interruption, abonnez-vous dans Réglages, Abonnement. Il suffit de votre IBAN, et rien n'est prélevé pour la période gratuite. Chaque mois se paie d'avance.\n${o.link}\n\nPrix : ${PRICE}.\n\nSi vous ne faites rien, aucun paiement n'est demandé : l'accès s'arrête à cette date. Vos données sont conservées et vous pouvez les télécharger.${SIGN}`,
 });
 
 export const freeEndedMail = (o: Base & { reused: boolean }): Mail => ({
@@ -62,7 +62,7 @@ const transfer = (i: Pick<InvoiceMail, "iban" | "number">) =>
  */
 export function invoiceMail(o: Base & { invoice: InvoiceMail }): Mail {
   const i = o.invoice;
-  const amount = `${centsLabel(i.ttcCents).replace("-", "")} TTC`;
+  const amount = `${centsLabel(i.ttcCents).replace(/[-−]/, "")} TTC`;
   const all = o.link ? `\n\nVos factures :\n${o.link}` : "";
   if (i.kind === "avoir")
     return {

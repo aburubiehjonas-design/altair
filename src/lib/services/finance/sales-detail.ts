@@ -97,7 +97,8 @@ export async function getSalesDetail(
   const lines = sales.map(toLine),
     previousLines = previous ? previous.map(toLine) : null;
   await auTourSuivant();
-  return computeSalesDetail({
+  return await computeSalesDetail({
+    souffler: souffleur(),
     period,
     previousPeriod: opts.compare ?? null,
     lines,

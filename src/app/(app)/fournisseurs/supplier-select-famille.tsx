@@ -32,7 +32,8 @@ export function FenetreFamille({ c, families }: { c: ChoixFournisseurs; families
           </div>
           <div className="space-y-2 px-6 py-5 text-sm">
             <p className="text-muted">
-              {plural(selected.size, "fournisseur coché", "fournisseurs cochés")} : choisissez leur famille.
+              {plural(selected.size, "fournisseur coché", "fournisseurs cochés")} : choisissez{" "}
+              {selected.size > 1 ? "leur" : "sa"} famille.
             </p>
             <FamilyPicker
               id="bulk-family"

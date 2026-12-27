@@ -1,7 +1,7 @@
 /**
  * Contrôle des durées maximales et des repos sur les heures faites, pour la préparation de paie (C02-210, C02-216 à C02-219).
- * Lit ce que le mois ne contient pas : la veille du premier lundi, et les 11 semaines d'avant pour les seules personnes dont
- * une semaine est assez longue pour compter dans la moyenne. L'appelant a vérifié les droits et choisi les restaurants.
+ * Lit ce que le mois ne contient pas : la veille du premier lundi, et les 11 semaines d'avant de chaque salarié en heures. Une
+ * semaine courte peut suffire à dépasser la moyenne quand une semaine de congé sort du calcul (CA02-93). L'appelant a vérifié les droits et choisi les restaurants.
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { groupBy } from "@/lib/cache/memo";
@@ -13,7 +13,6 @@ import {
   averageOvers,
   doneBounds,
   legalOvers,
-  mayExceedAverage,
   mergeBounds,
   workRegime,
   type DoneDay,
@@ -136,7 +135,7 @@ export async function payrollLegalOvers(
   const working = people.filter((p) => p.done.length);
   const eve = addDays(from, -1);
   const eves = await doneBefore(organizationId, sites, working, eve, eve, dbx);
-  const long = working.filter((p) => mayExceedAverage(p.done));
+  const long = working.filter((p) => p.done.some((d) => d.regime === "heures"));
   const past = await doneBefore(organizationId, sites, long, addDays(from, -77), eve, dbx);
   return new Map(
     working.map((p) => {

@@ -15,6 +15,8 @@ import {
   calculer,
   demandeSmic,
   heuresDuSmic,
+  smicAutreDate,
+  minimumHcr,
   smicDuJour,
   jourFerie,
   vacancesScolaires,
@@ -77,7 +79,11 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
       propose(),
     );
   // « Lequel est le plus rentable ? » sans rien avant : rien à départager.
-  if (!avant?.sujets.length && !site.plusieurs && /^(?:lequel|laquelle|qui en)(?= )/.test(l.texte))
+  if (
+    !avant?.sujets.length &&
+    !site.plusieurs &&
+    /^(?:lequel|laquelle|qui en(?! (?:cuisine|salle|plonge|terrasse)))(?= )/.test(l.texte)
+  )
     return fin(
       [
         bloc({
@@ -117,7 +123,9 @@ export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
       ? null
       : demandeSmic(l.texte) || heuresDuSmic(l.texte)
         ? smicDuJour(today, heuresDuSmic(l.texte))
-        : (jourFerie(l.texte) ??
+        : (smicAutreDate(l.texte, today) ??
+          minimumHcr(l.texte, today) ??
+          jourFerie(l.texte) ??
           vacancesScolaires(l.texte, today) ??
           temperatureConseillee(l.texte) ??
           tauxTva(l.texte) ??

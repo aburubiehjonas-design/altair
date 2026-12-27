@@ -32,10 +32,34 @@ export function deuxProduits(texte: string): [string, string, string] | null {
     new RegExp(
       `^(?:est ce que |est ce qu )?(?:je |on |nous )(?:vends?|vendons|fais|fait|sers|sert) (?:plus|moins|autant) (?:de |d )?(${PRODUIT}) (?:que|qu|ou) (?:de |d |les? |la |des )?(${PRODUIT})(?= |$)`,
     ).exec(texte) ??
+    // « La formule midi marche mieux que le plat du soir ? », « le café se vend plus que le vin ? »
+    new RegExp(
+      `^(?:est ce que |est ce qu )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:se )?(?:vend\\w*|marche\\w*|part\\w*|sort\\w*|rapporte\\w*|cartonne\\w*)(?: (?:il|elle|ils|elles))? (?:plus|moins|mieux|autant|aussi bien) (?:que|qu) (?:de |d )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT})(?= |$)`,
+    ).exec(texte) ??
+    // « Formule midi ou plat du soir en novembre ? » : rien d'autre que les deux produits et une période.
+    new RegExp(
+      `^(?:le |la |les |l )?(${PRODUIT}) ou (?:le |la |les |l )?(${PRODUIT})(?: (?:en (?:${MOIS})(?: 20\\d\\d)?|ce mois(?: ci)?|cette semaine|cette annee|le mois dernier|la semaine derniere))?$`,
+    ).exec(texte) ??
+    // « Entre le café et le vin, lequel rapporte le plus ? », « le vin ou le café, qu'est-ce qui se vend le plus ? »
+    new RegExp(
+      `^(?:entre )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:et|ou) (?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:lequel|laquelle|lesquels|qu est ce qui|qui|c est quoi|quel est) (?=.*(?:plus|moins|mieux))(?:.*(?<= ))?(?:vend\\w*|marche\\w*|rapporte\\w*|part\\w*|sort\\w*|plait|vendue?)(?= |$)`,
+    ).exec(texte) ??
+    new RegExp(
+      `^(?:lequel|laquelle|qu est ce qui) (?:se )?(?:vend|marche|rapporte|part|sort|plait) (?:le )?(?:plus|moins|mieux) (?:entre )?(?:le |la |les |l )?(${PRODUIT}) (?:et|ou) (?:le |la |les |l )?(${PRODUIT})(?= |$)`,
+    ).exec(texte) ??
     new RegExp(
       `^(?:compare|comparer|comparaison|difference)(?: moi)?(?: (?:entre|ventes?|de|des|d))* (?:le |la |les |l )?(${PRODUIT}) (?:et|avec|a|contre|ou) (?:de |d |le |la |les |l |des )?(${PRODUIT})(?= |$)`,
     ).exec(texte);
   return m && m[1] !== m[2] ? [m[1]!, m[2]!, quand(texte)] : null;
+}
+
+/** « Combien d'argent entre et sort cette semaine ? » : sa période, ou `null` si la question ne demande pas les deux sens. */
+export function entreesEtSorties(texte: string): string | null {
+  const m =
+    /^(?:combien d argent (?:va )?|(?:l |mon )argent qui |(?:les |mes )?)(?:(?:r?entre\w*|r?entrees?) et (?:qui )?(?:ressort|sort\w*)|sort\w* et (?:qui )?r?entre\w*)(?: d argent)?(?: (.+))?$/.exec(
+      texte,
+    );
+  return m ? (m[1] ?? "") : null;
 }
 
 /** « Je voudrais savoir si… », « dis-moi si… » : la question vient après. */
@@ -52,6 +76,11 @@ const LEQUEL_DES_MOIS = new RegExp(
   `^(?:lequel|quel mois) (?:est |a ete |etait |a |marche )?(?:le )?(?:plus |moins )?(?:meilleur|mieux|bon|fort|pire|calme)(?: marche)? (?:entre )?((?:${MOIS})(?: 20\\d\\d)?) (?:et|ou) ((?:${MOIS})(?: 20\\d\\d)?)$`,
 );
 
+/** « Entre novembre et décembre, lequel est le meilleur ? », « novembre ou décembre, quel mois a été le plus calme ? » */
+const DE_CES_MOIS_LEQUEL = new RegExp(
+  `^(?:entre )?((?:${MOIS})(?: 20\\d\\d)?) (?:et|ou) ((?:${MOIS})(?: 20\\d\\d)?) (?:lequel|quel mois|c est quoi|quel est)(?: des deux)?(?: (?:est|a ete|etait|a|marche|fait))?(?: le)?(?: (?:plus|moins|mois))?(?: (?:meilleure?|mieux|bon|fort|pire|calme|vendu|marche))*$`,
+);
+
 export function relireFamille(ecrit: string): string {
   const texte = ecrit
     .replace(POLITESSE, "")
@@ -62,7 +91,7 @@ export function relireFamille(ecrit: string): string {
     );
   const mois = MOIS_CONTRE_MOIS.exec(texte);
   if (mois) return `compare ${mois[1]} et ${mois[2]}`;
-  const lequel = LEQUEL_DES_MOIS.exec(texte);
+  const lequel = LEQUEL_DES_MOIS.exec(texte) ?? DE_CES_MOIS_LEQUEL.exec(texte);
   if (lequel) return `compare ${lequel[1]} et ${lequel[2]}`;
   const quotidien = relireQuotidien(texte);
   if (quotidien) return quotidien;

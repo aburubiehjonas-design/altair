@@ -13,6 +13,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { FreshBadge } from "../ui";
 import { fmtDateTime, isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Suivi HACCP par jour" };
 
@@ -22,9 +23,7 @@ const head = (day: string) => {
   const d = new Date(`${day}T12:00:00Z`);
   return {
     wd: new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(d).replace(".", ""),
-    dm: new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" })
-      .format(d)
-      .replace(".", ""),
+    dm: dateFr({ day: "numeric", month: "short", timeZone: "UTC" }).format(d).replace(".", ""),
   };
 };
 const tone = {
