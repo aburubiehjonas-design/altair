@@ -245,6 +245,7 @@ export async function budgetAchats(d: Demande): Promise<Bloc> {
   const depasses = postes.filter(({ x }) => x.gauge.state === "depasse");
   const budget = Money.sum(postes.map(({ x }) => x.gauge.budget!)),
     engage = Money.sum(postes.map(({ x }) => x.gauge.spent));
+  const sansPrix = postes.reduce((n, { x }) => n + x.unpricedCount, 0);
   const semaine = lus[0] ? { from: lus[0].b.monday, to: lus[0].b.sunday } : null;
   return blocChiffres(
     "achats",
@@ -265,9 +266,9 @@ export async function budgetAchats(d: Demande): Promise<Bloc> {
             depasses.length
               ? `Budget dépassé : ${depasses.map(({ s, x }) => avecSite(d, s.name, x.label)).join(", ")}.`
               : "Aucun budget dépassé."
-          }`,
+          }${sansPrix ? ` Montant incomplet : un prix reste à confirmer dans ${pluriel(sansPrix, "commande")}.` : ""}`,
       chiffres: [],
-      certitude: postes.length ? "sure" : "absente",
+      certitude: !postes.length ? "absente" : sansPrix ? "partielle" : "sure",
       sources: ["Achats › budgets et commandes de la semaine"],
       ...(postes.length
         ? {

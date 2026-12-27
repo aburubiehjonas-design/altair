@@ -1,5 +1,5 @@
 "use client";
-import { sansAccent } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup } from "lucide-react";
@@ -111,13 +111,12 @@ export function LabelForm({
   );
 
   const shown = useMemo(() => {
-    const f = sansAccent(q.trim());
     const rank = (c: Choice) => {
       const i = recents.indexOf(`${kind}:${c.key}`);
       return i < 0 ? 99 : i;
     };
     return choices
-      .filter((c) => !f || sansAccent(c.name).includes(f))
+      .filter((c) => trouveMots(c.name, q))
       .sort(
         (a, b) =>
           rank(a) - rank(b) || Number(b.days !== null) - Number(a.days !== null) || a.name.localeCompare(b.name, "fr"),

@@ -19,20 +19,26 @@ const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs sm:px-3 hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const TONE = { arrivee: "success", terminee: "success", no_show: "danger", en_attente: "warning" } as const;
 
-type Step = { status: "confirmee" | "annulee" | "arrivee" | "no_show"; label: string; tone?: string; confirm?: string };
-const MAIL = "Le client est prévenu par e-mail s'il l'a laissé.";
+type Step = { status: "confirmee" | "annulee" | "arrivee" | "no_show"; label: string; tone?: string; ask?: string };
+/** Ce que le client apprend tout seul, dit avant le geste : sans e-mail, c'est au restaurant de l'appeler (C04-281). */
+const news = (r: { told: boolean; phone: string | null }) =>
+  r.told
+    ? "Le client est prévenu par e-mail."
+    : r.phone
+      ? `Le client ne reçoit pas d'e-mail : appelez-le au ${formatPhone(r.phone)}.`
+      : "Le client ne reçoit pas d'e-mail et n'a pas laissé de téléphone.";
 const CONFIRM: Step = { status: "confirmee", label: "Confirmer", tone: "border-success/60 text-success" };
 const REFUSE: Step = {
   status: "annulee",
   label: "Refuser",
   tone: "border-danger/50 text-danger",
-  confirm: `Refuser cette réservation ? ${MAIL}`,
+  ask: "Refuser cette réservation ?",
 };
 const CANCEL: Step = {
   status: "annulee",
   label: "Annuler",
   tone: "border-danger/50 text-danger",
-  confirm: `Annuler cette réservation ? ${MAIL}`,
+  ask: "Annuler cette réservation ?",
 };
 const ARRIVED: Step = { status: "arrivee", label: "Arrivée", tone: "border-success/60 text-success" };
 const NO_SHOW: Step = { status: "no_show", label: "Non venue" };
@@ -66,7 +72,7 @@ export function BookingRow({
       status={n.status}
       seen={r.status}
       label={n.label}
-      confirm={n.confirm}
+      confirm={n.ask && `${n.ask} ${news(r)}`}
       buttonClass={`${small} ${n.tone ?? ""}`}
     />
   ));
@@ -186,7 +192,7 @@ export function CancelledRow({ r, manage }: { r: Cancelled; manage: boolean }) {
           status="confirmee"
           seen="annulee"
           label="Remettre"
-          confirm={`Remettre cette réservation ? ${MAIL}`}
+          confirm={`Remettre cette réservation ? ${news(r)}`}
           buttonClass={small}
         />
       )}

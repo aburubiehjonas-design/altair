@@ -113,6 +113,8 @@ describe("dossier contrôle URSSAF", () => {
     expect(st({ ...base, medical: { lastVisit: "2024-01-01", nextDue: "2026-12-01", file: false } }).visite).toBe(
       "alerte",
     );
+    // Sans date suivante : 5 ans au plus après la dernière (C02-234).
+    expect(st({ ...base, medical: { lastVisit: "2021-01-01", nextDue: null, file: false } }).visite).toBe("alerte");
     expect(st({ ...base, medical: { lastVisit: null, nextDue: null, file: false } }).visite).toBe("manquant");
   });
 

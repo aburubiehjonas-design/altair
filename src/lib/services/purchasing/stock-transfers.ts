@@ -15,6 +15,7 @@ import { D, Money, addDays, compatibleUnits, convertQuantity, exitUnitCost, type
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -260,13 +261,23 @@ async function loadTransfer(ctx: AccessContext, id: string, dbx: DB) {
   return t ?? null;
 }
 
-/** Annulation avec motif : les deux établissements doivent être dans le périmètre. */
-export async function cancelTransfer(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+/**
+ * Annulation avec motif : les deux établissements doivent être dans le périmètre. Rend les restaurants dont un inventaire validé
+ * depuis compte déjà ce jour-là : leur stock ne change pas, l'écran le dit (C03-313).
+ */
+export async function cancelTransfer(
+  ctx: AccessContext,
+  id: string,
+  reason: string,
+  dbx: DB = defaultDb,
+): Promise<{ counted: string[] }> {
   assertPermission(ctx, "stock.manage");
   const t = await loadTransfer(ctx, id, dbx);
   if (!t) throw new StockTransferError("Transfert introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, t.fromEstablishmentId, dbx);
-  await requireEstablishment(ctx, t.toEstablishmentId, dbx);
+  const sides = [
+    await requireEstablishment(ctx, t.fromEstablishmentId, dbx),
+    await requireEstablishment(ctx, t.toEstablishmentId, dbx),
+  ];
   for (const e of [t.fromEstablishmentId, t.toEstablishmentId])
     await assertStockPeriodOpen(dbx, ctx.organizationId, e, t.transferDate, (m) => new StockTransferError(m));
   const why = motifSaisi(reason);
@@ -295,6 +306,9 @@ export async function cancelTransfer(ctx: AccessContext, id: string, reason: str
       after: { reason: why },
     });
   });
+  const counted: string[] = [];
+  for (const e of sides) if (await countCovering(ctx, e.id, t.transferDate, dbx)) counted.push(e.name);
+  return { counted };
 }
 
 /** Transferts dont l'établissement de départ OU d'arrivée est dans la liste (et dans le périmètre). */

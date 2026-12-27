@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gte, isNotNull, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { pluriel } from "@/lib/format/pluriel";
 import { parisDay, parisTime } from "@/lib/social/rules";
 
 const P = schema.socialPosts;
@@ -48,17 +49,33 @@ export async function failedPosts(
 
 export type FailedPost = Awaited<ReturnType<typeof failedPosts>>[number];
 
-/** Alerte d'« Aujourd'hui » : une seule publication s'ouvre directement, plusieurs ouvrent la page du réseau. */
-export function failedPostsAlert(failed: readonly Pick<FailedPost, "id" | "networks">[], establishmentId: string) {
-  if (!failed.length) return null;
-  const n = failed.length;
-  const page = failed.some((p) => p.networks.includes("instagram")) ? "/instagram" : "/facebook";
-  return {
-    tone: "danger" as const,
-    text: `${n} publication${n > 1 ? "s" : ""} en échec : corriger ou relancer.`,
-    href: n === 1 ? `/reseaux-sociaux/${failed[0]!.id}` : `${page}?e=${establishmentId}#en-echec`,
-  };
+/**
+ * Publications en échec, par page où les corriger. La page Instagram ne montre pas celles qui visaient seulement Facebook : avec
+ * des échecs des deux côtés, une seule ligne menait à une partie d'entre elles (C04-277).
+ */
+export function failedByPage(failed: readonly Pick<FailedPost, "id" | "networks">[], establishmentId: string) {
+  const onInstagram = failed.filter((p) => p.networks.includes("instagram")),
+    onFacebook = failed.filter((p) => !p.networks.includes("instagram"));
+  const both = onInstagram.length > 0 && onFacebook.length > 0;
+  return [
+    { page: "/instagram", network: "Instagram", posts: onInstagram },
+    { page: "/facebook", network: "Facebook", posts: onFacebook },
+  ]
+    .filter((g) => g.posts.length > 0)
+    .map(({ page, network, posts }) => ({
+      count: posts.length,
+      network: both ? network : null,
+      href: posts.length === 1 ? `/reseaux-sociaux/${posts[0]!.id}` : `${page}?e=${establishmentId}#en-echec`,
+    }));
 }
+
+/** Les mêmes, en alertes d'« Aujourd'hui ». */
+export const failedPostsAlerts = (failed: readonly Pick<FailedPost, "id" | "networks">[], establishmentId: string) =>
+  failedByPage(failed, establishmentId).map((g) => ({
+    tone: "danger" as const,
+    text: `${pluriel(g.count, "publication")}${g.network ? ` ${g.network}` : ""} en échec : corriger ou relancer.`,
+    href: g.href,
+  }));
 
 /** Publications d'un restaurant qui attendent un accord, la plus proche d'abord ; celles oubliées depuis 60 jours sont laissées. */
 export async function postsToApprove(

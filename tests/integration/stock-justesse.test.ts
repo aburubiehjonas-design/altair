@@ -88,23 +88,28 @@ describe("stock après une suite de mouvements", () => {
     const wrong = await lose(J(-6), "1.1");
     await lose(J(-6), "0.2");
     await check(P, "13.05");
-    await cancelLoss(A.ctx, wrong.id, "erreur de saisie");
+    expect(await cancelLoss(A.ctx, wrong.id, "erreur de saisie")).toEqual({ countedOn: null });
     await check(P, "14.15");
     const t = await move(P, L, J(-5), "3.05");
     await move(P, L, J(-5), "1");
     await check(P, "10.1");
     await check(L, "4.05");
-    await cancelTransfer(A.ctx, t.id, "pas parti");
+    expect(await cancelTransfer(A.ctx, t.id, "pas parti")).toEqual({ counted: [] });
     await check(P, "13.15");
     await check(L, "1");
-    await move(L, P, J(-4), "0.5");
-    await check(P, "13.65");
+    const back = await move(L, P, J(-4), "0.5");
+    const late = await lose(J(-4), "0.1");
+    await check(P, "13.55");
     await count(P, J(-3), "12");
+    await check(P, "12");
+    // Comptés depuis à Paris : les annuler ne change plus son stock, et c'est dit (C03-313).
+    expect(await cancelLoss(A.ctx, late.id, "doublon")).toEqual({ countedOn: J(-3) });
+    expect(await cancelTransfer(A.ctx, back.id, "doublon")).toEqual({ counted: ["Justesse Paris"] });
     await check(P, "12");
     await lose(J(-2), "0.75");
     await receive(J(-1), "2");
     await check(P, "13.25");
-    await check(L, "0.5");
+    await check(L, "1");
   });
 
   it("pertes additionnées par la base : motifs, bornes, annulées et dernier jour (C10-066)", async () => {
