@@ -414,6 +414,8 @@ const ENGLISH_GRAVE =
 
 /** Suite (tour 45) : 18 avis graves sur 35, écrits pour l'essai, recevaient une réponse toute faite. */
 const ENGLISH_GRAVE_MORE = [
+  // Allergie annoncée puis servie quand même (tour 85).
+  /\b(?:allerg\w*|celiac|coeliac)[^.!?]{0,40}(?:still|anyway)[^.!?]{0,12}(?:brought|served|gave|put|got)\b[^.!?]{0,25}(?:nuts?|peanuts?|gluten|dairy|milk|shellfish|sesame|eggs?|it)\b/,
   // Attouchements (CA21-10) : « bottom of the pizza » et « chicken breast » restent ordinaires.
   /\b(?:squeez|pat|patt|pinch|slapp|strok|grabb|touch|rubb|feel|felt|grop)(?:ed|ing)? .{0,25}\b(?:bum|butt|buttocks|bottom|breasts?|boobs?|thighs?|ass|arse)\b|\bhands? (?:on|up|down) (?:my|her|his|our) .{0,20}\b(?:bum|butt|breasts?|chest|thighs?|legs?|knees?|skirt|bottom|ass|waist)\b/,
   // Santé, hygiène

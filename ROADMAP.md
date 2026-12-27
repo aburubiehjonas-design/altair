@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.14150)** : Google, tours 84 à 86 : réponses aux avis plus justes, anglais très court reconnu, faits graves en langue étrangère mieux retenus.
+
 **27/12/2026 (v0.2943.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
 **27/12/2026 (v0.2952)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
 
