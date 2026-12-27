@@ -212,10 +212,19 @@ export default async function MyAbsences() {
                         · {fmtDays(cpDaysBetween(r, leave.settings.cpUnit))}
                       </span>
                     )}
+                    {r.removedDays.length > 0 && (
+                      <span className="block text-xs text-warning" data-conge-retire>
+                        {r.removedDays.length === 1
+                          ? `Le ${day(r.removedDays[0]!)} n'est plus au planning : voyez avec votre responsable.`
+                          : `${r.removedDays.length} jours ne sont plus au planning : voyez avec votre responsable.`}
+                      </span>
+                    )}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}
                   </span>
                   <span className="flex items-center gap-2">
-                    <Badge tone={STATUS_TONE[r.status]}>{REQUEST_STATUS_LABEL[r.status]}</Badge>
+                    <Badge tone={r.removedDays.length ? "warning" : STATUS_TONE[r.status]}>
+                      {REQUEST_STATUS_LABEL[r.status]}
+                    </Badge>
                     {r.status === "en_attente" && (
                       <ActionForm
                         action={cancelMyRequestAction}
