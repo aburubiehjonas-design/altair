@@ -73,11 +73,11 @@ export function plainRole(role: string): string {
       return kept.length ? ` (${kept.join(", ")})` : "";
     })
     .replace(/^[A-Z]{1,8}\d*-\d+\s*:\s*/, "")
-    .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, "")
-    // Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant.
-    .replace(/\s*:?\s*«[^»]*$/, "")
-    .trim();
-  return v.charAt(0).toUpperCase() + v.slice(1);
+    .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, "");
+  // Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant.
+  const ouverte = v.indexOf("«", v.lastIndexOf("»") + 1);
+  const net = (ouverte < 0 ? v : v.slice(0, ouverte).trimEnd().replace(/:$/, "")).trim();
+  return net.charAt(0).toUpperCase() + net.slice(1);
 }
 
 const SHORT = 140;
