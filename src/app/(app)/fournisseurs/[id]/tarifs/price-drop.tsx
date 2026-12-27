@@ -20,7 +20,12 @@ export function PriceDrop({ reading }: { reading: boolean }) {
     setName(raw.name);
     // Photo de téléphone réduite dans le navigateur (2 000 px, JPEG) : sous la limite d'envoi et lue plus vite.
     const blob = raw.type.startsWith("image/") ? await shrinkPhoto(raw, READ_PHOTO) : raw;
-    const f = blob === raw ? raw : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+    // Une copie, même sans réduction : le navigateur ne dit rien quand on rechoisit le fichier déjà posé dans le champ, et un
+    // tarif corrigé puis rechoisi n'était pas relu (C12-289).
+    const f =
+      blob === raw
+        ? new File([raw], raw.name, { type: raw.type, lastModified: raw.lastModified })
+        : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
     const dt = new DataTransfer();
     dt.items.add(f);
     input.current.files = dt.files;
@@ -47,13 +52,7 @@ export function PriceDrop({ reading }: { reading: boolean }) {
         required
         className="sr-only"
         onChange={(e) => {
-          const f = e.target.files;
-          if (!f?.length) return;
-          if (f[0]!.type.startsWith("image/")) void take(f);
-          else {
-            setName(f[0]!.name);
-            e.target.form?.requestSubmit();
-          }
+          if (e.target.files?.length) void take(e.target.files);
         }}
       />
       {/* L'appli Android ne propose pas l'appareil photo dans le choix d'un fichier : bouton à part, au doigt seulement. */}
@@ -69,6 +68,7 @@ export function PriceDrop({ reading }: { reading: boolean }) {
           className="sr-only"
           onChange={(e) => {
             if (e.target.files?.length) void take(e.target.files);
+            e.target.value = "";
           }}
         />
       </label>
