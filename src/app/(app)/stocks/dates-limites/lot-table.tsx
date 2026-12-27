@@ -12,9 +12,15 @@ import { KeptSelect } from "@/components/ui/kept-select";
 import { PHONE_CARDS_LONGUES, PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
 import { PresDeLecran } from "@/components/ui/pres-de-lecran";
 import { Badge, buttonClass, tableClass } from "@/components/ui/primitives";
+import { useRetrouve } from "@/lib/web/retrouve";
 import { useStaged } from "@/components/ui/use-staged";
 import { closeExpiryLotAction } from "./actions";
 
+/**
+ * Lots écrits d'un coup (C10-112) : à chaque commande ajoutée en défilant, le navigateur remet en forme toutes les lignes du
+ * tableau. Avec 750 lots, l'ordinateur se figeait ; par 100, plus rien d'autre à remettre en forme.
+ */
+const PAGE = 100;
 const small = buttonClass("secondary", "sm") + " h-8 text-xs";
 
 export interface LotView {
@@ -47,12 +53,19 @@ export function LotTable({
   canManage: boolean;
   reasons: readonly { code: string; label: string }[];
 }) {
-  const n = useStaged(rows.length, 30, 120, 5);
+  const [limit, setLimit] = useRetrouve("lots", PAGE);
+  const n = useStaged(Math.min(rows.length, limit), 30, 120, 5);
   // Venu d'une alerte (« #lot-… ») sur un lot pas encore écrit : la page descend jusqu'à lui dès qu'il arrive.
   const target = useRef<string | null>(null);
   useEffect(() => {
     const id = window.location.hash.slice(1);
-    if (id.startsWith("lot-") && !document.getElementById(id)) target.current = id;
+    if (!id.startsWith("lot-") || document.getElementById(id)) return;
+    const rang = rows.findIndex((r) => `lot-${r.id}` === id);
+    if (rang < 0) return;
+    target.current = id;
+    setLimit((l) => Math.max(l, Math.ceil((rang + 1) / PAGE) * PAGE));
+    // À l'arrivée seulement : un lot clos ensuite ne doit pas faire redescendre la page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const el = target.current && document.getElementById(target.current);
@@ -60,6 +73,7 @@ export function LotTable({
     target.current = null;
     el.scrollIntoView();
   }, [n]);
+  const rest = rows.length - limit;
   return (
     <div className="overflow-x-auto">
       <table
@@ -78,7 +92,7 @@ export function LotTable({
           </tr>
         </thead>
         <tbody>
-          {(n < rows.length ? rows.slice(0, n) : rows).map((r, i) => (
+          {rows.slice(0, n).map((r, i) => (
             <LotRow
               key={r.id}
               debut={i < 30}
@@ -90,6 +104,21 @@ export function LotTable({
           ))}
         </tbody>
       </table>
+      {rest > 0 && (
+        <div className="mt-4 flex flex-col items-center gap-1 text-center print:hidden">
+          <p className="text-xs text-muted">
+            {limit} lots affichés sur {rows.length}, les plus urgents d&apos;abord
+          </p>
+          <button
+            type="button"
+            className={buttonClass("secondary", "sm")}
+            onClick={() => setLimit((l) => l + PAGE)}
+            data-lots-more
+          >
+            {rest > 1 ? `Afficher les ${Math.min(PAGE, rest)} suivants` : "Afficher le suivant"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
