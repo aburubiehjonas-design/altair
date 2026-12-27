@@ -1712,4 +1712,21 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     needs: ["recipes.view", "stock.manage", "team.view"],
     words: ["repas en trop", "repas noté deux fois", "mauvais salarié", "enlever un repas"],
   },
+  {
+    slug: "dire-quand-un-fournisseur-livre",
+    area: "achats",
+    title: "Dire en combien de jours un fournisseur livre",
+    steps: [
+      "Ouvrez la fiche du fournisseur. Sur un téléphone, touchez « Modifier la fiche ».",
+      "Dans « Livraison sous (jours) », écrivez 1 s'il livre le lendemain, ou 0 s'il livre le jour même.",
+      "Cochez aussi ses « Jours de livraison ».",
+      "Touchez « Enregistrer les modifications ».",
+    ],
+    tip: "Au panier, ALTAIR propose ensuite les bonnes dates de livraison.",
+    href: "/fournisseurs",
+    open: "Fournisseurs",
+    needs: ["purchases.view", "purchases.manage"],
+    words: ["délai de livraison", "livré le jour même", "livraison le lendemain", "jours de livraison"],
+    pages: ["/fournisseurs/[id]"],
+  },
 ];
