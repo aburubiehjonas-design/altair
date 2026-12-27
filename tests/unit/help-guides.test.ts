@@ -618,7 +618,7 @@ describe("aide : recherche comme on parle", () => {
     ["faire signer un avenant", "faire-un-avenant"],
     ["renouveler un cdd", "faire-un-avenant"],
     ["titre de séjour expiré", "suivre-un-titre-de-sejour"],
-    ["ajouter une photo sur google", "ajouter-des-photos"],
+    ["ajouter une photo sur google", "mettre-une-photo-sur-la-fiche-google"],
     ["annuler une commande", "annuler-une-commande"],
     ["modifier une commande envoyée", "annuler-une-commande"],
     ["le fournisseur s'est trompé de prix", "demander-un-avoir"],

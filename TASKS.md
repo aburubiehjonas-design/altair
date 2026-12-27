@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.14370.0 : Aide, audit 360°, tours 117 à 119 : seize guides (coupure, avoir partiel, annuaires, avis, import de ventes…), huit guides mis à jour, 87 questions nouvelles posées à la recherche.
 - [x] v0.14040.0 : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
