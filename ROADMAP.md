@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14360)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
+**27/12/2026 (v0.2952)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
 
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
 

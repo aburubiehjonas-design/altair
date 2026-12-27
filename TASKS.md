@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.14360) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).
+- [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.2952) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
