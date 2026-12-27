@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.14040.0 : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
+- [x] v0.2922.0 : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
 - [x] v0.13780.0 : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).

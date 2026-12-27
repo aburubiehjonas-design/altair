@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14040.0)** : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
+**27/12/2026 (v0.2922.0)** : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
 
 **27/12/2026 (v0.13780.0)** : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
 
