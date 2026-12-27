@@ -17,14 +17,14 @@ import {
   PDFRawStream,
   PDFString,
   PDFTextField,
-  TextAlignment,
-  layoutMultilineText,
   type PDFField,
   type PDFFont,
   type PDFPage,
 } from "pdf-lib";
 import { pushTo } from "@/lib/cache/memo";
+import { parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { PdfEngineError } from "./exec";
+import { fitText, memoPen, type Room } from "./form-text";
 import { pageView } from "./geometry";
 import { bounds, toShownPoint } from "./page-objects";
 import { streamBytes } from "./stream-bytes";
@@ -56,6 +56,7 @@ const OFF = PDFName.of("Off");
 const YES = PDFName.of("Yes");
 const V = PDFName.of("V");
 const AP = PDFName.of("AP");
+const DA = PDFName.of("DA");
 /** Cadre caché, ou montré seulement à l'impression. */
 const UNSEEN = 2 | 32;
 
@@ -145,26 +146,14 @@ export function listFields(doc: PDFDocument, page: PDFPage): PageField[] {
 }
 
 /** Place offerte au texte dans chaque cadre du champ, marges comprises (mêmes règles que pdf-lib, qui écrit l'aspect). */
-function textRooms(f: PDFTextField): { width: number; height: number }[] {
-  return f.acroField.getWidgets().map((w) => {
+function textRooms(widgets: Widget[]): Room[] {
+  return widgets.map((w) => {
     const r = w.getRectangle();
     const edge = 2 * ((w.getBorderStyle()?.getWidth() ?? 0) + 1);
     const turned = Math.abs(w.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 === 90;
     const [width, height] = turned ? [r.height, r.width] : [r.width, r.height];
     return { width: width - edge, height: height - edge };
   });
-}
-
-/** Le texte tient-il dans le cadre à cette taille ? */
-function fits(text: string, font: PDFFont, size: number, multiline: boolean, room: { width: number; height: number }) {
-  if (!multiline) return font.widthOfTextAtSize(text, size) <= room.width + 0.5;
-  const { lines } = layoutMultilineText(text, {
-    alignment: TextAlignment.Left,
-    fontSize: size,
-    font,
-    bounds: { x: 0, y: 0, ...room },
-  });
-  return lines.every((l) => l.width <= room.width + 0.5 && l.y >= -0.5);
 }
 
 /** Taille écrite dans le réglage d'aspect du champ (`/Helv 12 Tf`) ; 0 ou absente = automatique. */
@@ -179,7 +168,6 @@ function drawsNothing(look: unknown): boolean {
 
 /** Certains lecteurs redessinent les coches eux-mêmes : sans police de signes déclarée, ils laissaient la case vide. */
 function signFont(f: Marks) {
-  const DA = PDFName.of("DA");
   const da = f.acroField.getDefaultAppearance();
   const holders = [f.acroField, ...f.acroField.getWidgets()].filter((h) => h === f.acroField || h.dict.has(DA));
   if (holders.every((h) => /\sTf\b/.test(h.getDefaultAppearance() ?? ""))) return;
@@ -264,46 +252,80 @@ export function hideAnswered(doc: PDFDocument, names: string[]): (() => void) | 
   return () => back.forEach((b) => b());
 }
 
+/** Fixe la taille du texte le temps d'écrire l'aspect ; rend de quoi remettre le réglage du formulaire. */
+function withSize(f: PDFTextField | Choices, size: number): () => void {
+  const holders = [f.acroField, ...f.acroField.getWidgets()];
+  const before = holders.map(({ dict }) => [dict, dict.get(DA)] as const);
+  for (const h of holders) {
+    const da = h.getDefaultAppearance();
+    if (da === undefined && h !== f.acroField) continue;
+    const sized = da?.replace(/[\d.]{1,20}(\s{1,20}Tf)/, `${size}$1`) ?? "0 g";
+    h.dict.set(DA, PDFString.of(/\sTf\b/.test(sized) ? sized : `/Helv ${size} Tf ${sized}`));
+  }
+  return () => before.forEach(([dict, da]) => (da ? dict.set(DA, da) : dict.delete(DA)));
+}
+
+/** Signes dessinés en tout puis pour un champ (écrit d'un bloc), chaque cadre compté : le temps et la mémoire sont bornés. */
+const MOST_DRAWN = 1_000_000;
+const MOST_IN_FIELD = 100_000;
+/** Liste ouverte, dont tous les choix sont redessinés : signes en tout, et dans un seul choix. */
+const MOST_CHOICES = 20_000;
+const LONGEST_CHOICE = 200;
+/** Un cadre coûte autant que quelques signes, même vide. */
+const PER_WIDGET = 20;
+/** Champ à cases, une par signe : au-delà, le document est abîmé. */
+const MOST_CELLS = 2_000;
+
 /**
  * Remplit les champs ; un champ inconnu, verrouillé ou un choix absent est refusé clairement. Renvoie les champs dont le
  * texte dépasse du cadre (`own` : police à prendre si celle des formulaires ne sait pas écrire) : il est bien dans le fichier,
  * mais une partie ne se voit pas. Les autres champs gardent leur aspect : le document s'enregistre sans les redessiner.
  */
-export function fillFields(doc: PDFDocument, values: { n: string; v: string }[], own?: PDFFont): string[] {
+export const fillFields = (doc: PDFDocument, values: { n: string; v: string }[], own?: PDFFont): Promise<string[]> =>
+  parMorceaux(fillParts(doc, values, own));
+
+function* fillParts(doc: PDFDocument, values: { n: string; v: string }[], own?: PDFFont): Morceaux<string[]> {
   const byName = fieldsByName(doc);
   const font = own ?? doc.getForm().getDefaultFont();
+  const pen = memoPen((t) => font.widthOfTextAtSize(t, 1), font.heightAtSize(1) * 1.2);
   const tight = new Set<string>();
-  // pdf-lib agrandit un texte de plusieurs lignes jusqu'à le couper, et fige la taille trouvée dans le champ. On choisit
-  // donc la taille comme les lecteurs de PDF (celle du champ, ou 12 points, réduite tant que le texte dépasse), le temps
-  // d'écrire l'aspect ; le réglage d'origine est remis ensuite.
-  const place = (f: PDFTextField, text: string): (() => void) => {
-    const DA = PDFName.of("DA");
-    const holders = [f.acroField, ...f.acroField.getWidgets()];
-    const before = holders.map(({ dict }) => [dict, dict.get(DA)] as const);
-    const restore = () => before.forEach(([dict, da]) => (da ? dict.set(DA, da) : dict.delete(DA)));
-    const rooms = textRooms(f);
-    const multiline = f.isMultiline();
-    const all = (size: number) => rooms.every((r) => fits(text, font, size, multiline, r));
-    const set = Math.max(...holders.map((h) => sizeOf(h.getDefaultAppearance())));
-    if (set && all(set)) return restore;
-    // Une seule ligne en taille automatique : pdf-lib la calcule juste.
-    let size = !set && !multiline ? 4 : Math.min(set || 12, multiline ? 12 : 500);
-    while (size > 4 && !all(size)) size = Math.max(4, size - 0.5);
-    if (!all(size)) tight.add(labelOf(f));
-    if (!set && !multiline) return restore;
-    for (const h of holders) {
-      const da = h.getDefaultAppearance();
-      if (da) h.dict.set(DA, PDFString.of(da.replace(/[\d.]{1,20}(\s{1,20}Tf)/, `${size}$1`)));
-      else if (h === f.acroField) h.dict.set(DA, PDFString.of(`/Helv ${size} Tf 0 g`));
-    }
-    return restore;
-  };
-  const draw = (f: PDFTextField | Choices) => {
+  let work = 0;
+  /** Écrit l'aspect du champ, à la taille qui tient dans tous ses cadres. */
+  const draw = function* (f: PDFTextField | Choices, text: string): Morceaux<void> {
+    const widgets = f.acroField.getWidgets();
+    const listed = f instanceof PDFOptionList ? optionsOf(f).map((o) => o.shown.length + 1) : [];
+    const all = listed.reduce((n, l) => n + l, 0);
+    const cells = f instanceof PDFTextField && f.isCombed() ? (f.getMaxLength() ?? 0) : 0;
+    const drawn = (Math.max(text.length, cells) + all + PER_WIDGET) * widgets.length;
+    work += drawn;
+    if (cells > MOST_CELLS)
+      throw new PdfEngineError(`Le champ « ${labelOf(f)} » est abîmé : il ne peut pas être rempli.`);
+    if (work > MOST_DRAWN || drawn > MOST_IN_FIELD || all > MOST_CHOICES || listed.some((l) => l > LONGEST_CHOICE))
+      throw new PdfEngineError(
+        "Trop de texte à écrire dans ce formulaire en une fois : remplissez-le en plusieurs fois.",
+      );
+    yield;
+    let restore: (() => void) | null = null;
+    const value = f.acroField.dict.get(V);
     try {
+      const combed = f instanceof PDFTextField && f.isCombed();
+      if (text && widgets.length && !combed) {
+        const multiline = f instanceof PDFTextField && f.isMultiline();
+        const set = [f.acroField, ...widgets].reduce((n, h) => Math.max(n, sizeOf(h.getDefaultAppearance())), 0);
+        const fit = yield* fitText(text, multiline, textRooms(widgets), set, pen);
+        if (!fit.fits && f instanceof PDFTextField) tight.add(labelOf(f));
+        restore = withSize(f, f instanceof PDFOptionList ? Math.min(12, fit.size) : fit.size);
+        // pdf-lib lit la valeur pour la dessiner : lignes coupées le temps du dessin seulement.
+        if (multiline) f.acroField.dict.set(V, PDFHexString.fromText(fit.text));
+      }
       f.defaultUpdateAppearances(font);
     } catch {
       throw new PdfEngineError("Un champ contient un caractère que la police du formulaire ne sait pas écrire.");
+    } finally {
+      restore?.();
+      if (value) f.acroField.dict.set(V, value);
     }
+    yield;
   };
   for (const { n, v } of values) {
     const same = byName.get(n);
@@ -320,17 +342,16 @@ export function fillFields(doc: PDFDocument, values: { n: string; v: string }[],
         f.disableRichFormatting();
         f.acroField.dict.delete(PDFName.of("RV"));
         f.setText(v || undefined);
-        const restore = v ? place(f, v) : null;
-        draw(f);
-        restore?.();
+        yield* draw(f, v);
       } else if (isMarks(f)) {
         if (!setMark(f, v)) throw new PdfEngineError(`${refused} : ce choix n'y est pas.`);
+        yield;
       } else if (isChoices(f)) {
         const option = optionsOf(f).find((o) => o.shown === v);
         if (v && !option) throw new PdfEngineError(`${refused} : ce choix n'y est pas.`);
         if (v) f.select(v);
         else f.clear();
-        draw(f);
+        yield* draw(f, v);
         // L'aspect montre le choix ; le fichier garde son code, comme le formulaire l'attend.
         if (option && option.code !== v) f.acroField.dict.set(V, PDFHexString.fromText(option.code));
       }

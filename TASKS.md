@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.14710.0 (audit 360°, chantier 20, tours 69 à 71) : AltairPDF, ajouts de « Modifier » près des champs et sur du texte, longues réponses de formulaire, « Comparer » sur un scan annoté (CA20-194 à CA20-198).
 - [x] v0.14480.0 (audit 360°, chantier 20, tours 66 à 68) : AltairPDF, formulaires remplis dans « Modifier » : réponses remplacées sans refus, cases « Oui / Non » une par une, coches visibles, longueurs respectées (CA20-189 à CA20-193). Reste : listes à plusieurs réponses, champs calculés.
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
