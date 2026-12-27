@@ -1,4 +1,5 @@
 /** Briques communes de la base Achats commune (v0.226-0.227) : droits, abonnés, types de transaction. */
+import { isDuplicate } from "@/lib/errors";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -47,8 +48,5 @@ export async function subscriberIds(tx: Tx | DB): Promise<string[]> {
   return r.map((x) => x.id);
 }
 
-export const uniqueViolation = (e: unknown) =>
-  /duplicate key|unique constraint|23505/i.test(
-    e instanceof Error ? e.message + String((e as { cause?: unknown }).cause ?? "") : String(e),
-  );
+export const uniqueViolation = (e: unknown): boolean => isDuplicate(e);
 export const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());

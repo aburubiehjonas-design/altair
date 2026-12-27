@@ -2,6 +2,7 @@ import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { tellPunchCorrected } from "@/lib/services/team/alertes-salarie";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -137,6 +138,7 @@ export async function addManualEvent(
       entityId: row!.id,
       after: row,
     });
+    await tellPunchCorrected(tx, ctx, { employeeId: e.id, day: v.day });
     return row!;
   });
 }
@@ -170,6 +172,7 @@ export async function cancelEvent(
       before,
       after: row,
     });
+    await tellPunchCorrected(tx, ctx, before);
   });
   return before;
 }
