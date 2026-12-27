@@ -522,6 +522,37 @@ const CONSTATS: readonly RegleDite[] = [
       page: { href: "/stocks/pertes", label: "Noter la perte" },
     },
   },
+  // Tour 84, remarques de la relecture : le vin oublié et la viande trop cuite n'avaient aucune réponse.
+  {
+    si: [
+      mots("vins?|champagnes?|bieres?|sodas?|jus|bouteilles?"),
+      mots("dehors|hors du frigo|au soleil|en plein soleil|a temperature ambiante"),
+      mots("reste\\w*|oublie\\w*|laisse\\w*|passe|traine\\w*"),
+    ],
+    sauf: mots("combien|lait|frais|frigos?|eau de javel|(?:hors|sorti) (?:du|de) stock"),
+    dit: {
+      titre: "Une boisson restée hors du froid",
+      texte:
+        "Bouteille fermée : elle se sert encore, mais la chaleur ou le gel peuvent abîmer le goût. Remettez-la au frais et goûtez-en une avant de servir. Bouteille ouverte : ne la servez pas sans l'avoir goûtée, et jetez un jus ouvert resté dehors. L'étiquette du fabricant passe avant cette règle.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(`viandes?|steaks?|entrecotes?|poissons?|plats?|pates|burgers?|${ALIMENT}`),
+      mots(
+        "trop (?:cuite?s?|salee?s?|epicee?s?|sec|seche|dure?|gras|grasse)|brulee?s?|pas bone?s?|fades?|immangeables?",
+      ),
+      mots("clients?|clientes?|tables?|convives?"),
+    ],
+    sauf: mots("combien|quels?|quelles?|avis|qui"),
+    dit: {
+      titre: "Un client n'aime pas son plat",
+      texte:
+        "Excusez-vous sans discuter, reprenez l'assiette et proposez de la refaire ou de changer de plat. Dites en cuisine ce qui n'allait pas, revenez voir la table, et faites un geste si l'attente a été longue. Notez-le : si le même plat revient, regardez sa recette, sa cuisson et le temps passé au passe.",
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("livraison|colis|marchandises?|cartons?|cagettes?|commande"),
