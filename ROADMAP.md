@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2997.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.
 **27/12/2026 (v0.2998.0)** : HACCP, audit 360°, tours 95 et 96 : une cellule retirée reste écrite dans sa méthode de refroidissement, les refus demandent de rouvrir la page.

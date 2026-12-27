@@ -4,7 +4,9 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { db, pool } from "@/lib/db/pool";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import {
+  registerDigest,
   registerOverdue,
   safetyRegister,
   safetyRegisterPdf,
@@ -58,6 +60,23 @@ describe("travaux au registre (C06-281)", () => {
   it("deux chantiers le même jour ne sont pas un doublon, le même écrit deux fois l'est", async () => {
     expect(await alreadyThatDay(A.ctx, [await works("Nouvelle enseigne")])).toEqual([]);
     expect(await alreadyThatDay(A.ctx, [await works("Nouvelle enseigne")])).toEqual(["Nouvelle enseigne"]);
+  });
+
+  it("des travaux seuls ne rendent pas le registre « Prêt » devant la commission (C06-283)", async () => {
+    const secu = async () => (await adminBoard(A.ctx, est, { only: ["secu"] })).pieces.find((x) => x.code === "secu")!;
+    expect(await registerDigest(A.ctx.organizationId, est, db)).toMatchObject({ last: null });
+    expect(await secu()).toMatchObject({
+      state: "verifier",
+      detail: "Travaux notés, aucun contrôle ni exercice",
+      source: "registre",
+    });
+    await addRegisterEntry(
+      A.ctx,
+      { establishmentId: est, kind: "controle", topic: "commission_securite", performedOn: "2026-01-12" },
+      T,
+    );
+    // La date annoncée est celle du contrôle, pas celle des travaux plus récents.
+    expect(await secu()).toMatchObject({ state: "pret", detail: "Tenu dans ALTAIR, dernière ligne du 12/01/2026" });
   });
 
   it("jamais cochés avec un contrôle ni avec un entretien", async () => {
