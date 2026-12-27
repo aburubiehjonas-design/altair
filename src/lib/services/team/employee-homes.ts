@@ -2,6 +2,7 @@
  * Restaurant de rattachement d'un salarié à une date donnée. La fiche ne garde que le restaurant actuel ; les mutations sont
  * relues dans le journal (`employee.transfer` : établissement avant, après, date), comme pour le registre du personnel.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { addDays } from "@/lib/team/planning";
@@ -23,17 +24,20 @@ export async function employeeTransfers(
   employeeId?: string,
 ): Promise<EmployeeTransfer[]> {
   const A = schema.auditLog;
-  const rows = await dbx
-    .select({ entityId: A.entityId, before: A.before, after: A.after })
-    .from(A)
-    .where(
-      and(
-        eq(A.organizationId, organizationId),
-        eq(A.action, "employee.transfer"),
-        employeeId ? eq(A.entityId, employeeId) : undefined,
-      ),
-    )
-    .orderBy(asc(A.chainSeq));
+  // Accueil d'Administratif : quatre calculs demandent les mêmes mutations dans une seule page (C05-144).
+  const rows = await parAffichage(dbx as DB, ["mutations", organizationId, employeeId ?? ""], async () =>
+    dbx
+      .select({ entityId: A.entityId, before: A.before, after: A.after })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, organizationId),
+          eq(A.action, "employee.transfer"),
+          employeeId ? eq(A.entityId, employeeId) : undefined,
+        ),
+      )
+      .orderBy(asc(A.chainSeq)),
+  );
   return rows.flatMap((m) => {
     const from = (m.before as { establishmentId?: string } | null)?.establishmentId;
     const a = m.after as { establishmentId?: string; date?: string } | null;

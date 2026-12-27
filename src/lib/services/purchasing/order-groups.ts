@@ -7,6 +7,7 @@
  * livraison et liste par établissement, puis total par produit. Aucun envoi automatique : e-mail prérempli à transmettre.
  * Droits : voir = purchases.view ; créer, envoyer, annuler = purchases.manage. Tous les établissements du groupe vérifiés.
  */
+import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
@@ -33,7 +34,7 @@ import { deleteDraftOrder } from "@/lib/services/purchasing/orders-reception";
 import { supplierCatalogUnchecked, orderLineRefs } from "@/lib/services/purchasing/orders-lecture";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
-import { unpricedInTotal, unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { unpricedInTotal, unpricedLines, unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -295,6 +296,7 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
       // Bons annulés après l'envoi : hors du compte et du total, comme sur la fiche de la commande groupée.
       orders: sql<number>`count(${O.id}) filter (where ${O.status} <> 'cancelled')::int`,
       totalHt: sql<string>`coalesce(sum(${O.totalHt}) filter (where ${O.status} <> 'cancelled'), 0)::text`,
+      unpriced: sql<number>`coalesce(sum(${unpricedLinesSql()}) filter (where ${O.status} <> 'cancelled'), 0)::int`,
       outside: sql<number>`count(${O.id}) filter (where not (${inArray(O.establishmentId, establishmentIds)}))::int`,
     })
     .from(G)
@@ -378,6 +380,8 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
       packLabel: string | null;
       packSize: string | null;
       lineHt: Money;
+      /** Bons où son prix reste inconnu (compté 0 € dans `lineHt`). */
+      unpriced: number;
     }
   >();
   for (const l of lines) {
@@ -391,6 +395,7 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
       packLabel: l.line.packLabel,
       packSize: l.line.packSize,
       lineHt: Money.zero(),
+      unpriced: 0,
     };
     cur.quantity = cur.quantity.plus(l.line.quantity);
     // Colis de contenances différentes : seul le total en unités est juste (2 cartons de 6 et 1 de 12 ne font pas 3 cartons).
@@ -398,12 +403,22 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
     if (cur.packs && l.line.packs && samePack) cur.packs = cur.packs.plus(l.line.packs);
     else cur.packs = null;
     cur.lineHt = cur.lineHt.add(Money.of(l.line.lineHt));
+    cur.unpriced += unpricedLines([l.line], false);
     byItem.set(l.line.itemId, cur);
   }
   const totals = {
     linesHt: Money.sum(orders.map((o) => Money.of(o.order.linesHt))),
     feeHt: Money.sum(orders.map((o) => Money.of(o.order.deliveryFeeHt))),
     totalHt: Money.sum(orders.map((o) => Money.of(o.order.totalHt))),
+    unpriced: orders.reduce(
+      (n, o) =>
+        n +
+        unpricedLines(
+          o.lines.map((l) => l.line),
+          false,
+        ),
+      0,
+    ),
   };
   // Minimum du fournisseur, mesuré sur le groupe entier : affiché pendant la saisie, avant le refus de l'envoi.
   const franco = g.status === "draft" ? francoOf(supplier!) : null;

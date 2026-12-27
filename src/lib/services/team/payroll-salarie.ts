@@ -62,13 +62,16 @@ function compterJournee(
     pointagesDe,
   } = m;
   const mine = servicesDe(establishmentId, p.id, day);
-  row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
+  const missed = mine.filter((s) => s.validatedAt && s.noShow).length;
+  row.noShows += missed;
+  if (missed && (!row.firstNoShow || day < row.firstNoShow)) row.firstNoShow = day;
   const ev = pointagesDe(establishmentId, p.id, day);
   // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
   const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
   row.plannedMin += h.plannedMin;
   row.meals += dayMeals(mine, ev, h);
   row.pendingClock += h.pendingClock;
+  if (h.pendingClock && (!row.firstPending || day < row.firstPending)) row.firstPending = day;
   const worked = h.minutes;
   if (absentButClocked(mine, ev)) row.absentClocked.push(day);
   // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.

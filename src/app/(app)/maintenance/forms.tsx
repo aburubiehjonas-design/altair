@@ -440,10 +440,13 @@ export function InterventionForm({
   known = [],
   registerTopics = [],
   others,
+  establishmentId,
 }: {
   equipment: { id: string; name: string; kind?: string; every?: number | null }[];
   /** Autres équipements vus au même passage ; par défaut, ceux de la liste. */
   others?: readonly { id: string; name: string }[];
+  /** Restaurant de la liste : un texte commencé pour l'un ne revient jamais dans la page d'un autre (C05-142). */
+  establishmentId?: string;
   /** Pannes en cours : une réparation notée depuis la liste ou la fiche dit laquelle elle clôt. */
   known?: { id: string; equipmentId: string; title: string }[];
   /** Contrôles du registre de sécurité, pour qui le tient : vide, rien n'est proposé. */
@@ -475,6 +478,7 @@ export function InterventionForm({
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3">
       {issueId && <input type="hidden" name="issueId" value={issueId} />}
+      {establishmentId && <input type="hidden" name="establishmentId" value={establishmentId} />}
       {equipment.length === 1 ? (
         <input type="hidden" name="equipmentId" value={equipment[0]!.id} />
       ) : (

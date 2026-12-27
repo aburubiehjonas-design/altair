@@ -29,6 +29,11 @@ describe("à quoi sert chaque table (C14-215)", () => {
     expect(plainRole("HX-05 (v0.612) : chaque validation.")).toBe("Chaque validation.");
     expect(plainRole("Événements publics (v0.764) : « Que faire à Paris ?")).toBe("Événements publics");
     expect(shortRole("Mes fichiers (Marketing) : menus.")).toBe("Mes fichiers (Marketing)");
+    // Coupe tombée dans une parenthèse : elle ne reste pas ouverte (C14-230).
+    expect(shortRole("Opération bancaire (montant signé : + entrée, − sortie).")).toBe("Opération bancaire");
+    expect(Object.values(roles).filter((r) => /\([^)]*$/.test(shortRole(r)) && !shortRole(r).endsWith("…"))).toEqual(
+      [],
+    );
   });
 
   it("la carte du code les emporte", () => {

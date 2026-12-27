@@ -340,7 +340,7 @@ export const reservations = pgTable(
 );
 
 /**
- * Tables attribuées à une réservation, sur un créneau [starts_at, ends_at).
+ * Tables attribuées à une réservation, sur un créneau (début compris, fin non comprise).
  * Contrainte d'exclusion (migration) : une table ne peut pas être occupée deux fois au même moment
  * tant que l'attribution n'est pas libérée (annulation, no-show, départ).
  */

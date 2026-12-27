@@ -104,6 +104,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   checks.push(
     ...compareWithPrevious(
       establishmentId,
+      month,
       prevMonth,
       prevSent ? (prevSent.snapshot as VariableRow[]) : null,
       rows,

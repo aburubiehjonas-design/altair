@@ -1,7 +1,7 @@
 import { purgeOldMarks } from "@/lib/cache/empreinte";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
-import { deliverAllPending } from "@/lib/services/core/mail";
+import { deliverAllPending } from "@/lib/services/core/mail-envoi";
 import { signalerConnexionsCoupees, signalerLecturesIncompletes } from "@/lib/services/core/connexions-coupees";
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";

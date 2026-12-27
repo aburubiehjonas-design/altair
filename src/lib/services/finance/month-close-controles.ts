@@ -117,14 +117,20 @@ export async function closeChecks(
     extrasDays,
     overtimeYear,
     establishmentId,
-    plannedOnly: p.rows.map((r) => ({ name: r.employee.name, days: r.days.plannedPast })),
+    month,
+    plannedOnly: p.rows.map((r) => ({
+      name: r.employee.name,
+      days: r.days.plannedPast,
+      first: r.days.firstPlannedPast,
+    })),
     pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),
+    firstPending: p.rows.flatMap((r) => r.firstPending ?? []).sort()[0],
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
     mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
     legalOvers: p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name, overs: r.legalOvers })),
     withoutBreak: p.rows.map((r) => ({ name: r.employee.name, days: r.withoutBreak })),
-    noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
+    noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows, first: r.firstNoShow })),
     pendingAdvances: sensitive ? await pendingAdvanceCount(ctx, establishmentId, dbx) : 0,
     unpaidAdvances: sensitive
       ? {

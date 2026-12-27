@@ -120,16 +120,14 @@ export function ContactDialog({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby={id("title")}
+      aria-label={v.id ? "Modifier le contact" : "Ajouter un contact"}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
       className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
       data-contact-dialog
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
-        <h2 id={id("title")} className="text-lg font-semibold">
-          {v.id ? "Modifier le contact" : "Ajouter un contact"}
-        </h2>
+        <h2 className="text-lg font-semibold">{v.id ? "Modifier le contact" : "Ajouter un contact"}</h2>
         <button
           type="button"
           onClick={() => dialog.current?.close()}

@@ -231,6 +231,33 @@ export const ventesDetail: Reponseur = async (d) => {
   if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:ouverte?s?|fermee?s?|travaille|vendu)(?= |$)/.test(d.texte)) {
     const p = periodeDe(d, "ca");
     const v = await ventes(d, p.period);
+    // « Combien de lundis fermés ? » : les jours finis sans aucune vente, ce jour-là seulement s'il est dit (C15-990).
+    if (/(?<= |^)fermee?s?(?= |$)/.test(d.texte) && v.parJour.size) {
+      const jour = /(?<= |^)combien de (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/.exec(
+        d.ecrit,
+      )?.[1];
+      const jours = Array.from({ length: nbJours(p.period) }, (_, i) => addDaysIso(p.period.from, i)).filter(
+        (j) => j < d.today && (!jour || nomJour(j) === jour),
+      );
+      const vides = jours.filter((j) => !v.parJour.has(j));
+      const nom = jour ?? "jour";
+      return blocChiffres("ventes_detail", d, p, {
+        titre: `${majuscule(nom)}s sans vente`,
+        texte: vides.length
+          ? `${pluriel(vides.length, nom)} sans aucune vente, sur ${pluriel(jours.length, nom)}.`
+          : `Aucun ${nom} sans vente, sur ${pluriel(jours.length, nom)}.`,
+        chiffres: [],
+        certitude: "partielle",
+        sources: v.ca.sources,
+        ...(vides.length
+          ? { points: [`Dates : ${vides.slice(0, 12).map(frDate).join(", ")}${vides.length > 12 ? "…" : ""}.`] }
+          : {}),
+        aSavoir: [
+          "Un jour sans vente est compté comme fermé. Une caisse qui n'a rien transmis ce jour-là compte aussi.",
+        ],
+        liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+      });
+    }
     return blocChiffres("ventes_detail", d, p, {
       titre: "Jours avec des ventes",
       texte: v.parJour.size

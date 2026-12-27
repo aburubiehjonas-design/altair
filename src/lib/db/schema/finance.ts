@@ -118,7 +118,7 @@ export const salesEntries = pgTable(
   ],
 );
 
-/** Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime. Immuables (trigger). */
+/** Lignes de paiement d'un ticket : hors chiffre d'affaires, somme = TTC du ticket au centime. Immuables (trigger). */
 export const salesPayments = pgTable(
   "sales_payments",
   {
