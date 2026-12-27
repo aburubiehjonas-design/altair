@@ -1,6 +1,6 @@
 "use client";
 /** État de la réservation en ligne : jour, couverts, heures libres, prochaine date et envoi. */
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useChanged } from "@/lib/react/use-changed";
 import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -16,6 +16,14 @@ export type InfoReservation = {
   mails: boolean;
 };
 
+/** Ce que le formulaire a vraiment envoyé : l'accusé le reprend, même si la date a changé à l'écran pendant l'envoi (C12-296). */
+type EtatReservation = BookState & { envoye?: { day: string; time: string; covers: number } };
+const envoyer = sansCoupure(bookAction);
+const reserver = async (s: EtatReservation, f: FormData): Promise<EtatReservation> => ({
+  ...(await envoyer(s, f)),
+  envoye: { day: String(f.get("day")), time: String(f.get("time")), covers: Number(f.get("covers")) },
+});
+
 export function useReservation(token: string, info: InfoReservation) {
   const [day, setDay] = useState(info.firstDay);
   const [covers, setCovers] = useState(Math.min(2, info.maxCovers));
@@ -28,7 +36,7 @@ export function useReservation(token: string, info: InfoReservation) {
   const [opened, setOpened] = useState(false);
   const [searching, search] = useTransition();
   const [noNext, setNoNext] = useState<string | null>(null);
-  const [state, action, pending] = useActionState<BookState, FormData>(sansCoupure(bookAction), {
+  const [state, action, pending] = useActionState<EtatReservation, FormData>(reserver, {
     status: "idle",
     message: null,
   });
@@ -38,6 +46,11 @@ export function useReservation(token: string, info: InfoReservation) {
     setTime("");
     setNoNext(null);
   }
+  /** Choix affiché : une recherche lancée pour un autre choix ne le remplace plus (C12-297). */
+  const choix = useRef("");
+  useEffect(() => {
+    choix.current = `${day}|${covers}`;
+  }, [day, covers]);
   useEffect(() => {
     if (state.status === "done") return;
     start(async () => {
@@ -65,6 +78,7 @@ export function useReservation(token: string, info: InfoReservation) {
     search(async () => {
       try {
         const next = await nextDayAction(token, day, covers);
+        if (choix.current !== `${day}|${covers}`) return;
         if (next.day) setDay(next.day);
         else setNoNext(next.refus ?? "Rien de libre dans le mois qui suit : appelez le restaurant.");
       } catch (e) {

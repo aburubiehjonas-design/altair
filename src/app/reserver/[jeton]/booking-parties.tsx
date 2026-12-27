@@ -19,7 +19,8 @@ const frDay = (d: string) =>
 const heure = (t: string) => t.replace(":", " h ");
 
 export function ReservationFaite({ r }: { r: Reservation }) {
-  const { state, covers, day, time } = r;
+  const { state } = r;
+  const { covers, day, time } = state.envoye ?? r;
   return (
     <div role="status" className="space-y-2 text-sm" data-booking-done>
       <p className="text-base font-semibold">{state.confirmed ? "Réservation confirmée" : "Demande envoyée"}</p>
