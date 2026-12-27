@@ -84,7 +84,7 @@ import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo
 import { PhotoPicker } from "@/components/social/photo-picker";
 import { CancelledPosts } from "@/components/social/cancelled-posts";
 import { cancelledPosts } from "@/lib/services/marketing/social-remettre";
-import { FailedPosts } from "@/components/social/failed-posts";
+import { FailedPosts, WaitingPosts } from "@/components/social/failed-posts";
 import { LATE_APPROVAL_DAYS, failedPosts } from "@/lib/services/marketing/social-suivi";
 import { CaptionField } from "@/components/social/caption-field";
 import { MonthCalendar } from "@/components/social/month-calendar";
@@ -239,6 +239,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const upcoming = open.filter((p) => !isLate(p));
   // Heure passée comprise : elle était comptée sur « Aujourd'hui » sans être montrée ici.
   const toApprove = open.filter((p) => p.status === "a_valider");
+  const waiting = open.filter((p) => p.status === "planifie" && isLate(p));
   const failed = failedAll.filter((p) => p.networks.includes(network));
   const next = upcoming.find((p) => p.status === "planifie");
   const views = stats.figures.find((f) => f.key === (network === "instagram" ? "social.views" : "social.reach"));
@@ -312,6 +313,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         </div>
       </div>
       <FailedPosts posts={failed} today={today} />
+      <WaitingPosts posts={waiting} today={today} />
       {toApprove.length > 0 && (
         <Card className="mb-4" data-to-approve>
           <CardTitle>À valider ({toApprove.length})</CardTitle>

@@ -365,7 +365,8 @@ export async function runSocialPublisher(
       } catch (e) {
         const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
-        errors.push(`${reseau} : ${me.message}`);
+        // « Instagram : Instagram est en panne » : le réseau n'est nommé qu'une fois.
+        errors.push(me.message.startsWith(`${reseau} `) ? me.message : `${reseau} : ${me.message}`);
         retryable ||= me.retryable;
         revoked ||= me.revoked;
         // Vidéo refusée ou expirée : relire le même conteneur échouerait toujours, le prochain essai en prépare un autre.
