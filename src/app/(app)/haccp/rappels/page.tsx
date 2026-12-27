@@ -125,7 +125,7 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
           href={r.ficheUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
         >
           Fiche officielle RappelConso
         </a>

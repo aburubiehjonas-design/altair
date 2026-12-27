@@ -616,6 +616,9 @@ describe("aide : recherche comme on parle", () => {
     ["changer mon numéro de téléphone", "changer-mes-coordonnees"],
     ["signer mon contrat", "signer-un-document"],
     ["sans internet", "planning-sans-internet"],
+    ["télécharger mes données", "telecharger-ce-qualtair-sait-de-moi"],
+    ["je veux une copie de mes pointages", "telecharger-ce-qualtair-sait-de-moi"],
+    ["effacer mes données", "supprimer-mon-compte"],
   ])("un salarié qui cherche « %s » trouve son guide", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES).guides[0]?.slug).toBe(slug);
   });
