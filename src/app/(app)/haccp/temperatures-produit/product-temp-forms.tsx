@@ -1,4 +1,5 @@
 "use client";
+import { useEnvoiGardee } from "@/components/ui/action-gardee";
 import { heureServeur, useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { dureeEcoulee, dureeMinutes } from "@/lib/haccp/service-time";
 import { useEffect, useRef, useState } from "react";
@@ -171,7 +172,7 @@ export function FinishForm({
   const [coupee, setCoupee] = useState<{ temp: string; at: number; minutes: number } | null>(null);
   const gardee = coupee?.temp === temp ? coupee : null;
   const minutes = gardee?.minutes ?? Math.round((now - Date.parse(startAt)) / 60_000);
-  const [s, action, pending] = useEnvoiGarde(async (prev: FormState, fd: FormData) => {
+  const [s, action, pending] = useEnvoiGardee(async (prev: FormState, fd: FormData) => {
     const at = gardee?.at ?? heureServeur();
     const envoyer = (p: FormState, f: FormData) => {
       // L'âge plutôt que l'heure : l'horloge de l'appareil peut être fausse. Ajouté après la clé d'envoi, qui reste la même.

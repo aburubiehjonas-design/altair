@@ -614,6 +614,7 @@ export function adsEditorCsv(totalDailyCents: number): string {
     "Campaign",
     "Campaign Type",
     "Budget",
+    "Campaign Status",
     "Networks",
     "Languages",
     "Location",
@@ -636,6 +637,8 @@ export function adsEditorCsv(totalDailyCents: number): string {
     set(cr, "Campaign", c.name);
     set(cr, "Campaign Type", "Search");
     set(cr, "Budget", budget);
+    // En pause : « Publier » dans Google Ads Editor n'engage aucune dépense tant que le porteur n'a pas activé la campagne.
+    set(cr, "Campaign Status", "Paused");
     set(cr, "Networks", "Google search");
     set(cr, "Languages", "fr");
     set(cr, "Location", "France");
@@ -690,12 +693,17 @@ export const ADS_STEPS: { title: string; detail: string; href?: string }[] = [
   {
     title: "Importer le fichier des campagnes",
     detail:
-      "Télécharger le fichier ci-dessus, puis dans Google Ads Editor : Compte › Importer › Depuis un fichier. Vérifier, puis « Publier ».",
+      "Télécharger le fichier ci-dessus, puis dans Google Ads Editor : Compte › Importer › Depuis un fichier. Vérifier, puis « Publier » : les campagnes arrivent en pause, rien n'est dépensé. Si Google demande une déclaration sur la publicité politique dans l'Union européenne, répondre non.",
   },
   {
     title: "Mesurer les inscriptions",
     detail:
       "Dans Google Ads : Objectifs › Conversions › Nouvelle action › Site web, page de confirmation d'inscription. Google donne alors une balise à poser sur le site ALTAIR : elle n'y est pas encore.",
+  },
+  {
+    title: "Activer les campagnes",
+    detail:
+      "Dans Google Ads, vérifier le budget et le moyen de paiement, puis passer chaque campagne de « En pause » à « Activée ». La dépense commence à ce moment-là.",
   },
   {
     title: "Laisser tourner deux semaines",

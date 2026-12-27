@@ -33,6 +33,7 @@ import { myProfile, updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -335,12 +336,11 @@ describe("Profil, fichiers, attestation", () => {
     expect(p.nextAmendment?.startDate).toBe("2099-02-01");
     // Avenant pendant l'essai : la fin d'essai du contrat d'embauche reste affichée (C02-191).
     await db.update(C).set({ trialEndDate: "2099-01-15", endDate: now.startDate }).where(eq(C.id, now.id));
-    await db
-      .update(C)
-      .set({ startDate: new Date().toISOString().slice(0, 10), trialEndDate: null })
-      .where(eq(C.id, av!.id));
+    await db.update(C).set({ startDate: todayParis(), trialEndDate: null }).where(eq(C.id, av!.id));
     const during = (await myProfile(cookCtx))!;
     expect(during.current?.id).toBe(av!.id);
+    // L'ancienneté lue par le salarié part de l'embauche, pas de l'avenant (C12-159).
+    expect(during.hiredOn).toBe(now.startDate);
     expect(during.trialEndDate).toBe("2099-01-15");
     await db.delete(C).where(eq(C.id, av!.id));
     await db
@@ -366,6 +366,20 @@ describe("Profil, fichiers, attestation", () => {
     now = (await myProfile(cookCtx))!.employee;
     expect(now).toMatchObject({ city: "Lyon", postalCode: "69001", addressLine: seen.addressLine });
     expect(now.phone).toBe("+33611111111");
+    // Le responsable est prévenu de ce qui a changé, sans la valeur (tour 80) ; le même numéro retapé ne prévient personne.
+    const told = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "fiche_completee"), eq(schema.notifications.userId, A.ctx.userId)))
+      ).map((n) => n.body ?? "");
+    const bodies = await told();
+    expect(bodies.some((b) => b.includes("Modifié sur sa fiche : adresse."))).toBe(true);
+    expect(bodies.some((b) => b.includes("Modifié sur sa fiche : personne à prévenir."))).toBe(true);
+    expect(bodies.join()).not.toMatch(/Lyon|69001|Autre contact/);
+    await updateMyContact(cookCtx, { ...selfInput(now), phone: "06 11 11 11 11" });
+    expect(await told()).toHaveLength(bodies.length);
     expect(readShownContact("[1,2]")).toBeNull();
     expect(readShownContact("abîmé")).toBeNull();
   });

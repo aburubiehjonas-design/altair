@@ -503,6 +503,21 @@ export async function reviewPass(
       },
       after: { passId: p.id, review: "valide", ...merged },
     });
+    // Le remboursement suit ce prix et ces dates : le salarié apprend que ce qu'il avait envoyé a été corrigé.
+    const fixed = [
+      merged.kind !== p.kind && "le type de titre",
+      !toDecimal(merged.amount).eq(toDecimal(p.amount)) && "le prix",
+      (merged.coverStart !== p.coverStart || merged.coverEnd !== p.coverEnd) && "les dates",
+    ].filter((x) => x !== false);
+    if (fixed.length && p.source === "salarie" && e.userId)
+      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+        category: "documents_rh",
+        kind: "justificatif_transport",
+        title: "Justificatif de transport validé et corrigé",
+        body: `${passKindLabel(merged.kind)} : votre responsable a corrigé ${fixed.join(" et ").replace(/ et (?=.* et )/, ", ")}. Vérifiez-le dans Transport.`,
+        href: "/mon-planning/transport",
+        email: false,
+      });
   });
 }
 
@@ -563,8 +578,18 @@ export async function sendTransportRequests(
       (!employeeIds || employeeIds.includes(r.employeeId)),
   );
   let sent = 0,
-    skipped = 0;
+    skipped = 0,
+    noAccess = 0;
+  const reachable = await withAccess(
+    ctx.organizationId,
+    targets.map((t) => t.employeeId),
+    dbx,
+  );
   for (const t of targets) {
+    if (!reachable.has(t.employeeId)) {
+      noAccess++;
+      continue;
+    }
     const done = await dbx.transaction(async (tx) => {
       const inserted = await tx
         .insert(R)
@@ -609,7 +634,24 @@ export async function sendTransportRequests(
     if (done) sent++;
     else skipped++;
   }
-  return { sent, skipped };
+  return { sent, skipped, noAccess };
+}
+
+/**
+ * Salariés qui ouvrent Mon espace. Pour les autres, rien n'est noté comme demandé (C16-215) : la page disait « Demande envoyée »
+ * alors que personne n'avait rien reçu, et la demande ne repartait plus du mois.
+ */
+async function withAccess(organizationId: string, employeeIds: string[], dbx: DB): Promise<Set<string>> {
+  if (!employeeIds.length) return new Set();
+  const E = schema.employees,
+    M = schema.memberships;
+  const rows = await dbx
+    .select({ id: E.id })
+    .from(E)
+    .innerJoin(M, and(eq(M.userId, E.userId), eq(M.organizationId, E.organizationId)))
+    .innerJoin(schema.users, and(eq(schema.users.id, M.userId), isNull(schema.users.disabledAt)))
+    .where(and(eq(E.organizationId, organizationId), inArray(E.id, employeeIds)));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Délai avant la seconde relance automatique d'une demande restée sans réponse (audit RH du 21/12, RH-15). */
@@ -668,8 +710,13 @@ export async function sendTransportSecondReminders(
       .map((a) => a.entityId),
   );
   let sent = 0;
+  const reachable = await withAccess(
+    ctx.organizationId,
+    old.map((o) => o.employeeId),
+    dbx,
+  );
   for (const o of old) {
-    if (already.has(o.employeeId)) continue;
+    if (already.has(o.employeeId) || !reachable.has(o.employeeId)) continue;
     await dbx.transaction(async (tx) => {
       const [e] = await tx
         .select({ userId: schema.employees.userId })

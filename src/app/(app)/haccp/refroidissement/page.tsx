@@ -1,3 +1,4 @@
+import { ResultatVisible } from "@/components/haccp/resultat-visible";
 import { deNom } from "@/lib/format/lieu";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
@@ -222,12 +223,12 @@ export default async function CoolingPage({
         }
       />
       {fin && (
-        <div className="mb-6">
+        <ResultatVisible key={fin.id}>
           <Alert
             tone={fin.conform ? "success" : "warning"}
             title={`${fin.productLabel} : ${dangerExitText(fin)}, fin à ${fin.endTemp!.replace(".", ",")} °C. ${fin.conform ? "Conforme." : "Non conforme, action corrective enregistrée."}`}
           />
-        </div>
+        </ResultatVisible>
       )}
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
