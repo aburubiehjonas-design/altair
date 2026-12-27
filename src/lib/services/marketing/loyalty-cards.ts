@@ -23,6 +23,7 @@ import {
   redeemRewardChecked,
   type Program,
 } from "@/lib/services/marketing/loyalty";
+import { loadCustomer } from "@/lib/services/reservations/customers";
 import { STAMP_LABEL, STAMP_VISIT_HOURS, visitNotStamped } from "@/lib/services/reservations/visits";
 import { VISIT_STATUSES } from "@/lib/loyalty/rules";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
@@ -394,11 +395,9 @@ export async function createCardForCustomer(
 ): Promise<string> {
   assertPermission(ctx, "customers.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const [cu] = await dbx
-    .select()
-    .from(schema.customers)
-    .where(and(eq(schema.customers.id, input.customerId), eq(schema.customers.organizationId, ctx.organizationId)));
-  if (!cu || cu.anonymizedAt) throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
+  // Même règle que la fiche : la carte ouvre l'accès au client, elle ne se crée pas pour celui d'un autre restaurant (C04-336).
+  const cu = await loadCustomer(ctx, input.customerId, dbx);
+  if (cu.anonymizedAt) throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
   const lp = schema.loyaltyPrograms;
   const [p] = await dbx
     .select({ id: lp.id })
