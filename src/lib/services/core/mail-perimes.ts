@@ -3,7 +3,8 @@
  * 7 jours. Réglés juste avant l'envoi, avec le motif dans « Derniers e-mails » (C16-176 à C16-181) :
  * - bon de commande : la commande a été annulée, livrée ou rouverte, ou son jour de livraison est passé ;
  * - réservation : le jour et l'heure du client sont passés, ou elle a été annulée ou modifiée depuis (C16-285) ;
- * - planning : une version plus récente de la même semaine suit, ou est déjà partie (C16-286) ;
+ * - planning : une version plus récente de la même semaine suit, ou est déjà partie (C16-286) ; la semaine est finie (C16-292) ;
+ * - abonnement ALTAIR : la facture réclamée est payée, ou le compte s'est abonné (C16-290) ;
  * - demande d'avoir ou relance : l'avoir est arrivé, ou la demande est refusée ou annulée (C16-287) ;
  * - avis de paiement : une des factures n'est plus payée ; les autres repartent dans un nouvel avis (C16-288) ;
  * - demande d'absence : déjà traitée, ou retirée par le salarié (C16-289) ;
@@ -12,10 +13,13 @@
  * - dossier de contrôle : l'accès du contrôleur a été coupé ou a expiré ; celui qui l'a donné l'apprend (C16-183) ;
  * - code de signature : il n'est plus valable, et le salarié en a redemandé un.
  */
-import { and, eq, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, lte, or, sql, type SQL } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
-import { CODE_MINUTES } from "@/lib/mail/messages";
+import { CODE_MINUTES, frDate } from "@/lib/mail/messages";
+import { addDays, mondayOf } from "@/lib/team/planning";
+import { parisDay } from "@/lib/billing/calendar";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const O = schema.emailOutbox;
 
 export const PAST_REASON = {
@@ -23,6 +27,8 @@ export const PAST_REASON = {
   booking: "Date de la réservation passée avant l'envoi.",
   bookingChanged: "Réservation annulée ou modifiée avant l'envoi : ce qu'annonçait cet e-mail n'était plus vrai.",
   planning: "Planning changé avant l'envoi : le salarié reçoit seulement la version la plus récente.",
+  planningPast: "Semaine de ce planning déjà finie avant l'envoi.",
+  billing: "Facture déjà réglée ou abonnement déjà signé avant l'envoi : rien à réclamer.",
   credit: "Avoir reçu, ou demande refusée ou annulée avant l'envoi : le fournisseur n'a pas été relancé pour rien.",
   payment:
     "Une facture n'est plus notée payée : l'avis n'est pas parti. Les autres factures payées en auront un nouveau.",
@@ -37,6 +43,23 @@ const linkHash = sql`encode(sha256(convert_to(substring(${O.text} from '#jeton=(
 
 /** E-mails qui disent où en est une réservation : seul le dernier compte. */
 const BOOKING_STATE = ["reservation_confirmation", "reservation_demande", "reservation_modification"] as const;
+/** Un e-mail au client sur cette réservation attend-il encore son départ ? Il dirait l'ancienne heure (C16-291). */
+export async function confirmationWaiting(dbx: DB | Tx, organizationId: string, token: string | null) {
+  if (!token) return false;
+  const [m] = await dbx
+    .select({ id: O.id })
+    .from(O)
+    .where(
+      and(
+        eq(O.organizationId, organizationId),
+        eq(O.status, "en_attente"),
+        inArray(O.kind, [...BOOKING_STATE]),
+        sql`position(${`/ma-reservation/${token}`} in ${O.text}) > 0`,
+      ),
+    )
+    .limit(1);
+  return !!m;
+}
 /** Un e-mail plus récent sur le même sujet attend aussi, ou est déjà parti. */
 const newer = (kinds: readonly string[], same: SQL) => sql`exists (select 1 from ${O} o2
   where o2.organization_id = ${O.organizationId} and o2.created_at > ${O.createdAt} and o2.status in ('en_attente', 'envoye')
@@ -47,6 +70,26 @@ const newer = (kinds: readonly string[], same: SQL) => sql`exists (select 1 from
 /** « Planning modifié au Port : semaine du… » et « Votre planning au Port de la semaine du… » parlent de la même semaine. */
 const weekOf = (subject: SQL) =>
   sql`replace(regexp_replace(${subject}, '^(Votre planning|Planning modifié|Planning retiré)', ''), ' : semaine du', ' de la semaine du')`;
+
+/** Les deux derniers dimanches passés, comme les e-mails de planning les écrivent : un e-mail n'attend jamais plus de 7 jours. */
+const pastWeeks = (now: Date) => {
+  const today = parisDay(now);
+  const last = addDays(mondayOf(today), -1);
+  return [last, addDays(last, -7)].map(
+    (sunday) =>
+      sql`(${O.createdAt} < ${`${addDays(sunday, 1)}T00:00:00`}::timestamp at time zone 'Europe/Paris'
+        and position(${` au ${frDate(sunday)}`} in ${O.text}) > 0)`,
+  );
+};
+
+/** Abonnement : une réclamation d'argent ou d'inscription. La facture elle-même, avec son PDF, part toujours. */
+const CLAIMS = [
+  "ALTAIR : votre prélèvement a été refusé",
+  "ALTAIR : facture à régler avant le %",
+  "ALTAIR : votre accès est fermé",
+];
+const SIGN_UP = ["ALTAIR : votre accès devient payant le %", "ALTAIR : votre période gratuite est terminée"];
+const subjectIn = (list: string[]) => or(...list.map((l) => like(O.subject, l)));
 
 /** Marque « en échec » les e-mails dont le sujet est passé. Rend leur nombre. */
 export async function dropPastMails(organizationId: string, dbx: DB, now: Date): Promise<number> {
@@ -122,8 +165,8 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
       and(
         inArray(O.kind, [...BOOKING_STATE]),
         sql`exists (select 1 from ${schema.reservations} r where r.organization_id = ${O.organizationId}
-          and lower(r.email) = lower(${O.toEmail}) and position('/ma-reservation/' || r.manage_token in ${O.text}) > 0
-          and (r.status = 'annulee' or ${newer(BOOKING_STATE, sql`position('/ma-reservation/' || r.manage_token in o2.text) > 0`)}))`,
+          and position('/ma-reservation/' || r.manage_token in ${O.text}) > 0
+          and (r.status = 'annulee' or lower(r.email) <> lower(${O.toEmail}) or ${newer(BOOKING_STATE, sql`position('/ma-reservation/' || r.manage_token in o2.text) > 0`)}))`,
       ),
       PAST_REASON.bookingChanged,
     )) +
@@ -137,6 +180,29 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
         ),
       ),
       PAST_REASON.planning,
+    )) +
+    (await drop(and(eq(O.kind, "planning"), or(...pastWeeks(now))), PAST_REASON.planningPast)) +
+    (await drop(
+      and(
+        eq(O.kind, "abonnement"),
+        subjectIn(CLAIMS),
+        sql`exists (select 1 from ${schema.billingInvoices} i where i.status in ('payee', 'annulee')
+          and position('facture ' || i.number || ' ' in ${O.text}) > 0)`,
+      ),
+      PAST_REASON.billing,
+    )) +
+    // Propriétaire de plusieurs comptes : l'e-mail part tant que l'un d'eux n'est pas abonné.
+    (await drop(
+      and(
+        eq(O.kind, "abonnement"),
+        subjectIn(SIGN_UP),
+        sql`(select bool_and(exists (select 1 from ${schema.billingSubscriptions} s
+            where s.organization_id = a.organization_id and s.ended_at is null))
+          from ${schema.billingAccounts} a join ${schema.memberships} m on m.organization_id = a.organization_id
+            and m.role = 'owner' and not m.via_group join ${schema.users} u on u.id = m.user_id
+          where lower(u.email) = lower(${O.toEmail}))`,
+      ),
+      PAST_REASON.billing,
     )) +
     (await drop(
       and(

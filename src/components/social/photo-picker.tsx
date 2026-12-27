@@ -22,6 +22,7 @@ export function PhotoPicker({
   establishmentId,
   total,
   initial = [],
+  asked = false,
 }: {
   photos: Photo[];
   multiple: boolean;
@@ -30,6 +31,8 @@ export function PhotoPicker({
   total: number;
   /** Photos déjà choisies à l'ouverture (publication partie d'une idée). */
   initial?: string[];
+  /** La photo d'ouverture vient d'être demandée (« Publier » dans Mes photos). */
+  asked?: boolean;
 }) {
   const [picked, setPicked] = useState<string[]>(initial);
   const [added, setAdded] = useState<string[]>([]);
@@ -135,7 +138,11 @@ export function PhotoPicker({
                 data-rang={on ? rank : undefined}
                 aria-label={`${p.title}${p.used ? "" : ", jamais publiée"}`}
                 disabled={multiple && !on && picked.length >= max}
-                onClick={() => toggle(p.id)}
+                onClick={(e) => {
+                  // Texte commencé puis remis (GardeSaisie) : son ancienne photo ne remplace pas celle qu'on vient de demander.
+                  if (asked && !multiple && !e.nativeEvent.isTrusted) return;
+                  toggle(p.id);
+                }}
                 className={`relative block min-w-0 rounded-lg border p-1 text-left disabled:opacity-50 ${on ? "border-accent ring-2 ring-accent" : "border-border hover:border-border-strong"}`}
               >
                 <Img src={p.url} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />

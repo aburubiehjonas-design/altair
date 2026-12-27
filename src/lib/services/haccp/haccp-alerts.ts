@@ -347,7 +347,7 @@ export async function recalledLots(
 /** Avertissement après l'enregistrement d'un lot rappelé, ou null. Une lecture ratée ne fait pas échouer la saisie déjà faite. */
 export async function recalledLotNotice(ctx: AccessContext, lot: string, dbx: DB = defaultDb): Promise<string | null> {
   try {
-    const [l] = await recalledLots(ctx, [lot], dbx);
+    const [l] = await recalledLots(ctx, [lotDuCode(lot)], dbx);
     return l ? `Attention, lot ${l} rappelé par le fournisseur : ne pas l'utiliser, le mettre à part.` : null;
   } catch (e) {
     console.error("[haccp] lot rappelé", e);

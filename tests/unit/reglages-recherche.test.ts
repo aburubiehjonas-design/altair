@@ -86,6 +86,16 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     },
   );
 
+  it("C08-276 : « ma photo », « mon téléphone » ouvrent d'abord le compte de la personne", () => {
+    const pages = { key: "pages", label: "Pages", items: [{ id: "p", title: "Photos", detail: "", href: "/photos" }] };
+    for (const q of ["ma photo", "mon téléphone", "mon numéro"]) {
+      const s = searchSettings(owner, q);
+      expect(withSettings(pages, s, [], q)[0]?.items[0]?.href, q).toBe("/profil");
+    }
+    expect(first("personnaliser l'accueil")[0]).toBe("/?affichage=1#affichage");
+    expect(withSettings(pages, searchSettings(owner, "photo"), [], "photo")[0]?.key).toBe("pages");
+  });
+
   it("une faute de frappe est pardonnée, un mot sans rapport ne donne rien", () => {
     expect(first("tampn")).toContain("/administration/etablissements/courant?onglet=signature");
     expect(searchSettings(owner, "saumon")).toBeNull();

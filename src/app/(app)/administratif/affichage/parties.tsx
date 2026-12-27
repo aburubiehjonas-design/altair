@@ -188,15 +188,16 @@ export function FillCard({ estId, toFill }: { estId: string; toFill: { p: Row; f
   );
 }
 
-type RowProps = { p: Row; estId: string; editable: boolean };
+type RowProps = { p: Row; estId: string; editable: boolean; open?: boolean };
 
 /** Une affiche : état, ce qui manque, impression, sources et modification. */
-export function PostingRow({ p, estId, editable, print }: RowProps & { print: string }) {
+export function PostingRow({ p, estId, editable, print, open }: RowProps & { print: string }) {
   const legal = p.model.legal;
   return (
     <li
       key={p.model.code}
-      className={`py-3 text-sm ${p.applies ? "" : "bg-surface-2/60"}`}
+      id={`affiche-${p.model.code}`}
+      className={`scroll-mt-24 py-3 text-sm ${p.applies ? "" : "bg-surface-2/60"}`}
       data-posting={p.model.code}
       data-state={p.state}
     >
@@ -204,7 +205,7 @@ export function PostingRow({ p, estId, editable, print }: RowProps & { print: st
         <PostingText p={p} />
         <PostingButtons p={p} estId={estId} editable={editable} print={print} />
         {p.applies && (legal || (editable && p.model.fields.length > 0)) && (
-          <PostingDetails p={p} estId={estId} editable={editable} />
+          <PostingDetails p={p} estId={estId} editable={editable} open={open} />
         )}
       </div>
     </li>
@@ -262,10 +263,10 @@ function PostingButtons({ p, estId, editable, print }: RowProps & { print: strin
   );
 }
 
-function PostingDetails({ p, estId, editable }: RowProps) {
+function PostingDetails({ p, estId, editable, open }: RowProps) {
   const legal = p.model.legal;
   return (
-    <details className="sm:-mt-2 sm:basis-full max-sm:open:basis-full">
+    <details open={open} className="sm:-mt-2 sm:basis-full max-sm:open:basis-full">
       <summary
         className="-mb-1 cursor-pointer py-2 text-xs max-sm:mb-0 max-sm:py-3.5 font-semibold text-accent"
         aria-label={`${editable && p.model.fields.length ? "Sources et modifier" : "Sources"} : ${p.model.title}`}
