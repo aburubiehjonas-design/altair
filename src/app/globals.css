@@ -554,9 +554,12 @@ dialog[data-ferme], dialog[data-ferme]::backdrop { opacity: 0; }
  */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   :root:has(.app-grid) { --app-zoom: 0.85; zoom: var(--app-zoom); }
-  :root:has(.app-grid) .min-h-dvh { min-height: calc(100dvh / var(--app-zoom)); }
-  :root:has(.app-grid) .h-dvh, :root:has(.app-grid) .md\:h-dvh, :root:has(.app-grid) .lg\:h-dvh { height: calc(100dvh / var(--app-zoom)); }
-  :root:has(.app-grid) .lg\:h-\[calc\(100dvh-7rem\)\] { height: calc(100dvh / var(--app-zoom) - 7rem); }
+  /* Safari ne réduit pas dvh sous un zoom : rien à compenser (hauteur-ecran.ts, C11-123). */
+  :root:has(.app-grid) { --zoom-hauteur: var(--app-zoom); }
+  :root[data-hauteur-nette]:has(.app-grid) { --zoom-hauteur: 1; }
+  :root:has(.app-grid) .min-h-dvh { min-height: calc(100dvh / var(--zoom-hauteur)); }
+  :root:has(.app-grid) .h-dvh, :root:has(.app-grid) .md\:h-dvh, :root:has(.app-grid) .lg\:h-dvh { height: calc(100dvh / var(--zoom-hauteur)); }
+  :root:has(.app-grid) .lg\:h-\[calc\(100dvh-7rem\)\] { height: calc(100dvh / var(--zoom-hauteur) - 7rem); }
 }
 @media (min-width: 1440px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.875; } }
 @media (min-width: 1920px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.9; } }
