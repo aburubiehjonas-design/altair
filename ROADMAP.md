@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.10820)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
+**27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
 
 **27/12/2026 (v0.2700)** : Marketing, tours 55 à 58 : newsletter non partie annoncée et renvoyée d'un bouton, une alerte d'échec par réseau, scans du QR code d'avis affichés, client sans e-mail à appeler.
 
