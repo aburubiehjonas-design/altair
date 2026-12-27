@@ -74,6 +74,7 @@ let P: Awaited<ReturnType<typeof makeTenant>>;
 beforeAll(async () => {
   await resetTestDatabase();
   P = await makeTenant("Plateforme");
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, P.userId));
 });
 afterAll(async () => {
   await pool.end();
@@ -173,7 +174,15 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
     const token = await linkToken("camille@test.local");
     expect(await confirmSignupEmail(token, "MauvaisMotDePasse-1", META)).toEqual({ ok: false, reason: "password" });
     expect(await confirmSignupEmail("jeton-invente", PW, META)).toEqual({ ok: false, reason: "invalid" });
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, P.org.id));
     expect(await confirmSignupEmail(token, PW, META)).toEqual({ ok: true, email: "camille@test.local" });
+    await db.update(schema.organizations).set({ isTest: false }).where(eq(schema.organizations.id, P.org.id));
+    // L'équipe ALTAIR l'apprend, une seule fois, sans e-mail (C14-218).
+    const told = await db
+      .select({ title: schema.notifications.title, userId: schema.notifications.userId })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "client_inscrit"));
+    expect(told).toEqual([{ title: "SAS Le Petit Zinc vient de s'inscrire", userId: P.userId }]);
     // Lien à usage unique.
     expect(await confirmSignupEmail(token, PW, META)).toEqual({ ok: false, reason: "invalid" });
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
