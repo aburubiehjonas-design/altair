@@ -150,3 +150,19 @@ describe("recherche › période dite sans date (tour 29)", () => {
     expect(namedPart("rendez-vous Metro")).toBeNull();
   });
 });
+
+describe("ce soir, ce midi (C08-257)", () => {
+  const all = () => true;
+  const open = (q: string, can = all as (p: string) => boolean) =>
+    periodGroup(q, TODAY, can)?.items.map((i) => i.title);
+  it("ouvre la journée d'aujourd'hui, la page citée d'abord", () => {
+    expect(typedDay("ce soir", TODAY)).toBe(TODAY);
+    expect(open("qui travaille ce soir")?.[0]).toBe("Planning du jour");
+    expect(open("réservations ce soir")?.[0]).toBe("Réservations du jour");
+    expect(open("combien de couverts samedi")?.[0]).toBe("Réservations du jour");
+    // Une autre demande garde sa propre réponse ; les réservations ne sont proposées qu'à qui les voit.
+    expect(open("livraison ce soir")).toBeUndefined();
+    expect(open("qui travaille ce midi")).not.toContain("Réservations du jour");
+    expect(open("réservations ce soir", (p) => p !== "reservations.view")).toBeUndefined();
+  });
+});

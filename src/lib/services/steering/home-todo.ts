@@ -22,7 +22,7 @@ import { acomptesEquipe, demandesEquipe, mesSignatures, suiviEquipe } from "@/li
 import { hygiene } from "@/lib/services/steering/home-todo-haccp";
 import { achatsPrepares, commandesAValider, suiviAchats } from "@/lib/services/steering/home-todo-achats";
 import { documentsDus, securiteEtEntretien } from "@/lib/services/steering/home-todo-administratif";
-import { avisSansReponse, marketingEnAttente } from "@/lib/services/steering/home-todo-marketing";
+import { avisSansReponse, marketingArrete, marketingEnAttente } from "@/lib/services/steering/home-todo-marketing";
 import { finance } from "@/lib/services/steering/home-todo-finance";
 import { ouvrirLecture, type LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
@@ -41,6 +41,7 @@ const LECTURES: readonly ((l: LectureAccueil) => void)[] = [
   achatsPrepares,
   mesSignatures,
   marketingEnAttente,
+  marketingArrete,
   finance,
   documentsDus,
 ];

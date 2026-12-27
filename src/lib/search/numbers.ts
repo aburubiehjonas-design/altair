@@ -43,6 +43,19 @@ export const entrepriseCherchee = (q: string): string | null => {
   return /^(?:FR\d{2})?(\d{9})$/i.exec(t)?.[1] ?? (/^\d{14}$/.test(t) ? t : null);
 };
 
+/** Quantité, température ou taux : « 2 kg », « 6x75cl », « 3 °C », « 5,5 % ». Un « g » ou un « l » seul reste un numéro (« 0512G »). */
+const MESURE =
+  /(^|\s)-?(?:\d+\s?x\s?)?\d+(?:[.,]\d+)?(?:\s?(?:kgs?|kilos?|mg|cl|ml|litres?|grammes?|[°º]\s?c?|degr[eé]s?|%|[eé]toiles?)|\s?(?:gr?|l)(?=\s\S|\s*$))(?=\s|$)/giu;
+const LETTRE_SEULE = /^\d+(?:gr?|l)$/i;
+
+/** La saisie sans ses quantités : « beurre 10 kg » cherche le beurre. Inchangée s'il n'y en a pas (C08-258). */
+export const sansMesure = (q: string): string =>
+  LETTRE_SEULE.test(q.trim()) ? q : q.replace(MESURE, "$1").replace(/\s+/g, " ").trim();
+
+/** IBAN collé depuis un RIB : ses groupes de quatre chiffres se retrouvaient dans des numéros de téléphone (C08-258). */
+export const estIban = (q: string): boolean =>
+  /^(?:iban\s?:?\s?)?[a-z]{2}\d{2}(?:\s?[a-z\d]{4}){3,7}(?:\s?[a-z\d]{1,3})?$/i.test(q.trim());
+
 /** Numéro de pièce écrit sans ses séparateurs, ou avec d'autres (« FA20260042 », « FA/2026/0042 ») ; null pour un texte. */
 export const codeSerre = (q: string): string | null => {
   const t = q.toLowerCase();
