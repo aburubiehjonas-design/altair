@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.13230)** : Achats, tours 67 à 70 : catégories reconnues à l'import des fiches techniques, prix de la fiche dès la première offre du fournisseur habituel, refus et imports expliqués.
+**27/12/2026 (v0.2855)** : Achats, tours 67 à 70 : catégories reconnues à l'import des fiches techniques, prix de la fiche dès la première offre du fournisseur habituel, refus et imports expliqués.
 
 **27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 
