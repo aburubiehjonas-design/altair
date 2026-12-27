@@ -1,5 +1,6 @@
 /** Fin de mois : contrôles avant l'envoi, d'après les lignes et les données lues. */
 
+import { declaredHire, isEmployment } from "@/lib/team/embauches";
 import { exitLeftText } from "@/lib/team/exit-left";
 import { balancesOnExit } from "@/lib/services/team/leave";
 import { groupBy } from "@/lib/cache/memo";
@@ -19,14 +20,22 @@ import { longFamilyLeaves, yearCounters } from "@/lib/services/finance/month-clo
 
 type Person = { id: string; name: string };
 
+/** Embauche du mois à déclarer : même règle que la fiche et RH › À faire, donc chaque mission d'un extra (C12-227). */
+const hiredWithin = (own: EmployeeMonth["own"], c: EmployeeMonth["own"][number], first: string, last: string) =>
+  !c.amendsId &&
+  isEmployment(c.kind) &&
+  c.startDate >= first &&
+  c.startDate <= last &&
+  declaredHire(own, c).id === c.id;
+
 /** Oublis à signaler, salarié par salarié. */
-function oversights(people: readonly EmployeeMonth[]) {
+function oversights(people: readonly EmployeeMonth[], first: string, last: string) {
   const transportMissing: Person[] = [],
     transportPending: Person[] = [],
     transportTwice: Person[] = [];
 
   const entriesWithoutDpae: Person[] = [],
-    exits: { id: string; name: string; date: string }[] = [];
+    exits: { id: string; name: string; date: string; earlier: string[] }[] = [];
   const withoutContract: Person[] = [],
     withoutHours: Person[] = [],
     idle: Person[] = [];
@@ -36,12 +45,9 @@ function oversights(people: readonly EmployeeMonth[]) {
     if (myPass && (myPass.status === "manquant" || myPass.status === "expire")) transportMissing.push({ id, name });
     if (myPass?.status === "a_verifier") transportPending.push({ id, name });
     if (myPass?.text && myTransport.some((t) => t.kind === "transports_publics")) transportTwice.push({ id, name });
-    if (mv.entry) {
-      const root = own.find((c) => c.startDate === mv.entry && !c.amendsId);
-      if (root && !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind))
-        entriesWithoutDpae.push({ id, name });
-    }
-    if (mv.exit) exits.push({ id, name, date: mv.exit });
+    if (own.some((c) => hiredWithin(own, c, first, last) && !c.dpaeStatus)) entriesWithoutDpae.push({ id, name });
+    const date = mv.exits.at(-1);
+    if (date) exits.push({ id, name, date, earlier: mv.exits.slice(0, -1) });
     if (r && r.workedMin > 0 && !r.contract) withoutContract.push({ id, name });
     else if (
       r &&
@@ -75,7 +81,7 @@ export async function closeChecks(
 ): Promise<MonthCheck[]> {
   const { first, last, p, staff, moved, ids, contracts } = data;
   const E = schema.employees;
-  const seen = oversights(people);
+  const seen = oversights(people, first, last);
   const { extrasDays, overtimeYear } = await yearCounters(
     ctx,
     ids,

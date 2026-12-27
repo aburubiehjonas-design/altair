@@ -159,6 +159,9 @@ const hoursOf = (s: string | undefined) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** Une sortie est écrite sur la ligne : « Sortie le … » ou « Sorties les … ». */
+const hasLeft = (row: VariableRow) => /Sorties? les? /.test(row.values.mouvement ?? "");
+
 /**
  * Comparaison avec le mois précédent tel qu'il a été envoyé à la comptable (dernière version). Rien de bloquant :
  * orange quand une variable habituelle disparaît ou qu'un salarié du mois dernier n'a plus de ligne sans sortie connue,
@@ -198,10 +201,10 @@ export function compareWithPrevious(
   for (const p of prev) {
     const n = nowBy.get(p.employeeId);
     if (!n) {
-      if (!/Sortie le/.test(p.values.mouvement ?? "")) gone.push({ name: p.name });
+      if (!hasLeft(p)) gone.push({ name: p.name });
       continue;
     }
-    if (/Sortie le/.test(n.values.mouvement ?? "")) continue;
+    if (hasLeft(n)) continue;
     for (const f of fields) {
       const before = p.values[f.key] ?? EMPTY;
       if (before && !(n.values[f.key] ?? EMPTY))

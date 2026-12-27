@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
-import { movedBetween } from "@/lib/team/embauches";
+import { movesBetween } from "@/lib/team/embauches";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
@@ -145,9 +145,9 @@ export async function rhWatch(
     contractDays = 0,
     absentHalf = 0;
   const count = (own: readonly Contract[]) => {
-    const moved = movedBetween(own, monthStart, monthEnd);
-    if (moved.entered) entries++;
-    if (moved.left) exits++;
+    const moved = movesBetween(own, monthStart, monthEnd);
+    if (moved.entries.length) entries++;
+    if (moved.exits.length) exits++;
   };
   for (const id of new Set(gone.map((c) => c.employeeId))) {
     count(gone.filter((c) => c.employeeId === id));
