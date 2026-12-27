@@ -69,6 +69,8 @@ export default async function InventoryPage({
         [inv.establishmentId],
         inv.countDate,
         items.map((i) => i.id),
+        undefined,
+        { currentUnit: true },
       ),
       stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true, includeArchived: true }),
     ]);

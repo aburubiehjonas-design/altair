@@ -61,7 +61,10 @@ export async function supplierRatings(
       .select({
         id: O.id,
         supplierId: O.supplierId,
-        expectedDate: O.expectedDate,
+        // Jour changé après l'envoi (CMD-326) : la ponctualité se juge sur la première date convenue.
+        expectedDate: sql<string>`coalesce((select l.before ->> 'expectedDate' from ${schema.auditLog} l
+          where l.organization_id = purchase_orders.organization_id and l.entity_type = 'purchase_order' and l.entity_id = purchase_orders.id::text
+          and l.action = 'purchase_order.reschedule' order by l.created_at limit 1), purchase_orders.expected_date::text)`,
         receivedDate: O.receivedDate,
         status: O.status,
       })

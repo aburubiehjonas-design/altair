@@ -10,6 +10,8 @@ import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { DEFAULT_VALUATION_METHOD, isValuationMethod, type StockLot, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
+import { beforeUnitChange } from "@/lib/services/purchasing/purchases-commun";
+import { parisDate } from "@/lib/team/clock";
 import { DomainError } from "@/lib/errors";
 
 export class ValuationError extends DomainError {}
@@ -61,7 +63,10 @@ export async function stockLotsUnchecked(
   asOf: string,
   itemIds: string[] | undefined,
   dbx: DB = defaultDb,
+  /** Écarte les entrées notées avant que le produit change d'unité : le stock valorisé est compté dans la nouvelle (CMD-324). */
+  currentUnitOnly = false,
 ) {
+  const I = schema.purchaseItems;
   const out = new Map<string, StockLot[]>();
   if (itemIds && !itemIds.length) return out;
   const push = (id: string, lot: StockLot) => pushTo(out, id, lot);
@@ -74,6 +79,7 @@ export async function stockLotsUnchecked(
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .innerJoin(I, eq(I.id, schema.purchaseInvoiceLines.itemId))
     .where(
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
@@ -83,6 +89,9 @@ export async function stockLotsUnchecked(
         isNull(schema.purchaseInvoices.purchaseOrderId),
         since ? gt(schema.purchaseInvoices.invoiceDate, since) : undefined,
         lte(schema.purchaseInvoices.invoiceDate, asOf),
+        currentUnitOnly
+          ? sql`NOT ${beforeUnitChange(I.unitConvertedAt, schema.purchaseInvoices.invoiceDate, schema.purchaseInvoiceLines.createdAt)}`
+          : undefined,
         itemIds
           ? inArray(schema.purchaseInvoiceLines.itemId, itemIds)
           : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
@@ -102,6 +111,7 @@ export async function stockLotsUnchecked(
     })
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .innerJoin(I, eq(I.id, schema.purchaseOrderLines.itemId))
     .where(
       and(
         eq(schema.purchaseOrders.organizationId, ctx.organizationId),
@@ -110,6 +120,9 @@ export async function stockLotsUnchecked(
         sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
         since ? gt(schema.purchaseOrders.receivedDate, since) : undefined,
         lte(schema.purchaseOrders.receivedDate, asOf),
+        currentUnitOnly
+          ? sql`NOT ${beforeUnitChange(I.unitConvertedAt, schema.purchaseOrders.receivedDate, schema.purchaseOrders.updatedAt)}`
+          : undefined,
         itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
       ),
     );
@@ -117,6 +130,17 @@ export async function stockLotsUnchecked(
     if (r.quantity && r.date) push(r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.price });
   // Entrées par transfert depuis un autre établissement (FIN-STOCK-008) : couche au coût du transfert. Les sorties n'en créent pas.
   const tr = await transferMovementsUnchecked(ctx, establishmentId, since, asOf, itemIds, dbx);
-  for (const [id, ls] of tr.lots) for (const lot of ls) push(id, lot);
+  const changed = new Map(
+    currentUnitOnly && tr.lots.size
+      ? (
+          await dbx
+            .select({ id: I.id, at: I.unitConvertedAt })
+            .from(I)
+            .where(and(eq(I.organizationId, ctx.organizationId), inArray(I.id, [...tr.lots.keys()])))
+        ).flatMap((r) => (r.at ? [[r.id, parisDate(r.at)] as const] : []))
+      : [],
+  );
+  for (const [id, ls] of tr.lots)
+    for (const lot of ls) if (!changed.has(id) || lot.date > changed.get(id)!) push(id, lot);
   return out;
 }

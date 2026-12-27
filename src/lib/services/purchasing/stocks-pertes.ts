@@ -60,7 +60,9 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   }
   const quantity = inStock.toDecimalPlaces(4, D.ROUND_HALF_UP);
   if (quantity.lte(0)) throw new ProductError("Quantité trop petite.");
-  const price = (await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx)).get(item.id);
+  const price = (
+    await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx, { currentUnit: true })
+  ).get(item.id);
   const value = price ? Money.of(quantity.times(price.price)).round() : null;
   // Plus que le stock connu : enregistré quand même (le comptage peut être en retard), mais signalé (« 100 » pour « 10 »).
   const known = (
