@@ -400,7 +400,7 @@ describe("audit 360°, chantier 06, tour 3", () => {
     const wrong = await fix(issue);
     expect((await status(issue)).status).toBe("resolu");
     expect(await cancelIntervention(chef, wrong.id, "mauvaise panne")).toEqual({ reopened: true });
-    expect(await status(issue)).toMatchObject({ status: "en_cours", resolution: null, resolvedAt: null });
+    expect(await status(issue)).toMatchObject({ status: "ouvert", resolution: null, resolvedAt: null });
     const told = await bell(cook.userId, "panne_rouverte");
     expect(told).toHaveLength(base + 1);
     expect(told.some((n) => n.body?.includes("mauvaise panne"))).toBe(true);

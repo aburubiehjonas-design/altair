@@ -32,7 +32,13 @@ const etat = (l: Ligne) =>
             : "Sans date prévue";
 const phrase = (l: Ligne) => {
   const suite = l.last?.nextDueOn;
-  return `Dernière fois le ${frDate(l.last!.performedOn)}${
+  // « Qui a fait le dernier contrôle des extincteurs ? », « combien de personnes à l'exercice ? » (C06-265).
+  const qui = l.last?.organism
+    ? ` par ${l.last.organism}`
+    : l.last?.participants
+      ? ` avec ${pluriel(l.last.participants, "personne")}`
+      : "";
+  return `Dernière fois le ${frDate(l.last!.performedOn)}${qui}${
     l.rework ? `, ${minuscule(resultLabel(l.rework)!)}, à reprendre` : ""
   }. ${suite ? (l.state === "expired" ? `À refaire depuis le ${frDate(suite)}.` : `Prochaine date : ${frDate(suite)}.`) : "Aucune prochaine date n'est notée."}`;
 };
@@ -61,6 +67,8 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
       Number(aTraiter(b.l)) - Number(aTraiter(a.l)) ||
       (a.l.last?.nextDueOn ?? "9").localeCompare(b.l.last?.nextDueOn ?? "9"),
   );
+  // « Qui a fait… ? » dans plusieurs restaurants : la phrase ne nomme personne, le tableau le dit (C06-265).
+  const qui = /^qui /.test(d.texte);
   return blocChiffres("documents", d, null, {
     titre: cles.length === 1 ? dits[0]! : "Contrôles de sécurité",
     texte: !notes.length
@@ -78,12 +86,13 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
     ...(notes.length && xs.length > 1
       ? {
           tableau: {
-            colonnes: ["Contrôle", "Fait le", "Prochain", "État"],
+            colonnes: ["Contrôle", "Fait le", ...(qui ? ["Fait par"] : []), "Prochain", "État"],
             lignes: tries
               .slice(0, LIGNES_MAX)
               .map(({ s, l }) => [
                 avecSite(d, s.name, l.label),
                 l.last ? frDate(l.last.performedOn) : "—",
+                ...(qui ? [l.last?.organism ?? "—"] : []),
                 l.last?.nextDueOn ? frDate(l.last.nextDueOn) : "—",
                 etat(l),
               ]),

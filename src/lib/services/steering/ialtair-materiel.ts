@@ -15,9 +15,10 @@ import { lirePeriode } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
-import { stopsToDeclare } from "@/lib/services/administratif/administratif-declaration";
-import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
+import { stopsAfterAccidents, stopsToDeclare } from "@/lib/services/administratif/administratif-declaration";
+import { listAccidents, safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { workGear } from "@/lib/services/administratif/administratif-remises";
+import { accidentStops } from "@/lib/services/compliance/accident-stops";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { costLines } from "@/lib/services/compliance/maintenance-couts";
@@ -95,6 +96,13 @@ const LIVRAISON = lire("fournisseurs?|livr\\w*|commande\\w*|factures?|clients?|c
 const DECLARER = lire(
   "accidents? (?:\\w+ ){0,3}(?:a declarer|pas declares?|non declares?)|declarer (?:\\w+ ){0,3}accidents?",
 );
+/** « Combien d'accidents cette année ? » : IA.LTAIR répondait par les couverts, ou qu'il ne comptait pas (C06-264). */
+const ACCIDENTS = lire(
+  "(?:combien|nombre|liste) (?:\\w+ ){0,3}accidents?|derniers? accidents?|accidents? (?:\\w+ ){0,4}(?:recents?|recemment|cette annee|ce mois|l an dernier|20\\d\\d)|(?:y a t il|a t on|avons nous) (?:deja )?(?:eu )?(?:un |des |d autres )?accidents?",
+);
+const PAS_COMPTER = lire(
+  "declar\\w*|delais?|heures?|combien de temps|temps|cout\\w*|prix|client\\w*|voitures?|scooter|route|quoi faire|que faire|comment|jours? d arret",
+);
 const GESTE = lire("comment|delai|jours?|heures?|quand|combien de temps|ou|c est quoi|faut|faire");
 
 export type Materiel =
@@ -113,11 +121,12 @@ export type Materiel =
         | "liste";
     }
   | { quoi: "secours"; type: string }
-  | { quoi: "rendre" | "remis" | "declarer" };
+  | { quoi: "rendre" | "remis" | "declarer" | "accidents" };
 
 /** Ce que demande la question ; `null` pour tout le reste. Texte déjà normalisé. */
 export function materielDemande(t: string): Materiel | null {
   if (DECLARER.test(t) && !GESTE.test(t)) return { quoi: "declarer" };
+  if (ACCIDENTS.test(t) && !PAS_COMPTER.test(t)) return { quoi: "accidents" };
   if (PROTECTION.test(t) && !LIVRAISON.test(t)) {
     if (A_RENDRE.test(t)) return { quoi: "rendre" };
     if (REMIS.test(t) && /(?<= |^)(?:qui|combien|quels?)(?= |$)/.test(t) && !PANNES.test(t)) return { quoi: "remis" };
@@ -567,6 +576,54 @@ async function declarer(e: Echange, sites: Site[]): Promise<Lu> {
   };
 }
 
+/**
+ * Accidents notés sur la période dite, un an sinon : des nombres et la date du dernier, jamais une personne ni une blessure.
+ * Un accident bénin suivi d'un arrêt est le même accident : il n'est compté qu'avec les arrêts.
+ */
+async function accidents(e: Echange, sites: Site[], rh: boolean): Promise<Lu> {
+  const lue = lirePeriode(e.l.texte, e.today)?.period;
+  const du = lue?.from ?? addDays(e.today, -364),
+    // La période s'arrête la veille pour les ventes ; un accident d'aujourd'hui, lui, compte déjà.
+    au = lue && lue.to < addDays(e.today, -1) ? lue.to : e.today;
+  const dedans = (on: string) => on >= du && on <= au;
+  const org = e.ctx.organizationId;
+  const lus = await Promise.all(
+    sites.map(async (s) => {
+      const notes = (await listAccidents(e.ctx, s.id, db, 5000)).filter((a) => !a.cancelledAt && dedans(a.occurredOn));
+      const arrets = rh
+        ? (await accidentStops(org, { establishmentId: s.id }, addDays(du, -7), ["accident_travail"], db)).filter((a) =>
+            dedans(a.from),
+          )
+        : [];
+      const suivis = rh ? await stopsAfterAccidents(org, notes, db) : new Map<string, string>();
+      return {
+        benins: notes.filter((a) => !suivis.has(a.id)).map((a) => a.occurredOn),
+        arrets: arrets.map((a) => a.from),
+      };
+    }),
+  );
+  const benins = lus.flatMap((x) => x.benins),
+    arrets = lus.flatMap((x) => x.arrets);
+  const dernier = [...benins, ...arrets].sort().at(-1);
+  const quand = `du ${fr(du)} au ${fr(au)}`;
+  return {
+    titre: "Accidents du travail notés",
+    texte: dernier
+      ? `${[
+          ...(benins.length ? [pluriel(benins.length, "accident bénin", "accidents bénins")] : []),
+          ...(arrets.length ? [pluriel(arrets.length, "accident avec arrêt", "accidents avec arrêt")] : []),
+        ].join(" et ")} ${quand}. Le dernier : ${fr(dernier)}.`
+      : `Aucun accident n'est noté ${quand}.`,
+    aSavoir: [
+      rh
+        ? "Je lis le registre des accidents bénins et les arrêts « accident du travail » du planning. Un accident qui n'est pas noté n'y est pas."
+        : "Je lis seulement le registre des accidents bénins. Un accident qui n'est pas noté n'y est pas.",
+      SANS_NOM,
+    ],
+    liens: [{ href: "/administratif/securite#accidents", label: "Ouvrir les accidents bénins" }],
+  };
+}
+
 /** `seulementSecours` : l'emplacement noté passe avant le conseil général « regardez le registre ». */
 export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours = false): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, compte } = e;
@@ -583,7 +640,12 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
             ? null
             : materielDemande(l.texte);
   if (!m || (m.quoi === "secours") !== seulementSecours) return null;
-  const registre = m.quoi === "secours" || m.quoi === "rendre" || m.quoi === "remis" || m.quoi === "declarer";
+  const registre =
+    m.quoi === "secours" ||
+    m.quoi === "rendre" ||
+    m.quoi === "remis" ||
+    m.quoi === "declarer" ||
+    m.quoi === "accidents";
   if (sujetPermis(ctx, vue.view, registre ? "documents" : "pannes") !== "oui") return null;
   // Remises et accidents : la page est réservée à la gestion du registre.
   if (registre && !hasPermission(ctx, m.quoi === "secours" ? "compliance.view" : "compliance.manage")) return null;
@@ -600,14 +662,16 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
           ? await protections(e, sites, m.quoi)
           : m.quoi === "declarer"
             ? await declarer(e, sites)
-            : m.quoi === "graves"
-              ? await graves(e, sites)
-              : m.quoi === "liste"
-                ? await inventaire(e, sites)
-                : ((await fiches(e, sites, m.quoi)) ??
-                  (m.quoi === "cout" && (REPARATIONS.test(l.texte) || PLUS_CHERS.test(l.texte)) && !typeEcrit(l.texte)
-                    ? await depenses(e, sites)
-                    : null));
+            : m.quoi === "accidents"
+              ? await accidents(e, sites, vue.view.packs.includes("rh"))
+              : m.quoi === "graves"
+                ? await graves(e, sites)
+                : m.quoi === "liste"
+                  ? await inventaire(e, sites)
+                  : ((await fiches(e, sites, m.quoi)) ??
+                    (m.quoi === "cout" && (REPARATIONS.test(l.texte) || PLUS_CHERS.test(l.texte)) && !typeEcrit(l.texte)
+                      ? await depenses(e, sites)
+                      : null));
   if (!lu) return null;
   return c.fin(
     [

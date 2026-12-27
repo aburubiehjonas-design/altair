@@ -598,7 +598,7 @@ export const LIMITES: readonly {
     lien: { href: "/achats/factures", label: "Relire les factures" },
   },
   {
-    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|valide|signe|occupe|nettoye|controle) (?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
+    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|valide|signe|occupe|nettoye|controle) (?!.*(?<= )(?:extincteurs?|gaz|electri\w*|alarmes?|defibrillateurs?)(?= |$))(?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
     titre: "Qui a fait le contrôle",
     texte:
       "Je n'écris pas qui a fait chaque contrôle ici. Le nom est noté à côté de la ligne, dans l'historique HACCP.",
