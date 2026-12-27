@@ -627,7 +627,13 @@ export async function saveDuerpRisk(
       const existingMeasures =
         v.actionStatus === "faite" && before.actionStatus !== "faite" && v.existingMeasures === before.existingMeasures
           ? withDoneAction(v.existingMeasures, v.plannedAction!)
-          : v.existingMeasures;
+          : before.actionStatus === "faite" &&
+              v.actionStatus !== "faite" &&
+              v.plannedAction === before.plannedAction &&
+              v.actionDue === before.actionDue &&
+              v.existingMeasures === before.existingMeasures
+            ? withoutDoneAction(v.existingMeasures, v.plannedAction)
+            : v.existingMeasures;
       const [row] = await tx
         .update(R)
         .set({ ...v, existingMeasures, actionStatus: reopened ? "a_faire" : v.actionStatus, updatedAt: new Date() })
@@ -666,6 +672,16 @@ export function withDoneAction(measures: string | null, action: string): string 
   if (measures.toLowerCase().includes(action.toLowerCase())) return measures;
   const next = `${measures.replace(/[.;\s]+$/, "")}. ${action}`;
   return next.length <= 1000 ? next : measures;
+}
+
+/**
+ * L'inverse, pour une action marquée faite par erreur : la même action, à la même date, redevient à faire. Sa phrase restait
+ * dans les mesures existantes, et la version publiée ensuite annonçait une protection qui n'existe pas (C06-263).
+ */
+export function withoutDoneAction(measures: string | null, action: string | null): string | null {
+  if (!measures || !action) return measures;
+  if (measures === action) return null;
+  return measures.endsWith(`. ${action}`) ? measures.slice(0, -action.length - 1) : measures;
 }
 
 /** Action de prévention terminée, en un geste depuis la liste des actions. La cotation reste à revoir par la personne. */

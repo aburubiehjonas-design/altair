@@ -133,6 +133,15 @@ describe("Application salarié « Mon planning » : accès créé par le respons
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "employee.password_set")));
     expect(audit).toHaveLength(1);
+    // C16-262 : le salarié l'apprend, et sait que ce n'est pas lui.
+    const eva = await ctxOf(ids.eva!);
+    const [n] = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, eva.userId), eq(schema.notifications.kind, "compte_mot_de_passe")));
+    expect(n!.title).toBe("Votre mot de passe a été changé");
+    expect(n!.body).toMatch(/par un responsable de votre restaurant\. Demandez-lui le nouveau/);
+    expect(n!.body).not.toContain("nouveau-mot-2026");
   });
 
   it("jamais le mot de passe d'un compte d'une autre organisation, ni d'un responsable", async () => {

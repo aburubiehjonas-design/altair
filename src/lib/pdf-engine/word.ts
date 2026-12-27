@@ -41,6 +41,7 @@ import {
   type PlacedImage,
   type WordPage,
 } from "./word-layout";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const ZOOM = 3;
 const IMAGE_DPI = 200;
@@ -263,7 +264,7 @@ async function levelPages(path: string, pages: Leaning[]) {
     const level = doc.insertPage(n - 1, [size.w, size.h]);
     level.drawPage(whole, centered(size.w / 2, size.h / 2, { w: width, h: height }, tilt - rot - turn));
   }
-  await writeFile(path, await doc.save());
+  await writeFile(path, await enregistrerPdf(doc));
 }
 
 /** Dessins d'une page, hors de ses images et de ses tableaux tracés. Un graphique à quadrillage n'est pas un tableau. */

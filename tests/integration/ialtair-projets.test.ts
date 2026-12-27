@@ -434,7 +434,7 @@ describe("bon sujet, ou limite dite", () => {
     ["combien je peux dépenser en achats cette semaine", "Budget d'achats de la semaine"],
     ["est-ce que je peux me verser un salaire", "Votre rémunération"],
     ["combien de factures pas encore validées", "Factures à valider"],
-    ["qu'est-ce qui périme bientôt", "Dates limites"],
+    ["qu'est-ce qui périme bientôt", "Produits entamés et préparations"],
     ["combien me coûte un salarié en moyenne", "Coût moyen d'un salarié"],
     ["mes charges ont-elles augmenté ce mois-ci", "Charges qui augmentent"],
     ["combien d'argent dehors chez mes clients", "Factures de vos clients"],

@@ -43,6 +43,45 @@ export type GroupShortfall = {
 
 type Service = typeof S.$inferSelect;
 
+export type ExpectedGroup = { establishmentId: string; day: string; time: string; people: number; option: boolean };
+
+/**
+ * Groupes du Club attendus sur ces jours (C04-319) : ils ne sont pas des réservations, et l'accueil, la page Réservations et
+ * IA.LTAIR disaient « aucune réservation » un midi où 46 personnes arrivaient.
+ */
+export async function expectedGroups(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+): Promise<ExpectedGroup[]> {
+  assertPermission(ctx, "reservations.view");
+  if (!establishmentIds.length) return [];
+  await Promise.all(establishmentIds.map((id) => requireEstablishment(ctx, id, dbx)));
+  const rows = await dbx
+    .select({
+      establishmentId: G.establishmentId,
+      day: G.day,
+      time: G.time,
+      state: G.state,
+      pax: G.pax,
+      childPax: G.childPax,
+    })
+    .from(G)
+    .where(
+      and(
+        eq(G.organizationId, ctx.organizationId),
+        inArray(G.establishmentId, [...establishmentIds]),
+        gte(G.day, from),
+        lte(G.day, to),
+        ne(G.state, "annulee"),
+      ),
+    )
+    .orderBy(asc(G.day), asc(G.time));
+  return rows.map(({ pax, childPax, state, ...r }) => ({ ...r, people: pax + childPax, option: state === "option" }));
+}
+
 /** Service qui reçoit un groupe : celui dont les heures le contiennent, sinon celui du même moment de la journée. */
 function serviceOf(services: Service[], g: { day: string; time: string; service: string }): Service | null {
   const open = services.filter((s) => serviceOpensOn(s, g.day));

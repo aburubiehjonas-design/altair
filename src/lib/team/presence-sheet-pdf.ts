@@ -14,6 +14,7 @@ import { cleaner, fit } from "./planning-month-dessin";
 import { absenceLabel, fmtHours } from "./planning";
 import { embedPngSafe } from "@/lib/images/safe-image";
 import { logged } from "@/lib/fallback";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 type Proof =
   | "emarge"
@@ -361,5 +362,5 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     );
     put(pg, `${i + 1}/${pageNo}`, M, 26, { size: 7, color: MUTED, width: W - 2 * M, align: "right" });
   });
-  return doc.save({ objectsPerTick: 20 });
+  return enregistrerPdf(doc);
 }

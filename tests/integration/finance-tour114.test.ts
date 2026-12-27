@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -51,6 +52,17 @@ beforeAll(async () => {
     today: "2026-12-24",
   });
   expect(imp.ok).toBe(true);
+  // Un loyer en 2025 : sans aucune charge, aucun résultat ne peut être estimé.
+  await createExpense(T.ctx, {
+    establishmentId: est,
+    category: "rent",
+    label: "Loyer fictif",
+    periodStart: "2025-01-01",
+    periodEnd: "2025-12-31",
+    amountHt: "365",
+    vatRate: "20",
+    dataStatus: "real_unvalidated",
+  });
 });
 afterAll(async () => {
   await pool.end();

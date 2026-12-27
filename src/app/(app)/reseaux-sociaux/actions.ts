@@ -31,6 +31,7 @@ import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -165,6 +166,17 @@ export async function saveSocialAutoAction(_p: FormState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
+    const autre = await changedByOther(
+      s.ctx,
+      {
+        entityType: "establishment",
+        entityId: str(f, "establishmentId"),
+        action: "social.auto_save",
+        label: "ces réglages",
+      },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
     const { cancelled } = await saveSocialAuto(s.ctx, str(f, "establishmentId"), {
       enabled: on(f, "enabled"),
       networks: f.getAll("networks").map(String),

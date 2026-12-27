@@ -41,12 +41,7 @@ export function SupplierDrawer({
       data-supplier-drawer
     >
       <DialogKeyboard />
-      <button
-        type="button"
-        aria-label="Fermer"
-        onClick={onClose}
-        className="absolute inset-0 bg-fg/30 backdrop-blur-sm"
-      />
+      <button type="button" aria-label="Fermer" onClick={onClose} className="absolute inset-0 bg-fg/30" />
       <div className="relative flex h-full w-full max-w-md flex-col bg-surface shadow-float">
         <div className="flex items-center justify-between border-b border-border px-6 py-5">
           <h2 className="text-2xl font-bold">Fournisseurs</h2>

@@ -21,7 +21,7 @@ export function FenetreOffres({
       aria-label={open === "delete" ? "Supprimer des références" : TITLES[open ?? "category"]}
       onClose={() => setOpen(null)}
       data-offer-bulk-dialog={open ?? ""}
-      className="m-auto w-[min(460px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(460px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
     >
       {open && (
         <>

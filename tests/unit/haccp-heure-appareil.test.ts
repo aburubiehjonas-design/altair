@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkDeclaredTime, correctedDeviceTime } from "@/lib/haccp/offline-time";
+import { lirePage } from "../lire-page";
 
 /** Appli HACCP, tour 12 : saisies faites sans réseau sur une tablette dont l'horloge est fausse. */
 const NOW = new Date("2026-12-24T10:00:00.000Z");
@@ -33,6 +34,6 @@ describe("heure d'une saisie faite sans réseau", () => {
   it("la saisie gardée porte le prénom affiché sur la tablette", () => {
     expect(readFileSync("src/app/tablette/haccp-who-bar.tsx", "utf8")).toContain("data-person={p.id}");
     expect(readFileSync("src/app/(app)/haccp/offline-sync.tsx", "utf8")).toContain("person: personOnScreen()");
-    expect(readFileSync("src/app/(app)/haccp/round-form.tsx", "utf8")).toContain("person: personOnScreen()");
+    expect(lirePage("src/app/(app)/haccp/round-form.tsx")).toContain("person: personOnScreen()");
   });
 });

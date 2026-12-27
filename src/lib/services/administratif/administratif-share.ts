@@ -22,11 +22,14 @@ import {
   MAX_ACTIVE_SHARES,
   SHARE_DURATIONS,
   ShareUnavailableError,
+  auteurValable,
+  etatDesLiens,
   shareState,
 } from "@/lib/services/compliance/compliance-share";
 import { todayParis } from "@/lib/web/scope";
 import { adminBoard, pickPieces, type MonthPeriod, type PieceView } from "./administratif-board";
-import { AdminDossierError, adminDossier, canGive } from "./administratif-dossier";
+import { canGive } from "@/lib/administratif/droits";
+import { AdminDossierError, adminDossier } from "./administratif-dossier";
 
 const S = schema.inspectionShares;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -183,6 +186,7 @@ export async function listAdminShares(
       scope: S.scope,
       inspectorCode: S.inspectorCode,
       label: S.label,
+      createdBy: S.createdBy,
       createdByName: S.createdByName,
       createdAt: S.createdAt,
       expiresAt: S.expiresAt,
@@ -202,7 +206,10 @@ export async function listAdminShares(
     )
     .orderBy(desc(S.createdAt))
     .limit(50);
-  return rows.map((r) => ({ ...r, state: shareState(r, now), title: shareLabel(r.scope, r.inspectorCode) }));
+  return (await etatDesLiens(rows, ctx.organizationId, est.id, now, dbx)).map((r) => ({
+    ...r,
+    title: shareLabel(r.scope, r.inspectorCode),
+  }));
 }
 
 export async function revokeAdminShare(
@@ -258,8 +265,7 @@ async function resolve(token: string, now: Date, dbx: DB) {
   )
     throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
-  if (!ctx || !canGive(ctx)) throw new ShareUnavailableError();
-  if (ctx.establishmentIds && !ctx.establishmentIds.includes(share.establishmentId)) throw new ShareUnavailableError();
+  if (!auteurValable("administratif", ctx, share.establishmentId)) throw new ShareUnavailableError();
   return {
     share,
     ctx,

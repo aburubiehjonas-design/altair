@@ -3,7 +3,20 @@
  * refroidissements, livraisons refusées, nettoyage du jour, relevés d'une date. Un mot de plus (« bancaire », « comment »)
  * laisse la question aux règles et aux autres sujets.
  */
-export type Registre = "ecarts" | "entames" | "refroidissements" | "refusees" | "nettoyage" | "releves";
+export type Registre =
+  | "ecarts"
+  | "entames"
+  | "refroidissements"
+  | "refusees"
+  | "nettoyage"
+  | "nettoyes"
+  | "releves"
+  | "receptions"
+  | "analyses"
+  | "thermometres"
+  | "listes"
+  | "decongelations"
+  | "etiquettes";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
@@ -64,8 +77,91 @@ const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
 ];
 
+/**
+ * Tournures de cuisine, entières (tour 135) : « quels produits je dois jeter » a un mot de conseil, mais demande bien une
+ * liste. Elles passent avant les autres.
+ */
+const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
+  {
+    id: "entames",
+    dit: /^(?:quels? (?:produits?|trucs?|preparations?)|qu est ce qu(?:e|i| on| il)?|quoi) (?:est ce que )?(?:(?:je|on|nous|il) )?(?:dois|doit|devons|faut|a) (?:\w+ )?jeter(?: (?:aujourd hui|ce soir|demain|maintenant|ce matin))?$|^quoi jeter(?: (?:aujourd hui|ce soir|maintenant))?$|^(?:qu est ce qui|quoi|ce qui) (?:va )?(?:perimer?|expirer?)(?: (?:aujourd hui|demain|bientot|ce soir))?$|^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a |j ai |reste t il )(?:des |du |un )?(?:trucs?|produits?|choses?|preparations?) (?:perimee?s?|a jeter|depassee?s?)(?: (?:dans|au|en|aujourd hui|ce soir)(?: \w+){0,4})?$/,
+  },
+  { id: "refusees", dit: /^quels? fournisseurs? .*(?:non conformes?|pas conformes?|refusee?s?)$/ },
+  { id: "ecarts", dit: /^(?:quels? |les |combien d )?ecarts? (?:\w+ ){0,3}valid(?:er|es?)$/ },
+  {
+    id: "analyses",
+    dit: mot(
+      "(?:prochaine?s?|derniere?s?|resultats? (?:\\w+ ){0,3}) ?(?:analyses?|prelevements?)$|(?:analyses?|prelevements?) (?:\\w+ ){0,2}(?:labo\\w*|microbio\\w*)|(?:passages?|visites?) (?:du |de )?labo\\w*",
+    ),
+    sauf: mot("comment|combien coute|prix|pourquoi|obligatoires?|banque|urssaf|impots?|combien de temps"),
+  },
+  {
+    id: "thermometres",
+    dit: mot(
+      "thermometres? (?:\\w+ ){0,4}(?:etalonnee?s?|verifiee?s?|a verifier|a jour|fiables?|justes?)|(?:quand|quels?|les) (?:\\w+ ){0,3}verifi\\w+ (?:\\w+ ){0,2}thermometres?",
+    ),
+    sauf: mot("comment|pourquoi|frequence|combien|obligatoires?"),
+  },
+  {
+    id: "listes",
+    dit: mot("check ?lists?|listes? de controles?"),
+    sauf: mot(
+      "comment|quoi mettre|contenir|obligatoires?|creer|cree|ajouter|modifier|changer|supprimer|imprimer|pourquoi|exemple|haccp complete",
+    ),
+  },
+  {
+    id: "decongelations",
+    dit: /^(?:quelles? |les |mes |combien de )?decongelations?(?: (?:sont )?(?:en cours|du jour|aujourd hui|d aujourd hui))?$|^(?:qu est ce qui|quels? produits?|quoi|qu est ce qu on a) (?:\w+ ){0,2}(?:decongele(?:nt)?|en (?:train de decongeler|decongelation))(?: (?:en ce moment|aujourd hui))?$/,
+  },
+  {
+    id: "etiquettes",
+    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$/,
+  },
+  {
+    id: "receptions",
+    dit: mot("receptions?"),
+    sauf: mot(
+      "comment|pourquoi|que faire|qui|noter|enregistrer|ajouter|controler|faire|creer|annuler|modifier|supprimer|colis|hotel|salles?|banquets?|temperatures?|normes?|regles?|refusee?s?|conformes?|a venir|prevue?s?|demain|mariages?|evenements?|clients?",
+    ),
+  },
+];
+
+/** « C'est quand la DLC de la crème ? », « la crème a été ouverte quand » : le produit nommé, ou `null`. */
+export function produitEtiquete(texte: string): { nom: string; quoi: "date" | "ouvert" | "lot" } | null {
+  // « La date limite des cotisations » : une échéance de bureau, pas une étiquette.
+  if (
+    mot(
+      "tva|cotisations?|impots?|paiements?|payer|factures?|declarations?|contrats?|compte|dossier|inscriptions?|reservations?",
+    ).test(texte)
+  )
+    return null;
+  const lu = (re: RegExp) => re.exec(texte)?.[1]?.trim() ?? null;
+  const DE = "(?:de la |de l |du |des |de |d )";
+  const date = lu(
+    new RegExp(
+      `^(?:(?:c est |quelle est |donne moi )?(?:quand |quoi )?)(?:la |ma )?(?:dlc|date limite) ${DE}(?:mon |ma |mes )?(.+)$`,
+    ),
+  );
+  if (date) return { nom: date, quoi: "date" };
+  const lot = lu(new RegExp(`^(?:c est quoi |quel est |donne moi )?(?:le )?(?:numero de |quel )?lot ${DE}(.+)$`));
+  if (lot) return { nom: lot, quoi: "lot" };
+  const ouvert =
+    lu(/^(?:le |la |l |les )?(.+?) (?:a |ont |est |sont )(?:ete )?ouverte?s? (?:depuis )?quand$/) ??
+    lu(/^(?:quand|depuis quand) (?:on a |a t on |est ce qu on a |a ete |est )ouverte?s? (?:le |la |l |les )?(.+)$/);
+  return ouvert ? { nom: ouvert, quoi: "ouvert" } : null;
+}
+
+/** « Qu'est-ce qu'on a nettoyé hier ? », « le nettoyage d'hier a été fait ? » : une date passée, sans nommer un appareil. */
+const NETTOYE_LE = mot(
+  "(?:nettoyee?s?|nettoyages?) (?:\\w+ ){0,2}(?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)",
+);
+
 /** Le registre demandé, ou `null` : la question suit alors son chemin habituel. */
-export const registreDemande = (texte: string): Registre | null =>
-  DEMANDE.test(texte) && !CONSEIL.test(texte)
+export function registreDemande(texte: string): Registre | null {
+  const directe = DIRECTES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte));
+  if (directe) return directe.id;
+  if (NETTOYE_LE.test(texte) && !mot("comment|vitres?|prix|coute").test(texte)) return "nettoyes";
+  return DEMANDE.test(texte) && !CONSEIL.test(texte)
     ? (REGISTRES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte))?.id ?? null)
     : null;
+}

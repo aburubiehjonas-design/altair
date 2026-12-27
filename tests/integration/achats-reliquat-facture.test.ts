@@ -13,6 +13,7 @@ import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { addDays } from "@/lib/finance";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { todayParis } from "@/lib/web/scope";
+import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° Achats, tour 13 : commande livrée en deux fois, facturée en une. Données fictives.
@@ -174,5 +175,75 @@ describe("Reliquat et demande d'avoir", () => {
       "0.021",
       "0.024",
     ]);
+  });
+});
+
+describe("Livré en fûts, puis produit passé au litre (CMD-333 à CMD-335)", () => {
+  const cases = [
+    ["fût", "Pennylane", "3", "50"],
+    ["L", "Pennylane", "90", "1.666667"],
+    ["fût", "ALTAIR", "3", "50"],
+    ["L", "ALTAIR", "90", "1.666667"],
+  ] as const;
+  it.each(cases)("facture en %s (%s) : 1 fût réclamé tant qu'il manque, plus rien ensuite", async (...c) => {
+    const [unit, source, quantity, unitPriceHt] = c;
+    const n = cases.findIndex((x) => x[0] === unit && x[1] === source);
+    const frs = (await createSupplier(A.ctx, { name: `Brasserie ${["Alpha", "Bravo", "Delta", "Omega"][n]}` })).id;
+    const name = `Fût ${["blonde", "ambrée", "brune", "blanche"][n]} 30L`;
+    const fut = (await createProduct(A.ctx, { name, unit: "fût", category: "beverage" })).id;
+    const { id } = await createOrder(A.ctx, { establishmentId: est, supplierId: frs, expectedDate: T });
+    await saveOrderDraft(A.ctx, id, { expectedDate: T, lines: [{ itemId: fut, amount: "3", unitPriceHt: "50" }] });
+    await sendOrder(A.ctx, id);
+    const take = async (order: string, receivedQuantity: string, receivedUnitPriceHt: string, backorder: boolean) => {
+      const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, order));
+      const lines = [{ lineId: l!.id, receivedQuantity, receivedUnitPriceHt }];
+      await receiveOrder(A.ctx, order, { receivedDate: T, backorder, lines });
+    };
+    await take(id, "2", "50", true);
+    const [rest] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.backorderOfId, id));
+    await convertItemToContentUnit(A.ctx, fut);
+    if (source === "ALTAIR")
+      await createInvoice(A.ctx, {
+        establishmentId: est,
+        supplierId: frs,
+        invoiceNumber: `B-${n}`,
+        invoiceDate: T,
+        purchaseOrderId: id,
+        lines: [{ label: name, itemId: fut, category: "beverage", quantity, unit, unitPriceHt, vatRate: "20" }],
+      } as never);
+    else
+      await db.insert(schema.pennylaneRecords).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        kind: "supplier_invoice",
+        externalId: `B-${n}`,
+        number: `B-${n}`,
+        date: T,
+        amount: "150",
+        thirdParty: `BRASSERIE ${["ALPHA", "BRAVO", "DELTA", "OMEGA"][n]}`,
+        lines: [{ label: name, quantity, unit, unitPriceHt, lineHt: "150" }],
+        raw: {},
+      } as never);
+    // Facture « 3 fûts » d'un produit passé au litre : la même fiche, sans deuxième produit au fût (CMD-336).
+    const items = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.name, name));
+    expect(items.map((x) => x.unit)).toEqual(["L"]);
+    if (source === "ALTAIR") {
+      const [billed] = await db
+        .select()
+        .from(schema.purchaseInvoiceLines)
+        .where(eq(schema.purchaseInvoiceLines.itemId, fut));
+      expect([billed!.quantity, billed!.unit, billed!.unitPriceHt, Number(billed!.lineHt)]).toEqual([
+        "90.0000",
+        "L",
+        "1.666667",
+        150,
+      ]);
+    }
+    const claimed = (await suggestionsFromOrder(A.ctx, id))!.suggestions;
+    expect(claimed.map((x) => [x.reason, x.quantity, x.unit, Number(x.unitPriceHt).toFixed(2)])).toEqual([
+      ["erreur_quantite", "1", "fût", "50.00"],
+    ]);
+    await take(rest!.id, "30", "1.666667", false);
+    expect(await reasons(id)).toEqual([]);
   });
 });

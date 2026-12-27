@@ -62,7 +62,7 @@ export function explainProfit(input: {
     );
   }
 
-  if (unknown.length) out.push({ tone: "warning", text: missingCostsText(unknown) });
+  if (unknown.length) out.push({ tone: "warning", text: missingCostsText(unknown, before !== null) });
 
   // Comparaison : ce qui explique l'écart, du plus fort au plus faible effet sur le bénéfice avant impôt.
   const c = input.compare;

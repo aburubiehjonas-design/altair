@@ -3,15 +3,19 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 // La grille interactive (glisser, sélection, fenêtres) n'est pas l'objet du test : seul le contenu dessiné compte.
-vi.mock("@/app/(app)/planning/grid", () => ({
+vi.mock("@/app/(app)/planning/grille/case", () => ({
   GridCell: ({ cell, disabled, children }: { cell: { date: string }; disabled?: boolean; children: ReactNode }) => (
     <td data-jour={cell.date} data-bloque={disabled || undefined}>
       {children}
     </td>
   ),
+}));
+vi.mock("@/app/(app)/planning/grille/shift", () => ({
   ShiftCard: ({ shift, children }: { shift: { title: string }; children: ReactNode }) => (
     <div title={shift.title}>{children}</div>
   ),
+}));
+vi.mock("@/app/(app)/planning/grille/absence", () => ({
   AbsenceBar: ({ a, children }: { a: { ids: string[] }; children: ReactNode }) => (
     <div data-bande={a.ids.length}>{children}</div>
   ),

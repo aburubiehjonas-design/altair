@@ -20,7 +20,8 @@ const pageSchema = z.object({
   website: z
     .string()
     .trim()
-    .max(300)
+    // « www.monresto.fr » tel qu'on le dit : complété, au lieu d'être refusé (tour 104).
+    .transform((v) => (v && !/^[a-z]+:/i.test(v) ? `https://${v}` : v))
     .refine(
       (v) => !v || (v.length <= 300 && /^https?:\/\/[^\s]+\.[^\s]+$/.test(v)),
       "Site : adresse complète (https://…)",
@@ -34,26 +35,42 @@ const pageSchema = z.object({
 });
 export type PageInput = z.input<typeof pageSchema>;
 
-/** Horaires « mar. 12:00-14:30 19:00-22:30 » saisis jour par jour → clés de la page Facebook. Jour vide = fermé. */
+const PLAGE = /(\d{1,2})(?:[:h](\d{2})?)? ?[-à] ?(\d{1,2})(?:[:h](\d{2})?)?/g;
+/**
+ * Plages d'un jour comme une personne les écrit (tour 104) : « 12h-14h30 », « 12h à 14h et 19h à 22h », tiret long posé par
+ * l'iPhone, « Fermé ». Minuit s'écrit 00:00 chez Facebook, 24:00 est compris.
+ */
+function plages(raw: string): { open: string; close: string }[] {
+  const dit = raw.trim();
+  const texte = dit
+    .slice(0, 120)
+    .toLowerCase()
+    .replace(/[–—‒−]/g, "-")
+    .replace(/\s+/g, " ");
+  if (!texte || /^(?:fermée?|ferme|repos|-)$/.test(texte)) return [];
+  const heure = (h: string, m = "00") => `${h.padStart(2, "0")}:${m}`;
+  const out = [...texte.matchAll(PLAGE)].map((m) => {
+    const close = heure(m[3]!, m[4]);
+    return { open: heure(m[1]!, m[2]), close: close === "24:00" ? "00:00" : close };
+  });
+  const reste = texte.replace(PLAGE, " ").replace(/\b(?:de|et|puis)\b|[ ,;/&+]/g, "");
+  if (!out.length || reste || dit.length > 120)
+    throw new SocialError(`Horaire « ${dit.slice(0, 60)} » : écrivez par exemple 12:00-14:30.`);
+  for (const p of out)
+    if (!isHHMM(p.open) || !isHHMM(p.close) || (p.open === p.close && p.open !== "00:00"))
+      throw new SocialError(`Horaire « ${dit.slice(0, 60)} » invalide.`);
+  if (out.length > 2) throw new SocialError("Deux plages horaires par jour au plus.");
+  return out;
+}
+
+/** Horaires saisis jour par jour (« 12:00-14:30 19:00-22:30 ») → clés de la page Facebook. Jour vide = fermé. */
 export function pageHoursFrom(days: Record<string, string>): PageHours {
   const out: PageHours = {};
   for (const [day, raw] of Object.entries(days)) {
     if (!/^(mon|tue|wed|thu|fri|sat|sun)$/.test(day)) continue;
-    const ranges = raw.trim()
-      ? raw
-          .trim()
-          .split(/[\s,;]+/)
-          .filter(Boolean)
-      : [];
-    if (ranges.length > 2) throw new SocialError("Deux plages horaires par jour au plus.");
-    ranges.forEach((r, i) => {
-      const m = /^(\d{1,2})[:h](\d{2})-(\d{1,2})[:h](\d{2})$/.exec(r);
-      if (!m) throw new SocialError(`Horaire « ${r} » : écrivez par exemple 12:00-14:30.`);
-      const open = `${m[1]!.padStart(2, "0")}:${m[2]}`,
-        close = `${m[3]!.padStart(2, "0")}:${m[4]}`;
-      if (!isHHMM(open) || !isHHMM(close)) throw new SocialError(`Horaire « ${r} » invalide.`);
-      out[`${day}_${i + 1}_open`] = open;
-      out[`${day}_${i + 1}_close`] = close;
+    plages(raw).forEach((p, i) => {
+      out[`${day}_${i + 1}_open`] = p.open;
+      out[`${day}_${i + 1}_close`] = p.close;
     });
   }
   return out;

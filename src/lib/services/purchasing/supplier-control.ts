@@ -42,6 +42,11 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import {
+  closedLineUnit,
+  unitsBeforeChangeUnchecked,
+  type UnitChange,
+} from "@/lib/services/purchasing/purchases-commun";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/steering/ai-budget";
 import { notify } from "@/lib/services/core/feedback";
@@ -108,6 +113,8 @@ async function expectedLines(
 type OrderLine = typeof schema.purchaseOrderLines.$inferSelect;
 /** Ligne de commande et ce que l'article en dit : seulement les colonnes utiles au rapprochement. */
 export interface ExpectedSource {
+  /** Commande close avant que le produit passe au litre : unité et contenance de ce jour-là (CMD-333). */
+  past?: UnitChange;
   line: Pick<
     OrderLine,
     "id" | "orderId" | "itemId" | "packSize" | "quantity" | "unitPriceHt" | "receivedQuantity" | "receivedUnitPriceHt"
@@ -158,6 +165,7 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
         unitPriceHt: L.unitPriceHt,
         receivedQuantity: L.receivedQuantity,
         receivedUnitPriceHt: L.receivedUnitPriceHt,
+        createdAt: L.createdAt,
       },
       name: I.name,
       unit: I.unit,
@@ -180,6 +188,16 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
     )
     .orderBy(L.orderId, L.position);
   const ids = [...new Set(lines.map((l) => l.line.itemId))];
+  const changes = await unitsBeforeChangeUnchecked(ctx.organizationId, ids, dbx);
+  const orderOf = new Map(orders.map((o) => [o.id, o]));
+  const dated = lines.map((l): ExpectedSource => {
+    const change = changes.get(l.line.itemId),
+      o = orderOf.get(l.line.orderId)!;
+    // Une commande encore ouverte a été convertie avec le produit.
+    return change && o.status === "received" && closedLineUnit(o, l.line, l.unit, change) === change.unit
+      ? { ...l, past: change }
+      : l;
+  });
   const sups = [...new Set(orders.map((o) => o.supplierId))];
   const [aliases, offers] = ids.length
     ? await Promise.all([
@@ -218,7 +236,7 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
   const control = await purchaseControlForUnchecked(ctx, estIds, dbx);
   const priceTolerance = new Map(estIds.map((id) => [id, control.get(id)?.priceTolerancePct ?? null]));
   return {
-    lines: groupBy(lines, (l) => l.line.orderId),
+    lines: groupBy(dated, (l) => l.line.orderId),
     aliases: groupBy(aliases, (a) => a.itemId ?? ""),
     offers: groupBy(offers, (x) => offerKey(x.supplierId, x.itemId)),
     priceTolerance,
@@ -228,20 +246,21 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
 function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPrefetch): ExpectedLine[] {
   const own = data.lines.get(o.id) ?? [];
   const received = basis === "facture" && o.status === "received";
-  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit }) => {
+  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit, past }) => {
     const offers = data.offers.get(offerKey(o.supplierId, l.itemId)) ?? [];
     return {
       lineId: l.id,
       itemId: l.itemId,
       name,
-      unit,
-      content: resolveItemContent({ name, unit, netQuantity, netUnit }),
+      unit: past?.unit ?? unit,
+      // « 3 fûts » reçus, facturés « 3 fûts » ou « 90 L » : la même livraison.
+      content: past ? { quantity: past.factor, unit } : resolveItemContent({ name, unit, netQuantity, netUnit }),
       aliases: [
         ...(data.aliases.get(l.itemId) ?? []).map((a) => a.label),
         ...offers.filter((x) => x.label).map((x) => x.label!),
       ],
       references: [barcode, supplierRef, ...offers.map((x) => x.ref)].filter((x): x is string => !!x),
-      packSize: l.packSize ?? packSize,
+      packSize: past ? l.packSize : (l.packSize ?? packSize),
       quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
       unitPriceHt: l.unitPriceHt,
     };
@@ -1026,13 +1045,20 @@ function withBackorders(
   const record = data.records.find((r) => r.id === pl.invoice.id);
   const lines = record ? effectiveLines(record as Parameters<typeof effectiveLines>[0]) : null;
   if (!arrived.length || !lines) return null;
+  /** Par produit, dans son unité actuelle (CMD-334). */
   const extra = new Map<string, D>();
   for (const x of arrived)
     for (const l of data.expected.lines.get(x.id) ?? [])
-      extra.set(l.line.itemId, (extra.get(l.line.itemId) ?? new D(0)).plus(l.line.receivedQuantity ?? "0"));
+      extra.set(
+        l.line.itemId,
+        (extra.get(l.line.itemId) ?? new D(0)).plus(
+          new D(l.line.receivedQuantity ?? "0").times(l.past ? l.past.factor : 1),
+        ),
+      );
+  const past = new Map((data.expected.lines.get(o.id) ?? []).map((l) => [l.line.id, l.past]));
   const expected = buildExpected(o, "facture", data.expected).map((e) => ({
     ...e,
-    quantity: new D(e.quantity).plus(extra.get(e.itemId) ?? 0).toFixed(),
+    quantity: new D(e.quantity).plus((extra.get(e.itemId) ?? new D(0)).div(past.get(e.lineId)?.factor ?? 1)).toFixed(),
   }));
   const match = matchDocument(expected, lines, {
     priceTolerancePct: data.expected.priceTolerance.get(o.establishmentId) ?? null,

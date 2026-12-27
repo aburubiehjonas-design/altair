@@ -5,7 +5,12 @@ import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
-import { myCalendarShifts, myPlanningWeek, publishedWeek } from "@/lib/services/team/employee-mon-planning";
+import {
+  inMyCalendar,
+  myCalendarShifts,
+  myPlanningWeek,
+  publishedWeek,
+} from "@/lib/services/team/employee-mon-planning";
 import { runPlanningNotices, sendWeekNotice } from "@/lib/services/team/planning-notices";
 import { myCounters, myMonthHours, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { setHourBank } from "@/lib/services/team/hour-bank";
@@ -234,6 +239,13 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
     expect((await myPlanningWeek(leo, MON)).shifts).toHaveLength(1);
     await db.update(schema.shifts).set({ validatedAt: null }).where(eq(schema.shifts.id, shiftIds.leo!));
     await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, ids.leo!));
+  });
+});
+
+describe("Agenda du téléphone : semaines du fichier", () => {
+  it("la semaine en cours et les quatre suivantes, jamais une semaine passée", () => {
+    const at = (n: number) => inMyCalendar(addDays("2026-12-21", 7 * n), "2026-12-27");
+    expect([-1, 0, 4, 5].map(at)).toEqual([false, true, true, false]);
   });
 });
 

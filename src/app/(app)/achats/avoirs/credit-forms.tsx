@@ -27,7 +27,7 @@ import { LignesAvoir } from "./avoir-lignes";
 export function CreditRequestForm(props: CreditRequestProps) {
   const { establishments, suppliers, items, reasons, defaults, receivedLines, reference, canAdjustStock } = props;
   const d = useDemandeAvoir(props);
-  const { s, a, p, aSubmit, head, setHead, lines, draft, total, missing, removable, payload } = d;
+  const { s, a, p, aSubmit, head, setHead, draft, missing, removable, payload } = d;
 
   return (
     <form data-brouillon="" action={a} onSubmit={aSubmit} className="space-y-5">
@@ -65,7 +65,7 @@ export function CreditRequestForm(props: CreditRequestProps) {
         />
       </div>
       {missing && !p && <p className="text-sm text-muted">{missing}</p>}
-      <Button type="submit" disabled={p || !lines.length || !total || total.isZero()}>
+      <Button type="submit" disabled={p || !!missing}>
         {p ? "Enregistrement…" : "Créer la demande d'avoir"}
       </Button>
       <div aria-live="polite">

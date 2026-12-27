@@ -53,8 +53,15 @@ export const CATEGORIES: readonly Category[] = [
     code: "planning",
     label: "Planning",
     description:
-      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, pointage corrigé par votre responsable, planning jamais reçu par un salarié.",
-    kinds: ["planning", "oubli_pointage", "planning_non_remis", "planning_non_prevenu", "pointage_corrige"],
+      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, pointage corrigé par votre responsable, planning jamais reçu par un salarié.",
+    kinds: [
+      "planning",
+      "oubli_pointage",
+      "depart_oublie",
+      "planning_non_remis",
+      "planning_non_prevenu",
+      "pointage_corrige",
+    ],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -150,7 +157,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "achats",
     label: "Achats : livraisons, écarts et commandes à valider",
     description:
-      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée ou refusée.",
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, commande ou demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée, refusée ou annulée par un collègue.",
     kinds: [
       "livraison_du_jour",
       "livraison_en_retard",
@@ -158,8 +165,10 @@ export const CATEGORIES: readonly Category[] = [
       "commande_a_valider",
       "commande_validee",
       "commande_refusee",
+      "commande_annulee",
       "demande_prix_reponse",
       "avoir_non_remis",
+      "commande_non_remise",
     ],
     modules: ["achats"],
     needs: ["purchases.manage", "purchases.approve"],
@@ -373,8 +382,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "connexions",
     label: "Comptes reliés",
     description:
-      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
-    kinds: ["connexion_coupee", "lecture_incomplete", "ventes_incompletes", "emails_abandonnes"],
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Compte débranché par un collègue. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
+    kinds: ["connexion_coupee", "connexion_retiree", "lecture_incomplete", "ventes_incompletes", "emails_abandonnes"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },
@@ -411,7 +420,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant, e-mail ou accès changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée, archive complète téléchargée, accès de direction donné. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant, e-mail ou code de connexion change, et pour ce qui concerne le propriétaire, l'e-mail part toujours.",
+      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant, e-mail ou accès changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée, archive complète téléchargée, accès de direction donné ou retiré. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant, e-mail ou code de connexion change, et pour ce qui concerne le propriétaire, l'e-mail part toujours.",
     kinds: [
       "connexion_nouvel_appareil",
       "appareil_relie",
@@ -439,6 +448,7 @@ export const CATEGORIES: readonly Category[] = [
       "archive_telechargee",
       "acces_change",
       "acces_direction",
+      "acces_direction_retire",
     ],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },

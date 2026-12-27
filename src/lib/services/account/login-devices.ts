@@ -167,7 +167,7 @@ export async function noteLoginDevice(
       category: "securite",
       kind: "connexion_nouvel_appareil",
       title: `Nouvelle connexion à votre compte : ${label}`,
-      body: `Connexion le ${when}${where}. Si c'était vous, rien à faire. Sinon, changez votre mot de passe dans Mon compte : les autres connexions se ferment aussitôt.`,
+      body: `Connexion le ${when}${where}. Si ce n'était pas vous, changez votre mot de passe dans Mon compte : les autres connexions se ferment aussitôt.`,
       href: "/profil",
       email: ({ firstName, cfg }) => ({
         subject: "Nouvelle connexion à votre compte ALTAIR",

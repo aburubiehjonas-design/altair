@@ -24,7 +24,7 @@ import {
   type Order,
 } from "@/lib/services/purchasing/orders-commun";
 import { settleNotifications } from "@/lib/services/core/notification-center";
-import { orderHref, rebalanceGroupFeesUnchecked } from "@/lib/services/purchasing/orders";
+import { orderHref, rebalanceGroupFeesUnchecked, tellCancelled } from "@/lib/services/purchasing/orders";
 
 export const receptionSchema = z.object({
   receivedDate: isoDate,
@@ -392,5 +392,6 @@ export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB =
       entityId: id,
       before: o,
     });
+    await tellCancelled(ctx, o, "Elle a été supprimée avant d'être validée.", tx, true);
   });
 }

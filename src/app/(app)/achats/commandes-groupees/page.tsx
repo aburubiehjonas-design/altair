@@ -6,7 +6,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, addDays, formatEUR } from "@/lib/finance";
-import { GROUP_STATUS, listOrderGroups } from "@/lib/services/purchasing/order-groups";
+import { GROUP_STATUS, groupTone, listOrderGroups } from "@/lib/services/purchasing/order-groups";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -119,7 +119,7 @@ export default async function OrderGroupsPage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ g, status, supplierName, orders, totalHt, unpriced }) => (
+                {groups.map(({ g, status, supplierName, orders, totalHt, unpriced, empty }) => (
                   <tr key={g.id}>
                     <td>
                       <Link href={`/achats/commandes-groupees/${g.id}`} className="font-medium hover:text-accent">
@@ -135,16 +135,14 @@ export default async function OrderGroupsPage({
                     </td>
                     <td data-label="Total HT" className="num text-right">
                       <span className="text-right">
-                        {formatEUR(Money.of(totalHt))}
+                        {empty ? "Vide" : formatEUR(Money.of(totalHt))}
                         {unpriced > 0 && (
                           <span className="block text-xs font-normal text-warning">{unpricedShort(unpriced)}</span>
                         )}
                       </span>
                     </td>
                     <td data-label="Statut">
-                      <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>
-                        {GROUP_STATUS[status]}
-                      </Badge>
+                      <Badge tone={groupTone(status)}>{GROUP_STATUS[status]}</Badge>
                     </td>
                   </tr>
                 ))}

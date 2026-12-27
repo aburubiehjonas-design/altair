@@ -2,7 +2,7 @@
  * QCM des étapes de vente (v0.804), côté salarié (Mon espace) et résultats de la direction. Un QCM s'ouvre seulement pendant le
  * service, après signature de la note d'information. La bonne réponse ne quitte le serveur qu'une fois le QCM rendu.
  */
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -240,8 +240,8 @@ export async function submitMyQuiz(
 }
 
 /**
- * Salariés à qui le QCM n'a jamais été proposé. « Pas répondu » les mettait en faute devant la direction (C05-109). Le repos ne
- * se déduit que d'un restaurant qui pointe : sinon, rien n'est supposé.
+ * Salariés à qui le QCM n'a jamais été proposé. « Pas répondu » les mettait en faute devant la direction (C05-109). Même règle que
+ * l'ouverture (`onDuty`) : le pointage, ou le planning publié quand le restaurant ne pointe pas (C05-149).
  */
 async function notOffered(
   ctx: AccessContext,
@@ -266,15 +266,58 @@ async function notOffered(
       ),
     );
   const here = new Set(came.filter((x) => x.since).map((x) => x.id));
+  const planned = came.length ? null : await plannedSince(ctx, ids, day, now, dbx);
   const out = new Map<string, Unoffered>();
   for (const id of ids)
     if (notes.get(id) !== "signee") out.set(id, notes.get(id) === "envoyee" ? "note" : "envoi");
-    else if (came.length && !here.has(id)) out.set(id, "repos");
+    else if (planned) {
+      if (!planned.has(id)) out.set(id, "planning");
+    } else if (!here.has(id)) out.set(id, "repos");
   return out;
 }
 
+/** Salariés dont un service publié, hors absence, a commencé depuis ce jour. */
+async function plannedSince(ctx: AccessContext, ids: string[], day: string, now: Date, dbx: DB): Promise<Set<string>> {
+  const S = schema.shifts,
+    W = schema.planningWeeks;
+  const rows = await dbx
+    .select({
+      id: S.employeeId,
+      date: S.date,
+      start: S.startTime,
+      team: S.team,
+      publishedAt: W.publishedAt,
+      publishedTeams: W.publishedTeams,
+    })
+    .from(S)
+    .innerJoin(
+      W,
+      and(
+        eq(W.organizationId, S.organizationId),
+        eq(W.establishmentId, S.establishmentId),
+        eq(W.weekStart, sql`date_trunc('week', ${S.date}::timestamp)::date`),
+      ),
+    )
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        inArray(S.employeeId, ids),
+        gte(S.date, day),
+        lte(S.date, parisDate(now)),
+        expectedShift(),
+      ),
+    );
+  const at = `${parisDate(now)} ${parisHHMM(now)}`;
+  return new Set(
+    rows.filter((x) => publishedForTeam(x, x.team) && `${x.date} ${x.start}` <= at).flatMap((x) => x.id ?? []),
+  );
+}
+
 /* ── Résultats (direction) ─────────────────────────────────────────────── */
-/** Résultats d'un jour de QCM (le dernier par défaut), comparés au précédent, et moyennes des sept derniers. */
+/**
+ * Résultats d'un jour de QCM (le dernier par défaut), comparés au précédent, et moyennes des sept derniers. `days` : tous les QCM
+ * encore gardés ; avec deux QCM par semaine, une limite à 60 en cachait la moitié (C05-147).
+ */
 export async function quizResults(
   ctx: AccessContext,
   establishmentId: string,
@@ -287,13 +330,17 @@ export async function quizResults(
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const E = schema.employees;
   const all = await dbx
-    .select({ id: Q.id, day: Q.day, questions: Q.questions, stepTitles: Q.stepTitles })
+    .select({ id: Q.id, day: Q.day })
     .from(Q)
     .where(and(eq(Q.organizationId, ctx.organizationId), eq(Q.establishmentId, est.id)))
-    .orderBy(desc(Q.day))
-    .limit(60);
+    .orderBy(desc(Q.day));
   const at = Math.max(0, wanted ? all.findIndex((q) => q.day === wanted) : 0);
-  const quiz = all[at];
+  const [quiz] = all[at]
+    ? await dbx
+        .select({ id: Q.id, day: Q.day, questions: Q.questions, stepTitles: Q.stepTitles })
+        .from(Q)
+        .where(and(eq(Q.organizationId, ctx.organizationId), eq(Q.id, all[at].id)))
+    : [];
   if (!quiz) return { establishment: est.name, days: [], result: null };
   const shown = all.slice(at, at + 7);
   const answers = await dbx
@@ -370,7 +417,16 @@ export async function quizResults(
       answers: here.length,
       // Seulement ceux qui ont pu l'ouvrir : note signée et venus travailler (C05-109).
       expected: rows.filter((x) => !x.waiting).length,
-      toReview: worst ? { step: title(worst.stepId), people: worst.people } : null,
+      // `next` : le prochain tirage la reprend. Faux sur un ancien QCM, ou si l'étape a été retirée depuis (C05-148).
+      /** Un prochain QCM est prévu et celui-ci est le dernier : on peut annoncer ce qu'il reprendra. */
+      coming: at === 0 && g.enabled,
+      toReview: worst
+        ? {
+            step: title(worst.stepId),
+            people: worst.people,
+            next: at === 0 && g.steps.some((s) => s.id === worst.stepId),
+          }
+        : null,
       rows,
       series: shown
         .map((q) => ({ day: q.day, average: averageMark(of(q.id).map(mark)) }))

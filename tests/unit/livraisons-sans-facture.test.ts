@@ -6,12 +6,13 @@ import { computeOperatingResult } from "@/lib/finance/operating-result";
 import { findUninvoicedWarning, uninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { lirePage } from "../lire-page";
 
-const d = (supplier: string, date: string, amountHt = "10.00", establishmentId = "e1") => ({
+const d = (supplier: string, date: string, amountHt = "10.00", establishmentId = "e1", unpriced = 0) => ({
   orderId: `${supplier}-${date}`,
   establishmentId,
   supplier,
   date,
   amountHt,
+  unpriced,
 });
 const f = (supplier: string, date: string, establishmentId = "e1") => ({ supplier, date, establishmentId });
 
@@ -58,6 +59,15 @@ describe("Avertissement des livraisons sans facture (C19-217)", () => {
     );
     expect(w).toContain("4 livraisons reçues sans facture (0,40 € HT : Alpha, Bravo, Charlie et 1 autre)");
     expect(w).toContain("elles ne sont pas comptées");
+  });
+  it("prix encore inconnu : la livraison est signalée, jamais « 0,00 € » (C03-340)", () => {
+    const inconnue = d("Metro", "2026-11-10", "0.00", "e1", 2);
+    const seule = uninvoicedWarning([inconnue], [], [])!;
+    expect(seule).toContain("1 livraison reçue sans facture (montant à confirmer : Metro)");
+    expect(findUninvoicedWarning([seule])).toBe(seule);
+    expect(uninvoicedWarning([inconnue, d("Pomona", "2026-11-10")], [], [])).toContain(
+      "(10,00 € HT hors 2 prix à confirmer : Metro, Pomona)",
+    );
   });
 });
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { codeSerre, entrepriseCherchee, montantCherche, rechercheNettoyee } from "@/lib/search/numbers";
+import {
+  codeSerre,
+  entrepriseCherchee,
+  estIban,
+  montantCherche,
+  rechercheNettoyee,
+  sansMesure,
+} from "@/lib/search/numbers";
+import { pastedPath } from "@/lib/search/pages";
+import { sansGeste } from "@/lib/search/phrase";
 import { typedDay } from "@/lib/search/days";
 import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { changedVisible, hiddenItems, mergeHomeItems, HOME_ITEMS } from "@/lib/home/prefs";
@@ -8,6 +17,9 @@ import { changedVisible, hiddenItems, mergeHomeItems, HOME_ITEMS } from "@/lib/h
 describe("ce qui est tapé ou collé dans la recherche", () => {
   it.each([
     ["01‑23‑45‑67‑89", "01-23-45-67-89"],
+    ["\u202a+33 1 23 45 67 89\u202c", "+33 1 23 45 67 89"],
+    ["beur\u00adre\u200e", "beurre"],
+    ["\ufb01che ＢＥＵＲＲＥ", "fiche BEURRE"],
     ["« FA-2026-0042 »", "FA-2026-0042"],
     ["facture n°FA-2026-0042", "facture n° FA-2026-0042"],
     ["#0042", "0042"],
@@ -86,5 +98,41 @@ describe("« Personnaliser » ouvert sur deux écrans", () => {
   it("une case recochée revient bien", () => {
     const first = mergeHomeItems(null, sans("bref", "jour"));
     expect(changedVisible(first, sans("bref", "jour"), sans("jour"))).toEqual(sans("jour"));
+  });
+});
+
+describe("quantités, IBAN et adresses collées (C08-257, C08-258)", () => {
+  it.each([
+    ["2 kg beurre", "beurre"],
+    ["beurre doux 250g", "beurre doux"],
+    ["frigo 3°C", "frigo"],
+    ["huile 5 L tournesol", "huile tournesol"],
+    ["bouteille 6x75cl", "bouteille"],
+    ["tva 5,5 %", "tva"],
+    // Un numéro de lot ou une référence reste entier.
+    ["0512G", "0512G"],
+    ["L24-118", "L24-118"],
+    ["lot 4587", "lot 4587"],
+  ])("« %s » cherche « %s »", (q, want) => {
+    expect(sansMesure(q)).toBe(want);
+  });
+  it("un IBAN n'est ni un téléphone ni un lot", () => {
+    expect(estIban("FR76 3000 6000 0112 3456 7890 189")).toBe(true);
+    expect(estIban("FR7630006000011234567890189")).toBe(true);
+    for (const q of ["FR40123456789", "FA20260042", "boulangerie 2026"]) expect(estIban(q)).toBe(false);
+  });
+  it("une adresse d'ALTAIR donne son chemin, une autre adresse non", () => {
+    expect(pastedPath("https://altair.paris/achats/commandes?e=1")).toBe("/achats/commandes");
+    expect(pastedPath("altair.paris/rh/conges/")).toBe("/rh/conges");
+    expect(pastedPath("https://autre.exemple/achats")).toBeNull();
+    expect(pastedPath("altair")).toBeNull();
+  });
+});
+
+describe("une action tapée (C08-261)", () => {
+  it("le geste en tête ne cache plus la page", () => {
+    expect(sansGeste("relire les avis")).toBe("avis");
+    expect(sansGeste("poser des congés")).toBe("congés");
+    for (const q of ["réparer", "facture boucherie", "maître d'hôtel", "ouvrir le"]) expect(sansGeste(q)).toBe(q);
   });
 });
