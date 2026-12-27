@@ -14,7 +14,7 @@ import { LIGNES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
 import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 
-const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
+export const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
 const DEVIS = lire("devis");
 const A_VALIDER = lire("attend\\w*|attente|valider|accepter|signer|accord|approuver|en cours|recus?|repondre");
 const GARANTIE = lire("garanties?");
@@ -59,6 +59,19 @@ const TYPES: [RegExp, EquipmentKind[]][] = [
   [lire("machines? a glacons?"), ["machine_glacons"]],
   [lire("clim|climatisations?|climatiseurs?|chauffages?|chaudieres?"), ["climatisation"]],
 ];
+
+/** Le type d'équipement écrit dans la question (« frigo »), même si aucun n'est noté. */
+export const typeEcrit = (texte: string): string | null =>
+  TYPES.find(([motif]) => motif.test(texte))?.[0].exec(texte)?.[0] ?? null;
+
+/** Équipements nommés dans la question : par leur nom, sinon par leur type. */
+export function equipementsVises<T extends { name: string; kind: string }>(texte: string, tous: readonly T[]): T[] {
+  const dits = new Set(mots(texte));
+  const nommes = tous.filter((x) => mots(x.name).some((m) => dits.has(m)));
+  if (nommes.length) return nommes;
+  const type = TYPES.find(([motif]) => motif.test(texte));
+  return tous.filter((x) => type?.[1].some((k) => k === x.kind));
+}
 
 type Site = { id: string; name: string };
 
@@ -124,15 +137,12 @@ async function fiche(
       ),
     )
     .orderBy(asc(Q.position), asc(Q.name));
-  const dits = new Set(mots(e.l.texte));
-  const nommes = tous.filter((x) => mots(x.name).some((m) => dits.has(m)));
-  const type = TYPES.find(([motif]) => motif.test(e.l.texte));
-  const vises = nommes.length ? nommes : tous.filter((x) => type?.[1].some((k) => k === x.kind));
+  const dit = typeEcrit(e.l.texte);
+  const vises = equipementsVises(e.l.texte, tous);
   const serie = quoi === "serie";
   // Sans équipement reconnu : la liste de ce qui est sous garantie, mais jamais tous les numéros de série.
   const general = lire("quels?|quelles?|equipements?|appareils?|machines?|materiels?").test(e.l.texte);
-  if (!vises.length && (serie || type)) {
-    const dit = type?.[0].exec(e.l.texte)?.[0];
+  if (!vises.length && (serie || dit)) {
     return {
       titre: serie ? "Numéro de série" : "Garantie du matériel",
       texte: dit
