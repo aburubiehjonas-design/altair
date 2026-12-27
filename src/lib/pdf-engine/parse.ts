@@ -134,16 +134,33 @@ const LINK_WORDS = new Set(["et", "page", "pages", "p", "p.", "de", "la", "les"]
 
 /**
  * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné. Aussi « 1 3 5 »,
- * « 4- » (jusqu'à la fin), « paires », « impaires », « toutes », « pages 1 à 3 et la dernière ». Rend une erreur lisible
- * si une page n'existe pas.
+ * « 4- » (jusqu'à la fin), « paires », « impaires », « toutes », « pages 1 à 3 et la dernière », « p.5 », « 1..3 »,
+ * « les 2 premières », « toutes sauf la 4 ». Rend une erreur lisible si une page n'existe pas.
  */
 export function parsePageRanges(input: string, total: number): { pages: number[] } | { error: string } {
-  const src = plainDashes(input)
-    .trim()
-    .toLowerCase()
+  const written = plainDashes(input).toLowerCase().replace(/\s+/g, " ").trim();
+  // Une seule exception par saisie : « toutes sauf la 4 et la 6 », « 1-10 sauf 5 ».
+  const [chosen, left, more] = written.split(/ ?\b(?:sauf|excepté|hormis)(?= |$)/);
+  if (left !== undefined) {
+    if (more !== undefined || !left.trim()) return { error: "Écrivez une seule exception (exemple : 1-10 sauf 5)." };
+    const all = parsePageRanges(chosen!, total);
+    const out = parsePageRanges(left, total);
+    if ("error" in all) return all;
+    if ("error" in out) return out;
+    const gone = new Set(out.pages);
+    const pages = all.pages.filter((p) => !gone.has(p));
+    return pages.length ? { pages } : { error: "Aucune page choisie." };
+  }
+  const some = (n: string) => Math.min(Math.max(1, Number(n)), total);
+  const src = written
+    .replace(/(\d{1,6}) premi[eè]res\b/g, (_, n: string) => `1-${some(n)}`)
+    .replace(/(\d{1,6}) derni[eè]res\b/g, (_, n: string) => `${total - some(n) + 1}-${total}`)
+    .replace(/(^|[ ,;-])(?:pages?|p|n°)\.? ?(?=\d)/g, "$1")
+    .replace(/(\d) ?(?:\.{2,3}|…) ?(?=\d|fin\b)/g, "$1-")
+    .replace(/(\d)(?:ère|ere|er|re|ème|eme|e)(?![\p{L}\d])/gu, "$1")
     .replace(/\bderni[eè]re\b/g, "fin")
     .replace(/\bpremi[eè]re\b/g, "1")
-    .replace(/(\d|\bfin)\s+(?:jusqu['’])?(?:à|a|au)\s+(?:la\s+)?(?=\d|fin\b)/g, "$1-");
+    .replace(/(\d|\bfin) ?(?:jusqu['’])?(?:à|a|au) ?(?:la )?(?=\d|fin\b)/g, "$1-");
   if (!src) return { pages: Array.from({ length: total }, (_, i) => i + 1) };
   const pages: number[] = [];
   // Les espaces autour d'un tiret ne coupent pas une plage ; les autres séparent, comme une virgule.

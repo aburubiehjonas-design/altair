@@ -330,8 +330,8 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const size = optNum(o, "taille", 1, 1, 1000, "Pages par fichier");
   if (p.info.pages <= size)
     throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
-  // Un calque éteint le reste dans chaque morceau.
-  const source = await tagLayers(p.path, join(dir, "calques.pdf"));
+  // Un calque éteint le reste dans chaque morceau, un dessin prévu pour « calque éteint » ne s'ajoute pas au calque allumé.
+  const source = await tagLayers(p.path, join(dir, "calques.pdf"), true);
   await qpdfOk(dir, [source, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
   const guide = (await guideOf(p)) ?? (source === p.path ? null : emptyGuide());
@@ -2093,6 +2093,7 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     "/Keywords",
   ].filter((k) => info.has(k));
   if (s.includes('"/Type": "/Metadata"')) left.push("XMP");
+  if (/"\/(?:Producer|PTEX\.InfoDict|PTEX\.FileName)":/.test(s)) left.push("fiche d'un document inséré");
   if (hasPhotoTraces(await readFile(path))) left.push("informations d'une photo");
   return {
     label: "Métadonnées effacées",
