@@ -217,4 +217,34 @@ describe("tour 109 : la suite garde le sujet", () => {
   it("lit le week-end qui vient, et non le suivant", async () => {
     expect((await dire("Combien coûte mon équipe ce week-end ?")).portee).toContain("du 26 au 27 décembre 2026");
   });
+
+  it("cherche une livraison reçue dans le passé, quel que soit l'ordre des mots (CA15-209)", async () => {
+    for (const q of [
+      "Quelles livraisons j'ai reçues mardi ?",
+      "Mardi j'ai reçu quelles livraisons ?",
+      "Quelles livraisons sont arrivées mardi ?",
+    ]) {
+      const b = await dire(q);
+      expect(b.titre, q).toBe("Livraisons reçues");
+      expect(b.portee, q).toContain("mardi 22 décembre 2026");
+    }
+    expect((await dire("Quelles livraisons j'attends mardi ?")).titre).toBe("Livraisons attendues");
+  });
+
+  it("reconnaît la parole perdue, la grossesse et l'angoisse (CA15-210 à CA15-213)", async () => {
+    expect((await dire("Un client n'arrive plus à parler et son bras est mou")).titre).toBe("Une personne va très mal");
+    expect((await dire("Un client n'arrive pas à parler français")).titre).not.toBe("Une personne va très mal");
+    const g = await dire("Une femme enceinte saigne");
+    expect(g.titre).toBe("Une femme enceinte saigne ou a mal au ventre");
+    expect(g.texte).not.toContain("plaie");
+    expect((await dire("Une cliente enceinte s'est coupée le doigt et saigne")).titre).toBe(
+      "Une personne saigne beaucoup",
+    );
+    expect((await dire("Ma collègue fait une crise d'angoisse")).titre).toBe("Une crise d'angoisse");
+    expect((await dire("Un client fait une crise de panique et a mal à la poitrine")).titre).toBe(
+      "Une personne va très mal",
+    );
+    expect((await dire("Je suis au bout du rouleau")).texte).toContain("3114");
+    expect((await dire("Le prix du beurre a étouffé ma marge")).titre).not.toBe("Une personne s'étouffe");
+  });
 });

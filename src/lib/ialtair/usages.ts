@@ -6491,13 +6491,13 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
+        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:suis|me sens) au bout du rouleau|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
       ),
     ],
     dit: {
       titre: "Quand c'est trop",
       texte:
-        "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin.",
+        "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin. Si vous avez des idées noires, appelez le 3114 : c'est gratuit, jour et nuit.",
     },
   },
   // Le cas général, après toutes les plaintes qui ont leur propre règle.

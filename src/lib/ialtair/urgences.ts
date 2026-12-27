@@ -194,6 +194,23 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 17 ou le 112 tout de suite, sans attendre. Gardez une personne à chaque sortie, et cherchez dans les toilettes, la réserve, la cour et la rue. Notez son prénom, son âge, ses vêtements, et l'heure et l'endroit où il a été vu. Gardez les images des caméras.",
     },
   },
+  // « Une femme enceinte saigne » : ce n'est pas une plaie, on n'appuie sur rien (CA15-211).
+  {
+    si: [
+      mots("enceintes?|grossesse"),
+      mots("saigne\\w*|perd (?:beaucoup de |du |son )sang|hemorragie|du sang|mal au ventre|douleurs? au ventre"),
+    ],
+    sauf: mots("combien|nez|doigts?|mains?|bras|jambe|genou|couteau|verre|coupee?|coupure"),
+    dit: {
+      titre: "Une femme enceinte saigne ou a mal au ventre",
+      texte:
+        "Appelez tout de suite le 15 ou le 112 et dites depuis combien de mois elle est enceinte. Allongez-la au calme, sur le côté si elle le supporte, couvrez-la et n'appuyez jamais sur son ventre. Ne lui donnez ni à manger, ni à boire, ni médicament sans l'avis du médecin. Restez avec elle, et regardez si le sang coule beaucoup : le 15 vous le demandera. Un saignement pendant la grossesse se montre toujours vite à un médecin, même s'il s'arrête. Source : Vidal.",
+      source: {
+        label: "Vidal, saignements pendant la grossesse",
+        url: "https://www.vidal.fr/sante/grossesse/maladies-grossesse/saignements-grossesse.html",
+      },
+    },
+  },
   {
     si: [mots("perd(?:u|re)? les eaux|(?:va |en train d |est en train d )?accouche\\w*|contractions")],
     sauf: mots("combien|conges?|droits?|apres|avant|absente?s?|absence|prime|naissance|papa|pere"),
@@ -314,7 +331,9 @@ const URGENCES: readonly RegleDite[] = [
         "(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|(?:coince\\w*|reste\\w*|bloque\\w*) (?:dans|en travers de) (?:la|sa|ma) gorge|fausse route|(?:arete|os|noyau|bouchon|coquille|morceau)(?= ).*(?<= )(?:coincee?|avalee?|gorge|travers)|(?:coincee?|avale\\w*)(?= ).*(?<= )(?:arete|gorge)",
       ),
     ],
-    sauf: mots("combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?"),
+    sauf: mots(
+      "combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?|marges?|prix|tresorerie|impots?|credits?",
+    ),
     dit: {
       titre: "Une personne s'étouffe",
       texte:

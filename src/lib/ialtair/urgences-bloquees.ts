@@ -73,6 +73,14 @@ const ENDORMI: Definition = {
   certitude: "partielle",
 };
 
+const ANGOISSE: Definition = {
+  titre: "Une crise d'angoisse",
+  texte:
+    "Emmenez la personne au calme, asseyez-la et restez avec elle. Parlez doucement et respirez lentement avec elle. La crise passe le plus souvent en dix à vingt minutes. Appelez le 15 ou le 112 si elle a mal à la poitrine, respire mal, perd connaissance, si c'est la première fois ou si cela ne passe pas : une crise ressemble parfois à un problème de cœur, et c'est le médecin qui décide. Si elle parle de mourir, appelez le 3114, gratuit, jour et nuit. Ne la remettez pas au service tout de suite.",
+  source: { label: "Santé.fr, troubles paniques", url: "https://sante.fr/troubles-paniques" },
+  certitude: "partielle",
+};
+
 const COINCEE: Definition = {
   titre: "Une personne coincée",
   texte:
@@ -127,11 +135,19 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
   {
     si: [
       mots(
-        `paralysee?s?|(?:${QUI}|il|elle) (?:\\w+ ){0,4}?(?:ne |n )?parle (?:plus|pas)$|(?:bouche|visage|levre|joue|oeil|paupiere) (?:\\w+ ){0,3}?(?:tombe\\w*|pend|tordue?|deformee?|de travers|affaissee?)|(?:parle|parler|articule|s exprime) (?:\\w+ )?(?:bizarre\\w*|bizarre|de travers|n importe comment|mal d un coup|soudain\\w*|difficilement)|(?:mots|paroles|phrases) (?:incomprehensibles?|qui (?:n ont|ont) (?:pas|aucun) (?:de )?sens)|(?:sent|sens) plus (?:\\w+ )?(?:moitie|cote) (?:du|de son|gauche|droite?)|(?:bras|jambe) (?:\\w+ ){0,2}?(?:molle?|sans force|engourdie?)`,
+        `paralysee?s?|(?:${QUI}|il|elle) (?:\\w+ ){0,4}?(?:ne |n )?parle (?:plus|pas)$|(?:${QUI}|il|elle) (?:\\w+ ){0,4}?(?:ne |n )?(?:arrive|peut|sait) (?:plus|pas) (?:a )?(?:parler|articuler)(?! (?:a|au|aux|avec|de|du|en|francais|anglais|\\w+ langue))|(?:bouche|visage|levre|joue|oeil|paupiere) (?:\\w+ ){0,3}?(?:tombe\\w*|pend|tordue?|deformee?|de travers|affaissee?)|(?:parle|parler|articule|s exprime) (?:\\w+ )?(?:bizarre\\w*|bizarre|de travers|n importe comment|mal d un coup|soudain\\w*|difficilement)|(?:mots|paroles|phrases) (?:incomprehensibles?|qui (?:n ont|ont) (?:pas|aucun) (?:de )?sens)|(?:sent|sens) plus (?:\\w+ )?(?:moitie|cote) (?:du|de son|gauche|droite?)|(?:bras|jambe) (?:\\w+ ){0,2}?(?:mou|molle?|mort|sans force|engourdie?)`,
       ),
     ],
     sauf: mots(`${PAS_UNE_PERSONNE}|service|greve|activite|entreprise|rideau|affiche|tablette|traduction`),
     dit: d.vaTresMal,
+  },
+  // « Ma collègue fait une crise d'angoisse » (CA15-212).
+  {
+    si: [
+      mots("crises? (?:d angoisses?|de panique|d anxiete|de nerfs?|de larmes)|attaques? de panique|fait une angoisse"),
+    ],
+    sauf: mots(`${PAS_UNE_PERSONNE}|poitrine|respire (?:plus|pas)`),
+    dit: ANGOISSE,
   },
   // « Quelqu'un ne va pas bien du tout », « mamie est tombée et ne se relève pas ».
   {
