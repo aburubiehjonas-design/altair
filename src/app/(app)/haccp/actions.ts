@@ -13,6 +13,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { HaccpError } from "@/lib/haccp/errors";
+import { messageHeures } from "@/lib/haccp/now";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import {
   cancelReceptionControl,
@@ -21,10 +22,12 @@ import {
 } from "@/lib/services/haccp/haccp-livraisons";
 import {
   addStarterEquipment,
+  equipementHomonyme,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
   type EquipmentInput,
+  listEquipment,
 } from "@/lib/services/haccp/haccp-materiel";
 import {
   archiveChecklistTemplate,
@@ -298,6 +301,12 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
       thresholdReason: str(f, "thresholdReason"),
     };
     try {
+      const homonyme = id ? null : await equipementHomonyme(s.ctx, input);
+      if (homonyme)
+        return {
+          status: "error",
+          message: `« ${homonyme} » existe déjà au même endroit : donnez un autre nom, par exemple « ${homonyme} 2 », ou précisez l'emplacement.`,
+        };
       await saveEquipment(s.ctx, id, input);
     } catch (e) {
       return toError(e);
@@ -884,13 +893,19 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     );
     if (autre) throw new HaccpError(autre);
     const alert = str(f, "alertAfterMinutes");
+    const establishmentId = str(f, "establishmentId");
+    const readingTimes = f.getAll("readingTime").map(String);
     await saveHaccpDaySettings(ctx, {
-      establishmentId: str(f, "establishmentId"),
-      readingTimes: f.getAll("readingTime").map(String),
+      establishmentId,
+      readingTimes,
       alertAfterMinutes: alert === "off" ? null : Number(alert),
       ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}),
     });
-    return "Enregistré.";
+    const suivis = (await listEquipment(ctx, [establishmentId])).filter((e) => e.tempTracked && !e.archivedAt);
+    return messageHeures(
+      readingTimes,
+      suivis.map((e) => e.readingsPerDay),
+    );
   });
 }
 

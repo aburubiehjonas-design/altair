@@ -443,6 +443,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 86 à 88 : réglages trouvés avec les mots de tous les jours (C07-171), nom accordé sur la page d'invitation (C07-172), 12 invitations et tous les champs de 10 pages revérifiés.
 - [x] Audit 360°, chantier 07, Réglages, tours 90 à 93 (v0.2940) : archive ancienne signalée avant une suppression (C07-173), lien de création sur l'accueil sans restaurant (C07-174), transfert de la direction confirmé à la connexion (C07-175), guides vérifiés.
 - [x] Audit 360°, chantier 07, Réglages, tours 94 à 96 (v0.2970) : lien personnel ouvert par une autre personne connectée, signalé (C07-176) ; invitations, identifiants, appareils et journal revérifiés.
+- [x] Audit 360°, chantier 07, Réglages, tours 97 à 99 (v0.15060) : 31 réglages courants à trois touchers au plus ; heures HACCP non suivies dites à l'enregistrement (C07-177) ; équipement en double refusé (C07-178).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
