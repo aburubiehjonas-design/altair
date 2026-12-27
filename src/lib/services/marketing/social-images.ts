@@ -15,6 +15,7 @@ import { photoSubject } from "@/lib/google-posts/rules";
 import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "@/lib/services/core/audit";
 import { publicPhoto } from "@/lib/images/public-photo";
+import { dishStillServed } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import {
@@ -300,6 +301,7 @@ export async function socialPhotoQueue(organizationId: string, establishmentId: 
         eq(M.organizationId, organizationId),
         isNull(M.archivedAt),
         ne(M.source, "produit"),
+        dishStillServed,
         inArray(M.mime, PHOTO_MIMES),
         or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
       ),
