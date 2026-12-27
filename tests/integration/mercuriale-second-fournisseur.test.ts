@@ -116,6 +116,47 @@ describe("date d'application", () => {
   });
 });
 
+describe("Colis qui change avec une mercuriale à venir (CMD-358)", () => {
+  it("jusqu'à sa date, le carton de 6 se commande au prix du carton de 6", async () => {
+    const { id } = await createProduct(A.ctx, {
+      name: "Limonade au gingembre",
+      unit: "bouteille",
+      category: "beverage",
+      packSize: "6",
+      packLabel: "Carton",
+      defaultSupplierId: habituel,
+    });
+    await saveOffer(A.ctx, {
+      itemId: id,
+      supplierId: habituel,
+      priceHt: "12",
+      priceMode: "colis",
+      packCount: "6",
+      packLabel: "Carton de 6",
+      contentQuantity: "1",
+      contentUnit: "bouteille",
+      priceDate: addDays(today, -10),
+    });
+    const read = async () => {
+      const o = (await offerPricesFor(A.ctx, habituel, [{ id, unit: "bouteille", supplierRef: null }])).get(id)!;
+      return [o.price, o.packSize, o.packLabel];
+    };
+    expect(await read()).toEqual(["2.000000", "6.0000", "Carton de 6"]);
+    await applyPriceList(A.ctx, habituel, {
+      fileName: "t.csv",
+      effectiveDate: addDays(today, 9),
+      basis: "pack",
+      lines: [
+        { itemId: id, priceHt: "1.9", offerPriceHt: "22.8", offerPackSize: "12", offerPackLabel: "Carton de 12" },
+      ],
+    });
+    expect(await read()).toEqual(["2.000000", "6.0000", "Colis"]);
+    // Le jour venu, le nouveau carton et son prix.
+    await db.update(schema.supplierOffers).set({ priceDate: today }).where(eq(schema.supplierOffers.itemId, id));
+    expect(await read()).toEqual(["1.900000", "12.0000", "Carton de 12"]);
+  });
+});
+
 describe("Fiche convertie depuis la lecture du prix (appli Commande, tour 68)", () => {
   const file = { fileName: "t.csv", effectiveDate: today };
   const product = async (name: string, packSize = "6") =>
