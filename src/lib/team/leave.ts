@@ -211,19 +211,28 @@ const absencesByDay = (absences: readonly LeaveAbsence[]) => {
   return byDay;
 };
 
+/** Mois où au moins une absence est posée. */
+const monthsWithAbsence = (byDay: ReadonlyMap<string, unknown>) =>
+  new Set(Array.from(byDay.keys(), (day) => day.slice(0, 7)));
+
 /** Jours du mois qui ouvrent droit aux congés payés : sous contrat, moins la part perdue pour les absences qui en retirent. */
 function accruingDays(
   contracts: readonly LeaveContract[],
   byDay: ReadonlyMap<string, readonly LeaveAbsence[]>,
+  offMonths: ReadonlySet<string>,
   month: string,
 ): { days: number; weight: D; reduced: D } {
-  const days = Number(monthEnd(month).slice(8, 10));
+  const last = monthEnd(month);
+  const days = Number(last.slice(8, 10));
+  // Mois ordinaire, un contrat du premier au dernier jour et aucune absence : tous les jours comptent (C10-096).
+  const whole = contracts.some((c) => covers(c, `${month}-01`) && covers(c, last));
+  if (whole && !offMonths.has(month)) return { days, weight: new D(days), reduced: ZERO };
   let weight = ZERO,
     reduced = ZERO,
     full = 0;
   for (let k = 1; k <= days; k++) {
     const day = `${month}-${String(k).padStart(2, "0")}`;
-    if (!contracts.some((c) => covers(c, day))) continue;
+    if (!whole && !contracts.some((c) => covers(c, day))) continue;
     // Jour sans absence : 1 entier, compté à part (audit vitesse du 23/12/2026, mêmes totaux).
     const off = byDay.get(day);
     if (!off) {
@@ -252,9 +261,10 @@ export function cpAccrual(
 ): D {
   const contracts = input.contracts.filter(cpEligible);
   const byDay = absencesByDay(input.absences);
+  const offMonths = monthsWithAbsence(byDay);
   const rate = monthlyRate(input.unit);
   return months.reduce((t, m) => {
-    const { days, weight } = accruingDays(contracts, byDay, m);
+    const { days, weight } = accruingDays(contracts, byDay, offMonths, m);
     return t.plus(rate.times(weight).div(days));
   }, ZERO);
 }
@@ -302,13 +312,17 @@ export function computeCp(input: {
   if (!firstDates.length) return empty;
 
   const byDay = absencesByDay(absences);
+  const offMonths = monthsWithAbsence(byDay);
   const rate = monthlyRate(unit),
     max = maxPerPeriod(unit);
 
   const periods: CpPeriod[] = [];
   let carry = ZERO;
   let countedThrough: string | null = null;
-  for (let p = periodStartOf(firstDates[0]!); p <= curStart; p = nextPeriod(p)) {
+  // Embauche signée pour après le 31 mai : la période en cours est montrée à zéro, comme pour une embauche à venir avant
+  // cette date. Sans elle, le calcul s'arrêtait et faisait tomber la page de tous les salariés (C10-097).
+  const firstPeriod = periodStartOf(firstDates[0]!);
+  for (let p = firstPeriod < curStart ? firstPeriod : curStart; p <= curStart; p = nextPeriod(p)) {
     const end = periodEndOf(p),
       closed = end < today;
     const inP = (d: string) => d >= p && d <= end;
@@ -322,7 +336,7 @@ export function computeCp(input: {
       const month = `${y}-${String(m).padStart(2, "0")}`,
         last = monthEnd(month);
       if (last >= today) break;
-      const { days, weight, reduced } = accruingDays(eligibleContracts, byDay, month);
+      const { days, weight, reduced } = accruingDays(eligibleContracts, byDay, offMonths, month);
       const acquired = rate.times(weight).div(days);
       raw = raw.plus(acquired);
       countedThrough = last;
