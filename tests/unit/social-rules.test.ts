@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_CAPTION,
   captionProblems,
+  carouselCrops,
   cleanStats,
   countHashtags,
   nextSlot,
@@ -214,6 +215,16 @@ describe("client Meta (requêtes simulées)", () => {
         reply(() => [403, { error: { message: "no", code: 10 } }]),
       ),
     ).rejects.toThrow(/Permission Meta manquante.*acceptez toutes les demandes\.$/);
+    // Explication prévue par Meta pour la personne : affichée à la place de la phrase technique (tour 78).
+    await expect(
+      publishFacebook(
+        conn,
+        ["u"],
+        "c",
+        "post",
+        reply(() => [400, { error: { message: "Invalid parameter", code: 100, error_user_msg: "Photo illisible." } }]),
+      ),
+    ).rejects.toThrow("Meta a refusé la requête (Photo illisible).");
     // Meta répond lui-même qu'il est indisponible, ou la connexion n'a pas eu lieu : nouvel essai sans risque de doublon.
     const send = (f: Parameters<typeof publishFacebook>[4]) => publishFacebook(conn, ["u"], "c", "post", f);
     const down = await send(reply(() => [503, { error: { message: "indisponible", code: 2 } }])).catch(
@@ -350,7 +361,7 @@ describe("client Meta (requêtes simulées)", () => {
     expect(b.get("media_type")).toBe("STORIES");
     expect(b.get("caption")).toBeNull();
     const bad = reply((u, m) => (m === "POST" ? [200, { id: "702" }] : [200, { status_code: "ERROR" }]));
-    await expect(publishInstagram(conn, ["https://a/1"], "x", "post", bad)).rejects.toThrow(/JPEG/);
+    await expect(publishInstagram(conn, ["https://a/1"], "x", "post", bad)).rejects.toThrow(/choisissez-en une autre/);
   });
 
   it("Facebook : plusieurs photos dans une publication, story photo", async () => {
@@ -471,5 +482,18 @@ describe("imageLooksWhole : jamais de décodage natif d'une image tronquée", ()
     expect(imageLooksWhole(png.subarray(0, 40))).toBe(false);
     expect(imageLooksWhole(jpg.subarray(0, jpg.length - 2))).toBe(false);
     expect(imageLooksWhole(new Uint8Array([1, 2, 3, 4]))).toBe(false);
+  });
+});
+
+describe("carrousel Instagram : photos recadrées sur la première (tour 77)", () => {
+  it("mêmes formats : rien ; format différent : son rang", () => {
+    expect(carouselCrops([1.5, 1.5, 1.49])).toEqual([]);
+    expect(carouselCrops([0.75, 1.5, 0.8, 1])).toEqual([2, 4]); // 3:4 est déjà ramené à 4:5
+    expect(carouselCrops([2.2, 1.91])).toEqual([]);
+  });
+  it("photo pas encore chargée : aucune fausse alerte", () => {
+    expect(carouselCrops([null, 1.5])).toEqual([]);
+    expect(carouselCrops([1.5, null, 1])).toEqual([3]);
+    expect(carouselCrops([])).toEqual([]);
   });
 });
