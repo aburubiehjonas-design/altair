@@ -180,6 +180,8 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       /\b(?:verre|vis|clous?|agrafe|plastique|metal|caillou|pansement|ongle) dans (?:l[ea] |les |l'|m(?:on|a|es) |notre |nos |s(?:on|a|es) )(?!mains?\b|salle\b|terrasse\b)/,
       /\b(?:poulet|volaille|porc|dinde|steak hache|viande hachee)s? (?:\w+ |n'){0,3}(?:crue?s?|roses?|pas (?:assez )?cuite?s?|mal cuite?s?)\b/,
       /\bfuites? de gaz\b/,
+      // « La viande sentait mauvais », « le poisson avait une odeur bizarre » (tour 84).
+      /\b(?:viande|poisson|poulet|crevettes?|huitres?|moules|fruits de mer|plats?|sauce|creme) (?:\w+ ){0,2}(?:sent(?:ait|aient|ent)?|puait|puaient|pue) (?:\w+ )?(?:mauvais|fort|l'ammoniaque|le pourri|le renferme)\b/,
       // Tour 27, avis de touristes : « threw up all night », « raw chicken », « glass in my salad » (sans « a glass of wine »).
       /\b(?:threw|throw|throwing) up\b/,
       /\b(?:glass|plastic|metal|wire|stones?|nails?|band aid|bandage|larvae?|spiders?) in (?:my|our|the|his|her) (?!hands?\b|room\b|terrace\b|garden\b)/,
