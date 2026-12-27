@@ -36,6 +36,13 @@ const TAG = {
 /** Façons d'écrire les couleurs lues ici : 0 blanc à zéro, 1 noir à zéro, 2 RVB, 3 palette, 5 CMJN. Valeur : nombre de couches. */
 const LAYERS: Record<number, number> = { 0: 1, 1: 1, 2: 3, 3: 1, 5: 4 };
 const DEFLATE = [8, 32946];
+/**
+ * Poids d'un morceau décompressé, toutes couches comprises, au plus : il est tenu en mémoire dans ALTAIR. Au-delà, le fichier
+ * va au lecteur de Tesseract, dans son programme limité.
+ */
+const CHUNK_MAX_BYTES = 100 * 1024 * 1024;
+/** Points d'une page lue ici, au plus : une feuille A4 à 600 points par pouce en compte 35 millions. */
+const PAGE_MAX_PIXELS = 40_000_000;
 
 export interface TiffPage {
   width: number;
@@ -91,6 +98,8 @@ export function tiffPlan(b: Uint8Array): TiffPage[] | null {
       ? { w: one(TAG.tileWidth, 0), h: one(TAG.tileHeight, 0) }
       : { w: width, h: Math.min(height, one(TAG.rows, height) || height) };
     if (!chunk.w || !chunk.h || chunk.w > width + 4096 || chunk.h > height + 4096) return null;
+    if (width * height > PAGE_MAX_PIXELS) return null;
+    if (Math.ceil((chunk.w * samples * bits) / 8) * chunk.h > CHUNK_MAX_BYTES) return null;
     const wanted = Math.ceil(width / chunk.w) * Math.ceil(height / chunk.h) * (planar ? samples : 1);
     if (offsets.length < wanted || sizes.length < wanted) return null;
     // Des morceaux qui se recouvrent feraient relire le même fichier sans fin.

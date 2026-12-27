@@ -461,7 +461,7 @@ async function tiffImages(f: InputFile): Promise<InputFile[] | null> {
   const { createCanvas, ImageData } = await import("@napi-rs/canvas");
   const out: InputFile[] = [];
   for (const [k, page] of pages.entries()) {
-    if (page.width > IMAGE_MAX_SIDE || page.height > IMAGE_MAX_SIDE || page.width * page.height > IMAGE_MAX_PIXELS)
+    if (page.width > IMAGE_MAX_SIDE || page.height > IMAGE_MAX_SIDE)
       throw new PdfEngineError(
         `${f.name} : ${page.width} × ${page.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
       );
@@ -474,6 +474,8 @@ async function tiffImages(f: InputFile): Promise<InputFile[] | null> {
       name: pages.length > 1 ? `${f.name} (page ${k + 1})` : f.name,
       bytes: new Uint8Array(await upright.encode("png")),
     });
+    // Toiles rendues tout de suite, sans attendre le ramasse-miettes.
+    for (const x of [c, upright]) x.width = x.height = 1;
   }
   return out;
 }

@@ -199,6 +199,49 @@ describe("TIFF lus directement", () => {
     expect(tiffDirs(ended)[0]!.next).toBe(tiffDirs(b)[0]!.next);
     expect(new DataView(ended.buffer).getUint32(tiffDirs(b)[0]!.next, true)).toBe(0);
   });
+  it("page ou morceau trop lourds une fois décompressés : jamais lus dans ALTAIR", () => {
+    const sized = (w: number, h: number, samples: number, bits: number, more: [number, number, number[]][] = []) =>
+      tiffPlan(
+        tiff(
+          [
+            [256, 4, [w]],
+            [257, 4, [h]],
+            [258, 3, Array(samples).fill(bits)],
+            [259, 3, [8]],
+            [262, 3, [1]],
+            [273, 4, [0]],
+            [277, 3, [samples]],
+            [278, 4, [h]],
+            [279, 4, [1]],
+            ...more,
+          ],
+          new Uint8Array([0]),
+        ),
+      );
+    expect(sized(4960, 7016, 1, 8)).toHaveLength(1);
+    expect(sized(8900, 8900, 1, 8)).toBeNull();
+    expect(sized(6000, 6000, 4, 16)).toBeNull();
+    expect(sized(100_000, 100_000, 1, 1)).toBeNull();
+    // Rangée couche par couche, l'image garde toutes ses couches en mémoire à la fois.
+    expect(sized(6000, 6000, 4, 8, [[284, 3, [2]]])).toBeNull();
+    // Carreau bien plus grand que l'image.
+    const tile = tiff(
+      [
+        [256, 3, [16]],
+        [257, 3, [16]],
+        [258, 3, Array(8).fill(16)],
+        [259, 3, [8]],
+        [262, 3, [1]],
+        [277, 3, [8]],
+        [322, 3, [4096]],
+        [323, 3, [4096]],
+        [324, 4, [0]],
+        [325, 4, [1]],
+      ],
+      new Uint8Array([0]),
+    );
+    expect(tiffPlan(tile)).toBeNull();
+  });
   it("compression ou en-tête inconnus : laissés à Tesseract", () => {
     expect(tiffPlan(tiff([...base([1], 0, 4), [279, 4, [1]]], new Uint8Array([0])))).toBeNull();
     expect(tiffDirs(new Uint8Array([0x49, 0x49, 42, 0]))).toEqual([]);
