@@ -95,6 +95,7 @@ const FICHES: Record<string, Geste> = {
   retryPost: (c, i) => so.retryPost(c, i),
   replyToPostComment: (c, i) =>
     en.replyToPostComment(c, { postId: i, network: "facebook", commentId: "1", message: "Merci !" }),
+  setCommentAside: (c, i) => en.setCommentAside(c, { postId: i, network: "facebook", commentId: "1234", aside: true }),
   putVideoPart: (c, i) => vi.putVideoPart(c, i, 0, new Uint8Array(4)),
   finishVideoUpload: (c, i) => vi.finishVideoUpload(c, i),
   saveReply: (c, i) => re.saveReply(c, i, "Merci beaucoup"),
@@ -131,6 +132,7 @@ const LIEUX: Record<string, Geste> = {
   saveFacebookPage: (c, e) => so.saveFacebookPage(c, e, { about: "", phone: "", website: "", email: "" }),
   socialPhotoLibrary: (c, e) => so.socialPhotoLibrary(c, e),
   listRecentComments: (c, e) => en.listRecentComments(c, e, null),
+  commentsWaiting: (c, e) => en.commentsWaiting(c, e),
   saveCompetitors: (c, e) => en.saveCompetitors(c, e, "bistrot"),
   startVideoUpload: (c, e) => vi.startVideoUpload(c, e, { fileName: "a.mp4", mime: "video/mp4", size: 1000 }),
   getSettings: (c, e) => re.getSettings(c, e),
