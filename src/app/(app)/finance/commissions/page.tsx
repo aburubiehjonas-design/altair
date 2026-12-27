@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
@@ -308,37 +309,40 @@ export default async function CommissionsPage({
                         )}
                       </td>
                       {canEdit && (
-                        <td className="text-right">
+                        // Toute la largeur de la fiche au téléphone, que le formulaire soit déjà écrit ou non.
+                        <td className="col-span-full text-right">
                           <details>
                             <summary className="cursor-pointer text-xs text-accent">Modifier</summary>
-                            <div className="mt-2 text-left sm:min-w-160">
-                              <ActionForm action={saveFeeRuleAction} hidden={{ id: r.id }} submit="Enregistrer">
-                                <OpenedSince />
-                                <RuleFields
-                                  establishments={ests}
-                                  d={{
-                                    id: r.id,
-                                    establishmentId: r.establishmentId,
-                                    kind: r.kind,
-                                    label: r.label,
-                                    ratePct: r.ratePct,
-                                    basis: r.basis,
-                                    validFrom: r.validFrom,
-                                    matchChannel: r.matchChannel ?? "",
-                                    matchPayment: r.matchPayment ?? "",
-                                    fixedMonthlyHt: r.fixedMonthlyHt ?? "",
-                                    validTo: r.validTo ?? "",
-                                  }}
+                            <DansLeVolet>
+                              <div className="mt-2 text-left sm:min-w-160">
+                                <ActionForm action={saveFeeRuleAction} hidden={{ id: r.id }} submit="Enregistrer">
+                                  <OpenedSince />
+                                  <RuleFields
+                                    establishments={ests}
+                                    d={{
+                                      id: r.id,
+                                      establishmentId: r.establishmentId,
+                                      kind: r.kind,
+                                      label: r.label,
+                                      ratePct: r.ratePct,
+                                      basis: r.basis,
+                                      validFrom: r.validFrom,
+                                      matchChannel: r.matchChannel ?? "",
+                                      matchPayment: r.matchPayment ?? "",
+                                      fixedMonthlyHt: r.fixedMonthlyHt ?? "",
+                                      validTo: r.validTo ?? "",
+                                    }}
+                                  />
+                                </ActionForm>
+                                <ActionForm
+                                  action={archiveFeeRuleAction}
+                                  hidden={{ id: r.id, archived: "1" }}
+                                  submit="Archiver cette règle"
+                                  buttonClass={small}
+                                  className="mt-2"
                                 />
-                              </ActionForm>
-                              <ActionForm
-                                action={archiveFeeRuleAction}
-                                hidden={{ id: r.id, archived: "1" }}
-                                submit="Archiver cette règle"
-                                buttonClass={small}
-                                className="mt-2"
-                              />
-                            </div>
+                              </div>
+                            </DansLeVolet>
                           </details>
                         </td>
                       )}

@@ -8,7 +8,7 @@ import { type CostLine, kindOfIntervention, buildCostReport, htKnown, shareOfRev
 import { billedVisit, MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { I, parisDay, Q, P, eur } from "@/lib/services/compliance/maintenance-repairs-commun";
+import { I, parisDay, Q, P, costAwaited, eur } from "@/lib/services/compliance/maintenance-repairs-commun";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 
 /* ──────────────── Coûts ──────────────── */
@@ -169,7 +169,7 @@ export async function maintenanceCostReport(
         eq(Q.organizationId, ctx.organizationId),
         eq(Q.establishmentId, establishmentId),
         eq(Q.status, "valide"),
-        sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${Q.issueId} AND mi.cancelled_at IS NULL)`,
+        costAwaited,
       ),
     );
   const src = ["Factures de réparation et d'entretien", "Interventions chiffrées"];
@@ -217,7 +217,7 @@ export async function maintenanceCostReport(
       : null,
     from,
     to,
-    "Somme HT des devis validés dont la panne n'a pas encore de facture",
+    "Somme HT des devis validés sans facture ni visite chiffrée après la réparation",
     ["Devis des réparateurs"],
     {
       warnings:

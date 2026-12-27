@@ -10,6 +10,7 @@ import {
   printKitchenLabel,
   saveShelfLife,
 } from "@/lib/services/haccp/kitchen-labels";
+import { removeClosure, saveClosure } from "@/lib/services/haccp/haccp-now";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import {
   addThermometer,
@@ -197,6 +198,11 @@ describe("vérification mensuelle des thermomètres", () => {
     );
     expect(await runThermometerReminders(NOW)).toBe(0);
     await db.delete(P).where(eq(P.organizationId, A.ctx.organizationId));
+    // C01-358 : pendant les congés, aucun rappel ; il part à la réouverture.
+    const jour = "2026-12-13";
+    await saveClosure(A.ctx, est, { from: jour, to: jour, label: "Congés" });
+    expect(await runThermometerReminders(NOW)).toBe(0);
+    await removeClosure(A.ctx, est, jour);
     expect(await runThermometerReminders(NOW)).toBe(1);
     expect(await runThermometerReminders(new Date(NOW.getTime() + 3 * 86_400_000))).toBe(0);
     const n = await db

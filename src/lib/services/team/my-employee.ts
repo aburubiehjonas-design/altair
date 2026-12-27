@@ -4,24 +4,34 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 
-const read = async (organizationId: string, userId: string, dbx: DB) => {
+const read = async (organizationId: string, userId: string, scope: string | null, dbx: DB) => {
   const rows = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.userId, userId)))
     .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
-  return rows[0] ?? null;
+  // Deux fiches actives (deux restaurants) : celle d'un restaurant ouvert à ce compte. L'autre refusait Mes heures (tour 98).
+  const active = rows.filter((e) => !e.archivedAt);
+  return (
+    (scope !== null && active.length > 1 && active.find((e) => scope.split(",").includes(e.establishmentId))) ||
+    (rows[0] ?? null)
+  );
 };
 /**
  * Mémorisée pour l'affichage en cours : une page de Mon espace la relisait jusqu'à huit fois. Hors rendu React (actions,
  * planificateur, tests), aucun effet : chaque appel lit la base.
  */
-const readOnce = cache((organizationId: string, userId: string) => read(organizationId, userId, defaultDb));
+const readOnce = cache((organizationId: string, userId: string, scope: string | null) =>
+  read(organizationId, userId, scope, defaultDb),
+);
 
 /** La fiche active la plus récente d'abord, sinon la dernière fiche archivée ; null si le compte n'est relié à aucune. */
 export async function myEmployee(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "self.view");
-  return dbx === defaultDb ? readOnce(ctx.organizationId, ctx.userId) : read(ctx.organizationId, ctx.userId, dbx);
+  const scope = ctx.establishmentIds?.join(",") ?? null;
+  return dbx === defaultDb
+    ? readOnce(ctx.organizationId, ctx.userId, scope)
+    : read(ctx.organizationId, ctx.userId, scope, dbx);
 }
 
 /** Dates des contrats d'un salarié, pour savoir si un jour demandé tombe après la fin (`contractEndedBefore`). */

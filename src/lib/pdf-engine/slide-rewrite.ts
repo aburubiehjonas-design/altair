@@ -14,6 +14,7 @@ import { openPdf } from "./open-pdf";
 import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, type Raster } from "./page-raster";
 import type { Box } from "./drawings";
+import { pdfwrite } from "./pdfwrite";
 import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
@@ -218,10 +219,7 @@ export async function drawnAsPictures(
   const shapes = join(dir, "diapos-dessins.pdf");
   await writeFile(shapes, await textFreeCopy(dir, flat));
   const texts = join(dir, "diapos-textes.pdf");
-  const filter = ["-dFILTERVECTOR", "-dFILTERIMAGE", "-dAutoRotatePages=/None", `-sOutputFile=${texts}`];
-  const kept = await runEngine("gs", ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", ...filter, flat], {
-    cwd: dir,
-  });
+  const kept = await pdfwrite(dir, ["-dFILTERVECTOR", "-dFILTERIMAGE"], flat, texts);
   if (kept.code !== 0) return null;
   const written = await openPdf(await readFile(texts), { updateMetadata: false });
   if (written.getPageCount() !== pages) return null;

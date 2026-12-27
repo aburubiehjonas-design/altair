@@ -18,7 +18,7 @@ import { type GooglePostStatus, postProblems } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
 import {
   googleConfigured,

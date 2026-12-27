@@ -88,6 +88,10 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
 
   it("page client : réservation visible, annulation possible ; jeton inconnu → introuvable", async () => {
     const [r] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Durand"));
+    // Un mois après la venue, le lien ne dit plus qui est venu ni ce qui a été demandé (C13-230).
+    const plusTard = (jour: string) => publicReservationView(r!.manageToken, new Date(`${jour}T12:00:00Z`));
+    expect((await plusTard("2027-01-03"))!.name).toBe("Durand");
+    expect(await plusTard("2027-01-06")).toMatchObject({ restaurant: "Bistrot", name: null, request: null });
     const v = await publicReservationView(r!.manageToken, BEFORE);
     expect(v).toMatchObject({
       restaurant: "Bistrot",

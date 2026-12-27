@@ -3,7 +3,7 @@ import { eq, and, or, exists, sql, inArray, isNull, asc } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { punchDayCandidates, type ClockKind, stateAfter, allowedNext, parisHHMM } from "@/lib/team/clock";
+import { punchDayCandidates, type ClockKind, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -218,7 +218,7 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
     const last = (ev[ev.length - 1]?.kind ?? null) as ClockKind | null;
     return {
       state: stateAfter(last),
-      next: allowedNext(last),
+      ...phoneNext(last, day, now),
       since: ev.length ? parisHHMM(ev[ev.length - 1]!.at) : null,
       today: ev.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
     };

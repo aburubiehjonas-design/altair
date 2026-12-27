@@ -31,7 +31,7 @@ import {
   safeError,
 } from "@/lib/services/marketing/google-connection";
 import { photoImage } from "@/lib/services/marketing/google-posts-visuels";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 
 export class ListingPhotoError extends DomainError {}
 const L = schema.googleListingPhotos,

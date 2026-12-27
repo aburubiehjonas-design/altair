@@ -149,3 +149,13 @@ describe("Visible partout : page publique", () => {
     expect(JSON.stringify(ld)).not.toMatch(/aggregateRating|ratingValue|"review"/);
   });
 });
+
+describe("nom écrit en chinois, en japonais ou en arabe (tour 70)", () => {
+  it("se compare vraiment, et une recherche sur ce nom est reconnue", () => {
+    expect(normName("老四川")).not.toBe(normName("海底捞"));
+    expect(normName("Le St-Paul")).toBe(normName("le saint paul"));
+    expect(isBranded("巴黎老四川", "老四川 Restaurant", "Paris")).toBe(true);
+    expect(isBranded("巴黎火锅", "老四川 Restaurant", "Paris")).toBe(false);
+    expect(isBranded("restaurant paris", "老四川 Restaurant", "Paris")).toBe(false);
+  });
+});
