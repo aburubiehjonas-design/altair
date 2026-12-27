@@ -152,6 +152,7 @@ import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { type RealFormat } from "./sniff";
 import { pushLines, removeLines } from "./text-remove";
 import { flattenFile, type Bend } from "./flatten";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
 /** Réglage chiffré : un nombre refusé est dit, jamais remplacé en silence par un autre. */
@@ -1292,7 +1293,7 @@ async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<
     );
   }
   const out = join(dir, "images.pdf");
-  await writeFile(out, await doc.save());
+  await writeFile(out, await enregistrerPdf(doc));
   const name = `${stem(files[0]!.name)}${files.length > 1 ? "-et-autres" : ""}.pdf`;
   const res = await pdfOut(dir, out, name, null, { pages: inputs.length });
   if (cut.length)

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { suivisOublies } from "@/lib/haccp/cooling";
+import { lirePage } from "../lire-page";
 
 describe("refroidissement jamais terminé", () => {
   const now = new Date("2026-12-25T12:00:00Z");
@@ -47,6 +48,6 @@ describe("refroidissement jamais terminé", () => {
     expect(css).toMatch(
       /@media screen and \(max-width: 639\.98px\) \{\s*:has\(> details\[data-corrective-fold\]:not\(\[open\]\)\) > \[data-ecart-detail\] > p/,
     );
-    expect(page("actions-correctives")).toContain("data-ecart-detail");
+    expect(lirePage("src/app/(app)/haccp/actions-correctives/page.tsx")).toContain("data-ecart-detail");
   });
 });

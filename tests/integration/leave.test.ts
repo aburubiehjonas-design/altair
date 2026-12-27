@@ -167,6 +167,27 @@ describe("compteurs de congés payés", () => {
     expect(mois(rh).reducedDays).toBe("0.40"); // 2 jours d'arrêt × 0,20
     const chef = await leaveDetail({ ...A.ctx, role: "chef" }, eva, { today: TODAY });
     expect(mois(chef)).toMatchObject({ reducedDays: null, eligibleDays: null, acquired: mois(rh).acquired });
+    // C02-245 : la fiche montre aussi les absences qui ne bougent aucun compteur ; sans le motif, rien ne les distingue.
+    await setAbsence(A.ctx, { employeeId: eva, date: "2026-10-22", kind: "accident_travail", part: "journee" });
+    const vus = (d: Awaited<ReturnType<typeof leaveDetail>>) =>
+      d.leaves.filter((l) => l.date >= "2026-10-20" && l.date <= "2026-10-22").map((l) => [l.kind, l.counted]);
+    expect(vus(await leaveDetail(A.ctx, eva, { today: TODAY }))).toEqual([
+      ["maladie", true],
+      ["maladie", true],
+      ["accident_travail", false],
+    ]);
+    expect(vus(await leaveDetail({ ...A.ctx, role: "chef" }, eva, { today: TODAY }))).toEqual([
+      ["absent", true],
+      ["absent", true],
+      ["absent", true],
+    ]);
+    const accident = (await leaveDetail(A.ctx, eva, { today: TODAY })).leaves.find((l) => l.date === "2026-10-22")!;
+    await removeAbsence(A.ctx, accident.id);
+    // C02-248 : une grève retire des jours acquis, le détail des compteurs doit la montrer.
+    await setAbsence(A.ctx, { employeeId: eva, date: "2026-10-22", kind: "greve", part: "journee" });
+    expect(vus(await leaveDetail(A.ctx, eva, { today: TODAY })).at(-1)).toEqual(["greve", true]);
+    const greve = (await leaveDetail(A.ctx, eva, { today: TODAY })).leaves.find((l) => l.date === "2026-10-22")!;
+    await removeAbsence(A.ctx, greve.id);
     expect(chef.leaves.filter((l) => jours.includes(l.date)).map((l) => l.kind)).toEqual(["absent", "absent"]);
     const [ligne] = await leaveCounters(
       { ...A.ctx, role: "chef" },

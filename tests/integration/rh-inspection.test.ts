@@ -248,7 +248,15 @@ describe("dossier contrôle URSSAF", () => {
     // Le lien RH n'ouvre pas le dossier du module Conformité.
     await expect(publicShareView(r.token, T, null)).rejects.toThrow(ShareUnavailableError);
     const list = await listRhShares(A.ctx, est);
-    expect(list[0]!.accessCount).toBe(2);
+    expect(list[0]).toMatchObject({ accessCount: 2, state: "actif" });
+    // C16-254 : la personne qui a donné le lien est partie, la liste ne dit plus « Actif » à côté d'un lien mort.
+    const [gone] = await db
+      .insert(schema.users)
+      .values({ email: "partie-rh@example.test", displayName: "Partie", passwordHash: "x" })
+      .returning();
+    await db.update(schema.inspectionShares).set({ createdBy: gone!.id }).where(eq(schema.inspectionShares.id, r.id));
+    expect((await listRhShares(A.ctx, est))[0]!.state).toBe("sans_auteur");
+    await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
     await revokeRhShare(A.ctx, est, r.id);
     await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
     await expect(
@@ -420,6 +428,13 @@ describe("dossier de contrôle : tout le personnel de la période (C02-059, C02-
     const left = await row(A.ctx, est, nora);
     expect(left).toMatchObject({ leftOn: `${PREV}-14`, filesUntil: null });
     expect(await row(A.ctx, est2, nora)).toMatchObject({ hiredOn: `${PREV}-15`, leftOn: null });
+    // Visite à refaire après la mutation : en retard dans le nouveau restaurant, pas dans celui qu'elle a quitté (C12-244).
+    await db
+      .update(schema.employees)
+      .set({ medicalVisitDate: `${addMonths(PREV, -2)}-02`, medicalVisitNextDue: `${PREV}-20` })
+      .where(eq(schema.employees.id, nora));
+    const visite = async (e: string) => (await row(A.ctx, e, nora))!.pieces.find((p) => p.code === "visite")!.status;
+    expect([await visite(est), await visite(est2)]).toEqual(["ok", "alerte"]);
     // Responsable du seul restaurant quitté : ni les fichiers d'après, ni titre, ni visite.
     const here: AccessContext = { ...A.ctx, role: "admin", establishmentIds: [est] };
     const seen = (await row(here, est, nora))!;

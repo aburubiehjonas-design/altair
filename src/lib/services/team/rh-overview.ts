@@ -271,7 +271,12 @@ export async function cpMonthly(
       today,
       month,
     });
-    const h = ref.weeklyHours ? `${String(Number(ref.weeklyHours)).replace(".", ",")} h` : "";
+    const h =
+      ref.timeMeasure === "jours"
+        ? "forfait en jours"
+        : ref.weeklyHours
+          ? `${String(Number(ref.weeklyHours)).replace(".", ",")} h`
+          : "";
     const gone = e.archivedAt && ref.endDate ? `parti le ${ref.endDate.slice(8)}/${ref.endDate.slice(5, 7)}` : "";
     lines.push({ id: e.id, name: fullName(e), subtitle: [ref.position, h, gone].filter(Boolean).join(" · "), row });
   }

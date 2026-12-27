@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Badge, Card } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/contact";
 import { pluriel } from "@/lib/format/pluriel";
+import { saysAllergy } from "@/lib/reservations/allergie-ecrite";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { EditBooking, StatusButton } from "./booking-form";
 import { premierDuMois } from "@/lib/format/premier-du-mois";
+import type { ExpectedGroup } from "@/lib/services/reservations/reservations-groupes";
 
 type Day = Awaited<ReturnType<typeof upcomingReservations>>["days"][number];
 type Row = Day["rows"][number];
@@ -139,7 +141,14 @@ export function BookingRow({
             </a>
           </span>
         ) : null}
-        {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+        {r.request &&
+          (saysAllergy(r.request) ? (
+            <span className="block text-xs font-semibold text-danger" data-request-allergy>
+              Écrit par le client : {r.request}
+            </span>
+          ) : (
+            <span className="block text-xs text-muted">{r.request}</span>
+          ))}
         {r.over && r.status === "en_attente" && (
           <span className="block text-xs font-medium text-warning" data-unanswered>
             Demande restée sans réponse
@@ -191,11 +200,33 @@ export function BookingRow({
   );
 }
 
-export function BookingDay({ d, today, manage }: { d: Day; today: string; manage: boolean }) {
+const ClosedDay = () => (
+  <span className="block text-xs font-medium text-warning" data-day-closed>
+    Restaurant noté fermé ce jour-là : prévenez ces clients
+  </span>
+);
+
+export function BookingDay({
+  d,
+  today,
+  manage,
+  closed,
+  groups,
+}: {
+  d: Day;
+  today: string;
+  manage: boolean;
+  closed: boolean;
+  groups: readonly ExpectedGroup[];
+}) {
   return (
     <Card className="scroll-mt-20 !p-0" id={`jour-${d.day}`} data-day={d.day}>
       <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
-        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span>
+          <span className="block font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+          {closed && <ClosedDay />}
+          <GroupsOfDay groups={groups} />
+        </span>
         <span className="num text-sm">
           <b>{d.covers}</b> couvert{d.covers > 1 ? "s" : ""} · {d.rows.length} rés.
         </span>
@@ -209,8 +240,30 @@ export function BookingDay({ d, today, manage }: { d: Day; today: string; manage
   );
 }
 
+/** Groupes du Club attendus le même jour, en plus de ces tables (C04-320). */
+function GroupsOfDay({ groups }: { groups: readonly ExpectedGroup[] }) {
+  if (!groups.length) return null;
+  return (
+    <span className="block text-xs text-muted" data-day-groups>
+      {groups
+        .map((g) => `Groupe de ${g.people} pers. à ${g.time.replace(":", " h ")}${g.option ? " (option)" : ""}`)
+        .join(" · ")}
+    </span>
+  );
+}
+
 /** Jour replié : ses couverts et ce qui reste à confirmer ; le toucher recharge la page avec ce jour ouvert (C04-198). */
-export function FoldedDay({ d, href }: { d: Day; href: string }) {
+export function FoldedDay({
+  d,
+  href,
+  closed,
+  groups,
+}: {
+  d: Day;
+  href: string;
+  closed: boolean;
+  groups: readonly ExpectedGroup[];
+}) {
   const pending = d.rows.filter((r) => r.status === "en_attente").length;
   return (
     <Card className="!p-0" data-day-folded={d.day}>
@@ -218,7 +271,11 @@ export function FoldedDay({ d, href }: { d: Day; href: string }) {
         href={href}
         className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-2"
       >
-        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span>
+          <span className="block font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+          {closed && <ClosedDay />}
+          <GroupsOfDay groups={groups} />
+        </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {pending > 0 && <Badge tone="warning">{pending} à confirmer</Badge>}
           <span className="num text-sm">

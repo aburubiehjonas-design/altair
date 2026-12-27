@@ -8,7 +8,8 @@
  * - Tarifs confidentiels : prix, TVA et totaux renvoyés seulement avec reservations.manage.
  * - Planning RH : couverts de groupe de chaque jour (team.view suffit, sans aucun prix).
  */
-import { and, asc, desc, eq, gt, gte, lt, lte, ne, notInArray, sql } from "drizzle-orm";
+import { noticeDisconnected } from "@/lib/services/account/owner-notices";
+import { and, asc, desc, eq, gt, gte, isNotNull, lt, lte, ne, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
@@ -634,7 +635,7 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
   assertPermission(ctx, "reservations.settings");
   await requireEstablishment(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx
+    const cut = await tx
       .update(IC)
       .set({ status: "disabled", secretEnc: null, lastError: null, autoSync: false })
       .where(
@@ -642,8 +643,10 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
           eq(IC.organizationId, ctx.organizationId),
           eq(IC.establishmentId, establishmentId),
           eq(IC.provider, CLUB_PROVIDER),
+          isNotNull(IC.secretEnc),
         ),
-      );
+      )
+      .returning({ id: IC.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -651,6 +654,7 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
       entityType: "establishment",
       entityId: establishmentId,
     });
+    if (cut.length) await noticeDisconnected(tx, ctx, "club", establishmentId);
   });
 }
 
@@ -749,8 +753,10 @@ export async function syncClub(
   const c = await connectionOf(dbx, ctx.organizationId, establishmentId);
   if (!c?.secretEnc || c.status === "disabled") throw new GroupBookingError("Compte du Club non relié.");
   const startedAt = new Date();
+  let secrets: string[] = [];
   try {
     const creds = JSON.parse(open(c.secretEnc)) as { login: string; password: string };
+    secrets = [creds.password, encodeURIComponent(creds.password), creds.login].filter(Boolean);
     // Fiche PDF relue seulement pour un groupe nouveau, sans fiche, ou mis à jour par le Club depuis la dernière lecture.
     const known = new Map(
       (
@@ -814,7 +820,11 @@ export async function syncClub(
       e instanceof ClubReadError || e instanceof GroupBookingError
         ? e.message
         : "Lecture du site du Club impossible pour le moment.";
-    if (!(e instanceof ClubReadError)) console.error("[groupes du Club]", e instanceof Error ? e.message : e);
+    if (!(e instanceof ClubReadError)) {
+      // Une panne du site du Club peut répéter ce qui lui a été envoyé : l'identifiant et le mot de passe n'entrent pas au journal.
+      const raison = secrets.reduce((t, x) => t.replaceAll(x, "<masqué>"), e instanceof Error ? e.message : String(e));
+      console.error("[groupes du Club]", raison);
+    }
     await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt, userId: ctx.userId, errors: { lecture: msg } });
     throw new GroupBookingError(msg);

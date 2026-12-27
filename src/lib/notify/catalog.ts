@@ -52,8 +52,16 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "planning",
     label: "Planning",
-    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage, planning jamais reçu par un salarié.",
-    kinds: ["planning", "oubli_pointage", "planning_non_remis", "planning_non_prevenu"],
+    description:
+      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, pointage corrigé par votre responsable, planning jamais reçu par un salarié.",
+    kinds: [
+      "planning",
+      "oubli_pointage",
+      "depart_oublie",
+      "planning_non_remis",
+      "planning_non_prevenu",
+      "pointage_corrige",
+    ],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -61,10 +69,11 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
     kinds: [
       "absence_demande",
       "absence_reponse",
+      "conge_retire",
       "fiche_completee",
       "fiche_correction",
       "document_salarie",
@@ -78,9 +87,10 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
     kinds: [
       "bulletin_disponible",
+      "document_disponible",
       "document_a_signer",
       "document_signe",
       "document_refuse",
@@ -147,7 +157,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "achats",
     label: "Achats : livraisons, écarts et commandes à valider",
     description:
-      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée ou refusée.",
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, commande ou demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée, refusée ou annulée par un collègue.",
     kinds: [
       "livraison_du_jour",
       "livraison_en_retard",
@@ -155,8 +165,10 @@ export const CATEGORIES: readonly Category[] = [
       "commande_a_valider",
       "commande_validee",
       "commande_refusee",
+      "commande_annulee",
       "demande_prix_reponse",
       "avoir_non_remis",
+      "commande_non_remise",
     ],
     modules: ["achats"],
     needs: ["purchases.manage", "purchases.approve"],
@@ -370,8 +382,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "connexions",
     label: "Comptes reliés",
     description:
-      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
-    kinds: ["connexion_coupee", "lecture_incomplete", "ventes_incompletes", "emails_abandonnes"],
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Compte débranché par un collègue. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
+    kinds: ["connexion_coupee", "connexion_retiree", "lecture_incomplete", "ventes_incompletes", "emails_abandonnes"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },

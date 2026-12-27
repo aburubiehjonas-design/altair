@@ -6,7 +6,7 @@ import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
@@ -51,10 +51,7 @@ export const PURCHASE_UNITS = [
   "forfait",
 ] as const;
 
-export function uniqueViolation(e: unknown): boolean {
-  const s = e instanceof Error ? e.message + String((e as { cause?: unknown }).cause ?? "") : String(e);
-  return /duplicate key|unique constraint/i.test(s);
-}
+export const uniqueViolation = (e: unknown): boolean => isDuplicate(e);
 
 /**
  * Produit archivé qui porte ce nom avec cette unité : réactivé et rendu, sinon null (C12-024). Le nom d'un produit archivé
@@ -103,7 +100,11 @@ export const beforeUnitChange = (convertedAt: SQLWrapper, day: SQLWrapper, saved
     OR (${day} = (${convertedAt} at time zone 'Europe/Paris')::date AND ${savedAt} < ${convertedAt})))`;
 
 /** Unité d'avant et contenance (1 fût = 30 L) des produits passés au litre ou au kilo, relues dans le journal. */
-export async function unitsBeforeChangeUnchecked(organizationId: string, itemIds: readonly string[], dbx: DB) {
+export async function unitsBeforeChangeUnchecked(
+  organizationId: string,
+  itemIds: readonly string[],
+  dbx: Pick<DB, "select">,
+) {
   const out = new Map<string, UnitChange>();
   if (!itemIds.length) return out;
   const A = schema.auditLog,

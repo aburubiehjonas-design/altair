@@ -15,7 +15,7 @@ export function FenetreFamille({ c, families }: { c: ChoixFournisseurs; families
       aria-label="Changer de famille"
       onClose={() => setFamOpen(false)}
       data-supplier-family-dialog
-      className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
     >
       {famOpen && (
         <>

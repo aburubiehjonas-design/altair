@@ -6,6 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { marketingToday } from "@/lib/services/marketing/today";
 import {
   bookingsWhileClosed,
+  closedAmong,
   closedElsewhere,
   closedWeekdaysBookable,
   openOnGoogle,
@@ -156,6 +157,10 @@ describe("restaurant fermé, mais encore réservable en ligne", () => {
     await book("2027-02-02");
     expect(await read()).toEqual({ count: 2, firstDay: "2027-02-02" });
     await expect(bookingsWhileClosed(B.ctx, est, TODAY)).rejects.toThrow();
+    // La liste dit quels jours affichés sont fermés (C04-315).
+    const shown = ["2027-01-05", "2027-01-20", "2027-02-02", "2027-02-04", "2027-02-06"];
+    expect([...(await closedAmong(A.ctx, est, TODAY, shown))]).toEqual(["2027-02-02", "2027-02-06"]);
+    await expect(closedAmong(B.ctx, est, TODAY, shown)).rejects.toThrow();
     await db.delete(R);
   });
 });

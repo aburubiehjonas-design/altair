@@ -1,5 +1,6 @@
 /** IA.LTAIR : heures d'une personne, retards, repos, réservations, hausse d'un produit (contre-audit du 24/12/2026). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { ROLE_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -15,6 +16,8 @@ import { addReview } from "@/lib/services/marketing/reputation";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
+import { cpMonthly } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
@@ -431,12 +434,56 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
     expect(b.aSavoir!.join(" ")).toMatch(/5 journées comptées d'après le planning/);
     expect((await un("les heures sup d'Alex en novembre")).texte).toMatch(/^Aucune heure .* pour Alex Fictif/);
     expect((await un("combien d'heures sup")).sujet).toBe("definition");
+    // C02-249 : un jour de congé payé dans la semaine compte dans le seuil, comme la paie (4 × 8 h + 7 h = 39 h).
+    const id = mael!.employee.id;
+    const lundi = (await db.select().from(schema.shifts).where(eq(schema.shifts.employeeId, id))).find(
+      (s) => s.date === "2026-11-16",
+    )!;
+    await db.delete(schema.shifts).where(eq(schema.shifts.id, lundi.id));
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-11-16", kind: "conge_paye", part: "journee" });
+    const conge = await un("combien d'heures sup en novembre");
+    expect(conge.texte).toBe("Maël Fictif : 4 h supplémentaires.");
+    expect(conge.aSavoir!.join(" ")).toMatch(/congé payé dans la semaine compte/);
+    // Au forfait en jours, la durée d'origine reste au contrat mais aucune heure n'est supplémentaire.
+    const C = schema.employeeContracts;
+    await db.update(C).set({ timeMeasure: "jours" }).where(eq(C.employeeId, id));
+    const forfait = await un("combien d'heures sup en novembre");
+    expect(forfait.texte).toMatch(/^Aucune heure supplémentaire/);
+    expect(forfait.aSavoir!.join(" ")).toMatch(/forfait en jours/);
+    // C02-250 : partout, « forfait en jours » et non les anciennes heures du contrat.
+    expect((await un("quel est le contrat de Maël")).texte).toMatch(/, forfait en jours\. /);
+    const pleins = await un("combien de temps pleins j'ai");
+    expect(pleins.tableau!.lignes.find((l) => l[0] === "Maël Fictif")![2]).toBe("Forfait en jours");
+    expect(personnes(await un("les salariés à plus de 30 heures"))).not.toContain("Maël Fictif");
+    const mois = await monthPlanningData(A.ctx, est, "2026-11");
+    expect(mois.groups.flatMap((g) => g.rows).find((r) => r.name === "Maël Fictif")!.contract).toBe("Forfait");
+    const cp = await cpMonthly(A.ctx, est, "2026-11", "2026-12-23");
+    expect(cp.lines.find((l) => l.name === "Maël Fictif")!.subtitle).toMatch(/forfait en jours/);
+    await db.update(C).set({ timeMeasure: "heures" }).where(eq(C.employeeId, id));
   });
   it("les pointages oubliés, sans nommer personne quand la pointeuse ne sert pas", async () => {
     // Le 16/12, Maël et Alex sont prévus ; seul Alex a pointé.
     const b = await un("qui a oublié de pointer le 16 décembre");
     expect(b.texte).toBe("1 journée prévue sans pointage.");
     expect(b.tableau?.lignes).toEqual([["Maël Fictif", "16/12/2026", "10:00"]]);
+    // C02-252 : malade ce jour-là, le service resté au planning n'est pas un pointage oublié.
+    const [mael] = (await listEmployees(A.ctx, [est])).filter((x) => x.employee.firstName === "Maël");
+    await setAbsence(A.ctx, { employeeId: mael!.employee.id, date: "2026-12-16", kind: "maladie", part: "journee" });
+    expect((await un("qui a oublié de pointer le 16 décembre")).texte).toBe("Toutes les personnes prévues ont pointé.");
+    // C02-253 : un responsable qui gère les fiches lit le motif ici comme sur la page Absences ; un chef, non.
+    const lire = (droits: string[]) =>
+      poser("combien de jours de maladie a pris Maël en décembre", null, {
+        ...A.ctx,
+        role: "custom",
+        permissions: new Set(droits),
+      } as never);
+    expect((await lire(["team.view", "team.manage"])).blocs[0]!.texte).toMatch(/^Maël Fictif : 1 jour/);
+    expect((await lire(["team.view"])).blocs[0]!.texte).toMatch(/ne voit pas le motif/);
+    await db
+      .delete(schema.planningAbsences)
+      .where(
+        and(eq(schema.planningAbsences.employeeId, mael!.employee.id), eq(schema.planningAbsences.date, "2026-12-16")),
+      );
     expect((await un("qui n'a pas pointé le 24 novembre")).certitude).toBe("absente");
     const limite: AccessContext = { ...A.ctx, role: "custom", permissions: new Set(["team.view"]) } as never;
     expect((await poser("qui a oublié de pointer le 16 décembre", null, limite)).blocs[0]!.sujet).toBe("refus");

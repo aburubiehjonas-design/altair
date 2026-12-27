@@ -13,6 +13,7 @@ import { readBounce } from "@/lib/mail/retours";
 import { STALE_DAYS, STALE_REASON, platformInboxBox } from "@/lib/services/core/mail";
 import { mailKindLabel } from "@/lib/mail/kinds";
 import { organisationOuverte } from "@/lib/services/core/access";
+import { formatPhone } from "@/lib/contact";
 import { leadHref } from "@/lib/commercial/rules";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
@@ -146,6 +147,7 @@ export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) 
   if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
   if (mail.kind === "groupe_demande") await tellGroupHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
+  if (mail.kind === "commande_fournisseur") await tellOrderer(tx, mail, reason);
   if (mail.kind === "dossier_controle_lien") await tellSharer(tx, mail, reason);
   if (mail.kind === "abonnement") await tellBilling(tx, mail, reason);
   // Les relances repartent à la même adresse : une seule alerte par envoi du document.
@@ -387,6 +389,68 @@ async function tellBuyer(tx: Tx, mail: FailedMail, reason: string) {
     title: `Demande d'avoir ${r.number} non remise à ${r.supplier}`,
     body: `${mail.to} : ${reason} Corrigez l'e-mail du fournisseur, puis relancez-le.`,
     href: `/achats/avoirs/${r.id}`,
+  });
+}
+
+const JUST_SENT_MS = 3_600_000;
+
+/**
+ * Bon de commande qui n'a joint aucune des boîtes du fournisseur (C16-253) : seule la page Achats le disait, et la marchandise
+ * n'arrivait pas. Celui qui l'a envoyé, sinon les acheteurs du restaurant. Rien si une autre adresse du même envoi est encore en
+ * file ou l'a reçu, ni pour une commande confirmée, livrée, annulée ou renvoyée depuis.
+ */
+async function tellOrderer(tx: Tx, mail: FailedMail, reason: string) {
+  const P = schema.purchaseOrders,
+    S = schema.suppliers,
+    O = schema.emailOutbox,
+    A = schema.auditLog;
+  const [r] = await tx
+    .select({
+      id: P.id,
+      number: P.number,
+      est: P.establishmentId,
+      day: P.expectedDate,
+      at: P.emailedAt,
+      supplier: S.name,
+      phone: S.phone,
+    })
+    .from(P)
+    .innerJoin(S, eq(S.id, P.supplierId))
+    .where(
+      and(
+        eq(P.organizationId, mail.org),
+        eq(P.status, "sent"),
+        sql`${mail.id}::uuid = any(${P.emailOutboxIds})`,
+        sql`not exists (select 1 from ${O} where ${O.id} = any(${P.emailOutboxIds}) and ${O.status} <> 'echec')`,
+      ),
+    );
+  if (!r) return;
+  const phone = formatPhone(r.phone) || r.phone;
+  const [sent] = await tx
+    .select({ by: A.userId })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, mail.org),
+        eq(A.entityType, "purchase_order"),
+        eq(A.entityId, r.id),
+        eq(A.action, "purchase_order.email"),
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  const buyers = await membersWith(tx, mail.org, "purchases.manage", r.est);
+  const to = sent?.by && buyers.includes(sent.by) ? [sent.by] : buyers;
+  if (!to.length) return;
+  await dispatchNotification(tx, mail.org, to, {
+    category: "achats",
+    kind: "commande_non_remise",
+    establishmentId: r.est,
+    title: `Commande ${r.number ?? ""} non remise à ${r.supplier}`.replace("  ", " "),
+    body: `Livraison prévue le ${r.day.split("-").reverse().join("/")}. ${reason} ${phone ? `Appelez le fournisseur au ${phone}` : "Transmettez-lui le bon autrement"}, puis corrigez son e-mail.`,
+    href: `/achats/commandes/${r.id}`,
+    // Commande passée après le service pour le lendemain : la personne vient de l'envoyer, demain matin serait trop tard.
+    nightOk: !!r.at && Date.now() - r.at.getTime() < JUST_SENT_MS,
   });
 }
 

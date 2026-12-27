@@ -8,7 +8,6 @@ import {
   controlByCode,
   extraPieces,
   isComplete,
-  pieceAction,
   progressOf,
   shownPieces,
 } from "@/lib/administratif/catalogue";
@@ -466,22 +465,5 @@ describe("choix des pièces envoyé vide (C05-111)", () => {
     expect(shownPieces(["kbis", "bail"], [], false)).toEqual(["kbis", "bail"]);
     expect(shownPieces(["kbis", "bail"], ["kbis"], true)).toEqual(["kbis"]);
     expect(shownPieces(["kbis", "bail"], [], true)).toEqual([]);
-  });
-});
-
-describe("mot du bouton d'une pièce à traiter (C05-072)", () => {
-  it("en lecture seule, toujours « Voir »", () => {
-    const all = { deposit: true, postings: true },
-      none = { deposit: false, postings: false };
-    const pieces = [
-      { source: "document", state: "manquant" },
-      { source: "document", state: "manquant", badge: "Expiré" },
-      { source: "affichage", state: "verifier" },
-      { source: "haccp", state: "manquant" },
-    ] as const;
-    expect(pieces.map((p) => pieceAction(p, all))).toEqual(["Ajouter", "Renouveler", "Préparer", "Voir"]);
-    const undated = { source: "document" as const, state: "verifier" as const, undated: "x" };
-    expect([pieceAction(undated, all), pieceAction(undated, none)]).toEqual(["Dater", "Voir"]);
-    expect(pieces.map((p) => pieceAction(p, none))).toEqual(["Voir", "Voir", "Voir", "Voir"]);
   });
 });

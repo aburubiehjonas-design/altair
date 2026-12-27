@@ -11,7 +11,8 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
-import { hasActiveAccount } from "@/lib/services/team/planning-notices";
+import { removedLeaveDays } from "@/lib/services/team/alertes-salarie";
+import { opensMySpace } from "@/lib/services/team/planning-notices";
 import { activeMailConfig, enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
@@ -285,20 +286,18 @@ export async function requestProfileCorrection(
 export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
-  return (
-    dbx
-      .select()
-      .from(schema.absenceRequests)
-      .where(
-        and(
-          eq(schema.absenceRequests.organizationId, ctx.organizationId),
-          eq(schema.absenceRequests.employeeId, me.id),
-        ),
-      )
-      // En attente d'abord : une demande faite tôt reste visible, et annulable, même après beaucoup d'autres.
-      .orderBy(sql`${schema.absenceRequests.status} = 'en_attente' DESC`, desc(schema.absenceRequests.createdAt))
-      .limit(100)
-  );
+  const rows = await dbx
+    .select()
+    .from(schema.absenceRequests)
+    .where(
+      and(eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.employeeId, me.id)),
+    )
+    // En attente d'abord : une demande faite tôt reste visible, et annulable, même après beaucoup d'autres.
+    .orderBy(sql`${schema.absenceRequests.status} = 'en_attente' DESC`, desc(schema.absenceRequests.createdAt))
+    .limit(100);
+  // Acceptée, puis retirée du planning par le responsable : la liste affichait encore « Acceptée » (C16-252).
+  const removed = await removedLeaveDays(dbx, ctx.organizationId, me.id, rows);
+  return rows.map((r) => ({ ...r, removedDays: removed.get(r.id) ?? [] }));
 }
 
 export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -633,9 +632,9 @@ export async function decideAbsenceRequest(
       .from(schema.employees)
       .where(eq(schema.employees.id, r.r.employeeId));
     if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
-    if (e?.userId) {
+    if (e?.userId && (await opensMySpace(tx, ctx.organizationId, r.r.employeeId))) {
       // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
-      const d = await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "absences",
         kind: "absence_reponse",
         title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
@@ -653,9 +652,8 @@ export async function decideAbsenceRequest(
             sender: c.senderName,
           }),
       });
-      if (d.inApp || d.email || d.push || d.sms) return null;
-      // Alertes d'absence coupées par le salarié lui-même : pas d'e-mail à l'adresse de sa fiche malgré son choix.
-      if (await hasActiveAccount(tx, ctx.organizationId, e.userId)) return null;
+      // Rien de parti : alertes d'absence coupées par le salarié lui-même, pas d'e-mail à l'adresse de sa fiche malgré son choix.
+      return null;
     }
     if (!e?.email) return "sans_email" as const;
     const queued =

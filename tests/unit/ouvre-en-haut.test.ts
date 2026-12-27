@@ -25,7 +25,9 @@ describe("une nouvelle page s'ouvre en haut", () => {
     expect(readFileSync("src/app/(app)/altair-pdf/studio.tsx", "utf8")).toContain(
       '?.closest?.("input, textarea, select")',
     );
-    expect(readFileSync("src/app/(app)/planning/grid.tsx", "utf8")).toContain('t?.closest?.("input, textarea, select');
+    expect(readFileSync("src/app/(app)/planning/grille/historique.tsx", "utf8")).toContain(
+      't?.closest?.("input, textarea, select',
+    );
     for (const f of ["page.tsx", "modifier/page.tsx"])
       expect(readFileSync(`src/app/(app)/administratif/postes/[id]/${f}`, "utf8")).toContain(
         "e instanceof PermissionDeniedError) notFound()",

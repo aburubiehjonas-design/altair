@@ -2,6 +2,7 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { isDuplicate } from "@/lib/errors";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { parAffichage } from "@/lib/cache/par-affichage";
@@ -574,8 +575,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
       return row!;
     });
   } catch (e) {
-    if (/recipes_org_name_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-      throw new StockError(await nameTaken(ctx, data.name, dbx));
+    if (isDuplicate(e, "recipes_org_name_uq")) throw new StockError(await nameTaken(ctx, data.name, dbx));
     throw e;
   }
 }

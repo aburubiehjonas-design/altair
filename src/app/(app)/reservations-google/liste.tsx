@@ -5,6 +5,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { BookingDay, BookingRow, CancelledRow, FoldedDay } from "./booking-rows";
 import { AddBooking, type BookingValues } from "./booking-form";
+import type { ExpectedGroup } from "@/lib/services/reservations/reservations-groupes";
 import { H2, small, type AVenir } from "./commun";
 
 /** Venues à noter montrées d'un coup. */
@@ -18,6 +19,8 @@ export function ListeReservations({
   onlyGoogle,
   upcoming,
   canManage,
+  closed,
+  groups,
   from,
 }: {
   est: { id: string };
@@ -26,6 +29,8 @@ export function ListeReservations({
   onlyGoogle: boolean;
   upcoming: AVenir;
   canManage: boolean;
+  /** Jours affichés où le restaurant est noté fermé. */ closed: ReadonlySet<string>;
+  /** Groupes du Club attendus ces jours-là. */ groups: readonly ExpectedGroup[];
   /** Demande de groupe à noter. */ from: Partial<BookingValues> | null;
 }) {
   const bySource = (list: typeof upcoming.days) =>
@@ -44,13 +49,24 @@ export function ListeReservations({
   // Un restaurant très demandé : quelques jours en entier, les autres repliés (1 000 réservations pesaient 5,5 Mo, C04-198).
   const shownDays = openDays(days, jour),
     shownLater = openDays(later, jour);
+  // Filtre « Venues de Google » : un groupe du Club n'en fait pas partie.
+  const groupsOf = (day: string) => (onlyGoogle ? [] : groups).filter((g) => g.day === day);
   const dayBlock = (d: (typeof days)[number], shown: Set<string>) =>
     shown.has(d.day) ? (
-      <BookingDay key={d.day} d={d} today={today} manage={canManage} />
+      <BookingDay
+        key={d.day}
+        d={d}
+        today={today}
+        manage={canManage}
+        closed={closed.has(d.day)}
+        groups={groupsOf(d.day)}
+      />
     ) : (
       <FoldedDay
         key={d.day}
         d={d}
+        closed={closed.has(d.day)}
+        groups={groupsOf(d.day)}
         href={`/reservations-google?${new URLSearchParams({ e: est.id, ...(onlyGoogle ? { v: "google" } : {}), j: d.day })}#jour-${d.day}`}
       />
     );

@@ -30,7 +30,13 @@ import { createExpense } from "@/lib/services/finance/expenses";
 import { Money } from "@/lib/finance";
 import { adminCalendar, saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { saveCashSettings } from "@/lib/services/finance/cash-position";
-import { dishStats, listDishChecks, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
+import {
+  cancelDishCheck,
+  dishStats,
+  listDishChecks,
+  recordDishCheck,
+  setDishTarget,
+} from "@/lib/services/compliance/dish-quality";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import {
@@ -950,6 +956,24 @@ describe("contrôle qualité par plat", () => {
     const checks = await listDishChecks(A.ctx, est, "2026-11-01", today);
     expect(checks).toHaveLength(2);
     expect(dishStats(checks)[0]).toMatchObject({ count: 2, conform: 1, light: 1, temperatureKo: 0, avgDeltaG: -15 });
+  });
+
+  it("C01-360 : un contrôle mal saisi s'annule avec un motif, reste visible et ne compte plus", async () => {
+    const [ko] = (await listDishChecks(A.ctx, est, "2026-11-01", today)).filter((c) => !c.conform);
+    await expect(cancelDishCheck(cook(), ko!.id, "erreur de pesée")).rejects.toThrow(PermissionDeniedError);
+    await expect(cancelDishCheck(A.ctx, ko!.id, " x ")).rejects.toThrow(/motif/);
+    await expect(cancelDishCheck(B.ctx, ko!.id, "erreur de pesée")).rejects.toThrow(/introuvable/);
+    // La base refuse toute autre retouche du registre.
+    const q = schema.dishQualityChecks;
+    await expect(db.update(q).set({ weightG: 320 }).where(eq(q.id, ko!.id))).rejects.toThrow();
+    await expect(db.delete(q).where(eq(q.id, ko!.id))).rejects.toThrow();
+
+    await cancelDishCheck(A.ctx, ko!.id, "erreur de pesée");
+    await expect(cancelDishCheck(A.ctx, ko!.id, "encore")).rejects.toThrow(/déjà annulé/);
+    const after = await listDishChecks(A.ctx, est, "2026-11-01", today);
+    expect(after).toHaveLength(2);
+    expect(after.find((c) => c.id === ko!.id)).toMatchObject({ cancelReason: "erreur de pesée" });
+    expect(dishStats(after)[0]).toMatchObject({ count: 1, conform: 1, light: 0, avgDeltaG: 10 });
   });
 });
 

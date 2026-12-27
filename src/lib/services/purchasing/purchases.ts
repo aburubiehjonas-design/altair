@@ -3,8 +3,9 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { isDuplicate } from "@/lib/errors";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, eq, sql, isNull, inArray, gte, lte, desc, asc } from "drizzle-orm";
+import { isNotNull, and, eq, sql, isNull, inArray, gte, lte, desc, asc } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -31,6 +32,7 @@ import {
   type PurchaseUnit,
   PurchaseError,
   uniqueViolation,
+  unitsBeforeChangeUnchecked,
 } from "@/lib/services/purchasing/purchases-commun";
 import { getSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { possibleDuplicateInvoicesUnchecked } from "@/lib/services/purchasing/purchases-analyse";
@@ -95,24 +97,41 @@ async function findOrCreateItem(
   name: string,
   unit: PurchaseUnit,
   category: string,
-) {
+): Promise<{ id: string; converted?: { unit: string; factor: string } }> {
   const same = and(
     eq(schema.purchaseItems.organizationId, ctx.organizationId),
     sql`lower(${schema.purchaseItems.name}) = lower(${name})`,
     eq(schema.purchaseItems.unit, unit),
   );
   const [found] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(same);
-  if (found) return found.id;
+  if (found) return { id: found.id };
+  // « 3 fûts » d'un produit passé au litre : la même fiche, en litres. Avant, la facture en créait une deuxième au fût (CMD-336).
+  const renamed = await tx
+    .select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit })
+    .from(schema.purchaseItems)
+    .where(
+      and(
+        eq(schema.purchaseItems.organizationId, ctx.organizationId),
+        sql`lower(${schema.purchaseItems.name}) = lower(${name})`,
+        isNotNull(schema.purchaseItems.unitConvertedAt),
+      ),
+    );
+  if (renamed.length) {
+    const ids = renamed.map((x) => x.id);
+    const past = await unitsBeforeChangeUnchecked(ctx.organizationId, ids, tx);
+    const item = renamed.find((x) => past.get(x.id)?.unit === unit);
+    if (item) return { id: item.id, converted: { unit: item.unit, factor: past.get(item.id)!.factor } };
+  }
   const [created] = await tx
     .insert(schema.purchaseItems)
     .values({ organizationId: ctx.organizationId, name, unit, category })
     // Même produit créé au même instant par une autre facture : on reprend le sien au lieu d'échouer.
     .onConflictDoNothing()
     .returning({ id: schema.purchaseItems.id });
-  if (created) return created.id;
+  if (created) return { id: created.id };
   const [twin] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(same);
   if (!twin) throw new PurchaseError(`Le produit « ${name} » n'a pas pu être créé : réessayez.`);
-  return twin.id;
+  return { id: twin.id };
 }
 
 export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx: DB = defaultDb) {
@@ -238,17 +257,20 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
       }
       const lines = [];
       for (const [i, l] of data.lines.entries()) {
-        const itemId = l.trackPrice ? await findOrCreateItem(tx, ctx, l.label, l.unit, l.category) : null;
+        const item = l.trackPrice ? await findOrCreateItem(tx, ctx, l.label, l.unit, l.category) : null;
+        const { quantity, unitPriceHt } = totals.lines[i]!;
+        const factor = item?.converted?.factor ?? "1";
         lines.push({
           organizationId: ctx.organizationId,
           invoiceId: inv!.id,
           position: i + 1,
-          itemId,
+          itemId: item?.id ?? null,
           label: l.label,
           category: l.category,
-          quantity: totals.lines[i]!.quantity.toFixed(4),
-          unit: l.unit,
-          unitPriceHt: totals.lines[i]!.unitPriceHt.toFixed(6),
+          quantity: quantity.times(factor).toFixed(4),
+          unit: item?.converted?.unit ?? l.unit,
+          // Le montant de la ligne reste celui de la facture.
+          unitPriceHt: unitPriceHt.div(factor).toFixed(6),
           vatRate: rates[i]!.toFixed(4),
           lineHt: totals.lines[i]!.lineHt.toFixed(),
         });
@@ -265,9 +287,9 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
       return inv!;
     });
   } catch (e) {
-    if (/credit_request_receipts_number_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
+    if (isDuplicate(e, "credit_request_receipts_number_uq"))
       throw new PurchaseError(`L'avoir n° ${data.invoiceNumber} est déjà noté sur cette demande.`);
-    if (/purchase_invoices_order_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
+    if (isDuplicate(e, "purchase_invoices_order_uq"))
       throw new PurchaseError("Cette commande a déjà une facture enregistrée.");
     if (uniqueViolation(e))
       throw new PurchaseError(

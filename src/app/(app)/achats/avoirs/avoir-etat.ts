@@ -11,9 +11,9 @@ import { parseCreditDraft, type CreditDraft } from "@/lib/purchasing/form-drafts
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import {
   amount,
+  creditMissing,
   fr,
   idle,
-  isNum,
   norm,
   nouvelleCle,
   REMOVABLE,
@@ -106,6 +106,15 @@ export function useDemandeAvoir({
     head.supplierId === defaults.supplierId && itemId && mercuriale[itemId]
       ? fr(new D(mercuriale[itemId]!).toDecimalPlaces(4).toString())
       : "";
+  /** Autre fournisseur : un prix mercuriale prérempli était celui du précédent, il est à ressaisir. */
+  const pickSupplier = (supplierId: string) => {
+    setHead({ ...head, supplierId });
+    setLines((ls) =>
+      ls.map((l) =>
+        l.expectedUnitPriceHt && l.expectedUnitPriceHt === mercu(l.itemId) ? { ...l, expectedUnitPriceHt: "" } : l,
+      ),
+    );
+  };
   const pickLabel = (key: number, label: string) => {
     const it = items.find((i) => i.name.toLowerCase() === label.trim().toLowerCase());
     setLines((ls) =>
@@ -132,17 +141,8 @@ export function useDemandeAvoir({
     );
   const amounts = lines.map(amount);
   const total = useMemo(() => (amounts.every((x) => x) ? Money.sum(amounts as Money[]) : null), [amounts]);
-  // Bouton grisé : dire laquelle des lignes l'empêche, et pourquoi.
-  const blocking = amounts.findIndex((x) => !x);
-  const missing = !lines.length
-    ? "Ajoutez au moins un produit."
-    : blocking >= 0
-      ? isNum(norm(lines[blocking]!.quantity))
-        ? `Pour créer la demande, indiquez le prix HT de la ligne ${blocking + 1} (ex. 9,10).`
-        : `Pour créer la demande, corrigez la quantité de la ligne ${blocking + 1} (ex. 1,5).`
-      : total?.isZero()
-        ? "Le total demandé est de 0 € : vérifiez les quantités et les prix."
-        : null;
+  // Bouton grisé : dire ce qui l'empêche.
+  const missing = creditMissing(head.supplierId, lines);
   const removable = lines.filter((l) => l.itemId && REMOVABLE.includes(l.reason));
   const payload = JSON.stringify({
     ...head,
@@ -172,6 +172,7 @@ export function useDemandeAvoir({
     locked,
     head,
     setHead,
+    pickSupplier,
     removeFromStock,
     setRemoveFromStock,
     lines,

@@ -1,0 +1,227 @@
+/** IA.LTAIR répond d'après les registres de l'appli HACCP (tour 132). */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db, pool, schema } from "@/lib/db/pool";
+import { HELP_GUIDES } from "@/lib/help";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { startCooling } from "@/lib/services/haccp/haccp-cooling";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { exemples, indiceQuestion } from "@/lib/services/steering/ialtair-exemples";
+import { repondre, type Vue } from "@/lib/services/steering/ialtair";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const vue: Vue = {
+  view: viewOf({ modulePacks: PACKS.map((p) => p.code) }),
+  isDemo: false,
+  guides: async () => HELP_GUIDES,
+};
+const NOW = new Date("2026-12-24T11:00:00Z");
+let A: Awaited<ReturnType<typeof makeTenant>>, est: string;
+const dire = async (q: string, t = A) => (await repondre(t.ctx, q, vue, null, NOW)).blocs[0]!;
+const org = () => ({ organizationId: A.ctx.organizationId, establishmentId: est });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Registres");
+  const co = await createCompany(A.ctx, { legalName: "Registres SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("registres vides", () => {
+  it.each([
+    ["Quels lots sont rappelés ?", "Aucun rappel officiel"],
+    ["Quels produits périment aujourd'hui ?", "Aucun produit entamé"],
+    ["Combien d'écarts sont ouverts ?", "Aucun écart n'est ouvert"],
+    ["Quels refroidissements sont en cours ?", "Aucun refroidissement n'est en cours"],
+    ["Quelles livraisons ont été refusées ?", "Aucune réception n'est notée"],
+    ["Le nettoyage est-il fait ?", "Aucun plan de nettoyage"],
+    ["montre-moi les relevés d'hier", "Aucune température n'a été relevée"],
+  ])("%s", async (q, attendu) => {
+    const b = await dire(q);
+    expect(b.sujet).toBe("haccp");
+    expect(b.texte).toContain(attendu);
+  });
+});
+
+describe("registres remplis", () => {
+  beforeAll(async () => {
+    const CA = schema.haccpCorrectiveActions;
+    const ecart = (source: "rappel_fournisseur" | "tiac" | "huile", title: string) => ({
+      ...org(),
+      source,
+      title,
+      dedupKey: `${source}:essai`,
+      detectedAt: new Date("2026-12-23T09:00:00Z"),
+    });
+    await db
+      .insert(CA)
+      .values([
+        ecart("rappel_fournisseur", "Rappel fournisseur : Crème, lot L-T33"),
+        ecart("tiac", "Suspicion : 3 malades"),
+        ecart("huile", "Huile à changer"),
+      ]);
+    const etiquette = (productLabel: string, dlc: string, cancelledAt: Date | null = null) => ({
+      ...org(),
+      productLabel,
+      usage: "ouverture",
+      dlc,
+      takenAt: new Date("2026-12-22T09:00:00Z"),
+      recordedBy: A.userId,
+      cancelledAt,
+      cancelledBy: cancelledAt ? A.userId : null,
+      cancelReason: cancelledAt ? "Erreur" : null,
+    });
+    await db
+      .insert(schema.traceLabels)
+      .values([
+        etiquette("Sauce tomate", "2026-12-23"),
+        etiquette("Crème liquide", "2026-12-24"),
+        etiquette("Lait annulé", "2026-12-24", NOW),
+        etiquette("Fond de veau", "2027-01-10"),
+      ]);
+    const reception = (supplierName: string, decision: string, conform: boolean, receivedAt: string) => ({
+      ...org(),
+      supplierName,
+      decision,
+      conform,
+      receivedAt: new Date(receivedAt),
+      problem: conform ? null : "Camion trop chaud",
+      correctiveAction: conform ? null : "Marchandise renvoyée",
+      recordedBy: A.userId,
+    });
+    await db
+      .insert(schema.receptionControls)
+      .values([
+        reception("Halles", "accepte", true, "2026-12-23T07:00:00Z"),
+        reception("Marée", "refuse", false, "2026-12-24T07:00:00Z"),
+        reception("Primeur", "accepte_reserve", false, "2026-12-20T07:00:00Z"),
+      ]);
+    await startCooling(A.ctx, {
+      establishmentId: est,
+      productLabel: "Blanquette",
+      method: "cellule",
+      temperature: "75",
+    });
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Cuisine" });
+    await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name: "Plan de travail", frequency: "jour", method: null });
+  });
+
+  it("un lot rappelé par le fournisseur est dit en premier, sans la suspicion de malades", async () => {
+    const b = await dire("Quels lots sont rappelés ?");
+    expect(b.texte).toMatch(/^1 rappel signalé par votre équipe est encore ouvert : ne servez pas ces produits\./);
+    expect(b.points).toEqual(["Crème, lot L-T33, signalé le 23/12/2026."]);
+    expect(b.liens![0]!.href).toContain("/haccp/actions-correctives");
+  });
+  it("les produits entamés dépassés et du jour, sans l'étiquette annulée", async () => {
+    const b = await dire("Quels produits périment aujourd'hui ?");
+    expect(b.tableau!.lignes).toEqual([
+      ["Sauce tomate", "23/12/2026", "À jeter"],
+      ["Crème liquide", "24/12/2026", "Dernier jour"],
+    ]);
+  });
+  it("les écarts ouverts, avec leur origine", async () => {
+    const b = await dire("Combien d'écarts sont ouverts ?");
+    expect(b.texte).toBe("3 écarts sont encore ouverts. Le plus ancien date du 23/12/2026.");
+    expect(b.tableau!.lignes).toHaveLength(3);
+  });
+  it("les livraisons refusées, celle de ce matin comprise", async () => {
+    const b = await dire("Quelles livraisons ont été refusées ?");
+    expect(b.texte).toContain("1 livraison refusée, 1 autre acceptée malgré un problème");
+    expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["Marée", "Primeur"]);
+    expect(b.liens![0]!.href).toContain("/haccp/receptions");
+  });
+  it("le refroidissement en cours et le nettoyage qui reste", async () => {
+    expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
+    expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");
+  });
+  describe("avec les droits d'un cuisinier, sans achats ni chiffres (tour 135)", () => {
+    const cuisine = async (q: string) => (await repondre({ ...A.ctx, role: "cuisine" }, q, vue, null, NOW)).blocs[0]!;
+    beforeAll(async () => {
+      await db.insert(schema.labVisits).values({
+        ...org(),
+        visitOn: "2026-12-10",
+        result: "non_conforme",
+        recordedBy: A.userId,
+      });
+      await db
+        .insert(schema.checklistTemplates)
+        .values({ ...org(), name: "Ouverture cuisine", items: ["Gaz"], createdBy: A.userId });
+    });
+    it("les réceptions contrôlées, au lieu d'un refus", async () => {
+      const b = await cuisine("Combien de réceptions cette semaine ?");
+      expect(b.sujet).toBe("haccp");
+      expect(b.texte).toContain("2 réceptions notées");
+      expect(b.texte).toContain("La dernière : Marée");
+    });
+    it("les écarts à la place des alertes de ventes", async () => {
+      expect((await cuisine("Il y a des alertes ?")).texte).toContain("3 écarts sont encore ouverts");
+      expect((await dire("Il y a des alertes ?")).sujet).toBe("anomalies");
+    });
+    it.each([
+      ["Quels produits je dois jeter ?", "à jeter"],
+      ["Y a des trucs périmés dans la chambre froide ?", "à jeter"],
+      ["Résultat de la dernière analyse labo", "Dernier prélèvement le 10/12/2026, non conforme"],
+      ["La checklist d'ouverture est faite ?", "Ouverture cuisine : pas encore faite aujourd'hui."],
+      ["La checklist de fermeture est faite ?", "Aucune liste n'a « fermeture » dans son nom"],
+      ["Mes thermomètres sont étalonnés ?", "Aucun thermomètre"],
+      ["Décongélations en cours", "Aucune décongélation en cours"],
+      ["Combien d'étiquettes imprimées aujourd'hui ?", "Aucune étiquette imprimée"],
+      ["Qu'est-ce qu'on a nettoyé hier ?", "Aucun nettoyage n'est noté"],
+      ["Quels refroidissements ont été ratés ?", "Aucun refroidissement non conforme n'est noté depuis 30 jours"],
+      ["C'est quand la DLC de la crème ?", "à utiliser avant le 24/12/2026"],
+      ["Quelle DLC pour un tiramisu ?", "Je ne donne pas de durée"],
+    ])("%s", async (q, attendu) => expect((await cuisine(q)).texte).toContain(attendu));
+    it("la date d'un lot rappelé ne va pas sans l'avertissement (tour 136)", async () => {
+      await db.insert(schema.haccpCorrectiveActions).values({
+        ...org(),
+        source: "rappel_fournisseur",
+        title: "Rappel fournisseur : Saumon fumé (lot S-42)",
+        dedupKey: `rappel_fournisseur:${est}:S-42`,
+        detectedAt: new Date("2026-12-23T09:00:00Z"),
+      });
+      await db.insert(schema.traceLabels).values({
+        ...org(),
+        productLabel: "Saumon fumé",
+        usage: "ouverture",
+        dlc: "2026-12-30",
+        lotNumber: "S-42",
+        takenAt: new Date("2026-12-22T09:00:00Z"),
+        recordedBy: A.userId,
+      });
+      expect((await cuisine("C'est quand la DLC du saumon ?")).points).toEqual([
+        "Lot rappelé par le fournisseur : S-42. Ne l'utilisez pas, mettez-le à part.",
+      ]);
+      expect((await cuisine("C'est quand la DLC de la crème ?")).points).toBeUndefined();
+    });
+    it("l'appli HACCP propose neuf questions, toutes avec une réponse (tour 136)", async () => {
+      const ctx = { ...A.ctx, role: "cuisine" as const };
+      const xs = exemples(ctx, vue.view, 9, "haccp");
+      expect(xs).toHaveLength(9);
+      expect(xs[0]!.question).toBe("Que reste-t-il à faire en HACCP aujourd'hui ?");
+      for (const { question } of xs)
+        expect(["haccp", "a_faire"], question).toContain(
+          (await repondre(ctx, question, vue, null, NOW)).blocs[0]!.sujet,
+        );
+      expect(exemples(ctx, vue.view, 9)).toHaveLength(2);
+      expect((await cuisine(indiceQuestion(ctx, vue.view, "haccp"))).sujet).toBe("haccp");
+      expect(indiceQuestion(ctx, vue.view)).toBe("Votre question");
+    });
+    it("une étiquette annulée n'est jamais donnée", async () => {
+      expect((await cuisine("C'est quand la DLC du lait annulé ?")).texte).toContain(
+        "Aucune étiquette des 90 derniers jours",
+      );
+    });
+  });
+  it("rien d'un autre restaurant", async () => {
+    const B = await makeTenant("Voisin");
+    const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+    await createEstablishment(B.ctx, { companyId: co.id, name: "Voisin" });
+    expect((await dire("Combien d'écarts sont ouverts ?", B)).texte).toContain("Aucun écart");
+    expect((await dire("C'est quand la DLC de la crème ?", B)).texte).toContain("Aucune étiquette");
+    expect((await dire("Résultat de la dernière analyse labo", B)).texte).toContain("Aucun contrat");
+    expect((await dire("Quels lots sont rappelés ?", B)).texte).not.toContain("signalé");
+  });
+});

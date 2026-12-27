@@ -17,6 +17,12 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "verrouiller-le-mois-de-paie": ["le mois est verrouillé je peux plus modifier"],
+  "faire-signer-le-technicien-nuisibles": ["le dératiseur doit signer où"],
+  "travailler-un-jour-note-ferme": ["l'application hygiène dit qu'on est fermé"],
+  "mettre-son-logo-sur-la-carte-davis": ["mettre notre logo sur le chevalet"],
+  "commander-pour-plusieurs-restaurants": ["la commande groupée n'est pas partie"],
+  "relier-les-ventes-aux-fiches": ["le café n'est pas un plat dans mes ventes"],
   "appeler-le-depanneur": ["c'est qui le dépanneur de la hotte"],
   "verifier-les-durees-de-travail": ["il fait 45 heures cette semaine c'est légal"],
   "annuler-une-facture-dachat": ["la facture n'est pas au bon restaurant"],
@@ -75,7 +81,11 @@ const GERANT: Record<string, string[]> = {
     "plus d'eau chaude",
   ],
   "relever-les-temperatures": ["la chambre froide affiche 9 degrés", "on a oublié de relever les températures hier"],
-  "traiter-une-action-corrective": ["le frigo est trop chaud que faire", "il fait 12 degres dans le frigo"],
+  "traiter-une-action-corrective": [
+    "comment clore un écart",
+    "le frigo est trop chaud que faire",
+    "il fait 12 degres dans le frigo",
+  ],
   "trouver-un-numero-utile": ["numéro du plombier"],
   "suivre-une-panne": ["le réparateur est passé"],
   "preparer-un-controle-dhygiene": [
@@ -124,6 +134,7 @@ const GERANT: Record<string, string[]> = {
     "nouvelle serveuse lundi",
   ],
   "faire-un-avenant": [
+    "l'apprenti a eu 21 ans",
     "passer un cdd en cdi",
     "augmenter un cuisinier",
     "il passe a 39 heures",
@@ -200,7 +211,11 @@ const GERANT: Record<string, string[]> = {
     "mois de novembre catastrophique",
     "impot sur les societes",
   ],
-  "completer-une-donnee-manquante": ["pourquoi il est écrit donnée manquante", "le chiffre est faux"],
+  "completer-une-donnee-manquante": [
+    "pourquoi mon bénéfice est vide",
+    "pourquoi il est écrit donnée manquante",
+    "le chiffre est faux",
+  ],
   "demander-un-chiffre": [
     "mon chiffre d'affaires d'hier",
     "combien j'ai fait ce mois ci",
@@ -213,13 +228,18 @@ const GERANT: Record<string, string[]> = {
   "relier-la-caisse": ["le z de caisse"],
   "arreter-une-charge-fixe": ["mon loyer a changé"],
   "ajouter-une-charge-fixe": ["j'ai une nouvelle assurance", "payer edf", "abonnement téléphone"],
-  "voir-les-factures-a-payer": ["combien je dois a metro", "echeance facture demain", "retard de paiement fournisseur"],
+  "voir-les-factures-a-payer": [
+    "je dois de l'argent à qui",
+    "combien je dois a metro",
+    "echeance facture demain",
+    "retard de paiement fournisseur",
+  ],
   "saisir-une-facture-a-la-main": ["facture papier du marché", "le ticket de caisse du marché"],
   "deposer-une-facture": ["prendre une facture en photo", "ma comptable veut les factures"],
   "suivre-la-tresorerie": ["combien il me reste en banque", "la banque ne se met pas à jour"],
   "prevoir-la-tva": ["la tva du mois"],
   "faire-un-dossier-pour-la-banque": ["la banque me demande un prévisionnel"],
-  "faire-une-facture-client": ["un client demande une facture"],
+  "faire-une-facture-client": ["envoyer la facture au client par mail", "un client demande une facture"],
   "suivre-les-factures-client": ["une societe ne m'a pas reglé", "relance impayé"],
   "repondre-a-un-avis": [
     "j'ai eu un avis une étoile",
@@ -232,6 +252,7 @@ const GERANT: Record<string, string[]> = {
   "publier-sur-instagram": ["poster la photo du plat du jour", "menu de noël sur facebook", "faire une story"],
   "obtenir-plus-davis": ["comment avoir plus de clients", "qr code sur les tables pour les avis"],
   "changer-ou-annuler-une-reservation": [
+    "le client n'est jamais venu à sa table",
     "un client veut annuler sa table",
     "le client n'est pas venu",
     "décaler une réservation",
@@ -315,12 +336,20 @@ const GERANT: Record<string, string[]> = {
   "decongeler-un-produit": ["sortir la viande du congélateur", "steak haché decongelé"],
   "verifier-un-thermometre": ["le thermometre donne n'importe quoi"],
   "repondre-a-une-absence": ["refuser des vacances", "il demande trois semaines en aout"],
-  "voir-le-cout-de-lequipe": ["combien me coute mon personnel"],
+  "voir-le-cout-de-lequipe": ["combien coûte vraiment une heure de travail", "combien me coute mon personnel"],
   "faire-signer-un-contrat": ["faire un contrat"],
   "relancer-une-signature": ["le salarié n'a pas signé son contrat", "renvoyer le contrat a signer"],
-  "distribuer-les-bulletins": ["donner la fiche de paie", "bulletin pas reçu par le salarié"],
+  "distribuer-les-bulletins": [
+    "j'ai déposé les bulletins mais personne ne les voit",
+    "donner la fiche de paie",
+    "bulletin pas reçu par le salarié",
+  ],
   "controler-les-bulletins": ["la fiche de paie est fausse"],
-  "donner-un-acces-a-un-salarie": ["le salarié ne voit pas son planning", "mon employé n'a pas acces a l'appli"],
+  "donner-un-acces-a-un-salarie": [
+    "le salarié n'a pas reçu son lien pour se connecter",
+    "le salarié ne voit pas son planning",
+    "mon employé n'a pas acces a l'appli",
+  ],
   "suivre-les-navigo": ["remboursement carte navigo"],
   "preparer-un-controle-urssaf": ["inspection du travail demain", "registre du personnel pour un contrôle"],
   "suivre-la-bande-dheures": ["heures en trop de la semaine"],
@@ -361,7 +390,7 @@ const GERANT: Record<string, string[]> = {
   "repondre-aux-commentaires": ["mauvais commentaire sur facebook"],
   "relancer-une-publication": ["publication pas partie"],
   "lire-ses-statistiques-instagram": ["combien d'abonnés"],
-  "surveiller-son-budget-publicite": ["arreter la pub facebook"],
+  "surveiller-son-budget-publicite": ["la pub me coûte trop cher", "arreter la pub facebook"],
   "analyser-sa-clientele": ["client qui vient souvent"],
   "effacer-les-donnees-dun-client": ["effacer mes informations client"],
   "numeroter-ou-marquer-un-pdf": ["mettre mon logo sur un pdf"],

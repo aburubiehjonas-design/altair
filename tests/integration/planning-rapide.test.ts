@@ -10,11 +10,13 @@ import {
   clockedTimesForWeek,
   deleteShiftTemplate,
   deleteShifts,
+  deleteShiftsById,
   listShiftTemplates,
   moveShift,
   saveShiftTemplate,
   suggestShiftTemplates,
 } from "@/lib/services/team/planning-rapide";
+import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retablir";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { getWeek } from "@/lib/services/team/planning-semaine";
@@ -115,6 +117,26 @@ describe("shifts prédéfinis", () => {
     expect(updated.endTime).toBe("18:00");
     await deleteShiftTemplate(A.ctx, t.id);
     expect(await listShiftTemplates(A.ctx, est)).toHaveLength(0);
+  });
+
+  it("horaire type au nom long (31 à 40 lettres) : il se pose, et « Annuler » sait remettre le shift (C12-252)", async () => {
+    const name = "Service du midi en terrasse, renfort";
+    expect(name.length).toBeGreaterThan(30);
+    const t = await saveShiftTemplate(A.ctx, null, {
+      establishmentId: est,
+      name,
+      startTime: "11:00",
+      endTime: "15:00",
+    });
+    const day = "2026-11-20";
+    const x = await addShiftFromTemplate(A.ctx, t.id, { employeeId: waiter, date: day });
+    expect(x!.tag).toBe(name);
+    const [state] = (await shiftStates(A.ctx, est, day, day)).filter((r) => r.id === x!.id);
+    await deleteShiftsById(A.ctx, [x!.id]);
+    await restoreShifts(A.ctx, est, { put: [state], remove: [] });
+    expect((await shiftStates(A.ctx, est, day, day)).find((r) => r.id === x!.id)?.tag).toBe(name);
+    await deleteShiftsById(A.ctx, [x!.id]);
+    await deleteShiftTemplate(A.ctx, t.id);
   });
 
   it("coupure (v0.273) : reprise et fin, posée en deux shifts le même jour ; un repas ajouté garde la couleur du shift", async () => {

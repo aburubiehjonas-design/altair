@@ -340,6 +340,19 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
     expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)[0]).toBe(href);
   });
 
+  // C08-261 : une action tapée comme on la dit.
+  it.each([
+    ["poser des congés", "/equipe/demandes"],
+    ["relire les avis", "/reputation"],
+    ["réparer le four", "/administratif/pannes"],
+    ["importer ma carte", "/menus/importer"],
+    ["importer mes produits", "/fournisseurs/importer"],
+    ["licencier un salarié", "/equipe"],
+    ["décongeler de la viande", "/haccp/decongelation"],
+  ])("« %s » ouvre %s", (q, href) => {
+    expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)[0]).toBe(href);
+  });
+
   it("un mot juste garde sa place : « facture altair » reste devant", () => {
     expect(searchPages(fullMenu, "facture altair", () => true)?.items[0]?.href).toBe("/administration/abonnement");
   });

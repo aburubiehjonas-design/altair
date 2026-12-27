@@ -65,6 +65,22 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         join ${schema.employees} e on e.id = x.employee_id where ${mine(sql`e`)} and x.answered_at >= ${N}.created_at)`,
   },
   {
+    // Retrait annulé (« Annuler » sur la grille, congé reposé) : plus aucun jour accepté ne manque au planning (C16-252).
+    kinds: ["conge_retire"],
+    open: sql`select 1 from ${schema.absenceRequests} r join ${schema.employees} e on e.id = r.employee_id
+      cross join lateral generate_series(greatest(r.start_date, (now() at time zone 'Europe/Paris')::date), r.end_date, interval '1 day') d
+      where ${mine(sql`e`)} and r.status = 'acceptee' and not exists (select 1 from ${schema.planningAbsences} x
+        where x.employee_id = e.id and x.date = d::date)`,
+  },
+  {
+    // Mauvais fichier supprimé, ou rendu invisible : l'annonce ne mène plus à rien (C16-247).
+    kinds: ["document_disponible", "bulletin_disponible"],
+    open: sql`select 1 from ${schema.employeeFiles} x join ${schema.employees} e on e.id = x.employee_id
+      where ${mine(sql`e`)} and x.visible_to_employee and x.uploaded_by is distinct from e.user_id
+        and x.created_at >= ${N}.created_at - interval '10 minutes'
+        and (${N}.kind <> 'bulletin_disponible' or x.category = 'bulletin')`,
+  },
+  {
     // Brouillon préparé par ALTAIR : réglé une fois envoyé, annulé, ou remis à un responsable pour validation.
     kinds: ["commande_recurrente"],
     open: sql`select 1 where ${HREF} like '/achats/commandes/recurrentes%' or exists (
@@ -261,6 +277,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and jsonb_path_exists(x.public_config, '$.closures[*] ? (@.result == "refused" || @.missed > 0)') and ${sameScope(sql`x`)}`,
   },
   {
+    // C16-263 : compte débranché par un collègue, relié de nouveau depuis.
+    kinds: ["connexion_retiree"],
+    open: sql`select 1 where not exists (select 1 from ${schema.integrationConnections} x
+      where x.secret_enc is not null and ${sameScope(sql`x`)} and x.provider = case substring(${HREF} from '#cx-([a-z]+)')
+        when 'google' then ${GOOGLE_ACCOUNT_PROVIDER} when 'club' then 'club_groupes' else substring(${HREF} from '#cx-([a-z]+)') end)`,
+  },
+  {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
     kinds: ["connexion_coupee"],
     open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}
@@ -365,6 +388,34 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
   },
   {
+    // C16-259 : commande corrigée et redemandée, supprimée ou annulée ; validée puis livrée. Son lien pouvait mener à « Page introuvable ».
+    kinds: ["commande_refusee", "commande_validee"],
+    open: sql`select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id
+      and ${HREF} like '/achats/commandes/' || x.id::text || '%'
+      and case when ${N}.kind = 'commande_refusee' then x.status = 'draft' and x.rejected_at is not null
+        else x.status in ('sent', 'confirmed') end`,
+  },
+  {
+    // C16-259 : fiche créée par erreur puis supprimée.
+    kinds: ["fiche_completee", "fiche_correction"],
+    open: sql`select 1 from ${schema.employees} x where x.organization_id = ${N}.organization_id
+      and ${HREF} like '/equipe/' || x.id::text || '%'`,
+  },
+  {
+    // C16-259 : document déposé par le salarié, supprimé depuis par un autre responsable.
+    kinds: ["document_salarie"],
+    open: sql`select 1 from ${schema.employeeFiles} x join ${schema.employees} e on e.id = x.employee_id
+      where e.organization_id = ${N}.organization_id and ${HREF} like '/equipe/' || e.id::text || '%'
+        and x.uploaded_by = e.user_id and x.created_at >= ${N}.created_at - interval '10 minutes'`,
+  },
+  {
+    // C16-253 : commande renvoyée, confirmée, livrée ou annulée depuis.
+    kinds: ["commande_non_remise"],
+    open: sql`select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id
+      and x.status = 'sent' and ${HREF} like '/achats/commandes/' || x.id::text || '%'
+      and not exists (select 1 from ${schema.emailOutbox} o where o.id = any(x.email_outbox_ids) and o.status <> 'echec')`,
+  },
+  {
     // C16-223 : document renvoyé, annulé ou signé autrement.
     kinds: ["signature_expiree"],
     open: sql`select 1 from ${schema.signatureRequests} x where x.organization_id = ${N}.organization_id
@@ -401,6 +452,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
       where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
         and x.status <> 'annule' and x.created_at >= ${N}.created_at))`,
+  },
+  {
+    // Départ pointé ou ajouté par le responsable depuis, ou service trop ancien pour s'en occuper encore.
+    kinds: ["depart_oublie"],
+    open: sql`select 1 where ${N}.created_at > now() - interval '2 days' and not exists (
+      select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
+      where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'out'
+        and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
   },
 ];
 
@@ -448,4 +507,40 @@ export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
       ),
     );
   return res.rowCount ?? 0;
+}
+
+/** Rien dans ALTAIR ne prouve que la personne a appelé le client ou l'équipe : l'alerte ouverte vaut « fait ». */
+export const FAIT_UNE_FOIS_LUE: readonly string[] = [
+  "planning_non_prevenu",
+  "reservation_non_remise",
+  "emails_abandonnes",
+];
+
+/**
+ * Alertes de cette personne dont le problème dure encore, même lues : dites une seule fois dans la cloche, elles étaient oubliées
+ * (C08-259). Mêmes règles que la passe qui les règle, donc une ligne de l'accueil part dès que le geste est fait. Une seule par
+ * lien : la dernière.
+ */
+export async function alertesEncoreOuvertes(
+  ctx: { organizationId: string; userId: string },
+  kinds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<{ id: string; kind: string; title: string; href: string; at: Date }[]> {
+  const list = (ks: readonly string[]) =>
+    sql.join(
+      ks.map((k) => sql`${k}`),
+      sql`, `,
+    );
+  const open = STILL_OPEN.filter((r) => r.kinds.some((k) => kinds.includes(k))).map(
+    (r) => sql`(n.kind in (${list(r.kinds)}) and exists (${r.open}))`,
+  );
+  if (!open.length) return [];
+  const { rows } = await dbx.execute<{ id: string; kind: string; title: string; href: string; at: string }>(sql`
+    select distinct on (n.kind, n.href) n.id, n.kind, n.title, n.href, n.created_at as at from ${schema.notifications} n
+    where n.organization_id = ${ctx.organizationId} and n.user_id = ${ctx.userId} and n.href is not null
+      and n.created_at > now() - interval '60 days' and n.kind in (${list(kinds)})
+      and (n.read_at is null or n.kind not in (${list(FAIT_UNE_FOIS_LUE)}))
+      and (${sql.join(open, sql` or `)}) and not ${PLACE_GONE}
+    order by n.kind, n.href, n.created_at desc limit 200`);
+  return rows.map((r) => ({ ...r, at: new Date(r.at) }));
 }

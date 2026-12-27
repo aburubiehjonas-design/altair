@@ -15,6 +15,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { MARK_LENGTH, MARK_OFFSET, SLUG, fontFile, type FontFace } from "@/lib/typo/rules";
 import { cardSheet, cardSize, hasVerso, layoutCard, type CardOp, type CardSide, type ReviewCard } from "./review-card";
 import { embedPngSafe } from "@/lib/images/safe-image";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const PT = 72 / 25.4;
 const color = (hex: string) =>
@@ -92,7 +93,7 @@ export async function reviewCardPdf(card: ReviewCard, logo: CardLogo, o: CardPdf
         page.drawLine({ start: { x: 0, y }, end: { x: SW * PT, y }, ...guide });
       }
     }
-    return doc.save();
+    return enregistrerPdf(doc);
   }
 
   const slug = o.marks ? SLUG : 0;
@@ -113,7 +114,7 @@ export async function reviewCardPdf(card: ReviewCard, logo: CardLogo, o: CardPdf
     page.setTrimBox(origin.x * PT, origin.y * PT, trim.w * PT, trim.h * PT);
     if (o.marks) cropMarks(page, ph, origin, trim, o.bleed);
   }
-  return doc.save();
+  return enregistrerPdf(doc);
 }
 
 function cropMarks(page: PDFPage, ph: number, o: { x: number; y: number }, t: { w: number; h: number }, bleed: number) {

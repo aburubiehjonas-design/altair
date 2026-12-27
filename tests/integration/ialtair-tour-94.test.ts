@@ -149,6 +149,17 @@ describe("tour 94", () => {
     const ca = await dire("Le CA de samedi", "et dimanche ?", "la différence ?");
     expect(ca.texte).toContain("par rapport au");
     const resultat = ["Combien j'ai gagné samedi ?", "et dimanche ?", "la différence ?"];
+    // Un petit loyer : sans aucune charge connue, il n'y a pas de résultat à comparer (C19-352).
+    await createExpense(T.ctx, {
+      establishmentId,
+      category: "rent",
+      label: "Loyer fictif",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      amountHt: "31",
+      vatRate: "0",
+      dataStatus: "real_unvalidated",
+    } as never);
     expect((await dire(...resultat)).texte).toContain("par rapport au samedi 19/12/2026");
     // Trop peu d'achats notés le samedi : le résultat ne se compare plus, c'est dit en premier.
     await createExpense(T.ctx, {

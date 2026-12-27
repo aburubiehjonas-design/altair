@@ -192,7 +192,7 @@ describe("hygiène et règles", () => {
   it("le passage contre les nuisibles, dernier et prochain", async () => {
     // Quatre passages par an : trois mois après le 30/11/2026.
     expect((await dire("quand passe le dératiseur")).texte).toMatch(
-      /^prochain passage attendu vers le \d\d\/\d\d\/2027, dernier passage le 30\/11\/2026\.$/,
+      /^Prochain passage attendu vers le \d\d\/\d\d\/2027, dernier passage le 30\/11\/2026\.$/,
     );
   });
   it.each([

@@ -46,6 +46,18 @@ describe("phrase tapée dans la recherche", () => {
     ["ventes de décembre 2026", "décembre 2026"],
   ])("« %s » cherche « %s »", (q, name) => expect(namedPart(q)?.name).toBe(name));
 
+  // C08-258 : ni la quantité, ni la comparaison ne sont écrites dans la fiche.
+  it.each([
+    ["2 kg beurre", "beurre"],
+    ["frigo 3°C", "frigo"],
+    ["la facture boucherie la plus chère", "boucherie"],
+  ])("« %s » cherche « %s »", (q, name) => expect(namedPart(q)?.name).toBe(name));
+  it.each(["la facture la plus chère", "facture sans bon", "plus gros client"])("« %s » ne nomme aucune fiche", (q) =>
+    expect(namedPart(q)).toBeNull(),
+  );
+  it("un IBAN ne se cherche pas groupe par groupe", () =>
+    expect(separateWords("FR76 3000 6000 0112 3456 7890 189")).toEqual([]));
+
   // C08-252 : dernier recours, mot par mot.
   it.each([
     ["beurre crèmerie", ["beurre", "crèmerie"]],

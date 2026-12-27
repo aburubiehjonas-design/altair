@@ -1,0 +1,167 @@
+/**
+ * Questions posées depuis l'appli HACCP sur un registre précis (tour 132) : écarts ouverts, produits entamés à jeter,
+ * refroidissements, livraisons refusées, nettoyage du jour, relevés d'une date. Un mot de plus (« bancaire », « comment »)
+ * laisse la question aux règles et aux autres sujets.
+ */
+export type Registre =
+  | "ecarts"
+  | "entames"
+  | "refroidissements"
+  | "refusees"
+  | "nettoyage"
+  | "nettoyes"
+  | "releves"
+  | "receptions"
+  | "analyses"
+  | "thermometres"
+  | "listes"
+  | "decongelations"
+  | "etiquettes";
+
+const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+
+/** Une liste, un nombre ou un état demandé, et non un conseil. */
+const DEMANDE = mot(
+  "quels?|quelles?|combien|liste\\w*|montre\\w*|donne\\w*|affiche\\w*|voir|y a t il|il y a|a t on|on a|avons|ai je|j ai|reste\\w*|est|sont|les|mes|nos|des|le",
+);
+const CONSEIL = mot(
+  "comment|pourquoi|que faire|quoi faire|c est quoi|qu est ce qu(?: une?)?|definition|dois|doit|faut|puis je|peut on|peut|ai je le droit|obligatoires?|combien de temps|quelle duree|quelle temperature|norme|regles?|si|quand|qui|fournisseur (?:qui|le plus)",
+);
+
+const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
+  {
+    id: "ecarts",
+    dit: mot(
+      "actions? correctives?|non conformites?|ecarts? (?:\\w+ ){0,3}(?:ouverte?s?|en cours|en attente|a (?:traiter|cloturer|clore|regler|corriger|valider)|(?:pas|non) (?:\\w+ )?(?:clos|clotures?|traites?|regles?|corriges?))|ecarts? (?:\\w+ ){0,2}(?:haccp|d hygiene|hygiene)|(?:haccp|hygiene) (?:\\w+ ){0,2}ecarts?",
+    ),
+    sauf: mot(
+      "caisses?|prix|stocks?|inventaires?|factures?|ventes?|banque|budgets?|livraisons?|receptions?|fournisseurs?",
+    ),
+  },
+  {
+    id: "entames",
+    dit: mot(
+      "(?:produits?|preparations?|plats?|etiquettes?|dlc|entames?|entamee?s?|ouverts?) (?:\\w+ ){0,4}(?:perime\\w*|perim\\w*|expir\\w*|a jeter|depassee?s?)|(?:dlc|dates? limites?) (?:\\w+ ){0,3}(?:depassee?s?|aujourd hui|demain|du jour)|(?:produits?|preparations?) (?:\\w+ ){0,2}(?:entamee?s?|ouverte?s?)",
+    ),
+    sauf: mot(
+      "assurances?|contrats?|permis|cartes?|clients?|servir|vendre|manger|utiliser|jette|j ai|congeler|garder|amendes?|risques?",
+    ),
+  },
+  {
+    id: "refroidissements",
+    dit: mot("refroidissements?"),
+    sauf: mot("cellules?|panne|temperatures?|cycles?|methodes?|duree|minutes?|heures?"),
+  },
+  {
+    id: "refusees",
+    dit: mot(
+      "(?:livraisons?|receptions?|marchandises?|produits?|colis) (?:\\w+ ){0,3}(?:refusee?s?|refuses?|non conformes?|pas conformes?)|(?:refus|refuse) (?:\\w+ ){0,2}(?:livraisons?|receptions?|marchandises?)",
+    ),
+    sauf: mot("avoirs?|factures?|litiges?|payer|clients?"),
+  },
+  {
+    id: "nettoyage",
+    dit: mot(
+      "nettoyages? (?:\\w+ ){0,4}(?:faite?s?|finie?s?|terminee?s?|a jour|a faire|en retard|restants?|restent|oublies?|manquants?)|(?:fait|fini|termine) (?:\\w+ ){0,2}nettoyages?|reste\\w* (?:\\w+ ){0,3}nettoyages?|nettoyages? (?:du jour|d aujourd hui|de ce soir)|reste\\w* (?:\\w+ ){0,2}(?:quoi )?(?:a )?nettoyer",
+    ),
+    sauf: mot("dernier|derniere|depuis|quand|hier|semaine|mois|hottes?|tenues?|tapis|vitres?|prix|coute|societe"),
+  },
+  {
+    id: "releves",
+    dit: mot(
+      "releves? (?:de |des |du )?(?:temperatures? )?(?:de |d |du |cette |ce |la )*(?:hier|avant hier|semaine\\w*|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\\d+)",
+    ),
+    sauf: mot(
+      "banques?|bancaires?|comptes?|caisses?|heures?|pointages?|compteurs?|eau|gaz|electricite|frigos?|chambres?|congelateurs?|vitrines?|bacs?|manqu\\w*|oubli\\w*|faire|faits?|pas",
+    ),
+  },
+];
+
+/**
+ * Tournures de cuisine, entières (tour 135) : « quels produits je dois jeter » a un mot de conseil, mais demande bien une
+ * liste. Elles passent avant les autres.
+ */
+const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
+  {
+    id: "entames",
+    dit: /^(?:quels? (?:produits?|trucs?|preparations?)|qu est ce qu(?:e|i| on| il)?|quoi) (?:est ce que )?(?:(?:je|on|nous|il) )?(?:dois|doit|devons|faut|a) (?:\w+ )?jeter(?: (?:aujourd hui|ce soir|demain|maintenant|ce matin))?$|^quoi jeter(?: (?:aujourd hui|ce soir|maintenant))?$|^(?:qu est ce qui|quoi|ce qui) (?:va )?(?:perimer?|expirer?)(?: (?:aujourd hui|demain|bientot|ce soir))?$|^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a |j ai |reste t il )(?:des |du |un )?(?:trucs?|produits?|choses?|preparations?) (?:perimee?s?|a jeter|depassee?s?)(?: (?:dans|au|en|aujourd hui|ce soir)(?: \w+){0,4})?$/,
+  },
+  { id: "refusees", dit: /^quels? fournisseurs? .*(?:non conformes?|pas conformes?|refusee?s?)$/ },
+  { id: "ecarts", dit: /^(?:quels? |les |combien d )?ecarts? (?:\w+ ){0,3}valid(?:er|es?)$/ },
+  {
+    id: "analyses",
+    dit: mot(
+      "(?:prochaine?s?|derniere?s?|resultats? (?:\\w+ ){0,3}) ?(?:analyses?|prelevements?)$|(?:analyses?|prelevements?) (?:\\w+ ){0,2}(?:labo\\w*|microbio\\w*)|(?:passages?|visites?) (?:du |de )?labo\\w*",
+    ),
+    sauf: mot("comment|combien coute|prix|pourquoi|obligatoires?|banque|urssaf|impots?|combien de temps"),
+  },
+  {
+    id: "thermometres",
+    dit: mot(
+      "thermometres? (?:\\w+ ){0,4}(?:etalonnee?s?|verifiee?s?|a verifier|a jour|fiables?|justes?)|(?:quand|quels?|les) (?:\\w+ ){0,3}verifi\\w+ (?:\\w+ ){0,2}thermometres?",
+    ),
+    sauf: mot("comment|pourquoi|frequence|combien|obligatoires?"),
+  },
+  {
+    id: "listes",
+    dit: mot("check ?lists?|listes? de controles?"),
+    sauf: mot(
+      "comment|quoi mettre|contenir|obligatoires?|creer|cree|ajouter|modifier|changer|supprimer|imprimer|pourquoi|exemple|haccp complete",
+    ),
+  },
+  {
+    id: "decongelations",
+    dit: /^(?:quelles? |les |mes |combien de )?decongelations?(?: (?:sont )?(?:en cours|du jour|aujourd hui|d aujourd hui))?$|^(?:qu est ce qui|quels? produits?|quoi|qu est ce qu on a) (?:\w+ ){0,2}(?:decongele(?:nt)?|en (?:train de decongeler|decongelation))(?: (?:en ce moment|aujourd hui))?$/,
+  },
+  {
+    id: "etiquettes",
+    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$/,
+  },
+  {
+    id: "receptions",
+    dit: mot("receptions?"),
+    sauf: mot(
+      "comment|pourquoi|que faire|qui|noter|enregistrer|ajouter|controler|faire|creer|annuler|modifier|supprimer|colis|hotel|salles?|banquets?|temperatures?|normes?|regles?|refusee?s?|conformes?|a venir|prevue?s?|demain|mariages?|evenements?|clients?",
+    ),
+  },
+];
+
+/** « C'est quand la DLC de la crème ? », « la crème a été ouverte quand » : le produit nommé, ou `null`. */
+export function produitEtiquete(texte: string): { nom: string; quoi: "date" | "ouvert" | "lot" } | null {
+  // « La date limite des cotisations » : une échéance de bureau, pas une étiquette.
+  if (
+    mot(
+      "tva|cotisations?|impots?|paiements?|payer|factures?|declarations?|contrats?|compte|dossier|inscriptions?|reservations?",
+    ).test(texte)
+  )
+    return null;
+  const lu = (re: RegExp) => re.exec(texte)?.[1]?.trim() ?? null;
+  const DE = "(?:de la |de l |du |des |de |d )";
+  const date = lu(
+    new RegExp(
+      `^(?:(?:c est |quelle est |donne moi )?(?:quand |quoi )?)(?:la |ma )?(?:dlc|date limite) ${DE}(?:mon |ma |mes )?(.+)$`,
+    ),
+  );
+  if (date) return { nom: date, quoi: "date" };
+  const lot = lu(new RegExp(`^(?:c est quoi |quel est |donne moi )?(?:le )?(?:numero de |quel )?lot ${DE}(.+)$`));
+  if (lot) return { nom: lot, quoi: "lot" };
+  const ouvert =
+    lu(/^(?:le |la |l |les )?(.+?) (?:a |ont |est |sont )(?:ete )?ouverte?s? (?:depuis )?quand$/) ??
+    lu(/^(?:quand|depuis quand) (?:on a |a t on |est ce qu on a |a ete |est )ouverte?s? (?:le |la |l |les )?(.+)$/);
+  return ouvert ? { nom: ouvert, quoi: "ouvert" } : null;
+}
+
+/** « Qu'est-ce qu'on a nettoyé hier ? », « le nettoyage d'hier a été fait ? » : une date passée, sans nommer un appareil. */
+const NETTOYE_LE = mot(
+  "(?:nettoyee?s?|nettoyages?) (?:\\w+ ){0,2}(?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)",
+);
+
+/** Le registre demandé, ou `null` : la question suit alors son chemin habituel. */
+export function registreDemande(texte: string): Registre | null {
+  const directe = DIRECTES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte));
+  if (directe) return directe.id;
+  if (NETTOYE_LE.test(texte) && !mot("comment|vitres?|prix|coute").test(texte)) return "nettoyes";
+  return DEMANDE.test(texte) && !CONSEIL.test(texte)
+    ? (REGISTRES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte))?.id ?? null)
+    : null;
+}

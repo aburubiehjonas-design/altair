@@ -29,7 +29,7 @@ import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { HolidayHint, type LeaveRule } from "./holiday-hint";
-import { useAnnulable } from "./grid";
+import { useAnnulable } from "./grille/gestes";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -869,7 +869,8 @@ export function TemplateForm({
         <input
           type="checkbox"
           name="meals"
-          value="1"
+          // Deux ou trois repas prévus : modifier l'horaire type ne les ramène pas à un (C12-254).
+          value={String(template?.meals || 1)}
           defaultChecked={(template?.meals ?? 0) > 0}
           className="h-4 w-4 accent-[var(--accent)]"
         />

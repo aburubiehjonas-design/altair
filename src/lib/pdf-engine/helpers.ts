@@ -33,6 +33,7 @@ import { checkPdf, listFiles, type QcCheck } from "./qc";
 import { endedTiff, tiffDirs, unreadableTiff } from "./tiff-header";
 import { tiffPixels, tiffPlan } from "./tiff-read";
 import { isImageFormat, sniffFormat, type RealFormat } from "./sniff";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface Produced {
   name: string;
@@ -152,7 +153,7 @@ export async function withPdfLib(
     );
   }
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
   return out;
 }
 

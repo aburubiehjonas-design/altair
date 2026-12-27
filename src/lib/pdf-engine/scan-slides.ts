@@ -16,6 +16,7 @@ import type { PlacedWord } from "./rows";
 import { isWord, scanLayout } from "./scan-words";
 import { SCAN_DPI, lookAt, readScans } from "./word";
 import type { StyledZone } from "./word-layout";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** Remplit de la couleur du fond l'encre de chaque mot : lignes, logos et couleurs de la page restent. */
 export function eraseWords(page: Raster, scale: number, words: { x0: number; y0: number; x1: number; y1: number }[]) {
@@ -127,6 +128,6 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
       }
   }
   const file = join(dir, "scans-ecrits.pdf");
-  await writeFile(file, await out.save({ useObjectStreams: true }));
+  await writeFile(file, await enregistrerPdf(out, { useObjectStreams: true }));
   return { path: file, scans: scans.words.size, read: read.join(" ") };
 }

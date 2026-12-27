@@ -175,12 +175,21 @@ function heightIndex(words: readonly Word[], at: (w: Word) => number) {
     }
     return low;
   };
-  return (from: number, to: number): Word[] => {
-    const out: typeof list = [];
-    for (let k = first(from); k < list.length && list[k]!.y <= to; k++) out.push(list[k]!);
-    return out.sort((a, b) => a.i - b.i).map((x) => x.w);
+  return (from: number, to: number, spend: (n: number) => boolean): Word[] | null => {
+    const start = first(from);
+    let end = start;
+    while (end < list.length && list[end]!.y <= to)
+      if (!spend(1)) return null;
+      else end++;
+    return list
+      .slice(start, end)
+      .sort((a, b) => a.i - b.i)
+      .map((x) => x.w);
   };
 }
+
+/** Comparaisons permises pour toute une page : une page ordinaire en demande moins de 100 000. */
+const MOST_REFINED = 1_500_000;
 
 /**
  * Affine le cadre de chaque ligne avec les mots qu'il contient (même ligne de base, même étendue), et la coupe là où
@@ -188,6 +197,10 @@ function heightIndex(words: readonly Word[], at: (w: Word) => number) {
  * `pageW`/`pageH` = taille affichée en points. Règle pure.
  */
 export function refineLines(lines: TextLine[], words: Word[], pageW: number, pageH: number): TextLine[] {
+  // Des milliers de morceaux écrits à la même hauteur se comparent tous entre eux : un seul budget pour la page, puis les
+  // lignes restantes gardent leur cadre d'origine (audit 360°, C13-234 : 7 s d'arrêt du site avec un PDF de 700 Ko).
+  let left = MOST_REFINED;
+  const spend = (n: number) => (left -= n) >= 0;
   // Un même morceau lu deux fois (texte doublé par le logiciel d'origine) n'est proposé qu'une fois.
   const seen = new Set<string>();
   const byTop = heightIndex(words, (w) => w.y0);
@@ -203,7 +216,7 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
   });
   /** Mots d'une ligne dont les deux lectures n'ont pas la même hauteur (lettres dessinées) : la rangée qui dit le même texte. */
   function rowOf(l: Omit<TextLine, "wordFonts">): Word[] {
-    const near = byBase(l.y, l.y + l.h)
+    const near = (byBase(l.y, l.y + l.h, spend) ?? [])
       .filter((w) => {
         const x = (w.x0 + w.x1) / 2;
         return x > l.x && x < l.x + l.w && baseOf(w) > l.y && baseOf(w) < l.y + l.h;
@@ -223,6 +236,7 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
     // Un autre morceau de la page porte-t-il le reste de ce mot ? Deux polices n'ont pas la même hauteur : un tiers suffit.
     let level: TextLine[] | undefined;
     const shared = (w: Word) =>
+      !spend(level?.length ?? lines.length) ||
       (level ??= lines.filter((o) => o.y < l.y + l.h + tol && o.y + o.h > l.y - tol)).some(
         (o) =>
           (o.x !== l.x || o.y !== l.y || o.text !== l.text) &&
@@ -230,7 +244,9 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
           Math.min(w.x1, o.x + o.w) - Math.max(w.x0, o.x) > edge / 2,
       );
     const tokens = l.text.split(" ");
-    const inside = byTop(l.y - tol, l.y + tol)
+    const sameHeight = byTop(l.y - tol, l.y + tol, spend);
+    if (!sameHeight) return [l];
+    const inside = sameHeight
       .filter(
         (w) =>
           Math.abs(w.y0 - l.y) < tol &&
@@ -663,7 +679,8 @@ function standardWidths(f: PDFDict, reads: Reads): { map: Map<number, number>; d
   const base = f.lookup(PDFName.of("BaseFont"));
   const name = base instanceof PDFName ? base.decodeText() : "";
   const looks = STANDARD.find(([is]) => is.test(name))?.[1];
-  if (!looks) return null;
+  // Ses 224 signes comptent comme ceux d'un tableau : 40 000 polices sur une page arrêtaient le site 4,5 s (C13-238).
+  if (!looks || (reads.left -= 224) < 0) return null;
   const font = Font.load(looks[(/bold/i.test(name) ? 1 : 0) + (/italic|oblique/i.test(name) ? 2 : 0)]!);
   const map = new Map<number, number>();
   for (const [ch, code] of simpleCodes(f, reads).map) {

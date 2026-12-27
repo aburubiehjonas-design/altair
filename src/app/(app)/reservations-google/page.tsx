@@ -8,12 +8,14 @@ import { todayParis } from "@/lib/web/scope";
 import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
-import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
+import { addDays } from "@/lib/reservations/rules";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
 import {
+  closedAmong,
   closedElsewhere,
   closedWeekdaysBookable,
   openOnGoogle,
@@ -28,7 +30,7 @@ import { eventKindLabel } from "@/lib/quotes/rules";
 import { formatPhone } from "@/lib/contact";
 import { PagePublique } from "./page-publique";
 import { PlacesDesGroupes } from "./groupes";
-import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
+import { expectedGroups, groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 
 export const metadata: Metadata = { title: "Réservations" };
 
@@ -65,6 +67,16 @@ export default async function ReservationsGooglePage({
       openOnGoogle(s.ctx, est.id, today),
       closedWeekdaysBookable(s.ctx, est.id),
     ]);
+  const listed = [...upcoming.days, ...upcoming.later].map((d) => d.day);
+  const closed = await closedAmong(s.ctx, est.id, today, listed);
+  const near = addDays(today, UPCOMING_DAYS - 1);
+  // Les groupes du Club ne sont pas des réservations : dits à côté, jamais mélangés aux couverts réservés (C04-320).
+  const groups = await expectedGroups(
+    s.ctx,
+    [est.id],
+    today,
+    listed.at(-1) && listed.at(-1)! > near ? listed.at(-1)! : near,
+  );
   /** Demande de groupe acceptée, venue de Groupes : le formulaire d'ajout s'ouvre rempli. */
   const asked =
     typeof sp.demande === "string" && canManage && hasPermission(s.ctx, "quotes.view")
@@ -96,7 +108,7 @@ export default async function ReservationsGooglePage({
         }
       />
 
-      <Chiffres covers={covers} upcoming={upcoming} clients={clients} />
+      <Chiffres covers={covers} groups={groups.filter((g) => g.day <= near)} upcoming={upcoming} clients={clients} />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
@@ -165,6 +177,8 @@ export default async function ReservationsGooglePage({
           onlyGoogle={onlyGoogle}
           upcoming={upcoming}
           canManage={canManage}
+          closed={closed}
+          groups={groups}
           from={from}
         />
       </div>

@@ -44,6 +44,12 @@ export function EstablishmentScope({
 
   const key = searchKey(q);
   const montre = (name: string) => !key || searchKey(name).includes(key);
+  const cocher = (oui: boolean) => {
+    const cases = [...(cadre.current?.querySelectorAll<HTMLInputElement>('input[name="establishmentIds"]') ?? [])];
+    const noms = new Map(ests.map((e) => [e.id, e.name]));
+    // Un vrai toucher sur chaque case : le formulaire voit le changement et garde la saisie comme d'habitude.
+    for (const c of cases) if (c.checked !== oui && montre(noms.get(c.value) ?? "")) c.click();
+  };
   return (
     <fieldset
       ref={cadre}
@@ -107,10 +113,27 @@ export function EstablishmentScope({
             <span className="text-meta text-muted" role="status" data-establishment-count>
               {choisis} sur {ests.length}
             </span>
+            {/* Grand groupe : 63 cases une par une (C07-162). Après une recherche, seulement les établissements trouvés. */}
+            {[true, false].map((oui) => (
+              <button
+                key={String(oui)}
+                type="button"
+                onClick={() => cocher(oui)}
+                className="min-h-9 rounded-btn px-2 text-meta font-semibold text-accent hover:bg-surface-2 pointer-coarse:min-h-11"
+              >
+                {oui ? "Tout cocher" : "Tout décocher"}
+                {key && <span className="sr-only"> parmi les établissements trouvés</span>}
+              </button>
+            ))}
           </div>
         )}
         {/* Grand groupe : la liste défile dans son cadre, « Enregistrer » reste à portée (audit 360° C07-015). */}
-        <div className={cn("flex flex-wrap gap-2", ests.length > 12 && "max-h-72 overflow-y-auto py-1")}>
+        <div
+          className={cn(
+            "grid gap-2 sm:grid-cols-2 lg:grid-cols-3",
+            ests.length > 12 && "max-h-72 overflow-y-auto rounded-btn border border-border bg-surface-2 p-2",
+          )}
+        >
           {/* Établissements déjà donnés en tête : dans un grand groupe, ils se perdaient au milieu de la liste. */}
           {[...ests]
             .sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)))
@@ -130,7 +153,7 @@ export function EstablishmentScope({
                   defaultChecked={selected.includes(e.id)}
                   className="h-4 w-4 shrink-0"
                 />
-                {e.name}
+                <span className="min-w-0 break-words">{e.name}</span>
               </label>
             ))}
           {!!key && !ests.some((e) => montre(e.name)) && (

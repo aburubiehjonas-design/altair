@@ -275,6 +275,9 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "sales.product_recipe.set": "produit vendu associé à une fiche technique",
+  "sales.product_recipe.ignore": "produit vendu mis hors stock",
+  "sales.product_recipe.delete": "lien entre un produit vendu et sa fiche supprimé",
   // Actions affichées « … : autre action » avant l'audit 360° (chantier 11, lot 13).
   "onboarding.step_skip": "Mise en place : étape passée",
   "onboarding.step_unskip": "Mise en place : étape reprise",
@@ -294,6 +297,7 @@ const EXACT: Record<string, string> = {
   "review.reply_removed": "Avis client : réponse retirée",
   "google_post.rejected": "Publication Google : refusée par Google",
   "google_post.gone": "Publication Google : disparue de Google",
+  "google_photo.gone": "Photo de la fiche Google : disparue de Google",
   "google_post.autopublish_on": "Publication Google : publication automatique activée",
   "google_post.autopublish_off": "Publication Google : publication automatique désactivée",
   "media.reuse": "Photothèque : photo déjà présente réutilisée",
@@ -309,6 +313,7 @@ const EXACT: Record<string, string> = {
   "hour_bank.disable": "Bande d'heures : désactivée",
   "payroll.acompte.unpaid": "Acompte : versement annulé",
   "payroll.acompte.reminder": "Demande d'acompte sans réponse : rappel envoyé",
+  "clock.missed_out_reminder": "Départ non pointé : rappel envoyé au salarié",
   "absence_request.reminder": "Demande d'absence sans réponse : rappel envoyé",
   "price_rise.notice": "Hausses de prix : alerte envoyée",
   "haccp.hygiene_training.reminder": "Formation hygiène à renouveler : rappel envoyé",
@@ -335,6 +340,7 @@ const EXACT: Record<string, string> = {
   "haccp.pms_families": "Plan de maîtrise sanitaire : familles de production modifiées",
   "haccp.pms_ccp": "Plan de maîtrise sanitaire : points critiques modifiés",
   "compliance.sos_dossier": "SOS contrôle : dossier préparé",
+  "dish_quality.cancel": "Qualité des plats : contrôle annulé",
   "dish_quality.target": "Qualité des plats : portion et dressage attendus modifiés",
   "pennylane.pay_decision": "Pennylane : décision de paiement d'une facture",
   "credit_request.settlement": "Avoir : règlement enregistré",
@@ -605,6 +611,7 @@ const EXACT: Record<string, string> = {
   "platform.client_rename": "Compte client renommé",
   "platform.db_view": "Base de données consultée",
   "platform.data_room_export": "Chiffres clés exportés",
+  "platform.client_list_export": "Liste des clients téléchargée",
   "platform.client_delete_planned": "Suppression du client programmée",
   "platform.client_delete_cancel": "Suppression du client annulée",
   "platform.cost_add": "Coût d'ALTAIR ajouté",
@@ -748,6 +755,7 @@ const EXACT: Record<string, string> = {
   "accident.erase": "Accidents de plus de 5 ans effacés",
   "accident.declare": "Accident avec arrêt noté comme déclaré",
   "accident.undeclare": "Accident avec arrêt remis à déclarer",
+  "register.uncomplete": "Rapport remis comme avant une intervention annulée",
   "register.returned": "Équipement rendu par un salarié, noté ou annulé",
   "register.export": "Fiches de remise d'équipements imprimées",
   "accident.export": "Registre des accidents bénins imprimé",

@@ -527,7 +527,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Question » ou « Problème ».",
       "Écrivez ce que vous vouliez faire et ce qui s'est passé, avec vos mots.",
-      "Envoyez : vous retrouvez la réponse dans la même page, et vous êtes prévenu.",
+      "Touchez « Envoyer à ALTAIR » : vous retrouvez la réponse dans la même page, et vous êtes prévenu.",
     ],
     href: "/idees",
     open: "Écrire à ALTAIR",
@@ -630,7 +630,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Fermer votre compte, ou annuler la fermeture",
     steps: [
       "Téléchargez d'abord l'archive de vos données.",
-      "Retapez le nom du compte, tapez votre mot de passe et confirmez : il est effacé 30 jours plus tard.",
+      "Retapez le nom du compte, tapez votre mot de passe, puis touchez le bouton qui le ferme dans 30 jours.",
       "Vous changez d'avis ? Revenez ici avant cette date et touchez « Annuler la fermeture ».",
     ],
     tip: "Seul le propriétaire du compte peut le faire. Il est prévenu une semaine avant l'effacement.",
@@ -660,8 +660,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le restaurant à supprimer.",
       "Descendez tout en bas de sa fiche et touchez « Supprimer cet établissement… ».",
-      "Lisez ce qui sera effacé et gardez une archive.",
-      "Confirmez avec votre mot de passe.",
+      "Lisez ce qui sera effacé et téléchargez l'archive : sans elle, le bouton final reste gris.",
+      "Retapez le nom du restaurant et votre mot de passe, puis touchez « Supprimer définitivement l'établissement ».",
     ],
     tip: "La suppression est définitive. Le propriétaire du compte en est prévenu.",
     href: "/administration",
@@ -683,7 +683,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le nom de la personne.",
       "Tout en bas de sa fiche, touchez « Lui transférer la direction ».",
-      "Tapez votre mot de passe et confirmez : elle devient propriétaire et vous restez administrateur.",
+      "Tapez votre mot de passe, puis touchez « Transférer » : elle devient propriétaire et vous restez administrateur.",
     ],
     tip: "La personne doit s'être déjà connectée une fois. Seul le propriétaire du compte voit ce bouton.",
     href: "/administration/membres",
@@ -1081,7 +1081,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Vérifiez vos heures, jour par jour.",
       "Une erreur ? Parlez-en à votre responsable avant de signer.",
-      "Signez au doigt dans le cadre, puis validez.",
+      "Signez au doigt dans le cadre, puis touchez « Je signe mes horaires ».",
     ],
     href: "/mon-planning/signer",
     open: "À signer",
@@ -1168,7 +1168,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     title: "Donner mes disponibilités",
     steps: [
       "Indiquez les jours et les heures où vous pouvez travailler.",
-      "Enregistrez : votre responsable est prévenu, et les voit quand il prépare le planning.",
+      "Touchez « Enregistrer les disponibilités » : votre responsable est prévenu, et les voit quand il prépare le planning.",
     ],
     href: "/mon-planning/disponibilites",
     open: "Mes disponibilités",
@@ -1194,6 +1194,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Choisissez le mois avec les flèches.",
       "Comparez les heures prévues et les heures faites.",
+      "Dans « Mes pointages », relisez vos arrivées et vos départs, jour par jour.",
       "Plus bas, lisez vos congés payés disponibles.",
     ],
     tip: "C'est une indication : la fiche de paie fait foi.",
@@ -1210,6 +1211,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "congés il me reste",
       "heures de nuit",
       "heures fausses",
+      "mes pointages",
+      "voir mes anciens pointages",
       "solde",
       "compteur",
       "heures supplémentaires",
@@ -1226,7 +1229,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Arrivée » quand vous commencez. Le téléphone demande votre position ? Acceptez.",
       "En partant, signez à nouveau, puis touchez « Départ ». Vos pointages du jour s'affichent dessous.",
     ],
-    tip: "Cette page ne s'ouvre pas ? Votre restaurant ne l'utilise pas : pointez sur la borne.",
+    tip: "Départ oublié hier ? Touchez « Arrivée » : votre responsable corrigera l'heure d'hier. La page ne s'ouvre pas ? Pointez sur la borne.",
     href: "/mon-planning/pointer",
     open: "Pointer",
     needs: ["self.view"],
@@ -1283,7 +1286,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     title: "Changer mon mot de passe",
     steps: [
       "Touchez « Mot de passe ».",
-      "Tapez l'ancien, puis le nouveau : 12 caractères au moins.",
+      "Tapez l'ancien, puis deux fois le nouveau : 12 caractères au moins. Touchez « Changer le mot de passe ».",
       "Téléphone perdu ? Ouvrez « Appareils connectés » et déconnectez les autres appareils.",
     ],
     href: "/mon-planning/compte",
@@ -1298,7 +1301,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Photo de profil ».",
       "Touchez « Choisir une photo » et prenez-la, ou choisissez-la sur votre téléphone.",
-      "Enregistrez : elle remplace vos initiales.",
+      "Touchez « Enregistrer la photo » : elle remplace vos initiales.",
     ],
     tip: "Vous seul la voyez.",
     href: "/mon-planning/compte",

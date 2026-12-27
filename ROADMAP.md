@@ -1,5 +1,22 @@
 # Feuille de route
 
+**27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
+**27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.
+
+**27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
+**27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
+**27/12/2026 (v0.2861.0)** : Aide, audit 360°, tours 105 à 107 : dernier bouton de chaque geste écrit (bulletins de paie, facture client, commande groupée, accès d'un salarié…), une trentaine de guides corrigés, 61 questions nouvelles.
+
+**27/12/2026 (v0.2883.0)** : Aide, audit 360°, tours 108 à 110 : quatre guides (mois de paie verrouillé, signature du dératiseur, jour noté fermé, logo sur la carte d'avis), test qui impose le nom du bouton final, 42 questions nouvelles.
+
+**27/12/2026 (v0.2885.0)** : Achats, audit 360°, tours 71 à 74 : prix inconnus jamais comptés 0 €, vrais écarts de stock en premier, consigne d'un avoir, hausses de prix plus claires.
+
+**27/12/2026 (v0.2856.0)** : HACCP, audit 360°, tours 83 à 86 : l'historique complet montre et exporte aussi la décongélation, les thermomètres, les actions correctives, les nuisibles et le laboratoire ; un contrôle de plat mal saisi s'annule avec un motif (C01-359 à 362, migration 0326).
+
+**27/12/2026 (v0.2852.0)** : Cybersécurité, tours 121 à 123 : pages PDF très chargées lues et converties sans ralentir le site, journaux de la base et du serveur sans donnée personnelle ni mot de passe (C13-233 à C13-236).
+**27/12/2026 (v0.2855)** : Achats, tours 67 à 70 : catégories reconnues à l'import des fiches techniques, prix de la fiche dès la première offre du fournisseur habituel, refus et imports expliqués.
+**27/12/2026 (v0.2864)** : Google, tours 73 à 75 : réponse d'une personne gardée quand le client change sa note, avis confié jamais répondu tout seul, restaurants nommés « Étoiles », modèles de réponse sans vide, code d'inscription fidélité unique.
+
 **27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 
 **27/12/2026 (v0.2800)** : Marketing, tours 69 à 71 : demandes de réservation restées sans réponse gardées à l'écran, deux fiches client au même téléphone modifiables, jour de fermeture signalé sur une publication.
@@ -19,17 +36,8 @@
 **27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
 **27/12/2026 (v0.2806.0)** : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
 
-**27/12/2026 (v0.12010.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
-
-**27/12/2026 (v0.11810.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 **27/12/2026 (v0.2807)** : Cybersécurité, tours 115 à 117 : une commande validée, un planning publié et un produit créé depuis une facture s'enregistrent en une seule fois.
 **27/12/2026 (v0.2823.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
-
-**27/12/2026 (v0.12310.0)** : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
-
-**27/12/2026 (v0.12010.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
-
-**27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 
 **27/12/2026 (v0.2759)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
 
@@ -40,10 +48,7 @@
 **27/12/2026 (v0.2762)** : Achats, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock.
 **27/12/2026 (v0.2778.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 
-**27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
 **27/12/2026 (v0.2781)** : Google, tours 63 à 68 : réponses et actualités gardées en attente si la fiche est suspendue, une seule alerte, rien ne reste « en cours » sans fin, réponse prévue quand le client monte sa note.
-
-**27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
 
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 **27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
@@ -233,6 +238,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.2786.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 87 à 89. Une facture de réparation n'est plus comptée deux fois (C06-227, C06-228), historique des pannes dans l'ordre (C06-229), entretien, fiche, coûts et pannes bloquantes lus par IA.LTAIR (C06-230 à C06-235). Sans migration.
 - v0.2801.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 90 à 92. La recherche ouvre la fiche d'une hotte ou d'un four et trouve les moyens de secours (C06-236, C06-237), IA.LTAIR donne les règles de sécurité, d'accident et de document unique avec leur source (C06-238 à C06-240). Sans migration.
 - v0.2803.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 93 à 95. Un passage prévu ne disparaît plus à tort (C06-241, C06-242) ; IA.LTAIR répond sur les devis, les dépanneurs nommés, l'annuaire, la hotte, les interventions et les attestations de vigilance (C06-243 à C06-252). Sans migration.
+- v0.2872.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 99 à 101. Une visite annulée rend à la panne son étape d'avant (C06-261) et retire son texte du rapport (C06-262), une action faite par erreur quitte les mesures existantes (C06-263) ; IA.LTAIR compte les accidents, les réserves et les risques, et reconnaît un feu (C06-264 à C06-267).
 - v0.2836.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 96 à 98. Une réparation chiffrée avec sa visite n'attend plus de facture (C06-253), les montants mal tapés sont refusés (C06-254), une panne clôturée le dit sur téléphone (C06-255) ; IA.LTAIR répond sur l'état du matériel, les coûts et les réparateurs (C06-256 à C06-260). Pas de migration.
 - v0.12060.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 90 à 92. La recherche ouvre la fiche d'une hotte ou d'un four et trouve les moyens de secours (C06-236, C06-237), IA.LTAIR donne les règles de sécurité, d'accident et de document unique avec leur source (C06-238 à C06-240). Sans migration.
 - v0.11900.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 87 à 89. Une facture de réparation n'est plus comptée deux fois (C06-227, C06-228), historique des pannes dans l'ordre (C06-229), entretien, fiche, coûts et pannes bloquantes lus par IA.LTAIR (C06-230 à C06-235). Sans migration.

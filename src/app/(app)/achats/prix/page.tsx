@@ -6,7 +6,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listTrackedItems } from "@/lib/services/purchasing/purchases-analyse";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
-import { EXPENSE_CATEGORIES, fmtThreshold, formatUnitPrice } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, fmtThreshold, formatUnitPrice, hasNoRise } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { FigureInline } from "@/components/finance/figure";
@@ -191,8 +191,13 @@ export default async function PricesPage({
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="case-ligne text-right whitespace-nowrap" data-label="Impact annuel">
-                        {r ? (
+                      <td
+                        className={`case-ligne text-right whitespace-nowrap ${vide(!!r && hasNoRise(r.measure))}`}
+                        data-label="Impact annuel"
+                      >
+                        {r && hasNoRise(r.measure) ? (
+                          <span className="text-muted">—</span>
+                        ) : r ? (
                           <FigureInline figure={r.impact} prefix="+" />
                         ) : (
                           <span className="text-xs text-muted">Donnée manquante</span>

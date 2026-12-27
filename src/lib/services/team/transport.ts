@@ -23,7 +23,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { sealFileData } from "@/lib/team/file-crypt";
-import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
+import { employeesWithAccess, MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
 import {
   PASS_KIND_CODES,
   TRANSPORT_STATUSES,
@@ -532,7 +532,7 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
       .from(P)
       .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
     if (!p) throw new TransportError("Abonnement introuvable.");
-    await loadEmployee(ctx, p.employeeId, tx as unknown as DB);
+    const e = await loadEmployee(ctx, p.employeeId, tx as unknown as DB);
     await tx.delete(P).where(eq(P.id, p.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -548,6 +548,19 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
         coverEnd: p.coverEnd,
         review: p.review,
       },
+    });
+    // Supprimé, il ne répond plus à la demande de ce mois : le salarié est de nouveau relancé, comme après un refus (C16-261).
+    const others = await reopenRequests(tx, p);
+    // Envoyé par le salarié : il attendait son remboursement et n'en savait rien. Rien pour un envoi en double ou déjà refusé.
+    if (others.length || p.source !== "salarie" || p.review === "refuse" || !e.userId || e.userId === ctx.userId)
+      return;
+    await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+      category: "documents_rh",
+      kind: "justificatif_transport",
+      title: "Justificatif de transport supprimé",
+      body: `${passKindLabel(p.kind)} : votre responsable l'a retiré. Envoyez-en un autre, ou voyez avec lui si vous ne savez pas pourquoi.`,
+      href: "/mon-planning/transport",
+      email: false,
     });
   });
 }
@@ -581,7 +594,7 @@ export async function sendTransportRequests(
   let sent = 0,
     skipped = 0,
     noAccess = 0;
-  const reachable = await withAccess(
+  const reachable = await employeesWithAccess(
     ctx.organizationId,
     targets.map((t) => t.employeeId),
     dbx,
@@ -637,23 +650,6 @@ export async function sendTransportRequests(
     else skipped++;
   }
   return { sent, skipped, noAccess };
-}
-
-/**
- * Salariés qui ouvrent Mon espace. Pour les autres, rien n'est noté comme demandé (C16-215) : la page disait « Demande envoyée »
- * alors que personne n'avait rien reçu, et la demande ne repartait plus du mois.
- */
-async function withAccess(organizationId: string, employeeIds: string[], dbx: DB): Promise<Set<string>> {
-  if (!employeeIds.length) return new Set();
-  const E = schema.employees,
-    M = schema.memberships;
-  const rows = await dbx
-    .select({ id: E.id })
-    .from(E)
-    .innerJoin(M, and(eq(M.userId, E.userId), eq(M.organizationId, E.organizationId)))
-    .innerJoin(schema.users, and(eq(schema.users.id, M.userId), isNull(schema.users.disabledAt)))
-    .where(and(eq(E.organizationId, organizationId), inArray(E.id, employeeIds)));
-  return new Set(rows.map((r) => r.id));
 }
 
 /** Délai avant la seconde relance automatique d'une demande restée sans réponse (audit RH du 21/12, RH-15). */
@@ -712,7 +708,7 @@ export async function sendTransportSecondReminders(
       .map((a) => a.entityId),
   );
   let sent = 0;
-  const reachable = await withAccess(
+  const reachable = await employeesWithAccess(
     ctx.organizationId,
     old.map((o) => o.employeeId),
     dbx,
