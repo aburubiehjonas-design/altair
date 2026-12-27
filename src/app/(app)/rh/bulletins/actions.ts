@@ -76,7 +76,7 @@ export async function distributePayslipBatchAction(_p: FormState, f: FormData): 
     : "";
   return {
     status: "success",
-    message: `${r.employees} bulletin${r.employees > 1 ? "s" : ""} rangé${r.employees > 1 ? "s" : ""} dans les dossiers et visible${r.employees > 1 ? "s" : ""} dans Mon planning.${skipped}`,
+    message: `${r.employees} bulletin${r.employees > 1 ? "s" : ""} rangé${r.employees > 1 ? "s" : ""} dans les dossiers, à lire dans Mon planning pour ceux qui y ont accès.${skipped}`,
   };
 }
 

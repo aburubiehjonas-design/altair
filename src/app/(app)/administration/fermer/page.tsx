@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -26,12 +26,27 @@ const panel = "rounded-[var(--radius-card)] border border-border bg-surface p-5"
 
 /** Retour vers l'entrée allumée dans le menu (C07-141) : la page s'ouvre depuis Mon compte et y revient, droits du journal ou non. */
 const Back = () => (
-  <Link
-    href="/profil"
-    className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg"
-  >
-    <ChevronLeft aria-hidden className="h-4 w-4" /> Mon compte
-  </Link>
+  <nav aria-label="Fil d'Ariane" className="mb-3">
+    <Link
+      href="/profil"
+      className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg sm:hidden"
+    >
+      <ChevronLeft aria-hidden className="h-4 w-4" /> Mon compte
+    </Link>
+    {/* Ordinateur et tablette : même présentation que les autres pages de détail (C07-161). */}
+    <ol className="hidden items-center gap-1 text-meta text-muted sm:flex">
+      <li>Réglages</li>
+      <li className="flex items-center gap-1">
+        <ChevronRight aria-hidden className="h-3.5 w-3.5" />
+        <Link
+          href="/profil"
+          className="rounded px-0.5 py-1 hover:text-fg hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
+        >
+          Mon compte
+        </Link>
+      </li>
+    </ol>
+  </nav>
 );
 
 /** Étape numérotée : cochée une fois faite, en gris tant que la précédente manque. */

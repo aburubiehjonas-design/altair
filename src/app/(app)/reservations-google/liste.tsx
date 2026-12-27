@@ -18,6 +18,7 @@ export function ListeReservations({
   onlyGoogle,
   upcoming,
   canManage,
+  closed,
   from,
 }: {
   est: { id: string };
@@ -26,6 +27,7 @@ export function ListeReservations({
   onlyGoogle: boolean;
   upcoming: AVenir;
   canManage: boolean;
+  /** Jours affichés où le restaurant est noté fermé. */ closed: ReadonlySet<string>;
   /** Demande de groupe à noter. */ from: Partial<BookingValues> | null;
 }) {
   const bySource = (list: typeof upcoming.days) =>
@@ -46,11 +48,12 @@ export function ListeReservations({
     shownLater = openDays(later, jour);
   const dayBlock = (d: (typeof days)[number], shown: Set<string>) =>
     shown.has(d.day) ? (
-      <BookingDay key={d.day} d={d} today={today} manage={canManage} />
+      <BookingDay key={d.day} d={d} today={today} manage={canManage} closed={closed.has(d.day)} />
     ) : (
       <FoldedDay
         key={d.day}
         d={d}
+        closed={closed.has(d.day)}
         href={`/reservations-google?${new URLSearchParams({ e: est.id, ...(onlyGoogle ? { v: "google" } : {}), j: d.day })}#jour-${d.day}`}
       />
     );

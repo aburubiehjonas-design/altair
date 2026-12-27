@@ -20,11 +20,13 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { hasPermission } from "@/lib/auth/permissions";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { moduleSettingsFor } from "@/lib/shell/module-settings";
-import { EmptyState, PageHeader } from "@/components/ui/primitives";
+import { buttonClass, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
 
 export const metadata: Metadata = { title: "Réglages des modules" };
@@ -63,6 +65,8 @@ const iconFor = (href: string): LucideIcon =>
 export default async function ModuleSettingsPage() {
   const s = await requirePage("structure.view");
   const view = viewOf(s.org);
+  // Sans restaurant, chaque ligne ramenait à « Mes restaurants » (C07-165).
+  const vide = !(await listEstablishments(s.ctx)).length;
   const cards = moduleSettingsFor(
     (slug) => moduleVisible(slug, view),
     (p) => hasPermission(s.ctx, p),
@@ -70,7 +74,18 @@ export default async function ModuleSettingsPage() {
   return (
     <>
       <PageHeader eyebrow="Réglages" title="Modules" description="Les réglages de chaque module, au même endroit." />
-      {cards.length === 0 ? (
+      {vide && hasPermission(s.ctx, "structure.manage") ? (
+        <EmptyState
+          title="Créez d'abord votre restaurant"
+          action={
+            <Link href="/administration" className={buttonClass()}>
+              Mes restaurants
+            </Link>
+          }
+        >
+          Les réglages de chaque module s&apos;ouvrent dès qu&apos;il existe.
+        </EmptyState>
+      ) : cards.length === 0 ? (
         <EmptyState title="Aucun réglage de module pour votre accès">
           Vos modules n&apos;ont rien à régler ici, ou votre accès ne permet pas de les régler. La direction peut
           l&apos;ouvrir dans Réglages › Équipe et accès.

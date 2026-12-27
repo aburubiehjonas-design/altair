@@ -133,29 +133,35 @@ export async function uploadFileAction(_p: FormState, f: FormData): Promise<Form
   const id = str(f, "employeeId");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez un fichier." };
-  let dup: Awaited<ReturnType<typeof uploadEmployeeFileDetailed>>["duplicate"];
+  let r: Awaited<ReturnType<typeof uploadEmployeeFileDetailed>>;
   try {
-    dup = (
-      await uploadEmployeeFileDetailed(s.ctx, id, {
-        category: str(f, "category"),
-        title: str(f, "title"),
-        period: str(f, "period"),
-        fileName: file.name,
-        bytes: await octetsRecus(file),
-        visibleToEmployee: f.get("hidden") !== "on",
-      })
-    ).duplicate;
+    r = await uploadEmployeeFileDetailed(s.ctx, id, {
+      category: str(f, "category"),
+      title: str(f, "title"),
+      period: str(f, "period"),
+      fileName: file.name,
+      bytes: await octetsRecus(file),
+      visibleToEmployee: f.get("hidden") !== "on",
+      announce: true,
+    });
   } catch (e) {
     return fail(e);
   }
   revalidatePath(`/equipe/${id}`);
   // Doublon exact : signalé, jamais bloquant.
+  const dup = r.duplicate;
   const note = !dup
     ? ""
     : "hidden" in dup
       ? " Ce fichier est identique à un fichier déjà déposé que vous ne pouvez pas consulter."
       : ` Ce fichier est identique à « ${dup.title} », déjà déposé.`;
-  return { status: "success", message: `Fichier déposé.${note}` };
+  const told =
+    r.notice === "prevenu"
+      ? " Le salarié est prévenu dans son espace."
+      : r.notice === "sans_acces"
+        ? " Cette personne n'a pas accès à son espace : remettez-lui le document vous-même."
+        : "";
+  return { status: "success", message: `Fichier déposé.${note}${told}` };
 }
 
 export async function deleteFileAction(_p: FormState, f: FormData): Promise<FormState> {

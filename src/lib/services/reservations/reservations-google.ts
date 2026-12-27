@@ -12,7 +12,7 @@ import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { birthdayNear } from "@/lib/marketing/rules";
-import { loadCustomer } from "@/lib/services/reservations/customers";
+import { loadCustomer, notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { visitNotStamped } from "@/lib/services/reservations/visits";
 
 export const UPCOMING_DAYS = 14;
@@ -311,8 +311,9 @@ export async function bookingClients(ctx: AccessContext, establishmentId: string
   const [r] = await dbx
     .select({
       total: sql<number>`count(*)::int`,
-      email: sql<number>`count(*) filter (where ${C.consentEmail} and coalesce(${C.email}, '') <> '')::int`,
-      whatsapp: sql<number>`count(*) filter (where ${C.consentWhatsapp} and coalesce(${C.phone}, '') <> '')::int`,
+      // Mêmes règles que les envois (C04-318) : un refus sur l'autre fiche du client compte, une adresse ou un numéro une fois.
+      email: sql<number>`count(distinct lower(${C.email})) filter (where ${C.consentEmail} and coalesce(${C.email}, '') <> '' and ${notRefusedElsewhere("email")})::int`,
+      whatsapp: sql<number>`count(distinct ${C.phone}) filter (where ${C.consentWhatsapp} and coalesce(${C.phone}, '') <> '' and ${C.phone} !~ '^[+]33[1-589]' and ${notRefusedElsewhere("whatsapp")})::int`,
       recent: sql<number>`count(*) filter (where ${C.createdAt} >= ${addDays(today, -29)}::date)::int`,
     })
     .from(C)

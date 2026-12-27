@@ -217,6 +217,8 @@ export default async function EquipmentPage({
                       {sheet.due === "overdue" ? "En retard, " : ""}
                       {fr(sheet.nextDue)}
                     </Badge>
+                  ) : visit ? (
+                    "Rendez-vous pris"
                   ) : (
                     "Non prévu"
                   )}

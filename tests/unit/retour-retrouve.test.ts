@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { nommer } from "@/lib/web/replis";
 
 /** Audit 360°, chantier 11, lot 16 : on ouvrait la 40e ligne d'une liste, on revenait, et tout recommençait. */
@@ -34,7 +35,7 @@ describe("un formulaire branché directement sur une action montre qu'il attend"
     ["src/app/(app)/haccp/nettoyage/plan/boutons.tsx", "moveCleaningAction"],
     ["src/app/(app)/planning/bande-heures/page.tsx", "toggleHourBankAction"],
   ])("%s", (f, action) => {
-    const blocs = readFileSync(f, "utf8")
+    const blocs = lirePage(f)
       .split("<form")
       .filter((b) => b.includes(`action={${action}}`));
     expect(blocs.length).toBeGreaterThan(0);

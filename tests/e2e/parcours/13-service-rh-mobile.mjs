@@ -46,6 +46,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await m.page.getByRole("heading", { name: "Trésorerie" }).first().waitFor();
     await g.page.reload();
     await g.page.waitForLoadState("networkidle");
+    // C07-163 : le réglage fin s'ouvre replié, son titre annonce l'écart avec le rôle.
+    await g.page.locator("[data-custom-access]", { hasText: /1/ }).click();
     acceptNextConfirm(g.page);
     await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
     // Plus d'écart avec le rôle : le bouton disparaît de la page rechargée.

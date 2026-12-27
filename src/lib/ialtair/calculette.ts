@@ -104,6 +104,18 @@ function prixAuRepere(quoi: string, cout: D): Calcul | null {
   };
 }
 
+/** Montant, « ht » ou « ttc », taux : la TVA comprise dedans, ou à ajouter. */
+const montantDeTva: Regle[1] = (m) => {
+  const base = lire(m[1]!);
+  const taux = lire(m[3]!);
+  const tva = m[2] === "ht" ? base.times(taux).div(100) : base.minus(base.div(taux.div(100).plus(1)));
+  return {
+    titre: "TVA",
+    texte: `${eur(tva)} de TVA ${m[2] === "ht" ? "à ajouter à" : "dans"} ${eur(base)} ${m[2]!.toUpperCase()} à ${dit(taux)} %.`,
+    detail: [],
+  };
+};
+
 const REGLES: readonly Regle[] = [
   // « Une bouteille achetée 8 €, je la vends combien ? » : la boisson suit la TVA de l'alcool.
   [
@@ -817,17 +829,32 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
-  // « Combien de TVA sur 3 500 € de ventes TTC à 10 % »
+  // « Combien de TVA sur 3 500 € de ventes TTC à 10 % », « 150 € TTC à 20 %, ça fait combien de TVA » (C19-349).
   [
-    new RegExp(`^combien de tva (?:sur|dans|pour) ${N}${E}(?: de \\w+)? (ht|ttc)(?: a)? ${N} ?%$`),
+    new RegExp(
+      `^(?:(?:combien de |quelle est la |calcule la |montant de la |la )?tva (?:sur|dans|pour|de) )${N}${E}(?: de \\w+)? (ht|ttc)(?: a)? ${N} ?%$`,
+    ),
+    montantDeTva,
+  ],
+  [
+    new RegExp(
+      `^${N}${E} (ht|ttc)(?: a)? ${N} ?%(?: de tva)? (?:(?:ca |cela )?(?:fait|donne|represente) )?(?:combien de|quelle|quel montant de) tva$`,
+    ),
+    montantDeTva,
+  ],
+  // « HT de 22 € à 10 % », « 22 € TTC à 10 % en HT » : le taux dit suffit.
+  [
+    new RegExp(
+      `^(?:(?:quel est )?(?:le )?(?:prix |montant )?(?:ht|hors taxes?) (?:de|pour) ${N}${E}(?: ttc)?(?: a)? ${N} ?%|${N}${E} ttc a ${N} ?% (?:en |ca fait combien en |combien en )?(?:ht|hors taxes?))$`,
+    ),
     (m) => {
-      const base = lire(m[1]!);
-      const taux = lire(m[3]!);
-      const tva = m[2] === "ht" ? base.times(taux).div(100) : base.minus(base.div(taux.div(100).plus(1)));
+      const ttc = lire((m[1] ?? m[3])!);
+      const taux = lire((m[2] ?? m[4])!);
+      const ht = ttc.div(taux.div(100).plus(1));
       return {
-        titre: "TVA",
-        texte: `${eur(tva)} de TVA dans ${eur(base)} ${m[2]!.toUpperCase()} à ${dit(taux)} %.`,
-        detail: [],
+        titre: "Du TTC au HT",
+        texte: `${eur(ttc)} TTC font ${eur(ht)} HT avec une TVA de ${dit(taux)} %.`,
+        detail: [`TVA : ${eur(ttc.minus(ht))}`],
       };
     },
   ],
