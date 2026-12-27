@@ -5,6 +5,7 @@
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
+import { photoCoupee } from "@/lib/images/photo-coupee";
 import { UnsafeImageError, loadImageSafe } from "@/lib/images/safe-image";
 import { AccountError } from "@/lib/services/account/account";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -17,6 +18,8 @@ type Meta = { ip: string | null };
 async function squareJpeg(bytes: Uint8Array): Promise<Buffer> {
   try {
     const img = await loadImageSafe(bytes);
+    // Envoi interrompu : le décodeur l'accepte et rend une image vide ou grise, gardée comme si tout allait bien.
+    if (photoCoupee(bytes)) throw new AccountError("Photo arrivée incomplète. Choisissez-la à nouveau.");
     const { createCanvas } = await import("@napi-rs/canvas");
     const c = createCanvas(PHOTO_SIDE, PHOTO_SIDE);
     const g = c.getContext("2d");
@@ -27,6 +30,7 @@ async function squareJpeg(bytes: Uint8Array): Promise<Buffer> {
     g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, PHOTO_SIDE, PHOTO_SIDE);
     return await c.encode("jpeg", 85);
   } catch (e) {
+    if (e instanceof AccountError) throw e;
     // Image refusée par le décodeur (`InvalidArg`) : une réponse normale, pas une panne à signaler.
     const refused = e instanceof UnsafeImageError || (e as { code?: string }).code === "InvalidArg";
     if (!refused) console.error("[photo de profil]", e);

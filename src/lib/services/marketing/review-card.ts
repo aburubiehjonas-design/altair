@@ -29,6 +29,7 @@ import { contactShown, googleListingInfo } from "@/lib/services/marketing/seo";
 import { reviewQrUrl } from "@/lib/services/marketing/review-platforms";
 import { DomainError } from "@/lib/errors";
 import { logged } from "@/lib/fallback";
+import { photoCoupee } from "@/lib/images/photo-coupee";
 import { MAX_PDF_PNG_PIXELS, loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 
 export class ReviewCardError extends DomainError {}
@@ -166,6 +167,7 @@ export async function saveCardLogo(
     // Trop de pixels : le PDF se ferait sans le logo, sans prévenir. Refusé ici, avec la raison.
     const h = readImageHeader(logo);
     if (!h || !safeToDecode(logo)) throw new ReviewCardError("Image de logo illisible ou trop grande.");
+    if (photoCoupee(logo)) throw new ReviewCardError("Logo arrivé incomplet. Choisissez-le à nouveau.");
     if (mime !== "image/jpeg" && h.width * h.height > MAX_PDF_PNG_PIXELS)
       throw new ReviewCardError("Logo trop grand pour l'impression : 3 000 × 3 000 pixels suffisent.");
     set = { cardLogo: Buffer.from(logo), cardLogoMime: mime };
