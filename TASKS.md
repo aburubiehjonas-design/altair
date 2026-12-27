@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.11240.0 (audit 360°, chantier 11, tours 86 à 88) : pages imprimées sans colonne coupée, planning et présence sur feuille couchée ; « 1 234,50 € » accepté dans les factures envoyées à Pennylane (C11-130, C11-131).
+- [x] v0.11240.0 (audit 360°, chantier 11, tours 86 à 88) : pages imprimées sans colonne coupée, planning et présence sur feuille couchée ; « 1 234,50 € » accepté dans les factures envoyées à Pennylane ; impôt estimé à jour dès la saisie (C11-130 à C11-132).
 - [x] v0.11080.0 (audit 360°, chantier 11, tours 83 à 85) : 416 pages ouvertes au 31 décembre, 1er et 4 janvier 2027 ; plafond d'exonération transport de l'année affichée, infobulle des comparaisons juste (C11-128, C11-129).
 - [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
 - [x] Audit 360°, chantier 04 Marketing, tours 59 à 61 (v0.2716) : groupes et places en ligne, demande de groupe notée en réservation, page fermée avec téléphone, panne du lien d'avis (C04-286 à C04-290).
