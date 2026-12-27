@@ -337,8 +337,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "echeances_rh",
     label: "Échéances de l'équipe",
     description:
-      "Fin de période d'essai ou de contrat, DPAE à faire, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
-    kinds: ["echeance_rh"],
+      "Fin de période d'essai ou de contrat, DPAE à faire, refusée ou sans réponse de l'URSSAF, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
+    kinds: ["echeance_rh", "dpae_refusee", "dpae_sans_reponse"],
     modules: ["rh"],
     needs: ["team.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
@@ -368,7 +368,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Comptes reliés",
     description:
       "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
-    kinds: ["connexion_coupee", "emails_abandonnes"],
+    kinds: ["connexion_coupee", "lecture_incomplete", "emails_abandonnes"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },
