@@ -155,7 +155,7 @@ export async function addRegisterEntry(
     throw new RegisterError("L'échéance ne peut pas précéder la date de réalisation.");
   return dbx.transaction(async (tx) => {
     if (d.kind === "controle") {
-      const done = await completeReport(ctx, d, topic.label, tx);
+      const done = await completeReport(ctx, d, topic.label, tx, sourceRef);
       if (done) return done;
     }
     const [row] = await tx
@@ -314,7 +314,13 @@ export async function alreadyThatDay(
  * Le rapport de ce contrôle, à la même date, est déjà au registre sans résultat : ce qui est noté complète sa ligne au lieu
  * d'en ajouter une seconde pour le même passage (C06-054). Rend null s'il n'y a rien à compléter.
  */
-async function completeReport(ctx: AccessContext, d: z.output<typeof registerEntrySchema>, label: string, tx: Tx) {
+async function completeReport(
+  ctx: AccessContext,
+  d: z.output<typeof registerEntrySchema>,
+  label: string,
+  tx: Tx,
+  sourceRef: string | null,
+) {
   // Une ligne liée à un autre document choisi garde son propre lien.
   if (d.documentId) return null;
   await unSeulGeste(tx, `registre-documents:${d.establishmentId}`);
@@ -357,9 +363,64 @@ async function completeReport(ctx: AccessContext, d: z.output<typeof registerEnt
       nextDueOn: before.nextDueOn,
       observations: before.observations,
     },
-    after,
+    // De quoi retirer cet ajout si l'intervention qui l'a écrit est annulée.
+    after: { ...after, ...(sourceRef ? { ref: sourceRef, added: d.observations } : {}) },
   });
   return row!;
+}
+
+/**
+ * Intervention annulée qui avait complété la ligne d'un rapport : le rapport reste, ce qu'elle y avait écrit s'en va (C06-262).
+ * Avant, le registre montré à la commission décrivait encore une visite qui n'avait pas eu lieu. Ce qu'une autre personne a
+ * changé depuis n'est pas touché.
+ */
+export async function uncompleteReport(ctx: AccessContext, establishmentId: string, ref: string, tx: Tx) {
+  await unSeulGeste(tx, `registre-documents:${establishmentId}`);
+  const r = schema.registerEntries,
+    J = schema.auditLog;
+  type Part = { organism: string | null; nextDueOn: string | null };
+  const done = await tx
+    .select({ id: J.entityId, before: J.before, after: J.after })
+    .from(J)
+    .where(
+      and(
+        eq(J.organizationId, ctx.organizationId),
+        eq(J.entityType, "register_entry"),
+        eq(J.action, "register.complete"),
+        sql`${J.after}->>'ref' = ${ref}`,
+      ),
+    );
+  for (const { id, ...x } of done) {
+    const was = x.before as Part,
+      set = x.after as Part & { added: string | null };
+    const [line] = await tx
+      .select({ organism: r.organism, nextDueOn: r.nextDueOn, observations: r.observations })
+      .from(r)
+      .where(
+        and(
+          eq(r.id, id!),
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.establishmentId, establishmentId),
+          isNull(r.cancelledAt),
+        ),
+      );
+    if (!line) continue;
+    const next = {
+      organism: line.organism === set.organism ? was.organism : line.organism,
+      nextDueOn: line.nextDueOn === set.nextDueOn ? was.nextDueOn : line.nextDueOn,
+      observations: (set.added ? line.observations?.replace(set.added, () => "") : line.observations)?.trim() || null,
+    };
+    await tx.update(r).set(next).where(eq(r.id, id!));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "register.uncomplete",
+      entityType: "register_entry",
+      entityId: id!,
+      before: line,
+      after: { ...next, ref },
+    });
+  }
 }
 
 async function ownDocument(ctx: AccessContext, documentId: string, establishmentId: string, dbx: DB) {

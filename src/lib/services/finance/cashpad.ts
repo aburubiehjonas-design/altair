@@ -6,6 +6,7 @@
  * Finance. Rien n'est jamais écrit chez Cashpad, et l'accès n'est jamais simulé : tant qu'un vrai appel n'a pas répondu,
  * l'écran dit « en attente ».
  */
+import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -722,6 +723,7 @@ export async function disconnectCashpad(ctx: AccessContext, establishmentId: str
       entityId: c?.id ?? null,
       after: { establishmentId, historyDeleted: runs.length },
     });
+    if (c?.secretEnc) await noticeDisconnected(tx, ctx, "cashpad", establishmentId);
     return { recordsDeleted: 0, historyDeleted: runs.length };
   });
 }

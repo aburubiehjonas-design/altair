@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { RoundForm, type RoundRow } from "@/app/(app)/haccp/round-form";
+import { lirePage } from "../lire-page";
 
 vi.mock("@/app/(app)/haccp/actions", () => ({ submitRoundAction: vi.fn() }));
 vi.mock("@/app/(app)/haccp/offline-sync", () => ({
@@ -9,7 +11,6 @@ vi.mock("@/app/(app)/haccp/offline-sync", () => ({
   flushReadings: vi.fn(),
   useRepriseEnvoi: () => () => {},
 }));
-import { RoundForm, type RoundRow } from "@/app/(app)/haccp/round-form";
 
 const frigo = (id: string, x: Partial<RoundRow> = {}): RoundRow => ({
   id,
@@ -47,6 +48,6 @@ describe("tournée des températures (appli HACCP, tour 10)", () => {
 
   it("la touche « Suivant » passe au champ suivant au lieu d'envoyer la tournée", () => {
     expect(readFileSync("src/components/haccp/temperature-input.tsx", "utf8")).toContain("onKeyDown={champSuivant}");
-    expect(readFileSync("src/app/(app)/haccp/round-form.tsx", "utf8")).toContain("data-temp-suite");
+    expect(lirePage("src/app/(app)/haccp/round-form.tsx")).toContain("data-temp-suite");
   });
 });

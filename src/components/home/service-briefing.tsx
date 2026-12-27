@@ -108,7 +108,15 @@ export function dayTiles(
       warn: !!d && d.late + d.unsent > 0,
     });
   }
-  if (b.bookings !== undefined)
+  if (b.bookings !== undefined) {
+    const r = b.bookings;
+    const covers = r ? r.covers + (r.groups?.people ?? 0) : 0;
+    const what = r
+      ? [
+          r.count ? pluriel(r.count, "réservation") : "",
+          r.groups ? `${pluriel(r.groups.count, "groupe")} (${r.groups.people} pers.)` : "",
+        ].filter(Boolean)
+      : [];
     out.push({
       key: "bookings",
       label: "Réservations",
@@ -116,11 +124,10 @@ export function dayTiles(
       icon: CalendarCheck,
       tone: "clients",
       // « 0 couvert, 0 réservation » se lisait comme une erreur : même tournure que les livraisons (C08-159).
-      value:
-        b.bookings === null ? MISSING : b.bookings.count ? pluriel(b.bookings.covers, "couvert") : "Aucune ce jour",
-      detail:
-        b.bookings === null ? null : b.bookings.count ? pluriel(b.bookings.count, "réservation") : "rien de réservé",
+      value: r === null ? MISSING : what.length ? pluriel(covers, "couvert") : "Aucune ce jour",
+      detail: r === null ? null : what.length ? what.join(" · ") : "rien de réservé",
     });
+  }
   return out;
 }
 

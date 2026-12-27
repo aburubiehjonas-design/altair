@@ -63,9 +63,18 @@ export function citedRatings(text: string | null | undefined): number[] {
   return [...out].sort();
 }
 
-/** Notes citées qui ne sont pas celle de l'avis. */
-export function ratingMismatch(text: string | null | undefined, rating: number): number[] {
-  return citedRatings(text).filter((n) => n !== Math.round(rating));
+/**
+ * Notes citées qui ne sont pas celle de l'avis. Le nom du restaurant n'en est pas une : « Les Trois Étoiles » signait toutes
+ * ses réponses, et aucune ne partait (C21-220).
+ */
+export function ratingMismatch(text: string | null | undefined, rating: number, establishment?: string): number[] {
+  // Sans l'article : la réponse écrit « aux Trois Étoiles » ou « du 5 Étoiles ».
+  const name = norm(establishment ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(?:les? |la |l')/, "");
+  const read = name && text ? norm(text).split(name).join(" ") : text;
+  return citedRatings(read).filter((n) => n !== Math.round(rating));
 }
 
 /**
@@ -437,9 +446,10 @@ function englishGrave(t: string, rating: number): boolean {
 export function checkAutoReply(
   review: { rating: number; text: string | null; translation?: string | null },
   reply: string,
+  establishment?: string,
 ): AutoReplyCheck {
   const markers = leftoverMarkers(reply);
-  const wrongRatings = ratingMismatch(reply, review.rating);
+  const wrongRatings = ratingMismatch(reply, review.rating, establishment);
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
   // « rất » veut dire « très » en vietnamien : ce n'est pas un rat.
   const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");

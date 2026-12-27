@@ -29,7 +29,7 @@ import { disconnectPennylane } from "@/lib/services/finance/pennylane-connexion"
 import { runPennylaneSync, syncPennylane } from "@/lib/services/finance/pennylane";
 import { GOOGLE_LISTING_PROVIDER, READ_AT_GOOGLE } from "@/lib/services/marketing/google-review-cleanup";
 import { MAIL_PROVIDER, disconnectMail, saveMailSettings } from "@/lib/services/core/mail";
-import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { noticeDisconnected, noticeOwners } from "@/lib/services/account/owner-notices";
 import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/ai-budget";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "@/lib/services/account/google-account";
 import { CASHPAD_PROVIDER, disconnectCashpad, runCashpadSync } from "@/lib/services/finance/cashpad";
@@ -577,6 +577,10 @@ export const connectMailbox = (
     }),
   );
 
+/** Délie la boîte d'envoi et le dit aux autres propriétaires (C16-263). Rend le nombre d'e-mails en attente abandonnés. */
+export const disconnectMailbox = (ctx: AccessContext, dbx: DB = defaultDb) =>
+  disconnectMail(ctx, dbx, (tx) => noticeDisconnected(tx, ctx, "gmail"));
+
 /**
  * Déconnexion depuis le centre : accès effacé et, pour un service qui lit des données (Pennylane), toutes les données lues
  * et l'historique des lectures effacés, dans une seule transaction. Rien n'est jamais supprimé chez l'éditeur.
@@ -597,7 +601,7 @@ export async function disconnectConnector(
     return disconnectCashpad(ctx, establishmentId, dbx);
   }
   if (provider === MAIL_PROVIDER) {
-    await disconnectMail(ctx, dbx);
+    await disconnectMailbox(ctx, dbx);
     return { recordsDeleted: 0, historyDeleted: 0 };
   }
   if (provider === AI_PROVIDER) {

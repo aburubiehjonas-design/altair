@@ -10,6 +10,7 @@ import { A4, M, nouvelleFeuille, type Feuille } from "@/lib/documents/pdf-feuill
 import { tracerCachet, tracerPhotos, tracerQr } from "@/lib/documents/pdf-images";
 import { tracerSignatures } from "@/lib/documents/pdf-signatures";
 import { tracerTableau } from "@/lib/documents/pdf-tableau";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export type { Block, Offset, PdfMeta } from "@/lib/documents/pdf-blocs";
 
@@ -75,7 +76,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     }
   }
   await piedsDePage(feuille, meta);
-  return doc.save({ objectsPerTick: 20 });
+  return enregistrerPdf(doc);
 }
 
 /** « page x / y » et paraphes, une fois toutes les pages faites. */

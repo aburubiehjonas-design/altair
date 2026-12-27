@@ -6,6 +6,7 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { exemples, indiceQuestion } from "@/lib/services/steering/ialtair-exemples";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -136,11 +137,91 @@ describe("registres remplis", () => {
     expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
     expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");
   });
+  describe("avec les droits d'un cuisinier, sans achats ni chiffres (tour 135)", () => {
+    const cuisine = async (q: string) => (await repondre({ ...A.ctx, role: "cuisine" }, q, vue, null, NOW)).blocs[0]!;
+    beforeAll(async () => {
+      await db.insert(schema.labVisits).values({
+        ...org(),
+        visitOn: "2026-12-10",
+        result: "non_conforme",
+        recordedBy: A.userId,
+      });
+      await db
+        .insert(schema.checklistTemplates)
+        .values({ ...org(), name: "Ouverture cuisine", items: ["Gaz"], createdBy: A.userId });
+    });
+    it("les réceptions contrôlées, au lieu d'un refus", async () => {
+      const b = await cuisine("Combien de réceptions cette semaine ?");
+      expect(b.sujet).toBe("haccp");
+      expect(b.texte).toContain("2 réceptions notées");
+      expect(b.texte).toContain("La dernière : Marée");
+    });
+    it("les écarts à la place des alertes de ventes", async () => {
+      expect((await cuisine("Il y a des alertes ?")).texte).toContain("3 écarts sont encore ouverts");
+      expect((await dire("Il y a des alertes ?")).sujet).toBe("anomalies");
+    });
+    it.each([
+      ["Quels produits je dois jeter ?", "à jeter"],
+      ["Y a des trucs périmés dans la chambre froide ?", "à jeter"],
+      ["Résultat de la dernière analyse labo", "Dernier prélèvement le 10/12/2026, non conforme"],
+      ["La checklist d'ouverture est faite ?", "Ouverture cuisine : pas encore faite aujourd'hui."],
+      ["La checklist de fermeture est faite ?", "Aucune liste n'a « fermeture » dans son nom"],
+      ["Mes thermomètres sont étalonnés ?", "Aucun thermomètre"],
+      ["Décongélations en cours", "Aucune décongélation en cours"],
+      ["Combien d'étiquettes imprimées aujourd'hui ?", "Aucune étiquette imprimée"],
+      ["Qu'est-ce qu'on a nettoyé hier ?", "Aucun nettoyage n'est noté"],
+      ["Quels refroidissements ont été ratés ?", "Aucun refroidissement non conforme n'est noté depuis 30 jours"],
+      ["C'est quand la DLC de la crème ?", "à utiliser avant le 24/12/2026"],
+      ["Quelle DLC pour un tiramisu ?", "Je ne donne pas de durée"],
+    ])("%s", async (q, attendu) => expect((await cuisine(q)).texte).toContain(attendu));
+    it("la date d'un lot rappelé ne va pas sans l'avertissement (tour 136)", async () => {
+      await db.insert(schema.haccpCorrectiveActions).values({
+        ...org(),
+        source: "rappel_fournisseur",
+        title: "Rappel fournisseur : Saumon fumé (lot S-42)",
+        dedupKey: `rappel_fournisseur:${est}:S-42`,
+        detectedAt: new Date("2026-12-23T09:00:00Z"),
+      });
+      await db.insert(schema.traceLabels).values({
+        ...org(),
+        productLabel: "Saumon fumé",
+        usage: "ouverture",
+        dlc: "2026-12-30",
+        lotNumber: "S-42",
+        takenAt: new Date("2026-12-22T09:00:00Z"),
+        recordedBy: A.userId,
+      });
+      expect((await cuisine("C'est quand la DLC du saumon ?")).points).toEqual([
+        "Lot rappelé par le fournisseur : S-42. Ne l'utilisez pas, mettez-le à part.",
+      ]);
+      expect((await cuisine("C'est quand la DLC de la crème ?")).points).toBeUndefined();
+    });
+    it("l'appli HACCP propose neuf questions, toutes avec une réponse (tour 136)", async () => {
+      const ctx = { ...A.ctx, role: "cuisine" as const };
+      const xs = exemples(ctx, vue.view, 9, "haccp");
+      expect(xs).toHaveLength(9);
+      expect(xs[0]!.question).toBe("Que reste-t-il à faire en HACCP aujourd'hui ?");
+      for (const { question } of xs)
+        expect(["haccp", "a_faire"], question).toContain(
+          (await repondre(ctx, question, vue, null, NOW)).blocs[0]!.sujet,
+        );
+      expect(exemples(ctx, vue.view, 9)).toHaveLength(2);
+      expect((await cuisine(indiceQuestion(ctx, vue.view, "haccp"))).sujet).toBe("haccp");
+      expect(indiceQuestion(ctx, vue.view)).toBe("Votre question");
+    });
+    it("une étiquette annulée n'est jamais donnée", async () => {
+      expect((await cuisine("C'est quand la DLC du lait annulé ?")).texte).toContain(
+        "Aucune étiquette des 90 derniers jours",
+      );
+    });
+  });
   it("rien d'un autre restaurant", async () => {
     const B = await makeTenant("Voisin");
     const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });
     await createEstablishment(B.ctx, { companyId: co.id, name: "Voisin" });
     expect((await dire("Combien d'écarts sont ouverts ?", B)).texte).toContain("Aucun écart");
+    expect((await dire("C'est quand la DLC de la crème ?", B)).texte).toContain("Aucune étiquette");
+    expect((await dire("Résultat de la dernière analyse labo", B)).texte).toContain("Aucun contrat");
     expect((await dire("Quels lots sont rappelés ?", B)).texte).not.toContain("signalé");
   });
 });

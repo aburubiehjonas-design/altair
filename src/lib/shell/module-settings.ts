@@ -110,7 +110,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
       },
       {
         href: "/reputation/actualites/reglages",
-        label: "Actualités Google automatiques",
+        label: "Actualités Google : rythme et publication",
         hint: "Publications sur votre fiche Google",
         permission: "reviews.view",
       },

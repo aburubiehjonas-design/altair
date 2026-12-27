@@ -7,6 +7,7 @@ import { fitText, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/p
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface PlanningPdfShift {
   text: string;
@@ -184,5 +185,5 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
     }
   }
   footer();
-  return doc.save();
+  return enregistrerPdf(doc);
 }

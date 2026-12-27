@@ -18,7 +18,12 @@ import { loadScope } from "../../scope-data";
 import { removedPhotos } from "@/lib/services/marketing/media";
 import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
 import { listingPhotos } from "@/lib/services/marketing/google-listing-photos";
-import { LISTING_CATEGORIES, LISTING_PHOTO_UNSURE, listingCategoryLabel } from "@/lib/google/listing-photos";
+import {
+  LISTING_CATEGORIES,
+  LISTING_PHOTO_GONE,
+  LISTING_PHOTO_UNSURE,
+  listingCategoryLabel,
+} from "@/lib/google/listing-photos";
 import {
   archiveGooglePhotoAction,
   removeFromListingAction,
@@ -306,7 +311,9 @@ function ListingPhotoForm({
     <div className="border-t border-border pt-2" data-listing-photo>
       {sent?.error && (
         <p className="mb-2 text-xs text-danger" data-listing-error>
-          {sent.error === LISTING_PHOTO_UNSURE ? sent.error : `Dernier envoi non abouti : ${sent.error}`}
+          {sent.error === LISTING_PHOTO_UNSURE || sent.error === LISTING_PHOTO_GONE
+            ? sent.error
+            : `Dernier envoi non abouti : ${sent.error}`}
         </p>
       )}
       <ActionForm

@@ -7,6 +7,7 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import {
   approveOrder,
+  cancelOrder,
   createOrder,
   rejectOrder,
   saveOrderDraft,
@@ -14,7 +15,8 @@ import {
   sendOrder,
 } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
-import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { deleteDraftOrder, receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -171,12 +173,95 @@ describe("Commandes à valider", () => {
           .where(and(eq(schema.notifications.kind, "commande_a_valider"), isNull(schema.notifications.readAt)))
       ).length;
     expect(await unread()).toBe(0);
+    // C16-259 : le refus reste à lire tant que la commande n'est pas corrigée, plus après.
+    const chefUnread = async () => {
+      await settleSolvedAlerts();
+      return (
+        await db
+          .select({ kind: schema.notifications.kind })
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.userId, chef.userId), isNull(schema.notifications.readAt)))
+      )
+        .map((n) => n.kind)
+        .filter((k) => /^commande_/.test(k));
+    };
+    expect(await chefUnread()).toEqual(["commande_refusee"]);
     // Renvoyée aussitôt, même montant : une vraie nouvelle demande, pas un doublon.
     expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
     expect(await unread()).toBe(1);
+    expect(await chefUnread()).toEqual([]);
     await approveOrder(A.ctx, o.id);
     expect(await unread()).toBe(0);
     expect(await kinds(chef.userId)).toContain("commande_validee");
+    expect(await chefUnread()).toEqual(["commande_validee"]);
+    await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, o.id));
+    expect(await chefUnread()).toEqual([]);
+  });
+
+  it("commande refusée puis supprimée : le refus ne mène plus à une page introuvable (C16-259)", async () => {
+    const o = await createOrder(chef, { establishmentId: est, supplierId: sup, expectedDate: "2026-12-29" });
+    await saveOrderDraft(chef, o.id, {
+      expectedDate: "2026-12-29",
+      lines: [{ itemId: vin, amount: "20", unitPriceHt: "8" }],
+    });
+    expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
+    await rejectOrder(A.ctx, o.id, "Pas avant janvier");
+    const left = () =>
+      db.$count(
+        schema.notifications,
+        and(eq(schema.notifications.kind, "commande_refusee"), isNull(schema.notifications.readAt)),
+      );
+    await settleSolvedAlerts();
+    expect(await left()).toBe(1);
+    await deleteDraftOrder(chef, o.id);
+    await settleSolvedAlerts();
+    expect(await left()).toBe(0);
+  });
+});
+
+describe("Commande annulée par un collègue (C16-260)", () => {
+  const N = schema.notifications;
+  const told = async () =>
+    db.select({ title: N.title, body: N.body, href: N.href }).from(N).where(eq(N.kind, "commande_annulee"));
+  const pending = async (expectedDate: string, amount: string) => {
+    const o = await createOrder(chef, { establishmentId: est, supplierId: sup, expectedDate });
+    await saveOrderDraft(chef, o.id, { expectedDate, lines: [{ itemId: vin, amount, unitPriceHt: "8" }] });
+    expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
+    return o.id;
+  };
+
+  it("en attente de validation : la personne qui la demandait l'apprend, supprimée comme annulée", async () => {
+    await db.delete(N);
+    const a = await pending("2099-01-04", "30");
+    await cancelOrder(A.ctx, a, "Fournisseur en congé");
+    expect(await told()).toEqual([
+      {
+        title: expect.stringMatching(/^Commande .+ annulée$/),
+        body: "Motif : Fournisseur en congé",
+        href: `/achats/commandes/${a}`,
+      },
+    ]);
+    await db.delete(N);
+    await deleteDraftOrder(A.ctx, await pending("2099-01-05", "31"));
+    expect(await told()).toEqual([
+      expect.objectContaining({
+        body: "Elle a été supprimée avant d'être validée.",
+        href: expect.stringMatching(/^\/achats\/commandes(\?|$)/),
+      }),
+    ]);
+  });
+
+  it("déjà chez le fournisseur : prévenue si la livraison est à venir, jamais pour un rangement ni pour soi-même", async () => {
+    const P = schema.purchaseOrders;
+    const day = async (id: string, expectedDate: string, createdBy: string) =>
+      db.update(P).set({ expectedDate, createdBy }).where(eq(P.id, id));
+    const [soon, past, own] = [await sent("2026-12-10"), await sent("2026-12-10"), await sent("2026-12-10")];
+    await day(soon, "2099-01-04", chef.userId);
+    await day(past, "2026-01-04", chef.userId);
+    await day(own, "2099-01-04", A.userId);
+    await db.delete(N);
+    for (const id of [soon, past, own]) await cancelOrder(A.ctx, id, "Menu changé");
+    expect((await told()).map((n) => n.href)).toEqual([`/achats/commandes/${soon}`]);
   });
 });
 

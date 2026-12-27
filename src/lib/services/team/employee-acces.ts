@@ -1,3 +1,4 @@
+import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 import { closeInvites } from "@/lib/services/account/close-invites";
 import { randomBytes } from "node:crypto";
 import { eq, and, isNull, desc, ne, sql } from "drizzle-orm";
@@ -478,7 +479,7 @@ export async function setEmployeePassword(
   employeeId: string,
   password: string,
   dbx: DB = defaultDb,
-) {
+): Promise<{ mailOrganizationId: string | null }> {
   assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const policy = validatePasswordPolicy(password);
@@ -486,7 +487,7 @@ export async function setEmployeePassword(
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
   if (e.userId === ctx.userId) throw new SpaceError("Changez votre propre mot de passe depuis votre profil.");
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [m] = await tx
       .select()
       .from(schema.memberships)
@@ -530,6 +531,10 @@ export async function setEmployeePassword(
       entityId: e.id,
       after: { userId: u.id },
     });
+    // Déconnecté de partout sans un mot, le salarié croyait à une panne ; et lui seul peut dire qu'il n'a rien demandé (C16-262).
+    return {
+      mailOrganizationId: await noticeAccountChange(tx, u.id, { kind: "mot_de_passe" }, { parResponsable: true }),
+    };
   });
 }
 

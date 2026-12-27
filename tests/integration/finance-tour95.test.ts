@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { getPreBilan } from "@/lib/services/finance/pre-bilan";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { lireAnalyse } from "@/app/(app)/ventes/analyse/analyse-donnees";
 import { profitPageData } from "@/app/(app)/finance/benefice/benefice-donnees";
@@ -36,6 +37,18 @@ beforeAll(async () => {
   ].join("\n");
   const lu = await importSalesFile(A.ctx, { establishmentId: nino, fileName: "v.csv", content, today: "2026-12-24" });
   expect(lu.ok).toBe(true);
+  // Un petit loyer : sans aucune charge connue, le résultat est « Donnée manquante » et rien ne se compare (C19-352).
+  await createExpense(A.ctx, {
+    establishmentId: nino,
+    category: "rent",
+    label: "Loyer fictif",
+    periodStart: "2025-11-01",
+    periodEnd: "2026-11-30",
+    amountHt: "3950",
+    vatRate: "0",
+    dataStatus: "provisional",
+    recurrence: "none",
+  } as Parameters<typeof createExpense>[1]);
 });
 afterAll(async () => {
   vi.useRealTimers();

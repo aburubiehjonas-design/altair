@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { DaysField } from "@/components/social/days-field";
 import { NotLinked, oneEstablishment } from "@/components/social/network-views";
 import { Alert, Badge, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
@@ -113,6 +114,7 @@ export async function NetworkAuto({
             submit="Enregistrer"
             className="space-y-5"
           >
+            <OpenedSince />
             <Choice type="checkbox" name="enabled" on={a.enabled} label={`Publier automatiquement pour ${est.name}`} />
             <fieldset>
               <legend className="font-semibold">Sur quels réseaux</legend>

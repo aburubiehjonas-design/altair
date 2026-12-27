@@ -23,7 +23,7 @@ export const PERIODS = [
 ] as const;
 
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
-const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
+const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé", sans_auteur: "Ne s'ouvre plus" } as const;
 const pill =
   "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8";
 const DOT: Record<PieceStatus, string> = {
@@ -291,10 +291,17 @@ export function LiensDonnes({ shares, est }: { shares: Awaited<ReturnType<typeof
               <span className="block text-xs text-muted">
                 Jusqu&apos;au {dt(x.expiresAt)} · {x.accessCount} ouverture{x.accessCount > 1 ? "s" : ""}
               </span>
+              {x.state === "sans_auteur" && (
+                <span className="block text-xs font-semibold text-danger">
+                  {x.createdByName} n&apos;a plus les droits sur ce dossier&nbsp;: donnez un nouvel accès.
+                </span>
+              )}
             </span>
             <span className="flex items-center gap-2">
-              <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
-              {x.state === "actif" && <RevokeRhShare establishmentId={est} id={x.id} />}
+              <Badge tone={x.state === "actif" ? "success" : x.state === "sans_auteur" ? "danger" : "neutral"}>
+                {STATE[x.state]}
+              </Badge>
+              {(x.state === "actif" || x.state === "sans_auteur") && <RevokeRhShare establishmentId={est} id={x.id} />}
             </span>
           </li>
         ))}

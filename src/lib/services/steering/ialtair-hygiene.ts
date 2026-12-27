@@ -73,7 +73,8 @@ export async function nuisibles(d: Demande): Promise<Bloc> {
               : r.nextDue
                 ? `prochain passage ${r.late ? "en retard, il était attendu le" : "attendu vers le"} ${jour(r.nextDue)}`
                 : "prochain passage inconnu";
-            return `${avecSite(d, s.name, suite)}${dernier ? `, dernier passage le ${jour(dernier.visitOn)}` : ", aucun passage noté"}.`;
+            const phrase = avecSite(d, s.name, suite);
+            return `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}${dernier ? `, dernier passage le ${jour(dernier.visitOn)}` : ", aucun passage noté"}.`;
           })
           .join(" ")
       : "Aucun contrat ni passage contre les nuisibles n'est enregistré dans ALTAIR.",
