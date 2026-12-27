@@ -85,6 +85,25 @@ describe("pointage corrigé à la main (C16-251)", () => {
     expect(rows.filter((r) => r.channel !== "in_app" && r.status !== "desactive")).toEqual([]);
   });
 
+  it("trois jours repris à la suite : une seule alerte à lire, qui les nomme tous (C16-301)", async () => {
+    await db.delete(N);
+    // Trois jours du même mois, loin d'aujourd'hui.
+    const month = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
+    const days = ["10", "11", "12"].map((d) => `${month}-${d}`);
+    const fix = (d: string) =>
+      addManualEvent(A.ctx, { employeeId: lina, kind: "in", day: d, time: "10:00", reason: "Oubli de pointage" });
+    for (const d of days) await fix(d);
+    const unread = (await bells("pointage_corrige")).filter((n) => !n.readAt);
+    expect(unread).toHaveLength(1);
+    expect(unread[0]!.title).toBe("Pointages de 3 jours corrigés par votre responsable");
+    for (const d of ["10", "11", "12"]) expect(unread[0]!.body).toContain(`${d}/${month.slice(5)}`);
+    // Lue : la correction suivante est une nouvelle alerte, pour ce seul jour.
+    await db.update(N).set({ readAt: new Date() }).where(eq(N.id, unread[0]!.id));
+    await fix(`${month}-13`);
+    const next = (await bells("pointage_corrige")).filter((n) => !n.readAt);
+    expect(next.map((n) => n.title)).toEqual([expect.stringMatching(/^Pointage du 13/)]);
+  });
+
   it("un responsable qui corrige son propre pointage ne reçoit rien", async () => {
     await db.delete(N);
     await add("in", "18:00", { ...A.ctx, userId: me.userId });
