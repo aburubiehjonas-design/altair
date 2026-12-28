@@ -554,7 +554,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "La personne n'est pas venue ? Touchez « Pas venu ? ».",
       "Cochez les lignes justes, ou « Tout sélectionner », puis touchez « Valider ». Sans ligne cochée, le bouton reste gris.",
     ],
-    tip: "Seules les heures validées partent vers la paie.",
+    tip: "Un salarié a indiqué son départ oublié ? Ajoutez-le d'un toucher, page « Pointeuse », au jour voulu. Seules les heures validées partent vers la paie.",
     href: "/pointeuse/emargement",
     open: "Émargement",
     needs: ["clock.manage"],
