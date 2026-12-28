@@ -2,7 +2,7 @@
  * AltairPDF, « PDF en Word » d'une page scannée : mots lus par OCR remis en lignes, avec une taille et une couleur de texte
  * plausibles (chantier 20, tour 11). Règles pures.
  */
-import { pushTo } from "@/lib/cache/memo";
+import { groupBy, pushTo } from "@/lib/cache/memo";
 import type { OcrWord } from "./helpers";
 import type { PlacedWord } from "./rows";
 import type { StyledZone } from "./word-layout";
@@ -19,6 +19,21 @@ const below = (s: string) => (/[gjpqyçQ;,()]/.test(s) ? 0.21 : 0);
 
 /** Mot retenu : ni tache, ni trait pris pour une lettre. */
 export const isWord = (w: OcrWord) => w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text);
+
+/** En dessous, une ligne d'une à trois lettres est plus souvent un logo ou une tache qu'un mot. */
+const SURE_ALONE = 60;
+
+/**
+ * Mots à réécrire par-dessus l'image. Une courte ligne douteuse n'en fait pas partie : un logo pris pour un « h » serait
+ * effacé et remplacé par la lettre. Elle reste dans l'image, donc rien n'est perdu ; un chiffre, lui, est toujours repris.
+ */
+export function certainWords(words: OcrWord[]): OcrWord[] {
+  const lines = groupBy(words.filter(isWord), (w) => String(w.line));
+  return [...lines.values()].flatMap((line) => {
+    const signs = line.map((w) => w.text).join("");
+    return signs.length <= 3 && !/\d/.test(signs) && line.every((w) => w.conf < SURE_ALONE) ? [] : line;
+  });
+}
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 

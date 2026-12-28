@@ -9,11 +9,13 @@ import { setImmediate } from "node:timers/promises";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { openPdf } from "./open-pdf";
 import { reportStep } from "./exec";
+import type { OcrWord } from "./helpers";
 import { inkOf, whiten } from "./ink";
+import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { rasterRgba, renderPage, type Raster } from "./page-raster";
 import type { PreparedPdf } from "./prepare";
 import type { PlacedWord } from "./rows";
-import { isWord, scanLayout } from "./scan-words";
+import { certainWords, scanLayout } from "./scan-words";
 import { SCAN_DPI, lookAt, readScans } from "./word";
 import type { StyledZone } from "./word-layout";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
@@ -65,10 +67,25 @@ const writable = (font: { encodeText: (s: string) => unknown }, text: string) =>
     })
     .join("");
 
-/** Copie du PDF dont les pages scannées portent un vrai texte visible ; null si aucune page n'a pu être lue. */
-export async function scansWithText(dir: string, p: PreparedPdf, path: string, blocks: { blocks: PlacedWord[][][] }[]) {
-  const scans = await readScans(dir, p, path, blocks);
-  if (!scans.words.size) return null;
+/**
+ * Copie du PDF dont les pages scannées portent un vrai texte visible ; null si aucune page n'a pu être lue. `searchable` :
+ * scans à couche de texte invisible. Non lus, ou trop nombreux pour l'être, ils restent une image, sans ce texte.
+ */
+export async function scansWithText(
+  dir: string,
+  p: PreparedPdf,
+  path: string,
+  blocks: { blocks: PlacedWord[][][] }[],
+  searchable: ReadonlySet<number> = new Set(),
+  picturesOnly = false,
+) {
+  const pages = blocks.map((b, i) => (searchable.has(i + 1) ? { blocks: [] } : b));
+  const many = picturesOnly || pages.filter((b) => !b.blocks.length).length > OCR_MAX_PAGES_PER_JOB;
+  const scans =
+    many && searchable.size
+      ? { path, words: new Map<number, { width: number; list: OcrWord[] }>() }
+      : await readScans(dir, p, path, pages);
+  if (!scans.words.size && !searchable.size) return null;
   const bytes = await readFile(scans.path);
   const source = await openPdf(bytes, { updateMetadata: false });
   const out = await PDFDocument.create();
@@ -78,9 +95,20 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
   ];
   const { createCanvas, ImageData } = await import("@napi-rs/canvas");
   const read: string[] = [];
+  let pictures = 0;
   for (let n = 1; n <= source.getPageCount(); n++) {
     const words = scans.words.get(n);
-    const image = words ? await renderPage(dir, scans.path, n, SCAN_DPI, false) : null;
+    const image = words || searchable.has(n) ? await renderPage(dir, scans.path, n, SCAN_DPI, false) : null;
+    if (image && !words) {
+      pictures++;
+      const [w, h] = [(image.width * 72) / SCAN_DPI, (image.height * 72) / SCAN_DPI];
+      const c = createCanvas(image.width, image.height);
+      c.getContext("2d").putImageData(new ImageData(rasterRgba(image), image.width, image.height), 0, 0);
+      const page = out.addPage([w, h]);
+      page.drawImage(await out.embedJpg(await c.encode("jpeg", 85)), { x: 0, y: 0, width: w, height: h });
+      await setImmediate();
+      continue;
+    }
     if (!words || !image) {
       const [copy] = await out.copyPages(source, [n - 1]);
       out.addPage(copy);
@@ -92,12 +120,13 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
     await setImmediate();
     const [w, h] = [(image.width * 72) / SCAN_DPI, (image.height * 72) / SCAN_DPI];
     const scale = w / words.width;
-    const layout = scanLayout(words.list, scale, (b) => lookAt(image, b));
+    const sure = certainWords(words.list);
+    const layout = scanLayout(sure, scale, (b) => lookAt(image, b));
     await setImmediate();
     eraseWords(
       image,
       SCAN_DPI / 72,
-      words.list.filter(isWord).map(({ box }) => ({
+      sure.map(({ box }) => ({
         x0: box.x * scale,
         y0: box.y * scale,
         x1: (box.x + box.w) * scale,
@@ -129,5 +158,5 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
   }
   const file = join(dir, "scans-ecrits.pdf");
   await writeFile(file, await enregistrerPdf(out, { useObjectStreams: true }));
-  return { path: file, scans: scans.words.size, read: read.join(" ") };
+  return { path: file, scans: scans.words.size, read: read.join(" "), many, pictures };
 }
