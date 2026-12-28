@@ -720,6 +720,9 @@ function refroidiEn(texte: string): Definition | null {
     )
   )
     return REFROIDI_TROP_LENT;
+  // « Le prix est descendu à 12 en 2 heures » n'est pas un plat (C01-492).
+  if (/(?<= |^)(?:prix|ca|chiffre|notes?|avis|couverts?|ventes?|stocks?|cout|tarifs?|marge)(?= |$)/.test(texte))
+    return null;
   if (!/(?<= |^)(?:refroidi\w*|descend\w*|baisse|passe\w*)(?= |$)/.test(texte)) return null;
   const m =
     /(?<= )(?:a )?(\d{1,2}(?:,\d)?)(?: ?(?:°c?|degres?|c)|(?<=descendue?s? a \d{1,2})) (?:en|apres|au bout de) (\d{1,3}(?:,\d)?) ?(h(?:eures?)?|min(?:utes?)?)(?= |$)/.exec(
