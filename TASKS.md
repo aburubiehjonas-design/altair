@@ -51,6 +51,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
+- [x] v0.3268.0 (audit 360°, chantier 20, tours 105 et 106) : AltairPDF, texte ajouté au bord d'une page gardé en entier, taille d'un champ rendue à une réponse plus courte (CA20-249, CA20-250)
 - [x] v0.3252.0 (audit 360°, chantier 20, tours 102 à 104) : AltairPDF, réponse longue ou case trop basse lisible en entier dans un formulaire rempli (CA20-247, CA20-248)
 - [x] v0.3230.0 (audit 360°, chantier 20, tour 101) : AltairPDF, accents gardés à la copie et à la recherche dans Chrome après « Compresser » (CA20-246)
 - [x] v0.3204.0 (audit 360°, chantier 20, tours 99 et 100) : AltairPDF, « Modifier le texte » retire vraiment l'ancienne ligne des documents en Cambria (CA20-243) ; tirets et puces gardés en Excel et en texte (CA20-244, CA20-245)
@@ -1133,6 +1134,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 113 et 114 (v0.3266.0) : fiche passée sous un autre compte Google, alcool servi à un mineur dans toutes les langues (C21-277, C21-278).
 - [x] Audit 360°, chantier 21 Google, lots 111 et 112 (v0.3253.0) : import des anciens avis repris tout seul, plat retiré de la carte signalé avant l'envoi (C21-275, C21-276).
 - [x] Audit 360°, chantier 21 Google, lots 109 et 110 (v0.3227.0) : proposition devenue fausse signalée au moment de la valider, chiffres de la fiche recalculés (C21-274).
 - [x] Audit 360°, chantier 21 Google, lots 106 à 108 (v0.3207.0) : une année automatique rejouée, avis cité relu avant l'envoi, Google très lent (C21-269 à C21-273).

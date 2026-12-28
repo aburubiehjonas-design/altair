@@ -94,6 +94,8 @@ const NO_PERMISSION: Record<string, string> = {
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
   "google-moderation.ts":
     "relecture des publications chez Google par le planificateur, sans personne connectée ; la publication relue était déjà gardée",
+  "google-fiche-deplacee.ts":
+    "appelé seulement par syncGoogleReviews et setEstablishmentLocation, qui vérifient le droit et l'établissement (google-business.ts)",
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",

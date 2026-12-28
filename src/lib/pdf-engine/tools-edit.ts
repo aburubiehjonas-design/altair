@@ -45,6 +45,7 @@ import {
 import { fillFields, hideAnswered } from "./form-fields";
 import { hideMasked, countUnder } from "./over-annots";
 import { pageView } from "./geometry";
+import { insidePage } from "./inside-page";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import { plainFonts, type Written } from "./plain-font";
 import { drawnNotes, withoutNotes, openBlocks } from "./text-blocks";
@@ -96,7 +97,7 @@ export async function modifier(dir: string, inputs: InputFile[], o: Opts): Promi
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
   const replaced = edits.filter((e) => e.t === "remplacer").length;
-  const { out, fontNotes, removed, tight, kept, before, under, crowded } = await applyEdits(
+  const { out, fontNotes, removed, tight, kept, before, under, crowded, oversized } = await applyEdits(
     dir,
     p,
     edits,
@@ -141,6 +142,15 @@ export async function modifier(dir: string, inputs: InputFile[], o: Opts): Promi
         .slice(0, 5)
         .map((e) => `« ${e.v.slice(0, 40)}${e.v.length > 40 ? "…" : ""} »`)
         .join(", ")}. Raccourcissez-le.`,
+    });
+  if (oversized.length)
+    output.checks.push({
+      label: "Textes ajoutés",
+      status: "attention",
+      detail: `plus grand que la page, une partie ne se voit pas : ${oversized
+        .slice(0, 5)
+        .map((e) => `« ${e.v.slice(0, 40)}${e.v.length > 40 ? "…" : ""} »`)
+        .join(", ")}. Réduisez la taille, ou écrivez sur plusieurs lignes.`,
     });
   if (tight.length)
     output.checks.push({
@@ -315,6 +325,8 @@ export async function applyEdits(
   crowded: Rewrite[];
   /** Ajouts passés sous un champ, un tampon ou une note de la page. */
   under: number;
+  /** Textes ajoutés plus grands que la page entière. */
+  oversized: Extract<Edit, { t: "texte" }>[];
   /** Texte des pages sans les anciennes réponses des champs remplis. */
   before?: string[];
 }> {
@@ -340,6 +352,8 @@ export async function applyEdits(
   const background = covered ? await openPdf(await textFreeCopy(dir, p.path)) : null;
   const fontNotes: string[] = [];
   let under = 0;
+  const oversized: Extract<Edit, { t: "texte" }>[] = [];
+  const moved = new Map<Edit, Edit>();
   let before = content.before;
   const byPage = new Map<number, Edit[]>();
   for (const e of edits) pushTo(byPage, e.p, e);
@@ -440,9 +454,14 @@ export async function applyEdits(
           const first = await firstUnwritable(rows, fontFor);
           throw new PdfEngineError(`« ${first.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`);
         }
+        const w = Math.max(...lines.map((line) => line!.width(e.s))) / shown.w;
+        const h = (rows.length * e.s * 1.2) / shown.h;
+        const placed = { ...e, x: insidePage(e.x, w), y: insidePage(e.y, h) };
+        if (w > 1 || h > 1) oversized.push(e);
+        moved.set(e, placed);
         lines.forEach((line, i) => {
           if (!rows[i]) return;
-          const base = at(e.x, Math.min(1, e.y + (e.s * 0.8 + i * e.s * 1.2) / shown.h));
+          const base = at(placed.x, placed.y + (e.s * 0.8 + i * e.s * 1.2) / shown.h);
           line!.draw(page, { x: base.x, y: base.y, size: e.s, color, angle: rot });
         });
       } else if (e.t === "note") {
@@ -467,13 +486,21 @@ export async function applyEdits(
     }
     for (const [n, own] of byPage) {
       const { box, rot } = pageView(pages[n - 1]!);
-      under += countUnder(pages[n - 1]!, own, shownSize(box, rot));
+      under += countUnder(
+        pages[n - 1]!,
+        own.map((e) => moved.get(e) ?? e),
+        shownSize(box, rot),
+      );
     }
   });
   // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
   const done = removed.size ? await rewriteClean(dir, out) : out;
-  await textIsThere(dir, done, edits);
-  return { out: done, fontNotes, removed: [...removed], tight, kept, before, under, crowded };
+  await textIsThere(
+    dir,
+    done,
+    edits.filter((e) => !oversized.some((c) => c === e)),
+  );
+  return { out: done, fontNotes, removed: [...removed], tight, kept, before, under, crowded, oversized };
 }
 
 /**

@@ -1,0 +1,330 @@
+diff --git a/entity.cjs b/entity.cjs
+--- a/entity.cjs
++++ b/entity.cjs
+@@ -25,6 +25,8 @@
+ module.exports = __toCommonJS(entity_exports);
+ const entityKind = Symbol.for("drizzle:entityKind");
+ const hasOwnEntityKind = Symbol.for("drizzle:hasOwnEntityKind");
++// ALTAIR: the class walk below gives the same answer for every value of a class, so it is done once.
++const answersByType = new WeakMap();
+ function is(value, type) {
+   if (!value || typeof value !== "object") {
+     return false;
+@@ -32,21 +34,31 @@
+   if (value instanceof type) {
+     return true;
+   }
+-  if (!Object.prototype.hasOwnProperty.call(type, entityKind)) {
+-    throw new Error(
+-      `Class "${type.name ?? "<unknown>"}" doesn't look like a Drizzle entity. If this is incorrect and the class is provided by Drizzle, please report this as a bug.`
+-    );
++  let answers = answersByType.get(type);
++  if (!answers) {
++    if (!Object.prototype.hasOwnProperty.call(type, entityKind)) {
++      throw new Error(
++        `Class "${type.name ?? "<unknown>"}" doesn't look like a Drizzle entity. If this is incorrect and the class is provided by Drizzle, please report this as a bug.`
++      );
++    }
++    answersByType.set(type, answers = new WeakMap());
++  }
++  const valueClass = Object.getPrototypeOf(value).constructor;
++  if (!valueClass) {
++    return false;
+   }
+-  let cls = Object.getPrototypeOf(value).constructor;
+-  if (cls) {
+-    while (cls) {
++  let answer = answers.get(valueClass);
++  if (answer === void 0) {
++    answer = false;
++    for (let cls = valueClass; cls; cls = Object.getPrototypeOf(cls)) {
+       if (entityKind in cls && cls[entityKind] === type[entityKind]) {
+-        return true;
++        answer = true;
++        break;
+       }
+-      cls = Object.getPrototypeOf(cls);
+     }
++    answers.set(valueClass, answer);
+   }
+-  return false;
++  return answer;
+ }
+ // Annotate the CommonJS export names for ESM import in node:
+ 0 && (module.exports = {
+diff --git a/entity.js b/entity.js
+--- a/entity.js
++++ b/entity.js
+@@ -1,5 +1,7 @@
+ const entityKind = Symbol.for("drizzle:entityKind");
+ const hasOwnEntityKind = Symbol.for("drizzle:hasOwnEntityKind");
++// ALTAIR: the class walk below gives the same answer for every value of a class, so it is done once.
++const answersByType = new WeakMap();
+ function is(value, type) {
+   if (!value || typeof value !== "object") {
+     return false;
+@@ -7,21 +9,31 @@
+   if (value instanceof type) {
+     return true;
+   }
+-  if (!Object.prototype.hasOwnProperty.call(type, entityKind)) {
+-    throw new Error(
+-      `Class "${type.name ?? "<unknown>"}" doesn't look like a Drizzle entity. If this is incorrect and the class is provided by Drizzle, please report this as a bug.`
+-    );
++  let answers = answersByType.get(type);
++  if (!answers) {
++    if (!Object.prototype.hasOwnProperty.call(type, entityKind)) {
++      throw new Error(
++        `Class "${type.name ?? "<unknown>"}" doesn't look like a Drizzle entity. If this is incorrect and the class is provided by Drizzle, please report this as a bug.`
++      );
++    }
++    answersByType.set(type, answers = new WeakMap());
++  }
++  const valueClass = Object.getPrototypeOf(value).constructor;
++  if (!valueClass) {
++    return false;
+   }
+-  let cls = Object.getPrototypeOf(value).constructor;
+-  if (cls) {
+-    while (cls) {
++  let answer = answers.get(valueClass);
++  if (answer === void 0) {
++    answer = false;
++    for (let cls = valueClass; cls; cls = Object.getPrototypeOf(cls)) {
+       if (entityKind in cls && cls[entityKind] === type[entityKind]) {
+-        return true;
++        answer = true;
++        break;
+       }
+-      cls = Object.getPrototypeOf(cls);
+     }
++    answers.set(valueClass, answer);
+   }
+-  return false;
++  return answer;
+ }
+ export {
+   entityKind,
+diff --git a/pg-core/dialect.cjs b/pg-core/dialect.cjs
+--- a/pg-core/dialect.cjs
++++ b/pg-core/dialect.cjs
+@@ -36,6 +36,8 @@
+ var import_utils = require("../utils.cjs");
+ var import_view_common = require("../view-common.cjs");
+ var import_view_base = require("./view-base.cjs");
++// ALTAIR: one shared separator, instead of a new nested query to write out after every selected column.
++const columnSeparator = new import_sql2.StringChunk(", ");
+ class PgDialect {
+   static [import_entity.entityKind] = "PgDialect";
+   /** @internal */
+@@ -184,7 +186,7 @@
+         chunk.push(field);
+       }
+       if (i < columnsLen - 1) {
+-        chunk.push(import_sql2.sql`, `);
++        chunk.push(columnSeparator);
+       }
+       return chunk;
+     });
+diff --git a/pg-core/dialect.js b/pg-core/dialect.js
+--- a/pg-core/dialect.js
++++ b/pg-core/dialect.js
+@@ -27,13 +27,16 @@
+ import {
+   Param,
+   SQL,
+-  sql
++  sql,
++  StringChunk
+ } from "../sql/sql.js";
+ import { Subquery } from "../subquery.js";
+ import { getTableName, getTableUniqueName, Table } from "../table.js";
+ import { orderSelectedFields } from "../utils.js";
+ import { ViewBaseConfig } from "../view-common.js";
+ import { PgViewBase } from "./view-base.js";
++// ALTAIR: one shared separator, instead of a new nested query to write out after every selected column.
++const columnSeparator = new StringChunk(", ");
+ class PgDialect {
+   static [entityKind] = "PgDialect";
+   /** @internal */
+@@ -182,7 +185,7 @@
+         chunk.push(field);
+       }
+       if (i < columnsLen - 1) {
+-        chunk.push(sql`, `);
++        chunk.push(columnSeparator);
+       }
+       return chunk;
+     });
+diff --git a/utils.cjs b/utils.cjs
+--- a/utils.cjs
++++ b/utils.cjs
+@@ -37,44 +37,48 @@
+ var import_subquery = require("./subquery.cjs");
+ var import_table = require("./table.cjs");
+ var import_view_common = require("./view-common.cjs");
++// ALTAIR: how each column is decoded does not depend on the row, so it is worked out once per query.
++const decodersByColumns = new WeakMap();
++function resultDecoders(columns) {
++  let decoders = decodersByColumns.get(columns);
++  if (!decoders) {
++    decoders = columns.map(({ path, field }) => {
++      const isColumn = (0, import_entity.is)(field, import_column.Column);
++      return {
++        path,
++        last: path.length - 1,
++        decoder: isColumn ? field : (0, import_entity.is)(field, import_sql.SQL) ? field.decoder : (0, import_entity.is)(field, import_subquery.Subquery) ? field._.sql.decoder : field.sql.decoder,
++        joinedTable: isColumn && path.length === 2 ? (0, import_table.getTableName)(field.table) : null
++      };
++    });
++    decodersByColumns.set(columns, decoders);
++  }
++  return decoders;
++}
+ function mapResultRow(columns, row, joinsNotNullableMap) {
+   const nullifyMap = {};
+-  const result = columns.reduce(
+-    (result2, { path, field }, columnIndex) => {
+-      let decoder;
+-      if ((0, import_entity.is)(field, import_column.Column)) {
+-        decoder = field;
+-      } else if ((0, import_entity.is)(field, import_sql.SQL)) {
+-        decoder = field.decoder;
+-      } else if ((0, import_entity.is)(field, import_subquery.Subquery)) {
+-        decoder = field._.sql.decoder;
+-      } else {
+-        decoder = field.sql.decoder;
++  const result = {};
++  const decoders = resultDecoders(columns);
++  for (let columnIndex = 0; columnIndex < decoders.length; columnIndex++) {
++    const { path, last, decoder, joinedTable } = decoders[columnIndex];
++    let node = result;
++    for (let i = 0; i < last; i++) {
++      if (!(path[i] in node)) {
++        node[path[i]] = {};
+       }
+-      let node = result2;
+-      for (const [pathChunkIndex, pathChunk] of path.entries()) {
+-        if (pathChunkIndex < path.length - 1) {
+-          if (!(pathChunk in node)) {
+-            node[pathChunk] = {};
+-          }
+-          node = node[pathChunk];
+-        } else {
+-          const rawValue = row[columnIndex];
+-          const value = node[pathChunk] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
+-          if (joinsNotNullableMap && (0, import_entity.is)(field, import_column.Column) && path.length === 2) {
+-            const objectName = path[0];
+-            if (!(objectName in nullifyMap)) {
+-              nullifyMap[objectName] = value === null ? (0, import_table.getTableName)(field.table) : false;
+-            } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== (0, import_table.getTableName)(field.table)) {
+-              nullifyMap[objectName] = false;
+-            }
+-          }
+-        }
++      node = node[path[i]];
++    }
++    const rawValue = row[columnIndex];
++    const value = node[path[last]] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
++    if (joinsNotNullableMap && joinedTable !== null) {
++      const objectName = path[0];
++      if (!(objectName in nullifyMap)) {
++        nullifyMap[objectName] = value === null ? joinedTable : false;
++      } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== joinedTable) {
++        nullifyMap[objectName] = false;
+       }
+-      return result2;
+-    },
+-    {}
+-  );
++    }
++  }
+   if (joinsNotNullableMap && Object.keys(nullifyMap).length > 0) {
+     for (const [objectName, tableName] of Object.entries(nullifyMap)) {
+       if (typeof tableName === "string" && !joinsNotNullableMap[tableName]) {
+diff --git a/utils.js b/utils.js
+--- a/utils.js
++++ b/utils.js
+@@ -4,44 +4,48 @@
+ import { Subquery } from "./subquery.js";
+ import { getTableName, Table } from "./table.js";
+ import { ViewBaseConfig } from "./view-common.js";
++// ALTAIR: how each column is decoded does not depend on the row, so it is worked out once per query.
++const decodersByColumns = new WeakMap();
++function resultDecoders(columns) {
++  let decoders = decodersByColumns.get(columns);
++  if (!decoders) {
++    decoders = columns.map(({ path, field }) => {
++      const isColumn = is(field, Column);
++      return {
++        path,
++        last: path.length - 1,
++        decoder: isColumn ? field : is(field, SQL) ? field.decoder : is(field, Subquery) ? field._.sql.decoder : field.sql.decoder,
++        joinedTable: isColumn && path.length === 2 ? getTableName(field.table) : null
++      };
++    });
++    decodersByColumns.set(columns, decoders);
++  }
++  return decoders;
++}
+ function mapResultRow(columns, row, joinsNotNullableMap) {
+   const nullifyMap = {};
+-  const result = columns.reduce(
+-    (result2, { path, field }, columnIndex) => {
+-      let decoder;
+-      if (is(field, Column)) {
+-        decoder = field;
+-      } else if (is(field, SQL)) {
+-        decoder = field.decoder;
+-      } else if (is(field, Subquery)) {
+-        decoder = field._.sql.decoder;
+-      } else {
+-        decoder = field.sql.decoder;
++  const result = {};
++  const decoders = resultDecoders(columns);
++  for (let columnIndex = 0; columnIndex < decoders.length; columnIndex++) {
++    const { path, last, decoder, joinedTable } = decoders[columnIndex];
++    let node = result;
++    for (let i = 0; i < last; i++) {
++      if (!(path[i] in node)) {
++        node[path[i]] = {};
+       }
+-      let node = result2;
+-      for (const [pathChunkIndex, pathChunk] of path.entries()) {
+-        if (pathChunkIndex < path.length - 1) {
+-          if (!(pathChunk in node)) {
+-            node[pathChunk] = {};
+-          }
+-          node = node[pathChunk];
+-        } else {
+-          const rawValue = row[columnIndex];
+-          const value = node[pathChunk] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
+-          if (joinsNotNullableMap && is(field, Column) && path.length === 2) {
+-            const objectName = path[0];
+-            if (!(objectName in nullifyMap)) {
+-              nullifyMap[objectName] = value === null ? getTableName(field.table) : false;
+-            } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== getTableName(field.table)) {
+-              nullifyMap[objectName] = false;
+-            }
+-          }
+-        }
++      node = node[path[i]];
++    }
++    const rawValue = row[columnIndex];
++    const value = node[path[last]] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
++    if (joinsNotNullableMap && joinedTable !== null) {
++      const objectName = path[0];
++      if (!(objectName in nullifyMap)) {
++        nullifyMap[objectName] = value === null ? joinedTable : false;
++      } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== joinedTable) {
++        nullifyMap[objectName] = false;
+       }
+-      return result2;
+-    },
+-    {}
+-  );
++    }
++  }
+   if (joinsNotNullableMap && Object.keys(nullifyMap).length > 0) {
+     for (const [objectName, tableName] of Object.entries(nullifyMap)) {
+       if (typeof tableName === "string" && !joinsNotNullableMap[tableName]) {

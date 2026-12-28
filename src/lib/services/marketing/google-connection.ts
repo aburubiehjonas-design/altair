@@ -69,6 +69,8 @@ export interface GoogleEstConfig {
   backfillCheckedAt?: string | null;
   /** Fiche refusée par Google : personnes prévenues à cette date (une seule fois, effacé à la première lecture réussie). */
   accessAlertAt?: string | null;
+  /** Fiche refusée : dernière recherche de la même fiche sous un autre compte Google (au plus une par heure). */
+  moveCheckedAt?: string | null;
 }
 
 /** Application Google d'ALTAIR déclarée sur le serveur (identifiants, adresse publique, chiffrement). */
