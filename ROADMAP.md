@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15920.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).
+**28/12/2026 (v0.3090.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).
 
 **28/12/2026 (v0.3069.0)** : Marketing, tours 108 à 110 : la fête, le plat ou l'avis que l'équipe vient de publier elle-même ne repart plus tout seul, photo retirée d'Instagram jamais reprise sur Xiaohongshu.
 **27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
