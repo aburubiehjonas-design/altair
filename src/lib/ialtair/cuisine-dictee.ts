@@ -12,6 +12,11 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:j ai |on a |il a )(?:utilise|pris|garde) (?:le |la )?meme (?:couteau|planche|pince) pour (?:le |la |les )(?:poulet|volaille|viande|poisson)(?: crue?)? et (?:le |la |les )(?:salades?|legumes?|crudites?|pain|fromages?|dessert)$/,
     () => "la viande crue a touche la salade",
   ],
+  // Retour du contre-audit : le couteau du cru nommé après l'aliment (C01-514).
+  [
+    /^(?:j ai |on a |il a |elle a )(?:coupe|tranche|prepare|servi) (?:le |la |les |du |de la |des )(?:pain|salades?|legumes?|crudites?|fromages?|fruits?|tomates?|desserts?) (?:avec|sur) (?:le |la )(?:meme )?(?:couteau|planche|pince) (?:du |de la |des |que le |que la |a )(?:poulet|volailles?|viandes?|poissons?)(?: crue?s?)?$/,
+    () => "la viande crue a touche la salade",
+  ],
   [
     /^(?:a )?(?:quelle )?(?:temperature )?(?:combien de temps en |de |en |pour )?(?:la |le |un |une )?(?:liaison chaude|bain marie)(?: a quelle temperature| combien de degres)?$/,
     () => "a quelle temperature garder un plat chaud",
@@ -33,6 +38,19 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [
     /^(?:a quelles? heures? (?:faut il |il faut |on doit |je dois |est ce qu on doit )?|qui (?:doit|peut) )(?:faire|prendre|relever|noter) les (?:releves?|temperatures?)(?: de temperatures?)?$/,
     () => "combien de releves par jour",
+  ],
+  [
+    /^(?:le |la |les |l )([a-z]+(?: [a-z]+)?) (?:maison )?(?:ca |cela )?se garde(?:nt)?(?: (?:combien|combien de temps|longtemps))?$|^(?:est ce qu )?on peut garder (?:la |le |les )(vinaigrette|sauce|mayonnaise|creme|mousse|tiramisu|puree|soupe|farce)$/,
+    (m) => `combien de temps se garde une ${m[1]?.replace(/ maison$/, "") ?? m[2]} maison`,
+  ],
+  [
+    /^(?:le |la |les |du |de la |des )(riz|pates|puree|legumes?|soupe|viande|poulet|frites)(?: cuite?s?)? d hier$/,
+    (m) => `on peut servir le ${m[1]} d hier`,
+  ],
+  // Le nom de la personne reste dans l'historique : la réponse donne le dernier nettoyage de ce poste.
+  [
+    /^qui (?:a|avait) (?:nettoye|lave|desinfecte) (?:le |la |les |l )(?!hottes?$|mains?$|friteuses?$|.* (?:hier|aujourd hui|matin|midi|soir|semaine|mois|derniere?|ci|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$)([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `quand on a nettoye les ${m[1]}`,
   ],
   // Tour 132 : ces questions donnaient les ventes, les tâches du jour ou « je n'ai pas compris » (C01-510).
   [

@@ -9190,7 +9190,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("coupee?|plaies?|pansements?"),
+      mots(
+        "(?:suis|est|s etre|me|t es) (?:\\w+ ){0,2}coupee?|coup(?:e|ure|ures) (?:\\w+ ){0,3}(?:doigts?|mains?|pouce|index)|doigts? coupee?s?|plaies?|pansements?",
+      ),
       mots("cuisin\\w*|travaill\\w*|toucher|manipuler|preparer"),
       mots("peut|peux|droit|faut|doit"),
     ],
@@ -9243,6 +9245,53 @@ const USAGES: readonly RegleDite[] = [
         label: "L'Hôtellerie Restauration, le vinaigre blanc en cuisine",
         url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/vinaigre-blanc-peut-on-l-utiliser-en-cuisine-29712",
       },
+      certitude: "partielle",
+    },
+  },
+  // Œufs crus, lait cru, glaçons : questions fréquentes laissées sans réponse (C01-515).
+  {
+    si: [mots("oeufs?"), mots("crue?s?")],
+    sauf: mots(
+      "prix|combien (?:coute|d oeufs)|cout\\w*|stock|command\\w*|livr\\w*|fournisseurs?|vendu\\w*|allerg\\w*|tombee?s?",
+    ),
+    dit: {
+      titre: "Servir des œufs crus",
+      texte:
+        "Oui, avec des œufs extra-frais d'un fournisseur agréé. Écartez les œufs fêlés, ne les lavez pas, et lavez-vous les mains après les avoir cassés. Une mayonnaise, une mousse ou un tiramisu aux œufs crus se garde 24 heures au plus, entre 0 et 4 °C, avec une étiquette. Évitez d'en servir aux jeunes enfants, aux femmes enceintes et aux personnes fragiles. Des œufs pasteurisés en brique réduisent le risque. Votre plan de maîtrise sanitaire passe avant.",
+      page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+      source: {
+        label: "L'Hôtellerie Restauration, œufs crus dans les desserts",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/oeufs-crus-dans-les-desserts-peut-on-les-utiliser-43958",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("lait cru")],
+    sauf: mots("prix|combien|cout\\w*|stock|command\\w*|livr\\w*|fournisseurs?|vendu\\w*|rappel\\w*"),
+    dit: {
+      titre: "Le lait cru et ses fromages",
+      texte:
+        "Vous pouvez en servir, mais pas à tout le monde. Les autorités recommandent de ne donner ni lait cru ni fromage au lait cru aux enfants de moins de 5 ans, aux femmes enceintes et aux personnes fragiles. Pour eux, proposez un fromage à pâte pressée cuite, comme l'emmental ou le comté, un fromage fondu ou un fromage au lait pasteurisé. Écrivez « au lait cru » sur la carte et prévenez la salle.",
+      page: { href: "/haccp/allergenes", label: "Voir la carte et ses allergènes" },
+      source: {
+        label: "Direction de l'alimentation, communiqué sur les fromages au lait cru",
+        url: "https://www.reunion.gouv.fr/contenu/telechargement/19106/165579/file/2019-05-20_cp-daaf_consommation_fromages_lait_cru.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("glacons?|glace pilee|machine a (?:glacons?|glace)"),
+      mots("sales?|nettoy\\w*|lav\\w*|desinfect\\w*|detartr\\w*|hygiene|noire?s?|moisi\\w*|gout|odeur|propres?"),
+    ],
+    sauf: mots("prix|combien (?:coute|de)|panne|vendu\\w*|achet\\w*|loue\\w*|(?:qui|on) a|hier|italiennes?"),
+    dit: {
+      titre: "Des glaçons propres",
+      texte:
+        "Un glaçon est un aliment : jetez ceux qui sont sales ou qui ont un goût. Arrêtez et videz la machine, nettoyez le bac, désinfectez, rincez à l'eau potable, puis jetez la première fournée. Prenez les glaçons avec une pelle rangée hors du bac, jamais avec un verre ni la main. Suivez la notice pour la fréquence, le détartrage et le filtre, et ajoutez la machine à votre plan de nettoyage. C'est un usage du métier.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
       certitude: "partielle",
     },
   },
