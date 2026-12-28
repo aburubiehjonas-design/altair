@@ -250,7 +250,7 @@ it("C01-372 : l'export dit qu'un contrôle en remplace un autre, sans identifian
   const { GET } = await import("@/app/(app)/haccp/receptions/export/route");
   const a = await createReceptionControl(A.ctx, base({ goods: ["sec"], declaredConform: true, lines: [] }));
   await createReceptionControl(A.ctx, base({ ...fix(a.id), goods: ["sec"], declaredConform: true, lines: [] }));
-  // Entre minuit et 4 h, la journée HACCP est encore celle de la veille.
+  // Journée HACCP : jusqu'à 4 h, un contrôle compte pour la veille.
   const day = serviceDay(new Date());
   const res = await GET(new Request(`http://localhost/haccp/receptions/export?p=perso&from=${day}&to=${day}&e=${est}`));
   const body = await res.text();

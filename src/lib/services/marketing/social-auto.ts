@@ -133,17 +133,21 @@ export async function getSocialAuto(
 ) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const v = valuesOf(await settingsRow(ctx.organizationId, e.id, dbx));
-  const [conn, state, photos] = await Promise.all([
+  const row = await settingsRow(ctx.organizationId, e.id, dbx);
+  const v = valuesOf(row);
+  const [conn, state, photos, forced] = await Promise.all([
     activeConnection(ctx.organizationId, e.id, dbx),
     automationState(ctx.organizationId, dbx),
     socialPhotoQueue(ctx.organizationId, e.id, dbx, 1),
+    approvalForced(row, dbx),
   ]);
   return {
     ...v,
     linked: !!conn,
     paused: state.paused,
     hasPhoto: photos.length > 0,
+    /** « Part sans validation » est coché, mais plus rien ne part seul : l'auteur des réglages n'a plus accès (C04-357). Compte non relié : dit à part. */
+    approvalForced: !!conn && forced,
     /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */
     next: v.enabled ? (slotsFor(rhythm(v), parisDay(now), 9).find((d) => d > now) ?? null) : null,
   };
@@ -253,6 +257,10 @@ async function preparerCtx(st: Settings, dbx: DB): Promise<AccessContext | null>
   return ctx && hasPermission(ctx, "marketing.manage") && canAccessEstablishment(ctx, st.establishmentId) ? ctx : null;
 }
 
+/** Les publications devaient partir seules ; sans leur auteur, chacune attend un accord que personne ne sait devoir donner. */
+const approvalForced = async (st: Settings | undefined, dbx: DB) =>
+  !!st?.autoPhotos && !st.requireApproval && !(await preparerCtx(st, dbx));
+
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. */
 async function nextPhoto(st: Settings, dbx: DB, sober?: readonly string[]) {
   for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
@@ -271,12 +279,8 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
     .where(
-      and(
-        eq(O.isDemo, false),
-        moduleOuvert(S.organizationId, "marketing"),
-        isNotNull(S.updatedBy),
-        eq(S.autoPhotos, true),
-      ),
+      // Compte de l'auteur supprimé : on prépare quand même, à valider, comme pour un auteur parti (C04-357).
+      and(eq(O.isDemo, false), moduleOuvert(S.organizationId, "marketing"), eq(S.autoPhotos, true)),
     );
   let created = 0;
   for (const { s: st } of list) {

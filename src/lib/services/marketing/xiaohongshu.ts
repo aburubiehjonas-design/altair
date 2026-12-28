@@ -397,6 +397,32 @@ async function photoQueue(organizationId: string, establishmentId: string, limit
   return rows.map((r) => ({ ...r, lastUse: r.lastUse ? new Date(r.lastUse) : null }));
 }
 
+/** Prochaine photo jamais utilisée ni écartée, ou null : « Publier les jours choisis » n'a alors plus rien à préparer. */
+async function freshPhoto(org: string, est: string, dbx: DB) {
+  const dropped = new Set(
+    (
+      await dbx
+        .select({ ids: P.mediaIds })
+        .from(P)
+        .where(
+          and(eq(P.organizationId, org), eq(P.establishmentId, est), eq(P.source, "photo"), eq(P.status, "annulee")),
+        )
+    ).flatMap((x) => x.ids),
+  );
+  return (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).find((q) => !q.lastUse && !dropped.has(q.id)) ?? null;
+}
+
+/** Les jours choisis passent sans rien préparer : toutes les photos ont servi, et rien ne le disait (C04-358). */
+export async function xhsOutOfPhotos(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const [f] = await dbx
+    .select({ on: F.autoPhotos })
+    .from(F)
+    .where(and(eq(F.organizationId, ctx.organizationId), eq(F.establishmentId, e.id), isNotNull(F.accountKey)));
+  return !!f?.on && !(await freshPhoto(ctx.organizationId, e.id, dbx));
+}
+
 /* ──────────────── Publications ──────────────── */
 
 /** `tenir` : la ligne reste à nous jusqu'à la fin de la transaction, le contrôle « rien n'a changé » vaut encore à l'écriture. */
@@ -1236,22 +1262,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
       // Relu après les autres sources : une photo qu'elles viennent de prendre n'est plus « jamais utilisée ».
       // Déjà proposée puis écartée, ou jamais validée : la suivante. Une photo de vin, qui attend toujours une personne,
       // revenait à chaque créneau et plus aucune autre ne partait (C04-232).
-      const dropped = new Set(
-        (
-          await dbx
-            .select({ ids: P.mediaIds })
-            .from(P)
-            .where(
-              and(
-                eq(P.organizationId, org),
-                eq(P.establishmentId, est),
-                eq(P.source, "photo"),
-                eq(P.status, "annulee"),
-              ),
-            )
-        ).flatMap((x) => x.ids),
-      );
-      const photo = (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).find((q) => !q.lastUse && !dropped.has(q.id));
+      const photo = await freshPhoto(org, est, dbx);
       if (photo) await add("photo", day, subjectOf(photo), [photo.id], day, f.autoTime);
     }
   }

@@ -38,7 +38,8 @@ export function quickRows(query: string, found: Found, pages: QuickPage[], recen
       section: "Vos pages",
       kind: "recent",
     }));
-  const out: Row[] = matchPages(pages, q).map((p) => ({
+  const known = found.q === q && !found.failed && found.groups.length > 0;
+  const out: Row[] = matchPages(pages, q, 6, !known).map((p) => ({
     id: `p-${p.href}`,
     href: p.href,
     label: p.label,

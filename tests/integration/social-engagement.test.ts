@@ -5,6 +5,7 @@ import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import {
+  commentsWaiting,
   copyPostToEstablishments,
   copyTargets,
   getCompetitorBenchmark,
@@ -12,6 +13,7 @@ import {
   listRecentComments,
   replyToPostComment,
   saveCompetitors,
+  setCommentAside,
 } from "@/lib/services/marketing/social-engagement";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -145,6 +147,56 @@ describe("commentaires (v0.699)", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.comment_reply")));
     expect(audit).toHaveLength(1);
+  });
+
+  it("commentaire sans réponse à faire : mis de côté, remis, et de retour si le client écrit encore (tour 124)", async () => {
+    const read = async (f?: MetaFetcher) => {
+      const r = (await listRecentComments(A.ctx, est, "instagram", NOW, db, f))!;
+      return { n: r.toAnswer, c: r.posts[0]!.comments[0]! };
+    };
+    const { n, c } = await read();
+    expect([n, c.setAside]).toEqual([1, false]);
+    const input = { postId: post, network: "instagram", commentId: c.id, aside: true };
+    await expect(setCommentAside(as("viewer"), input)).rejects.toThrow(PermissionDeniedError);
+    await expect(setCommentAside(B.ctx, input)).rejects.toThrow(/introuvable/);
+    await expect(setCommentAside(A.ctx, { ...input, commentId: "<b>" })).rejects.toThrow(/introuvable/);
+    // L'écran Aujourd'hui dit le même nombre, tout de suite après le geste (tour 125).
+    const today = async () => (await commentsWaiting(A.ctx, est, NOW)).find((x) => x.network === "instagram")!.n;
+    expect(await today()).toBe(1);
+    await setCommentAside(A.ctx, input);
+    expect(await today()).toBe(0);
+    expect(await commentsWaiting(A.ctx, est2, NOW)).toEqual([]);
+    const down: MetaFetcher = async () => ({ status: 500, text: async () => "{}" });
+    expect((await commentsWaiting(A.ctx, est, NOW, db, down)).map((x) => x.n)).toEqual([null, null]);
+    expect(await read()).toMatchObject({ n: 0, c: { setAside: true, answered: false } });
+    // Le client écrit de nouveau sous son commentaire : il redevient à répondre.
+    const again: MetaFetcher = async () => ({
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          data: [
+            {
+              id: c.id,
+              text: c.text,
+              username: "julie.m",
+              timestamp: c.createdAt,
+              replies: {
+                data: [
+                  { username: "altair_test", text: "Merci", timestamp: c.createdAt },
+                  {
+                    username: "julie.m",
+                    text: "Et dimanche ?",
+                    timestamp: new Date(Date.now() + 60_000).toISOString(),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    });
+    expect((await read(again)).n).toBe(1);
+    await setCommentAside(A.ctx, { ...input, aside: false });
+    expect((await read()).n).toBe(1);
   });
 
   it("question posée juste après notre réponse : une deuxième réponse peut partir (tour 89)", async () => {

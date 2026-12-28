@@ -207,6 +207,19 @@ describe("silence de la nuit", () => {
     expect(await unreadNotificationCount(staff)).toBe(5);
     expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
   });
+  it("quatre commandes récurrentes préparées ensemble : le téléphone sonne une fois (C16-300)", async () => {
+    await savePushSubscription(staff, web("recurrentes"));
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T07:00:00Z") });
+    for (const n of [1, 2, 3, 4]) await alert(`Commande récurrente prête à relire : ${n}`, "commande_recurrente");
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
+    vi.setSystemTime(new Date("2026-12-23T07:10:01Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 0 });
+    expect(sentPushLog[0]!.payload.title).toBe("4 rappels à voir");
+    expect((await db.select().from(N).where(eq(N.kind, "commande_recurrente"))).filter((n) => !n.readAt)).toHaveLength(
+      4,
+    );
+  });
   it("rappels du jour : trois sujets de la même passe ne sonnent qu'une fois ; une température n'attend pas (C16-120)", async () => {
     await savePushSubscription(staff, web("rappels"));
     process.env.ALTAIR_PUSH_NIGHT = "on";
