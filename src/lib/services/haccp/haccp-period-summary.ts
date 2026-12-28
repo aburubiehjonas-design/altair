@@ -39,7 +39,10 @@ export async function haccpPeriodSummary(
   // Mêmes jours que les registres : la journée HACCP (4 h à 4 h), sauf l'historique importé.
   const CALENDAR = ["occurred_at"];
   const between = (col: string) =>
-    (CALENDAR.includes(col) ? parisDayBetween : serviceDayBetween)(sql.raw(col), period.from, period.to);
+    // Un passage de prestataire est noté au jour, sans heure.
+    col === "visit_on"
+      ? sql`visit_on BETWEEN ${period.from}::date AND ${period.to}::date`
+      : (CALENDAR.includes(col) ? parisDayBetween : serviceDayBetween)(sql.raw(col), period.from, period.to);
   const q = async (table: string, at: string, nc: string | null, extra: string | null) => {
     const r =
       await dbx.execute(sql`SELECT count(*)::int AS total, ${nc ? sql.raw(`count(*) FILTER (WHERE ${nc})::int`) : sql`NULL::int`} AS nc
@@ -63,6 +66,20 @@ export async function haccpPeriodSummary(
   // Historique repris d'un autre logiciel : à part, et seulement s'il y en a sur la période.
   const imported = await q("haccp_imported_records", "occurred_at", "conform = false", null);
   if (imported.total) counts.push({ label: "Importés d'un autre logiciel", ...imported });
+  // Les registres tenus à part, comme dans l'historique et le dossier PDF (C01-419) : une analyse non conforme manquait à la
+  // synthèse. Seulement ceux qui ont servi : un restaurant sans laboratoire n'a pas à lire « Donnée manquante ».
+  const follow: typeof rubrics = [
+    ["Décongélations", "kitchen_labels", "produced_at", null, "kind = 'decongelation'"],
+    ["Plats témoins", "kitchen_labels", "produced_at", null, "kind = 'temoin'"],
+    ["Vérifications des thermomètres", "thermometer_checks", "checked_at", "conform = false"],
+    ["Passages nuisibles", "pest_control_visits", "visit_on", "activity <> 'aucune'"],
+    ["Analyses du laboratoire", "lab_visits", "visit_on", "result = 'non_conforme'"],
+  ];
+  const suivis: HaccpShareCount[] = [];
+  for (const [label, table, at, nc, extra] of follow) {
+    const n = await q(table, at, nc, extra ?? null);
+    if (n.total) suivis.push({ label, ...n });
+  }
   // Refroidissement rapide : « en combien de temps le produit a quitté la zone de danger ? » (mesures réelles, refroidissements terminés).
   const co =
     await dbx.execute(sql`SELECT count(*) FILTER (WHERE status = 'termine')::int AS done, count(*) FILTER (WHERE status = 'en_cours')::int AS unfinished,
@@ -91,5 +108,5 @@ export async function haccpPeriodSummary(
     await dbx.execute(sql`SELECT count(*)::int AS total, count(*) FILTER (WHERE closed_at IS NULL)::int AS open FROM haccp_corrective_actions
     WHERE organization_id = ${organizationId} AND establishment_id = ${establishmentId} AND ${between("detected_at")}`);
   const c = ca.rows[0] as { total: number; open: number };
-  return { counts, cooling, corrective: { total: Number(c.total), open: Number(c.open) } };
+  return { counts, suivis, cooling, corrective: { total: Number(c.total), open: Number(c.open) } };
 }

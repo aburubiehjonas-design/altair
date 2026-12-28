@@ -1,6 +1,7 @@
 # Feuille de route
 
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
+**28/12/2026 (v0.3133.0)** : HACCP, tours 110 à 112 : IA.LTAIR répond sur un produit, un fournisseur, un poste, une personne ou un contrat nommé, et les mêmes chiffres dans l'historique, le dossier, le lien contrôleur et le bilan (C01-412 à C01-424).
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
 **28/12/2026 (v0.3127.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
