@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.18980.0)** : aide : écriture SMS et urgences tapées vite comprises, messages rouges (audit 360°, tours 167 à 169).
+**28/12/2026 (v0.3217.0)** : aide : écriture SMS et urgences tapées vite comprises, messages rouges (audit 360°, tours 167 à 169).
 **28/12/2026 (v0.18960.0)** : aide : messages rouges expliqués et lexique complété (audit 360°, tours 164 à 166).
 **28/12/2026 (v0.18950.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).

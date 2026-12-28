@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.18980.0 : aide, écriture SMS, urgences et messages rouges (audit 360°, tours 167 à 169)
+- [x] v0.3217.0 : aide, écriture SMS, urgences et messages rouges (audit 360°, tours 167 à 169)
 - [x] v0.18960.0 : aide, messages rouges et mots expliqués (tours 164 à 166).
 - [x] v0.18950.0 : aide, réponses aux « pourquoi ? » (tours 161 à 163).
 - [x] v0.3197.0 : Achats, tours 107 et 108 de l'audit 360° (C03-403 à C03-407, CA03-22)
