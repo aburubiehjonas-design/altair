@@ -67,7 +67,7 @@ const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: stri
   [
     /^(?:la |notre |le nettoyage de la )?hotte (?:\w+ ){0,3}(?:date|remonte) (?:de|a) quand$/,
     null,
-    "dernier nettoyage de la hotte",
+    "le nettoyage de la hotte expire quand",
   ],
   [
     /^(?:est ce que )?(?:je peux|on peut|puis je|j ai le droit de) (?:\w+ )?(?:signaler|declarer) une panne$/,

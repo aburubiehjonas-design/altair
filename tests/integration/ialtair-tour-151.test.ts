@@ -244,4 +244,8 @@ describe("relecture du 28 décembre", () => {
   ])("%j", async (questions, titre) => {
     expect((await dire(...questions)).titre).toMatch(titre);
   });
+
+  it("dit les pertes notées, et non les seuls produits jetés du registre", async () => {
+    expect((await dire("On a jeté combien ce mois-ci ?")).titre).toBe("Pertes et gaspillage");
+  });
 });

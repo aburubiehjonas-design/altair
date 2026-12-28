@@ -52,9 +52,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   ],
   // « On a jeté combien de kilos ? » cherchait des kilos dans les ventes (C01-495).
   [
-    new RegExp(
-      `^(?:on a|j ai|l equipe a) jete combien(?: de (?:kilos?|kg|produits?|choses|nourriture))?(?: ${QUAND})?$`,
-    ),
+    new RegExp(`^(?:on a|j ai|l equipe a) jete combien de (?:kilos?|kg|produits?|choses|nourriture)(?: ${QUAND})?$`),
     (m) => `qu est ce qu on a jete${m[1] ? ` ${m[1]}` : ""}`,
   ],
   [
