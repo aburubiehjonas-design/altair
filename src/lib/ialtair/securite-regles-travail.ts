@@ -16,7 +16,11 @@ const CHIFFRE = "factures?|devis|budget|depens\\w*|prix|coute\\w*|tarifs?";
 
 export const REGLES_TRAVAIL: readonly RegleDite[] = [
   {
-    si: [mots("droits? de retrait|dangers? graves?(?: et imminents?)?")],
+    si: [
+      mots(
+        "droits? de retrait|dangers? graves?(?: et imminents?)?|refuse\\w* (?:\\w+ ){0,8}(?:dangereu\\w*|danger|risque)|(?:dangereu\\w*|danger) (?:\\w+ ){0,5}refuse\\w*",
+      ),
+    ],
     dit: {
       titre: "Le droit de retrait",
       texte:

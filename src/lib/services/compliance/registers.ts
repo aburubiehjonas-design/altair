@@ -37,6 +37,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { SERIES_PREFIX, baseCode } from "@/lib/business-docs/checklist";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { todayParis } from "@/lib/web/scope";
 import { motifSaisi } from "@/lib/format/motif";
@@ -157,6 +158,8 @@ export async function addRegisterEntry(
   const nextDueOn = d.nextDueOn ?? proposedNextDue(d.kind, d.topic, d.performedOn);
   if (nextDueOn && nextDueOn < d.performedOn)
     throw new RegisterError("L'échéance ne peut pas précéder la date de réalisation.");
+  const far = yearTooFar(d.performedOn, d.nextDueOn);
+  if (far) throw new RegisterError(far);
   return dbx.transaction(async (tx) => {
     if (d.kind === "controle") {
       const done = await completeReport(ctx, d, topic.label, tx, sourceRef);

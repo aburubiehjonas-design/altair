@@ -34,10 +34,18 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
 const TOUS =
   "(?:controles?|verifications?) (?:\\w+ ){0,2}(?:securite(?! (?:alimentaire|sanitaire))|obligatoires?)|registre de securite|reserves? (?:\\w+ ){0,4}(?:lever|levees?)|lever (?:\\w+ ){0,2}reserves?|controles? non conformes?|(?:en regle|a jour|echeances?|a faire|faire|faut faire) (?:\\w+ ){0,3}securite(?! (?:alimentaire|sanitaire|sociale))";
 
+/** « Quels contrôles sont en retard ? » donnait les tâches HACCP du jour, et rassurait à tort (C06-346). */
+const CONTROLES_DUS =
+  "(?:controles?|verifications?) (?:\\w+ ){0,3}(?:en retard|depassee?s?|perimee?s?|a (?:refaire|renouveler|prevoir))|prochains? controles?|controles? a venir";
+const PAS_LA_SECURITE =
+  "haccp|hygiene|sanitaires?|temperatures?|etiquet\\w*|nettoyages?|receptions?|huiles?|urssaf|travail|fisca\\w*|impots?|caisse|qualite|medica\\w*|visites?|inspect\\w*|douanes?|cuisine|frigos?";
+
 const QUAND = "(?:quand|prochaine?s?|dernier\\w*|remonte|date)";
 const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif.replaceAll("QUAND", QUAND)})(?= |$)`);
 const MOTIFS = NOMMES.map(([cle, motif]) => [cle, lire(motif)] as const);
 const GENERAL = lire(TOUS);
+const DUS = lire(CONTROLES_DUS),
+  AUTRES_CONTROLES = lire(PAS_LA_SECURITE);
 /** Un prix, une panne ou un document à retrouver : d'autres sujets répondent. */
 const AUTRE_SUJET = lire(
   "combien|cout\\w*|prix|tarifs?|factur\\w*|pay\\w*|depens\\w*|devis|charges?|pannes?|(?:ou est|ou trouver|trouve moi|retrouve\\w*)",
@@ -56,5 +64,5 @@ export function controlesDemandes(texte: string): string[] | null {
   if (cles.includes("exercice_incendie:manipulation_extincteurs"))
     return ["exercice_incendie:manipulation_extincteurs"];
   if (cles.length) return cles;
-  return GENERAL.test(texte) ? [] : null;
+  return GENERAL.test(texte) || (DUS.test(texte) && !AUTRES_CONTROLES.test(texte)) ? [] : null;
 }

@@ -109,6 +109,49 @@ const VIOLENTE: Definition = {
     "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
 };
 
+/** Consigne d'Enedis après une inondation, reprise par les mairies : ne pas s'approcher, même du disjoncteur. */
+const EAU_ET_COURANT: Definition = {
+  titre: "De l'eau sur l'électricité",
+  texte:
+    "Éloignez tout le monde et ne touchez à rien : ni le tableau, ni le disjoncteur, ni un appareil mouillé. Appelez Enedis au 09 72 67 50 suivi du numéro de votre département, jour et nuit, pour faire couper le courant. Fumée, étincelles ou personne touchée : sortez et appelez le 18 ou le 112. Fermez l'arrivée d'eau si vous pouvez y aller sans marcher dans l'eau. Ne remettez pas le courant avant le passage d'un électricien.",
+  source: {
+    label: "Consignes Enedis en cas d'inondation, ville de La Ferté-sous-Jouarre",
+    url: "https://la-ferte-sous-jouarre.fr/wp-content/uploads/2024/10/Preconisations-en-cas-de-crue.pdf",
+  },
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+};
+const PERSONNES_BRULEES = "s est brule\\w*|est brule\\w*|brulures?|main|bras|visage|cheveux";
+const FEU_DE_SALLE: Definition = {
+  titre: "Un feu dans la salle",
+  texte:
+    "Éloignez les clients. Si le feu est petit et que vous ne risquez rien, éteignez-le tout de suite avec l'extincteur à eau ou un linge bien mouillé, sauf s'il touche un appareil branché. S'il ne s'éteint pas aussitôt, s'il monte vers un rideau ou le plafond, ou s'il y a de la fumée : faites sortir tout le monde, fermez les portes et appelez le 18 ou le 112 une fois dehors. Une personne brûlée : eau tempérée sur la peau et le 15.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+const BLESSE_D_AILLEURS: Definition = {
+  titre: "Le salarié d'une autre entreprise blessé chez vous",
+  texte:
+    "Soignez d'abord : appelez le 15, le 18 ou le 112 si c'est grave ou au moindre doute, et ne laissez pas la personne seule. Prévenez tout de suite son employeur : c'est lui qui déclare l'accident du travail, pas vous. Notez l'heure, le lieu, ce qui s'est passé et les témoins, prenez une photo et supprimez le danger. Prévenez aussi votre assurance si votre local ou votre matériel est en cause.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+const VIOLENCES_AU_FOYER: Definition = {
+  titre: "Des violences dans le couple",
+  texte:
+    "En danger maintenant : appelez le 17 ou le 112, ou envoyez un SMS au 114 si parler est risqué. Pour être écoutée et conseillée, le 3919 est gratuit et anonyme, jour et nuit. Si c'est une personne de votre équipe : écoutez-la, croyez-la, et laissez-la décider de la suite. N'en parlez à personne sans son accord et ne contactez jamais la personne qu'elle craint. Le médecin du travail peut aussi l'aider, en gardant le secret.",
+  source: {
+    label: "Info.gouv.fr, violences conjugales",
+    url: "https://www.info.gouv.fr/actualite/violences-conjugales-les-aides-de-l-etat-pour-sortir-d-une-situation-d-emprise",
+  },
+};
+const EXPLOSION: Definition = {
+  titre: "Un récipient sous pression a éclaté",
+  texte:
+    "Regardez d'abord s'il y a un blessé : appelez le 15 ou le 112, même si la blessure paraît petite aux yeux ou à l'oreille. Un début de feu : faites sortir tout le monde et appelez le 18. Sinon, éteignez les flammes, ouvrez pour aérer et éloignez du chaud les autres aérosols et cartouches de gaz. Jetez les aliments restés à côté, il peut y avoir des éclats. Notez l'accident, même sans blessé.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+
 const FUMEE: Definition = {
   titre: "De la fumée ou une odeur de brûlé",
   texte:
@@ -780,7 +823,15 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "menace(?:nt)?|agress(?:e|ent|if|ifs|ive|ion)|violente?s?|bagarre\\w*|se battent|se tapent|(?:frappe|tape|insulte)(?:nt)? (?:un|une|mon|ma|le|la|mes|les|sur)",
+        "violences? (?:conjugales?|au foyer|dans (?:le|son) couple)|(?:battue|frappee|tapee) par (?:son|mon) (?:mari|conjoint|compagnon|copain|ex)|(?:mari|conjoint|compagnon|copain|ex) (?:\\w+ ){0,2}(?:frappe|bat|tape|menace)\\w*",
+      ),
+    ],
+    dit: VIOLENCES_AU_FOYER,
+  },
+  {
+    si: [
+      mots(
+        "menace(?:nt)?|agress(?:e|ent|if|ifs|ive|ion)|violente?s?|violences? (?:d|de|du|des|envers|contre|sur|en)|bagarre\\w*|se battent|se tapent|(?:frappe|tape|insulte)(?:nt)? (?:un|une|mon|ma|le|la|mes|les|sur)",
       ),
       mots(
         "clients?|clientes?|serveu\\w+|salariee?s?|equipe|quelqu un|personne|homme|barman|commis|en salle|bar|restaurant|table|couteau|arme",
@@ -815,6 +866,54 @@ const URGENCES: readonly RegleDite[] = [
     ),
     dit: FUMEE,
   },
+  // « Une bougie est tombée et la nappe brûle » donnait le chiffre d'affaires (C06-349).
+  {
+    si: [
+      mots("bougies?|bougeoirs?|photophores?|nappes?|serviettes?|rideaux?|guirlandes?|sapin|torchons?|cartons?"),
+      mots(
+        "(?:ca |cela |qui |se |s )?(?:brul(?:e|ent)|enflamm\\w*|cram(?:e|ent))|en feu|prend feu|a pris feu|flammes?",
+      ),
+    ],
+    sauf: mots(
+      `${PERSONNES_BRULEES}|combien|vend\\w*|prix|flammes? nues?|parfumee?s?|led|droit|interdit\\w*|autorise\\w*`,
+    ),
+    dit: FEU_DE_SALLE,
+  },
+  // Le salarié d'une autre entreprise : c'est elle qui déclare, et non le restaurant (C06-350).
+  {
+    si: [
+      mots(
+        "livreurs?|prestataires?|sous traitants?|ouvriers?|techniciens?|reparateurs?|depanneurs?|(?:salarie|employe)e?s? (?:d une? |de l |du |de la )(?:autre |societe|entreprise|prestataire|fournisseur|livreur)",
+      ),
+      mots("(?:s est|se sont|a ete|est) (?:\\w+ )?(?:blessee?s?|coupee?s?|brulee?s?|coince\\w*)|accident|blessure"),
+    ],
+    sauf: mots(
+      "combien|scooter|voiture|camion|velo|route|retard|respire (?:mal|plus)|saigne\\w*|inconscient\\w*|assurances?",
+    ),
+    dit: BLESSE_D_AILLEURS,
+  },
+  // L'eau touche déjà l'électricité : aller couper au tableau est justement le danger (C06-347).
+  {
+    si: [
+      mots("eau|fuites?|fuit|inondations?|inondee?s?|coule\\w*|goutte\\w*|mouillee?s?|trempee?s?"),
+      mots(
+        "tableaux? electriques?|compteurs? electriques?|disjoncteurs?|armoires? electriques?|prises?(?: electriques?)?",
+      ),
+    ],
+    sauf: mots(
+      "combien|factures?|prix|prises? d eau|compteurs? d eau|electrocute\\w*|reservations?|commandes?|photos?",
+    ),
+    dit: EAU_ET_COURANT,
+  },
+  // Une bombe aérosol éclate près d'un feu ou d'un four : rien n'était répondu (C06-348).
+  {
+    si: [
+      mots("bombes?|aerosols?|siphons?|cartouches? de gaz|cocottes?|autocuiseurs?"),
+      mots("explose\\w*|explosion|eclate\\w*|saute"),
+    ],
+    sauf: mots("combien|prix|ventes?|blesse\\w*|alerte a la bombe|glacee?s?"),
+    dit: EXPLOSION,
+  },
   {
     si: [
       mots(
@@ -825,7 +924,7 @@ const URGENCES: readonly RegleDite[] = [
     dit: {
       titre: "Une fuite d'eau",
       texte:
-        "Fermez l'arrivée d'eau. Si l'eau approche des prises ou d'un appareil, coupez le courant au tableau, sans marcher dans l'eau. Jetez les produits alimentaires mouillés, prenez des photos, puis appelez le plombier et votre assurance. Rouvrez la zone une fois nettoyée et sèche.",
+        "Fermez l'arrivée d'eau. Si l'eau approche des prises ou d'un appareil, coupez le courant au tableau, seulement si le tableau et le sol sont secs. Jetez les produits alimentaires mouillés, prenez des photos, puis appelez le plombier et votre assurance. Rouvrez la zone une fois nettoyée et sèche.",
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },
