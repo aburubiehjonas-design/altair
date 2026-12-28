@@ -252,9 +252,13 @@ export interface ClosedRow {
   serviceId: string | null;
   service: string | null;
 }
+/** Cette clé désigne-t-elle cette fermeture ? Identifiant du calendrier des réservations, ou date (C04-371). */
+export const isClosure = (g: { ids: string[]; from: string; to: string; serviceId: string | null }, key: string) =>
+  g.ids.includes(key) || (!g.serviceId && /^\d{4}-\d{2}-\d{2}$/.test(key) && key >= g.from && key <= g.to);
 /**
  * Fermetures à annoncer : des jours fermés qui se suivent (congés d'août) font une seule annonce, pas une par jour. Une
- * fermeture dont un jour a déjà été annoncé (`used` : identifiants) n'est pas annoncée de nouveau.
+ * fermeture dont un jour a déjà été annoncé (`used` : identifiants, ou dates pour un congé noté hors des réservations) n'est
+ * pas annoncée de nouveau, même recopiée ensuite dans le calendrier des réservations.
  */
 export function closuresToAnnounce(rows: readonly ClosedRow[], used: ReadonlySet<string>) {
   const groups: { ids: string[]; from: string; to: string; serviceId: string | null; service: string | null }[] = [];
@@ -265,7 +269,7 @@ export function closuresToAnnounce(rows: readonly ClosedRow[], used: ReadonlySet
       g.to = r.day;
     } else groups.push({ ids: [r.id], from: r.day, to: r.day, serviceId: r.serviceId, service: r.service });
   }
-  return groups.filter((g) => !g.ids.some((id) => used.has(id)));
+  return groups.filter((g) => ![...used].some((key) => isClosure(g, key)));
 }
 
 /** Faits lisibles (envoyés à l'IA, montrés comme « pourquoi » de la suggestion). Jamais de nom de client. */
@@ -539,7 +543,9 @@ export function templateDraft(
         : end(
             `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n${next(["📞 Pensez à réserver votre table", "📅 Réservez dès maintenant votre table"])} ${chezLieu(where)}.`,
           );
-      rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
+      rationale = f.closed
+        ? "Fermeture notée dans votre calendrier."
+        : "Service modifié dans le calendrier des réservations.";
       break;
     case "meilleures_ventes": {
       const lines = f.items.map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`).join("\n");
