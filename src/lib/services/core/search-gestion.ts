@@ -10,7 +10,7 @@ import { contientMots } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
 import { EXPENSE_CATEGORIES, Money, formatEUR, recurrenceLabel } from "@/lib/finance";
 import { trouveMots } from "@/lib/format/sans-accent";
-import { statusInfo } from "@/lib/google-posts/rules";
+import { postStatus } from "@/lib/google-posts/rules";
 import { codeSerre } from "@/lib/search/numbers";
 import { STATUSES, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { SOCIAL_STATUSES } from "@/lib/social/rules";
@@ -305,6 +305,7 @@ function communications({ dbx, org, ids, q, can }: Demande): MoreFamily {
               text: G.summary,
               event: G.eventTitle,
               status: G.status,
+              googleState: G.googleState,
               day: parisDay(G.scheduledFor),
             })
             .from(G)
@@ -323,7 +324,7 @@ function communications({ dbx, org, ids, q, can }: Demande): MoreFamily {
           day: x.day,
           off: ["annule", "expire", "retire"].includes(x.status),
           title: titre(x.event || x.text) || "Actualité Google",
-          detail: parts("Google", statusInfo(x.status).label.toLowerCase(), frDate(x.day)),
+          detail: parts("Google", postStatus(x).label.toLowerCase(), frDate(x.day)),
           href: `/reputation/actualites/${x.id}`,
         }));
       const xiaohongshu = async (): Promise<Row[]> =>

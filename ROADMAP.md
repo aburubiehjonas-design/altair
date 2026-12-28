@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.3161.0)** : Marketing, tours 129 à 131 : une publication ou une réponse retirée des réseaux ou de Google n'est plus comptée comme en ligne.
 **28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
 **28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).

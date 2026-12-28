@@ -18,7 +18,7 @@ import {
   LATE_NEWS_CONFIRM,
   TOPIC_LABELS,
   sourceLabel,
-  statusInfo,
+  postStatus,
   type GooglePostStatus,
 } from "@/lib/google-posts/rules";
 import { NOTHING_HELP, nothingToTell } from "@/lib/services/marketing/google-posts-commun";
@@ -66,7 +66,7 @@ function PostCard({
   /** Dans le calendrier : le jour est déjà le titre de la case. */
   inDay?: boolean;
 }) {
-  const st = statusInfo(p.status);
+  const st = postStatus(p);
   const editable = EDITABLE.includes(p.status as GooglePostStatus);
   // Retenue à son heure, une actualité à valider reste un jour de plus : validée, elle part aussitôt (C04-375).
   const late = p.status === "brouillon" && p.scheduledFor < requestNow();
@@ -181,10 +181,11 @@ function PostLines({
             <span className="min-w-0 break-words">
               {frLongDay(p.day, today)} · {showEst ? `${p.establishmentName} · ` : ""}
               {apercu(p.summary, 90)}
-              {withStatus && (
+              {/* Dans « Publiées », seule celle retirée directement chez Google porte un état (C04-384). */}
+              {(withStatus || (p.status === "publie" && p.googleState === "DELETED")) && (
                 <>
                   {" "}
-                  <Badge tone={statusInfo(p.status).tone}>{statusInfo(p.status).label}</Badge>
+                  <Badge tone={postStatus(p).tone}>{postStatus(p).label}</Badge>
                 </>
               )}
             </span>
