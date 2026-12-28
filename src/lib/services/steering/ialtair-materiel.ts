@@ -14,6 +14,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 import { dangerDit } from "@/lib/ialtair/urgences";
+import { connu } from "@/lib/format/dictionnaire";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { stopsAfterAccidents, stopsToDeclare } from "@/lib/services/administratif/administratif-declaration";
@@ -146,8 +147,8 @@ export type Materiel =
   | { quoi: "secours"; type: string }
   | { quoi: "rendre" | "remis" | "declarer" | "accidents" };
 
-/** Ce que demande la question ; `null` pour tout le reste. Texte déjà normalisé. */
-export function materielDemande(t: string): Materiel | null {
+/** Accidents et équipements de protection : le registre de sécurité. */
+function registreDemande(t: string): Materiel | null {
   if (DECLARER.test(t) && !GESTE.test(t)) return { quoi: "declarer" };
   if (ACCIDENTS.test(t) && !PAS_COMPTER.test(t)) return { quoi: "accidents" };
   if (PROTECTION.test(t) && !LIVRAISON.test(t)) {
@@ -156,8 +157,11 @@ export function materielDemande(t: string): Materiel | null {
     if (REMIS.test(t) && /(?<= |^)(?:qui|combien|quels?|salaries?|employes?|equipe)(?= |$)/.test(t) && !PANNES.test(t))
       return { quoi: "remis" };
   }
-  const type = SECOURS.find(([motif]) => motif.test(t))?.[1];
-  if (type) return OU_COMBIEN.test(t) && !REGLE.test(t) && !DANGER.test(t) ? { quoi: "secours", type } : null;
+  return null;
+}
+
+/** Une panne : depuis quand, qui l'a dite, qui appeler, combien elle a coûté. */
+function panneDemandee(t: string): Materiel | null {
   if (DEPUIS.test(t) && ARRETE.test(t)) return { quoi: "depuis" };
   if (lire("qui (?:a|avait) (?:signale\\w*|declare\\w*)").test(t) && PANNES.test(t)) return { quoi: "signalee" };
   if (APPELER.test(t)) return { quoi: "appeler" };
@@ -170,6 +174,11 @@ export function materielDemande(t: string): Materiel | null {
   )
     return { quoi: "historique", reparees: REPAREES.test(t) };
   if ((COUT.test(t) && REPARATION.test(t)) || PLUS_CHERS.test(t)) return { quoi: "cout" };
+  return null;
+}
+
+/** L'équipement lui-même : son âge, ses pannes graves, son entretien. */
+function equipementDemande(t: string): Materiel | null {
   if (LISTE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "liste" };
   if (IDENTITE.test(t) && COUT_DATE.test(t) && COUT.test(t) && !ACHAT.test(t) && !LIVRAISON.test(t))
     return { quoi: "cout" };
@@ -182,6 +191,15 @@ export function materielDemande(t: string): Materiel | null {
     return { quoi: "remarche" };
   if (ENTRETIEN.test(t) && QUAND.test(t) && !PANNES.test(t)) return { quoi: "service" };
   return null;
+}
+
+/** Ce que demande la question ; `null` pour tout le reste. Texte déjà normalisé. */
+export function materielDemande(t: string): Materiel | null {
+  const registre = registreDemande(t);
+  if (registre) return registre;
+  const type = SECOURS.find(([motif]) => motif.test(t))?.[1];
+  if (type) return OU_COMBIEN.test(t) && !REGLE.test(t) && !DANGER.test(t) ? { quoi: "secours", type } : null;
+  return panneDemandee(t) ?? equipementDemande(t);
 }
 
 type Site = { id: string; name: string };
@@ -710,6 +728,36 @@ const RESERVES = {
   rendre: REMISES,
 };
 
+/** La réponse lue dans le registre ou dans les pannes. */
+async function lireMateriel(e: Echange, sites: Site[], m: Materiel): Promise<Lu | null> {
+  const { packs } = e.vue.view;
+  return m.quoi === "historique"
+    ? await historique(e, sites, m.reparees)
+    : m.quoi === "secours"
+      ? await secours(e, sites, m.type)
+      : m.quoi === "rendre" || m.quoi === "remis"
+        ? await protections(e, sites, m.quoi)
+        : m.quoi === "declarer"
+          ? await declarer(e, sites)
+          : m.quoi === "accidents"
+            ? await accidents(e, sites, packs.includes("rh"))
+            : m.quoi === "graves"
+              ? await graves(e, sites)
+              : m.quoi === "ancienne"
+                ? await anciennes(e, sites)
+                : m.quoi === "liste"
+                  ? await inventaire(e, sites)
+                  : ((await fiches(e, sites, m.quoi)) ??
+                    (m.quoi === "cout" &&
+                    (REPARATIONS.test(e.l.texte) || PLUS_CHERS.test(e.l.texte)) &&
+                    !typeEcrit(e.l.texte)
+                      ? await depenses(e, sites)
+                      : null));
+}
+
+/** Ce qui se lit dans le registre de sécurité, et non dans les pannes. */
+const AU_REGISTRE = new Set<Materiel["quoi"]>(["secours", "rendre", "remis", "declarer", "accidents"]);
+
 /** `seulementSecours` : l'emplacement noté passe avant le conseil général « regardez le registre ». */
 export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours = false): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, compte } = e;
@@ -731,15 +779,9 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
   const depanneur =
     m.quoi === "appeler" && !DANGER.test(normaliser(e.motsEcrits)) && !dangerDit(normaliser(e.motsEcrits));
   if (seulementSecours ? m.quoi !== "secours" && !depanneur : m.quoi === "secours") return null;
-  const registre =
-    m.quoi === "secours" ||
-    m.quoi === "rendre" ||
-    m.quoi === "remis" ||
-    m.quoi === "declarer" ||
-    m.quoi === "accidents";
+  const registre = AU_REGISTRE.has(m.quoi);
   // Réservé à la gestion du registre : « accidents à déclarer ? » donnait la cotisation foncière des entreprises (C06-324).
-  if ((m.quoi === "declarer" || m.quoi === "remis" || m.quoi === "rendre") && !hasPermission(ctx, "compliance.manage"))
-    return c.fin([RESERVES[m.quoi]], []);
+  if (connu(RESERVES, m.quoi) && !hasPermission(ctx, "compliance.manage")) return c.fin([RESERVES[m.quoi]], []);
   if (sujetPermis(ctx, vue.view, registre ? "documents" : "pannes") !== "oui") return null;
   // Remises et accidents : la page est réservée à la gestion du registre.
   if (registre && !hasPermission(ctx, m.quoi === "secours" ? "compliance.view" : "compliance.manage")) return null;
@@ -747,29 +789,7 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
   if ((m.quoi === "cout" || m.quoi === "remplacer") && !seesRepairCosts(ctx)) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
-  const lu =
-    m.quoi === "historique"
-      ? await historique(e, sites, m.reparees)
-      : m.quoi === "secours"
-        ? await secours(e, sites, m.type)
-        : m.quoi === "rendre" || m.quoi === "remis"
-          ? await protections(e, sites, m.quoi)
-          : m.quoi === "declarer"
-            ? await declarer(e, sites)
-            : m.quoi === "accidents"
-              ? await accidents(e, sites, vue.view.packs.includes("rh"))
-              : m.quoi === "graves"
-                ? await graves(e, sites)
-                : m.quoi === "ancienne"
-                  ? await anciennes(e, sites)
-                  : m.quoi === "liste"
-                    ? await inventaire(e, sites)
-                    : ((await fiches(e, sites, m.quoi)) ??
-                      (m.quoi === "cout" &&
-                      (REPARATIONS.test(l.texte) || PLUS_CHERS.test(l.texte)) &&
-                      !typeEcrit(l.texte)
-                        ? await depenses(e, sites)
-                        : null));
+  const lu = await lireMateriel(e, sites, m);
   if (!lu) return null;
   return c.fin(
     [

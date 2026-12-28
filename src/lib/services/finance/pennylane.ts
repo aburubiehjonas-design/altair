@@ -123,6 +123,39 @@ export async function settleStoredPaid(
   return fixed.length;
 }
 
+/** Jeton illisible (C19-088) : la lecture échoue comme un jeton refusé, dit pourquoi et espace les essais. */
+function openToken(secretEnc: string): { token: string; error: string | null } {
+  try {
+    return { token: openPennylaneToken(secretEnc), error: null };
+  } catch (e) {
+    if (!(e instanceof PennylaneError)) throw e;
+    return { token: "", error: e.message };
+  }
+}
+
+/** Mois lus dans la balance du comptable, ajoutés à ceux déjà connus ; sans jeton valable, rien ne change. */
+async function readBooks(cfg0: PennylaneConfig, token: string | null, now: Date, fetcher: Fetcher | undefined) {
+  // Chiffre d'affaires du comptable mois par mois (36 mois la première fois, puis les 3 derniers). Jamais bloquant.
+  let booksRevenue = cfg0.booksRevenue ?? {};
+  let booksPayroll = cfg0.booksPayroll ?? {};
+  let booksRevenueError: string | null = cfg0.booksRevenueError ?? null;
+  let booksWideAt: string | null = cfg0.booksWideAt ?? null;
+  if (token !== null) {
+    const n = booksMonthsToRead(Object.keys(booksRevenue).length > 0, booksWideAt, parisDay(now));
+    const months = lastMonths(parisDay(now), n);
+    const books = await readBooksRevenue(token, months, fetcher).catch((e) => {
+      console.error("[pennylane] chiffre d'affaires du comptable", e);
+      return { months: {}, payroll: {}, error: "Erreur technique." };
+    });
+    booksRevenue = { ...booksRevenue, ...books.months };
+    // Mois sans salaires dans la balance relue : la ligne du mois est retirée (aucune valeur gardée d'une ancienne lecture).
+    booksPayroll = { ...booksPayroll, ...books.payroll };
+    booksRevenueError = books.error;
+    if (n > BOOKS_RECENT_MONTHS && !books.error) booksWideAt = parisDay(now);
+  }
+  return { booksRevenue, booksPayroll, booksRevenueError, booksWideAt };
+}
+
 async function runPennylaneSyncLocked(
   c: Connection,
   by: { userId: string | null; trigger: "manual" | "auto" },
@@ -135,15 +168,9 @@ async function runPennylaneSyncLocked(
   if (!c.secretEnc || !c.establishmentId)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
   const establishmentId = c.establishmentId;
-  let fatal: string | null = null;
-  let token = "";
-  try {
-    token = openPennylaneToken(c.secretEnc);
-  } catch (e) {
-    // Jeton illisible (C19-088) : la lecture échoue comme un jeton refusé, dit pourquoi et espace les essais.
-    if (!(e instanceof PennylaneError)) throw e;
-    fatal = e.message;
-  }
+  const opened = openToken(c.secretEnc);
+  const token = opened.token;
+  let fatal = opened.error;
   const result: Partial<Record<PennylaneKind, KindSync>> = {};
   const rechecked: Partial<Record<PennylaneKind, { refreshed: number; removed: string[] }>> = {};
   let lineSync: LineSync | null = null;
@@ -220,24 +247,12 @@ async function runPennylaneSyncLocked(
       console.error("[pennylane] factures de réparation", e),
     );
   }
-  // Chiffre d'affaires du comptable mois par mois (36 mois la première fois, puis les 3 derniers). Jamais bloquant.
-  let booksRevenue = cfg0.booksRevenue ?? {};
-  let booksPayroll = cfg0.booksPayroll ?? {};
-  let booksRevenueError: string | null = cfg0.booksRevenueError ?? null;
-  let booksWideAt: string | null = cfg0.booksWideAt ?? null;
-  if (!fatal) {
-    const n = booksMonthsToRead(Object.keys(booksRevenue).length > 0, booksWideAt, parisDay(now));
-    const months = lastMonths(parisDay(now), n);
-    const books = await readBooksRevenue(token, months, fetcher).catch((e) => {
-      console.error("[pennylane] chiffre d'affaires du comptable", e);
-      return { months: {}, payroll: {}, error: "Erreur technique." };
-    });
-    booksRevenue = { ...booksRevenue, ...books.months };
-    // Mois sans salaires dans la balance relue : la ligne du mois est retirée (aucune valeur gardée d'une ancienne lecture).
-    booksPayroll = { ...booksPayroll, ...books.payroll };
-    booksRevenueError = books.error;
-    if (n > BOOKS_RECENT_MONTHS && !books.error) booksWideAt = parisDay(now);
-  }
+  const { booksRevenue, booksPayroll, booksRevenueError, booksWideAt } = await readBooks(
+    cfg0,
+    fatal ? null : token,
+    now,
+    fetcher,
+  );
   // Lecture partielle (FI-12) : les listes non relues gardent leur dernier résultat.
   const kept: Partial<Record<PennylaneKind, KindSync>> =
     only && !fatal ? { ...(cfg0.lastSync ?? {}), ...result } : result;

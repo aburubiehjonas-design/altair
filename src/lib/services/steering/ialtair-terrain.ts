@@ -312,6 +312,28 @@ function pourQuantite(texte: string, unite: string, prixHt: string | null): stri
   return `${m[1]!.replace(".", ",")} ${unite} : ${formatEUR(Money.of(n.times(toDecimal(prixHt)).toFixed(2)))} HT au dernier prix d'achat. `;
 }
 
+type Achat = NonNullable<Awaited<ReturnType<typeof priceHistory>>>["points"][number];
+
+/** Le dernier prix face à l'achat d'avant chez le même fournisseur, ou au premier depuis la date dite. */
+function prixQuiBouge(d: Demande, achetes: Achat[], dernier: Achat, passee: boolean) {
+  const siens = achetes.filter((x) => x.supplier === dernier.supplier && x.date < dernier.date);
+  // « Depuis septembre », « cette année » : le premier achat fait depuis cette date, et non l'avant-dernier.
+  const mois = /(?<= |^)en (\d{1,2}) mois(?= |$)/.exec(normaliser(d.ecrit))?.[1];
+  const debut = mois
+    ? addDaysIso(d.today, -Math.min(Number(mois), 24) * 30)
+    : d.periode && !passee && d.periode.entiere.from < d.today
+      ? d.periode.entiere.from
+      : null;
+  const avant = debut ? siens.findLast((x) => x.date >= debut) : siens[0];
+  const a = avant && toDecimal(avant.unitPriceHt),
+    b = toDecimal(dernier.unitPriceHt);
+  return !a || a.isZero()
+    ? `Un seul achat connu chez ce fournisseur${debut ? ` depuis le ${frDate(debut)}` : ""} : je ne peux pas dire si le prix a changé.`
+    : a.equals(b)
+      ? `Prix inchangé depuis l'achat du ${frDate(avant!.date)}.`
+      : `${b.greaterThan(a) ? "En hausse" : "En baisse"} de ${nb(b.minus(a).abs().div(a).times(100))} % depuis l'achat du ${frDate(avant!.date)} (${prix(avant!.unitPriceHt)}).`;
+}
+
 export const prixProduit: Reponseur = async (d) => {
   const nom = produitDemande(d.texte);
   const base = { chiffres: [], portee: null, liens: [{ href: "/achats/prix", label: "Voir les prix" }] };
@@ -388,25 +410,8 @@ export const prixProduit: Reponseur = async (d) => {
             ? `${it.name} : jamais acheté dans ALTAIR. Meilleure offre connue : ${offre.offer.supplierName}.`
             : `${it.name} : aucun prix connu pour ce produit.`;
     // « Le prix du saumon a-t-il augmenté ? » : comparé au dernier achat différent chez le même fournisseur.
-    if (it === items[0] && dernier && /(?<= |^)(?:augment|hausse|baiss|mont|evolu|chang)/.test(d.texte)) {
-      const siens = achetes.filter((x) => x.supplier === dernier.supplier && x.date < dernier.date);
-      // « Depuis septembre », « cette année » : le premier achat fait depuis cette date, et non l'avant-dernier.
-      const mois = /(?<= |^)en (\d{1,2}) mois(?= |$)/.exec(normaliser(d.ecrit))?.[1];
-      const debut = mois
-        ? addDaysIso(d.today, -Math.min(Number(mois), 24) * 30)
-        : d.periode && !passee && d.periode.entiere.from < d.today
-          ? d.periode.entiere.from
-          : null;
-      const avant = debut ? siens.findLast((x) => x.date >= debut) : siens[0];
-      const a = avant && toDecimal(avant.unitPriceHt),
-        b = toDecimal(dernier.unitPriceHt);
-      constat =
-        !a || a.isZero()
-          ? `Un seul achat connu chez ce fournisseur${debut ? ` depuis le ${frDate(debut)}` : ""} : je ne peux pas dire si le prix a changé.`
-          : a.equals(b)
-            ? `Prix inchangé depuis l'achat du ${frDate(avant!.date)}.`
-            : `${b.greaterThan(a) ? "En hausse" : "En baisse"} de ${nb(b.minus(a).abs().div(a).times(100))} % depuis l'achat du ${frDate(avant!.date)} (${prix(avant!.unitPriceHt)}).`;
-    }
+    if (it === items[0] && dernier && /(?<= |^)(?:augment|hausse|baiss|mont|evolu|chang)/.test(d.texte))
+      constat = prixQuiBouge(d, achetes, dernier, passee !== null);
     lignes.push([
       it.name,
       achete ?? "Donnée manquante",
@@ -432,6 +437,57 @@ export const prixProduit: Reponseur = async (d) => {
 
 const ETAT = { en_retard: "En retard", aujourdhui: "Aujourd'hui", a_venir: "À venir", recue: "Reçue" };
 
+type Jours = Awaited<ReturnType<typeof receptionsByDate>>["days"];
+
+/** Les commandes réceptionnées sur la période dite, sinon ces 14 derniers jours. */
+function livraisonsRecues(d: Demande, days: Jours, chez: string[], denree: string | null | undefined) {
+  const p = d.periode;
+  const recues = days
+    .filter((j) => !p || (j.day >= p.entiere.from && j.day <= p.entiere.to))
+    .flatMap((j) => j.orders.filter((o) => o.state === "recue").map((o) => ({ ...o, jour: j.day })))
+    .filter((o) => !chez.length || chez.includes(o.supplierName));
+  const derniere = [...recues].sort((a, b) => b.jour.localeCompare(a.jour))[0];
+  const vieux = !!p && p.entiere.from < addDaysIso(d.today, -14);
+  const enCours = days
+    .flatMap((j) => j.orders)
+    .filter((o) => o.state === "aujourdhui" || o.state === "en_retard")
+    .filter((o) => !chez.length || chez.includes(o.supplierName)).length;
+  return blocChiffres("livraisons", d, p, {
+    titre: "Livraisons reçues",
+    texte: recues.length
+      ? `${denree ? `Je ne sais pas si « ${denree} » était dedans : je lis les livraisons par fournisseur. ` : ""}${
+          chez.length || /(?<= |^)derniere?(?= |$)/.test(d.texte)
+            ? `Dernière reçue : ${derniere!.supplierName}, le ${frDate(derniere!.jour)}. `
+            : ""
+        }${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
+      : `Aucune commande réceptionnée${chez.length ? ` de ${chez.join(" et ")}` : ""} dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
+    chiffres: [],
+    certitude: vieux || denree ? "partielle" : "sure",
+    sources: ["Achats › réceptions"],
+    ...(recues.length
+      ? {
+          tableau: {
+            colonnes: ["Fournisseur", "Reçue le"],
+            lignes: recues.slice(0, LIGNES_MAX).map((o) => [o.supplierName, frDate(o.jour)]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(enCours
+        ? [
+            `${pluriel(enCours, "commande prévue", "commandes prévues")} aujourd'hui ou en retard, pas encore reçue${enCours > 1 ? "s" : ""}.`,
+          ]
+        : []),
+      ...(/(?<= |^)(?:quelle heure|heures?)(?= |$)/.test(d.texte)
+        ? ["Je ne lis pas l'heure de passage du livreur, seulement le jour de réception."]
+        : []),
+      "Une livraison jamais enregistrée comme reçue n'apparaît pas ici.",
+      ...(vieux ? ["Je ne lis que les réceptions des 14 derniers jours."] : []),
+    ],
+    liens: [{ href: "/achats/receptions", label: "Voir les réceptions" }],
+  });
+}
+
 export const livraisons: Reponseur = async (d) => {
   const [{ days, stale }, filtre] = await Promise.all([receptionsByDate(d.ctx, d.ids, d.now), filtreAchats(d)]);
   if (filtre?.inconnu) return fournisseurInconnu("livraisons", d, filtre.inconnu);
@@ -452,52 +508,8 @@ export const livraisons: Reponseur = async (d) => {
     /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)|(?<= |^)(?:livraisons?|commandes?|receptions?) (?:recues?|arrivees?)(?= |$)|(?<= |^)(?:qui|quels? fournisseurs?) (?:m |nous )?(?:a|ont) (?:deja )?livre(?= |$)|(?<= |^)derniere?s? (?:livraisons?|receptions?)(?= |$)/.test(
       d.texte,
     )
-  ) {
-    const recues = days
-      .filter((j) => !p || (j.day >= p.entiere.from && j.day <= p.entiere.to))
-      .flatMap((j) => j.orders.filter((o) => o.state === "recue").map((o) => ({ ...o, jour: j.day })))
-      .filter((o) => !chez.length || chez.includes(o.supplierName));
-    const derniere = [...recues].sort((a, b) => b.jour.localeCompare(a.jour))[0];
-    const vieux = !!p && p.entiere.from < addDaysIso(d.today, -14);
-    const enCours = days
-      .flatMap((j) => j.orders)
-      .filter((o) => o.state === "aujourdhui" || o.state === "en_retard")
-      .filter((o) => !chez.length || chez.includes(o.supplierName)).length;
-    return blocChiffres("livraisons", d, p, {
-      titre: "Livraisons reçues",
-      texte: recues.length
-        ? `${denree ? `Je ne sais pas si « ${denree} » était dedans : je lis les livraisons par fournisseur. ` : ""}${
-            chez.length || /(?<= |^)derniere?(?= |$)/.test(d.texte)
-              ? `Dernière reçue : ${derniere!.supplierName}, le ${frDate(derniere!.jour)}. `
-              : ""
-          }${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
-        : `Aucune commande réceptionnée${chez.length ? ` de ${chez.join(" et ")}` : ""} dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
-      chiffres: [],
-      certitude: vieux || denree ? "partielle" : "sure",
-      sources: ["Achats › réceptions"],
-      ...(recues.length
-        ? {
-            tableau: {
-              colonnes: ["Fournisseur", "Reçue le"],
-              lignes: recues.slice(0, LIGNES_MAX).map((o) => [o.supplierName, frDate(o.jour)]),
-            },
-          }
-        : {}),
-      aSavoir: [
-        ...(enCours
-          ? [
-              `${pluriel(enCours, "commande prévue", "commandes prévues")} aujourd'hui ou en retard, pas encore reçue${enCours > 1 ? "s" : ""}.`,
-            ]
-          : []),
-        ...(/(?<= |^)(?:quelle heure|heures?)(?= |$)/.test(d.texte)
-          ? ["Je ne lis pas l'heure de passage du livreur, seulement le jour de réception."]
-          : []),
-        "Une livraison jamais enregistrée comme reçue n'apparaît pas ici.",
-        ...(vieux ? ["Je ne lis que les réceptions des 14 derniers jours."] : []),
-      ],
-      liens: [{ href: "/achats/receptions", label: "Voir les réceptions" }],
-    });
-  }
+  )
+    return livraisonsRecues(d, days, chez, denree);
   const attendues = days
     .flatMap((j) => j.orders.map((o) => ({ ...o, jour: j.day })))
     .filter((o) => o.state !== "recue" && (!chez.length || chez.includes(o.supplierName)))
@@ -954,6 +966,33 @@ async function personnesParJour(d: Demande, moins: boolean): Promise<Bloc> {
   });
 }
 
+/** « Qui commence le plus tôt ? », « qui finit à 23 h ? » : les noms d'abord. */
+function quiCommenceOuFinit(texte: string, pourvus: Awaited<ReturnType<typeof whoWorks>>) {
+  const tot =
+      /^(?:et )?qui (?:ouvre|fait l ouverture)(?= |$)|(?<= |^)(?:commence|arrive|ouvre|embauche)\w* (?:\w+ ){0,2}(?:tot|premiere?)(?= |$)/.test(
+        texte,
+      ),
+    tard =
+      /^(?:et )?qui (?:ferme|fait la fermeture)(?= |$)|(?<= |^)(?:finit|finissent|termine\w*|ferme|part|sort|debauche)\w* (?:\w+ ){0,2}(?:tard|derniere?)(?= |$)/.test(
+        texte,
+      );
+  const precise = heureDemandee(texte);
+  const aCetteHeure = precise
+    ? [
+        ...new Set(
+          pourvus
+            .filter((r) => (precise.debut ? r.s.startTime : r.s.endTime).slice(0, 5) === precise.heure)
+            .map((r) => r.firstName ?? ""),
+        ),
+      ].filter(Boolean)
+    : [];
+  return precise
+    ? `${aCetteHeure.length ? aCetteHeure.join(", ").replace(/, ([^,]+)$/, " et $1") : "Personne ne"} ${aCetteHeure.length > 1 ? (precise.debut ? "commencent" : "finissent") : precise.debut ? "commence" : "finit"} à ${precise.heure}. `
+    : tot || tard
+      ? bord(pourvus, tot)
+      : "";
+}
+
 export const equipeJour: Reponseur = async (d) => {
   const extremeJour = /(?<= |^)quel jour en (grand|petit) nombre(?= |$)/.exec(d.texte);
   if (extremeJour) return personnesParJour(d, extremeJour[1] === "petit");
@@ -976,30 +1015,7 @@ export const equipeJour: Reponseur = async (d) => {
   );
   const filtre = [moment, equipeConnue ? lieu : null].filter((x) => x !== null).join(", ");
   const pourvus = rows.filter((r) => r.s.employeeId);
-  // « Qui commence le plus tôt ? », « qui finit en dernier ? » : les noms d'abord.
-  const tot =
-      /^(?:et )?qui (?:ouvre|fait l ouverture)(?= |$)|(?<= |^)(?:commence|arrive|ouvre|embauche)\w* (?:\w+ ){0,2}(?:tot|premiere?)(?= |$)/.test(
-        d.texte,
-      ),
-    tard =
-      /^(?:et )?qui (?:ferme|fait la fermeture)(?= |$)|(?<= |^)(?:finit|finissent|termine\w*|ferme|part|sort|debauche)\w* (?:\w+ ){0,2}(?:tard|derniere?)(?= |$)/.test(
-        d.texte,
-      );
-  const precise = heureDemandee(d.texte);
-  const aCetteHeure = precise
-    ? [
-        ...new Set(
-          pourvus
-            .filter((r) => (precise.debut ? r.s.startTime : r.s.endTime).slice(0, 5) === precise.heure)
-            .map((r) => r.firstName ?? ""),
-        ),
-      ].filter(Boolean)
-    : [];
-  const extreme = precise
-    ? `${aCetteHeure.length ? aCetteHeure.join(", ").replace(/, ([^,]+)$/, " et $1") : "Personne ne"} ${aCetteHeure.length > 1 ? (precise.debut ? "commencent" : "finissent") : precise.debut ? "commence" : "finit"} à ${precise.heure}. `
-    : tot || tard
-      ? bord(pourvus, tot)
-      : "";
+  const extreme = quiCommenceOuFinit(d.texte, pourvus);
   const personnes = new Set(pourvus.map((r) => r.s.employeeId)).size;
   const vides = rows.length - pourvus.length;
   const lue: PeriodeLue = {
@@ -1514,26 +1530,32 @@ async function avisQuiParlent(d: Demande, mot: string): Promise<Bloc> {
   });
 }
 
-export const avis: Reponseur = async (d) => {
-  const mot = motDansAvis(d.texte);
-  if (mot) return avisQuiParlent(d, mot);
-  const r = await listReviews(d.ctx, { selection: d.sites.length === 1 ? d.sites[0]!.id : "all" }, d.today);
-  const s = r.stats;
-  const note = (v: { toString(): string } | null) =>
-    v === null ? "donnée manquante" : `${String(v).replace(".", ",")} sur 5`;
-  const critiques = r.themes.themes.filter((t) => t.negative > 0).slice(0, 3),
-    points = r.themes.themes
-      .filter((t) => t.positive > t.negative)
-      .sort((a, b) => b.positive - a.positive)
-      .slice(0, 3);
-  // « Combien d'avis négatifs » : le nombre demandé d'abord.
+const note = (v: { toString(): string } | null) =>
+  v === null ? "donnée manquante" : `${String(v).replace(".", ",")} sur 5`;
+
+/** « Mes avis sont meilleurs qu'avant ? » : les 90 derniers jours face aux 90 d'avant, avant la note générale (C15-962). */
+const noteQuiBouge = (dit: string) =>
+  /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bone?s?|moins bonnes?|evolu\w*|progress\w*|amelior\w*|degrad\w*|baiss\w*|monte\w*|augment\w*)(?= |$)/.test(
+    normaliser(dit),
+  );
+
+function tendanceDesAvis(s: Awaited<ReturnType<typeof listReviews>>["stats"]) {
+  return s.average90 === null
+    ? "Aucun avis ces 90 derniers jours : je ne peux pas dire si votre note change. "
+    : s.averagePrevious90 === null
+      ? `Je ne peux pas comparer : aucun avis entre 91 et 180 jours. Ces 90 derniers jours : ${note(s.average90)}. `
+      : `${{ "1": "Oui, en hausse", "0": "Note stable", "-1": "En baisse" }[String(Math.sign(toDecimal(String(s.average90)).comparedTo(toDecimal(String(s.averagePrevious90))))) as "0"]} : ${note(s.average90)} ces 90 derniers jours, contre ${note(s.averagePrevious90)} les 90 jours d'avant. `;
+}
+
+/** « Combien d'avis négatifs » : le nombre demandé d'abord. */
+function avisComptes(texte: string, s: Awaited<ReturnType<typeof listReviews>>["stats"]) {
   // « À 1 ou 2 étoiles » : les mauvais avis ; « à 4 ou 5 étoiles » : les bons.
-  const deuxNotes = /(?<= |^)([1-5]) (?:ou|et|a) ([1-5]) etoiles?(?= |$)/.exec(d.texte)?.slice(1, 3).join("");
-  const etoiles = deuxNotes ? undefined : /(?<= |^)([1-5]) etoiles?(?= |$)/.exec(d.texte)?.[1];
+  const deuxNotes = /(?<= |^)([1-5]) (?:ou|et|a) ([1-5]) etoiles?(?= |$)/.exec(texte)?.slice(1, 3).join("");
+  const etoiles = deuxNotes ? undefined : /(?<= |^)([1-5]) etoiles?(?= |$)/.exec(texte)?.[1];
   const sens =
-    deuxNotes === "12" || /negati|mauvais|mecontent/.test(d.texte)
+    deuxNotes === "12" || /negati|mauvais|mecontent/.test(texte)
       ? "mauvais"
-      : deuxNotes === "45" || /positi|bons? avis/.test(d.texte)
+      : deuxNotes === "45" || /positi|bons? avis/.test(texte)
         ? "bons"
         : null;
   const nombre = s.distribution
@@ -1544,6 +1566,30 @@ export const avis: Reponseur = async (d) => {
     : sens
       ? `${pluriel(nombre, sens === "mauvais" ? "mauvais avis" : "bon avis", sens === "mauvais" ? "mauvais avis" : "bons avis")} (${sens === "mauvais" ? "1 ou 2 étoiles" : "4 ou 5 étoiles"}) sur ${s.count} reçus. `
       : "";
+  return { etoiles, sens, nombre, compte } as const;
+}
+
+/** « Combien d'avis cette semaine » : ceux de la période, avant la note générale. */
+function avisDeLaPeriode(
+  recus: { n: number; moyenne: string | null; mauvais: number; bons: number; note: number },
+  dit: string,
+  sens: "mauvais" | "bons" | null,
+  etoiles: string | undefined,
+) {
+  return `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `;
+}
+
+export const avis: Reponseur = async (d) => {
+  const mot = motDansAvis(d.texte);
+  if (mot) return avisQuiParlent(d, mot);
+  const r = await listReviews(d.ctx, { selection: d.sites.length === 1 ? d.sites[0]!.id : "all" }, d.today);
+  const s = r.stats;
+  const critiques = r.themes.themes.filter((t) => t.negative > 0).slice(0, 3),
+    points = r.themes.themes
+      .filter((t) => t.positive > t.negative)
+      .sort((a, b) => b.positive - a.positive)
+      .slice(0, 3);
+  const { etoiles, sens, nombre, compte } = avisComptes(d.texte, s);
   // « Combien d'avis cette semaine » : ceux de la période, avant la note générale.
   const V = schema.reviews;
   const cites = avisDemandes(d.texte);
@@ -1585,23 +1631,9 @@ export const avis: Reponseur = async (d) => {
           ),
         )
     : [];
-  const surPeriode = recus
-    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `
-    : "";
-  // « Mes avis sont meilleurs qu'avant ? » : les 90 derniers jours face aux 90 d'avant, avant la note générale (C15-962).
-  const compare =
-    !cites &&
-    !d.periode &&
-    /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bone?s?|moins bonnes?|evolu\w*|progress\w*|amelior\w*|degrad\w*|baiss\w*|monte\w*|augment\w*)(?= |$)/.test(
-      normaliser(`${d.ecrit} ${d.texte}`),
-    );
-  const tendance = !compare
-    ? ""
-    : s.average90 === null
-      ? "Aucun avis ces 90 derniers jours : je ne peux pas dire si votre note change. "
-      : s.averagePrevious90 === null
-        ? `Je ne peux pas comparer : aucun avis entre 91 et 180 jours. Ces 90 derniers jours : ${note(s.average90)}. `
-        : `${{ "1": "Oui, en hausse", "0": "Note stable", "-1": "En baisse" }[String(Math.sign(toDecimal(String(s.average90)).comparedTo(toDecimal(String(s.averagePrevious90))))) as "0"]} : ${note(s.average90)} ces 90 derniers jours, contre ${note(s.averagePrevious90)} les 90 jours d'avant. `;
+  const surPeriode = recus ? avisDeLaPeriode(recus, d.periode!.dit, sens, etoiles) : "";
+  const compare = !cites && !d.periode && noteQuiBouge(`${d.ecrit} ${d.texte}`);
+  const tendance = compare ? tendanceDesAvis(s) : "";
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =
     cites && textes[0]

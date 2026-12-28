@@ -190,6 +190,23 @@ const applySchema = z
   .refine((v) => v.lines.length + v.create.length > 0, "Aucune ligne cochée.");
 export type ApplyCatalogPriceListInput = z.input<typeof applySchema>;
 
+/** Prix du colis et son contenu si le fichier est au colis, sinon 1 × unité du produit. */
+function offerValues(
+  l: { ref: string | null; priceHt: string; offerPriceHt?: string | null },
+  it: typeof schema.platformCatalogItems.$inferSelect,
+  data: { basis: "unit" | "pack"; effectiveDate: string },
+) {
+  const pack = data.basis === "pack" && it.packSize && l.offerPriceHt;
+  return {
+    supplierRef: l.ref,
+    priceHt: new D(pack ? l.offerPriceHt! : l.priceHt).toFixed(6),
+    contentQuantity: pack ? new D(it.packSize!).toFixed(4) : "1.0000",
+    contentUnit: it.unit,
+    packLabel: pack ? (it.packLabel || "Colis").slice(0, 40) : null,
+    priceDate: data.effectiveDate,
+  };
+}
+
 /**
  * Applique la mercuriale dans la base : prix existants mis à jour (et reportés chez les restaurants), nouveaux prix et nouveaux
  * produits ajoutés (et copiés chez les restaurants). Rien n'est supprimé : un produit absent du fichier garde son prix.
@@ -273,15 +290,7 @@ export async function applyCatalogPriceListUnscoped(
       restaurantsUpdated = 0;
     for (const l of lines) {
       const it = items.get(l.itemId)!;
-      const pack = data.basis === "pack" && it.packSize && l.offerPriceHt;
-      const values = {
-        supplierRef: l.ref,
-        priceHt: new D(pack ? l.offerPriceHt! : l.priceHt).toFixed(6),
-        contentQuantity: pack ? new D(it.packSize!).toFixed(4) : "1.0000",
-        contentUnit: it.unit,
-        packLabel: pack ? (it.packLabel || "Colis").slice(0, 40) : null,
-        priceDate: data.effectiveDate,
-      };
+      const values = offerValues(l, it, data);
       const mine = offers.filter((o) => o.itemId === it.id);
       const c =
         mine.find((o) => refKey(o.supplierRef) === refKey(l.ref)) ??

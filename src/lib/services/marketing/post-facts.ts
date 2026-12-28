@@ -465,6 +465,42 @@ export async function menuDrinks(organizationId: string, dbx: DB): Promise<strin
   return houseDrinks(rows.map((r) => r.name));
 }
 
+/** Menu du jour ou événement préparé dans le Studio, s'il vaut pour ce jour. */
+function visualFact(
+  v: Pick<typeof V.$inferSelect, "id" | "template" | "content" | "updatedAt">,
+  st: FactSources,
+  { slotDay, open, usual }: { slotDay: string; open: boolean; usual: Awaited<ReturnType<typeof usualOpening>> },
+  now: Date,
+): PostFacts | null {
+  const c = parseContent(v.template as "menu_du_jour", v.content);
+  const vday = parisDay(v.updatedAt);
+  if (
+    c.template === "menu_du_jour" &&
+    st.srcMenu &&
+    open &&
+    (!usual.openWeekdays || usual.openWeekdays.includes(isoWeekday(slotDay))) &&
+    (slotDay === vday || slotDay === addDaysIso(vday, 1)) &&
+    now.getTime() - v.updatedAt.getTime() <= 2 * 86_400_000
+  ) {
+    const dishes = c.data.items.map((i) => i.name).filter((x): x is string => !!x);
+    const offers = c.data.offers
+      .filter((o) => o.label)
+      .map((o) => `${o.label}${o.price ? ` (${formatPrice(o.price)})` : ""}`);
+    if (dishes.length)
+      return { source: "menu_du_jour", key: `${v.id}:${vday}`, day: slotDay, dishes, offers, visualId: v.id };
+  }
+  if (c.template === "evenement" && st.srcEvents && c.data.title)
+    return {
+      source: "evenement",
+      key: v.id,
+      title: c.data.title,
+      when: c.data.when,
+      description: c.data.description,
+      visualId: v.id,
+    };
+  return null;
+}
+
 /** Faits disponibles pour un créneau (sources activées seulement). Une donnée absente : la source est ignorée. */
 export async function gatherCommonFacts(
   ctx: AccessContext | null,
@@ -498,32 +534,8 @@ export async function gatherCommonFacts(
       .limit(20);
     for (const v of visuals) {
       try {
-        const c = parseContent(v.template as "menu_du_jour", v.content);
-        const vday = parisDay(v.updatedAt);
-        if (
-          c.template === "menu_du_jour" &&
-          st.srcMenu &&
-          open &&
-          (!usual.openWeekdays || usual.openWeekdays.includes(isoWeekday(slotDay))) &&
-          (slotDay === vday || slotDay === addDaysIso(vday, 1)) &&
-          now.getTime() - v.updatedAt.getTime() <= 2 * 86_400_000
-        ) {
-          const dishes = c.data.items.map((i) => i.name).filter((x): x is string => !!x);
-          const offers = c.data.offers
-            .filter((o) => o.label)
-            .map((o) => `${o.label}${o.price ? ` (${formatPrice(o.price)})` : ""}`);
-          if (dishes.length)
-            out.push({ source: "menu_du_jour", key: `${v.id}:${vday}`, day: slotDay, dishes, offers, visualId: v.id });
-        }
-        if (c.template === "evenement" && st.srcEvents && c.data.title)
-          out.push({
-            source: "evenement",
-            key: v.id,
-            title: c.data.title,
-            when: c.data.when,
-            description: c.data.description,
-            visualId: v.id,
-          });
+        const fact = visualFact(v, st, { slotDay, open, usual }, now);
+        if (fact) out.push(fact);
       } catch {
         /* visuel incomplet : ignoré */
       }

@@ -137,15 +137,65 @@ async function palmares(d: Demande, c: De<"palmares">): Promise<Bloc> {
   });
 }
 
-/** « Combien de samedis au-dessus de 8 000 € ? », « les semaines entre 30 000 et 50 000 € », « le dernier jour à plus de 9 000 € ». */
-async function limite(d: Demande, c: De<"limite">): Promise<Bloc> {
-  const p = periodeDeLaLimite(d, c);
-  const v = await ventes(d, p.period, c.rangs ?? (c.unite === "week ends" ? [5, 6] : null));
-  const [un, plusieurs, entete] = c.rangs
+/** Les jours de vente rangés par jour, semaine, week-end ou mois. */
+function decoupe(jours: string[], unite: De<"limite">["unite"]) {
+  const bornes = (j: string): Period => {
+    if (unite === "mois") return monthOf(j);
+    if (unite === "jours") return { from: j, to: j };
+    const { from, to } = weekOf(j);
+    return { from: unite === "week ends" ? addDaysIso(from, 5) : from, to };
+  };
+  const parts = new Map<string, { b: Period; jours: string[] }>();
+  for (const j of jours) {
+    const b = bornes(j);
+    const x = parts.get(b.from) ?? { b, jours: [] };
+    x.jours.push(j);
+    parts.set(b.from, x);
+  }
+  return parts;
+}
+
+/** Le CA, les couverts ou le ticket moyen de ces jours ; `null` quand un nombre de couverts manque. */
+function mesureDe(v: Awaited<ReturnType<typeof ventes>>, jours: string[], mesure: De<"limite">["mesure"]): D | null {
+  if (mesure === "ca") return Money.sum(jours.map((j) => v.parJour.get(j)!)).amount;
+  if (mesure !== "couverts") {
+    const assis = jours.map((j) => v.assisParJour.get(j)!);
+    const n = assis.reduce((s, y) => s + y.n, 0);
+    return n
+      ? Money.sum(assis.map((y) => y.ttc))
+          .div(n)
+          .round().amount
+      : null;
+  }
+  const ns = jours.map((j) => v.couvertsParJour.get(j) ?? null);
+  const n = ns.some((y) => y === null) ? 0 : ns.reduce<number>((s, y) => s + y!, 0);
+  return n ? toDecimal(String(n)) : null;
+}
+
+/** « samedi 12/12/2026 », « 12/12 et 13/12/2026 » : le nom d'une tranche dans la liste. */
+const nomDeTranche = (b: Period, unite: De<"limite">["unite"]) =>
+  unite === "mois"
+    ? nomMois(b.from)
+    : unite === "jours"
+      ? `${nomJour(b.from)} ${frDate(b.from)}`
+      : unite === "week ends"
+        ? `${frDate(b.from).slice(0, 5)} et ${frDate(b.to)}`
+        : semaineCourte(b.from);
+
+/** « samedi », « samedis » et le titre de la colonne. */
+function nomsDesTranches(c: De<"limite">) {
+  return c.rangs
     ? c.rangs.length > 1
       ? (["jour", c.rangs.map((i) => `${JOURS_NOMS[i]}s`).join(" et "), "Jour"] as const)
       : ([JOURS_NOMS[c.rangs[0]!]!, `${JOURS_NOMS[c.rangs[0]!]}s`, "Jour"] as const)
     : NOMS[c.unite];
+}
+
+/** « Combien de samedis au-dessus de 8 000 € ? », « les semaines entre 30 000 et 50 000 € », « le dernier jour à plus de 9 000 € ». */
+async function limite(d: Demande, c: De<"limite">): Promise<Bloc> {
+  const p = periodeDeLaLimite(d, c);
+  const v = await ventes(d, p.period, c.rangs ?? (c.unite === "week ends" ? [5, 6] : null));
+  const [un, plusieurs, entete] = nomsDesTranches(c);
   const enCouverts = c.mesure === "couverts";
   const ecrit = (x: D) => (enCouverts ? x.toNumber().toLocaleString("fr-FR") : formatEUR(Money.of(x)));
   const quoi = enCouverts ? " couverts" : c.mesure === "ticket" ? " TTC par couvert" : " HT";
@@ -158,50 +208,14 @@ async function limite(d: Demande, c: De<"limite">): Promise<Bloc> {
         : `${dessous} ${ecrit(a!)}${quoi}`;
   const titre = `${plusieurs[0]!.toUpperCase()}${plusieurs.slice(1)} ${enCouverts ? dit("à plus de", "à moins de") : dit("au-dessus de", "en dessous de")}`;
   if (absent(v.ca)) return sansVente(d, p, titre);
-  const bornes = (j: string): Period => {
-    if (c.unite === "mois") return monthOf(j);
-    if (c.unite === "jours") return { from: j, to: j };
-    const { from, to } = weekOf(j);
-    return { from: c.unite === "week ends" ? addDaysIso(from, 5) : from, to };
-  };
-  const parts = new Map<string, { b: Period; jours: string[] }>();
-  for (const j of [...v.parJour.keys()].sort()) {
-    const b = bornes(j);
-    const x = parts.get(b.from) ?? { b, jours: [] };
-    x.jours.push(j);
-    parts.set(b.from, x);
-  }
+  const parts = decoupe([...v.parJour.keys()].sort(), c.unite);
   const pleines = [...parts.values()].filter(({ b }) => b.from >= p.period.from && b.to <= p.period.to);
-  const mesurees = pleines.map(({ b, jours }) => {
-    if (c.mesure === "ca") return { b, x: Money.sum(jours.map((j) => v.parJour.get(j)!)).amount };
-    if (!enCouverts) {
-      const assis = jours.map((j) => v.assisParJour.get(j)!);
-      const n = assis.reduce((s, y) => s + y.n, 0);
-      return {
-        b,
-        x: n
-          ? Money.sum(assis.map((y) => y.ttc))
-              .div(n)
-              .round().amount
-          : null,
-      };
-    }
-    const ns = jours.map((j) => v.couvertsParJour.get(j) ?? null);
-    const n = ns.some((y) => y === null) ? 0 : ns.reduce<number>((s, y) => s + y!, 0);
-    return { b, x: n ? toDecimal(String(n)) : null };
-  });
+  const mesurees = pleines.map(({ b, jours }) => ({ b, x: mesureDe(v, jours, c.mesure) }));
   const connues = mesurees.filter((y): y is { b: Period; x: D } => y.x !== null);
   const inconnues = mesurees.length - connues.length;
   const gardees = connues.filter(({ x }) => dansLaBorne(x, c));
   if (c.derniere) gardees.reverse();
-  const nom = (b: Period) =>
-    c.unite === "mois"
-      ? nomMois(b.from)
-      : c.unite === "jours"
-        ? `${nomJour(b.from)} ${frDate(b.from)}`
-        : c.unite === "week ends"
-          ? `${frDate(b.from).slice(0, 5)} et ${frDate(b.to)}`
-          : semaineCourte(b.from);
+  const nom = (b: Period) => nomDeTranche(b, c.unite);
   const compte = `${
     gardees.length
       ? c.rangs && c.rangs.length === 1
@@ -1432,9 +1446,7 @@ async function plafond(d: Demande, c: De<"plafond">): Promise<Bloc> {
   });
 }
 
-export const sujetDuCalcul = (
-  c: Calcul,
-):
+type SujetDuCalcul =
   | "ca"
   | "caisse"
   | "couverts"
@@ -1448,137 +1460,104 @@ export const sujetDuCalcul = (
   | "ventes_detail"
   | "tresorerie"
   | "charges"
-  | "meilleures_ventes" => {
-  if (c.genre === "postes" || c.genre === "plafond" || c.genre === "ca_pour_part") return c.sujet;
-  if (c.genre === "gagner" || c.genre === "financer" || c.genre === "couvrir") return "seuil";
-  if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
-  if (c.genre === "gain" || c.genre === "reste_sur") return "resultat";
-  if (c.genre === "unites") return "ca";
-  if (c.genre === "achats_par_mois" || c.genre === "produits_achetes") return "achats";
-  if (c.genre === "tickets") return "caisse";
-  if (c.genre === "limite") return c.mesure === "ca" ? "ca" : "couverts";
-  if (c.genre === "semaines") return c.mesure === "ticket" ? "couverts" : c.mesure;
-  if (c.genre === "mois_a") return c.sujet;
-  if (c.genre === "achats_a") return "achats";
-  if (c.genre === "service_a") return c.mesure;
-  if (c.genre === "sans_fiche") return "plats";
-  if (c.genre === "points") return c.sujet;
-  if (c.genre === "ticket_service") return "couverts";
-  if (c.genre === "cout_planning") return "personnel";
-  if (c.genre === "ventes_du_jour" || c.genre === "ventes_du_service") return "meilleures_ventes";
-  if (c.genre === "heures") return "ventes_detail";
-  if (c.genre === "par_couvert") return "couverts";
-  if (c.genre === "prix_achat")
-    return desSalaires(c.quoi) ? "personnel" : toutesLesCharges(c.quoi) || chargeDite(c.quoi) ? "charges" : "achats";
-  if (c.genre === "charge_passe") return "charges";
-  if (c.genre === "autonomie" || c.genre === "tenir_baisse") return "tresorerie";
-  if (c.genre === "fermer") return "resultat";
-  return "ca";
+  | "meilleures_ventes";
+
+/** Les calculs qui répondent toujours au même sujet. */
+const SUJET_FIXE: Partial<Record<Calcul["genre"], SujetDuCalcul>> = {
+  gagner: "seuil",
+  financer: "seuil",
+  couvrir: "seuil",
+  ticket_pour: "couverts",
+  couverts_a: "couverts",
+  gain: "resultat",
+  reste_sur: "resultat",
+  achats_par_mois: "achats",
+  produits_achetes: "achats",
+  tickets: "caisse",
+  achats_a: "achats",
+  sans_fiche: "plats",
+  ticket_service: "couverts",
+  cout_planning: "personnel",
+  ventes_du_jour: "meilleures_ventes",
+  ventes_du_service: "meilleures_ventes",
+  heures: "ventes_detail",
+  par_couvert: "couverts",
+  charge_passe: "charges",
+  autonomie: "tresorerie",
+  tenir_baisse: "tresorerie",
+  fermer: "resultat",
 };
 
-export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
-  switch (c.genre) {
-    case "mois_a":
-      return moisA(d, c);
-    case "achats_a":
-      return achatsA(d, c);
-    case "service_a":
-      return serviceA(d, c);
-    case "service_palmares":
-      return servicePalmares(d, c);
-    case "prix_carte":
-      return prixCarte(d, c);
-    case "sans_fiche":
-      return sansFiche(d);
-    case "points":
-      return points(d, c);
-    case "ticket_service":
-      return ticketDuService(d, c);
-    case "cout_planning":
-      return coutDuPlanning(d);
-    case "ventes_du_service":
-      return ventesDuMoment(d, c);
-    case "ventes_du_jour":
-      return ventesDuJour(d, c);
-    case "heures":
-      return ventesEntreHeures(d, c);
-    case "serie":
-      return serieDeJours(d, c);
-    case "par_couvert":
-      return parCouvert(d, c);
-    case "prix_achat":
-      return prixAchat(d, c);
-    case "autonomie":
-      return autonomie(d);
-    case "produits_achetes":
-      return produitsAchetes(d);
-    case "tenir_baisse":
-      return tenirSiBaisse(d, c);
-    case "fermer":
-      return fermer(d, c);
-    case "feries":
-      return joursFeries(d);
-    case "battre":
-      return battre(d, c);
-    case "charge_passe":
-      return chargePasse(d, c);
-    case "rythme_vise":
-      return rythmeVise(d, c);
-    case "hors":
-      return ventesHors(d, c.quoi);
-    case "rythme":
-      return rythmeDeVente(d, c.quoi, c.par);
-    case "couvrir":
-      return couvrir(d, c);
-    case "palmares":
-      return palmares(d, c);
-    case "tickets":
-      return tickets(d, c);
-    case "limite":
-      return limite(d, c);
-    case "semaines":
-      return semaines(d, c);
-    case "mois":
-      return mois(d);
-    case "postes":
-      return postes(d, c);
-    case "trimestres":
-      return trimestres(d);
-    case "annees":
-      return annees(d);
-    case "part_jours":
-      return partJours(d, c);
-    case "jour_habituel":
-      return jourHabituel(d, c);
-    case "gagner":
-      return pourGagner(d, c);
-    case "financer":
-      return financer(d, c);
-    case "ticket_pour":
-      return ticketPour(d, c);
-    case "couverts_a":
-      return couvertsA(d, c);
-    case "ca_pour_part":
-      return caPourPart(d, c);
-    case "plafond":
-      return plafond(d, c);
-    case "sauf":
-      return sauf(d, c);
-    case "mediane":
-      return mediane(d);
-    case "duree":
-      return duree(d, c);
-    case "familles":
-      return familles(d, c);
-    case "manque":
-      return manque(d, c);
-    case "unites":
-      return unitesEnPlus(d, c);
-    case "gain":
-      return gain(d, c);
-    case "reste_sur":
-      return resteSur(d, c);
-    case "achats_par_mois":
-      return achatsParMois(d);
-  }
+export const sujetDuCalcul = (c: Calcul): SujetDuCalcul => {
+  if (c.genre === "limite") return c.mesure === "ca" ? "ca" : "couverts";
+  if (c.genre === "semaines") return c.mesure === "ticket" ? "couverts" : c.mesure;
+  if (c.genre === "service_a") return c.mesure;
+  if (c.genre === "prix_achat")
+    return desSalaires(c.quoi) ? "personnel" : toutesLesCharges(c.quoi) || chargeDite(c.quoi) ? "charges" : "achats";
+  if (
+    c.genre === "postes" ||
+    c.genre === "plafond" ||
+    c.genre === "ca_pour_part" ||
+    c.genre === "mois_a" ||
+    c.genre === "points"
+  )
+    return c.sujet;
+  return SUJET_FIXE[c.genre] ?? "ca";
 };
+
+/** La fonction qui répond à chaque genre de calcul : un genre oublié ne compile pas. */
+const CALCULS: { [G in Calcul["genre"]]: (d: Demande, c: De<G>) => Promise<Bloc> } = {
+  mois_a: moisA,
+  achats_a: achatsA,
+  service_a: serviceA,
+  service_palmares: servicePalmares,
+  prix_carte: prixCarte,
+  sans_fiche: sansFiche,
+  points: points,
+  ticket_service: ticketDuService,
+  cout_planning: coutDuPlanning,
+  ventes_du_service: ventesDuMoment,
+  ventes_du_jour: ventesDuJour,
+  heures: ventesEntreHeures,
+  serie: serieDeJours,
+  par_couvert: parCouvert,
+  prix_achat: prixAchat,
+  autonomie: autonomie,
+  produits_achetes: produitsAchetes,
+  tenir_baisse: tenirSiBaisse,
+  fermer: fermer,
+  feries: joursFeries,
+  battre: battre,
+  charge_passe: chargePasse,
+  rythme_vise: rythmeVise,
+  hors: (d, c) => ventesHors(d, c.quoi),
+  rythme: (d, c) => rythmeDeVente(d, c.quoi, c.par),
+  couvrir: couvrir,
+  palmares: palmares,
+  tickets: tickets,
+  limite: limite,
+  semaines: semaines,
+  mois: mois,
+  postes: postes,
+  trimestres: trimestres,
+  annees: annees,
+  part_jours: partJours,
+  jour_habituel: jourHabituel,
+  gagner: pourGagner,
+  financer: financer,
+  ticket_pour: ticketPour,
+  couverts_a: couvertsA,
+  ca_pour_part: caPourPart,
+  plafond: plafond,
+  sauf: sauf,
+  mediane: mediane,
+  duree: duree,
+  familles: familles,
+  manque: manque,
+  unites: unitesEnPlus,
+  gain: gain,
+  reste_sur: resteSur,
+  achats_par_mois: achatsParMois,
+};
+
+export const calculer = (d: Demande, c: Calcul) => (CALCULS[c.genre] as (d: Demande, c: Calcul) => Promise<Bloc>)(d, c);

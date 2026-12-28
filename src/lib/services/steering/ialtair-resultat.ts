@@ -169,6 +169,60 @@ async function personnelParJour(d: Demande) {
 const TROP_HAUTE =
   /(?<= |^)trop (?:haute?|elevee?|chere?|forte?|lourde?|grosse?|importante?|de (?:personnel|salaires?|masse salariale))(?= |$)/;
 
+type Resultat = Awaited<ReturnType<typeof resultats>>["r"];
+
+/** Ce qui dépasse le repère, en euros. */
+const auDessus = (r: Resultat, seuil: D) =>
+  Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round();
+
+/** Le personnel face au repère, son évolution, et ce qu'il faudrait en moins. */
+function faceAuRepere(r: Resultat, seuil: D, lequel: string, evolue: string | null) {
+  const points: string[] = [];
+  const x = repere(r.laborCostRatio, seuil, lequel);
+  if (x) points.push(x);
+  if (evolue) points.push(`Coût du personnel ${evolue}.`);
+  if (r.laborCostRatio.value !== null && !absent(r.revenueHt)) {
+    const trop = auDessus(r, seuil);
+    if (trop.amount.gt(0))
+      points.push(`Pour revenir au repère avec ce CA, il faudrait ${formatEUR(trop)} de coût en moins sur la période.`);
+  }
+  return points;
+}
+
+/** « Ma masse salariale est trop haute ? » : le verdict d'abord, puis le montant (C15-960). */
+function tropHaute(texte: string, r: Resultat, seuil: D) {
+  if (r.laborCostRatio.value === null || !TROP_HAUTE.test(texte)) return "";
+  const dit = `le repère de ${seuil.toString().replace(".", ",")} %`;
+  return toDecimal(r.laborCostRatio.value).lte(seuil)
+    ? `Non, elle est sous ${dit} : rien n'oblige à la baisser. `
+    : `Oui, elle dépasse ${dit}. Pour y revenir avec ce CA : ${formatEUR(auDessus(r, seuil))} de moins. `;
+}
+
+/** Une hausse des salaires de tous, sur un mois et sur un an. */
+function coutDUneHausse(r: Resultat, hausse: string, p: PeriodeLue) {
+  const plus = Money.of(r.payrollChargesHt.value!).mul(toDecimal(hausse.replace(",", ".")).div(100));
+  return {
+    titre: "Coût d'une augmentation",
+    texte: `Environ ${formatEUR(plus.round())} de plus par mois, soit ${formatEUR(plus.mul(12).round())} sur un an : ${hausse} % de ${valeur(r.payrollChargesHt)}, le coût du personnel sur ${minuscule(p.dit)}.`,
+    certitude: "partielle" as const,
+    aSavoir: [
+      "Estimation : salaires et cotisations montent ensemble, du même pourcentage. Votre cabinet de paie donne le coût exact.",
+    ],
+  };
+}
+
+/** « Le personnel a coûté 12 000 €, soit 31 % du CA HT » : verdict, moyenne et réserve devant. */
+function personnelDit(
+  d: Demande,
+  p: PeriodeLue,
+  r: Resultat,
+  x: { verdict: string; parJour: string; sup: string; evolue: string | null },
+) {
+  const parmi = partDesCharges(d.texte, r, r.payrollChargesHt.value!);
+  const reserve = x.sup || pasPrevu(d, p);
+  return `${x.verdict}${x.parJour}${reserve ? `${reserve}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${parmi ? ` ${parmi}` : ""}${x.evolue ? ` C'est ${x.evolue}.` : ""}`;
+}
+
 export const personnel: Reponseur = async (d) => {
   if (/(?<= |^)(?:quels? jours?|par jour de la semaine|jour par jour)(?= |$)/.test(d.texte)) {
     const parJour = await personnelParJour(d);
@@ -188,43 +242,18 @@ export const personnel: Reponseur = async (d) => {
   const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
   const seuil = perso ? toDecimal(perso.pct) : BENCHMARKS.laborPct;
   const connu = !absent(r.payrollChargesHt);
-  const points: string[] = [];
   // Une comparaison demandée est la réponse : elle passe dans la phrase principale.
   const e = connu ? evolution(r.payrollChargesHt, avant.payrollChargesHt, minuscule(c.avantDit)) : null;
-  if (connu) {
-    const x = repere(r.laborCostRatio, seuil, perso ? "votre propre seuil" : USAGE);
-    if (x) points.push(x);
-    if (e && !d.contre) points.push(`Coût du personnel ${e}.`);
-    if (r.laborCostRatio.value !== null && !absent(r.revenueHt)) {
-      const trop = Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round();
-      if (trop.amount.gt(0))
-        points.push(
-          `Pour revenir au repère avec ce CA, il faudrait ${formatEUR(trop)} de coût en moins sur la période.`,
-        );
-    }
-  }
+  const points = connu ? faceAuRepere(r, seuil, perso ? "votre propre seuil" : USAGE, d.contre ? null : e) : [];
   // « Une augmentation de 10 % pour tout le monde » : ce pourcentage des salaires du dernier mois fini (CA15-163).
   const hausse = connu ? /(?<= )augmentee de (\d{1,2}(?:,\d+)?) %/.exec(d.texte)?.[1] : undefined;
-  if (hausse) {
-    const plus = Money.of(r.payrollChargesHt.value!).mul(toDecimal(hausse.replace(",", ".")).div(100));
+  if (hausse)
     return blocChiffres("personnel", d, p, {
-      titre: "Coût d'une augmentation",
-      texte: `Environ ${formatEUR(plus.round())} de plus par mois, soit ${formatEUR(plus.mul(12).round())} sur un an : ${hausse} % de ${valeur(r.payrollChargesHt)}, le coût du personnel sur ${minuscule(p.dit)}.`,
+      ...coutDUneHausse(r, hausse, p),
       chiffres: [k("payrollChargesHt")],
-      certitude: "partielle",
-      aSavoir: [
-        "Estimation : salaires et cotisations montent ensemble, du même pourcentage. Votre cabinet de paie donne le coût exact.",
-      ],
       liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
     });
-  }
-  // « Ma masse salariale est trop haute ? » : le verdict d'abord, puis le montant (C15-960).
-  const juge = connu && r.laborCostRatio.value !== null && TROP_HAUTE.test(d.texte);
-  const verdict = !juge
-    ? ""
-    : toDecimal(r.laborCostRatio.value!).lte(seuil)
-      ? `Non, elle est sous le repère de ${seuil.toString().replace(".", ",")} % : rien n'oblige à la baisser. `
-      : `Oui, elle dépasse le repère de ${seuil.toString().replace(".", ",")} %. Pour y revenir avec ce CA : ${formatEUR(Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round())} de moins. `;
+  const verdict = connu ? tropHaute(d.texte, r, seuil) : "";
   // « Heures supplémentaires de l'équipe » : seul le coût total est connu ici, et la réponse commence par le dire.
   const sup = /heures? sup|heures? complementaires?|heures? majorees?/.test(d.texte)
     ? "Je ne compte pas les heures supplémentaires à part : elles sont dans les pages Heures de RH. Pour situer : "
@@ -246,11 +275,11 @@ export const personnel: Reponseur = async (d) => {
         { href: "/planning", label: "Ouvrir le planning" },
       ],
     });
-  const parmi = connu ? partDesCharges(d.texte, r, r.payrollChargesHt.value!) : null;
+  const lePersonnel = connu ? personnelDit(d, p, r, { verdict, parJour, sup, evolue: e && d.contre ? e : null }) : null;
   return blocChiffres("personnel", d, p, {
-    texte: connu
-      ? `${verdict}${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${parmi ? ` ${parmi}` : ""}${e && d.contre ? ` C'est ${e}.` : ""}`
-      : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
+    texte:
+      lePersonnel ??
+      "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
     certitude: connu ? (absent(r.laborCostRatio) || sup ? "partielle" : "sure") : "absente",
@@ -837,7 +866,8 @@ async function joursEnPerte(tous: Demande, gain = false, extreme = false): Promi
   });
 }
 
-export const resultat: Reponseur = async (d) => {
+/** Jours en perte, impôt, ou résultat par trimestre, par mois et par jour : la question demande un découpage. */
+async function resultatDecoupe(d: Demande): Promise<Bloc | null> {
   if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:pertes?|perdu|perds|perd|dans le rouge)(?= |$)/.test(d.texte))
     return joursEnPerte(d);
   if (/(?<= |^)combien de jours (?:j ai gagne|(?:\w+ ){0,4}dans le vert)(?= |$)/.test(d.texte))
@@ -854,6 +884,36 @@ export const resultat: Reponseur = async (d) => {
     return resultatParMois(d);
   if (/(?<= |^)(?:quels? jours?(?! du mois)|(?:meilleur|pire) jour|chaque jour de la semaine)(?= |$)/.test(d.texte))
     return resultatParJour(d);
+  return null;
+}
+
+/** Ce qui manque pour estimer le résultat, avec les ventes connues. */
+function sansResultat(r: Resultat, recu: string | null) {
+  const manquant = absent(r.revenueHt) ? "aucune vente" : "aucune charge connue (salaires, loyer, factures…)";
+  return `Je ne peux pas estimer le résultat : ${manquant} sur cette période.${absent(r.revenueHt) ? "" : ` Vos ventes : ${valeur(r.revenueHt)} HT.`}${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`;
+}
+
+/** Le résultat, une charge remise dedans. */
+function resultatHors(r: Resultat, retire: NonNullable<ReturnType<typeof posteRetire>>) {
+  const remis = Money.sum(
+    r.chargesByCategory.filter((x) => retire.libelle.test(normaliser(x.label))).map((x) => Money.of(x.amountHt)),
+  );
+  return {
+    titre: `Résultat hors ${retire.dit}`,
+    texte: remis.isZero()
+      ? `Aucune charge « ${retire.dit} » n'est connue sur cette période. Résultat estimé : ${valeur(r.operatingResult)}.`
+      : `${miseEnGarde(r)}${formatEUR(Money.of(r.operatingResult.value!).add(remis))} sans compter ce poste (${retire.dit}) : ${valeur(r.operatingResult)} de résultat estimé, plus ${formatEUR(remis)} HT.`,
+    certitude: "partielle" as const,
+    aSavoir: [...manque(r), "C'est un calcul pour comparer : cette charge reste à payer."],
+  };
+}
+
+const ecartRefuse = (d: Demande, r: Resultat, avant: Resultat) =>
+  d.contre && !comparable(r, avant) ? refusDeComparer(d.contre.dit, "des achats manquent") : "";
+
+export const resultat: Reponseur = async (d) => {
+  const decoupe = await resultatDecoupe(d);
+  if (decoupe) return decoupe;
   const sortes = deuxSortesDeJours(d.texte);
   const comparees = sortes && (await coutsCompares(d, sortes, "resultat"));
   if (comparees) return comparees;
@@ -877,23 +937,12 @@ export const resultat: Reponseur = async (d) => {
       : "";
   // « Résultat de novembre sans le loyer » : ce poste remis dans le résultat.
   const retire = connu ? posteRetire(d.texte) : null;
-  const remis = retire
-    ? Money.sum(
-        r.chargesByCategory.filter((x) => retire.libelle.test(normaliser(x.label))).map((x) => Money.of(x.amountHt)),
-      )
-    : null;
-  if (retire && remis)
+  if (retire)
     return blocChiffres("resultat", d, p, {
-      titre: `Résultat hors ${retire.dit}`,
-      texte: remis.isZero()
-        ? `Aucune charge « ${retire.dit} » n'est connue sur cette période. Résultat estimé : ${valeur(r.operatingResult)}.`
-        : `${miseEnGarde(r)}${formatEUR(Money.of(r.operatingResult.value!).add(remis))} sans compter ce poste (${retire.dit}) : ${valeur(r.operatingResult)} de résultat estimé, plus ${formatEUR(remis)} HT.`,
+      ...resultatHors(r, retire),
       chiffres: [k("operatingResult"), k("revenueHt"), k("chargesHt", true)],
-      certitude: "partielle",
-      aSavoir: [...manque(r), "C'est un calcul pour comparer : cette charge reste à payer."],
       liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
     });
-  const recu = connu ? null : dernieresVentes(d, p);
   // « Combien je gagne par jour ? » : la moyenne d'abord, le total ensuite.
   const jours = nbJours(p.period);
   const parJour =
@@ -901,14 +950,13 @@ export const resultat: Reponseur = async (d) => {
       ? `${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(Money.of(r.operatingResult.value!.replace("-", "")).div(jours).round())} HT par jour, en moyenne sur ${jours} jours. `
       : "";
   // L'écart demandé et refusé se dit en premier : la réponse n'est pas celle attendue (C15-1178).
-  const sansEcart =
-    connu && d.contre && !comparable(r, avant) ? refusDeComparer(d.contre.dit, "des achats manquent") : "";
+  const sansEcart = connu ? ecartRefuse(d, r, avant) : "";
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte
         ? `${sansEcart}${parJour}${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
         : `${sansEcart}${miseEnGarde(r)}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
-      : `Je ne peux pas estimer le résultat : ${absent(r.revenueHt) ? "aucune vente" : "aucune charge connue (salaires, loyer, factures…)"} sur cette période.${absent(r.revenueHt) ? "" : ` Vos ventes : ${valeur(r.revenueHt)} HT.`}${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`,
+      : sansResultat(r, dernieresVentes(d, p)),
     points: connu
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,

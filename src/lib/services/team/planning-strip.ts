@@ -598,6 +598,19 @@ const objectivesSchema = z.object({
   targetMonthlySalesHt: objectiveNum("CA visé du mois", /^\d{1,10}(\.\d{1,2})?$/, "100000"),
 });
 
+/** Objectifs qu'un envoi peut fixer, sans les ventes prévues de la semaine, rangées à part. */
+const OBJECTIFS_SAISIS = [
+  "maxCostPct",
+  "minProductivityHt",
+  "maxWeeklyHours",
+  "maxWeeklyCost",
+  "maxMonthlyHours",
+  "maxMonthlyCost",
+  "objectivePeriod",
+  "targetWeeklySalesHt",
+  "targetMonthlySalesHt",
+] as const;
+
 /**
  * Objectifs du planning (v0.361), modifiables depuis le panneau sous la grille : masse salariale max en % des ventes,
  * productivité minimale (€ HT par heure) et heures max de la semaine. Écrits dans les paramètres de masse salariale
@@ -663,17 +676,7 @@ export async function savePlanningObjectives(
         })
         .onConflictDoUpdate({ target: [w.establishmentId, w.weekStart], set: { salesForecastHt: data.weekSalesHt } });
     }
-    const changed =
-      data.maxCostPct ||
-      data.minProductivityHt ||
-      data.maxWeeklyHours ||
-      data.maxWeeklyCost ||
-      data.maxMonthlyHours ||
-      data.maxMonthlyCost ||
-      data.objectivePeriod ||
-      data.targetWeeklySalesHt ||
-      data.targetMonthlySalesHt ||
-      retires.size;
+    const changed = OBJECTIFS_SAISIS.some((k) => data[k]) || retires.size > 0;
     if (!changed) {
       await writeAudit(tx, {
         organizationId: ctx.organizationId,

@@ -73,7 +73,8 @@ function tauxDemande(texte: string): string | null {
 const TVA_DU_MOIS =
   /(?<= |^)tva (?:\w+ ){0,4}?(?:payer|verser|regler|declarer|reverser) (?:en |pour |au mois d(?:e )?)(?!.*(?:20\d\d|dernier|passe))/;
 
-export const tva: Reponseur = async (d) => {
+/** Le mois demandé ; pour un mois à venir, celui dont les ventes seront déclarées. */
+function moisDeLaTva(d: Demande) {
   const lue = periodeDe(d, "tva");
   // « TVA à payer en janvier », demandée en décembre : le mois de janvier qui vient, et non le dernier passé (CA15-51).
   const prochain =
@@ -87,39 +88,65 @@ export const tva: Reponseur = async (d) => {
       ? lirePeriode(normaliser(nomMois(addDaysIso(voulue.entiere.from, -1))), d.today)
       : null;
   const p = deja && !aVenir(d, deja) ? deja : voulue;
+  return { voulue, p };
+}
+
+/** « Mon taux de TVA moyen » : la TVA rapportée aux ventes hors taxes (C19-415). */
+function tauxMoyen(texte: string, m: Awaited<ReturnType<typeof metriques>>) {
+  const ht = Money.sum(m.vatByRate.map((r) => Money.of(r.ht.value ?? "0")));
+  return /(?<= |^)taux (?:de (?:la )?tva )?moyen|(?<= |^)tva moyenne(?= |$)/.test(texte) &&
+    !absent(m.vatCollected) &&
+    ht.amount.gt(0)
+    ? `Votre taux moyen est de ${Money.of(m.vatCollected.value!).amount.div(ht.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} % des ventes HT. `
+    : "";
+}
+
+/** La TVA à payer estimée ; en faveur du restaurant, son montant sans le signe. */
+const tvaAPayer = (total: NonNullable<NonNullable<Awaited<ReturnType<typeof tvaDue>>>["total"]>, isDemo: boolean) =>
+  chiffre({
+    key: "ialtair.tva_a_payer",
+    label: total.net.isNegative() ? "TVA en votre faveur, estimation" : "TVA à payer, estimation",
+    value: (total.net.isNegative() ? total.net.negate() : total.net).toFixed(),
+    unit: "EUR",
+    formula:
+      "TVA collectée (ventes de caisse + factures clients) − TVA déductible (factures fournisseurs) de la période, prolongée si elle est en cours",
+    sources: ["Ventes de caisse", "Factures fournisseurs", "Pennylane, s'il est relié"],
+    period: total.period,
+    status: "estimated",
+    reliability: "low",
+    isDemo,
+  });
+
+/** « La TVA à 10 % » : ce taux seul, et le total de tous les taux. */
+function tvaAuTaux(d: Demande, p: PeriodeLue, m: Awaited<ReturnType<typeof metriques>>, taux: string) {
+  const auTaux = m.vatByRate.find((r) => toDecimal(r.rate).times(100).eq(taux));
+  const dit = `${taux.replace(".", ",")} %`;
+  return blocChiffres("tva", d, p, {
+    titre: `TVA à ${dit}`,
+    texte: auTaux
+      ? `${valeur(auTaux.vat)} de TVA à ${dit}, sur ${valeur(auTaux.ht)} HT de ventes. Tous taux compris : ${valeur(m.vatCollected)}.`
+      : `Aucune vente à ${dit} n'est connue sur cette période. Tous taux compris : ${valeur(m.vatCollected)} de TVA.`,
+    chiffres: auTaux ? [{ figure: auTaux.vat }, { figure: auTaux.ht }] : [],
+    aSavoir: [
+      ...(demandeTvaDue(d.texte)
+        ? ["La TVA à payer se calcule tous taux ensemble : demandez « Combien de TVA je dois payer ? »."]
+        : []),
+      "C'est la TVA des ventes seulement, avant de retirer celle de vos achats.",
+    ],
+    ...(demandeTvaDue(d.texte) ? { certitude: "partielle" as const } : {}),
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
+export const tva: Reponseur = async (d) => {
+  const { voulue, p } = moisDeLaTva(d);
   const [m, due] = await Promise.all([
     metriques(d, p.period),
     demandeTvaDue(d.texte) && hasPermission(d.ctx, "bank.view") ? tvaDue(d, p) : null,
   ]);
   const taux = tauxDemande(d.texte);
-  const auTaux =
-    taux === null || absent(m.vatCollected) ? null : m.vatByRate.find((r) => toDecimal(r.rate).times(100).eq(taux));
-  if (taux !== null && !absent(m.vatCollected)) {
-    const dit = `${taux.replace(".", ",")} %`;
-    return blocChiffres("tva", d, p, {
-      titre: `TVA à ${dit}`,
-      texte: auTaux
-        ? `${valeur(auTaux.vat)} de TVA à ${dit}, sur ${valeur(auTaux.ht)} HT de ventes. Tous taux compris : ${valeur(m.vatCollected)}.`
-        : `Aucune vente à ${dit} n'est connue sur cette période. Tous taux compris : ${valeur(m.vatCollected)} de TVA.`,
-      chiffres: auTaux ? [{ figure: auTaux.vat }, { figure: auTaux.ht }] : [],
-      aSavoir: [
-        ...(demandeTvaDue(d.texte)
-          ? ["La TVA à payer se calcule tous taux ensemble : demandez « Combien de TVA je dois payer ? »."]
-          : []),
-        "C'est la TVA des ventes seulement, avant de retirer celle de vos achats.",
-      ],
-      ...(demandeTvaDue(d.texte) ? { certitude: "partielle" as const } : {}),
-      liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
-    });
-  }
-  // « Mon taux de TVA moyen » : la TVA rapportée aux ventes hors taxes (C19-415).
-  const ht = Money.sum(m.vatByRate.map((r) => Money.of(r.ht.value ?? "0")));
-  const moyen =
-    /(?<= |^)taux (?:de (?:la )?tva )?moyen|(?<= |^)tva moyenne(?= |$)/.test(d.texte) &&
-    !absent(m.vatCollected) &&
-    ht.amount.gt(0)
-      ? `Votre taux moyen est de ${Money.of(m.vatCollected.value!).amount.div(ht.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} % des ventes HT. `
-      : "";
+  if (taux !== null && !absent(m.vatCollected)) return tvaAuTaux(d, p, m, taux);
+  const moyen = tauxMoyen(d.texte, m);
   // « TVA par taux », « ventilation de la TVA » : chaque taux dans la phrase, et non le seul total (C19-432).
   const parTaux =
     /(?<= |^)(?:par taux|taux par taux|repartition|ventilation|ventilee?|details? (?:de (?:la |ma )?)?tva)(?= |$)/.test(
@@ -138,19 +165,7 @@ export const tva: Reponseur = async (d) => {
       ...(due?.total
         ? [
             {
-              figure: chiffre({
-                key: "ialtair.tva_a_payer",
-                label: due.total.net.isNegative() ? "TVA en votre faveur, estimation" : "TVA à payer, estimation",
-                value: (due.total.net.isNegative() ? due.total.net.negate() : due.total.net).toFixed(),
-                unit: "EUR",
-                formula:
-                  "TVA collectée (ventes de caisse + factures clients) − TVA déductible (factures fournisseurs) de la période, prolongée si elle est en cours",
-                sources: ["Ventes de caisse", "Factures fournisseurs", "Pennylane, s'il est relié"],
-                period: due.total.period,
-                status: "estimated",
-                reliability: "low",
-                isDemo: d.isDemo,
-              }),
+              figure: tvaAPayer(due.total, d.isDemo),
             },
           ]
         : []),
@@ -192,6 +207,20 @@ export const tva: Reponseur = async (d) => {
   });
 };
 
+type Encaissement = Awaited<ReturnType<typeof metriques>>["paymentSplit"][number];
+
+/** La part d'un moyen de paiement dans le total encaissé. */
+function partDesPaiements(rows: Encaissement[], trouves: Encaissement[], montant: Money) {
+  // La carte écrite de deux façons par la caisse (« CB », « Carte »), ou un moyen négatif à cause d'un remboursement : la part se
+  // lit sur le total encaissé, au lieu d'un montant seul (C19-409).
+  const encaisse = Money.sum(rows.map((r) => Money.of(r.ttc.value!)));
+  return trouves.length === 1 && !absent(trouves[0]!.sharePct)
+    ? valeur(trouves[0]!.sharePct)
+    : encaisse.amount.gt(0) && !montant.isNegative() && montant.amount.lte(encaisse.amount)
+      ? `${montant.amount.div(encaisse.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`
+      : null;
+}
+
 export const paiements: Reponseur = async (d) => {
   const p = periodeDe(d, "paiements");
   // « Espèces par mois », « combien d'espèces en moyenne par jour » : le tableau ou la moyenne, et non un seul total (C19-446).
@@ -223,15 +252,7 @@ export const paiements: Reponseur = async (d) => {
       : `${majuscule(x.dit)} : aucun encaissement connu.`;
   });
   const montant = Money.sum(trouves.map((r) => Money.of(r.ttc.value!)));
-  // La carte écrite de deux façons par la caisse (« CB », « Carte »), ou un moyen négatif à cause d'un remboursement : la part se
-  // lit sur le total encaissé, au lieu d'un montant seul (C19-409).
-  const encaisse = Money.sum(rows.map((r) => Money.of(r.ttc.value!)));
-  const part =
-    trouves.length === 1 && !absent(trouves[0]!.sharePct)
-      ? valeur(trouves[0]!.sharePct)
-      : encaisse.amount.gt(0) && !montant.isNegative() && montant.amount.lte(encaisse.amount)
-        ? `${montant.amount.div(encaisse.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`
-        : null;
+  const part = partDesPaiements(rows, trouves, montant);
   return blocChiffres("paiements", d, p, {
     texte:
       connu && voulu

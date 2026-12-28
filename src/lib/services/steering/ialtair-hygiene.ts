@@ -308,6 +308,22 @@ export async function rappels(d: Demande): Promise<Bloc> {
   });
 }
 
+type Releves = Awaited<ReturnType<typeof readingsByEquipment>>;
+
+/** Les relevés d'une période passée : combien, combien hors limites, et le dernier ou le plus haut. */
+function relevesDits(d: Demande, par: Releves, seuil: string | undefined, premier: Releves[number] | null) {
+  const au = par.reduce((n, x) => n + x.above, 0);
+  const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
+  const hors = par.reduce((n, x) => n + x.nonConform, 0);
+  const total = par.reduce((n, x) => n + x.n, 0);
+  const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
+  return seuil
+    ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${nombre(total)}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
+    : total === 1
+      ? `${avecSite(d, par.find((x) => x.n)!.establishmentName, par.find((x) => x.n)!.equipmentName)} : ${degres(par.find((x) => x.n)!.max)}, un seul relevé sur cette période. C'est ${hors ? "hors des limites" : "dans les limites"}.`
+      : `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.${premier ? ` Le plus souvent hors limites : ${avecSite(d, premier.establishmentName, premier.equipmentName)} (${premier.nonConform} fois).` : ""}`;
+}
+
 /** « Quelle température dans la chambre froide ? » : le dernier relevé de chaque appareil, ou les extrêmes d'une période passée. */
 export async function temperatures(d0: Demande): Promise<Bloc> {
   // « Combien de fois la chambre froide a dépassé 4 degrés » : une limite dite, sur une période passée.
@@ -340,24 +356,14 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
     const par = tous.filter((x) => vise(x.equipmentName));
     if (classe) par.sort((a, b) => b.nonConform - a.nonConform);
     const premier = classe && par[0]?.nonConform ? par[0] : null;
-    // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
-    const au = par.reduce((n, x) => n + x.above, 0);
-    const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
-    const hors = par.reduce((n, x) => n + x.nonConform, 0);
     const total = par.reduce((n, x) => n + x.n, 0);
-    const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
     return blocChiffres("haccp", d, passee, {
       ...base,
-      texte:
-        total && seuil
-          ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${nombre(total)}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
-          : total === 1
-            ? `${avecSite(d, par.find((x) => x.n)!.establishmentName, par.find((x) => x.n)!.equipmentName)} : ${degres(par.find((x) => x.n)!.max)}, un seul relevé sur cette période. C'est ${hors ? "hors des limites" : "dans les limites"}.`
-            : total
-              ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.${premier ? ` Le plus souvent hors limites : ${avecSite(d, premier.establishmentName, premier.equipmentName)} (${premier.nonConform} fois).` : ""}`
-              : tous.length && mot
-                ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
-                : "Aucune température n'a été relevée sur cette période.",
+      texte: total
+        ? relevesDits(d, par, seuil, premier)
+        : tous.length && mot
+          ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
+          : "Aucune température n'a été relevée sur cette période.",
       certitude: total ? "sure" : "absente",
       ...(total
         ? {

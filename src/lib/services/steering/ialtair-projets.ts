@@ -78,6 +78,60 @@ const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replac
 /** Un effet se mesure sur quatre semaines entières et finies : chaque jour de la semaine y compte autant. */
 const BASE_JOURS = 28;
 
+/** « Si j'augmente mes prix de 5 % » : à ventes égales, et combien de clients peuvent manquer. */
+async function simulerPrix(
+  d: Demande,
+  s: Extract<Simulation, { genre: "prix" }>,
+  p: PeriodeLue,
+  v: Awaited<ReturnType<typeof ventes>>,
+  base: Pick<Bloc, "titre" | "sources" | "liens">,
+): Promise<Bloc> {
+  const taux = new D(s.nombre).times(s.sens);
+  const effet = Money.of(v.ca.value!).mul(taux).div(100).round();
+  // Vendre x % plus cher : le CA reste égal tant que les ventes ne reculent pas de plus de x ÷ (100 + x).
+  const recul = taux.gt(0) ? taux.div(taux.plus(100)).times(100) : null;
+  // Vendre x % moins cher : le même CA demande x ÷ (100 − x) de ventes en plus.
+  const enPlus = taux.lt(0) && taux.gt(-100) ? taux.negated().div(taux.plus(100)).times(100) : null;
+  const couverts =
+    enPlus && !absent(v.couverts)
+      ? new D(v.couverts.value!).times(enPlus).div(100).toDecimalPlaces(0, D.ROUND_UP).toNumber()
+      : null;
+  const garder = taux.isZero() ? null : await clientsPourLeMemeResultat(d, taux);
+  const demandeClients = /(?<= |^)(?:clients?|couverts?|monde|ventes? en (?:plus|moins)|compenser)(?= |$)/.test(
+    d.texte,
+  );
+  const plusDeClients = !garder
+    ? null
+    : garder.part
+      ? taux.gt(0)
+        ? `Votre résultat resterait le même avec environ ${pct(garder.part)} de clients en moins, d'après votre marge de ${garder.dit}.`
+        : `Pour garder le même résultat, il faudrait environ ${pct(garder.part)} de clients en plus, d'après votre marge de ${garder.dit}.`
+      : "Avec cette baisse, chaque vente vous ferait perdre de l'argent : aucun nombre de clients ne la rattrape.";
+  return blocChiffres("ca", d, p, {
+    ...base,
+    texte: `${demandeClients && plusDeClients ? `${plusDeClients} ` : ""}Avec des prix ${s.sens > 0 ? "plus hauts" : "plus bas"} de ${pct(new D(s.nombre))} et les mêmes ventes, vous auriez fait ${formatEUR(s.sens > 0 ? effet : effet.negate())} HT ${s.sens > 0 ? "de plus" : "de moins"} en 4 semaines.`,
+    points: recul
+      ? [
+          `Votre CA reste gagnant tant que vous ne perdez pas plus de ${pct(recul)} de vos ventes.`,
+          "Vos achats et vos salaires ne changent pas : ce supplément va presque entier dans votre marge.",
+        ]
+      : enPlus
+        ? [
+            `Pour garder le même CA, il faudrait ${pct(enPlus)} de clients en plus${couverts ? `, soit ${pluriel(couverts, "couvert")} de plus en 4 semaines` : ""}.`,
+            ...(demandeClients && plusDeClients
+              ? []
+              : [
+                  plusDeClients ??
+                    "Ces clients en plus demandent aussi des marchandises : pour garder le même résultat, il en faut davantage.",
+                ]),
+          ]
+        : [],
+    chiffres: [{ figure: v.ca }],
+    certitude: "partielle",
+    aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],
+  });
+}
+
 /** « Si je vends 20 couverts de plus par jour ? » : une multiplication sur les ventes connues, dite comme telle. */
 export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "prix_plat" }>): Promise<Bloc> {
   const period = { from: addDaysIso(d.today, -BASE_JOURS), to: addDaysIso(d.today, -1) };
@@ -120,52 +174,7 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
       aSavoir: ["C'est un calcul sur les 4 dernières semaines, pas une prévision.", ...(effet?.aSavoir ?? [])],
     });
   }
-  if (s.genre === "prix") {
-    const taux = new D(s.nombre).times(s.sens);
-    const effet = Money.of(v.ca.value!).mul(taux).div(100).round();
-    // Vendre x % plus cher : le CA reste égal tant que les ventes ne reculent pas de plus de x ÷ (100 + x).
-    const recul = taux.gt(0) ? taux.div(taux.plus(100)).times(100) : null;
-    // Vendre x % moins cher : le même CA demande x ÷ (100 − x) de ventes en plus.
-    const enPlus = taux.lt(0) && taux.gt(-100) ? taux.negated().div(taux.plus(100)).times(100) : null;
-    const couverts =
-      enPlus && !absent(v.couverts)
-        ? new D(v.couverts.value!).times(enPlus).div(100).toDecimalPlaces(0, D.ROUND_UP).toNumber()
-        : null;
-    const garder = taux.isZero() ? null : await clientsPourLeMemeResultat(d, taux);
-    const demandeClients = /(?<= |^)(?:clients?|couverts?|monde|ventes? en (?:plus|moins)|compenser)(?= |$)/.test(
-      d.texte,
-    );
-    const plusDeClients = !garder
-      ? null
-      : garder.part
-        ? taux.gt(0)
-          ? `Votre résultat resterait le même avec environ ${pct(garder.part)} de clients en moins, d'après votre marge de ${garder.dit}.`
-          : `Pour garder le même résultat, il faudrait environ ${pct(garder.part)} de clients en plus, d'après votre marge de ${garder.dit}.`
-        : "Avec cette baisse, chaque vente vous ferait perdre de l'argent : aucun nombre de clients ne la rattrape.";
-    return blocChiffres(sujet, d, p, {
-      ...base,
-      texte: `${demandeClients && plusDeClients ? `${plusDeClients} ` : ""}Avec des prix ${s.sens > 0 ? "plus hauts" : "plus bas"} de ${pct(new D(s.nombre))} et les mêmes ventes, vous auriez fait ${formatEUR(s.sens > 0 ? effet : effet.negate())} HT ${s.sens > 0 ? "de plus" : "de moins"} en 4 semaines.`,
-      points: recul
-        ? [
-            `Votre CA reste gagnant tant que vous ne perdez pas plus de ${pct(recul)} de vos ventes.`,
-            "Vos achats et vos salaires ne changent pas : ce supplément va presque entier dans votre marge.",
-          ]
-        : enPlus
-          ? [
-              `Pour garder le même CA, il faudrait ${pct(enPlus)} de clients en plus${couverts ? `, soit ${pluriel(couverts, "couvert")} de plus en 4 semaines` : ""}.`,
-              ...(demandeClients && plusDeClients
-                ? []
-                : [
-                    plusDeClients ??
-                      "Ces clients en plus demandent aussi des marchandises : pour garder le même résultat, il en faut davantage.",
-                  ]),
-            ]
-          : [],
-      chiffres: [{ figure: v.ca }],
-      certitude: "partielle",
-      aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],
-    });
-  }
+  if (s.genre === "prix") return simulerPrix(d, s, p, v, base);
   if (absent(v.ticket))
     return rien(
       "Il me manque le nombre de couverts des 4 dernières semaines : sans ticket moyen, je ne peux pas le calculer.",
@@ -246,6 +255,16 @@ async function joursNonRecus(d: Demande, hier: { from: string; to: string }) {
   };
 }
 
+/** « Sans doute plus que novembre » : l'écart prévu, s'il dépasse l'incertitude. */
+function meilleurOuNon(plus: Money, f: Awaited<ReturnType<typeof calendarForecast>>, contreDit: string | null) {
+  // Un écart plus petit que la moitié de la fourchette ne dit ni plus ni moins.
+  const doute = f.totalLow && f.totalHigh ? Money.of(f.totalHigh).sub(Money.of(f.totalLow)).div(2) : null;
+  const serre = !!doute && plus.amount.abs().lte(doute.amount);
+  return serre
+    ? `À peu près autant ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : l'écart prévu, ${formatEUR(plus)} HT, est plus petit que l'incertitude. `
+    : `${plus.isNegative() ? "Sans doute moins" : "Sans doute plus"} ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : ${formatEUR(plus.isNegative() ? plus.negate() : plus)} HT de ${plus.isNegative() ? "moins" : "plus"}. `;
+}
+
 /**
  * « L'année sera meilleure ? » : ce qui est déjà vendu, plus la prévision jusqu'à la fin de la période, comparé à la même période
  * entière un an avant. `null` quand la période n'est pas commencée, ou finit au-delà de l'horizon des prévisions.
@@ -283,14 +302,7 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   const e = comparable ? evolution(estime, avant.ca, contreDit ?? "un an avant") : null;
   // « Décembre sera meilleur que novembre ? » : oui ou non d'abord, et de combien.
   const plus = d.contre && e ? total.sub(Money.of(avant.ca.value!)).round() : null;
-  // Un écart plus petit que la moitié de la fourchette ne dit ni plus ni moins.
-  const doute = f.totalLow && f.totalHigh ? Money.of(f.totalHigh).sub(Money.of(f.totalLow)).div(2) : null;
-  const serre = !!plus && !!doute && plus.amount.abs().lte(doute.amount);
-  const enTete = !plus
-    ? ""
-    : serre
-      ? `À peu près autant ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : l'écart prévu, ${formatEUR(plus)} HT, est plus petit que l'incertitude. `
-      : `${plus.isNegative() ? "Sans doute moins" : "Sans doute plus"} ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : ${formatEUR(plus.isNegative() ? plus.negate() : plus)} HT de ${plus.isNegative() ? "moins" : "plus"}. `;
+  const enTete = plus ? meilleurOuNon(plus, f, contreDit) : "";
   return blocChiffres("prevision_ca", d, entiere, {
     texte: `${enTete}Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${formatEUR(prevu)} prévus d'ici au ${frDate(to)}.`,
     points: [

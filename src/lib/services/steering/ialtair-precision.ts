@@ -3,7 +3,7 @@
  * hier », « le CA de la terrasse », « hier soir »). Ce qui ne se retrouve pas dans les ventes est dit, avec le total à côté.
  */
 import { NOT_PROVIDED, UNCLASSIFIED } from "@/lib/finance/sales-metrics-commun";
-import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import { type D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import {
   LIGNES_MAX,
   SITES_MAX,
@@ -362,12 +362,57 @@ export async function prixDeVente(d: Demande, mot: string): Promise<Bloc> {
   });
 }
 
+/** « Mes ventes de desserts ont baissé ? » quand la caisse les vend à 0 € : le nombre vendu se compare, lui (tour 140). */
+function compareEnNombre(ecrit: string, quantite: D, ici: Ligne[], avant: Ligne[], quand: Period) {
+  const nombreAvant =
+    /(?<= |^)(?:baiss\w*|augment\w*|progress\w*|diminu\w*|recul\w*|mont(?:e|ent)|en (?:hausse|baisse))(?= |$)/.test(
+      normaliser(ecrit),
+    ) &&
+    somme(ici, "amountHt").isZero() &&
+    avant.length &&
+    avant.every((x) => x.quantity !== null)
+      ? avant.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
+      : null;
+  return nombreAvant
+    ? ` En nombre : ${quantite.eq(nombreAvant) ? "autant" : `${nombreFr(quantite.minus(nombreAvant).abs())} de ${quantite.gt(nombreAvant) ? "plus" : "moins"}`} que la période d'avant (${nombreFr(nombreAvant)} vendus, ${periodeTexte(quand)}).`
+    : "";
+}
+
+/** « Quel vin se vend le mieux ? » : le premier de la liste, ou le seul trouvé. */
+const enTeteDeListe = (noms: string[], mot: string, moins: boolean) =>
+  noms.length > 1
+    ? ` ${moins ? "En bas de la liste" : "En tête"} : ${noms[0]}.`
+    : ` Je ne trouve qu'un produit dans « ${mot} » : ${noms[0]}.`;
+
+/** Le nombre vendu, quand la caisse le donne pour chaque ligne. */
+function quantiteVendue(lignes: Ligne[], period: Period, isDemo: boolean) {
+  const quantite = lignes.every((x) => x.quantity !== null)
+    ? lignes.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
+    : null;
+  const vendus = quantite
+    ? chiffre({
+        key: "ialtair.quantite_filtree",
+        label: "Quantité vendue",
+        value: quantite.toFixed(),
+        unit: "count",
+        formula: "Somme des quantités de ces ventes",
+        sources: SOURCES,
+        period,
+        isDemo,
+        reliability: "high",
+      })
+    : null;
+  return { quantite, vendus };
+}
+
+/** « Quel jour je vends le plus de vin » : un jour ne se juge pas sur une seule semaine. */
+const periodeDesVentes = (d: Demande, par: "article" | "endroit") =>
+  par === "article" && QUEL_JOUR.test(d.texte) && !d.periode
+    ? { ...lirePeriode("8 dernieres semaines", d.today)!, parDefaut: true }
+    : periodeDe(d, "ca");
+
 export async function ventesDe(d: Demande, mot: string, par: "article" | "endroit"): Promise<Bloc> {
-  // « Quel jour je vends le plus de vin » : un jour ne se juge pas sur une seule semaine.
-  const p =
-    par === "article" && QUEL_JOUR.test(d.texte) && !d.periode
-      ? { ...lirePeriode("8 dernieres semaines", d.today)!, parDefaut: true }
-      : periodeDe(d, "ca");
+  const p = periodeDesVentes(d, par);
   const c = references(d, p);
   const lire = async (period: Period) => {
     const tout = await salesGrouped(d.ctx, d.ids, period, par);
@@ -397,22 +442,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
     });
   const ca = f(ici.lignes, p.period),
     caAvant = f(avant.lignes, c.avant);
-  const quantite = ici.lignes.every((x) => x.quantity !== null)
-    ? ici.lignes.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
-    : null;
-  const vendus = quantite
-    ? chiffre({
-        key: "ialtair.quantite_filtree",
-        label: "Quantité vendue",
-        value: quantite.toFixed(),
-        unit: "count",
-        formula: "Somme des quantités de ces ventes",
-        sources: SOURCES,
-        period: p.period,
-        isDemo: d.isDemo,
-        reliability: "high",
-      })
-    : null;
+  const { quantite, vendus } = quantiteVendue(ici.lignes, p.period, d.isDemo);
   const parNom = new Map<string, Ligne[]>();
   for (const x of ici.lignes) {
     const nom = x.nom ?? x.groupe ?? "Sans nom";
@@ -436,24 +466,19 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
   const classe =
     par === "article" &&
     /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche|(?:^| )(?:top|meilleure?s?) /.test(d.texte);
-  // « Mes ventes de desserts ont baissé ? » quand la caisse les vend à 0 € : le nombre vendu se compare, lui (tour 140).
-  const nombreAvant =
-    quantite &&
-    par === "article" &&
-    /(?<= |^)(?:baiss\w*|augment\w*|progress\w*|diminu\w*|recul\w*|mont(?:e|ent)|en (?:hausse|baisse))(?= |$)/.test(
-      normaliser(d.ecrit),
-    ) &&
-    somme(ici.lignes, "amountHt").isZero() &&
-    avant.lignes.length &&
-    avant.lignes.every((x) => x.quantity !== null)
-      ? avant.lignes.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
-      : null;
-  const enNombre = nombreAvant
-    ? ` En nombre : ${quantite!.eq(nombreAvant) ? "autant" : `${nombreFr(quantite!.minus(nombreAvant).abs())} de ${quantite!.gt(nombreAvant) ? "plus" : "moins"}`} que la période d'avant (${nombreFr(nombreAvant)} vendus, ${periodeTexte(c.avant)}).`
-    : "";
+  const enNombre =
+    quantite && par === "article" ? compareEnNombre(d.ecrit, quantite, ici.lignes, avant.lignes, c.avant) : "";
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
-    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${enNombre}${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${classe && rangs.length === 1 ? ` Je ne trouve qu'un produit dans « ${mot} » : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
+    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${enNombre}${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${
+      classe
+        ? enTeteDeListe(
+            rangs.map((r) => r.nom),
+            mot,
+            moins,
+          )
+        : ""
+    }${reparties ? ` ${reparties.texte}` : ""}`,
     points: [
       ...(partEcrite ? [`C'est ${partEcrite} du CA HT de la période (${formatEUR(total)}).`] : []),
       ...(e && !d.contre ? [`Ventes ${e}.`] : []),

@@ -99,6 +99,36 @@ const noteHref = (establishmentId: string, topic: string) =>
 /** Plusieurs points : la liste entière, en tête du registre. Le dossier de la commission n'en montrait presque aucun (C06-173). */
 const todoHref = (establishmentId: string) => `/administratif/securite?e=${establishmentId}#a-faire`;
 
+const stopReminder = (
+  stop: Awaited<ReturnType<typeof stopsToDeclare>>[number],
+  establishmentId: string,
+): SafetyReminder => ({
+  key: "declarer",
+  label: "Accident avec arrêt : à déclarer sous 48 h",
+  detail: stop.late
+    ? `délai terminé le ${fr(stop.by.date)} : déclarez-le sans attendre, puis notez-le comme déclaré`
+    : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
+  late: true,
+  date: null,
+  href: `/administratif/securite?e=${establishmentId}#a-declarer`,
+  action: "Voir",
+});
+
+const registerReminder = (
+  x: Awaited<ReturnType<typeof registerOverdue>>[number],
+  establishmentId: string,
+): SafetyReminder => ({
+  key: `registre-${x.key}`,
+  label: x.dueOn
+    ? `${x.label} : ${x.soon ? "à prévoir" : "à refaire"}`
+    : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
+  detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
+  late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
+  date: x.dueOn,
+  href: noteHref(establishmentId, x.topic),
+  action: "Noter",
+});
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -127,31 +157,10 @@ async function remindersOf(
   );
   // Seul point qui se compte en heures : toujours en premier. Ni nom ni date, comme pour le document unique (C06-151).
   const stop = stops.find((s) => !s.declared);
-  if (stop)
-    out.unshift({
-      key: "declarer",
-      label: "Accident avec arrêt : à déclarer sous 48 h",
-      detail: stop.late
-        ? `délai terminé le ${fr(stop.by.date)} : déclarez-le sans attendre, puis notez-le comme déclaré`
-        : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
-      late: true,
-      date: null,
-      href: `/administratif/securite?e=${establishmentId}#a-declarer`,
-      action: "Voir",
-    });
+  if (stop) out.unshift(stopReminder(stop, establishmentId));
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
   for (const x of [...register].sort((a, b) => Number(a.soon) - Number(b.soon)))
-    out.push({
-      key: `registre-${x.key}`,
-      label: x.dueOn
-        ? `${x.label} : ${x.soon ? "à prévoir" : "à refaire"}`
-        : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
-      detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
-      late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
-      date: x.dueOn,
-      href: noteHref(establishmentId, x.topic),
-      action: "Noter",
-    });
+    out.push(registerReminder(x, establishmentId));
   // Un rapport déposé sans date ne crée pas de ligne : la pièce « Documents » le signale déjà.
   for (const x of unchecked.filter((x) => !docs.some((d) => x.checklistCode === slotOf(d.checklistCode))))
     out.push({
