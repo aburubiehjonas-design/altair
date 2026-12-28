@@ -3,10 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import * as customersBase from "@/lib/services/reservations/customers";
-import * as customersCommun from "@/lib/services/reservations/customers-commun";
-import * as customersDoublons from "@/lib/services/reservations/customers-doublons";
-import * as customersEffacement from "@/lib/services/reservations/customers-effacement";
+import * as customers from "@/lib/services/reservations/customers";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -15,8 +12,6 @@ import { createDefaultServices } from "@/lib/services/reservations/reservations-
 import { createReservation } from "@/lib/services/reservations/reservations";
 import { globalSearch, searchFamily, type SearchFamily, likePattern } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
-
-const customers = { ...customersBase, ...customersCommun, ...customersDoublons, ...customersEffacement };
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
