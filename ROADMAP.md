@@ -1,5 +1,6 @@
 # Feuille de route
 
+v0.22600.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 **28/12/2026 (v0.3291)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
 **28/12/2026 (v0.3294.0)** : HACCP, tours 132 et 133 : les gestes d'hygiène de base dans IA.LTAIR, les nettoyages d'une période, et les relevés oubliés justes un lundi (C01-508 à C01-513).
 **28/12/2026 (v0.3298)** : aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
