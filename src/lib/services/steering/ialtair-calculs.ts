@@ -34,6 +34,7 @@ import {
   ventesCoupees,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
+import { marchandisesDuResultat } from "@/lib/services/steering/ialtair-terrain";
 import { chargeDite } from "@/lib/services/steering/ialtair-postes";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import {
@@ -397,34 +398,42 @@ async function achatsDesMois(d: Demande): Promise<Bloc> {
   };
   const mois = moisDe(p.period);
   const xs = await Promise.all(
-    mois.slice(-MOIS_MAX).map(async (m) => ({ m, r: await purchasesSummary(d.ctx, d.ids, m) })),
+    mois.slice(-MOIS_MAX).map(async (m) => {
+      const r = await purchasesSummary(d.ctx, d.ids, m);
+      return { m, r, enCharges: await marchandisesDuResultat(d, m, r.totalHt) };
+    }),
   );
   const connus = xs.filter((x) => x.r.invoiceCount);
+  // Des achats notés en charges sans leur facture : le total des factures seul paraissait complet (C19-486).
+  const plus = xs.filter((x) => x.enCharges);
+  const enPlus = plus.length
+    ? ` Sur ${pluriel(plus.length, "mois", "mois")}, vos charges comptent plus de marchandises que vos factures : ${formatEUR(Money.sum(plus.map((x) => x.enCharges!.ht)))} HT. Des factures manquent dans Achats.`
+    : "";
   return blocChiffres("achats", d, p, {
     titre: "Achats par mois",
     texte: connus.length
-      ? `${formatEUR(Money.sum(connus.map((x) => x.r.totalHt)))} HT d'achats en factures, sur ${pluriel(connus.length, "mois avec des factures", "mois avec des factures")}.`
-      : "Aucune facture d'achat sur ces mois. Pour les achats saisis en charges, demandez « Coût matière par mois ».",
+      ? `${formatEUR(Money.sum(connus.map((x) => x.r.totalHt)))} HT d'achats en factures, sur ${pluriel(connus.length, "mois avec des factures", "mois avec des factures")}.${enPlus}`
+      : `Aucune facture d'achat sur ces mois.${enPlus}`,
     chiffres: [],
-    certitude: connus.length ? "sure" : "absente",
-    sources: ["Achats › factures fournisseurs"],
-    ...(connus.length
+    certitude: plus.length ? "partielle" : connus.length ? "sure" : "absente",
+    sources: ["Achats › factures fournisseurs", ...(plus[0]?.enCharges?.sources ?? [])],
+    ...(connus.length || plus.length
       ? {
           tableau: {
-            colonnes: ["Mois", "Achats HT"],
-            nombres: [1],
-            lignes: xs.map(({ m, r }) => [
+            colonnes: ["Mois", "Factures HT", ...(plus.length ? ["Marchandises en charges HT"] : [])],
+            nombres: plus.length ? [1, 2] : [1],
+            lignes: xs.map(({ m, r, enCharges }) => [
               `${majuscule(nomMois(m.from))}${m.to === monthOf(m.from).to ? "" : ` (jusqu'au ${frDate(m.to)})`}`,
               r.invoiceCount ? formatEUR(r.totalHt) : "Aucune facture",
+              ...(plus.length ? [enCharges ? formatEUR(enCharges.ht) : "—"] : []),
             ]),
           },
         }
       : {}),
     aSavoir: [
-      ...(demandee ? [] : ["Pas de période de plusieurs mois dans votre question : j'ai pris les 12 derniers mois."]),
       ...(/(?:tri|se)mestre/.test(d.texte) ? ["Je montre chaque mois : je ne regroupe pas les achats."] : []),
       ...(mois.length > MOIS_MAX ? [`Je montre les ${MOIS_MAX} derniers mois de la période.`] : []),
-      "Seules les factures présentes dans Achats comptent, avoirs déduits.",
+      "Les factures sont celles de la page Achats, avoirs déduits.",
     ],
     liens: [{ href: "/achats/factures", label: "Voir les factures" }],
   });
