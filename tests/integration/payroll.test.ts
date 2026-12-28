@@ -663,5 +663,34 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const check = (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "heures-double");
     expect(check).toMatchObject({ severity: "rouge", href: `/pointeuse/emargement?e=${est}&d=2026-10-13` });
     expect(check!.detail).toMatch(/^Léa Double : 0h30 le 13\/10\. Deux services/);
+    // Le second service de Zoé est dans un autre restaurant : l'alerte le dit, l'émargement d'ici n'en montre qu'un (C02-301).
+    const co = await createCompany(A.ctx, { legalName: "Troisième SAS" });
+    const autre = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar Paie" })).id;
+    const a = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: zoe,
+      date: "2026-10-14",
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+    await validateShift(A.ctx, a.id, { actualStart: "10:00", actualEnd: "15:00" });
+    await db.insert(schema.shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: autre,
+      employeeId: zoe,
+      team: "Salle",
+      date: "2026-10-14",
+      startTime: "14:00",
+      endTime: "18:00",
+      breakMinutes: 0,
+      validatedAt: new Date("2026-10-14T22:00:00Z"),
+      createdBy: A.ctx.userId,
+    });
+    const zoeIn = async (ctx: typeof A.ctx) =>
+      (await payrollMonth(ctx, est, "2026-10")).rows.find((r) => r.employee.id === zoe)!.doubledDays;
+    expect(await zoeIn(A.ctx)).toEqual([{ date: "2026-10-14", minutes: 60, across: true }]);
+    expect(await zoeIn({ ...A.ctx, establishmentIds: [est] })).toEqual([]);
+    const both = (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "heures-double");
+    expect(both!.detail).toContain("Zoé Double : 1h le 14/10 avec un service dans un autre restaurant");
   });
 });
