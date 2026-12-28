@@ -17,7 +17,13 @@ export type KnownRule = Pick<Definition, "titre" | "texte" | "source"> & {
 /** Réponse écrite pour une conversation (« Demandez-moi… », « Je ne peux pas le savoir ») : dans l'aide, personne ne parle. */
 const PARLE = /(?:^|[\s(«])(?:je|j[’']\S+|[a-z]+-moi)(?=[\s,.])/i;
 /** « … Demandez-moi « Quels contrôles restent à faire ? » pour voir les autres. » : cette phrase de fin seule est retirée. */
-const INVITE = /\s+[^.!?»]*demandez-moi «[^»]*»[^.]*\.$/i;
+function sansInvite(texte: string): string {
+  const debut = texte.search(/demandez-moi «/i);
+  if (debut < 0 || texte.slice(debut).includes(". ")) return texte;
+  // Le début de cette phrase : juste après la fin de la précédente.
+  const fin = Math.max(...[". ", "! ", "? ", "» "].map((x) => texte.lastIndexOf(x, debut)));
+  return fin < 0 ? texte : texte.slice(0, fin + 1);
+}
 /** La question commence par un geste à faire dans ALTAIR. */
 const GESTE =
   /^(?:(?:comment|ou|je veux|je voudrais|je dois|pour|il faut) (?:on |je )?)?(?:peux |peut )?(?:ajouter|annuler|archiver|bloquer|changer|completer|convertir|corriger|creer|declarer|enregistrer|envoyer|exporter|faire (?:un|une|le|la|l) |fermer|imprimer|importer|installer|masquer|mettre|modifier|noter|publier|remplir|retirer|retrouver|saisir|signer|supprimer|telecharger|voir)/;
@@ -211,7 +217,7 @@ export function knownRule(q: string): KnownRule | null {
     constatDit(asked) ??
     enPlus(asked) ??
     regleDuTravail(asked);
-  const texte = rule?.texte.replace(INVITE, "");
+  const texte = rule && sansInvite(rule.texte);
   if (!rule || !texte || PARLE.test(texte)) return null;
   return { titre: rule.titre, texte, source: rule.source, after: GESTE.test(asked) };
 }
