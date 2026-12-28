@@ -211,7 +211,7 @@ const toPlanned = (s: typeof schema.shifts.$inferSelect): PlannedShift => ({
  * de la demi-journée. Avant, la borne et l'Émargement le disaient en retard dès l'heure prévue (C02-075).
  */
 const HALF_DAY = "14:00";
-const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
+export const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
   away.has(s.id) && s.startTime < HALF_DAY && (s.endTime > HALF_DAY || s.endTime <= s.startTime)
     ? { ...toPlanned(s), startTime: HALF_DAY }
     : toPlanned(s);
