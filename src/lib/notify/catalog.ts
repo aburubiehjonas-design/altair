@@ -449,6 +449,7 @@ export const CATEGORIES: readonly Category[] = [
       "fermeture_demandee",
       "fermeture_annulee",
       "fermeture_rappel",
+      "fermeture_equipe",
       "restaurant_supprime",
       "societe_supprimee",
       "direction_transferee",

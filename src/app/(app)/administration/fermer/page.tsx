@@ -13,6 +13,8 @@ import { cn } from "@/components/ui/cn";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { CLOSURE_DAYS, closureBlockedBy, closureDate } from "@/lib/services/account/account-closure";
+import { afterClosure, afterClosureText } from "@/lib/services/account/account-closure-suites";
+import { db } from "@/lib/db/pool";
 import { cancelClosureAction, requestClosureAction } from "./actions";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
@@ -104,7 +106,11 @@ export default async function CloseAccountPage() {
     );
   }
   if (s.org.closureRequestedAt) {
-    const derniere = await recentExportAt(s.org.id);
+    const [derniere, left] = await Promise.all([
+      recentExportAt(s.org.id),
+      afterClosure(db, s.org.id, s.org.closureRequestedAt),
+    ]);
+    const lost = afterClosureText(left);
     return (
       <>
         <Back />
@@ -117,6 +123,11 @@ export default async function CloseAccountPage() {
             <p className="mb-4 mt-1 text-sm text-muted">
               Tout fonctionne jusque-là. Ensuite, toutes les données sont effacées.
             </p>
+            {lost && (
+              <div className="mb-4" data-closure-bookings>
+                <Alert tone="warning" title={lost} />
+              </div>
+            )}
             <ActionForm action={cancelClosureAction} submit="Annuler la fermeture" pending="Annulation…" />
           </section>
           <section className={panel}>
@@ -127,7 +138,12 @@ export default async function CloseAccountPage() {
       </>
     );
   }
-  const [archivedAt, subscription] = await Promise.all([recentExportAt(s.org.id), closureBlockedBy(s.ctx)]);
+  const [archivedAt, subscription, left] = await Promise.all([
+    recentExportAt(s.org.id),
+    closureBlockedBy(s.ctx),
+    afterClosure(db, s.org.id, new Date()),
+  ]);
+  const lost = afterClosureText(left);
   return (
     <>
       <Back />
@@ -152,7 +168,10 @@ export default async function CloseAccountPage() {
             </h2>
             <dl className="space-y-3 text-sm">
               {[
-                ["Aujourd'hui", "Rien ne change : l'équipe continue de travailler dans ALTAIR."],
+                [
+                  "Aujourd'hui",
+                  "Rien ne change : l'équipe continue de travailler dans ALTAIR. Elle est prévenue une semaine avant.",
+                ],
                 [`Pendant ${CLOSURE_DAYS} jours`, "Vous pouvez annuler d'un bouton, sur cette page."],
                 [
                   `Le ${day(closureDate(new Date()))}`,
@@ -165,6 +184,11 @@ export default async function CloseAccountPage() {
                 </div>
               ))}
             </dl>
+            {lost && (
+              <div className="mt-4" data-closure-bookings>
+                <Alert tone="warning" title={lost} />
+              </div>
+            )}
           </section>
           <ol className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
             <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
