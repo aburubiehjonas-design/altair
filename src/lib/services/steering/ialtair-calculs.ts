@@ -682,7 +682,7 @@ async function jourAtteint(d: Demande, reste: Period, manquant: Money): Promise<
   const max = addDaysIso(reste.from, FORECAST_MAX_DAYS - 1);
   const to = reste.to < max ? reste.to : max;
   let cumul = Money.zero();
-  for (const j of (await calendarForecast(d.ctx, d.ids, { from: reste.from, to })).days) {
+  for (const j of (await calendarForecast(d.ctx, d.ids, { from: reste.from, to }, undefined, d.today)).days) {
     if (j.closed) continue;
     if (j.revenue.value === null) return "";
     cumul = cumul.add(Money.of(j.revenue.value));

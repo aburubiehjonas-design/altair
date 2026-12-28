@@ -206,7 +206,7 @@ export async function autoPlanningProposal(
   const canForecast = canReadResult(ctx);
   const soldByDay = new Map<string, string>();
   if (canForecast) {
-    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx, today);
     for (const d of f.days) {
       labels.set(d.date, d.labels);
       if (d.closed) closed.add(d.date);

@@ -216,6 +216,20 @@ describe("prévisions corrigées du calendrier (FIN-FORECAST-005)", () => {
     ]);
   });
 
+  it("un même jour garde son montant, quelle que soit la période demandée (C19-495)", async () => {
+    const [from, to, today] = ["2026-12-01", "2027-01-10", "2026-12-01"];
+    const all = await calendarForecast(A.ctx, [est], { from, to }, undefined, today);
+    // Au 1er novembre, puis au 11 et à Noël 2025 : sans date commune, chaque période apprenait d'autres jours.
+    for (const cut of ["2026-12-07", "2026-12-19", "2026-12-31"]) {
+      const parts = [
+        await calendarForecast(A.ctx, [est], { from, to: cut }, undefined, today),
+        await calendarForecast(A.ctx, [est], { from: plus(cut, 1), to }, undefined, today),
+      ];
+      expect(parts.flatMap((x) => x.days.map((d) => d.revenue.value))).toEqual(all.days.map((d) => d.revenue.value));
+      expect(parts.map((x) => x.effects)).toEqual([all.effects, all.effects]);
+    }
+  });
+
   it("établissement sans code postal : zone inconnue, signalée", async () => {
     const f = await calendarForecast(A.ctx, [other], { from: "2026-12-21", to: "2026-12-21" });
     expect(f.effects[0]!.zone).toBeNull();

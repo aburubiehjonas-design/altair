@@ -413,7 +413,7 @@ export const prevision: Reponseur = async (d) => {
   const max = addDaysIso(from, FORECAST_MAX_DAYS - 1);
   const period = { from, to: p.entiere.to > max ? max : p.entiere.to };
   const lue: PeriodeLue = { ...p, period, entiere: period, enCours: false, parDefaut: false };
-  const f = await calendarForecast(d.ctx, d.ids, period);
+  const f = await calendarForecast(d.ctx, d.ids, period, undefined, d.today);
   const total = f.total;
   const partiel = absent(total) && f.knownTotal !== null;
   const montre = f.days.slice(0, 14);
@@ -474,7 +474,7 @@ export const prevision: Reponseur = async (d) => {
       : null;
   const vise =
     moisVise && moisVise.from > d.today && moisVise.to < p.entiere.from
-      ? (await calendarForecast(d.ctx, d.ids, moisVise)).total
+      ? (await calendarForecast(d.ctx, d.ids, moisVise, undefined, d.today)).total
       : null;
   const base = d.contre
     ? d.contre.period.to < d.today
@@ -487,7 +487,7 @@ export const prevision: Reponseur = async (d) => {
   // « Janvier sera mieux que décembre ? », demandé en décembre : le mois entier, avec la fin prévue (CA15-146).
   const finPrevue =
     d.contre && base && d.contre.entiere.from < d.today && d.contre.entiere.to >= d.today
-      ? (await calendarForecast(d.ctx, d.ids, { from: d.today, to: d.contre.entiere.to })).total
+      ? (await calendarForecast(d.ctx, d.ids, { from: d.today, to: d.contre.entiere.to }, undefined, d.today)).total
       : null;
   const entier =
     finPrevue && avant && !absent(avant.ca) && !absent(finPrevue)
