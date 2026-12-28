@@ -554,7 +554,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "La personne n'est pas venue ? Touchez « Pas venu ? ».",
       "Cochez les lignes justes, ou « Tout sélectionner », puis touchez « Valider ». Sans ligne cochée, le bouton reste gris.",
     ],
-    tip: "Départ oublié et indiqué par le salarié ? Ajoutez-le d'un toucher, page « Pointeuse ». Fin de pause oubliée ? Corrigez la durée. Seules les heures validées partent vers la paie.",
+    tip: "Départ ou reprise de pause oubliés, et indiqués par le salarié ? Ajoutez-les d'un toucher, page « Pointeuse ». Seules les heures validées partent vers la paie.",
     href: "/pointeuse/emargement",
     open: "Émargement",
     needs: ["clock.manage"],

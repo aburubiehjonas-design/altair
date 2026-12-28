@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PHRASE_SLUGS } from "@/lib/help/guide-phrases";
+import { knownRule } from "@/lib/help/regle-connue";
 import { senseOf } from "@/lib/help/sense";
 import {
   GLOSSARY,
@@ -1091,8 +1092,8 @@ describe("aide : prix, pauses et exports (tours 158 à 160)", () => {
     ["ma réponse à un avis a disparu de google", "renvoyer-une-reponse-a-google"],
   ])("gérant : « %s » → %s", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
   it.each([
-    ["ma pause compte trop longtemps", "il corrige la durée"],
-    ["j'ai oublié de dire que j'ai repris", "il corrige la durée"],
+    ["ma pause compte trop longtemps", "Dire mon heure de reprise"],
+    ["j'ai oublié de dire que j'ai repris", "Dire mon heure de reprise"],
     ["je reviens plus tôt de mes vacances", "nouvelle date de retour"],
   ])("salarié : « %s »", (q, said) =>
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
@@ -1105,5 +1106,44 @@ describe("aide : prix, pauses et exports (tours 158 à 160)", () => {
     for (const q of ["altair c'est gratuit", "carte bancaire altair", "période gratuite", "mandat sepa"])
       expect(h.searchHelp(q, guides).missing, q).toContain("ne facture rien aujourd'hui");
     vi.unstubAllEnvs();
+  });
+});
+
+describe("aide : les questions « pourquoi ? » (tours 161 à 163)", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+  it.each([
+    ["pourquoi il n'y a pas de marge sur mon plat", "relier-les-ventes-aux-fiches"],
+    ["pourquoi la caisse n'apparaît pas", "relier-la-caisse"],
+    ["pourquoi je ne vois pas les salaires", "demander-un-acces"],
+    ["pourquoi le mois est fermé", "figer-un-mois"],
+    ["pourquoi il y a deux fois le même produit", "retirer-un-produit"],
+    ["pourquoi mon food cost monte", "voir-les-hausses-de-prix"],
+    ["pourquoi je ne peux pas valider le relevé", "relever-les-temperatures"],
+    ["on n'a pas de hotte", "dire-ce-que-je-nai-pas"],
+  ])("gérant : « %s » → %s", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["pourquoi le bouton est gris", "attend quelque chose"],
+    ["pourquoi je dois me reconnecter", "plusieurs semaines"],
+    ["pourquoi c'est lent", "votre réseau"],
+    ["pourquoi mon document est refusé", "trop lourd"],
+    ["pourquoi le client n'a pas reçu de confirmation", "indésirables"],
+  ])("gérant, réponse franche : « %s »", (q, said) => expect(searchHelp(q, manager).missing).toContain(said));
+  it.each([
+    ["pourquoi mon planning est vide", "pas encore publié"],
+    ["pourquoi mon planning a changé", "Horaires modifiés"],
+    ["pourquoi ma demande est refusée", "sous la demande"],
+    ["pourquoi mon salaire est plus petit", "comparez avec vos heures"],
+    ["pourquoi on me demande ma position", "pas l'endroit"],
+    ["pourquoi je dois signer", "c'est bien vous"],
+    ["pourquoi je ne peux pas demander un acompte", "attend déjà une réponse"],
+    ["pourquoi mon compte est bloqué", "Mot de passe oublié"],
+    ["j'ai oublié de reprendre après ma pause", "Dire mon heure de reprise"],
+  ])("salarié : « %s »", (q, said) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
+  );
+  it("« je n'ai plus d'alertes » ne parle pas d'un produit fini", () => {
+    for (const q of ["je n'ai plus d'alertes", "j'ai trop d'alertes", "j'ai plus de notifications"])
+      expect(knownRule(q), q).toBeNull();
+    expect(knownRule("je n'ai plus de tomates")?.titre).toBe("Un produit est fini");
   });
 });

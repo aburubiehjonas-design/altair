@@ -7,6 +7,9 @@
 **28/12/2026 (v0.3190.0)** : Marketing, tours 135 à 137 : l'accueil et la page Avis ne réclament que les avis qui attendent une personne, avis supprimés de Google compris.
 **28/12/2026 (v0.3190.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3192.0)** : aide : six guides et réponses franches sur la gratuité (audit 360°, tours 158 à 160).
+**28/12/2026 (v0.3206.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
+**28/12/2026 (v0.18700.0)** : aide : six guides et réponses franches sur la gratuité (audit 360°, tours 158 à 160).
+**28/12/2026 (v0.3182.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3161.0)** : Marketing, tours 129 à 131 : une publication ou une réponse retirée des réseaux ou de Google n'est plus comptée comme en ligne.
 **28/12/2026 (v0.3169.0)** : HACCP, tours 113 à 116 : la vue de groupe compte les mêmes non-conformités que l'accueil, et IA.LTAIR lit plus de questions de cuisine dans les registres (C01-425 à C01-438).
 **28/12/2026 (v0.3174.0)** : Achats, audit 360° chantier 03, tours 103 à 106 : fichiers de recettes, de prix et d'inventaire mieux lus, tableaux sur tablette (C03-392 à C03-402).
