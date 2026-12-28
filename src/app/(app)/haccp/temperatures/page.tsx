@@ -126,6 +126,9 @@ export default async function TemperaturesPage({
       <Card id="registre" className="scroll-mt-20">
         <p className="mb-3 text-xs text-muted">
           {pluriel(nombre(n.total - n.cancelled), "relevé")} · {nombre(n.nonConform)} hors plage
+          {n.ecarts < n.nonConform
+            ? ` (${pluriel(n.ecarts, "écart")}, une panne suivie par une sonde compte pour un)`
+            : ""}
           {n.cancelled ? ` · ${pluriel(n.cancelled, "annulé")}` : ""}
         </p>
         {!n.total && (equipmentId || nc) ? (

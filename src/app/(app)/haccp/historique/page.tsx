@@ -111,6 +111,7 @@ export default async function HaccpHistoryPage({
           <p className="text-xs text-muted">
             {mod.label} · {pluriel(nombre(h.active), "enregistrement")}
             {h.nonConform ? ` · ${pluriel(h.nonConform, "non conforme", "non conformes")}` : ""}
+            {h.ecarts !== null ? ` (${pluriel(h.ecarts, "écart")}, une panne suivie par une sonde compte pour un)` : ""}
             {h.imported ? ` · dont ${pluriel(h.imported, "importé")} d'un autre logiciel` : ""}
             {h.cancelled ? ` · ${pluriel(h.cancelled, "annulé")}` : ""}
             {h.cut && (

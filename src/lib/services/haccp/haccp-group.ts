@@ -16,6 +16,7 @@ import { dueBeforeCreation, openSlots, readingSlots, toMinutes } from "@/lib/hac
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 
 export type GroupLevel = "rouge" | "orange" | "vert";
@@ -96,7 +97,7 @@ export async function haccpGroupBoard(
           eq(R.organizationId, org),
           inArray(R.establishmentId, ids),
           isNull(R.cancelledAt),
-          eq(R.conform, false),
+          ouvreUnEcart(since),
           gte(R.readAt, since),
           lte(R.readAt, now),
         ),

@@ -4,6 +4,7 @@
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
 import { ordreNom } from "@/lib/db/contient";
+import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
 import { rangerParNom } from "@/lib/format/ordre";
 import { sql, and, eq, inArray, isNull, desc, gte, lte } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -88,7 +89,7 @@ export async function haccpDashboard(
         and(
           eq(r.establishmentId, e.id),
           isNull(r.cancelledAt),
-          eq(r.conform, false),
+          ouvreUnEcart(since),
           gte(r.readAt, since),
           lte(r.readAt, now),
         ),

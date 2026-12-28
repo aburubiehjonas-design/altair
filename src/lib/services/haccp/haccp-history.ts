@@ -142,6 +142,8 @@ export type HistoryPage = {
   /** Enregistrements valables, non conformes, importés et annulés de toute la période (pas seulement de la page). */
   active: number;
   nonConform: number;
+  /** Températures : écarts distincts, une panne suivie par une sonde comptant pour un ; null quand c'est le même nombre. */
+  ecarts: number | null;
   imported: number;
   cancelled: number;
   /** Plus de lignes que l'écran n'en lit : seules les plus récentes sont comptées, la page le dit. */
@@ -173,6 +175,7 @@ export async function haccpHistoryPage(
       pages: p.pages,
       active: n.total - n.cancelled + imported.length,
       nonConform: n.nonConform + imported.filter((r) => r.conform === false).length,
+      ecarts: n.ecarts < n.nonConform ? n.ecarts + imported.filter((r) => r.conform === false).length : null,
       imported: imported.length,
       cancelled: n.cancelled,
       cut: null,
@@ -188,6 +191,7 @@ export async function haccpHistoryPage(
     pages: p.pages,
     active: active.length,
     nonConform: active.filter((r) => r.conform === false).length,
+    ecarts: null,
     imported: imported.length,
     cancelled: rows.length - active.length,
     cut: read.length >= SCREEN_MAX ? SCREEN_MAX : null,
