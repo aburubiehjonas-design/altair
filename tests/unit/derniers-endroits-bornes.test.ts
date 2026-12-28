@@ -466,8 +466,10 @@ describe("équipe", () => {
       sans(null, { breakMinutes: 20, actualBreakMinutes: 0 }),
       sans(null, { noShow: true }),
       sans(null, { endTime: "12:00", actualEnd: "16:00" }),
-      sans(null, {}, {}),
-    ]).toEqual([1, 0, 0, 1, 1, 0, 1, 2]);
+      sans(null, {}, { startTime: "17:00", endTime: "23:00" }),
+      // Collés, ils font un seul travail d'affilée : une seule pause manque.
+      sans(null, {}, { startTime: "16:00", endTime: "22:00" }),
+    ]).toEqual([1, 0, 0, 1, 1, 0, 1, 2, 1]);
     // Mineur : 30 minutes au-delà de 4 h 30.
     expect([
       sans("2010-01-01", { endTime: "14:30" }),
