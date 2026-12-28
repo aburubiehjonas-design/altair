@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.17900.0 (audit 360°, chantier 08, tours 142 à 144) : produits à finir avant une fermeture sur l'accueil, accueil et pages hors du menu trouvés par la recherche (C08-298 à C08-301).
 - [x] Audit 360°, chantier 04 Marketing, tours 123 à 125 (v0.3140.0) : actualité Google la nuit, publication en échec corrigée (C04-378 à C04-380).
 - [x] v0.3145.0 (audit 360°, chantier 08, tours 139 à 141) : recherche, pages ouvertes à tous trouvées par chaque rôle, bonne page gardée pendant la frappe, titres des pages (C08-295 à C08-297).
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).

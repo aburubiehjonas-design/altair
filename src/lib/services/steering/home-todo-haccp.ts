@@ -1,10 +1,11 @@
 /** Accueil « À faire » : HACCP (écarts, refroidissements, prestataires, thermomètres, formation hygiène, contrôles du jour). */
 import { fromHaccpNow, fromHygieneTraining, fromOpenGaps } from "@/lib/home/todo";
-import { fromThermometers } from "@/lib/home/todo-waiting";
+import { fromClosureLoss, fromThermometers } from "@/lib/home/todo-waiting";
 import { fromProviders, fromRunningProducts } from "@/lib/home/todo-suivi";
 import { controlsIn } from "@/lib/haccp/now";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { providersToFollow, runningPastDue } from "@/lib/services/haccp/haccp-attente";
+import { lostToClosure } from "@/lib/services/haccp/haccp-opened";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
@@ -58,6 +59,14 @@ export function hygiene({
       jobs.push(
         safe("haccp", "thermometres", async () =>
           fromThermometers(await listThermometers(ctx, e.id, now), now, { id: e.id, name: where(e.name) }),
+        ),
+      );
+
+  if (packs.includes("haccp") && can("haccp.view") && can("haccp.record"))
+    for (const e of ests)
+      jobs.push(
+        safe("haccp", "avant-fermeture", async () =>
+          fromClosureLoss(await lostToClosure(ctx, e.id, now), { id: e.id, name: where(e.name) }),
         ),
       );
 
