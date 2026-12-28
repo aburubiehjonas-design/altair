@@ -1,7 +1,7 @@
 /** « Quel mois j'ai le plus dépensé en énergie ? » (IA.LTAIR) : les mois classés sur un poste, et non sur les ventes. Lecture seule. */
 import { D, Money, NO_PAYMENT_METHOD, formatEUR, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { type PeriodeLue, lirePeriode } from "@/lib/ialtair/periode";
+import { type PeriodeLue, lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { MoisClasses } from "@/lib/ialtair/precision";
 import { valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -10,10 +10,12 @@ import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import {
   absent,
   achatsIncomplets,
+  anneeDecoupee,
   blocChiffres,
   moisDe,
   nomMois,
   semaineCourte,
+  ventesCoupees,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 import { chargeDite } from "@/lib/services/steering/ialtair-postes";
@@ -32,6 +34,7 @@ const TITRES = {
   resultat: "Résultat estimé",
 } as const;
 const MOIS_MAX = 12;
+const SUIT_LES_VENTES = new Set<MoisClasses["poste"]>(["couverts", "tva", "marge"]);
 /** Les semaines entières, du lundi au dimanche, d'une période. */
 const semainesDe = ({ from, to }: Period): Period[] => {
   const out: Period[] = [];
@@ -39,6 +42,25 @@ const semainesDe = ({ from, to }: Period): Period[] => {
   if (lundi < from) lundi = addDaysIso(lundi, 7);
   for (; addDaysIso(lundi, 6) <= to; lundi = addDaysIso(lundi, 7)) out.push(weekOf(lundi));
   return out;
+};
+
+/** Les trimestres ou les semestres d'une période, le premier et le dernier coupés à ses dates (C19-475). */
+const partsDe = ({ from, to }: Period, mois: 3 | 6): Period[] => {
+  const parts = new Map<string, Period>();
+  for (const m of moisDe({ from, to })) {
+    const cle = `${m.from.slice(0, 4)}-${Math.floor((Number(m.from.slice(5, 7)) - 1) / mois)}`;
+    parts.set(cle, { from: parts.get(cle)?.from ?? m.from, to: m.to });
+  }
+  return [...parts.values()];
+};
+/** Le nom d'une part, et sa fin quand elle est entière. */
+const partDite = (from: string, mois: 3 | 6) => {
+  const n = Math.floor((Number(from.slice(5, 7)) - 1) / mois);
+  const debut = `${from.slice(0, 4)}-${String(n * mois + 1).padStart(2, "0")}-01`;
+  return {
+    nom: `${n ? `${n + 1}e` : "1er"} ${mois === 3 ? "trimestre" : "semestre"} ${from.slice(0, 4)}`,
+    entiere: { from: debut, to: monthOf(addDaysIso(debut, mois * 30 - 20)).to },
+  };
 };
 
 /** Le montant d'un mois : `null` quand il manque, jamais zéro. */
@@ -93,10 +115,11 @@ const moyenneDite = (n: D, poste: MoisClasses["poste"]) =>
 
 export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
   const parSemaine = c.pas === "semaine";
+  const taille = c.pas === "trimestre" ? 3 : c.pas === "semestre" ? 6 : null;
   // « Charges moyennes par mois », puis « et en novembre ? » : ce mois seul, et non les douze derniers (C19-424).
   const seul =
     c.sens === "moyenne" &&
-    !parSemaine &&
+    !c.pas &&
     d.periode?.nature === "mois" &&
     d.periode.period.from.endsWith("-01") &&
     d.periode.period.to === monthOf(d.periode.period.from).to
@@ -104,19 +127,32 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
       : null;
   const longue =
     seul ??
-    (d.periode && (parSemaine ? semainesDe(d.periode.period).length > 2 : moisDe(d.periode.period).length > 1)
+    (d.periode &&
+    (parSemaine
+      ? semainesDe(d.periode.period).length > 2
+      : (taille ? partsDe(d.periode.period, taille) : moisDe(d.periode.period)).length > 1)
       ? d.periode
       : null);
-  const p = longue ?? lirePeriode(parSemaine ? "8 dernieres semaines" : "12 derniers mois", d.today)!;
-  const tranches = parSemaine ? semainesDe(p.period) : moisDe(p.period);
-  const pas = parSemaine ? "semaine" : "mois";
-  const pasPluriel = parSemaine ? "semaines" : "mois";
+  const p =
+    longue ??
+    (taille
+      ? anneeDecoupee(d.texte, d.today, taille)
+      : lirePeriode(parSemaine ? "8 dernieres semaines" : "12 derniers mois", d.today)!);
+  const tranches = parSemaine ? semainesDe(p.period) : taille ? partsDe(p.period, taille) : moisDe(p.period);
+  const pas = c.pas ?? "mois";
+  const pasPluriel = c.pas ? `${c.pas}s` : "mois";
   // Les semaines sont féminines : « la semaine la plus haute », « aucune autre semaine complète ».
   const e = parSemaine ? "e" : "";
+  const entiere = (from: string) => (taille ? partDite(from, taille).entiere : monthOf(from));
   const xs = await Promise.all(
     tranches.slice(-MOIS_MAX).map(async (m) => ({
-      nom: parSemaine ? semaineCourte(m.from) : nomMois(m.from),
-      plein: parSemaine || (m.from.endsWith("-01") && m.to === monthOf(m.from).to),
+      nom: parSemaine ? semaineCourte(m.from) : taille ? partDite(m.from, taille).nom : nomMois(m.from),
+      plein:
+        parSemaine ||
+        (entiere(m.from).from === m.from &&
+          entiere(m.from).to === m.to &&
+          // Sans ses dernières ventes, un mois fini n'est pas « le plus bas » (C19-472).
+          !(SUIT_LES_VENTES.has(c.poste) && ventesCoupees(d, m.to))),
       ...(await duMois(d, c, m)),
     })),
   );
@@ -141,19 +177,19 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
       (un && dernier && un !== dernier
         ? un.n.equals(dernier.n)
           ? `Le même montant chaque ${pas} : ${un.dit}${unite}.`
-          : `${parSemaine ? "La semaine la" : "Le mois le"} plus ${parSemaine ? "haute" : haut ? "haut" : "bas"} : ${du}${un.nom}, ${un.dit}${unite}. ${parSemaine ? "La" : "Le"} plus ${parSemaine ? "basse" : haut ? "bas" : "haut"} : ${du}${dernier.nom}, ${dernier.dit}${unite}.${ecart(un.n.minus(dernier.n).abs(), c.poste === "couverts")}`
+          : `${parSemaine ? "La semaine la" : `Le ${pas} le`} plus ${parSemaine ? "haute" : haut ? "haut" : "bas"} : ${du}${un.nom}, ${un.dit}${unite}. ${parSemaine ? "La" : "Le"} plus ${parSemaine ? "basse" : haut ? "bas" : "haut"} : ${du}${dernier.nom}, ${dernier.dit}${unite}.${ecart(un.n.minus(dernier.n).abs(), c.poste === "couverts")}`
         : seul && un
           ? "Un seul mois n'a pas de moyenne : demandez plusieurs mois."
           : enMoyenne
             ? `Aucun${e} autre ${pas} compl${parSemaine ? "ète" : "et"} et connu${e} pour comparer.`
             : c.sens === "moyenne"
               ? `Aucun${e} ${pas} compl${parSemaine ? "ète" : "et"} et connu${e} sur cette période : je ne peux pas faire de moyenne.`
-              : "Il faut au moins deux mois complets et connus : je ne peux pas les classer."),
+              : `Il faut au moins deux ${pasPluriel} complets et connus : je ne peux pas les classer.`),
     chiffres: [],
     certitude: seul && un ? "sure" : classes.length < 2 ? "absente" : classes.length < xs.length ? "partielle" : "sure",
     sources: un?.sources ?? [],
     tableau: {
-      colonnes: [parSemaine ? "Semaine" : "Mois", nom],
+      colonnes: [majuscule(pas), nom],
       nombres: [1],
       lignes: xs.map((x) => [`${x.nom}${x.plein ? "" : " (incomplet)"}`, x.dit]),
     },
@@ -161,7 +197,7 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
       ...(longue
         ? []
         : [
-            `Pas de période dans votre question : j'ai pris les ${parSemaine ? "8 dernières semaines finies" : "12 derniers mois"}.`,
+            `Pas de période dans votre question : j'ai pris ${taille ? periodeTexte(p.period) : `les ${parSemaine ? "8 dernières semaines finies" : "12 derniers mois"}`}.`,
           ]),
       ...(classes.length < xs.length
         ? [
@@ -172,7 +208,7 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
                     `${pas} n'est pas compté${e}`,
                     `${pasPluriel} ne sont pas compté${e}s`,
                   )
-                : pluriel(xs.length - classes.length, "mois n'est pas classé", "mois ne sont pas classés")
+                : pluriel(xs.length - classes.length, `${pas} n'est pas classé`, `${pasPluriel} ne sont pas classés`)
             } : en cours, sans donnée, ou avec des achats qui manquent.`,
           ]
         : []),

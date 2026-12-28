@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
+import { dateFr } from "@/lib/format/premier-du-mois";
 import { closedRanges } from "@/lib/reservations/closed-ranges";
 import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 import type { ClosedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
 import { closeDaysAction, reopenDayAction } from "./actions";
 
-const day = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "long" })
-    .format(new Date(`${iso}T12:00:00Z`))
-    .replace(/ 1 /, " 1er ");
+const DAY = dateFr({ timeZone: "UTC", weekday: "short", day: "numeric", month: "long" });
+const day = (iso: string) => DAY.format(new Date(`${iso}T12:00:00Z`));
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 

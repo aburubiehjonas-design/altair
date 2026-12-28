@@ -22,7 +22,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
-import { siretOtherCompany } from "@/lib/services/account/structure";
+import { listEstablishments, siretOtherCompany } from "@/lib/services/account/structure";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
 
@@ -79,6 +79,9 @@ export default async function EstablishmentPage({
       ])
     : [null, null, null];
   const mayDelete = await canDeleteStructure(s.ctx);
+  // C07-199 : la signature, le tampon et le signataire sont ceux de la société, pas de ce seul restaurant.
+  const shared = employer ? (await listEstablishments(s.ctx)).filter((x) => x.e.companyId === e.companyId).length : 1;
+  const forAll = shared > 1 ? `, pour ses ${shared} restaurants` : "";
   // Fiche en 3 onglets (audit Réglages RG-13, lot 2, 17/12/2026) : Identité, Employeur, Signature ; un bouton par onglet,
   // un point orange sur l'onglet à compléter (avant : 5 boutons Enregistrer sur une seule page de 2 873 px).
   // C07-180 : sans RH & Planning, ni contrat ni DPAE : rien à réclamer, et leurs deux cartes ne s'affichent pas. Un identifiant
@@ -223,7 +226,7 @@ export default async function EstablishmentPage({
         <div className="grid items-start gap-6 max-xl:max-w-3xl xl:grid-cols-2" data-employeur-cartes>
           <Card id="mentions-employeur">
             <CardTitle
-              hint={`Société ${employer.companyName} : reprises dans les contrats, avenants, attestations et certificats`}
+              hint={`Société ${employer.companyName}${forAll} : reprises dans les contrats, avenants, attestations et certificats`}
             >
               Mentions employeur
             </CardTitle>
@@ -258,7 +261,15 @@ export default async function EstablishmentPage({
       )}
       {tab === "signature" && signatory && (
         <Card className="max-xl:max-w-3xl" id="signataire">
-          <CardTitle hint="Sert à contresigner tous les documents RH de l'établissement">Signataire</CardTitle>
+          <CardTitle
+            hint={
+              employer
+                ? `Sert à contresigner tous les documents RH de la société ${employer.companyName}${forAll}`
+                : "Sert à contresigner tous les documents RH de la société"
+            }
+          >
+            Signataire
+          </CardTitle>
           <EmployerSignatory
             establishmentId={e.id}
             info={signatory}

@@ -498,7 +498,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Un contrôleur arrive : montrer votre HACCP",
     steps: [
       "Choisissez la période à montrer.",
-      "Touchez « Télécharger le PDF » : tous vos enregistrements tiennent dans un seul dossier.",
+      "Touchez « Télécharger le PDF ». Période trop chargée ? ALTAIR la coupe en plusieurs dossiers : téléchargez chacun.",
       "Montrez-le à l'écran ou imprimez-le.",
     ],
     tip: "Le contrôleur préfère son téléphone ? La page « Accès contrôleur » crée un QR code en lecture seule.",

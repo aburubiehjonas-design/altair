@@ -4,6 +4,12 @@ import { seriousTopics } from "@/lib/reputation/avis-grave";
 
 /** Tour 114 (C21-278) : alcool servi à un mineur, dans toutes les langues et à toute note. Phrases écrites pour l'essai. */
 const SERVED_TO_MINOR = [
+  "Ils ont servi un mojito à ma fille de 15 ans",
+  "Mon fils de 16 ans a pu boire une bière",
+  "Des lycéens boivent de la bière en terrasse",
+  "Ma nièce de 14 ans a bu un kir au comptoir",
+  "My 15 year old nephew was drinking beer at the bar",
+  "Mi hijo de 16 años bebiendo cerveza en la barra",
   "Ils ont servi une bière à un jeune de 16 ans",
   "Le serveur a donné du vin à notre fils de 15 ans",
   "De l'alcool servi à des mineurs",
@@ -71,6 +77,8 @@ const SERVED_TO_MINOR = [
   "Podali pivo 16letému",
 ];
 const HARMLESS = [
+  "Pizza margarita parfaite, mon fils de 12 ans a tout mangé, bien servie",
+  "Une bande de lycéens à côté, très sages, bon vin",
   "Un vin de 16 ans d'âge, superbe",
   "A 16 year old whisky, fantastic",
   "A 12-year-old single malt and great beer",

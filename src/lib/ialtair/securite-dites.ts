@@ -3,12 +3,15 @@
  * en est où ? », « combien de risques on a ? », « qui s'est blessé en dernier ? ». Elles donnaient les ventes, le stock ou les
  * coupures d'horaires. La question est réécrite avec les mots que le registre comprend déjà. Règles pures, texte déjà normalisé.
  */
+import { UNE_PERSONNE } from "./personnes-dites";
 import { mots } from "./regles-dites";
 
+/** « Mon collègue s'est », « un serveur s'est » : une personne, jamais « le rôti s'est brûlé ». */
+const QUELQU_UN = `(?:(?:mon|ma|notre|un|une|le|la|l) )?(?:collegues?|salariee?|employee?|apprentie?|stagiaire|extra|${UNE_PERSONNE})(?: \\w+)? s est|(?:il|elle|on) s est`;
 const POINT_SECURITE = "point securite";
 /** La sécurité des aliments, des données ou du stock n'est pas celle du registre. */
 const AUTRE_SECURITE = mots(
-  "securite (?:alimentaire|sanitaire|sociale|informatique|routiere)|stocks? (?:\\w+ )?(?:de )?securite|(?:mots? de passe|compte|connexion|donnees|allergenes?|agents?|vigiles?|cameras?)",
+  "securite (?:du |des |de l |de la )(?:stocks?|donnees|aliments?|produits?|comptes?|caisse|paiements?|hygiene|site)|securite (?:alimentaire|sanitaire|sociale|informatique|routiere)|stocks? (?:\\w+ )?(?:de )?securite|(?:mots? de passe|compte|connexion|donnees|allergenes?|agents?|vigiles?|cameras?)",
 );
 /** « Point sécurité », avec ou sans l'établissement ; « point sécurité alimentaire » reste à l'hygiène. */
 export const estPointSecurite = (t: string) => t.startsWith(POINT_SECURITE) && !AUTRE_SECURITE.test(t);
@@ -29,14 +32,35 @@ const POINT = mots(
 const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: string | ((t: string) => string)])[] = [
   // « Je me suis coupé, je fais quoi ? » donnait la déclaration à faire, et non les premiers gestes (C06-369).
   [
-    /^(?:je me suis|j ai|je viens de me) (?:\w+ )?(?:coupee?|couper|brulee?|bruler|blessee?|blesser)(?: \w+){0,5} (?:je fais quoi|que faire|quoi faire|je dois faire quoi|qu est ce que je (?:fais|dois faire)|on fait quoi)$/,
+    new RegExp(
+      `^(?:je me suis|je viens de me|${QUELQU_UN}) (?:\\w+ )?(?:coupee?|couper|brulee?|bruler|blessee?|blesser)(?: \\w+){0,5} (?:je fais quoi|que faire|quoi faire|je dois faire quoi|qu est ce que je (?:fais|dois faire)|on fait quoi)$`,
+    ),
     mots("courant|gaz|eau|electricite|plats?|viande|sauce|accident du travail|declar\\w*"),
     (t) => `quelqu un s est ${/coup/.test(t) ? "coupe" : /brul/.test(t) ? "brule" : "blesse"}`,
+  ],
+  [
+    new RegExp(
+      `^(?:je me suis|${QUELQU_UN}) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal)(?: \\w+){0,5} (?:je dois|il faut|faut il|dois je|on doit) (?:le |la |l )?declarer$`,
+    ),
+    mots("clients?|clientes?|convives?|visiteurs?|passante?s?|enfants?"),
+    "declarer un accident du travail",
+  ],
+  [
+    /^personne (?:ne |n )?(?:vient|est venue?|passe) (?:pour )?(?:reparer|depanner) (?:le |la |l |les |notre )[\w ]+$/,
+    null,
+    (t) => `qui appeler pour ${/ (?:reparer|depanner) (.+)$/.exec(t)![1]}`,
+  ],
+  [
+    /^(?:le |l )?(?:courant|electricite) (?:\w+ ){0,2}(?:coupee?|saute)(?: \w+){0,3} (?:je fais quoi|que faire|quoi faire|on fait quoi)$/,
+    null,
+    "coupure de courant que faire",
   ],
   [POINT, AUTRE_SECURITE, POINT_SECURITE],
   [/^(?:et )?(?:la |notre |ma )?securite$/, null, POINT_SECURITE],
   [
-    mots("(?:moins|plus|mieux) en regle|compar\\w* (?:\\w+ ){0,3}securite"),
+    mots(
+      "(?:restaurants?|etablissements?|restos?) (?:\\w+ ){0,4}(?:moins|plus|mieux) en regle(?! \\w)|compar\\w* (?:\\w+ ){0,3}securite",
+    ),
     mots("fournisseurs?|salariee?s?|contrats?|haccp|hygiene|paie"),
     POINT_SECURITE,
   ],
@@ -58,13 +82,13 @@ const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: stri
   [/^(?:les |des |mes |nos )?gants? (?:de )?(?:anti )?coupures?$/, null, "qui a recu des gants anti coupure"],
   [
     /(?<= |^)(?:combien|nombre) (?:\w+ ){0,5}(?:brulures?|blessures?|coupures? en cuisine)(?= |$)/,
-    mots("salle de coupure|horaires?|plannings?|shifts?|soigner|faire"),
+    mots("demain|semaine|salle de coupure|horaires?|plannings?|shifts?|soigner|faire"),
     (t) =>
       `combien d accidents${/(?<= )(?:cette annee|ce mois(?: ci)?|en 20\d\d)(?= |$)/.exec(t)?.[0].replace(/^/, " ") ?? ""}`,
   ],
   [
     mots(
-      "qui (?:s est|c est) (?:blessee?|brulee?|coupee?) (?:en |le |la )?dernie\\w*|derniere? blessee?|derniere blessure",
+      "qui (?:s est|c est) (?:blessee?|brulee?|coupee?) (?:en |le |la )?dernie\\w*|derniere? blessee?|derniere blessure|qui s est fait mal",
     ),
     null,
     "derniers accidents",
@@ -77,7 +101,7 @@ const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: stri
   ],
   [
     mots("(?:nouveau|nouvelle|nouveaux) (?:\\w+ ){0,3}(?:recu|eu|a|ont) (?:\\w+ ){0,2}(?:gants?|chaussures|tabliers?)"),
-    null,
+    mots("commande\\w*|livr\\w*"),
     (t) =>
       `qui a recu des ${/gants?|chaussures|tabliers?/.exec(t)![0].replace("chaussures", "chaussures de securite")}`,
   ],

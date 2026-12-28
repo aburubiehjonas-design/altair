@@ -46,6 +46,8 @@ export interface Demande {
   classer?: "haut" | "bas";
   /** Dernier jour de ventes reçu, par établissement (jusqu'à hier). */
   ventesAu?: ReadonlyMap<string, string>;
+  /** Dernier jour de ventes reçu, même ancien ("" : aucun). */
+  derniereVente?: string;
   packs: readonly PackCode[];
   isDemo: boolean;
   /** Noms mal écrits repris sur ceux de l'établissement : dits dans la réponse. */
@@ -86,7 +88,7 @@ const dernierRecu = (d: Demande) =>
  * deux jours sans vente à la fin sont une fermeture habituelle.
  */
 export const ventesCoupees = (d: Demande, fin: string): string | null => {
-  const au = dernierRecu(d);
+  const au = d.derniereVente;
   return au && fin < d.today && addDaysIso(au, 2) < fin ? au : null;
 };
 
