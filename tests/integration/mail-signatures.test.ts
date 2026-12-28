@@ -42,6 +42,7 @@ import {
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { mondayOf } from "@/lib/team/planning";
 import { accesArrete, connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 
 // Données fictives uniquement ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -355,9 +356,35 @@ describe("Signature électronique", () => {
 
   it("signe : PDF scellé avec certificat, rangé sur la fiche, envoyé aux deux parties", async () => {
     const code = await lastCode();
+    // Un collègue vient de signer : le téléphone de la direction a déjà sonné il y a moins d'une heure (C16-358).
+    const D = schema.notificationDeliveries;
+    await db.insert(schema.pushSubscriptions).values({
+      organizationId: A.org.id,
+      userId: A.userId,
+      endpoint: "https://fcm.googleapis.com/fcm/send/direction",
+      p256dh: "B".repeat(87),
+      auth: "a".repeat(22),
+      label: "Chrome",
+    });
+    await dispatchNotification(db, A.org.id, [A.userId], {
+      category: "documents_rh",
+      kind: "document_signe",
+      title: "Document signé par Paul Fictif",
+      href: "/equipe",
+    });
+    const rings = () => db.$count(D, and(eq(D.userId, A.userId), eq(D.channel, "push"), eq(D.status, "en_attente")));
+    const before = await rings();
+    expect(before).toBeGreaterThan(0);
     expect(await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META)).toMatchObject({
       emailed: true,
     });
+    expect(await rings()).toBe(before);
+    expect(
+      await db.$count(
+        schema.notifications,
+        and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "document_signe")),
+      ),
+    ).toBe(2);
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.status).toBe("signe");
     expect(row!.events.map((e) => e.event)).toEqual(

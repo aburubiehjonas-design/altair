@@ -428,7 +428,7 @@ export async function notify(
   dbx: DB | Tx,
   organizationId: string,
   userIds: string[],
-  n: Pick<NotificationInput, "title" | "body" | "href" | "email" | "establishmentId" | "sansDoublon"> & {
+  n: Pick<NotificationInput, "title" | "body" | "href" | "email" | "establishmentId" | "sansDoublon" | "bellOnly"> & {
     kind: string;
   },
 ) {
