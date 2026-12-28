@@ -31,6 +31,9 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

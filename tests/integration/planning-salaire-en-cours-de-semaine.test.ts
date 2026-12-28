@@ -10,6 +10,9 @@ import { weekPerformance } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 const C = schema.employeeContracts;
 let A: Awaited<ReturnType<typeof makeTenant>>, est: string;

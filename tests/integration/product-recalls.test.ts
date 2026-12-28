@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -13,6 +13,7 @@ import {
 import { printKitchenLabel } from "@/lib/services/haccp/kitchen-labels";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string, coA: string;
@@ -111,6 +112,7 @@ describe("veille RappelConso", () => {
     await expect(checkRecallsNow(A.ctx, est, now)).resolves.toMatchObject({ opened: 0 });
   });
   it("affiche les rappels concernés, la recherche et l'état de la veille ; isolé par organisation", async () => {
+    onTestFinished(aLaDate("2026-12-28T11:00:00Z"));
     const o = await recallOverview(A.ctx, est, { search: "comté", days: 365 });
     expect(o.mine).toHaveLength(2);
     expect(o.recent.map((x) => x.label)).toEqual(["Comté AOP 18 mois"]);

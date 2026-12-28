@@ -14,6 +14,9 @@ import {
 import { connectorDetail } from "@/lib/services/account/connect";
 import type { Fetcher } from "@/lib/cashpad/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Caisse Cashpad (v0.635.2, v0.799.0) : accès par établissement, clôtures lues vers les ventes, journée en direct.
 // Aucun réseau. Nombres au format de la doc officielle Cashpad : entiers × 1 000 (22 € = 22000, 10 % = 100).

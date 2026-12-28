@@ -17,6 +17,9 @@ import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { listAlerts } from "@/lib/services/core/alerts";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, saumon: string, citron: string;

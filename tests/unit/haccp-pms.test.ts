@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPms, type PmsInput } from "@/lib/haccp/pms";
-import { pmsFingerprint } from "@/lib/services/haccp/haccp-pms";
+import { pmsFingerprint, pmsLisible } from "@/lib/services/haccp/haccp-pms";
 
 const empty: PmsInput = {
   establishment: {
@@ -135,6 +136,20 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
         buildPms({ ...full, shelfLife: { recipes: r(n), items: [] }, receptionSuppliers: noted }).sections,
       );
     expect(print(1, [])).toBe(print(9, ["Primeur Exemple", "Marée Exemple"]));
+  });
+
+  it("C11-166 : ranger les fournisseurs à l'écran ne touche pas l'empreinte d'un plan déjà validé", () => {
+    const noms = ["Metro", "Zoé Primeur", "metro 2", "Épicerie"];
+    const p = buildPms({ ...full, suppliers: noms.map((name) => ({ name, siret: null, family: null })) });
+    const avant = pmsFingerprint(p.sections);
+    const lus = pmsLisible(p.sections)
+      .flatMap((s) => s.blocks)
+      .flatMap((b) => (b.kind === "table" && b.columns[0] === "Fournisseur" ? b.rows.map((r) => r[0]) : []));
+    expect(lus).toEqual(["Épicerie", "Metro", "metro 2", "Zoé Primeur"]);
+    expect(pmsFingerprint(p.sections)).toBe(avant);
+    expect(pmsFingerprint(pmsLisible(p.sections))).not.toBe(avant);
+    // L'ordre lu dans la base, celui des plans déjà validés, ne change pas.
+    expect(readFileSync("src/lib/services/haccp/haccp-pms.ts", "utf8")).toContain(".orderBy(asc(SU.name)),");
   });
 
   it("C01-180 : « Autre (préciser) » sans précision est un manque ; avec, le plan écrit la précision", () => {

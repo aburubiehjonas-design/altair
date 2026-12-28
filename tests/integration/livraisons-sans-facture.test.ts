@@ -11,6 +11,9 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;

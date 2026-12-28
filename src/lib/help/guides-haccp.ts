@@ -680,6 +680,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Dans « Jours d'ouverture », cochez les jours où vous êtes toujours fermé.",
       "Pour des vacances ou un jour férié, allez dans « Fermetures exceptionnelles ».",
       "Mettez les dates, le motif, puis touchez « Ajouter ».",
+      "Vous avez oublié de le noter avant de partir ? Au retour, la page des actions correctives propose de clore tous les écarts d'un geste.",
     ],
     tip: "Ces jours-là, aucun relevé n'est attendu ni rappelé. Pour vos clients, fermez aussi les réservations et changez vos horaires Google.",
     href: "/haccp/heures",

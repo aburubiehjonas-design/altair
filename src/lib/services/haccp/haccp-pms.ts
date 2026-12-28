@@ -69,6 +69,21 @@ export function pmsFingerprint(sections: PmsSection[]): string {
   return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 }
 
+/** Fournisseurs par ordre alphabétique à l'écran et dans le PDF, une fois l'empreinte calculée. */
+export const pmsLisible = (sections: PmsSection[]): PmsSection[] =>
+  sections.map((s) =>
+    s.id === "approvisionnement"
+      ? {
+          ...s,
+          blocks: s.blocks.map((b) =>
+            b.kind === "table" && b.columns[0] === "Fournisseur"
+              ? { ...b, rows: rangerParNom(b.rows, (r) => r[0] ?? "") }
+              : b,
+          ),
+        }
+      : s,
+  );
+
 async function loadInput(
   ctx: AccessContext,
   establishmentId: string,
@@ -288,6 +303,7 @@ export async function haccpPms(
   return {
     establishmentName: input.establishment.name,
     ...plan,
+    sections: pmsLisible(plan.sections),
     fingerprint,
     validation,
     review: pmsReview(profile?.validatedAt, now),

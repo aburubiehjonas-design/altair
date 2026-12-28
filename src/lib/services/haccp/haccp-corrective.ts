@@ -32,6 +32,7 @@ import { lateAlertNote } from "@/lib/haccp/offline-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
 import { addDaysIso } from "@/lib/haccp/kitchen-labels";
+import { joursTravailles } from "@/lib/services/haccp/haccp-activite";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -780,23 +781,8 @@ async function sansLesConges(
 }
 
 /** Quelque chose a été fait ce jour-là dans l'établissement (enregistrement HACCP, pointage ou vente). */
-async function activityOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
-  const R = schema.temperatureReadings,
-    C = schema.cleaningRecords,
-    K = schema.checklistRuns,
-    RC = schema.receptionControls,
-    CE = schema.clockEvents,
-    S = schema.salesEntries;
-  const res = await dbx.execute<{ any: boolean }>(sql`select (
-      exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${serviceDayIs(R.readAt, day)})
-      or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${serviceDayIs(C.doneAt, day)})
-      or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${serviceDayIs(K.doneAt, day)})
-      or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${serviceDayIs(RC.receivedAt, day)})
-      or exists (select 1 from ${CE} where ${CE.establishmentId} = ${establishmentId} and ${CE.day} = ${day}::date)
-      or exists (select 1 from ${S} where ${S.establishmentId} = ${establishmentId} and ${S.businessDate} = ${day}::date)
-    ) as any`);
-  return !!res.rows[0]?.any;
-}
+const activityOnDay = async (dbx: DB, establishmentId: string, day: string) =>
+  (await joursTravailles(dbx, establishmentId, [day])).has(day);
 
 const EXPIRED_LOOKBACK_DAYS = 60;
 

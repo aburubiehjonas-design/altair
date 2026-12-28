@@ -29,6 +29,9 @@ import {
 } from "@/lib/services/purchasing/supplier-directory";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, metro: string, primeur: string, sansMail: string, tomate: string, huile: string, sel: string;

@@ -90,6 +90,8 @@ export async function createOrderAction(_p: OrderState, f: FormData): Promise<Or
     } catch (e) {
       return toError(e);
     }
+    // Le bouton retour montre la liste gardée par le navigateur : sans ceci, elle ignore ce qui vient d'être créé (C11-165).
+    revalidatePath("/achats", "layout");
     redirect(`/achats/commandes/${id}`);
   });
 }

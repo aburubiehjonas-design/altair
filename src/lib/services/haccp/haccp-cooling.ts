@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { reopenRunningLate, settleRunningLate, underTargetInTime } from "@/lib/services/haccp/haccp-suivis-retard";
 import { parseTemperature } from "@/lib/haccp/rules";
@@ -207,6 +208,13 @@ export async function archiveCoolingMethod(ctx: AccessContext, id: string, archi
   if (!before) throw new HaccpError("Méthode introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   if (!!before.archivedAt === archived) return;
+  if (!archived)
+    await refuserHomonyme(
+      ctx,
+      { quoi: "methode", establishmentId: before.establishmentId, name: before.name },
+      dbx,
+      true,
+    );
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(M)

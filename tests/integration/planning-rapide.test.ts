@@ -24,6 +24,9 @@ import { validateShift } from "@/lib/services/team/planning-validation";
 import { weekPlanningPdf } from "@/lib/services/team/planning-impression";
 import { shiftColor, teamColor } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, cook: string, waiter: string, waiter2: string;
