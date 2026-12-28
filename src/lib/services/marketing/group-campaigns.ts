@@ -24,6 +24,7 @@ import {
 } from "@/lib/marketing/campaign";
 import { establishmentConnections, locationOf } from "@/lib/services/marketing/google-connection";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
 import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
 import { closedDays } from "@/lib/services/marketing/post-facts";
@@ -87,6 +88,8 @@ export async function createGroupCampaign(
   }
   if (at.getTime() < now.getTime() + 15 * 60_000)
     throw new CampaignError("Laissez au moins 15 minutes aux établissements pour valider.");
+  // Google n'envoie rien la nuit : l'actualité paraîtrait le lendemain, ou jamais (C04-378).
+  if (googleText && !inPublishHours(at)) throw new CampaignError(OUT_OF_HOURS);
   const sites: { e: Awaited<ReturnType<typeof requireEstablishment>>; budget: string | null }[] = [];
   for (const id of siteIds) {
     const e = await requireEstablishment(ctx, id, dbx);

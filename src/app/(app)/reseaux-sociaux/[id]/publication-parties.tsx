@@ -122,7 +122,7 @@ export function Gestes({
   );
 }
 
-export function Avertissements({ p, warnings, closed }: { p: Post; warnings: string[]; closed: boolean }) {
+export function Avertissements({ p, warnings, closed }: { p: Post; warnings: string[]; closed: string | null }) {
   return (
     <>
       {p.lastError && (
@@ -139,8 +139,8 @@ export function Avertissements({ p, warnings, closed }: { p: Post; warnings: str
       )}
       {closed && (
         <div className="mb-4" data-post-closed>
-          <Alert tone="warning" title="Le restaurant est noté fermé ce jour-là.">
-            Vérifiez que la publication n&apos;invite pas à venir ce jour-là, ou changez sa date.
+          <Alert tone="warning" title={`Le restaurant est noté fermé ${closed}.`}>
+            Vérifiez que la publication n&apos;invite pas à venir {closed}, ou changez sa date.
           </Alert>
         </div>
       )}
@@ -247,6 +247,11 @@ export function Reglages({ p, editable }: { p: Post; editable: boolean }) {
       </CardTitle>
       {editable ? (
         <ActionForm action={updatePostAction} hidden={{ id: p.id, vue: versionPublication(p) }} submit="Enregistrer">
+          {p.status === "echec" && (
+            <p className="text-sm text-muted" data-post-again>
+              Enregistrée, elle repart : à sa date si elle est à venir, sinon dans les minutes qui viennent.
+            </p>
+          )}
           <fieldset>
             <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
             <div className="flex flex-wrap gap-4">

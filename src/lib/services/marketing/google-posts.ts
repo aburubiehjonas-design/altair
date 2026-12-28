@@ -21,6 +21,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { type GoogleFetcher, deleteLocalPost } from "@/lib/google/business";
 import { isGone } from "@/lib/google/moderation";
+import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import {
   isTopic,
   isDay,
@@ -224,6 +225,14 @@ export function parseLocalDateTime(v: string): Date {
   return parisInstant(m[1]!, m[2]!);
 }
 
+/**
+ * Heure où rien ne part : le réglage du rythme la refusait, pas une actualité écrite à la main. « Ce soir », prévue à 22 h 30,
+ * paraissait le lendemain matin, ou expirait sans jamais partir (C04-378).
+ */
+function inHours(at: Date) {
+  if (!inPublishHours(at)) throw new GooglePostError(OUT_OF_HOURS);
+}
+
 /** Un événement ou une offre déjà terminés le jour de la publication expireraient sans jamais partir : refusés tout de suite. */
 function notAfterEvent(c: { topicType: string; eventEndDate: string | null; eventEndTime?: string | null }, at: Date) {
   if (outdatedFacts({ ...c, facts: null }, at))
@@ -283,6 +292,7 @@ export async function createGooglePost(
   const content = await checkContent(ctx, establishmentId, input, dbx);
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
+  inHours(at);
   notAfterEvent(content, at);
   const photo = input.photoId ? await chosenPhoto(ctx.organizationId, establishmentId, input.photoId, dbx) : null;
   return dbx.transaction(async (tx) => {
@@ -412,6 +422,7 @@ export async function updateGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() !== before.scheduledFor.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new GooglePostError("La date de publication est passée.");
+  if (at.getTime() !== before.scheduledFor.getTime()) inHours(at);
   const photoMediaId = input.photoId === undefined ? before.photoMediaId : input.photoId || null;
   if (vue && vue !== versionActualite(before)) {
     // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
