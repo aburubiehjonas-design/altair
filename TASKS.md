@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.18000.0 : aide, changer ce qui existe déjà, outils PDF (tours 155 à 157)
+- [x] v0.3162.0 : aide, changer ce qui existe déjà, outils PDF (tours 155 à 157)
 - [x] v0.17800.0 : aide, nouveautés 0.3081 à 0.3131 et guides rejoués (tours 152 à 154)
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
