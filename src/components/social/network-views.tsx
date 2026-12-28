@@ -85,12 +85,17 @@ import { cancelledPosts } from "@/lib/services/marketing/social-remettre";
 import { FailedPosts, PostsToCheck, RemovedPosts, WaitingPosts } from "@/components/social/failed-posts";
 import { LATE_APPROVAL_DAYS, failedPosts } from "@/lib/services/marketing/social-suivi";
 import { CaptionField } from "@/components/social/caption-field";
+import { facebookTexte } from "@/lib/social/en-ligne";
 import { MonthCalendar } from "@/components/social/month-calendar";
 import { monthGrid, monthOf } from "@/lib/social/month";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { VideoUpload } from "@/components/social/video-upload";
 import { lireMessage } from "@/lib/web/message-signe";
 import { dateFr } from "@/lib/format/premier-du-mois";
+
+/** Texte tel qu'il est sur ce réseau : celui de Facebook a pu être corrigé après la parution. */
+const texteSur = (p: Parameters<typeof facebookTexte>[0], n: string) =>
+  n === "facebook" ? facebookTexte(p) : p.caption;
 
 type SP = Record<string, string | string[] | undefined>;
 /** Réglages › Connexions (v0.569) : seul endroit où Google, Facebook et Instagram se relient. */
@@ -239,13 +244,14 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
               time: p.time,
               status: p.status,
               kind: p.kind,
-              caption: p.caption,
+              caption: texteSur(p, network),
+              removed: !!p.external[network]?.retiree,
               visualTitle: p.visualTitle,
               thumb: thumbUrl(p),
             }))}
           />
         ) : (
-          <Semaine days={days} posts={posts} today={today} />
+          <Semaine network={network} days={days} posts={posts} today={today} />
         )}
         {!byMonth && posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
       </Card>
@@ -611,7 +617,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                 {rows.map(({ p, n }) => (
                   <li key={`${p.id}-${n}`} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
                     <Link href={`/reseaux-sociaux/${p.id}`} className="block text-sm font-semibold hover:text-accent">
-                      {p.visualTitle ?? (apercu(p.caption, 40) || kindLabel(p.kind))}
+                      {p.visualTitle ?? (apercu(texteSur(p, n), 40) || kindLabel(p.kind))}
                     </Link>
                     <p className="text-xs text-muted">
                       {LABEL[n]} · {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
@@ -662,7 +668,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                       <tr key={`${p.id}-${n}`}>
                         <td className="min-w-48">
                           <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
-                            {p.visualTitle ?? (apercu(p.caption, 40) || kindLabel(p.kind))}
+                            {p.visualTitle ?? (apercu(texteSur(p, n), 40) || kindLabel(p.kind))}
                           </Link>
                           <span className="block text-xs text-muted">
                             {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}

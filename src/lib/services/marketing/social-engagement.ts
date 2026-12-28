@@ -6,6 +6,7 @@
  *   (nom, quartier), photos partagées seulement.
  * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
  */
+import { facebookTexte } from "@/lib/social/en-ligne";
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
@@ -152,7 +153,8 @@ export async function listRecentComments(
         out.push({
           postId: p.id,
           network: n,
-          caption: p.caption,
+          // Texte corrigé après la parution : celui que les clients commentent.
+          caption: n === "facebook" ? facebookTexte(p) : p.caption,
           publishedAt: p.publishedAt,
           permalink: ext.permalink ?? null,
           more: r.value.more,

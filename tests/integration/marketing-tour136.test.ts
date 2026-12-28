@@ -77,6 +77,10 @@ describe("corriger le texte en ligne", () => {
     expect(p.external.facebook).toMatchObject({ id: "123456789_42", texte: "Tartare à 19 €" });
     expect(p.external.instagram).toEqual({ id: "17900000000001" });
     expect(await audits("social.facebook_correct")).toHaveLength(1);
+    // Les commentaires se lisent sous le texte que les clients voient.
+    const read = (n: "facebook" | "instagram") => listRecentComments(A.ctx, est, n, NOW, db, answer(200, { data: [] }));
+    expect((await read("facebook"))!.posts.map((x) => x.caption)).toEqual(["Tartare à 19 €"]);
+    expect((await read("instagram"))!.posts.map((x) => x.caption)).toEqual([TEXT]);
   });
 
   it("texte identique : aucun envoi ; texte vide ou trop long : refusé", async () => {
