@@ -247,7 +247,7 @@ function DueCard({
             </li>
           ))}
       </ul>
-      {est && due.some((l) => !l.last && (l.topic === "gaz" || l.topic === "hotte")) && (
+      {est && due.some((l) => ["gaz", "hotte"].includes(l.topic) && ["never", "expired"].includes(l.state)) && (
         <p className="mt-2 text-xs text-muted" data-site-ask>
           Pas de gaz, ou pas de hotte ici ?{" "}
           <Link
