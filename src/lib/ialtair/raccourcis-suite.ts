@@ -262,7 +262,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       "mes charges $1 $2",
     )
     .replace(
-      /^(?:mes |les )?depenses (?:(?:moyennes|en moyenne) (?:par|chaque) semaine|(?:par|chaque) semaine en moyenne)(?= |$)/,
+      /^(?:mes |les )?depenses (?:(?:moyennes |en moyenne )?(?:par|chaque) semaine(?: en moyenne)?|semaine par semaine)(?= |$)(?!(?: de)? chez )/,
       "mes charges moyennes par semaine",
     )
     .replace(

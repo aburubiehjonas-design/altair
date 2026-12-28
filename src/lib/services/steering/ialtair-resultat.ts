@@ -37,6 +37,7 @@ import {
   periodeDe,
   achatsIncomplets,
   TROP_BEAU,
+  miseEnGarde,
   ACHATS_INCOMPLETS,
   dernieresVentes,
 } from "@/lib/services/steering/ialtair-commun";
@@ -372,7 +373,7 @@ async function impot(d: Demande, p: PeriodeLue) {
         : "Impôt sur les bénéfices estimé",
     texte: absent(tax)
       ? "Je ne peux pas estimer l'impôt sur les bénéfices : il manque des ventes ou des charges."
-      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${
+      : `${miseEnGarde(r)}${
           avantImpot
             ? `Environ ${valeur(profitBeforeTax)} avant impôt sur les bénéfices. L'impôt est estimé à ${valeur(tax)}.`
             : net
@@ -857,7 +858,7 @@ export const resultat: Reponseur = async (d) => {
       titre: `Résultat hors ${retire.dit}`,
       texte: remis.isZero()
         ? `Aucune charge « ${retire.dit} » n'est connue sur cette période. Résultat estimé : ${valeur(r.operatingResult)}.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${formatEUR(Money.of(r.operatingResult.value!).add(remis))} sans compter ce poste (${retire.dit}) : ${valeur(r.operatingResult)} de résultat estimé, plus ${formatEUR(remis)} HT.`,
+        : `${miseEnGarde(r)}${formatEUR(Money.of(r.operatingResult.value!).add(remis))} sans compter ce poste (${retire.dit}) : ${valeur(r.operatingResult)} de résultat estimé, plus ${formatEUR(remis)} HT.`,
       chiffres: [k("operatingResult"), k("revenueHt"), k("chargesHt", true)],
       certitude: "partielle",
       aSavoir: [...manque(r), "C'est un calcul pour comparer : cette charge reste à payer."],
@@ -877,7 +878,7 @@ export const resultat: Reponseur = async (d) => {
     texte: connu
       ? perte
         ? `${sansEcart}${parJour}${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${sansEcart}${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+        : `${sansEcart}${miseEnGarde(r)}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : `Je ne peux pas estimer le résultat : ${absent(r.revenueHt) ? "aucune vente" : "aucune charge connue (salaires, loyer, factures…)"} sur cette période.${absent(r.revenueHt) ? "" : ` Vos ventes : ${valeur(r.revenueHt)} HT.`}${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`,
     points: connu
       ? [

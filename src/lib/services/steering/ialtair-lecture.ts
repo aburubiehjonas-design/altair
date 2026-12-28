@@ -266,6 +266,7 @@ export function situerQuestion(
   return { brut, avant, suiteLue, site, rel, rang, posee, l };
 }
 
+const MOIS_PAR_MOIS = /(?<= |^)(?:(?:par|chaque|quel|meilleur|pire) mois|mois par mois)(?= |$)/;
 /** « Et en novembre ? », « et le vin ? », « et Yanis ? » : la question d'avant, sur ce qui change. */
 export async function reprendreConversation(
   e: Omit<Echange, "redite" | "relative" | "ditBrut">,
@@ -294,8 +295,10 @@ export async function reprendreConversation(
     l = { ...l, intentions: [...avant.sujets], autres: [], devine: false };
   // « Et la semaine d'avant ? » part de la période de la réponse précédente.
   // Un classement des mois n'a pas de mois de départ : « et l'an dernier ? » est l'année entière.
+  // « CA par mois », puis « et l'an dernier ? » : l'année aussi, et non ce mois-ci un an avant (C19-442).
+  const tableauDesMois = MOIS_PAR_MOIS.test(avant?.precision ?? "") && / (?:an|annee) /.test(l.texte);
   const base =
-    avant && !rel && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
+    avant && !rel && !tableauDesMois && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
       ? avant.periode
         ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
         : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
