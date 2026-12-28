@@ -21,6 +21,31 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 127. « Combien de temps pour rembourser le four ? », « rentable en combien de temps ? »
+  [
+    /^(?:en )?combien de (?:temps|mois) (?:il faut )?(?:pour |avant de )(?:rembourser|rentabiliser|amortir) (?:le |la |mon |ma |un |une )(?:nouveau |nouvelle )?(?!credit|pret|emprunt|dette)[a-z ]{3,30}$|^(?:un |une |le |la )[a-z ]{3,25} a \d[\d ]* ?(?:€|euros?) (?:c est |est )?(?:rentable|rembourse|amorti) en combien de (?:temps|mois)$/,
+    "duree pour rentabiliser un achat",
+  ],
+  // « Je peux fermer entre Noël et le jour de l'an ? » : ce que coûte la fermeture.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|veux|veut|pense|vais|va) fermer entre (?:noel|les fetes) et (?:le |la )?(?:jour de l an|nouvel an|premier de l an|saint sylvestre)$/,
+    "je veux fermer du 26 au 31 decembre",
+  ],
+  // « C'est quoi un bon ratio de personnel ? »
+  [
+    /^(?:c est quoi |quel est |quelle est )(?:un |une |le |la )(?:bon |bonne )(?:ratio|taux|niveau|part|pourcentage) (?:de |du |de la |des )(?:personnel|masse salariale|salaires?)$/,
+    "c est quoi une bonne masse salariale",
+  ],
+  // « Je dois acheter combien d'œufs pour le brunch ? » : une quantité, et non une facture.
+  [
+    /^(?:je dois |on doit |il faut |faut )(?:acheter|commander|prevoir) combien (?:de |d )([a-z ]{3,25}?) pour (?:le |la |un |une |les )([a-z ]{3,25})$/,
+    (m) => `combien de ${m[1]} pour 1 personnes`,
+  ],
+  // « Il me reste du saumon d'avant-hier » : le servir ou non, et pas le stock.
+  [
+    /^(?:est ce que )?(?:il (?:me |nous )?reste|j ai|on a) (?:encore )?(?:du |de la |de l |des )(?!clients?|tables?|personnes?|gens|commandes?|factures?|reservations?|.*(?:roti|cuit|grille|braise|saute|prepare|mijote|sauce))(?:\w+ ){1,3}(?:d hier|d avant hier|de la veille|d il y a \w+ jours|de la semaine derniere)$/,
+    "produit d un autre jour a servir ou non",
+  ],
   // Tour 126. « Le contrôle du monte-charge » : un appareil, et non les charges.
   [
     /^(?=.*(?<= |^)(?:controles?|entretiens?|visites?|revisions?|verifications?|contrat)(?= |$)).*(?<= |^)monte charges?(?= |$).*$/,

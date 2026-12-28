@@ -4167,6 +4167,102 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 127.
+  {
+    si: [
+      mots("invendus?|restes?|surplus"),
+      mots("associations?|donner|dons?|banque alimentaire|croix rouge|restos du coeur"),
+    ],
+    sauf: mots("combien|clients?|emporter"),
+    dit: {
+      titre: "Donner ses invendus à une association",
+      texte:
+        "Oui, et mieux vaut donner que jeter. Signez d'abord une convention avec une association habilitée à l'aide alimentaire : donner sans convention est puni d'une amende. Elle dit qui trie, qui transporte et comment garder le froid. À chaque don, faites signer un bon de retrait et laissez la date limite, le lot et les allergènes. Évitez ce qui expire dans moins de 48 heures, sauf si l'association peut le distribuer à temps. Certains produits animaux ont des règles à part : demandez à l'association.",
+      certitude: "partielle",
+      source: {
+        label: "Service-Public Entreprendre, invendus alimentaires",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F37829",
+      },
+    },
+  },
+  {
+    si: [
+      mots("comptables?|expert comptable|cabinet"),
+      mots("changer|change|nouveau|nouvelle|trouver|cherche|chercher|choisir|quitter"),
+    ],
+    sauf: mots("combien|acces|inviter|numero|telephone|envoyer"),
+    dit: {
+      titre: "Changer de comptable",
+      texte:
+        "Relisez votre contrat actuel : il fixe le délai pour prévenir, souvent avant la fin de l'exercice. Demandez deux ou trois devis à des cabinets qui suivent déjà des restaurants, avec le prix de la paie, du bilan et des conseils à part. Le nouveau cabinet récupère les dossiers auprès de l'ancien. Changez de préférence juste après un bilan, pour ne pas couper l'année en deux.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("benefices?|resultat"),
+      mots("(?:pas|moins d argent|moins|plus|ou est|ou passe)"),
+      mots("banque|compte|argent|tresorerie"),
+      mots("pourquoi|comment ca se fait|normal"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Bénéfice et argent en banque",
+      texte:
+        "Ce sont deux choses différentes. Le bénéfice compte les ventes et les charges du mois. La banque compte ce qui est vraiment entré et sorti. L'écart vient souvent d'un emprunt remboursé, d'un matériel acheté, de la TVA à reverser, d'une facture payée pour un autre mois, ou de ce que vous vous versez. Demandez « Quelles sont mes prochaines échéances ? » pour voir ce qui va encore sortir.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:mon|notre) site(?: (?:internet|web))?"),
+      mots("(?:marche|fonctionne|s ouvre|charge)(?:nt)? (?:plus|pas)|en panne|bloque|hs|plante|inaccessible"),
+    ],
+    sauf: mots("altair|combien"),
+    dit: {
+      titre: "Votre site internet ne marche plus",
+      texte:
+        "Essayez depuis un téléphone sans le wifi du restaurant : si le site s'ouvre, le souci vient de votre connexion. Sinon, appelez la personne ou la société qui l'héberge et vérifiez que le nom de domaine a été payé. En attendant, mettez le téléphone et le lien de réservation sur votre fiche Google et vos réseaux.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("produit d un autre jour a servir ou non")],
+    dit: {
+      titre: "Un produit qui reste d'un autre jour",
+      texte:
+        "Regardez trois choses. La date limite, ou celle que vous avez écrite à l'ouverture : dépassée, jetez. Le froid : il doit être resté sous sa limite tout le temps, 2 °C pour le poisson frais et la viande hachée, 4 °C pour la viande. L'odeur et l'aspect : au moindre doute, jetez sans goûter. Sans étiquette ni relevé, ne le servez pas. Votre plan de maîtrise sanitaire fixe la durée pour chaque produit.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("pleure(?:nt)?|en larmes|craque|effondree?s?|en pleurs"),
+      mots("serveu\\w+|cuisini\\w+|salariee?s?|employee?s?|commis|plongeu\\w+|barman|chef|equipe"),
+    ],
+    sauf: mots("ventes?|chiffre|marge|resultat|combien"),
+    dit: {
+      titre: "Une personne de l'équipe va mal",
+      texte:
+        "Faites-la remplacer quelques minutes et emmenez-la au calme, loin de la salle. Demandez ce qui se passe et écoutez, sans juger ni insister. Si elle parle d'un collègue ou d'un client, notez les faits et agissez le jour même. Si elle ne peut pas reprendre, laissez-la rentrer et proposez d'appeler un proche. Si elle parle de se faire du mal, appelez le 3114, ou le 15 en cas de danger.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("oublie\\w*|pas"),
+      mots(
+        "(?:factur\\w*|encaisser|encaisse|faire payer) (?:un |une |le |la |des |mon |ma )(?:clients?|clientes?|table|groupe|traiteur|boisson|bouteille|plat|dessert)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un client pas facturé",
+      texte:
+        "Si vous avez son nom ou sa réservation, appelez-le le jour même, avec le détail et un moyen simple de payer. Pour une société ou un groupe, envoyez la facture maintenant, à la date du jour, en écrivant la date du repas. Sans contact, notez le montant dans l'écart de caisse avec la raison. Pour l'éviter, relisez la note avec le plan de salle avant de l'imprimer.",
+      certitude: "partielle",
+    },
+  },
   // « Je peux refuser ? » après une demande de temps partiel.
   {
     si: [mots("refuser un temps partiel")],
@@ -4565,7 +4661,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("demande\\w*|reclame\\w*|veut|besoin|donner|faire"),
-      mots("(?:attestation|certificat) (?:de travail|employeur|d emploi|de salaire)"),
+      mots("(?:attestation|certificat) (?:de travail|(?:d |de l )?employeur|d emploi|de salaire)"),
     ],
     sauf: mots("combien|qui|quand"),
     dit: {

@@ -6147,6 +6147,91 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:midi|soir)(?= |$)/,
     question: (_, d) => `qu est ce que je perds si je ferme le ${/(?<= |^)(?:midi|soir)(?= |$)/.exec(d)![0]}`,
   },
+  // Tour 127.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )(?:le |la |les |encore le |encore la )(?:servir|vendre|cuisiner|utiliser|garder)",
+    ),
+    dite: /(?<= |^)(?:d hier|d avant hier|de la veille|d il y a \w+ jours)(?= |$)/,
+    question: "produit d un autre jour a servir ou non",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |il |elle )(?:va )?(?:me |nous )?(?:coutera|coute|couterait|coutera|couter|coutera t il) combien(?: (?:par mois|par an|en tout))?",
+    ),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*)(?= |$)/,
+    question: "combien me coute un salarie en plus",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:j ai|on a|nous avons) (?:les moyens|de quoi|assez)|(?:et )?je peux me le permettre",
+    ),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|salarie en plus)(?= |$)/,
+    question: "est ce que je peux me permettre d embaucher",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:j ai le droit de |je peux |on peut )(?:l |leur |le |les )?(?:interdire|refuser)",
+    ),
+    dite: /(?<= |^)fum\w+(?= |$)/,
+    question: "fumer en terrasse interdit",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:je |on )(?:les |y )(?:fais|fait|suis|est|atteins)"),
+    dite: /(?<= |^)(?:equilibre|seuil|rentable)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:dois |doit )?(?:declare|declarer) (?:ca |le |cela )?(?:a qui|ou|comment)"),
+    dite: /(?<= |^)(?:malaise|accident|blesse\w*|brule\w*|coupee?|tombee?|chute)(?= |$)/,
+    question: "declarer un accident du travail",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il |on |je )?(?:faut |doit |dois )?(?:il )?(?:faire |signer )?(?:un |une |des )(?:papiers?|contrats?|conventions?|documents?)(?: (?:pour ca|a signer))?",
+    ),
+    dite: /(?<= |^)(?:invendus?|don|dons|association)(?= |$)/,
+    question: "donner des invendus a une association",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:du coup |donc )?(?:est ce que )?(?:je |on |il )(?:ferais? mieux de |ferait mieux de |vaut mieux |devrais |devrait |dois |doit )?(?:le )?(?:ferme|fermer)(?: ce jour la)?",
+    ),
+    dite: /(?<= |^)(?:rentable|calme|creux|marche|rapporte)(?= ).*(?<= )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/,
+    question: (_, d) =>
+      `est ce que je dois fermer le ${/(?<= )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)![0]}`,
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?c est (?:si |tres )?(?:grave|embetant|un probleme)"),
+    dite: /(?<= |^)pas (?:\w+ ){0,7}releves?(?= |$)/,
+    question: "je n ai pas fait un releve de temperature",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on |il faut )(?:dois |doit )?(?:mets|met|mettre|ecris|ecrire|marquer) quoi(?: (?:dessus|dedans))?|qu est ce que je mets dessus",
+    ),
+    dite: /(?<= |^)factures?(?= |$)/,
+    question: "quelles mentions sur une facture",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:meme )?(?:le |la |les )(?:fromages?|beurre|yaourts?|legumes?|charcuterie|sauces?|creme|oeufs?)(?: aussi)?",
+    ),
+    dite: /(?<= |^)(?:frigo|congelateur|chambre froide|degres)(?= |$)/,
+    question: "le frigo est trop chaud je jette tout",
+  },
+  {
+    mots: seule("(?:et )?(?:moi )?(?:je |on |nous )(?:suis|est|sommes) (?:a )?combien(?: moi)?"),
+    dite: /(?<= |^)(?:personnel|masse salariale)(?= |$)/,
+    question: "ma masse salariale",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:tu |vous )(?:me )?(?:conseilles?|conseillez|proposes?|proposez) (?:combien|quel prix|quoi)",
+    ),
+    dite: /(?<= |^)prix(?= ).*(?<= )(?:menu|formule|plat|dessert)(?= |$)/,
+    question: "comment fixer le prix d un plat",
+  },
   // Tour 126.
   {
     mots: seule("(?:et )?(?:jusqu a )?(?:quelle heure|quand)(?: (?:au plus tard|maximum|max))?"),

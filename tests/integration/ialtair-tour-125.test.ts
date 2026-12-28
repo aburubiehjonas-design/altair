@@ -175,3 +175,33 @@ describe("tour 126", () => {
     [["Je veux ouvrir un compte pour le chef", "il verra les salaires ?"], /accès à vos chiffres/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("tours 127 et 128", () => {
+  it.each([
+    [["Je peux donner les invendus à une association ?"], /Donner ses invendus/],
+    [["Je peux donner les invendus à une association ?", "il faut un papier ?"], /Donner ses invendus/],
+    [["Un client veut emporter ses restes"], /emporter ses restes/],
+    [["Un salarié a fait un malaise hier", "je déclare ça à qui ?"], /Accident au travail/],
+    [["Est-ce que je suis rentable le lundi ?", "je ferais mieux de fermer ?"], /jour de la semaine/],
+    [["J'ai pas eu le temps de faire les relevés ce matin", "c'est grave ?"], /relevé oublié/],
+    [["Une cliente veut une facture au nom de sa société", "je dois mettre quoi dessus ?"], /mentions d'une facture/],
+    [["Yanis me demande une attestation d'employeur"], /Attestation de travail/],
+    [["Je dois acheter combien d'œufs pour le brunch ?"], /Quantité à prévoir/],
+    [["Le frigo est à 8 degrés", "même le fromage ?"], /Que jeter/],
+    [["Il me faut un nouveau comptable"], /Changer de comptable/],
+    [["Combien de temps pour rembourser le four ?"], /investissement/],
+    [["C'est quoi un bon ratio de personnel ?", "je suis à combien ?"], /Masse salariale/],
+    [["Mon site ne marche plus"], /site internet/],
+    [["Je veux changer le prix du menu", "tu me conseilles combien ?"], /prix d'un plat/],
+    [["Je peux fermer entre Noël et le jour de l'an ?"], /Si vous fermez/],
+    [["Pourquoi j'ai moins d'argent que mon bénéfice ?"], /Bénéfice et argent en banque/],
+    [["Je veux embaucher un cuisinier", "ça me coûtera combien par mois ?"], /Coût d'une embauche/],
+    [["Il me reste du saumon d'avant-hier"], /reste d'un autre jour/],
+    [["Il me reste du saumon d'avant-hier", "je peux le servir ?"], /reste d'un autre jour/],
+    [["Il reste des clients d'hier"], /^(?!Un produit)/],
+    [["Des clients fument en terrasse", "j'ai le droit de l'interdire ?"], /Fumer/],
+    [["Une serveuse pleure"], /équipe va mal/],
+    [["Mes ventes s'effondrent"], /^(?!Une personne)/],
+    [["On a oublié de facturer un client"], /pas facturé/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});
