@@ -1,3 +1,4 @@
+import { controlesDemandes } from "@/lib/ialtair/controles";
 import { describe, expect, it } from "vitest";
 import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { urgenceDemandee } from "@/lib/ialtair/urgences";
@@ -105,5 +106,52 @@ describe("urgences et consignes de l'équipe (C06-279, C06-280)", () => {
       "Coup de feu : qui appeler en renfort ?",
     ])
       expect(titre(q) ?? "", q).not.toMatch(/^(?:Qui appeler en urgence|Se servir|En cas de coupure)/);
+  });
+});
+
+describe("suite des règles de sécurité (C06-313 à C06-316)", () => {
+  it.each([
+    ["Comment lever une réserve ?", "Une réserve dans un rapport de contrôle"],
+    ["Qu'est-ce qu'une réserve dans un rapport ?", "Une réserve dans un rapport de contrôle"],
+    ["Qui doit avoir la formation incendie ?", "La formation incendie"],
+    ["La formation SST coûte combien ?", "Le prix d'une formation à la sécurité"],
+    ["Habilitation électrique obligatoire ?", "L'habilitation électrique"],
+    ["Faut-il une VMC en cuisine ?", "L'aération de la cuisine"],
+    ["Registre de sécurité obligatoire petit restaurant", "Faut-il un registre de sécurité ?"],
+    ["Comment contester un accident du travail ?", "Un accident du travail que vous contestez"],
+    ["Que faire si un salarié ne rend pas sa tenue ?", "Du matériel non rendu"],
+    ["On peut fermer la porte de secours à clé ?", "Fermer une porte de secours"],
+    ["Comment vérifier un extincteur soi-même ?", "Des extincteurs présents et vérifiés"],
+    ["Amende si pas d'extincteur", "Des extincteurs présents et vérifiés"],
+    ["Produits d'entretien danger", "Se servir des produits d'entretien"],
+    ["Où sont les fiches de sécurité des produits ?", "Ranger les produits dangereux"],
+    ["Où envoyer le DUERP ?", "Envoyer le document unique"],
+    ["Faut-il un exercice d'évacuation tous les ans ?", "Exercice d'évacuation"],
+    ["Combien d'exercices d'évacuation par an ?", "Exercice d'évacuation"],
+  ])("%s", (q, attendu) => expect(titre(q)).toBe(attendu));
+
+  it.each([
+    "Y a-t-il des réserves à lever ?",
+    "Quelle formation incendie ont suivi les salariés ?",
+    "Qui a la formation incendie ?",
+    "Qui doit repasser la formation incendie ?",
+    "La ventilation est en panne",
+    "Combien d'accidents ce mois-ci ?",
+    "Le compte rendu de la tenue",
+    "Combien de produits d'entretien en stock ?",
+    "Combien d'exercices d'évacuation avons-nous faits cette année ?",
+  ])("laisse sa réponse à : %s", (q) => expect(titre(q)).toBeNull());
+
+  it("l'état du registre répond aux échéances de sécurité, pas à la sécurité alimentaire", () => {
+    for (const q of [
+      "Prochaine échéance de sécurité",
+      "Que dois-je faire pour la sécurité cette semaine ?",
+      "Suis-je en règle pour la sécurité ?",
+    ])
+      expect(controlesDemandes(normaliser(q)), q).toEqual([]);
+    expect(controlesDemandes(normaliser("Combien d'exercices d'évacuation avons-nous faits cette année ?"))).toEqual([
+      "exercice_incendie:evacuation",
+    ]);
+    expect(controlesDemandes(normaliser("Quelles sont les échéances de sécurité alimentaire ?"))).toBeNull();
   });
 });
