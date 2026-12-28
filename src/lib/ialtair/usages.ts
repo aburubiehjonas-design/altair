@@ -116,6 +116,134 @@ const CLIENTE_ENCEINTE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 141.
+  {
+    si: [
+      mots("oubliee?s?|laissee?s?|restee?s?"),
+      mots("fours?|plaques?|friteuses?|gaz|piano|plancha|grill|feux?|cafetiere"),
+      mots("eteindre|allumee?s?|ouverte?s?|fermer|couper|en marche|toute la nuit"),
+    ],
+    sauf: mots("combien|frigos?|congelateurs?|chambre froide|flammes?|incendie|fumees?|sent|odeur|coute\\w*"),
+    dit: {
+      titre: "Un appareil resté allumé",
+      texte:
+        "Si c'est le gaz : pas de flamme ni d'interrupteur, ouvrez les fenêtres et fermez le robinet. S'il y a une odeur, sortez et appelez de dehors Urgence Sécurité Gaz au 0 800 47 33 33. Pour un four, une plaque ou une friteuse : coupez l'appareil, laissez-le refroidir et regardez s'il est abîmé avant de le rallumer. Jetez les aliments restés dedans ou dessus. Pour la suite, ajoutez « gaz et appareils coupés » à la liste de fermeture, avec le nom de celui qui vérifie.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("pas reserve\\w*|sans (?:reservation|reserver|avoir reserve)"),
+      mots("plein|complet|plus de (?:place|table)s?|(?:pas|aucune) (?:de )?(?:place|table)"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Des clients sans réservation quand c'est complet",
+      texte:
+        "Accueillez-les tout de suite et donnez un temps d'attente vrai, même long. Proposez le bar, une table qui se libère à une heure précise, ou un autre jour réservé sur place. Prenez leur prénom et leur numéro pour les appeler. Ne donnez pas la table d'une personne qui a réservé avant l'heure limite que vous avez annoncée.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("assurances?|assurer|assuree?"),
+      mots("obligatoires?|obligee?|faut|dois|doit|quelles? assurances? (?:pour|prendre|choisir)"),
+    ],
+    sauf: mots(
+      "combien|payer|payee?|documents?|impay\\w*|quand|echeance|contrat|declarer|sinistre|degats?|appeler|prevenir|mutuelle",
+    ),
+    dit: {
+      titre: "Les assurances obligatoires",
+      texte:
+        "Trois sont obligatoires pour une société : l'assurance du local si vous le louez, celle des véhicules qu'elle possède ou loue, et la complémentaire santé des salariés, payée au moins à moitié par vous. La responsabilité civile professionnelle n'est imposée qu'à certains métiers, mais elle est vivement conseillée à un restaurant : elle couvre un client blessé ou malade. Relisez aussi votre bail, qui peut demander plus.",
+      source: { label: "Justice.fr, assurances de la société", url: "https://www.justice.fr/fiche/assurances-societe" },
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+    },
+  },
+  // Tour 140.
+  {
+    si: [
+      mots("allait\\w*"),
+      mots(
+        "salariee?s?|serveuses?|cuisinieres?|employees?|equipe|travail\\w*|pauses?|conge|(?:ma|notre) (?:commis|cheffe|runneuse|plongeuse|barmaid)",
+      ),
+    ],
+    sauf: mots("clientes?|combien de (?:clientes|tables)|table"),
+    dit: {
+      titre: "Une salariée qui allaite",
+      texte:
+        "Pendant un an après la naissance, elle peut prendre une heure par jour pour allaiter ou tirer son lait : 30 minutes le matin et 30 minutes l'après-midi, aux moments fixés avec vous. Ce temps n'est pas payé, sauf si votre convention le prévoit : demandez à votre cabinet de paie. Prévoyez un endroit calme et propre où elle peut se reposer allongée.",
+      source: {
+        label: "Service-Public, allaiter pendant les heures de travail",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1769",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:partag|divis|separ|coup)\\w* (?:l |la |les |une |leur )*(?:addition|note)s?|(?:addition|note)s? (?:\\w+ )?(?:partagee?|divisee?|separee?|coupee?)s?|payer (?:chacun|separement)",
+      ),
+    ],
+    sauf: mots("combien|google|avis"),
+    dit: {
+      titre: "Partager une addition",
+      texte:
+        "Demandez-le avant d'imprimer : en parts égales, ou chacun ses plats. La plupart des caisses divisent l'addition ou déplacent des plats sur une autre note : faites-le dans la caisse, jamais à la main. Encaissez une personne à la fois et vérifiez qu'il reste zéro à payer. Pour un grand groupe, prévenez dès la réservation si vous ne faites qu'une seule addition.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("allait\\w*"), mots("alcools?|vins?|bieres?|cocktails?|champagnes?|aperitifs?|boire|boit|verres?")],
+    sauf: mots("combien|ventes?|conge|pause|tirer"),
+    dit: {
+      titre: "Une cliente qui allaite et l'alcool",
+      texte:
+        "C'est elle qui choisit : vous pouvez la servir. Il vaut mieux éviter l'alcool pendant l'allaitement, surtout les premières semaines. Si elle en boit quand même : un verre au plus, après la tétée, puis deux ou trois heures avant la suivante. Proposez-lui aussi une boisson sans alcool. Pour un avis sur sa santé, c'est son médecin ou sa sage-femme.",
+      source: {
+        label: "Santé.fr, alcool et allaitement",
+        url: "https://www.sante.fr/jallaite-est-ce-que-je-peux-boire-de-lalcool",
+      },
+    },
+  },
+  {
+    si: [
+      mots("stagiaires?|stages?"),
+      mots(
+        "declar\\w*|dpae|formalites?|demarches?|papiers?|registre|convention|(?:prends?|prendre|accueill\\w*|recois|recevoir|arrive\\w*) (?:\\w+ ){0,3}(?:quoi|comment|faire|stagiaires?|stages?)",
+      ),
+    ],
+    sauf: mots(
+      "pay\\w*|gratif\\w*|remuner\\w*|combien|accident\\w*|blesse\\w*|formations?|heures?|horaires?|mineure?s?|absent\\w*|retard",
+    ),
+    dit: {
+      titre: "Accueillir un stagiaire",
+      texte:
+        "Pas de déclaration d'embauche (DPAE) : un stagiaire n'est pas un salarié. Il faut une convention de stage signée par lui, l'école et vous avant son arrivée, et son nom dans la partie « stagiaires » du registre unique du personnel. Un stage ne dépasse pas 924 heures de présence, soit 6 mois. Si vous lui faites ensuite un contrat de travail, la DPAE devient obligatoire.",
+      source: {
+        label: "Justice.fr, stages : obligations de l'employeur",
+        url: "https://www.justice.fr/fiche/stages-obligations-employeur",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("(?:pay|regl)\\w*|addition"),
+      mots(
+        "(?:avec |en |par |sur )?(?:deux|trois|quatre|plusieurs|[2-9]) (?:cartes?(?! (?:de|du|d|cadeaux?))|moyens? de paiement)",
+      ),
+    ],
+    sauf: mots("combien|fidelite|vins?|menus?|tampon\\w*|fournisseurs?"),
+    dit: {
+      titre: "Payer avec plusieurs cartes",
+      texte:
+        "Oui, si vous l'acceptez. Notez d'abord le montant voulu sur chaque carte, puis faites un paiement à la fois sur le terminal. Dans la caisse, entrez un règlement par carte sur la même addition, et vérifiez que le total tombe juste avant de rendre le ticket. Si une carte est refusée, gardez les paiements déjà faits et demandez un autre moyen pour le reste.",
+      certitude: "partielle",
+    },
+  },
   // Tour 139.
   {
     si: [
@@ -5865,14 +5993,14 @@ const USAGES: readonly RegleDite[] = [
       mots("clients?|clientes?|table|quelqu un|personne"),
       mots("oubliee?s?|laissee?s?|perdue?s?"),
       mots(
-        "manteaux?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
+        "manteaux?|blousons?|bonnets?|gants?|casquettes?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
       ),
     ],
-    sauf: mots("combien"),
+    sauf: mots("combien (?!de (?:temps|jours))"),
     dit: {
       titre: "Un objet oublié",
       texte:
-        "Mettez-le à l'abri avec une étiquette : la date, l'heure et la table. Si la réservation donne un numéro, appelez le client. Ne le rendez qu'à une personne qui sait le décrire. Sans nouvelles, demandez au service des objets trouvés de votre mairie.",
+        "Mettez-le à l'abri avec une étiquette : la date, l'heure et la table. Si la réservation donne un numéro, appelez le client. Ne le rendez qu'à une personne qui sait le décrire. Sans nouvelles, demandez au service des objets trouvés de votre mairie : c'est lui qui fixe le temps de garde.",
     },
   },
   {

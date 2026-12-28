@@ -44,6 +44,13 @@ const FEU_EN_CUISINE: Definition = {
   },
 };
 
+const FEU_DE_POUBELLE: Definition = {
+  titre: "Un feu de poubelle",
+  texte:
+    "Appelez le 18 ou le 112 s'il y a des flammes ou si la fumée continue. Éloignez tout le monde et ne respirez pas la fumée. Si le feu est tout petit et que vous ne risquez rien, éteignez-le avec un extincteur à eau. Pas d'eau s'il y a de l'huile, une prise ou une batterie dans la poubelle. Ne la déplacez pas quand elle brûle, et ne videz pas les cendriers dedans. Même éteint, le feu peut repartir : surveillez-la. S'il gagne le bâtiment, faites sortir tout le monde et fermez les portes.",
+  certitude: "partielle",
+};
+
 /** « Ne s'éteint pas », « pas encore éteint », « je n'arrive pas à l'éteindre », « le feu a repris » (CA15-194). */
 const FEU_QUI_CONTINUE = mots(
   "(?:pas|plus|jamais|toujours|mal|peine|impossible|difficile|arrive|reussi\\w*) (?:encore |toujours |completement |totalement |tout a fait |vraiment |entierement |bien )?(?:reussi |pu |arrive |parvenu )?(?:a |de |d )?(?:l |le |les )?(?:etre )?(?:eteinte?s?|eteindre|maitrise\\w*)|(?:eteint|eteignent|eteindre|eteinte?s?|maitrise\\w*) (?:toujours |encore |vraiment )?(?:pas|plus(?! de)|mal)|(?:a |ont )?(?:repris|reprend|reprennent)|(?:est |sont )?(?:reparti\\w*|repart|repartent|revenue?s?)|continue(?:nt)?|rallumee?s?|se propage\\w*|s etend\\w*|grandit|grossit|avance",
@@ -740,6 +747,17 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 18 ou le 112 et dites qu'une personne est brûlée. Faites sortir tout le monde. Une fois à l'abri, refroidissez la brûlure sous l'eau du robinet tempérée, et continuez comme les secours vous le disent. Retirez les vêtements s'ils ne collent pas, ne percez pas les cloques et ne mettez rien sur la peau. Même éteint, le feu peut repartir : ne retournez pas à l'intérieur s'il reste de la fumée. Source : Pompiers de France.",
       source: { label: "Pompiers de France, brûlure", url: "https://www.pompiers.fr/brulure/" },
     },
+  },
+  // « La poubelle fume », « un feu de poubelle dehors » : un feu ordinaire, et non celui d'une friteuse (CA15-251).
+  {
+    si: [
+      mots("poubelles?|bennes?|containers?|conteneurs?|cendriers?|cartons?"),
+      mots("feu|incendie|flammes?|fume(?:nt)?|fumee|brule(?:nt)?|crame(?:nt)?|flambe(?:nt)?"),
+    ],
+    sauf: mots(
+      `${PAS_UN_INCENDIE}|friteuses?|huile|brulee?s?|bloque\\w*|coincee?s?|eteinte?s?|eteindre|maitrise\\w*|cigarettes?|clients? fument?|interdit|droit|(?:il|elle|serveu\\w+|commis|cuisini\\w+|salariee?s?) fume(?:nt)?|poissons?|saumons?`,
+    ),
+    dit: FEU_DE_POUBELLE,
   },
   // « La porte est bloquée et il y a le feu » : sortir et appeler, et non réparer la porte (CA15-244).
   {

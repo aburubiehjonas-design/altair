@@ -2405,6 +2405,51 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 140. « Quel jour de la semaine je fais le moins de couverts ? » : en moyenne, et non cette semaine seulement.
+  [
+    /^quel jour (?:de la semaine )(?:est ce que )?(?:je |j |on )(?:fais|fait|ai|a) le (plus|moins) (?:de |d )(couverts|clients|monde)$/,
+    (m) => `quel jour j ai le ${m[1]} de couverts`,
+  ],
+  // « Mon ticket moyen du soir est meilleur que celui du midi ? » : la réponse du soir donne déjà les deux.
+  [
+    /^(?:est ce que )?(?:mon |le )?(ticket|panier) moyen (?:du |le |de )(midi|soir) (?:est (?:il )?)?(?:plus |moins )?(?:\w+ )?(?:que |par rapport a |ou |et )(?:celui )?(?:du |le |de |au )?(?:midi|soir)$/,
+    (m) => `${m[1]} moyen du ${m[2]}`,
+  ],
+  // « Pourquoi décembre est meilleur que novembre ? » : les ventes des deux mois.
+  [
+    /^pourquoi (?:est ce que )?(?:le mois de |en )?([a-z]+) (?:est|a ete|etait|marche|a marche) (?:meilleur|pire|mieux|moins bon|moins bien|plus fort|plus faible) qu(?:e )?(?:e |en |le mois de )?([a-z]+)$/,
+    (m) => `pourquoi le ca de ${m[1]} par rapport a ${m[2]}`,
+  ],
+  // « Est-ce que je vends moins de vin ? » : ses ventes, comparées à la période d'avant.
+  [
+    /^(?:est ce que )?(?:je |on )vend(?:s)? (moins|plus) (?:de |d )([a-z]{3,}(?: [a-z]{3,})?)(?: qu avant| en ce moment)?$/,
+    (m) => `mes ventes de ${m[2]} ont ${m[1] === "moins" ? "baisse" : "augmente"}`,
+  ],
+  // « Combien de temps pour rembourser un investissement de 20 000 € ? » : ce que le restaurant gagne par mois.
+  [
+    /^(?:(?:en |dans )?combien de (?:temps|mois) (?:il (?:me )?faut )?(?:pour |avant de )?|quand (?:est ce que )?)(?:je |j |on )?(?:vais |aurai )?(?:rembours|amorti|rentabilis|recuper)\w* (?:un |une |mon |ma |le |la |mes |l )?(?:(?:investissement|achat|travaux|materiel|four|machine|depense|mise) )?(?:de |a )?(\d{3,7}) ?(?:€|euros?)$/,
+    (m) => `combien je gagne par mois pour rembourser ${m[1]} €`,
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )?(?:dois |doit |faut il |il faut )?declarer? (?:un |mon |le |les |des |une |ma |la )stagiaires?(?: .+)?$/,
+    "je prends un stagiaire je fais quoi",
+  ],
+  [/^(?:un |des )?objets? (?:trouves?|perdus?|oublies?)(?: .+)?$/, "un client a oublie un objet"],
+  // Tour 141. « Combien de tables je dois servir pour gagner 500 € ? » : le même calcul qu'en couverts.
+  [
+    /^combien de (?:tables?|clients?|personnes?) (?:(?:je |on )(?:dois|doit) |(?:il )?(?:me )?faut (?:il )?)?(?:servir |faire |avoir )?pour gagner (\d+) ?(?:€|euros?)$/,
+    (m) => `combien de couverts pour gagner ${m[1]} €`,
+  ],
+  // « Je dois donner un reçu à chaque client ? » : la règle de la note.
+  [
+    /^(?:est ce que )?(?:je |on )?(?:dois|doit|suis oblige(?:e)? de|est oblige de|faut il|il faut) (?:donner|remettre|imprimer|faire) (?:un |une |le |la )(?:recu|ticket|note|addition)(?: de caisse)? (?:a|pour) (?:chaque|tous les|tout) clients?$|^(?:la |une )note est (?:elle )?obligatoire(?: .+)?$/,
+    "je dois donner une note a un client",
+  ],
+  // « Quels contrôles de caisse sont en retard ? » : la caisse, et non les retards de l'équipe.
+  [
+    /^(?:quels? |quelles? |les |mes )?(?:controles?|clotures?|fermetures?) de (?:la )?caisse (?:sont |est )?(?:en retard|pas faite?s?|manquante?s?|a faire)$/,
+    "clotures de caisse",
+  ],
   // « Fermer mon compte » : celui d'ALTAIR, et non l'argent en banque.
   [
     /^(?:je veux |je voudrais |comment )?(?:fermer|supprimer|cloturer) (?:mon|le|notre) compte(?: altair| sur altair)?$/,

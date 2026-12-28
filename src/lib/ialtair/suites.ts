@@ -161,6 +161,26 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Tour 141. « Mon plus gros fournisseur ? », puis « j'ai dépensé combien chez lui ? » : la réponse d'avant donne le montant.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |j |on )?(?:ai |a )?(?:depense|achete|paye) (?:pour )?combien (?:chez |a )(?:lui|eux)|combien (?:je |j |on )(?:ai |a )?(?:depense|achete|paye)(?: chez| a)? (?:chez |a )?(?:lui|eux)|(?:ca fait )?combien chez (?:lui|eux))",
+    ),
+    apres: ["achats"],
+    question: (a) =>
+      /(?<= |^)(?:plus gros|premier|principal) fournisseur(?= |$)/.test(a.question)
+        ? `mon plus gros fournisseur ${a.quand}`.trim()
+        : null,
+  },
+  // Tour 140. « Quel jour je fais le moins de couverts ? », puis « et le plus ? » : la même question, à l'envers.
+  {
+    mots: seule("(?:et )?(?:le jour )?(?:ou j en fais )?(?:le |celui ou j en fais le )(plus|moins)"),
+    apres: ["couverts"],
+    question: (a, m) =>
+      /(?<= |^)quel jour .*(?<= )(?:plus|moins)(?= |$)/.test(a.question)
+        ? a.question.replace(/(?<= )(?:plus|moins)(?= |$)/, m[1]!)
+        : null,
+  },
   // Tour 139. « Qui commence demain ? », puis « ils sont combien l'après-midi ? » : ce moment-là, le même jour.
   {
     mots: seule(
@@ -828,7 +848,9 @@ const SUITES: readonly Suite[] = [
   },
   // « Je peux acheter un four à 5 000 € ? », puis « et en trois fois ? » (C15-1009).
   {
-    mots: seule("(?:si je (?:paie|paye) |payer |paye )?en (\\d{1,2}|deux|trois|quatre|dix|douze) fois(?: sans frais)?"),
+    mots: seule(
+      "(?:si |et si )?(?:je |on )?(?:le |la |l |les )?(?:paie |paye |payer |achete |regle )?(?:le |la )?en (\\d{1,2}|deux|trois|quatre|dix|douze) fois(?: sans frais)?",
+    ),
     apres: ["tresorerie", "resultat"],
     question: (a, m) => {
       const prix = /(?<= )(\d{3,6})(?= ?(?:€|euros?)?(?: |$))/.exec(a.derniere ?? a.question)?.[1];
@@ -2337,7 +2359,7 @@ const SUITES: readonly Suite[] = [
         `${a.question} ${a.derniere}`,
       ) && a.sujets[0] === "ca"
         ? null
-        : avec("pourquoi le ca")(a),
+        : `${avec("pourquoi le ca")(a)}${memeContre(a)}`,
   },
   // « Combien j'ai gagné hier ? », « et avant-hier ? », puis « pourquoi cette différence ? » : les ventes des deux jours.
   {
@@ -7596,6 +7618,34 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)plats?(?= |$)/,
     question: "quels plats rapportent le moins",
+  },
+  // Tour 140.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:peux |peut )?(?:augmenter?|monter?) de combien|(?:et )?(?:de )?combien (?:je |on )(?:peux |peut |dois |pourrais )(?:les )?(?:augmenter|monter)",
+    ),
+    dite: /(?<= |^)prix(?= |$).*(?<= |^)(?:bas|haut|faibles?|augment\w*|bons?)(?= |$)/,
+    question: "de combien je peux augmenter mes prix",
+  },
+  // Tour 141.
+  {
+    mots: seule(
+      "(?:et )?(?:s |si )?(?:il |elle |ils |le client )(?:ne )?(?:refuse(?:nt)? de|veut pas|veulent pas) (?:partir|sortir|s en aller)|(?:et )?s il (?:refuse de|ne veut pas) (?:partir|sortir)",
+    ),
+    dite: /(?<= |^)clients?(?= |$)/,
+    question: "un client refuse de partir",
+  },
+  {
+    mots: seule("(?:et )?(?:jusqu a quelle heure|jusqu a quand|a quelle heure (?:je |on )(?:coupe|arrete|ferme))"),
+    dite: /(?<= |^)musique(?= |$).*(?<= |^)(?:terrasse|dehors)(?= |$)|(?<= |^)terrasse(?= |$).*(?<= |^)musique(?= |$)/,
+    question: "jusqu a quelle heure la terrasse peut rester ouverte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour |avec )?(?:un |les |le )?(?:chiens?|animal|animaux) (?:guides?|d assistance|d aveugle)",
+    ),
+    dite: /(?<= |^)(?:chiens?|animal|animaux)(?= |$)/,
+    question: "je peux refuser un chien guide",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
