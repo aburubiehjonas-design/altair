@@ -1247,7 +1247,7 @@ export function amountInWords(v: D): string {
     if (n === 0) return "zéro";
     const th = Math.floor(n / 1000),
       r = n % 1000;
-    const head = th === 0 ? "" : th === 1 ? "mille" : `${below1000(th).replace(/cents$/, "cent")}-mille`;
+    const head = th === 0 ? "" : th === 1 ? "mille" : `${below1000(th).replace(/(cent|vingt)s$/, "$1")}-mille`;
     return [head, r ? below1000(r) : ""].filter(Boolean).join("-");
   };
   return `${words(euros)} euro${euros > 1 ? "s" : ""}${cents ? ` et ${words(cents)} centime${cents > 1 ? "s" : ""}` : ""}`;

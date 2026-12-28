@@ -9,7 +9,7 @@ import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { myClockDays } from "@/lib/services/team/my-clock-days";
-import { tellMissingOut, toldOutsOfDay } from "@/lib/services/team/tell-missing-out";
+import { tellMissingBreakEnd, tellMissingOut, toldOutsOfDay } from "@/lib/services/team/tell-missing-out";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { punchNotes } from "@/app/mon-planning/heures/format";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -126,6 +126,41 @@ describe("mes pointages du mois", () => {
     const retire = jours.find((d) => d.day === "2026-12-05")!;
     expect(retire).toMatchObject({ removed: 1, sessions: [], minutes: null });
     expect(JSON.stringify(retire)).not.toContain("erreur");
+  });
+
+  it("fin de pause oubliée : le salarié dit sa reprise, le responsable l'ajoute, les heures sont justes (tour 135)", async () => {
+    const JOUR = "2026-12-09",
+      now = at("2026-12-11", "12:00"),
+      N = schema.notifications;
+    await pointer(noe, JOUR, "in", at(JOUR, "10:00"));
+    await pointer(noe, JOUR, "break_start", at(JOUR, "14:00"));
+    await pointer(noe, JOUR, "out", at(JOUR, "18:00"));
+    const jour = async () => (await myClockDays(ctx, "2026-12", now)).find((d) => d.day === JOUR)!;
+    expect(await jour()).toMatchObject({ missingBreakEnd: true, toldBreakEnd: null, missingOut: false, minutes: 240 });
+    const dire = (time: string, day = JOUR) => tellMissingBreakEnd(ctx, { establishmentId: est, day, time }, now);
+    for (const faux of ["13:50", "14:00", "18:00", "19:00"])
+      await expect(dire(faux)).rejects.toThrow("entre 14 h 00 (début de pause) et 18 h 00 (départ)");
+    await expect(dire("14:30", "2026-12-01")).rejects.toThrow("Aucune reprise ne manque");
+    await dire("14:30");
+    const ouvertes = async () =>
+      (await db.select().from(N).where(eq(N.kind, "reprise_indiquee"))).filter((n) => !n.readAt);
+    expect((await ouvertes()).map((n) => n.title.replace(/ du .* :/, " :"))).toEqual([
+      "Noe FICTIF indique sa reprise après la pause : 14 h 30",
+    ]);
+    expect((await jour()).toldBreakEnd).toBe("14:30");
+    // Dite comme une reprise, jamais comme un départ ; rien n'est pointé à sa place.
+    expect([...(await toldOutsOfDay(A.ctx, est, JOUR, [noe], "break_end"))]).toEqual([[noe, "14:30"]]);
+    expect((await toldOutsOfDay(A.ctx, est, JOUR, [noe])).size).toBe(0);
+    await settleSolvedAlerts();
+    expect(await ouvertes()).toHaveLength(1);
+    await addManualEvent(
+      A.ctx,
+      { employeeId: noe, kind: "break_end", day: JOUR, time: "14:30", reason: "Fin de pause oubliée" },
+      now,
+    );
+    expect(await jour()).toMatchObject({ missingBreakEnd: false, toldBreakEnd: null, minutes: 450, issues: [] });
+    await settleSolvedAlerts();
+    expect(await ouvertes()).toEqual([]);
   });
 
   it("pointage fait sans réseau : dit « à valider » tant que le responsable ne l'a pas accepté", async () => {

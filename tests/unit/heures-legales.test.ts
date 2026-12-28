@@ -249,6 +249,13 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     expect(clock(ev(["in", "09:00"]))).toBe(0);
   });
 
+  it("deux services qui se suivent sans arrêt comptent comme un seul pour la pause (C02-290)", () => {
+    const two = (birth: string | null, next: string, over = {}) =>
+      shiftsWithoutBreak(birth, MON, [shift(MON, next, "18:00", over), shift(MON, "10:00", "14:00")], [], "validated");
+    expect([two(null, "14:00"), two(null, "14:00", { breakMinutes: 20 }), two(null, "15:00")]).toEqual([1, 0, 0]);
+    expect(two("2009-06-01", "14:00", { breakMinutes: 20 })).toBe(1);
+  });
+
   it("nuit du changement d'heure, arrivée après minuit et départ inconnu", () => {
     // Nuit du 24 au 25 octobre 2026 : 01:00 → 11:00 affichées (10 h), 11 h réelles.
     expect(

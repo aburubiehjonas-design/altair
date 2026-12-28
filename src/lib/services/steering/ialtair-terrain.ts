@@ -44,6 +44,7 @@ import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
+import { todayRound } from "@/lib/services/haccp/haccp-temperatures";
 import { listReviews } from "@/lib/services/marketing/reputation";
 import { adminBoard, toHandle } from "@/lib/services/administratif/administratif-board";
 import { listDocuments } from "@/lib/services/finance/business-docs";
@@ -1209,6 +1210,11 @@ export const haccp: Reponseur = async (d) => {
   const taches = ouverts.flatMap(({ s, r }) =>
     r.tasks.filter((t) => !releves || t.kind === "releve").map((t) => ({ s, t })),
   );
+  // Aucun frigo suivi : « rien ne reste à faire » laisserait croire que tout est relevé (C01-429).
+  const sansAppareil =
+    releves &&
+    !taches.length &&
+    !(await Promise.all(ouverts.map(({ s }) => todayRound(d.ctx, s.id, d.now)))).some((x) => x.length);
   const retard = taches.filter(({ t }) => t.state === "en_retard").length;
   const faits = releves ? 0 : tous.reduce((n, x) => n + x.r.doneToday, 0);
   return blocChiffres("haccp", d, null, {
@@ -1217,11 +1223,13 @@ export const haccp: Reponseur = async (d) => {
       ? "Établissement fermé aujourd'hui : rien à faire en HACCP."
       : taches.length
         ? `${releves ? pluriel(taches.length, "relevé de température", "relevés de température") : pluriel(taches.length, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
-        : releves
-          ? "Aucun relevé de température ne reste à faire pour le moment."
-          : faits
-            ? "Tous les contrôles prévus jusqu'ici sont faits."
-            : "Aucun contrôle n'est prévu pour le moment.",
+        : sansAppareil
+          ? "Aucun appareil n'est suivi en température dans ALTAIR."
+          : releves
+            ? "Aucun relevé de température ne reste à faire pour le moment."
+            : faits
+              ? "Tous les contrôles prévus jusqu'ici sont faits."
+              : "Aucun contrôle n'est prévu pour le moment.",
     points: faits ? [`${pluriel(faits, "contrôle fait", "contrôles faits")} aujourd'hui.`] : [],
     chiffres: [],
     certitude: "sure",
@@ -1247,14 +1255,21 @@ export const haccp: Reponseur = async (d) => {
 };
 
 /** « Quels contrôles ont été oubliés hier ? » : fait face à attendu, jour par jour, comme la page Suivi. */
-async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
+export async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
   const jours = Math.min(nbJours(p.period), 31);
+  // « Quels jours on a oublié les relevés ? » : ce registre seulement (C01-432).
+  const seul = /(?<= |^)(?:releves?|temperatures?|frigos?)(?= |$)/.test(d.texte)
+    ? "temperatures"
+    : /(?<= |^)nettoyages?(?= |$)/.test(d.texte)
+      ? "nettoyage"
+      : null;
   const grilles = await Promise.all(
     lus(d).map(async (s) => ({
       s,
       g: await haccpDailyGrid(d.ctx, s.id, { days: jours, endDay: p.period.to, now: d.now }),
     })),
   );
+  if (seul) for (const { g } of grilles) g.rows = g.rows.filter((r) => r.module === seul);
   const lignes = grilles.flatMap(({ s, g }) =>
     g.rows.flatMap((r) =>
       r.cells.flatMap((c, i) => {
@@ -1298,7 +1313,7 @@ async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
-async function haccpBilan(d: Demande, lue: PeriodeLue): Promise<Bloc> {
+export async function haccpBilan(d: Demande, lue: PeriodeLue): Promise<Bloc> {
   // « Ce mois-ci » s'arrête à hier pour les ventes, pas encore reçues. Un contrôle noté ce matin compte déjà (C01-420).
   const p = {
     ...lue,

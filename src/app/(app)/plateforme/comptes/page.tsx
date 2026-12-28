@@ -109,6 +109,7 @@ export default async function PlatformAccountsPage({
                         </Badge>
                       )}
                       {a.unconfirmed && <Badge tone="warning">Adresse non confirmée</Badge>}
+                      {a.mailRefusedAt && <Badge tone="danger">E-mails refusés</Badge>}
                       {a.disabled && <Badge tone="neutral">Désactivé</Badge>}
                       {a.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
                     </p>
@@ -171,6 +172,13 @@ export default async function PlatformAccountsPage({
                         </>
                       }
                     >
+                      {a.mailRefusedAt && (
+                        <p className="mb-4 rounded-btn border border-danger/25 bg-danger/8 p-3 text-fg" role="note">
+                          Un e-mail envoyé à <span className="break-all font-medium">{a.email}</span> a été refusé (
+                          {dateTimeFr(a.mailRefusedAt)}) : cette adresse n&apos;existe sans doute pas. Corrigez-la plus
+                          bas avant d&apos;envoyer un lien, il n&apos;arriverait pas.
+                        </p>
+                      )}
                       {a.unconfirmed && (
                         <>
                           <h3 className="mb-1 font-semibold text-fg">Lien de confirmation jamais ouvert</h3>

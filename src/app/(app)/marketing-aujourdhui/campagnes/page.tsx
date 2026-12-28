@@ -180,6 +180,7 @@ export default async function GroupCampaignsPage({
                 {c.counts.partiel ? ` · ${pluriel(c.counts.partiel, "publiée en partie", "publiées en partie")}` : ""}
                 {c.counts.echec ? ` · ${c.counts.echec} en échec` : ""}
                 {c.counts.expire ? ` · ${pluriel(c.counts.expire, "pas validée à temps", "pas validées à temps")}` : ""}
+                {c.counts.retire ? ` · ${pluriel(c.counts.retire, "retirée depuis", "retirées depuis")}` : ""}
                 {c.counts.annule
                   ? ` · ${pluriel(c.counts.annule, "refusée ou non créée", "refusées ou non créées")}`
                   : ""}

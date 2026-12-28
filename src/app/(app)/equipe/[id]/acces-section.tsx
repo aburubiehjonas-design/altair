@@ -15,6 +15,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
   const { hiddenParts, tab, blockers, canManage, today, access, origin, hierarchy, targets, candidates, e } = v;
   // Rien pour un accès pas encore ouvert ou un compte de responsable.
   const shown = access?.linked && access.active ? partsFingerprint(access.parts) : "";
+  const locked = !!access?.linked && access.active && !!access.parts && access.outOfReach;
   return (
     <>
       {tab === "acces" && (
@@ -85,7 +86,13 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                       : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}
                 </p>
               )}
-              {canManage && !e.archivedAt && (
+              {canManage && !e.archivedAt && locked && (
+                <p className="text-sm text-muted" data-acces-verrouille>
+                  Cet accès donne des droits que vous n&apos;avez pas vous-même : demandez au propriétaire ou à la
+                  direction de le changer.
+                </p>
+              )}
+              {canManage && !e.archivedAt && !locked && (
                 <div className="flex flex-wrap items-start gap-3">
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
                     <ActionForm
@@ -114,22 +121,27 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                       <AccessPartsFields defaults={access.parts} origin={origin} hidden={hiddenParts} />
                     </ActionForm>
                   )}
-                  {access.linked && access.active && access.parts && !access.shared && !!access.lastLoginAt && (
-                    <ActionForm
-                      action={setPasswordAction}
-                      hidden={{ employeeId: e.id }}
-                      submit="Changer le mot de passe"
-                      reset
-                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                      className="min-w-0 flex-1"
-                    >
-                      <PasswordField
-                        required
-                        hint="Mot de passe oublié : choisissez-en un nouveau et donnez-le au salarié. Il est déconnecté de ses appareils."
-                      />
-                    </ActionForm>
-                  )}
-                  {access.linked && access.active && access.parts && (
+                  {access.linked &&
+                    access.active &&
+                    access.parts &&
+                    !access.mine &&
+                    !access.shared &&
+                    !!access.lastLoginAt && (
+                      <ActionForm
+                        action={setPasswordAction}
+                        hidden={{ employeeId: e.id }}
+                        submit="Changer le mot de passe"
+                        reset
+                        buttonClass="inline-flex h-10 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                        className="min-w-0 flex-1"
+                      >
+                        <PasswordField
+                          required
+                          hint="Mot de passe oublié : choisissez-en un nouveau et donnez-le au salarié. Il est déconnecté de ses appareils."
+                        />
+                      </ActionForm>
+                    )}
+                  {access.linked && access.active && access.parts && !access.mine && (
                     <ActionForm
                       action={revokeAccessAction}
                       hidden={{ employeeId: e.id }}

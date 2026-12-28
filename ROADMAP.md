@@ -1,7 +1,12 @@
 # Feuille de route
 
 **28/12/2026 (v0.18700.0)** : aide : six guides et réponses franches sur la gratuité (audit 360°, tours 158 à 160).
+**28/12/2026 (v0.3182.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3161.0)** : Marketing, tours 129 à 131 : une publication ou une réponse retirée des réseaux ou de Google n'est plus comptée comme en ligne.
+**28/12/2026 (v0.3169.0)** : HACCP, tours 113 à 116 : la vue de groupe compte les mêmes non-conformités que l'accueil, et IA.LTAIR lit plus de questions de cuisine dans les registres (C01-425 à C01-438).
+**28/12/2026 (v0.3174.0)** : Achats, audit 360° chantier 03, tours 103 à 106 : fichiers de recettes, de prix et d'inventaire mieux lus, tableaux sur tablette (C03-392 à C03-402).
+
+**28/12/2026 (v0.3181.0)** : Google, tours 103 à 105 de l'audit : actualité jamais publiée deux fois après une panne de Google, gestes relus après une coupure, messages exacts si la base tombe en panne (C21-265 à C21-268).
 **28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
 **28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
@@ -344,6 +349,10 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3083.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 129 à 131. Mot redit sur une panne enfin noté (C06-311), doublon signalé en corrigeant une formation (C06-312), réponses d'IA.LTAIR sur les échéances et les règles de sécurité (C06-313 à C06-316).
 - v0.3106.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 132 à 134. Passage de dépanneur manqué dit comme tel (C06-317), réponses d'IA.LTAIR sur la santé au travail, l'évacuation et la commission de sécurité (C06-318 à C06-322).
 - v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
+- v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
+- v0.3186.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 144 à 146. Année mal tapée refusée partout où elle éteignait un rappel (C06-344), contrôle en document libre inscrit au registre (C06-345), contrôles en retard et urgences dans IA.LTAIR (C06-346 à C06-352).
+- v0.18050.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
+- v0.17900.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - v0.3137.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 135 à 137. Boutons d'IA.LTAIR vers une page interdite retirés (C06-323), questions de sécurité posées par la cuisine et la salle (C06-324 à C06-326), femme enceinte et charges (C06-327), règles de locaux et de santé au travail (C06-328 à C06-331).
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).

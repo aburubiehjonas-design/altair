@@ -3,7 +3,7 @@ import { parAffichage } from "@/lib/cache/par-affichage";
 import { ordreNom } from "@/lib/db/contient";
 import { LectureParPortee } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
-import { asc, sql, and, eq, gte, lte, inArray, not, or, ne, isNull } from "drizzle-orm";
+import { type AnyColumn, asc, sql, and, eq, gte, lte, inArray, isNotNull, not, or, ne, isNull } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext } from "@/lib/auth/permissions";
@@ -142,7 +142,7 @@ export async function lireSemaine(ctx: AccessContext, establishmentId: string, m
 }
 export type LecturesSemaine = Awaited<ReturnType<typeof lireSemaine>>;
 
-/** Minutes planifiées des 11 semaines avant `monday`, gardées par salarié tant que rien n'y a changé (vitesse, tour 29). */
+/** Minutes des 11 semaines avant `monday`, gardées par salarié tant que rien n'y a changé (vitesse, tour 29). */
 const WEEKS_BEFORE = new LectureParPortee<readonly number[]>(
   ["shifts", "clock_events", "planning_absences"],
   6000,
@@ -160,14 +160,20 @@ async function weeksBefore(ctx: AccessContext, ids: string[], monday: string, db
     histTo = addDays(monday, -1);
   const dst = dstWeekendDays(histFrom, histTo);
   const histWeek = sql`date_trunc('week', ${H.date})`,
+    // Service validé : ses heures réelles, comme à la paie ; « non venu » n'est pas du temps de travail (C02-288).
+    real = (actual: AnyColumn, planned: AnyColumn) =>
+      sql`case when ${H.validatedAt} is null then ${planned} else coalesce(${actual}, ${planned}) end`,
+    startTime = real(H.actualStart, H.startTime),
+    endTime = real(H.actualEnd, H.endTime),
+    breakMinutes = real(H.actualBreakMinutes, H.breakMinutes),
     dstDay = dst.length ? sql`case when ${inArray(H.date, dst)} then ${H.date} end` : sql`null::date`;
   const history = await dbx
     .select({
       employeeId: H.employeeId,
       date: sql<string>`min(${H.date})::text`,
-      startTime: H.startTime,
-      endTime: H.endTime,
-      breakMinutes: H.breakMinutes,
+      startTime: sql<string>`${startTime}`,
+      endTime: sql<string>`${endTime}`,
+      breakMinutes: sql<number>`${breakMinutes}`,
       count: sql<number>`count(*)::int`,
     })
     .from(H)
@@ -176,11 +182,12 @@ async function weeksBefore(ctx: AccessContext, ids: string[], monday: string, db
         eq(H.organizationId, ctx.organizationId),
         inArray(H.employeeId, ids),
         expectedShift(),
+        not(and(H.noShow, isNotNull(H.validatedAt))!),
         gte(H.date, histFrom),
         lte(H.date, histTo),
       ),
     )
-    .groupBy(H.employeeId, histWeek, H.startTime, H.endTime, H.breakMinutes, dstDay);
+    .groupBy(H.employeeId, histWeek, startTime, endTime, breakMinutes, dstDay);
   const weekStarts = Array.from({ length: 11 }, (_, i) => addDays(monday, -77 + i * 7));
   for (const h of history) {
     const i = weekStarts.findLastIndex((w) => h.date >= w);
@@ -189,7 +196,7 @@ async function weeksBefore(ctx: AccessContext, ids: string[], monday: string, db
   return weeklyMinutes;
 }
 
-/** Moyenne sur 12 semaines (RH-001) : heures planifiées des 11 semaines précédentes, tous établissements de l'organisation. */
+/** Moyenne sur 12 semaines (RH-001) : 11 semaines précédentes, heures validées sinon prévues, tous établissements de l'organisation. */
 export async function semainesAvant(ctx: AccessContext, monday: string, rowIds: string[], dbx: DB) {
   const weeklyMinutes = await WEEKS_BEFORE.lire(dbx, ctx.organizationId, monday, rowIds, (ids) =>
     weeksBefore(ctx, ids, monday, dbx),

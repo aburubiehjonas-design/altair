@@ -31,6 +31,8 @@ import {
   unlockAccount,
 } from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
+import { getPlatformClient } from "@/lib/services/platform/platform-admin";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { systemChecks } from "@/lib/services/platform/supervision";
 import { expireStaleMails } from "@/lib/services/core/mail-envoi";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -115,6 +117,42 @@ describe("comptes de tous les restaurants", () => {
     expect(await audits("platform.account_unlock")).toEqual([
       { org: R.org.id, before: { blocage: "verrou" }, after: { blocage: null } },
     ]);
+  });
+
+  it("adresse refusée par la messagerie : dite sur le compte et la fiche, jusqu'à ce qu'un e-mail arrive (C14-285)", async () => {
+    const O = schema.emailOutbox;
+    const to = await emailOf(C.userId);
+    const mail = (minutes: number, v: Partial<typeof O.$inferInsert>) => {
+      const at = new Date(Date.now() - minutes * 60_000);
+      return db.insert(O).values({
+        organizationId: A.org.id,
+        kind: "mot_de_passe_plateforme",
+        toEmail: to.toUpperCase(),
+        subject: "Essai",
+        text: "Essai",
+        createdAt: at,
+        sentAt: at,
+        ...v,
+      });
+    };
+    const refuses = async () => (await searchAccounts(A.userId, { filter: "refuses" })).items.map((x) => x.id);
+    // Boîte pleine : l'adresse existe, rien à corriger.
+    await mail(400, { status: "echec", lastError: "Boîte de réception du destinataire pleine." });
+    expect(await refuses()).toEqual([]);
+    await mail(300, { status: "echec", lastError: ADDRESS_REFUSED });
+    expect(await refuses()).toEqual([C.userId]);
+    const all = await searchAccounts(A.userId, {});
+    expect(all.counts.refuses).toBe(1);
+    expect(all.items.filter((x) => x.mailRefusedAt).map((x) => x.id)).toEqual([C.userId]);
+    const member = async () => (await getPlatformClient(A.userId, C.org.id)).members.find((m) => m.userId === C.userId);
+    expect(await member()).toMatchObject({ mailRefused: true });
+    // Lien renvoyé à l'instant : l'avis de non-remise n'est pas encore revenu, ce n'est pas une preuve.
+    await mail(5, { status: "envoye" });
+    expect(await refuses()).toEqual([C.userId]);
+    await mail(120, { status: "envoye" });
+    expect(await refuses()).toEqual([]);
+    expect(await member()).toMatchObject({ mailRefused: false });
+    await db.delete(O).where(eq(O.organizationId, A.org.id));
   });
 
   it("Wi-Fi du restaurant bloqué par les essais des autres : la personne refusée se voit et se débloque (C14-279)", async () => {

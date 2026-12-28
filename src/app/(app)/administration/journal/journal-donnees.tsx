@@ -7,6 +7,7 @@ import { lastChainCheck } from "@/lib/services/core/audit-chain";
 import { buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { SettingsDisclosure, SettingsGroup, SettingsLink } from "@/components/ui/settings-list";
+import { ASSISTANCE_BLOCKED } from "@/lib/services/core/assistance-guard";
 import { SHORT } from "./journal-commun";
 
 type Session = Awaited<ReturnType<typeof requirePage>>;
@@ -24,14 +25,20 @@ export function MesDonnees({
     <div className={`mb-6 grid items-start gap-6 ${mayDelete ? "xl:grid-cols-2" : ""}`}>
       {mayDelete && (
         <SettingsGroup title="Mes données" data-my-data>
-          <SettingsLink
-            href="/administration/donnees/export"
-            download
-            icon={Archive}
-            label="Tout télécharger (ZIP)"
-            hint="Toutes vos données, photos et documents compris"
-            data-export-all
-          />
+          {s.assistance ? (
+            <SettingsDisclosure icon={Archive} label="Tout télécharger (ZIP)" data-export-reserve>
+              <p className="text-sm text-muted">{ASSISTANCE_BLOCKED}</p>
+            </SettingsDisclosure>
+          ) : (
+            <SettingsLink
+              href="/administration/donnees/export"
+              download
+              icon={Archive}
+              label="Tout télécharger (ZIP)"
+              hint="Toutes vos données, photos et documents compris"
+              data-export-all
+            />
+          )}
           <SettingsLink
             href="/administration/donnees/conservation"
             icon={Clock}

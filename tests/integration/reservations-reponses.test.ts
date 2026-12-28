@@ -18,6 +18,7 @@ import {
   upcomingExceptions,
 } from "@/lib/services/reservations/reservations-services";
 import { createReservation } from "@/lib/services/reservations/reservations";
+import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { publicBook, publicTimes, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -321,6 +322,46 @@ describe("jours fermés à la réservation", () => {
       await act(r.id, "annulee");
       expect((await edit({ covers: "5" })).status).toBe("error");
       expect((await row(r.id)).covers).toBe(4);
+    });
+
+    it("adresse corrigée : la confirmation repart à la nouvelle, et l'alerte se règle (C16-350)", async () => {
+      const r = await book(addDays(D, 3), "Coquille", "confirmee");
+      const edit = (o: Record<string, string>) =>
+        editBookingAction(
+          IDLE,
+          form({ id: r.id, day: r.day, time: "20:00", covers: "2", name: "Coquille", sendEmail: "1", ...o }),
+        );
+      await db.transaction((tx) =>
+        tellUndelivered(
+          tx,
+          {
+            id: crypto.randomUUID(),
+            org: A.ctx.organizationId,
+            kind: "reservation_confirmation",
+            to: "coquille@example.com",
+            request: null,
+          },
+          "Adresse inconnue.",
+        ),
+      );
+      const alert = async () =>
+        (
+          await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "reservation_non_remise"))
+        ).find((n) => n.title.includes("Coquille"))!;
+      expect((await alert()).body).toContain("la confirmation y repart");
+      expect(await edit({ email: "juste@example.com" })).toMatchObject({
+        message: "Réservation modifiée. E-mail envoyé au client.",
+      });
+      expect(await mails("juste@example.com")).toEqual([{ kind: "reservation_confirmation" }]);
+      expect((await alert()).readAt).not.toBeNull();
+      // Rien de plus ensuite, ni sans la case, ni quand l'adresse est retirée.
+      expect(await edit({ email: "Juste@example.com" })).toMatchObject({ message: "Réservation modifiée." });
+      expect(await edit({ email: "autre@example.com", sendEmail: "" })).toMatchObject({
+        message: "Réservation modifiée.",
+      });
+      expect(await edit({ email: "" })).toMatchObject({ message: "Réservation modifiée." });
+      expect(await mails("juste@example.com")).toHaveLength(1);
+      expect(await mails("autre@example.com")).toHaveLength(0);
     });
   });
 });

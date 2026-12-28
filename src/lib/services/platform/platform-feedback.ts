@@ -15,6 +15,7 @@ import { CURRENT_RELEASE } from "@/lib/releases";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
+import { ownersOf } from "@/lib/services/account/owner-notices";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 
@@ -214,6 +215,23 @@ async function lockRequest(tx: Tx, id: string) {
   return it;
 }
 
+/** L'auteur a toujours un compte actif dans ce restaurant. */
+async function authorPresent(tx: Tx, organizationId: string, authorId: string): Promise<boolean> {
+  const [m] = await tx
+    .select({ id: schema.memberships.id })
+    .from(schema.memberships)
+    .innerJoin(U, eq(U.id, schema.memberships.userId))
+    .where(
+      and(
+        eq(schema.memberships.userId, authorId),
+        eq(schema.memberships.organizationId, organizationId),
+        isNull(U.disabledAt),
+      ),
+    )
+    .limit(1);
+  return !!m;
+}
+
 /**
  * Dernier message de l'échange. Le restaurant a écrit pendant que l'administrateur lisait ou répondait : sans ce contrôle, la
  * demande quittait « À traiter » et ce message n'était jamais lu (C14-054).
@@ -290,6 +308,7 @@ async function answerRequestUnscoped(
       ip: meta.ip,
     });
     const st = statusDef(d.status);
+    const present = await authorPresent(tx, it.organizationId, it.authorId);
     const notice: NotificationInput = {
       category: "feedback_reponse",
       kind: changed ? (delivered ? "feedback_livree" : "feedback_statut") : "feedback_reponse",
@@ -303,9 +322,13 @@ async function answerRequestUnscoped(
           status: changed ? st.label : null,
           note: d.message,
           link: `${cfg.appUrl}/idees/${id}`,
+          duRestaurant: !present,
         }),
     };
-    const sent = await dispatchNotification(tx, it.organizationId, [it.authorId], notice);
+    // Auteur parti : la direction voit la demande, elle reçoit la réponse à sa place (C14-284). Avant, « Corrigé » ne prévenait
+    // personne et le restaurant contournait encore le problème.
+    const relais = present ? [] : (await ownersOf(tx, it.organizationId)).filter((o) => o !== it.authorId);
+    const sent = await dispatchNotification(tx, it.organizationId, present ? [it.authorId] : relais, notice);
     // La direction qui a écrit dans l'échange attend aussi la réponse.
     const others = await tx
       .selectDistinct({ id: C.userId })
@@ -314,7 +337,7 @@ async function answerRequestUnscoped(
     const more = await dispatchNotification(
       tx,
       it.organizationId,
-      others.map((o) => o.id),
+      others.map((o) => o.id).filter((o) => !relais.includes(o)),
       notice,
     );
     return {
@@ -322,6 +345,8 @@ async function answerRequestUnscoped(
       changed,
       suspended: !!suspendedAt,
       notified: sent.inApp + sent.email + sent.push > 0,
+      /** L'auteur n'est plus là : c'est la direction qui est prévenue. */
+      relais: !present,
       email: sent.email + more.email > 0,
     };
   });

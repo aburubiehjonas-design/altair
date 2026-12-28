@@ -16,7 +16,11 @@ const CHIFFRE = "factures?|devis|budget|depens\\w*|prix|coute\\w*|tarifs?";
 
 export const REGLES_TRAVAIL: readonly RegleDite[] = [
   {
-    si: [mots("droits? de retrait|dangers? graves?(?: et imminents?)?")],
+    si: [
+      mots(
+        "droits? de retrait|dangers? graves?(?: et imminents?)?|refuse\\w* (?:\\w+ ){0,8}(?:dangereu\\w*|danger|risque)|(?:dangereu\\w*|danger) (?:\\w+ ){0,5}refuse\\w*",
+      ),
+    ],
     dit: {
       titre: "Le droit de retrait",
       texte:
@@ -52,7 +56,7 @@ export const REGLES_TRAVAIL: readonly RegleDite[] = [
         "port(?:er|e)? (?:de |des |une )?charges?(?: lourdes?)?|charges? lourdes?|poids (?:max\\w*|a porter|autorise)|(?:combien|quel poids) (?:\\w+ ){0,5}porter|troubles? musculo ?squelettiques?|musculosquelettiques?|tms|manutention",
       ),
     ],
-    sauf: mots(`${CHIFFRE}|personnel|sociales?|plateaux?|mineure?s?|1[4-7] ans`),
+    sauf: mots(`${CHIFFRE}|personnel|sociales?|plateaux?|mineure?s?|1[4-7] ans|enceintes?`),
     dit: {
       titre: "Porter des charges",
       texte:

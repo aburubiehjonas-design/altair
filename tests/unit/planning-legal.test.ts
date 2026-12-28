@@ -108,6 +108,11 @@ describe("contrôles légaux du planning", () => {
       "Shift de 6h le 07/12 : pause de 20 min dès 6 h (C. trav. L3121-16)",
     );
     expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "15:59")], [])).toEqual([]);
+    // Deux postes à la suite, 8 h d'affilée : signalé (C02-290) ; une coupure ou une pause notée : non.
+    const two = (next: string, pause = 0) =>
+      msgs(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "14:00"), sh(MON, next, "18:00", pause)], []));
+    expect(two("14:00")).toEqual(["Shift de 8h le 07/12 : pause de 20 min dès 6 h (C. trav. L3121-16)"]);
+    expect([two("14:00", 20), two("15:00")]).toEqual([[], []]);
   });
 
   it("travailleur de nuit, 1er mai, moyenne sur 12 semaines", () => {

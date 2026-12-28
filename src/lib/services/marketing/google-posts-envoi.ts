@@ -11,6 +11,7 @@ import {
   type GoogleFetcher,
   listLocalPosts,
   createLocalPost,
+  updateLocalPostText,
   GoogleError,
 } from "@/lib/google/business";
 import { inPublishHours, MAX_ATTEMPTS, retryAt } from "@/lib/google/publishing";
@@ -499,12 +500,13 @@ type Issue = "published" | "failed" | "waiting" | "blocked" | "stop" | null;
  * « publiée » (avec son nom Google) pour pouvoir être retirée. Renvoie false si l'actualité avait été annulée.
  */
 async function finir(
-  { p, claimed: { attempts }, actor, dbx }: Essai,
+  { p, claimed, actor, dbx }: Essai,
   status: GooglePostStatus,
   extra: Partial<typeof P.$inferInsert>,
   /** Alerte écrite avec le statut (C16-225) : l'une ne part pas sans l'autre. */
   tell?: { title: string; body: string },
 ) {
+  const { attempts } = claimed;
   return dbx.transaction(async (tx) => {
     const from: GooglePostStatus[] = status === "publie" ? ["publishing", "annule"] : ["publishing"];
     const done = await tx
@@ -525,6 +527,8 @@ async function finir(
             error: extra.lastError ?? null,
             googleName: extra.googleName ?? null,
             blockedWords: extra.blockedWords ?? null,
+            // Texte de cet essai : Google l'a peut-être mis en ligne (voir `dejaEnLigne`).
+            ...(status === "echec" ? { summary: claimed.summary } : {}),
           }
         : { status: "annule", attempts, cancelledDuringSend: true, error: extra.lastError ?? null },
     });
@@ -621,6 +625,52 @@ async function envoiRate(essai: Essai, e: unknown): Promise<Issue> {
   return "failed";
 }
 
+/**
+ * Essai précédent déjà en ligne : Google a pu créer l'actualité tout en répondant « indisponible » (503), et la renvoyer la
+ * mettait deux fois sur la fiche (C21-265). Cherchée avant tout nouvel essai, y compris demandé par une personne.
+ */
+async function dejaEnLigne({ claimed, dbx }: Essai, token: string, loc: string, f?: GoogleFetcher) {
+  const J = schema.auditLog;
+  const avant = await dbx
+    .select({ after: J.after })
+    .from(J)
+    .where(
+      and(
+        eq(J.organizationId, claimed.organizationId),
+        eq(J.entityType, "google_post"),
+        eq(J.entityId, claimed.id),
+        eq(J.action, "google_post.publish"),
+      ),
+    );
+  if (!avant.length) return null;
+  // Texte réécrit depuis la panne : c'est l'ancien qui est peut-être en ligne (C21-268).
+  const textes = [
+    claimed.summary,
+    ...avant
+      .map((a) => (a.after as { summary?: unknown } | null)?.summary)
+      .filter((t): t is string => typeof t === "string"),
+  ];
+  const since = claimed.createdAt.getTime() - 5 * 60_000;
+  const memes = (await listLocalPosts(token, loc, f)).filter(
+    (x) => x.name && textes.some((t) => sameText(x.summary, t)) && (!x.createTime || x.createTime.getTime() >= since),
+  );
+  if (!memes.length) return null;
+  // Une autre actualité d'ALTAIR au même texte n'est pas celle-ci.
+  const connues = await dbx
+    .select({ name: P.googleName })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, claimed.organizationId),
+        inArray(
+          P.googleName,
+          memes.map((x) => x.name!),
+        ),
+      ),
+    );
+  return memes.find((x) => !connues.some((k) => k.name === x.name)) ?? null;
+}
+
 /** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
 async function publishOne(
   p: DuePost,
@@ -644,6 +694,20 @@ async function publishOne(
   const ctaUrl = await liveBookingLink(claimed.ctaUrl, p.organizationId, p.establishmentId, dbx);
   let sent: Awaited<ReturnType<typeof createLocalPost>>;
   try {
+    const trouvee = await dejaEnLigne(essai, token, loc, f);
+    if (trouvee) {
+      if (!sameText(trouvee.summary, claimed.summary))
+        await updateLocalPostText(token, trouvee.name!, claimed.summary, f);
+      await finir(essai, "publie", {
+        googleName: trouvee.name,
+        googleState: trouvee.state,
+        searchUrl: trouvee.searchUrl,
+        publishedAt: trouvee.createTime ?? now,
+        lastError: null,
+        nextAttemptAt: null,
+      });
+      return "published";
+    }
     sent = await createLocalPost(
       token,
       loc,

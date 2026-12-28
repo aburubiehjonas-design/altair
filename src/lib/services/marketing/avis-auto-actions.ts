@@ -1,10 +1,12 @@
 import { CANCELLED_BY_PERSON, REMOVED_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
+import { logged } from "@/lib/fallback";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
 import {
   REPLY_MAX_BYTES,
   deleteReply,
+  peutEtreFait,
   getReview as googleGetReview,
   mapReview,
   type GoogleFetcher,
@@ -14,11 +16,13 @@ import { leftoverMarkers } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { automationState } from "@/lib/services/steering/automation-state";
 import {
   accessToken,
   isConnected,
   orgConnection,
   locationOf,
+  noterApresGoogle,
   establishmentConnection,
 } from "@/lib/services/marketing/google-connection";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
@@ -131,6 +135,31 @@ export async function canPublishReply(
     isConnected(await orgConnection(ctx.organizationId, dbx)) &&
     !!locationOf(await establishmentConnection(ctx.organizationId, review.establishmentId, dbx))
   );
+}
+
+/**
+ * Ce qui retient toutes les réponses de l'organisation, dit avec les mots à afficher ; null si elles partent. L'écran promettait
+ * « sur Google dans la minute » pendant l'arrêt d'urgence ou une connexion coupée, et la réponse attendait sans explication.
+ */
+export async function replyHold(
+  ctx: AccessContext,
+  dbx: DB = defaultDb,
+): Promise<{ kind: "arret" | "coupee"; text: string } | null> {
+  assertPermission(ctx, "reviews.view");
+  if (await orgIsDemo(ctx.organizationId, dbx)) return null;
+  if ((await automationState(ctx.organizationId, dbx)).paused)
+    return {
+      kind: "arret",
+      text: "Arrêt d'urgence des automatisations actif : aucune réponse ne part sur Google tant qu'il dure. L'assistance ALTAIR peut le lever.",
+    };
+  const org = await orgConnection(ctx.organizationId, dbx);
+  // Jamais relié : rien n'attend, et la page le propose déjà.
+  if (org?.status === "error")
+    return {
+      kind: "coupee",
+      text: "Connexion Google coupée : les réponses prévues attendent et partiront quand le compte sera relié de nouveau.",
+    };
+  return null;
 }
 
 /**
@@ -302,7 +331,14 @@ export async function removePublishedReply(
   const online = mapReview(await googleGetReview(token, r.externalName!, f))?.reply;
   if (online && !sameReply(online.text, text)) throw new AutopublishError(changed);
   // Refusée ou déjà retirée chez Google : rien n'y est visible, le retrait reste sans danger.
-  await deleteReply(token, r.externalName!, f);
+  await deleteReply(token, r.externalName!, f).catch(async (e) => {
+    // Coupure après l'envoi : la réponse est peut-être déjà retirée (C21-266).
+    const brut = peutEtreFait(e)
+      ? await googleGetReview(token, r.externalName!, f).catch(logged("Google : relecture de la réponse", null))
+      : null;
+    const lu = brut && mapReview(brut);
+    if (!lu || lu.reply) throw e;
+  });
   const values = {
     status: "cancelled",
     rating: r.rating,
@@ -315,7 +351,7 @@ export async function removePublishedReply(
     googleReplyState: "DELETED",
     updatedAt: now,
   };
-  await dbx.transaction(async (tx) => {
+  await noterApresGoogle(dbx, async (tx) => {
     // Avis supprimé pendant l'appel à Google : la réponse y est retirée, il ne reste rien à mettre à jour ici.
     if ((await reserverAvis(tx, ctx.organizationId, [reviewId])).size) {
       await tx

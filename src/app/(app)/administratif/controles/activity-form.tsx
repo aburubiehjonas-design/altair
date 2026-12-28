@@ -59,7 +59,7 @@ export function ActivityForm({
         {ACTIVITY_QUESTIONS.map((x) => (
           <input key={x.flag} type="hidden" name={`avant_${x.flag}`} value={say(activity[x.flag])} />
         ))}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
           <label className="block text-meta font-medium">
             <span className="mb-1.5 block">Type</span>
             {kindEditable ? (

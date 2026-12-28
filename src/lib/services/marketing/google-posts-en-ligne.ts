@@ -4,12 +4,13 @@
  */
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { logged } from "@/lib/fallback";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { type GoogleFetcher, updateLocalPostText } from "@/lib/google/business";
+import { getLocalPost, type GoogleFetcher, peutEtreFait, updateLocalPostText } from "@/lib/google/business";
 import { isGone } from "@/lib/google/moderation";
 import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { writeAudit } from "@/lib/services/core/audit";
-import { accessToken, safeError } from "@/lib/services/marketing/google-connection";
+import { accessToken, noterApresGoogle, safeError } from "@/lib/services/marketing/google-connection";
 import { checkContent } from "@/lib/services/marketing/google-posts";
 import { GooglePostError, P, getPostRow, orgIsDemo } from "@/lib/services/marketing/google-posts-commun";
 
@@ -51,30 +52,44 @@ export async function correctOnGoogle(
   }
   let state: string | null;
   try {
-    state = (await updateLocalPostText(token, p.googleName, summary, f)).state;
+    state = await updateLocalPostText(token, p.googleName, summary, f).then(
+      (g) => g.state,
+      async (e) => {
+        // Coupure après l'envoi : Google a peut-être pris le texte. Relu avant de dire « refusé » (C21-266).
+        const lu = peutEtreFait(e)
+          ? await getLocalPost(token, p.googleName!, f).catch(logged("Google : relecture de l'actualité", null))
+          : null;
+        if (lu?.summary?.trim() !== summary.trim()) throw e;
+        return lu.state;
+      },
+    );
   } catch (e) {
     await ecrire(summary, p.summary); // Refusée par Google : l'ancien texte, toujours en ligne, revient.
     throw new GooglePostError(
       isGone(e) ? "Cette actualité n'est plus sur Google : reprenez son texte dans une nouvelle." : safeError(e),
     );
   }
-  await dbx.transaction(async (tx) => {
-    const done = await tx
-      .update(P)
-      // Google relit le nouveau texte : son avis est suivi comme après une première publication.
-      .set({ googleState: state ?? "PROCESSING", updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
-      .returning({ id: P.id });
-    if (!done.length) return; // Retirée au même moment par un collègue : rien à noter.
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google_post.correct",
-      entityType: "google_post",
-      entityId: p.id,
-      before: { summary: p.summary },
-      after: { summary },
-    });
-  });
+  await noterApresGoogle(
+    dbx,
+    async (tx) => {
+      const done = await tx
+        .update(P)
+        // Google relit le nouveau texte : son avis est suivi comme après une première publication.
+        .set({ googleState: state ?? "PROCESSING", updatedAt: now })
+        .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
+        .returning({ id: P.id });
+      if (!done.length) return; // Retirée au même moment par un collègue : rien à noter.
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "google_post.correct",
+        entityType: "google_post",
+        entityId: p.id,
+        before: { summary: p.summary },
+        after: { summary },
+      });
+    },
+    GooglePostError,
+  );
   return true;
 }

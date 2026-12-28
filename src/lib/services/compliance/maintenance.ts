@@ -29,6 +29,7 @@ import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 import { isNamedTopic } from "@/lib/admin/registers";
@@ -180,6 +181,11 @@ export async function saveEquipmentDetails(
     throw new MaintenanceError("La ligne des locaux garde son nom : c'est elle qui reçoit les pannes sans équipement.");
   if (d.installedOn && d.warrantyUntil && d.warrantyUntil < d.installedOn)
     throw new MaintenanceError("La garantie ne peut pas finir avant la mise en service.");
+  // Le premier entretien se compte depuis cette date : « 2062 » pour « 2026 » éteignait ses rappels (C06-344).
+  if (d.installedOn && d.installedOn !== before.installedOn && d.installedOn > parisDay(new Date()))
+    throw new MaintenanceError("La mise en service ne peut pas être dans le futur : vérifiez l'année.");
+  const far = yearTooFar(d.installedOn ?? parisDay(new Date()), d.warrantyUntil, 30);
+  if (far && d.warrantyUntil !== before.warrantyUntil) throw new MaintenanceError(far);
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.equipment).set(d).where(eq(schema.equipment.id, id)).returning();
     const replanned = await replanRegister(tx, ctx, id, before.serviceEveryMonths, row!.serviceEveryMonths);
@@ -1183,6 +1189,8 @@ export async function recordIntervention(
   if (d.performedOn > today) throw new MaintenanceError("L'intervention ne peut pas être datée dans le futur.");
   if (d.nextDueOn && d.nextDueOn <= d.performedOn)
     throw new MaintenanceError("La prochaine échéance doit être après l'intervention.");
+  const far = yearTooFar(d.performedOn, d.nextDueOn);
+  if (far) throw new MaintenanceError(far);
   // La date calculée n'est pas écrite sur l'intervention, qui ne se modifie plus : elle suit la périodicité de la fiche.
   const nextDueOn =
     d.nextDueOn ??

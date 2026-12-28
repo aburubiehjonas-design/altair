@@ -15,9 +15,11 @@ export const timesheetTitle = (month: string) => `Heures du mois ${deNom(monthLa
 
 export interface TimesheetShift extends DayShift {
   date: string;
+  establishmentId: string;
 }
 export interface TimesheetEvent extends DayClockEvent {
   day: string;
+  establishmentId: string;
 }
 export interface TimesheetAbsence {
   date: string;
@@ -69,6 +71,36 @@ export function monthDays(month: string): string[] {
 }
 const isoWeekday = (iso: string) => (new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7;
 
+/**
+ * Heures d'une journée : chaque restaurant avec sa propre règle, puis la somme, comme à la paie (C02-291). Midi validé ici et
+ * soir pointé ailleurs : le relevé signé ne gardait que le pointage. La méthode affichée est la moins sûre des deux.
+ */
+function hoursOfDay(shifts: readonly TimesheetShift[], events: readonly TimesheetEvent[]) {
+  const sites = [...new Set([...shifts, ...events].map((x) => x.establishmentId))];
+  const parts = sites.map((site) => {
+    const ev = events.filter((e) => e.establishmentId === site);
+    const ok = ev.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
+    return {
+      h: chooseDayMinutes(
+        shifts.filter((s) => s.establishmentId === site),
+        ev,
+        { plannedFallback: "any" },
+      ),
+      sessions: ok.length ? buildSessions(ok).sessions : [],
+    };
+  });
+  const sum = (f: (h: (typeof parts)[number]["h"]) => number) => parts.reduce((n, x) => n + f(x.h), 0);
+  const methods = new Set(parts.flatMap((x) => (x.h.method ? [x.h.method] : [])));
+  return {
+    plannedMin: sum((h) => h.plannedMin),
+    minutes: sum((h) => h.minutes),
+    pendingClock: sum((h) => h.pendingClock),
+    method: (["planning", "clock", "validated"] as const).find((m) => methods.has(m)) ?? null,
+    partial: parts.some((x) => x.h.partial) || (methods.has("validated") && methods.size > 1),
+    sessions: parts.flatMap((x) => x.sessions).sort((a, b) => a.start.getTime() - b.start.getTime()),
+  };
+}
+
 export function timesheetDays(
   month: string,
   shifts: readonly TimesheetShift[],
@@ -76,11 +108,11 @@ export function timesheetDays(
   absences: readonly TimesheetAbsence[],
 ): TimesheetDay[] {
   return monthDays(month).map((date) => {
-    const mine = shifts.filter((s) => s.date === date);
-    const ev = events.filter((e) => e.day === date);
-    const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
-    const ok = ev.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
-    const sessions = ok.length ? buildSessions(ok).sessions : [];
+    const mine = shifts.filter((s) => s.date === date).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const { sessions, ...h } = hoursOfDay(
+      mine,
+      events.filter((e) => e.day === date),
+    );
     const abs = absences
       .filter((a) => a.date === date)
       .map(
@@ -94,11 +126,7 @@ export function timesheetDays(
         .join(", "),
       clocked: sessions.map((s) => `${parisHHMM(s.start)}-${s.end ? parisHHMM(s.end) : "?"}`).join(", "),
       absence: abs.join(", "),
-      plannedMin: h.plannedMin,
-      minutes: h.minutes,
-      method: h.method,
-      pendingClock: h.pendingClock,
-      partial: h.partial,
+      ...h,
     };
   });
 }

@@ -123,6 +123,8 @@ export async function savePushSubscription(
           p256dh: v.keys.p256dh,
           auth: v.keys.auth,
           label,
+          // Changé de main : relié par cette personne maintenant (C16-348, `moveWaitingPush`).
+          createdAt: sql`CASE WHEN ${S.userId} <> excluded.user_id THEN now() ELSE ${S.createdAt} END`,
         },
       })
       .returning({ id: S.id });

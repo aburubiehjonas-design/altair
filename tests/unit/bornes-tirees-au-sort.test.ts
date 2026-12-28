@@ -290,16 +290,16 @@ describe("HACCP", () => {
     expect([dlc(0), dlc(3), dlc(MAX_LABEL_DAYS)]).toEqual(["2026-12-28", "2026-12-31", "2027-03-28"]);
     expect([dlc(null), dlc(-1), dlc(1.5), dlc(MAX_LABEL_DAYS + 1)]).toEqual([null, null, null, null]);
   });
-  it("non-conformités : sept jours en arrière, page du bon registre", () => {
+  it("non-conformités : sept journées, aujourd'hui compris (C01-426), page du bon registre", () => {
     expect(nonConformLink({ temperatures: 0 }, "e", "2026-12-28")).toBeNull();
     expect(nonConformLink({ temperatures: 2 }, "e", "2026-12-28")).toEqual({
       total: 2,
       hint: "Relevés 2",
-      href: "/haccp/temperatures?e=e&from=2026-12-21&to=2026-12-28&nc=1",
+      href: "/haccp/temperatures?e=e&from=2026-12-22&to=2026-12-28&nc=1",
     });
     expect(nonConformLink({ huiles: 1, temperatures: 2 }, "e", "2026-12-28")).toMatchObject({
       total: 3,
-      href: "/haccp/historique?e=e&from=2026-12-21&to=2026-12-28&m=temperatures",
+      href: "/haccp/historique?e=e&from=2026-12-22&to=2026-12-28&m=temperatures",
     });
   });
   it("présent à cette heure : début et fin compris, service de nuit aussi", () => {

@@ -36,12 +36,14 @@ export const MAIL_KIND_LABEL: Record<string, string> = {
   reservation_liste_attente: "Liste d'attente",
   reservation_modification: "Réservation modifiée",
   resume_nuit: "Résumé de la nuit",
+  resume_rappels: "Rappels réunis",
   signature_code: "Code de signature",
   signature_demande: "Document à signer",
   signature_faite: "Document signé",
   signature_refus: "Signature refusée",
   signature_relance: "Relance de signature",
   suspension: "Compte suspendu",
+  telephone_perdu: "Téléphone injoignable",
   test: "Test",
 };
 

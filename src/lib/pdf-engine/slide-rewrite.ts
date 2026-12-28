@@ -55,12 +55,13 @@ export function standardFont(name: string): StandardFonts {
   );
 }
 
+export const DRAWN_FILE = "champs-dessines.pdf";
 /**
  * Champs remplis, tampons et annotations dessinés dans la page : LibreOffice ne lit que ce que la page dessine elle-même. Rend `path` si qpdf
  * n'y arrive pas ou y perd des mots (réponse dont la police manque au formulaire).
  */
 export async function drawnFields(dir: string, path: string): Promise<string> {
-  const out = join(dir, "champs-dessines.pdf");
+  const out = join(dir, DRAWN_FILE);
   const r = await runEngine("qpdf", ["--generate-appearances", "--flatten-annotations=screen", path, out], {
     cwd: dir,
   });

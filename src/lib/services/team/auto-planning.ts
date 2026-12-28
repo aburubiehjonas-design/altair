@@ -15,6 +15,7 @@ import { isActiveOn } from "@/lib/team/hr";
 import { weekContract, workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
 import { permitCheck } from "@/lib/services/team/planning-semaine-alertes";
+import { semainesAvant } from "@/lib/services/team/planning-semaine-lectures";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { revenueBasis } from "@/lib/team/auto-planning-habitudes";
 import { todayParis } from "@/lib/web/scope";
@@ -190,6 +191,9 @@ export async function autoPlanningProposal(
       ])
     : [[], [], [], [], []];
 
+  // Moyenne de 12 semaines : la proposition ne la fait pas dépasser (C02-289).
+  const previousWeeks = await semainesAvant(ctx, monday, empIds, dbx);
+
   // Ventes prévues : budget saisi > prévision corrigée du calendrier > rien.
   const source: Record<string, "budget" | "prevision" | "aucune"> = {};
   const sales = new Map<string, string>();
@@ -274,6 +278,7 @@ export async function autoPlanningProposal(
           checks: {
             regime: workRegime(c),
             birthDate: e.birthDate,
+            previousWeeksMinutes: [...previousWeeks(e.id)],
             ...weekContract(days.map((d) => own.find((k) => isActiveOn(k, d)))),
             workPermitExpiry: permitCheck(e),
             availability: availability.filter((a) => a.employeeId === e.id),

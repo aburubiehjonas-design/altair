@@ -10,6 +10,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { type ReplacementCandidate, rankReplacements } from "@/lib/team/replacement";
 import { PlanningError } from "@/lib/services/team/planning-commun";
 import { permitCheck } from "@/lib/services/team/planning-semaine-alertes";
+import { semainesAvant } from "@/lib/services/team/planning-semaine-lectures";
 
 /* ── Remplaçant pour un shift (audit RH v0.610, lot 4, v0.633) ─────────── */
 
@@ -81,6 +82,8 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
           and(eq(AV.organizationId, ctx.organizationId), inArray(AV.employeeId, ids), ne(AV.status, "disponible")),
         ),
   ]);
+  // Moyenne de 12 semaines : un collègue déjà au plus haut n'est pas proposé sans le dire (C02-289).
+  const previousWeeks = await semainesAvant(ctx, monday, ids, dbx);
   const candidates: ReplacementCandidate[] = [];
   for (const { e, estName } of emps) {
     const c = contracts.find((x) => x.employeeId === e.id && isActiveOn(x, shift.date));
@@ -93,6 +96,7 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
       opts: {
         regime: workRegime(c),
         birthDate: e.birthDate,
+        previousWeeksMinutes: [...previousWeeks(e.id)],
         ...weekContract(weekDates(monday).map((d) => contracts.find((x) => x.employeeId === e.id && isActiveOn(x, d)))),
         workPermitExpiry: permitCheck(e),
         availability: avail.filter((a) => a.employeeId === e.id),
