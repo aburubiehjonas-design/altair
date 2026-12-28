@@ -11,7 +11,6 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, type Reliability } from "@/lib/finance";
 import { foodCostFigures, type FoodCostRow, type FoodCostSales } from "@/lib/stock/food-cost";
 import { totalsByZone } from "@/lib/stock/storage-zones";
-import { getInventory } from "@/lib/services/purchasing/stock";
 import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -62,11 +61,7 @@ async function salesForPeriodUnchecked(
 export async function foodCostReport(ctx: AccessContext, openingId: string, closingId: string, dbx: DB = defaultDb) {
   const gap = await theoreticalGap(ctx, openingId, closingId, dbx);
   const est = gap.closing.establishmentId;
-  const [closingInv, openingInv] = await Promise.all([
-    getInventory(ctx, closingId, dbx),
-    getInventory(ctx, openingId, dbx),
-  ]);
-  const zoneTotals = (lines: NonNullable<typeof closingInv>["lines"]) =>
+  const zoneTotals = (lines: typeof gap.countedLines.opening) =>
     totalsByZone(lines.map((l) => ({ zone: l.zone, value: l.line.value })));
 
   // Produits comptés au début mais pas à la fin : stock final inconnu, exclus des deux côtés (comme dans l'écart théorique).
@@ -112,11 +107,11 @@ export async function foodCostReport(ctx: AccessContext, openingId: string, clos
     stock: {
       opening: {
         value: gap.opening.totalValue ? Money.of(gap.opening.totalValue) : null,
-        zones: openingInv ? zoneTotals(openingInv.lines) : [],
+        zones: zoneTotals(gap.countedLines.opening),
       },
       closing: {
         value: gap.closing.totalValue ? Money.of(gap.closing.totalValue) : null,
-        zones: closingInv ? zoneTotals(closingInv.lines) : [],
+        zones: zoneTotals(gap.countedLines.closing),
       },
     },
   };

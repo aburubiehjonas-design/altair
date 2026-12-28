@@ -6,6 +6,7 @@
  */
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
@@ -20,16 +21,17 @@ import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rule
 import {
   bestPostingTimes,
   ideaCaption,
-  mentionsSubject,
   repeatKey,
   repetitionWarnings,
+  spokenText,
+  subjectIn,
   type BestTime,
   type PlannedPost,
 } from "@/lib/social/insights";
 import { encoreVisible } from "@/lib/services/marketing/deja-annonce";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
-import { announcesClosure, mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
+import { announcesClosure, momentIn, reviewIn } from "@/lib/social/deja-dit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -37,6 +39,80 @@ const P = schema.socialPosts,
   V = schema.studioVisuals,
   S = schema.socialSettings;
 const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/**
+ * Ventes lues pour les horaires conseillés (90 jours) et les plats les plus vendus (30 jours) : gardées tant qu'aucune vente du
+ * restaurant n'a changé sur la période. Relire des dizaines de milliers de lignes prenait la moitié de la page (C10-142).
+ */
+const TICKETS = new LectureGardee<Awaited<ReturnType<typeof readTickets>>>((v) => v.length);
+const SELLERS = new LectureGardee<Awaited<ReturnType<typeof readSellers>>>((v) => v.length);
+const salesPrint = (org: string, est: string, from: string, to: string) => () =>
+  empreinteDe(defaultDb, [{ suivie: "sales_entries", org, scopes: [est], jours: { from, to } }]);
+
+/** Nombre de tickets par jour de semaine et par heure, 90 jours. Ne vérifie aucun droit. */
+export function ticketsByHourUnchecked(org: string, est: string, today: string, dbx: DB) {
+  const read = () => readTickets(org, est, today, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : lecture directe.
+  if (dbx !== defaultDb) return read();
+  return TICKETS.lire(`${org}|${est}|${today}`, salesPrint(org, est, addDaysIso(today, -90), today), read);
+}
+
+/** Trente produits les plus vendus, 30 jours. Ne vérifie aucun droit. */
+export function bestSellersUnchecked(org: string, est: string, today: string, dbx: DB) {
+  const read = () => readSellers(org, est, today, dbx);
+  if (dbx !== defaultDb) return read();
+  return SELLERS.lire(`${org}|${est}|${today}`, salesPrint(org, est, addDaysIso(today, -30), today), read);
+}
+
+async function readTickets(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const E = schema.salesEntries;
+  // Chaque ticket gardé une fois, puis compté par jour de semaine et par heure : « count(distinct …) » triait toutes les
+  // lignes de vente sous forme de texte (C10-068).
+  const tickets = dbx
+    .selectDistinct({
+      day: E.businessDate,
+      hour: sql<number>`extract(hour from ${E.soldTime})::int`.as("heure"),
+      ref: sql<string>`coalesce(${E.ticketRef}, ${E.id}::text)`.as("ticket"),
+    })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, organizationId),
+        eq(E.establishmentId, establishmentId),
+        sql`${E.soldTime} IS NOT NULL`,
+        gte(E.businessDate, addDaysIso(today, -90)),
+        lte(E.businessDate, today),
+      ),
+    )
+    .as("tickets");
+  return dbx
+    .select({
+      dow: sql<number>`extract(dow from ${tickets.day})::int`,
+      hour: tickets.hour,
+      tickets: sql<number>`count(*)::int`,
+    })
+    .from(tickets)
+    .groupBy(sql`1`, sql`2`);
+}
+
+async function readSellers(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const E = schema.salesEntries;
+  return dbx
+    .select({ product: E.product, qty: sql<string>`sum(coalesce(${E.quantity}, 1))` })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, organizationId),
+        eq(E.establishmentId, establishmentId),
+        sql`${E.product} IS NOT NULL`,
+        gte(E.businessDate, addDaysIso(today, -30)),
+        lte(E.businessDate, today),
+      ),
+    )
+    .groupBy(E.product)
+    .orderBy(desc(sql`sum(coalesce(${E.quantity}, 1))`), asc(E.product))
+    .limit(30);
+}
 
 /** Horaires conseillés d'un établissement. Ne vérifie aucun droit : appelé par le planificateur ou après vérification. */
 export async function bestTimesUnchecked(
@@ -70,34 +146,7 @@ export async function bestTimesUnchecked(
       const d = parisDay(p.publishedAt!);
       return { weekday: weekdayOf(d), hour: Number(parisTime(p.publishedAt!).slice(0, 2)), reach, interactions };
     });
-  const E = schema.salesEntries;
-  // Chaque ticket gardé une fois, puis compté par jour de semaine et par heure : « count(distinct …) » triait toutes les
-  // lignes de vente sous forme de texte (C10-068).
-  const tickets = dbx
-    .selectDistinct({
-      day: E.businessDate,
-      hour: sql<number>`extract(hour from ${E.soldTime})::int`.as("heure"),
-      ref: sql<string>`coalesce(${E.ticketRef}, ${E.id}::text)`.as("ticket"),
-    })
-    .from(E)
-    .where(
-      and(
-        eq(E.organizationId, organizationId),
-        eq(E.establishmentId, establishmentId),
-        sql`${E.soldTime} IS NOT NULL`,
-        gte(E.businessDate, addDaysIso(today, -90)),
-        lte(E.businessDate, today),
-      ),
-    )
-    .as("tickets");
-  const rows = await dbx
-    .select({
-      dow: sql<number>`extract(dow from ${tickets.day})::int`,
-      hour: tickets.hour,
-      tickets: sql<number>`count(*)::int`,
-    })
-    .from(tickets)
-    .groupBy(sql`1`, sql`2`);
+  const rows = await ticketsByHourUnchecked(organizationId, establishmentId, today, dbx);
   return bestPostingTimes({
     posts: postStats,
     tickets: rows.map((r) => ({ weekday: r.dow, hour: r.hour, tickets: r.tickets })),
@@ -244,11 +293,14 @@ export async function socialInsights(
     addDaysIso(today, 30),
     dbx,
   );
-  const live = planned.filter((p) => counts(p, today));
+  // Chaque légende préparée une seule fois : elle l'était pour chaque plat et chaque moment (C10-142).
+  const live = planned.filter((p) => counts(p, today)).map((p) => ({ ...p, spoken: spokenText(p.caption) }));
   // Sujet déjà traité : titre du visuel, ou nom du plat / du moment écrit dans la légende d'une photo.
-  const recent = live.filter((p) => p.day >= addDaysIso(today, -repeatDays));
+  const since = addDaysIso(today, -repeatDays);
+  const recent = live.filter((p) => p.day >= since);
+  const recentKeys = new Set(recent.map((p) => p.key));
   const alreadyTold = (subject: string) =>
-    recent.some((p) => p.key === repeatKey(subject) || mentionsSubject(p.caption, subject));
+    recentKeys.has(repeatKey(subject)) || recent.some((p) => subjectIn(p.spoken, subject));
   const ideas: ContentIdea[] = [];
   // MKT-03 (choix de Jonas du 17/12 : « Partir d'une photo ») : une idée mène à « Programmer » à partir d'une photo.
   // L'idée est retrouvée par sa clé : son texte et sa photo sont déjà en place à l'ouverture.
@@ -261,7 +313,7 @@ export async function socialInsights(
     closedDays(ctx.organizationId, e.id, today, addDaysIso(today, 60), dbx),
   ]);
   for (const m of seasonalMoments(today)) {
-    if (recent.some((p) => p.key === repeatKey(m.label) || mentionsMoment(p.caption, m.code))) continue;
+    if (recentKeys.has(repeatKey(m.label)) || recent.some((p) => momentIn(p.spoken, m.code))) continue;
     ideas.push({
       key: `moment:${m.code}`,
       kind: "moment",
@@ -275,23 +327,8 @@ export async function socialInsights(
 
   // Plats les plus vendus sur 30 jours, pas publiés récemment ; fiche avec photo d'abord.
   if (hasPermission(ctx, "recipes.view") && hasPermission(ctx, "sales.view")) {
-    const E = schema.salesEntries,
-      R = schema.recipes;
-    const sold = await dbx
-      .select({ product: E.product, qty: sql<string>`sum(coalesce(${E.quantity}, 1))` })
-      .from(E)
-      .where(
-        and(
-          eq(E.organizationId, ctx.organizationId),
-          eq(E.establishmentId, e.id),
-          sql`${E.product} IS NOT NULL`,
-          gte(E.businessDate, addDaysIso(today, -30)),
-          lte(E.businessDate, today),
-        ),
-      )
-      .groupBy(E.product)
-      .orderBy(desc(sql`sum(coalesce(${E.quantity}, 1))`))
-      .limit(30);
+    const R = schema.recipes;
+    const sold = await bestSellersUnchecked(ctx.organizationId, e.id, today, dbx);
     const carte = await dbx
       .select({ id: R.id, name: R.name, course: R.course, createdAt: R.createdAt })
       .from(R)
@@ -320,8 +357,8 @@ export async function socialInsights(
         mediaId: photos.get(r!.id) ?? null,
       });
     // Nouveautés de la carte (fiches créées depuis 21 jours).
-    const since = new Date(now.getTime() - 21 * 86_400_000);
-    for (const r of recipes.filter((x) => x.createdAt >= since && !alreadyTold(x.name)).slice(0, 3)) {
+    const newSince = new Date(now.getTime() - 21 * 86_400_000);
+    for (const r of recipes.filter((x) => x.createdAt >= newSince && !alreadyTold(x.name)).slice(0, 3)) {
       if (ideas.some((i) => i.key === `plat:${r.id}`)) continue;
       ideas.push({
         key: `nouveau:${r.id}`,
@@ -360,7 +397,7 @@ export async function socialInsights(
       quote = anonymizeReviewExcerpt(r.text!, r.author, 400);
       // Déjà cité dans une publication récente : l'avis suivant (C04-366).
       const long = quote.length >= 20;
-      const again = long && live.some((p) => quotesReview(p.caption, quote));
+      const again = long && live.some((p) => reviewIn(p.spoken, quote));
       if (long && !again) break;
       told ||= again;
       quote = "";
