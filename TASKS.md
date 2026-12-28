@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.19700.0 : audit 360° chantier 11, tours 147 à 149 : suppressions et confirmations rejouées (rien), curseur du clavier gardé quand un bouton disparaît (C11-192), planning vue Jour qui garde son jour (C11-193).
+- [x] v0.3250.0 : audit 360° chantier 11, tours 147 à 149 : suppressions et confirmations rejouées (rien), curseur du clavier gardé quand un bouton disparaît (C11-192), planning vue Jour qui garde son jour (C11-193).
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3233.0 : audit 360° chantier 11, tours 144 et 145 : « Retour » du téléphone ferme ce qui est ouvert (C11-187), gestes du planning (C11-188, C11-189), signature au doigt (C11-190, C11-191)
 - [x] v0.3235.0 : aide, 3 guides et réponses du quotidien (audit 360°, tours 170 à 172)
