@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 108 à 110 (v0.3069.0) : sujets déjà publiés à la main, avis reproposé, faux « même sujet », publication retirée d'Instagram (C04-365 à C04-368).
 - [x] Audit 360°, chantier 04 Marketing, tours 105 à 107 (v0.3038.0) : auteur des publications automatiques, mots interdits à la validation, résumé du mois et compte bloqué (C04-361 à C04-364, CA04-14).
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.3047.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
 - [x] Audit 360°, chantier 08, tours 127 à 129 (v0.3060.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom (C08-282).
