@@ -18,7 +18,7 @@ import {
   type SalesDetailFilters,
   type TicketQuery,
 } from "@/lib/finance";
-import { listSalePayments, listSales, listSalesForAnalysis } from "@/lib/services/finance/sales";
+import { listSalePayments, listSales, listSalesForAnalysis, salesPrint } from "@/lib/services/finance/sales";
 import { servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -214,18 +214,58 @@ export async function listTickets(
   dbx: DB = defaultDb,
 ) {
   await guard(ctx, establishmentIds, dbx);
-  const [sales, payments, servicePeriods, org] = await Promise.all([
-    listSales(ctx, establishmentIds, period, dbx),
-    listSalePayments(ctx, establishmentIds, period, dbx),
+  const [servicePeriods, org] = await Promise.all([
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     getOrganization(ctx, dbx),
+  ]);
+  const query = safeFilters(ctx, q),
+    withServerDetail = hasPermission(ctx, "team.view");
+  const load = () => ticketsPage(ctx, establishmentIds, period, query, withServerDetail, servicePeriods, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : calcul direct.
+  const page =
+    dbx !== defaultDb || !establishmentIds.length
+      ? await load()
+      : await KEPT_PAGES.lire(
+          JSON.stringify([
+            ctx.organizationId,
+            [...establishmentIds].sort(),
+            period.from,
+            period.to,
+            query,
+            withServerDetail,
+          ]),
+          async () => JSON.stringify([await salesPrint(ctx, establishmentIds, period, dbx), [...servicePeriods]]),
+          load,
+        );
+  return { ...page, isDemo: org?.isDemo ?? false };
+}
+
+/**
+ * Page de tickets déjà composée, gardée tant qu'aucune vente, aucun paiement ni aucun horaire n'a changé (vitesse, tour 115) :
+ * seulement ses 50 tickets et ses choix de filtres, jamais toutes les lignes de la période.
+ */
+const KEPT_PAGES = new LectureGardee<Awaited<ReturnType<typeof ticketsPage>>>((v) =>
+  v.rows.reduce((n, t) => n + 2 + t.lines.length, 100),
+);
+
+async function ticketsPage(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  query: TicketQuery,
+  withServerDetail: boolean,
+  servicePeriods: Awaited<ReturnType<typeof servicePeriodsForMetrics>>,
+  dbx: DB,
+) {
+  const [sales, payments] = await Promise.all([
+    listSales(ctx, establishmentIds, period, dbx),
+    listSalePayments(ctx, establishmentIds, period, dbx),
   ]);
   await auTourSuivant();
   const lines = sales.map(toLine);
   const tickets = await ticketsByDay(lines, payments.map(toPayment), servicePeriods);
   await auTourSuivant();
-  const withServerDetail = hasPermission(ctx, "team.view");
-  const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
+  const res = queryTickets(tickets, query, servicePeriods);
   const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T =>
     withServerDetail ? { ...t } : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
   await auTourSuivant();
@@ -235,7 +275,6 @@ export async function listTickets(
     // Choix des filtres, tirés des mêmes lignes : la page lisait et calculait toutes les ventes une seconde fois (C10-020).
     options: salesDetailOptions(lines, servicePeriods, withServerDetail),
     withServerDetail,
-    isDemo: org?.isDemo ?? false,
   };
 }
 
