@@ -116,6 +116,125 @@ const CLIENTE_ENCEINTE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 143.
+  {
+    si: [
+      mots(
+        "(?:enregistr\\w*|capter?|ecouter?) (?:\\w+ )?(?:son|audio|conversations?)|(?:son|micros?|audio) (?:\\w+ ){0,3}(?:cameras?|videosurveillance)|cameras? (?:\\w+ ){0,3}(?:son|micros?|audio)",
+      ),
+    ],
+    sauf: mots("musique|combien|panne"),
+    dit: {
+      titre: "Des caméras qui enregistrent le son",
+      texte:
+        "Non, sauf cas particulier. Le son ne peut être enregistré qu'au moment d'un événement grave, comme une agression, et c'est l'employé qui le déclenche. Coupez donc le micro de vos caméras. Écouter l'équipe ou les clients en continu n'est pas permis.",
+      source: {
+        label: "CNIL, vidéosurveillance au travail",
+        url: "https://cnil.fr/fr/la-videosurveillance-videoprotection-au-travail",
+      },
+    },
+  },
+  {
+    si: [
+      mots("tongs?|claquettes|sandales|baskets|chaussures|short|habillee?s?|tenue|jean|pieds nus"),
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|chef|barman|runner|apprentie?|en cuisine",
+      ),
+    ],
+    sauf: mots(
+      "combien|impos\\w*|oblig\\w*|refuse\\w*|refus|(?:pas|plus) (?:mettre|porter|sa |la |leur )|porte(?:nt)? pas|(?:qui|je) (?:paie|paye|lave)|payer|laver|pressing|entretien|cout\\w*|acheter|rembours\\w*|prix|fournir|voile|foulard|signe",
+    ),
+    dit: {
+      titre: "La tenue de l'équipe",
+      texte:
+        "Prenez la personne à part et dites ce qu'il faut porter. En cuisine : une tenue propre, les cheveux attachés et couverts, des chaussures fermées qui ne glissent pas. Des tongs exposent aux brûlures et aux coupures : pas de poste en cuisine avec. En salle, vous pouvez demander une tenue correcte si le travail le justifie, la même règle pour tous. Écrivez-la dans le contrat ou le règlement, et gardez une paire de chaussures et une chemise de secours.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("lave (?:vaisselle|verres?)|siphon|evacuation|canalisations?|evier"),
+      mots("sent mauvais|pue|puent|mauvaises? odeurs?|odeur"),
+    ],
+    sauf: mots("combien|gaz|brule"),
+    dit: {
+      titre: "Une mauvaise odeur de lavage ou d'évier",
+      texte:
+        "Videz la machine, sortez et rincez les filtres, retirez les restes au fond et autour des bras, puis lancez un cycle vide bien chaud. Laissez la porte ouverte la nuit. Si l'odeur vient de l'évier ou du sol, faites couler de l'eau dans chaque siphon et videz le bac à graisse. Une odeur qui revient annonce un bouchon : appelez le plombier avant le service. Ne mélangez jamais de javel avec un autre produit.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 142.
+  {
+    si: [mots("cigarettes? electroniques?|vapot\\w*|vapeuses?")],
+    sauf: mots(
+      "combien|vendre|vente|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|cuisine|reserve",
+    ),
+    dit: {
+      titre: "La cigarette électronique",
+      texte:
+        "En salle, la loi ne l'interdit pas : c'est vous qui décidez. Si vous l'interdisez, affichez-le à l'entrée et en salle. Appliquez la même règle à tous, équipe comprise. En terrasse, c'est aussi votre choix. La cigarette classique, elle, reste interdite dans tout lieu fermé et couvert.",
+      source: {
+        label: "Justice.fr, interdiction de vapoter",
+        url: "https://www.justice.fr/fiche/interdiction-vapoter-cigarette-electronique",
+      },
+    },
+  },
+  {
+    si: [mots("interimaires?|interim|agences? d interim")],
+    sauf: mots("combien (?:j ai|d|de)|facture|paye|payer|mes|nos|liste|blesse\\w*|accident\\w*"),
+    dit: {
+      titre: "Prendre un intérimaire",
+      texte:
+        "Oui, par exemple pour remplacer une personne absente. Vous signez un contrat avec l'agence, qui signe le sien avec la personne et l'emploie. Donnez à l'agence le nom de l'absent, le poste, les horaires et le salaire : l'intérimaire gagne au moins autant qu'un salarié au même poste. Pour un remplacement, la mission dure 18 mois au plus. C'est souvent plus cher qu'un extra embauché par vous : demandez le prix total de l'heure avant.",
+      source: {
+        label: "Justice.fr, contrat d'intérim",
+        url: "https://www.justice.fr/fiche/contrat-travail-temporaire-contrat-dit-interim",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("previsionnel|business plan|plan de financement|dossier (?:de |pour la )(?:banque|pret|credit)"),
+      mots("banque|banquier|banquiere|faire|demande\\w*|preparer|pret|credit|investisseurs?|un|mon"),
+    ],
+    sauf: mots("ca previsionnel|chiffre previsionnel|tresorerie previsionnelle|resultat previsionnel|combien"),
+    dit: {
+      titre: "Un prévisionnel pour la banque",
+      texte:
+        "Je ne le rédige pas, mais j'ai une partie des chiffres. Demandez-moi : « Chiffre d'affaires par mois », « Combien je gagne par mois », « Prévision de janvier » et « Trésorerie ». Ajoutez les ventes prévues sur trois ans, les achats, les salaires, le loyer, les emprunts et ce que vous voulez financer. Restez prudent et écrivez d'où vient chaque nombre. Faites relire le dossier par votre expert-comptable : la banque lui fait confiance.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:porter?|deposer?|depose) (?:\\w+ )?plaintes?")],
+    sauf: mots("combien|avis|bruit|contre (?:moi|nous)|il (?:veut|va)|cliente?s?|menace\\w*"),
+    dit: {
+      titre: "Porter plainte",
+      texte:
+        "C'est possible au commissariat, à la gendarmerie, ou par courrier au procureur de la République. Apportez les faits dans l'ordre, les dates, les noms des témoins, les photos et les factures. Gardez les images des caméras avant qu'elles s'effacent. Demandez le récépissé : votre assurance le réclame. Contre un salarié, ne l'accusez pas devant l'équipe, et demandez conseil à un avocat avant toute sanction.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ameliorer?|augmenter?|monter|remonter|faire monter) (?:\\w+ )?(?:note|avis|etoiles?)|(?:meilleure|bonne) note",
+      ),
+      mots("google|avis|note|tripadvisor|etoiles?"),
+    ],
+    sauf: mots("combien (?:de points|j ai|d avis)|hygiene|crediter|fournisseurs?|salariee?s?"),
+    dit: {
+      titre: "Améliorer votre note Google",
+      texte:
+        "Lisez les avis des trois derniers mois et notez ce qui revient le plus : l'attente, le froid, l'accueil. Corrigez un seul point à la fois. Répondez à chaque avis, surtout aux mauvais, en disant ce qui a changé. Demandez un avis à tous les clients contents, au moment de l'addition, avec un QR code. N'achetez jamais d'avis et n'offrez rien en échange : c'est interdit.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
+  },
   // Tour 141.
   {
     si: [
@@ -5685,7 +5804,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("quand|a quel moment|tous les combien|combien de fois"),
+      mots("quand|a quel moment|(?:bon|meilleur) moment|tous les combien|combien de fois"),
       mots("chang\\w*|revoir|augment\\w*|modifi\\w*|reviser"),
       mots("mes prix|les prix|mes tarifs|(?:la |ma |les prix de la )carte|mon menu"),
     ],

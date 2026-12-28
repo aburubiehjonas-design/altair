@@ -7647,6 +7647,69 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:chiens?|animal|animaux)(?= |$)/,
     question: "je peux refuser un chien guide",
   },
+  // Tour 142.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:les |mes |un |mon |ils |l )?(?:cuisiniers?|salaries?|serveurs?|equipe|employes?)? ?(?:peuvent |peut |ont le droit de |a le droit de )(?:refuser|arreter|s arreter)(?: de)?(?: travailler| bosser)?",
+    ),
+    dite: /(?<= |^)(?:degres?|chaleur|chaud|canicule)(?= |$)/,
+    question: "droit de retrait",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:comment (?:je |on )?(?:l |la )(?:ameliorer?|augmenter?|monter|remonter)|comment (?:je |on )?(?:fais |fait )?pour (?:l |la )(?:ameliorer|augmenter|remonter))",
+    ),
+    dite: /(?<= |^)(?:note|avis|etoiles?)(?= |$)/,
+    question: "comment ameliorer ma note google",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois |doit )?(?:porter?|deposer?|depose) plainte"),
+    dite: /(?<= |^)(?:vol\w*|agress\w*|insult\w*|menac\w*|casse\w*|frapp\w*)(?= |$)/,
+    question: "porter plainte",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:la |les |une )?(?:cigarettes? electroniques?|vapoteuses?|vape)"),
+    dite: /(?<= |^)(?:fumer|fume|cigarettes?|tabac)(?= |$)/,
+    question: "la cigarette electronique est autorisee",
+  },
+  // Tour 143.
+  {
+    mots: seule("(?:et )?(?:ca |il |elle )(?:recommence|ressaute|saute encore|resaute)(?: tout le temps| encore)?"),
+    dite: /(?<= |^)(?:compteur|disjonct\w*|plombs?|fusibles?|courant)(?= |$)/,
+    question: "le disjoncteur saute",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:lui |leur )?(?:demande|prends?|reclame) (?:combien|quoi) (?:d |de |comme )?(?:arrhes|acompte)|(?:et )?(?:combien|quel montant) (?:d |de |pour l |pour les )?(?:arrhes|acompte)",
+    ),
+    dite: /(?<= |^)(?:groupe|\d+ personnes|\d+ couverts|privatis\w*)(?= |$)/,
+    question: "demander un acompte a un groupe",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:le |du )?(?:son|audio)|(?:et )?(?:avec )?(?:un |le |les )?micros?"),
+    dite: /(?<= |^)(?:film\w*|cameras?|videosurveillance)(?= |$)/,
+    question: "les cameras enregistrent le son",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il |elle )(?:verra|voit|va voir|pourra voir|aura acces a|peut voir) (?:a )?(?:tout|mes chiffres|les chiffres|les salaires)",
+    ),
+    dite: /(?<= |^)(?:utilisat\w*|acces|membres?|collegue|invit\w*)(?= |$)/,
+    question: "qui voit mes chiffres",
+  },
+  {
+    mots: seule("(?:et )?(?:c est quoi )?(?:la )?(?:marge )?nette"),
+    dite: /(?<= |^)(?:c est quoi|definition|veut dire|qu est ce que)(?= |$).*(?<= |^)brute?(?= |$)/,
+    question: "c est quoi la marge nette",
+  },
+  // « Une soupe à 6 € me coûte 1,20 € », puis « et si je la vends 7 € ? » : la même marge, au nouveau prix.
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:je |on )(?:la |le |les )(?:vends?|passe|mets|monte) (?:a )?(\\d+(?:,\\d+)?) ?(?:€|euros?)",
+    ),
+    dite: /(?<= |^)a \d+(?:,\d+)? ?(?:€|euros?) .*(?<= )coute (\d+(?:,\d+)?) ?(?:€|euros?)/,
+    question: (m, derniere) => `un plat a ${m[1]} € qui me coute ${/(?<= )coute (\d+(?:,\d+)?)/.exec(derniere)![1]} €`,
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

@@ -2445,6 +2445,39 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce que )?(?:je |on )?(?:dois|doit|suis oblige(?:e)? de|est oblige de|faut il|il faut) (?:donner|remettre|imprimer|faire) (?:un |une |le |la )(?:recu|ticket|note|addition)(?: de caisse)? (?:a|pour) (?:chaque|tous les|tout) clients?$|^(?:la |une )note est (?:elle )?obligatoire(?: .+)?$/,
     "je dois donner une note a un client",
   ],
+  // Tour 143. « Je fais travailler mes salariés le 25 décembre, je paie quoi ? » : la règle, et non la paie de l'an dernier.
+  [
+    /^(?:je fais travailler |si je fais travailler )?(?:mes |mon |ma |les |un |une )?(?:salariee?s?|serveurs?|serveuse|cuisiniers?|employes?|equipe|extras?) (?:travaille(?:nt)? |bosse(?:nt)? )?(?:le |a )(25 decembre|1er janvier|14 juillet|11 novembre|15 aout|8 mai|noel|jour de l an|1er mai) (?:je |on )(?:paie|paye|dois|leur dois|lui dois) (?:quoi|combien|comment)(?: en plus)?$/,
+    (m) => `je dois payer double le ${m[1] === "noel" ? "25 decembre" : m[1]}`,
+  ],
+  // Tour 142. « Je fais une soupe à 6 €, elle me coûte 1,20 € » : la marge de ce plat.
+  [
+    /^(?:je (?:fais|vends|propose) |j ai )?(?:un |une |ma |mon |la |le )[a-z ]{3,30} a (\d+(?:,\d+)?) ?(?:€|euros?) (?:et )?(?:elle |il |qui )(?:me |nous )?(?:coute|revient a) (\d+(?:,\d+)?) ?(?:€|euros?)(?: .+)?$/,
+    (m) => `un plat a ${m[1]} € qui me coute ${m[2]} €`,
+  ],
+  // « Quel jour j'ai le plus de personnes au travail ? » : le planning, et non les ventes.
+  [
+    /^quel (?:est le )?jour (?:de la semaine )?(?:ou )?(?:est ce que )?(?:j |on |je )(?:ai|a) (?:mis )?le (plus|moins) (?:de |d )(?:personnel|employes?|salaries?|serveurs?|(?:personnes?|gens|monde) (?:au travail|qui travaillent?|au planning|dans l equipe))$/,
+    (m) => `qui travaille quel jour en ${m[1] === "plus" ? "grand" : "petit"} nombre`,
+  ],
+  // « Est-ce que j'ai trop de monde le dimanche ? » : ce que l'équipe pèse chaque jour.
+  [
+    /^(?:est ce que )?(?:j |on )(?:ai|a) trop de (?:monde|gens) (?:au travail )?(?:le |les )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/,
+    "personnel par jour de la semaine",
+  ],
+  // « Le café me coûte combien à l'achat ? » : son dernier prix d'achat.
+  [
+    /^(?:mon |le |la |l |les |mes )([a-z]{3,}(?: [a-z]{3,})?) (?:me |nous )coute(?:nt)? combien (?:a l achat|chez le fournisseur|a acheter)$/,
+    (m) => `prix du ${m[1]}`,
+  ],
+  [
+    /^(?:quand (?:est ce que )?|a quelle date )(?:je |on )?(?:dois |doit |faut il )?(?:faire|envoyer|deposer|fais|envoie) (?:la |ma |les )?dsn$/,
+    "quand envoyer la dsn",
+  ],
+  [
+    /^(?:combien (?:il y a )?(?:d |de )allergenes(?: (?:(?:il |qu il )?(?:faut|doit|doivent|dois|sont|est)|obligatoires?|existent|en tout|y a)(?: .+)?)?|(?:les |quels sont les )(?:14|quatorze) allergenes)$/,
+    "liste des allergenes obligatoires",
+  ],
   // « Quels contrôles de caisse sont en retard ? » : la caisse, et non les retards de l'équipe.
   [
     /^(?:quels? |quelles? |les |mes )?(?:controles?|clotures?|fermetures?) de (?:la )?caisse (?:sont |est )?(?:en retard|pas faite?s?|manquante?s?|a faire)$/,

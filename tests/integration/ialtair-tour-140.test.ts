@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves des tours 140 et 141. */
+/** IA.LTAIR : questions neuves des tours 140 à 143. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -113,8 +113,8 @@ beforeAll(async () => {
     for (const date of jours)
       await createShift(T.ctx, { establishmentId, employeeId: id, date, startTime: "10:00", endTime: "18:00" });
   };
-  await personne("Nadia", ["2026-12-21", "2026-12-22"]);
-  await personne("Oscar", ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-26"]);
+  await personne("Nadia", ["2026-12-14", "2026-12-15", "2026-12-21", "2026-12-22"]);
+  await personne("Oscar", ["2026-12-15", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-26"]);
 });
 afterAll(async () => {
   await pool.end();
@@ -172,6 +172,47 @@ describe("tours 140 et 141", () => {
     ));
   it("dit le sens des ventes d'un produit", async () =>
     expect((await dire("Est-ce que je vends moins de café ?")).texte).toMatch(/^Ces ventes sont/));
+});
+
+describe("tours 142 et 143", () => {
+  it.each([
+    [["Est-ce que j'ai trop de monde le dimanche ?"], /Personnel par jour|Masse salariale/],
+    [["Je peux prendre un intérimaire ?"], /Prendre un intérimaire/],
+    [["Le café me coûte combien à l'achat ?"], /Prix/],
+    [["Il fait 35 degrés en cuisine", "les cuisiniers peuvent refuser de travailler ?"], /droit de retrait/],
+    [["Quelle note j'ai sur Google ?", "comment l'améliorer ?"], /Améliorer votre note/],
+    [["Ma banque me demande un prévisionnel"], /prévisionnel pour la banque/],
+    [["Combien d'allergènes il faut afficher ?"], /allergènes/],
+    [["Un client menace de porter plainte"], /menace d'un procès/],
+    [["Un salarié ne veut pas porter sa tenue"], /ne porte pas sa tenue/],
+    [["Combien d'allergènes sur ma carte ?"], /^Allergènes$/],
+    [["Un salarié a volé dans la caisse", "je porte plainte ?"], /Porter plainte/],
+    [["On peut fumer en terrasse ?", "et la cigarette électronique ?"], /cigarette électronique/],
+    [["Je fais une soupe à 6 €, elle me coûte 1,20 €, c'est bien ?", "et si je la vends 7 € ?"], /Marge d'un plat/],
+    [["Le compteur a disjoncté", "ça recommence"], /disjoncteur saute/],
+    [["Le courant saute tout le temps"], /disjoncteur saute/],
+    [["Le courant a sauté"], /produits froids/],
+    [["Un client veut réserver pour 40 personnes", "je lui demande combien d'arrhes ?"], /acompte à un groupe/],
+    [["Mon serveur arrive en tongs"], /tenue de l'équipe/],
+    [["Qui paie la tenue des serveurs ?"], /tenue de travail/],
+    [["Je peux filmer mes salariés ?", "et le son ?"], /enregistrent le son/],
+    [["Le lave-vaisselle sent mauvais"], /mauvaise odeur/],
+    [["Quel est le bon moment pour augmenter mes prix ?"], /Quand changer ses prix/],
+    [["Je fais travailler mes salariés le 25 décembre, je paie quoi ?"], /Jour férié travaillé/],
+    [["Comment ajouter un utilisateur ?", "il verra tout ?"], /accès à vos chiffres/],
+    [["C'est quoi la marge brute ?", "et la nette ?"], /Marge nette/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it("compte les personnes au travail chaque jour de la semaine, sans les jours vides", async () => {
+    const plus = await dire("Quel jour j'ai le plus de personnes au travail ?");
+    expect(plus.titre).toBe("Personnes au travail par jour de la semaine");
+    expect(plus.texte).toMatch(/le mardi : 0,5 en moyenne/);
+    const moins = await dire("Quel jour j'ai le moins de personnel ?");
+    expect(moins.texte).toMatch(/le lundi : 0,3 en moyenne/);
+    expect(moins.points![0]).toMatch(/Aucun horaire au planning le mercredi/);
+  });
+  it("garde la date de la DSN dans les échéances", async () =>
+    expect((await dire("Quand est-ce que je dois faire la DSN ?")).sujet).toBe("echeances"));
 });
 
 describe("retours de la relecture (CA15-250, CA15-251)", () => {

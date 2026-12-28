@@ -9,7 +9,7 @@ import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { accord, pluriel } from "@/lib/format/pluriel";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
-import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { JOURS_FR, lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import {
   avisDemandes,
@@ -889,7 +889,64 @@ function heureDemandee(texte: string): { debut: boolean; heure: string } | null 
   return { debut: !!m[1], heure: `${String(Number(m[2]) % 24).padStart(2, "0")}:${m[3] ?? "00"}` };
 }
 
+/** « Quel jour j'ai le plus de personnes au travail ? » : la moyenne du planning, sur les quatre dernières semaines finies. */
+async function personnesParJour(d: Demande, moins: boolean): Promise<Bloc> {
+  const lundi = addDaysIso(d.today, -rangJour(d.today));
+  const period = { from: addDaysIso(lundi, -28), to: addDaysIso(lundi, -1) };
+  const p: PeriodeLue = {
+    nature: "plage",
+    period,
+    entiere: period,
+    enCours: false,
+    dit: "les 4 dernières semaines finies",
+    parDefaut: false,
+  };
+  const comptes = await Promise.all(
+    Array.from({ length: 28 }, async (_, i) => {
+      const rows = await whoWorks(d.ctx, d.ids, addDaysIso(period.from, i));
+      return new Set(rows.flatMap((r) => (r.s.employeeId && !r.s.noShow ? [r.s.employeeId] : []))).size;
+    }),
+  );
+  const tous = JOURS_FR.map((nom, rang) => {
+    const total = comptes.filter((_, i) => i % 7 === rang).reduce((n, x) => n + x, 0);
+    return { nom, moyenne: toDecimal(String(total)).div(4) };
+  });
+  // Un jour sans aucun horaire est fermé ou pas encore noté : il ne gagne pas « le moins de monde ».
+  const sans = tous.filter((x) => x.moyenne.isZero());
+  const jours = tous
+    .filter((x) => !x.moyenne.isZero())
+    .sort((a, b) => (moins ? a.moyenne.comparedTo(b.moyenne) : b.moyenne.comparedTo(a.moyenne)));
+  const dit = (x: (typeof jours)[number]) => nb(x.moyenne.toDecimalPlaces(1).toString());
+  const vide = !jours.length;
+  const premiers = jours.filter((x) => x.moyenne.eq(jours[0]!.moyenne));
+  return blocChiffres("equipe_jour", d, p, {
+    titre: "Personnes au travail par jour de la semaine",
+    texte: vide
+      ? "Aucun horaire dans le planning de ces quatre semaines : je ne peux pas comparer les jours."
+      : premiers.length === jours.length && jours.length > 1
+        ? `Tous les jours travaillés se valent : ${dit(jours[0]!)} personnes en moyenne.`
+        : `Vous avez le ${moins ? "moins" : "plus"} de personnes le ${premiers.map((x) => x.nom).join(", le ")} : ${dit(jours[0]!)} en moyenne au planning.`,
+    points: sans.length && !vide ? [`Aucun horaire au planning le ${sans.map((x) => x.nom).join(", le ")}.`] : [],
+    chiffres: [],
+    certitude: vide ? "absente" : "sure",
+    sources: ["Planning"],
+    ...(vide
+      ? {}
+      : {
+          tableau: {
+            colonnes: ["Jour", "Personnes en moyenne"],
+            nombres: [1],
+            lignes: jours.map((x) => [x.nom, dit(x)]),
+          },
+        }),
+    aSavoir: ["Compté : chaque personne du planning une fois par jour, sauf celles notées comme non venues."],
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+}
+
 export const equipeJour: Reponseur = async (d) => {
+  const extremeJour = /(?<= |^)quel jour en (grand|petit) nombre(?= |$)/.exec(d.texte);
+  if (extremeJour) return personnesParJour(d, extremeJour[1] === "petit");
   const p = periodeDe(d, "equipe_jour");
   const n = nbJours(p.entiere);
   if (d.periode && n > 1 && n <= 14 && !lieuDemande(d.texte)) return equipeParJour(d, p);
