@@ -971,3 +971,20 @@ describe("aide : chercher un mot du lexique (tour 49)", () => {
       ).toContain(t.slug);
   });
 });
+
+describe("aide : questions très courtes du salarié (tour 148)", () => {
+  const ask = (q: string) => searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS);
+  it.each([
+    ["mdp", "changer-mon-mot-de-passe"],
+    ["solde congés", "voir-mes-heures"],
+    ["combien il me reste de congés", "voir-mes-heures"],
+    ["numéro du chef", "voir-la-liste-de-mes-collegues"],
+  ])("« %s » → %s", (q, slug) => expect(ask(q).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["j'ai oublié de pointer hier", "l'heure exacte"],
+    ["j'ai pointé deux fois", "il corrige"],
+    ["j'ai plus de batterie pour pointer", "borne"],
+    ["la géolocalisation marche pas", "position"],
+    ["appli blanche", "rouvrez-la"],
+  ])("« %s » reçoit une réponse", (q, said) => expect(ask(q).missing).toContain(said));
+});

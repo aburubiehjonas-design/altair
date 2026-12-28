@@ -1,0 +1,211 @@
+/**
+ * « Je peux recongeler ? », « combien de temps garder les factures ? » : la question demande une règle, pas un geste. IA.LTAIR
+ * la connaît déjà, avec sa source ; l'aide la montre au-dessus des guides au lieu d'en écrire une deuxième version (tour 147).
+ * Côté serveur seulement : ces règles ont des expressions que les anciens iPad ne lisent pas.
+ */
+import { constatDit } from "@/lib/ialtair/constats";
+import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
+import { type Definition, regleDuTravail } from "@/lib/ialtair/savoir";
+import { regleSecurite } from "@/lib/ialtair/securite-regles";
+import { normaliser } from "@/lib/ialtair/texte";
+import { usageDemande } from "@/lib/ialtair/usages";
+
+export type KnownRule = Pick<Definition, "titre" | "texte" | "source"> & {
+  /** « Corriger un inventaire » : la question nomme un geste, le guide passe avant la règle. */ after: boolean;
+};
+
+/** Réponse écrite pour une conversation (« Demandez-moi… », « Je ne peux pas le savoir ») : dans l'aide, personne ne parle. */
+const PARLE = /(?:^|[\s(«])(?:je|j[’']\S+|[a-z]+-moi)(?=[\s,.])/i;
+/** « … Demandez-moi « Quels contrôles restent à faire ? » pour voir les autres. » : cette phrase de fin seule est retirée. */
+const INVITE = /\s+[^.!?»]*demandez-moi «[^»]*»[^.]*\.$/i;
+/** La question commence par un geste à faire dans ALTAIR. */
+const GESTE =
+  /^(?:(?:comment|ou|je veux|je voudrais|je dois|pour|il faut) (?:on |je )?)?(?:peux |peut )?(?:ajouter|annuler|archiver|bloquer|changer|completer|convertir|corriger|creer|declarer|enregistrer|envoyer|exporter|faire (?:un|une|le|la|l) |fermer|imprimer|importer|installer|masquer|mettre|modifier|noter|publier|remplir|retirer|retrouver|saisir|signer|supprimer|telecharger|voir)/;
+
+const mots = (re: string) => new RegExp(`(?:^| )(?:${re})(?: |$)`);
+const DEMANDE = mots(
+  "faut(?: il)?|obligatoires?|obligation|oblige\\w*|droit|peut(?: on)?|peux|doit(?: on)?|dois|combien|quand|quels?|quelles?|qui|c est quoi|est ce qu\\w*|regles?|verif\\w*|controler?",
+);
+
+/** Règles que IA.LTAIR ne donne pas encore, lues sur les pages citées en 12/2026 (tour 148). */
+const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<KnownRule, "after"> }[] = [
+  {
+    si: mots(
+      "(?:depasse\\w*|passee?) (?:sa |la )?(?:date|dlc|ddm)|(?:date|dlc|ddm) (?:est )?(?:depassee?|passee?|perimee?)",
+    ),
+    sauf: mots("facture|paiement|livraison|contrat|assurance|papier"),
+    dit: {
+      titre: "Une date dépassée",
+      texte:
+        "« À consommer jusqu'au » : jetez, même un seul jour après, et notez la perte. « À consommer de préférence avant » : le produit se garde encore s'il est fermé, sain et sans odeur, mais goûtez-le avant de servir.",
+    },
+  },
+  {
+    si: mots("plaie|pansement"),
+    et: mots("cuisinier|cuisiniere|commis|salariee?|serveu\\w+|plongeu\\w+|chef|main|doigt"),
+    dit: {
+      titre: "Une plaie en cuisine",
+      texte:
+        "Lavez, désinfectez, mettez un pansement étanche de couleur vive, puis un gant par-dessus. Changez-les souvent. Plaie infectée, rouge ou qui coule : cette personne ne touche plus aux aliments jusqu'à guérison. Notez la blessure au registre.",
+    },
+  },
+  {
+    si: mots("gants?"),
+    et: mots("obligatoires?|obligation|faut(?: il)?|oblige\\w*"),
+    dit: {
+      titre: "Les gants en cuisine",
+      texte:
+        "Aucune règle ne les impose pour toucher les aliments. Ce qui compte : des mains lavées très souvent. Un gant se change à chaque tâche, sinon il salit autant que la main. Sur un pansement, il est nécessaire.",
+    },
+  },
+  {
+    si: mots("origines? (?:des |de la |du )?(?:viandes?|boeuf|porc|poulet|volailles?|agneau)|viandes? .*origine"),
+    et: DEMANDE,
+    dit: {
+      titre: "Afficher l'origine des viandes",
+      texte:
+        "Oui, pour le bœuf, le porc, le mouton et la volaille, sur place comme à emporter. Écrivez « Origine : pays » sur la carte ou une affiche bien visible. Nés et abattus dans deux pays différents ? Écrivez les deux.",
+      source: {
+        label: "Service-Public, origine des viandes",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18108?lang=fr",
+      },
+    },
+  },
+  {
+    si: mots("faits? maison"),
+    dit: {
+      titre: "« Fait maison »",
+      texte:
+        "Le plat est cuisiné chez vous, à partir de produits crus. Un produit surgelé cru est permis, un plat déjà préparé non. Pain, pâtes, fromage et charcuterie peuvent être achetés, mais pas les terrines ni les pâtés. Mettez le logo devant chaque plat concerné, seulement s'il l'est vraiment.",
+      source: {
+        label: "Justice.fr, logo « fait maison »",
+        url: "https://www.justice.fr/fiche/conditions-utilisation-logo-maison-restauration",
+      },
+    },
+  },
+  {
+    si: mots("extincteurs?|(?:installations? )?(?:de |du |le |au )?gaz|electricite|electriques?"),
+    et: mots("faire (?:verifier|controler)|verifier|controler|verifications?|controles?|tous les combien"),
+    sauf: mots("facture|fuite|odeur|compteur|prix|budget|depense"),
+    dit: {
+      titre: "Vérifier extincteurs, gaz et électricité",
+      texte:
+        "Dans un petit restaurant, la sécurité incendie demande une vérification par un professionnel au moins tous les 3 ans. Beaucoup d'assurances la veulent chaque année : relisez votre contrat. Gardez chaque rapport, un contrôleur peut le demander.",
+      source: {
+        label: "Ville de Strasbourg, règles des petits établissements",
+        url: "https://www.strasbourg.eu/documents/d/strasbourg.eu/principales_regles_erp_5e_sans_hebergement-202606",
+      },
+    },
+  },
+  {
+    si: mots("dimanches?"),
+    et: mots("(?:peut|droit|oblige\\w*|paye|payee|majore|majoration|double|plus cher).*"),
+    sauf: mots("reserv\\w*|planning|ferme\\w*|ouvert\\w*|livr\\w*"),
+    dit: {
+      titre: "Travailler le dimanche",
+      texte:
+        "Oui, un restaurant peut faire travailler son équipe le dimanche, si le contrat le prévoit. La convention n'impose pas de payer plus : c'est un jour normal, sauf accord ou contrat plus favorable. Le repos de la semaine reste dû.",
+      source: {
+        label: "Code du travail numérique, le dimanche",
+        url: "https://code.travail.gouv.fr/contribution/1979-travail-du-dimanche-quelle-contrepartie",
+      },
+    },
+  },
+  {
+    si: mots("(?:l )?habillage|deshabillage|se changer|vestiaire"),
+    et: mots("payee?|paye|compte|temps|heures?"),
+    dit: {
+      titre: "Le temps pour se changer",
+      texte:
+        "Si vous imposez une tenue et qu'elle se met au restaurant, ce temps donne droit à quelque chose : du repos, une somme, ou du temps payé. Le contrat ou un accord dit lequel. Tenue mise à la maison : rien n'est dû.",
+      source: {
+        label: "Code du travail numérique, temps d'habillage",
+        url: "https://code.travail.gouv.fr/fiche-service-public/le-temps-dhabillage-du-salarie-tenue-de-travail-est-il-pris-en-compte",
+      },
+    },
+  },
+  {
+    si: mots("mutuelle"),
+    et: mots("obligatoires?|oblige\\w*|obligation|refuse\\w*|dispense\\w*|faut(?: il)?|combien"),
+    dit: {
+      titre: "La mutuelle de l'équipe",
+      texte:
+        "Oui, vous devez en proposer une à tous, et en payer au moins la moitié. Un salarié peut la refuser par écrit dans certains cas : déjà couvert ailleurs, CDD de moins de 3 mois, ou 15 heures par semaine au plus. Gardez son papier.",
+      source: {
+        label: "Service-Public, complémentaire santé",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33754",
+      },
+    },
+  },
+  {
+    si: mots(
+      "(?:motifs?|raisons?) (?:\\w+ ){0,3}cdd|cdd (?:\\w+ ){0,2}motifs?|contrats? saisonniers?|cdd saisonniers?|(?:quand|peut on) (?:\\w+ ){0,3}(?:un )?cdd",
+    ),
+    sauf: mots("renouvel\\w*|cdi|preven\\w*|termine|fini\\w*"),
+    dit: {
+      titre: "Quand prendre un CDD",
+      texte:
+        "Pour remplacer un absent, faire face à un surcroît de travail, tenir une saison ou prendre un extra. Jamais pour un poste qui dure toute l'année, ni pour remplacer un gréviste. Le motif s'écrit dans le contrat, remis sous 2 jours ouvrables.",
+      source: {
+        label: "Service-Public, le CDD",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F36?isEnDeuil=false",
+      },
+    },
+  },
+  {
+    si: mots("extras?"),
+    et: mots("combien (?:de )?(?:jours?|fois|temps)|(?:trop|maximum|limite) .*|60 jours"),
+    sauf: mots("coute\\w*|payer|heures sup"),
+    dit: {
+      titre: "Combien de jours pour un extra",
+      texte:
+        "Un extra dépanne quelques jours, avec un contrat et une déclaration à chaque fois. S'il travaille plus de 60 jours dans un même trimestre, il peut demander un CDI. ALTAIR le signale dans les contrôles de fin de mois.",
+    },
+  },
+  {
+    si: mots("(?:embaucher|recruter|prendre|embauche) (?:\\w+ ){0,4}(?:etrangere?s?|sans papiers|non europeen\\w*)"),
+    dit: {
+      titre: "Embaucher une personne étrangère",
+      texte:
+        "Européenne : sa pièce d'identité suffit. Sinon, demandez son titre de séjour, qui doit permettre de travailler, et faites-le vérifier par la préfecture au moins 2 jours ouvrables avant l'embauche. Gardez une copie, et notez la date de fin.",
+      source: {
+        label: "Service-Public, embaucher un étranger",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F2728",
+      },
+    },
+  },
+  {
+    si: mots("conges?|vacances|fermeture annuelle"),
+    et: mots(
+      "qui (?:decide|choisit|fixe)|peut on (?:refuser|imposer)|(?:refuser|imposer) (?:\\w+ ){0,3}(?:conges?|vacances)|(?:quand|combien de temps avant) (?:\\w+ ){0,2}prevenir|prevenir l equipe|droit de refuser",
+    ),
+    dit: {
+      titre: "Qui fixe les dates de congés",
+      texte:
+        "C'est vous, en écoutant l'équipe. Annoncez la période au moins 2 mois avant, puis les dates de chacun au moins 1 mois avant. Ensuite, elles ne changent plus. Vous pouvez refuser une date si le service en souffre, mais pas un congé pour mariage, naissance ou décès.",
+      source: {
+        label: "Service-Public, refus de congés",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F12803?lang=fr",
+      },
+    },
+  },
+];
+const enPlus = (asked: string) =>
+  EN_PLUS.find((r) => r.si.test(asked) && (!r.et || r.et.test(asked)) && !r.sauf?.test(asked))?.dit ?? null;
+
+export function knownRule(q: string): KnownRule | null {
+  const asked = normaliser(q).trim();
+  // Une question sur ALTAIR lui-même (« installer ALTAIR sur mon iPhone ») est celle des guides.
+  if (!asked || /(?:^| )altair(?: |$)/.test(asked)) return null;
+  const rule =
+    degreAnnonce(asked) ??
+    regleSecurite(asked) ??
+    usageDemande(asked) ??
+    temperatureConseillee(asked) ??
+    constatDit(asked) ??
+    enPlus(asked) ??
+    regleDuTravail(asked);
+  const texte = rule?.texte.replace(INVITE, "");
+  if (!rule || !texte || PARLE.test(texte)) return null;
+  return { titre: rule.titre, texte, source: rule.source, after: GESTE.test(asked) };
+}

@@ -12,7 +12,7 @@ const PHRASES: Record<string, string> = {
   "completer-le-cout-dun-plat":
     "le coût du plat ne s'affiche plus | pas de coût sur ma fiche technique | la marge du plat est vide",
   "voir-la-liste-de-mes-collegues":
-    "c'est quoi le numéro de karim | le téléphone de léa | le numéro de téléphone d'un collègue | comment s'appelle le nouveau | la liste des employés",
+    "numéro du chef | joindre un collègue | c'est quoi le numéro de karim | le téléphone de léa | le numéro de téléphone d'un collègue | comment s'appelle le nouveau | la liste des employés",
   "essayer-mes-notifications":
     "mon téléphone ne sonne pas quand le planning change | je ne reçois rien sur mon téléphone",
   "changer-mon-identifiant":
@@ -763,13 +763,13 @@ const PHRASES: Record<string, string> = {
   "donner-mes-disponibilites":
     "je ne peux pas travailler le mardi | j'ai cours le lundi | je suis étudiant | j'ai école | je suis libre seulement le soir | je peux travailler le week-end | je ne suis pas disponible le jeudi | mes jours possibles | je garde mes enfants le mercredi | j'ai un autre travail le matin",
   "voir-mes-heures":
-    "il manque des heures sur ma paye | mes heures ne sont pas justes | on m'a compté moins d'heures | je travaille trop | j'ai trop d'heures | combien d'heures j'ai fait | mes heures supplémentaires | combien de jours j'ai travaillé | mes heures sup sont payées | total de mes heures | mes heures de la semaine dernière | j'ai travaillé plus que prévu | compter mes heures | le compteur d'heures est faux | heures de nuit",
+    "solde congés | combien il me reste de congés | mes congés restants | il manque des heures sur ma paye | mes heures ne sont pas justes | on m'a compté moins d'heures | je travaille trop | j'ai trop d'heures | combien d'heures j'ai fait | mes heures supplémentaires | combien de jours j'ai travaillé | mes heures sup sont payées | total de mes heures | mes heures de la semaine dernière | j'ai travaillé plus que prévu | compter mes heures | le compteur d'heures est faux | heures de nuit",
   "pointer-avec-mon-telephone":
     "je suis arrivé en avance | j'ai pas de badge | le bouton arrivée est gris | je ne peux pas appuyer sur arrivée | pourquoi je dois signer pour pointer | le bouton départ ne marche pas | je viens de finir mon service | badger avec mon portable | je suis arrivé | je suis trop loin du restaurant | le téléphone ne trouve pas ma position | le gps ne marche pas | je commence mon service | j'ai fini mon service | pointer ma pause | dire que je suis là | enregistrer mon départ | le bouton arrivée ne marche pas | je suis sur place mais ça refuse",
   "changer-mes-coordonnees":
-    "je change de compte bancaire | nouveau compte bancaire | mon nouveau rib | mon code postal est faux | mon adresse est mal écrite | mon nom est mal écrit | j'ai déménagé | nouveau rib | mon numéro a changé | changer mon adresse mail | nouvelle adresse | nouveau portable | je me suis marié | contact d'urgence | changer de numéro | mon adresse est fausse | mettre à jour mes infos | qui prévenir s'il m'arrive quelque chose | personne à prévenir en cas d'accident",
+    "nouveau numéro de téléphone | je change de compte bancaire | nouveau compte bancaire | mon nouveau rib | mon code postal est faux | mon adresse est mal écrite | mon nom est mal écrit | j'ai déménagé | nouveau rib | mon numéro a changé | changer mon adresse mail | nouvelle adresse | nouveau portable | je me suis marié | contact d'urgence | changer de numéro | mon adresse est fausse | mettre à jour mes infos | qui prévenir s'il m'arrive quelque chose | personne à prévenir en cas d'accident",
   "changer-mon-mot-de-passe":
-    "j'ai pas de lien pour rentrer dans l'appli | le lien pour créer mon mot de passe ne marche plus | j'ai oublié mon mot de passe | mon code ne marche pas | choisir un autre code | quelqu'un connaît mon mot de passe | mot de passe trop compliqué | je n'arrive plus à me connecter | nouveau mot de passe | on a volé mon téléphone | je veux un code plus simple",
+    "mdp | mdp oublié | j'ai pas de lien pour rentrer dans l'appli | le lien pour créer mon mot de passe ne marche plus | j'ai oublié mon mot de passe | mon code ne marche pas | choisir un autre code | quelqu'un connaît mon mot de passe | mot de passe trop compliqué | je n'arrive plus à me connecter | nouveau mot de passe | on a volé mon téléphone | je veux un code plus simple",
   "changer-ma-photo-de-profil":
     "mettre une autre photo de moi | ma photo est moche | changer ma tête | ajouter mon portrait | enlever ma photo | une image de moi | changer mon avatar",
   "signer-un-document":

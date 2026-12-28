@@ -12,6 +12,8 @@
 - [x] v0.3089.0 : audit 360° chantier 11, tours 120 et 121 : recherches par mots dans n'importe quel ordre (C11-163), listes rangées avec les accents (C11-164).
 - [x] v0.3090.0 : Achats, tours 95 à 99 de l'audit 360° (C03-378 à C03-387)
 - [x] v0.3099.0 : aide, coups durs et numéros à appeler (audit 360°, chantier 17, tours 144 à 146).
+- [x] v0.3110.0 : aide, règles connues et questions courtes (tours 147 à 149)
+- [x] v0.15980.0 : aide, coups durs et numéros à appeler (audit 360°, chantier 17, tours 144 à 146).
 - [x] v0.15870.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 130 à 135 (v0.3100.0) : heures de la veille d'une suspension reprises à la réouverture (C14-275), changements des autres chantiers relus.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).

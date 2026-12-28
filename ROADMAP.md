@@ -9,6 +9,9 @@
 **28/12/2026 (v0.3090.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).
 
 **28/12/2026 (v0.3099.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
+**28/12/2026 (v0.3110.0)** : aide : la règle répond avant les guides, treize règles ajoutées, questions très courtes du salarié (audit 360°, tours 147 à 149).
+
+**28/12/2026 (v0.15980.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
 
 **28/12/2026 (v0.15870.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 
