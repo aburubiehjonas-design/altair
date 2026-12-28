@@ -135,6 +135,56 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 159.
+  {
+    si: [/^travailler plus de six jours de suite$/],
+    dit: {
+      titre: "Travailler plus de six jours de suite",
+      texte:
+        "Six jours : oui. Sept ou plus : seulement si chaque semaine, du lundi au dimanche, garde son repos. La règle se compte par semaine civile : six jours de travail au plus, et au moins 35 heures de repos d'affilée. Un repos le lundi, puis le dimanche de la semaine d'après, est donc possible. Votre convention peut être plus stricte : celle des hôtels, cafés et restaurants prévoit deux jours de repos par semaine. Gardez cela pour un cas rare. Sources : Code du travail, L3132-1 ; Service-Public Entreprendre, décision de la Cour de cassation du 13 novembre 2025.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^embaucher une personne etrangere$/],
+    dit: {
+      titre: "Embaucher une personne étrangère",
+      texte:
+        "Une personne d'un pays de l'Union européenne s'embauche comme une autre, avec sa carte d'identité. Pour les autres pays, demandez le titre de séjour avant l'embauche et regardez s'il permet de travailler. Si oui, faites-le vérifier par la préfecture au moins 2 jours ouvrables avant le premier jour, sauf si la personne est inscrite à France Travail. Sinon, demandez une autorisation de travail en ligne et attendez la réponse. Gardez une copie du titre et notez sa date de fin. Source : Service-Public Entreprendre ; des règles à part existent selon le pays.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^recongeler un produit une fois cuit$/],
+    dit: {
+      titre: "Congeler un produit décongelé, une fois cuit",
+      texte:
+        "Seulement si votre plan de maîtrise sanitaire le prévoit : je n'ai pas lu de source officielle qui l'autorise en restaurant. S'il ne dit rien, ne le faites pas. S'il le prévoit : cuisson complète, refroidissement rapide, date écrite, et une seule fois. Un produit décongelé et encore cru ne se recongèle jamais.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^garder une soupe pendant le service$/],
+    dit: {
+      titre: "Garder une soupe pendant le service",
+      texte:
+        "Chaude : 63 °C au moins, du début à la fin du service. Froide : 3 °C au plus. Pour la garder après, refroidissez-la vite : moins de 10 °C au cœur en moins de deux heures. Combien de jours : c'est votre plan de maîtrise sanitaire qui le dit.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^combien coute la sacem$/],
+    dit: {
+      titre: "Le prix de la musique",
+      texte:
+        "Je ne connais pas votre montant. La Sacem le calcule avec le nombre de places, la taille de la ville et la façon de diffuser la musique ; la Spré s'ajoute. Demandez le tarif sur le site de la Sacem avant de commencer : déclarer avant d'installer le matériel fait baisser le prix. Notez ensuite cette dépense dans vos charges.",
+      certitude: "partielle",
+    },
+  },
   // Tour 158.
   {
     si: [/^ajouter un supplement pour le service$/],

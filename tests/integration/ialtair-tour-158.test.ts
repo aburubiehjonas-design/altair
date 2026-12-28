@@ -1,8 +1,9 @@
-/** IA.LTAIR : questions neuves du tour 158. */
+/** IA.LTAIR : questions neuves des tours 158 et 159. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
 import type { Contexte } from "@/lib/ialtair/reponse";
+import { calculette } from "@/lib/ialtair/calculette";
 import { relireSuite } from "@/lib/ialtair/suites";
 import { reposer } from "@/lib/ialtair/tournures";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -79,5 +80,52 @@ describe("IA.LTAIR, tour 158", () => {
   it("« perdre un client » ou « un proche » n'est pas une perte de stock", () => {
     expect(reposer("on a perdu un client")).not.toBe("noter une perte");
     expect(reposer("on a perdu deux bouteilles de vin")).toBe("noter une perte");
+  });
+});
+
+describe("IA.LTAIR, tour 159", () => {
+  it.each([
+    [["Il me faut quoi pour embaucher un étranger ?"], "Embaucher une personne étrangère"],
+    [["Mon commis a eu un accident de scooter en venant", "je dois le déclarer ?"], "Un accident de trajet"],
+    [["Un salarié peut travailler 7 jours de suite ?", "et 6 jours ?"], "Travailler plus de six jours de suite"],
+    [["Je peux recongeler de la viande ?"], "Recongeler un produit"],
+    [["Je peux recongeler de la viande ?", "et si elle est cuite ?"], "Congeler un produit décongelé, une fois cuit"],
+    [["À quelle température je garde la soupe ?"], "Garder une soupe pendant le service"],
+    [["L'eau est coupée", "je peux ouvrir ce soir ?"], "Plus d'eau au restaurant"],
+    [["Comment avoir plus de monde le midi ?", "et le lundi soir ?"], "Remplir un service calme"],
+    [["Je peux mettre de la musique dans le restaurant ?", "ça coûte combien ?"], "Le prix de la musique"],
+    [["Tu peux te tromper ?", "comment tu calcules ?"], "Ce que je sais faire"],
+  ])("%j", async (questions, titre) => {
+    expect((await poser(...questions)).titre).toBe(titre);
+  });
+
+  it("sept jours de suite : jamais un oui sans condition", async () => {
+    const b = await poser("Un salarié peut travailler 7 jours de suite ?");
+    expect(b.certitude).toBe("partielle");
+    expect(b.texte).toMatch(/seulement si chaque semaine, du lundi au dimanche, garde son repos/);
+  });
+
+  it("un loyer ou des ventes donnés : le calcul au repère", () => {
+    expect(calculette("mon loyer est de 4000 euros il me faut quel chiffre")?.texte).toMatch(
+      /^Au moins 40\s000,00\s€ HT.*66\s666,67\s€/,
+    );
+    expect(calculette("je fais 50000 euros par mois je peux payer combien de salaries")?.texte).toMatch(
+      /^Environ 17\s500,00\s€ par mois/,
+    );
+    expect(calculette("mon loyer est de 0 euros il me faut quel chiffre")).toBeNull();
+    expect(calculette("mon loyer est de 4000 euros")).toBeNull();
+  });
+
+  it("les salaires sont une charge, le dessert reste le dessert", () => {
+    expect(reposer("les salaires me coutent combien par mois")).toBe("combien me coutent les salaires par mois");
+    expect(reposer("quels controles il me reste a faire aujourd hui")).toBe("controles a faire aujourd hui");
+    const suite = (texte: string, sujet: "ca" | "personnel", derniere: string, produit: string | null) =>
+      relireSuite(texte, { sujets: [sujet], question: derniere, derniere, quand: "novembre", produit });
+    expect(suite("et le moins vendu", "ca", "dessert le plus vendu", "dessert")).toBe(
+      "dessert le moins vendu novembre",
+    );
+    expect(suite("c est trop", "personnel", "combien me coutent les salaires", null)).toBe(
+      "ma masse salariale est trop haute novembre",
+    );
   });
 });

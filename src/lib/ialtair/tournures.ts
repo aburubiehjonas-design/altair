@@ -2446,6 +2446,31 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
   ],
+  // Tour 159. « Les salaires me coûtent combien par mois ? » : la charge, et non un produit du catalogue.
+  [
+    /^((?:les |mes |le |mon |la |ma |l )[a-z]+) (?:me |nous )(?:coutent?|reviennent|revient)(?: a)? combien((?: (?:par (?:mois|an|semaine|jour)|ce mois(?: ci)?|cette annee|le mois dernier|en [a-z]+))?)$/,
+    (m: RegExpExecArray) => `combien me ${/^(?:les|mes) /.test(m[1]!) ? "coutent" : "coute"} ${m[1]}${m[2]}`,
+  ],
+  [
+    /^(?:(?:il (?:me |nous )?|me |nous )?faut quoi pour |comment |(?:est ce que )?(?:je |on )(?:peux|peut) |quels? papiers? (?:faut il )?pour )(?:embaucher|recruter|faire travailler|prendre) (?:un |une |des )?(?:salariee? |personne |serveu(?:r|se) |cuisini(?:er|ere) )?(?:etrang(?:er|ere)s?|sans papiers)$/,
+    "embaucher une personne etrangere",
+  ],
+  [
+    /^(?:est ce que )?(?:un salarie|une salariee|mon (?:chef|serveur|cuisinier|commis)|on|je|quelqu un) (?:peut|peux) (?:travailler|bosser|faire) (?:[67]|six|sept|8|huit|9|10|11|12) jours (?:de suite|d affilee|consecutifs|sans repos)$/,
+    "travailler plus de six jours de suite",
+  ],
+  [
+    /^(?:a quelle temperature |a combien (?:de degres )?)(?:est ce que )?(?:je |on )(?:garde|conserve|maintiens?|tient|tiens) (?:la |une |ma |le |un |mon )?(?:soupes?|potages?|veloutes?|sauces?|bouillons?)(?: (?:pendant|durant) le service| au chaud)?$/,
+    "garder une soupe pendant le service",
+  ],
+  [
+    /^(?:quels? |les )?(?:controles?|releves?) (?:hygiene |haccp )?(?:il )?(?:me |nous )?(?:reste(?:nt)?|manquent?)(?: t il)?(?: encore)?(?: a faire)?(?: aujourd hui| ce soir)?$/,
+    "controles a faire aujourd hui",
+  ],
+  [
+    /^(?:combien (?:me )?coute|ca coute combien|quel est le prix d) (?:un |une )?(?:mauvais )?(?:controle|inspection)(?: d hygiene| sanitaire)? (?:rate|mauvais|negatif|qui se passe mal)$/,
+    "mauvais resultat au controle d hygiene",
+  ],
   // Tour 158. « Mon serveur m'a prévenu qu'il sera en retard » : que faire maintenant, et non les retards du mois.
   [
     /^(?:(?:mon|ma|un|une|le|la) )?(?:serveu(?:r|se)|cuisini(?:er|ere)|chef|commis|plongeu(?:r|se)|salariee?|employee?|barman|extra)(?: (?:vient de |me |m a |nous a |a )*(?:previent|prevenir|prevenue?|dit|dire|appele|ecrit|annonce)(?: pour (?:me )?dire)?)? qu (?:il|elle) (?:sera|serait|va etre|aura|arrive(?:ra)?)(?: \w+){0,3} (?:en |de )?retard(?: (?:d|de) .{1,25})?$/,

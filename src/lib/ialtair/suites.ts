@@ -201,6 +201,25 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Les salaires me coûtent combien ? », puis « c'est trop ? » : le verdict, sur la même période.
+  {
+    mots: seule("(?:c est |ca fait )?(?:trop|trop cher|trop haut|trop eleve|beaucoup trop)"),
+    apres: ["personnel"],
+    question: (a) =>
+      /salaires?|masse salariale|personnel/.test(a.derniere ?? "") && !/week end|prochain|demain/.test(a.quand)
+        ? // « Par mois » donnait le dernier mois fini : le verdict porte sur le même.
+          `ma masse salariale est trop haute ${/par mois$/.test(a.derniere ?? "") ? "le mois dernier" : a.quand}`.trim()
+        : null,
+  },
+  // Tour 159. « Mon dessert le plus vendu », puis « et le moins vendu ? » : toujours les desserts.
+  {
+    mots: seule(
+      "(?:le |la |les |celui )(?:qui se vend )?(?:le )?moins (?:bien )?(?:vendue?s?|demandee?s?|commandee?s?)",
+    ),
+    apres: ["ca", "meilleures_ventes"],
+    question: (a) =>
+      a.produit && !/^boissons?$/.test(a.produit) ? `${a.produit} le moins vendu ${a.quand}`.trim() : null,
+  },
   // Tour 158. « Mon record de ventes », puis « et en couverts ? » : la meilleure journée en couverts.
   {
     mots: seule("en (?:nombre de )?(?:couverts|clients)"),
@@ -3623,6 +3642,52 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // Tour 159.
+  {
+    mots: seule("(?:et )?(?:[67]|six|sept|8|huit|9|10|11|12) jours(?: (?:de suite|d affilee))?"),
+    dite: /(?<= |^)(?:jours|six jours) (?:de suite|d affilee|consecutifs)(?= |$)/,
+    question: "travailler plus de six jours de suite",
+  },
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )(?:dois|doit) (?:le |la |l )?(?:declarer|signaler)(?: quand)?|(?:je |on )(?:le |la )?declare (?:comment|quand|a qui|ou)",
+    ),
+    dite: /(?<= |^)accident (?:\w+ ){0,3}(?:en (?:venant|rentrant|allant|partant)|sur (?:le|la) (?:trajet|route|chemin)|de trajet)(?= |$)/,
+    question: "declarer un accident de trajet",
+  },
+  {
+    mots: seule("(?:et )?(?:meme )?(?:si )?(?:elle est |il est |c est |une fois |apres )?(?:cuite?s?|cuisson|cuisine)"),
+    dite: /(?<= |^)recongel\w*(?= |$)/,
+    question: "recongeler un produit une fois cuit",
+  },
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )(?:peux|peut|dois|doit) (?:ouvrir|rester ouvert|servir|fermer|continuer)(?: (?:quand meme|ce soir|ce midi|aujourd hui|demain))*|(?:je |on )ferme",
+    ),
+    dite: /(?<= |^)(?:eau (?:est |a ete )?coupee|(?:plus|sans|coupure) d eau)(?= |$)/,
+    question: "ouvrir sans eau",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:le )?((?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: midi| soir)?|midi|soir|matin|apres midi))",
+    ),
+    dite: /^(?:comment )?(?:avoir plus de (?:monde|clients)|remplir|attirer (?:plus de |des )?(?:monde|clients))(?= |$)/,
+    question: (m) => `comment remplir le ${m[1]}`,
+  },
+  {
+    mots: seule(
+      "(?:ca |cela )?(?:me |va me )?(?:coute|couter|couterait)(?: a peu pres)? combien|combien (?:ca |cela )(?:me )?coute|c est (?:combien|cher|payant)|quel prix",
+    ),
+    dite: /(?<= |^)(?:musique|sacem|playlist|radio)(?= |$)/,
+    question: "combien coute la sacem",
+  },
+  {
+    mots: seule(
+      "(?:et )?comment (?:est ce que )?tu (?:calcules?|fais|sais|reponds|marches?|fonctionnes?)|d ou (?:viennent|sortent) tes (?:chiffres|reponses)",
+    ),
+    dite: /^(?:est ce que )?tu (?:peux|es|as|te|fais|sais)(?= |$)/,
+    question: "comment tu fonctionnes",
+  },
   // Tour 158.
   {
     mots: seule("(?:et )?(?:si )?(?:c est |c etait )(?:une |la |sa )?(?:ddm|dluo|date de durabilite)"),
