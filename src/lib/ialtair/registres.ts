@@ -165,7 +165,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
   {
     id: "refusees",
-    dit: /^(?:quels? |les )ecarts? (?:\w+ ){0,4}(?:livraisons?|receptions?|fournisseurs?)$|^(?:quels? fournisseurs?|qui) (?:\w+ ){0,4}(?:refus|non conformites?)$/,
+    dit: /^(?:quels? |les )ecarts? (?:\w+ ){0,4}(?:livraisons?|receptions?|fournisseurs?)$|^(?:quels? fournisseurs?|qui) (?:\w+ ){0,4}(?:refus|non conformites?)(?: (?:hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier))?$/,
     sauf: mot("prix|factures?|commandes?|stocks?"),
   },
   {
@@ -206,7 +206,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
   {
     id: "entames",
-    dit: /^(?:quels? (?:produits?|trucs?|preparations?)|qu est ce qu(?:e|i| on| il)?|quoi) (?:est ce que )?(?:(?:je|on|nous|il) )?(?:dois|doit|devons|faut|a) (?:\w+ )?jeter(?: (?:aujourd hui|ce soir|demain|maintenant|ce matin))?$|^quoi jeter(?: (?:aujourd hui|ce soir|maintenant))?$|^(?:qu est ce qui|quoi|ce qui) (?:va )?(?:perimer?|expirer?)(?: (?:aujourd hui|demain|bientot|ce soir))?$|^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a |j ai |reste t il )(?:des |du |un )?(?:trucs?|produits?|choses?|preparations?) (?:perimee?s?|a jeter|depassee?s?)(?: (?:dans|au|en|aujourd hui|ce soir)(?: \w+){0,4})?$/,
+    dit: /^(?:quels? (?:produits?|trucs?|preparations?)|qu est ce qu(?:e|i| on| il)?|quoi) (?:est ce que )?(?:(?:je|on|nous|il) )?(?:dois|doit|devons|faut|a) (?:\w+ )?jeter(?: (?:aujourd hui|ce soir|demain|maintenant|ce matin))?$|^quoi jeter(?: (?:aujourd hui|ce soir|maintenant))?$|^(?:qu est ce qui|quoi|ce qui) (?:va )?(?:perimer?|expirer?)(?: (?:aujourd hui|demain|bientot|ce soir|ce week end|cette semaine))?$|^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a |j ai |reste t il )(?:des |du |un )?(?:trucs?|produits?|choses?|preparations?) (?:perimee?s?|a jeter|depassee?s?)(?: (?:dans|au|en|aujourd hui|ce soir)(?: \w+){0,4})?$/,
   },
   {
     id: "plats",
@@ -216,6 +216,11 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     sauf: mot(
       "comment|pourquoi|quelle|combien de temps|norme|regles?|doit|faut|que faire|minimum|maximum|minutes?|heures?|obligatoires?|noter|c est quoi|temoins?|temperatures? de cuisson (?:d|du|de|des|pour)",
     ),
+  },
+  {
+    // « Qui a fait la réception ce matin ? », « combien de livraisons contrôlées ce mois-ci ? » : les commandes attendues (C01-465).
+    id: "receptions",
+    dit: /^qui a (?:fait|controle|note|verifie) (?:la |les )?receptions?(?: (?:ce matin|aujourd hui|hier|avant hier|ce midi|cette semaine))?$|^combien de (?:livraisons?|receptions?) (?:(?:on a|a t on|ont ete|avons nous) )?(?:controlee?s?|notee?s?|verifiee?s?)(?: (?:ce matin|aujourd hui|hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier))?$/,
   },
   {
     id: "receptions",
@@ -332,7 +337,9 @@ export function lotCherche(ecrit: string, texte: string): string | null {
   const seul = /^(?:et )?(?:(?:le|du|mon) )?lot (?:n |numero )?[a-z0-9]+(?: [a-z0-9]+){0,4} ?$/.test(texte);
   if (
     (!seul &&
-      !mot("ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine").test(texte)) ||
+      !mot(
+        "ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine|servie?s?|utilisee?s?|recue?s?",
+      ).test(texte)) ||
     mot("rappelee?s?|que faire|comment|jeter").test(texte)
   )
     return null;

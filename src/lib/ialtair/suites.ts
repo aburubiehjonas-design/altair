@@ -54,6 +54,27 @@ const pareil = (a: Avant) => a.question;
 /** « Depuis l'an passé », puis « laquelle a le plus monté ? » : la même comparaison, donc les mêmes écarts (CA15-73). */
 const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
+/** Le montant de la question d'avant, à redire avec « par couvert » ou « par rapport à » : ce poste de charges s'il est nommé. */
+const montantDit = (a: Avant): string | null => {
+  switch (a.sujets[0]) {
+    case "resultat":
+      return "resultat";
+    case "marge":
+      return "marge brute";
+    case "personnel":
+      // Un métier nommé garde sa réponse : toute la masse salariale répondrait à autre chose.
+      return posteNomme(a.question) ? null : "masse salariale";
+    case "charges":
+      return (
+        /(?<= |^)(?:loyers?|electricite|energie|gaz|eau|assurances?|telephone|internet|publicite|entretien|charges (?:fixes|variables))(?= |$)/.exec(
+          a.question,
+        )?.[0] ?? "charges"
+      );
+    default:
+      return null;
+  }
+};
+
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const sujetDesJours = (a: Avant) =>
   a.sujets[0] === "couverts"
@@ -161,6 +182,85 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Tour 145. « Qui a fait le plus d'heures ? », puis « il a dépassé ? » : les heures supplémentaires, puis leur prix.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il |elle |ils )(?:a |ont )?(?:depasse|trop travaille|fait trop d heures)(?: les 35 heures| ses heures)?",
+    ),
+    apres: ["absences", "personnel"],
+    question: (a) =>
+      /^qui .*(?<= )heures?(?= |$)/.test(a.question) ? `heures supplementaires ${a.quand}`.trim() : null,
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:lui |leur )?(?:paie|paye|dois) (?:quoi|combien|comment)"),
+    apres: ["absences", "personnel"],
+    question: (a) =>
+      /^qui .*(?<= )heures?(?= |$)/.test(a.question) ? "comment payer les heures supplementaires" : null,
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:ca |c est |il y en a |j en ai )(?:suffit|suffira|suffisant|assez)(?: .+)?"),
+    apres: ["stock"],
+    question: (a) => {
+      const produit = /(?<= )de ([a-z]{3,}(?: [a-z]{3,})?)$/.exec(a.question)?.[1];
+      return produit ? `combien de jours de stock de ${produit}` : null;
+    },
+  },
+  {
+    mots: seule("(?:et )?(?:lesquels? |quels? plats? )?(?:je )?(?:mettre|mets|pousser|garder) (?:en avant|le plus)"),
+    apres: ["plats"],
+    question: () => "quels plats mettre en avant",
+  },
+  {
+    mots: seule("(?:et )?qui (?:devait|doit|aurait du) (?:les |le |la )(?:faire|noter|relever)"),
+    apres: ["haccp"],
+    question: (a) =>
+      /(?<= )temperatures?(?= |$)/.test(a.question) ? "qui a fait les releves de temperature aujourd hui" : null,
+  },
+  // « Mes assiettes coûtent trop cher », puis « il a raison ? » : le même coût, avec son repère.
+  {
+    mots: seule("(?:et )?(?:est ce qu )?(?:il |elle )(?:a |aurait )raison"),
+    apres: ["matiere"],
+    question: () => "mon cout matiere est trop eleve",
+  },
+  // Tour 144. « Combien de clients hier soir ? », puis « c'est mieux que d'habitude ? » : la même mesure, comparée.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?c est (?:mieux|plus|moins|pire|bien) (?:que|qu|par rapport a) (?:d habitude|d ordinaire|la normale)",
+    ),
+    apres: ["couverts"],
+    question: (a) =>
+      /(?<= |^)hier (?:soir|midi)(?= |$)/.test(a.question) && a.quand
+        ? `couverts ${a.quand} par rapport a la semaine derniere`
+        : null,
+  },
+  // « Il manque quelqu'un samedi ? », puis « qui je peux appeler ? » : ceux qui n'ont aucun horaire ce jour-là.
+  {
+    mots: seule(
+      "(?:et )?(?:qui (?:est ce que )?(?:je |on )(?:peux |peut |dois |pourrais )?(?:appeler?|contacter|demander|prendre|mettre)|(?:je |j )(?:appelle|demande a) qui|qui (?:est |serait )?(?:disponible|libre|dispo))",
+    ),
+    apres: ["planning_propose"],
+    question: (a) => `qui ne travaille pas ${a.quand || "aujourd hui"}`,
+  },
+  // Tour 141. « Mon plus gros fournisseur ? », puis « j'ai dépensé combien chez lui ? » : la réponse d'avant donne le montant.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |j |on )?(?:ai |a )?(?:depense|achete|paye) (?:pour )?combien (?:chez |a )(?:lui|eux)|combien (?:je |j |on )(?:ai |a )?(?:depense|achete|paye)(?: chez| a)? (?:chez |a )?(?:lui|eux)|(?:ca fait )?combien chez (?:lui|eux))",
+    ),
+    apres: ["achats"],
+    question: (a) =>
+      /(?<= |^)(?:plus gros|premier|principal) fournisseur(?= |$)/.test(a.question)
+        ? `mon plus gros fournisseur ${a.quand}`.trim()
+        : null,
+  },
+  // Tour 140. « Quel jour je fais le moins de couverts ? », puis « et le plus ? » : la même question, à l'envers.
+  {
+    mots: seule("(?:et )?(?:le jour )?(?:ou j en fais )?(?:le |celui ou j en fais le )(plus|moins)"),
+    apres: ["couverts"],
+    question: (a, m) =>
+      /(?<= |^)quel jour .*(?<= )(?:plus|moins)(?= |$)/.test(a.question)
+        ? a.question.replace(/(?<= )(?:plus|moins)(?= |$)/, m[1]!)
+        : null,
+  },
   // Tour 139. « Qui commence demain ? », puis « ils sont combien l'après-midi ? » : ce moment-là, le même jour.
   {
     mots: seule(
@@ -828,7 +928,9 @@ const SUITES: readonly Suite[] = [
   },
   // « Je peux acheter un four à 5 000 € ? », puis « et en trois fois ? » (C15-1009).
   {
-    mots: seule("(?:si je (?:paie|paye) |payer |paye )?en (\\d{1,2}|deux|trois|quatre|dix|douze) fois(?: sans frais)?"),
+    mots: seule(
+      "(?:si |et si )?(?:je |on )?(?:le |la |l |les )?(?:paie |paye |payer |achete |regle )?(?:le |la )?en (\\d{1,2}|deux|trois|quatre|dix|douze) fois(?: sans frais)?",
+    ),
     apres: ["tresorerie", "resultat"],
     question: (a, m) => {
       const prix = /(?<= )(\d{3,6})(?= ?(?:€|euros?)?(?: |$))/.exec(a.derniere ?? a.question)?.[1];
@@ -2188,6 +2290,28 @@ const SUITES: readonly Suite[] = [
     ecrite: true,
     question: pareil,
   },
+  // « Bénéfice de novembre », puis « et par couvert ? » : ce bénéfice réparti, et non le ticket moyen (C19-456).
+  {
+    mots: seule("(?:(?:ca|cela) fait )?(?:combien )?par (?:couvert|client|personne)s?(?: (?:ca|cela) fait combien)?"),
+    apres: ["resultat", "marge", "charges", "personnel"],
+    question: (a) => {
+      const quoi = montantDit(a);
+      return quoi ? `${quoi} par couvert ${a.quand}`.trim() : null;
+    },
+  },
+  // « Dépenses de novembre », « et octobre ? », puis « compare les deux » : ces deux mois (C19-457).
+  {
+    mots: seule(
+      "(?:tu peux )?compare(?:r|z)?(?: moi)? (?:les deux|ces deux(?: mois| periodes)?)|(?:c est |ca fait )?(?:quoi |quelle |combien (?:de |d )?)?(?:est )?(?:la |l |une )?(?:difference|ecart)(?: entre les deux)?",
+    ),
+    apres: ["charges", "personnel", "marge"],
+    question: (a) => {
+      const quoi = montantDit(a);
+      return quoi && a.quand && a.avantCelle && !a.contre
+        ? `${quoi} ${duMois(a.quand)} par rapport a ${sansDe(a.avantCelle)}`
+        : null;
+    },
+  },
   // « Bénéfice de novembre », puis « et par jour ? » : la moyenne du bénéfice, et non les ventes de chaque jour (C19-411).
   {
     mots: seule("(?:(?:ca|cela) fait )?(?:combien )?(?:par jour|en moyenne par jour)"),
@@ -2337,7 +2461,7 @@ const SUITES: readonly Suite[] = [
         `${a.question} ${a.derniere}`,
       ) && a.sujets[0] === "ca"
         ? null
-        : avec("pourquoi le ca")(a),
+        : `${avec("pourquoi le ca")(a)}${memeContre(a)}`,
   },
   // « Combien j'ai gagné hier ? », « et avant-hier ? », puis « pourquoi cette différence ? » : les ventes des deux jours.
   {
@@ -7596,6 +7720,184 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)plats?(?= |$)/,
     question: "quels plats rapportent le moins",
+  },
+  // Tour 140.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:peux |peut )?(?:augmenter?|monter?) de combien|(?:et )?(?:de )?combien (?:je |on )(?:peux |peut |dois |pourrais )(?:les )?(?:augmenter|monter)",
+    ),
+    dite: /(?<= |^)prix(?= |$).*(?<= |^)(?:bas|haut|faibles?|augment\w*|bons?)(?= |$)/,
+    question: "de combien je peux augmenter mes prix",
+  },
+  // Tour 141.
+  {
+    mots: seule(
+      "(?:et )?(?:s |si )?(?:il |elle |ils |le client )(?:ne )?(?:refuse(?:nt)? de|veut pas|veulent pas) (?:partir|sortir|s en aller)|(?:et )?s il (?:refuse de|ne veut pas) (?:partir|sortir)",
+    ),
+    dite: /(?<= |^)clients?(?= |$)/,
+    question: "un client refuse de partir",
+  },
+  {
+    mots: seule("(?:et )?(?:jusqu a quelle heure|jusqu a quand|a quelle heure (?:je |on )(?:coupe|arrete|ferme))"),
+    dite: /(?<= |^)musique(?= |$).*(?<= |^)(?:terrasse|dehors)(?= |$)|(?<= |^)terrasse(?= |$).*(?<= |^)musique(?= |$)/,
+    question: "jusqu a quelle heure la terrasse peut rester ouverte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour |avec )?(?:un |les |le )?(?:chiens?|animal|animaux) (?:guides?|d assistance|d aveugle)",
+    ),
+    dite: /(?<= |^)(?:chiens?|animal|animaux)(?= |$)/,
+    question: "je peux refuser un chien guide",
+  },
+  // Tour 142.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:les |mes |un |mon |ils |l )?(?:cuisiniers?|salaries?|serveurs?|equipe|employes?)? ?(?:peuvent |peut |ont le droit de |a le droit de )(?:refuser|arreter|s arreter)(?: de)?(?: travailler| bosser)?",
+    ),
+    dite: /(?<= |^)(?:degres?|chaleur|chaud|canicule)(?= |$)/,
+    question: "droit de retrait",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:comment (?:je |on )?(?:l |la )(?:ameliorer?|augmenter?|monter|remonter)|comment (?:je |on )?(?:fais |fait )?pour (?:l |la )(?:ameliorer|augmenter|remonter))",
+    ),
+    dite: /(?<= |^)(?:note|avis|etoiles?)(?= |$)/,
+    question: "comment ameliorer ma note google",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois |doit )?(?:porter?|deposer?|depose) plainte"),
+    dite: /(?<= |^)(?:vol\w*|agress\w*|insult\w*|menac\w*|casse\w*|frapp\w*)(?= |$)/,
+    question: "porter plainte",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:la |les |une )?(?:cigarettes? electroniques?|vapoteuses?|vape)"),
+    dite: /(?<= |^)(?:fumer|fume|cigarettes?|tabac)(?= |$)/,
+    question: "la cigarette electronique est autorisee",
+  },
+  // Tour 143.
+  {
+    mots: seule("(?:et )?(?:ca |il |elle )(?:recommence|ressaute|saute encore|resaute)(?: tout le temps| encore)?"),
+    dite: /(?<= |^)(?:compteur|disjonct\w*|plombs?|fusibles?|courant)(?= |$)/,
+    question: "le disjoncteur saute",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:lui |leur )?(?:demande|prends?|reclame) (?:combien|quoi) (?:d |de |comme )?(?:arrhes|acompte)|(?:et )?(?:combien|quel montant) (?:d |de |pour l |pour les )?(?:arrhes|acompte)",
+    ),
+    dite: /(?<= |^)(?:groupe|\d+ personnes|\d+ couverts|privatis\w*)(?= |$)/,
+    question: "demander un acompte a un groupe",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:le |du )?(?:son|audio)|(?:et )?(?:avec )?(?:un |le |les )?micros?"),
+    dite: /(?<= |^)(?:film\w*|cameras?|videosurveillance)(?= |$)/,
+    question: "les cameras enregistrent le son",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il |elle )(?:verra|voit|va voir|pourra voir|aura acces a|peut voir) (?:a )?(?:tout|mes chiffres|les chiffres|les salaires)",
+    ),
+    dite: /(?<= |^)(?:utilisat\w*|acces|membres?|collegue|invit\w*)(?= |$)/,
+    question: "qui voit mes chiffres",
+  },
+  {
+    mots: seule("(?:et )?(?:c est quoi )?(?:la )?(?:marge )?nette"),
+    dite: /(?<= |^)(?:c est quoi|definition|veut dire|qu est ce que)(?= |$).*(?<= |^)brute?(?= |$)/,
+    question: "c est quoi la marge nette",
+  },
+  // « Une soupe à 6 € me coûte 1,20 € », puis « et si je la vends 7 € ? » : la même marge, au nouveau prix.
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:je |on )(?:la |le |les )(?:vends?|passe|mets|monte) (?:a )?(\\d+(?:,\\d+)?) ?(?:€|euros?)",
+    ),
+    dite: /(?<= |^)a \d+(?:,\d+)? ?(?:€|euros?) .*(?<= )coute (\d+(?:,\d+)?) ?(?:€|euros?)/,
+    question: (m, derniere) => `un plat a ${m[1]} € qui me coute ${/(?<= )coute (\d+(?:,\d+)?)/.exec(derniere)![1]} €`,
+  },
+  // Tour 144.
+  {
+    mots: seule(
+      "(?:et |mais )?(?:est ce que )?(?:je |on )(?:signe|dois signer|peux signer|accepte)(?: quand meme| le bon| la livraison| ou pas)*",
+    ),
+    dite: /(?<= |^)(?:manque\w*|livraison|livreur|cartons?)(?= |$)/,
+    question: "il manque des produits dans une livraison",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il |elle )?(?:peut |a le droit de |pour )?(?:servir|vendre|sert)(?: de)? (?:l |du |de l |des )?(?:alcool|vin|biere|cocktails?)",
+    ),
+    dite: /(?<= |^)(?:apprentie?|mineure?s?|1[4-7] ans|stagiaire)(?= |$)/,
+    question: "un mineur peut servir de l alcool",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:ils? |elles? |on )(?:peut |peuvent |a le droit de |ont le droit de )(?:me |nous |le |tout )?fermer(?: le restaurant| mon restaurant| l etablissement)?",
+    ),
+    dite: /(?<= |^)(?:hygiene|controle\w*|inspect\w*|dd[ct]?s?pp|sanitaires?)(?= |$)/,
+    question: "les services d hygiene peuvent fermer mon restaurant",
+  },
+  {
+    mots: seule(
+      "(?:et |mais )?(?:il |elle |ils )?(?:dit |disent |trouve )?(?:que |qu )?(?:c |ce |le plat |son plat )?(?:etait |est )(?:trop )?froid",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|table)(?= |$)/,
+    question: "un client dit que le plat etait froid",
+  },
+  {
+    mots: seule("(?:et )?en vendant (?:plus|davantage) (?:de |d )([a-z]{3,}(?: [a-z]{3,})?)"),
+    dite: /(?<= |^)(?:gagner|gagne|benefice|marge|rentab\w*)(?= |$)/,
+    question: (m) => `comment vendre plus de ${m[1]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:moi )?(?:j en suis (?:ou|a combien)|je suis (?:ou|a combien)|je me situe ou|chez moi|le mien|et moi|moi)(?: moi)?",
+    ),
+    dite: /(?<= |^)(?:ratio|part|poids|pourcentage)(?= |$).*(?<= |^)(?:personnel|salaires?|masse salariale|equipe)(?= |$)/,
+    question: "ma masse salariale en pourcentage du ca",
+  },
+  {
+    mots: seule("(?:et )?(?:a |en |pour un )?(?:temps partiel|mi temps)"),
+    dite: /(?<= |^)coute un (?:salarie|serveur|cuisinier|employe)(?= |$)/,
+    question: (_, derniere) => derniere,
+  },
+  // Tour 145.
+  {
+    mots: seule(
+      "(?:et |mais )?(?:le service (?:est |commence |ouvre )?dans .+|(?:j |on )ouvre dans .+|les clients arrivent(?: .+)?)",
+    ),
+    dite: /(?<= |^)(?:cles?|serrure|verrou)(?= |$)/,
+    question: "la serrure est bloquee",
+  },
+  {
+    mots: seule(
+      "(?:et |mais )?(?:est ce qu )?(?:il |elle )(?:veut |peut |insiste pour )?(?:continuer?|reprendre|reprend|rester?|revenir)(?: a| de| le)?(?: travailler| travail| son service| service| bosser)?",
+    ),
+    dite: /(?<= |^)(?:brul\w*|coup(?:e|ee|ure)|blesse\w*|tombee?|malaise)(?= |$)/,
+    question: "mon cuisinier s est brule il peut reprendre le travail",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:trouve|prends?|appelle|commande (?:a|chez)) qui(?: a la place| d autre)?|(?:et )?(?:qui |quel fournisseur )(?:je |on )?(?:prends?|trouve|appelle)?(?: a la place| d autre)",
+    ),
+    dite: /(?<= |^)fournisseurs?(?= |$)/,
+    question: "comment trouver un nouveau fournisseur",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )(?:en |l |la )?(?:changer|resilier|partir|quitter)(?: d assurance| d assureur)?",
+    ),
+    dite: /(?<= |^)assur(?:ance|ances|eur)(?= |$)/,
+    question: "changer d assurance",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:previens |dois |doit |faut |il faut )?(?:qui )?(?:prevenir|previens|avertir)(?: qui)?",
+    ),
+    dite: /(?<= |^)(?:ferme|fermer|fermeture|fermons)(?= |$)/,
+    question: "qui prevenir quand je ferme pour conges",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:les |mes |l )(?:salaries?|equipe|employes?|serveurs?)"),
+    dite: /(?<= |^)(?:ferme|fermer|fermeture|fermons)(?= |$)/,
+    question: "je peux imposer les conges pendant la fermeture",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

@@ -81,6 +81,7 @@ const FICHES: Record<string, Geste> = {
   publishGooglePostNow: (c, i) => gp.publishGooglePostNow(c, i),
   retryGooglePost: (c, i) => gp.retryGooglePost(c, i),
   cancelGooglePost: (c, i) => gp.cancelGooglePost(c, i),
+  restoreGooglePost: (c, i) => gp.restoreGooglePost(c, i),
   correctOnGoogle: (c, i) => goEl.correctOnGoogle(c, i, "Texte corrigé en ligne"),
   removeFromGoogle: (c, i) => gp.removeFromGoogle(c, i),
   regenerateSuggestion: (c, i) => gp.regenerateSuggestion(c, i),

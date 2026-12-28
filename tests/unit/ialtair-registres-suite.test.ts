@@ -135,4 +135,18 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
     const t = normaliser(q);
     expect(registreDemande(enClair(t, true) ?? t)).toBeNull();
   });
+
+  it("la note et la date du dernier contrôle officiel, puis les produits du week-end (C01-466)", () => {
+    const officiel = "quel est notre niveau alim confiance";
+    expect(suiteDuRegistre("quelle note", officiel)).toBe(officiel);
+    expect(suiteDuRegistre("c etait quand", officiel)).toBe(officiel);
+    expect(suiteDuRegistre("et le chiffre d affaires", officiel)).toBeNull();
+    expect(suiteDuRegistre("et ce week end", "quels produits periment demain")).toBe(
+      "quels produits periment ce week end",
+    );
+  });
+  it("« comment l'améliorer ? » redonne les points à reprendre avant un contrôle (C01-473)", () => {
+    const avant = "quel est notre score haccp";
+    expect(suiteDuRegistre("comment l ameliorer", avant)).toBe(avant);
+  });
 });

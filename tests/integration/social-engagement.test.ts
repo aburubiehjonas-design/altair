@@ -15,6 +15,7 @@ import {
   saveCompetitors,
   setCommentAside,
 } from "@/lib/services/marketing/social-engagement";
+import { cancelPost } from "@/lib/services/marketing/social";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -297,6 +298,20 @@ describe("recopier une publication (v0.699)", () => {
       created: 0,
       skipped: 1,
     });
+  });
+
+  it("copie annulée là-bas puis recopiée : elle revient à valider, sans doublon (C04-401)", async () => {
+    const here = and(eq(P.sourceKey, `copie:${post}`), eq(P.establishmentId, est2));
+    const [before] = await db.select().from(P).where(here);
+    await cancelPost(A.ctx, before!.id);
+    await db.update(P).set({ caption: "Ancien texte" }).where(eq(P.id, before!.id));
+    expect(await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW)).toMatchObject({
+      created: 1,
+      skipped: 1,
+    });
+    const after = await db.select().from(P).where(here);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: before!.id, status: "a_valider", approvedBy: null, caption: before!.caption });
   });
 
   it("refuse une photo propre à l'établissement, un autre compte, sans droit", async () => {

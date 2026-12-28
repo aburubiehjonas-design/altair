@@ -62,7 +62,7 @@ export function Jour({
   const isToday = d === today;
   const off = !shifts.length && !abs.length;
   // v0.679 (« sans scroller ») : un jour sans shift tient sur une ligne fine, la semaine entière tient à l'écran.
-  const slim = !shifts.length && !w.notes[d];
+  const slim = !shifts.length && !w.notes[d] && !changed.has(d);
   return (
     <li
       className={cn(
@@ -74,7 +74,9 @@ export function Jour({
     >
       <div
         className={cn(
-          "w-10 shrink-0 text-center xl:w-auto xl:text-left",
+          "shrink-0 text-center xl:w-auto xl:text-left",
+          // « Modifié » est plus large que le jour : il recouvrait le début du poste sur téléphone (tour 139).
+          changed.size ? "w-14" : "w-10",
           slim && "flex items-baseline justify-center gap-1 xl:block",
         )}
       >

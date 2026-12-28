@@ -1,4 +1,4 @@
-import { groupBy } from "@/lib/cache/memo";
+import { groupBy, memoize } from "@/lib/cache/memo";
 import {
   HCR_DAILY_REST_MIN,
   HCR_WEEKLY_MAX_MIN,
@@ -7,6 +7,7 @@ import {
   span,
   weekDates,
   workedMinutes,
+  type ComplianceAlert,
   type PlannedShift,
   type WeekCheckOptions,
 } from "./planning";
@@ -43,27 +44,39 @@ export function staffPlan(input: AutoPlanningInput) {
         .filter((s) => days.includes(s.date))
         .map((s) => s.date),
     ).size;
-  const absMin = (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${input.monday}T00:00:00Z`)) / 60_000;
+  const absMin = memoize(
+    (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${input.monday}T00:00:00Z`)) / 60_000,
+  );
+  const check = (e: AutoEmployee, shifts: PlannedShift[], opts: WeekCheckOptions) =>
+    checkEmployeeWeek(e.id, e.team, input.monday, shifts, [], opts);
+  /** Alertes du planning déjà tenu par chacun, relues seulement quand un shift s'y ajoute (vitesse, C10-140). */
+  const current = new Map<string, { shifts: number; alerts: ComplianceAlert[] }>();
+  const alertsNow = (e: AutoEmployee): ComplianceAlert[] => {
+    const own = planOf(e.id);
+    const kept = current.get(e.id);
+    if (kept?.shifts === own.length) return kept.alerts;
+    const alerts = check(e, own, e.checks!);
+    current.set(e.id, { shifts: own.length, alerts });
+    return alerts;
+  };
+  // Repos hebdomadaire de 35 h d'affilée : deux jours de repos séparés, entre une fermeture tardive et une ouverture,
+  // ne suffisent pas. Le planning proposé donnait l'alerte aussitôt ajouté (C02-212).
+  const isRest = (a: ComplianceAlert) => a.rule === "repos_hebdo" && a.message.startsWith("Plus long repos");
   /** Vrai si ce shift ferait naître une alerte propre à la personne, absente chez un adulte à temps plein disponible. */
   const breaksOwnRules = (e: AutoEmployee, date: string, p: Pattern): boolean => {
     if (!e.checks) return false;
-    const before = planOf(e.id);
-    const after = [...before, { ...p, id: "essai", employeeId: e.id, date }];
-    const check = (shifts: PlannedShift[], opts: WeekCheckOptions) =>
-      checkEmployeeWeek(e.id, e.team, input.monday, shifts, [], opts);
-    // Repos hebdomadaire de 35 h d'affilée : deux jours de repos séparés, entre une fermeture tardive et une ouverture,
-    // ne suffisent pas. Le planning proposé donnait l'alerte aussitôt ajouté (C02-212).
-    const rests = (shifts: PlannedShift[]) =>
-      check(shifts, e.checks!).filter((a) => a.rule === "repos_hebdo" && a.message.startsWith("Plus long repos"));
-    const had = new Set(rests(before).map((a) => a.message));
-    if (rests(after).some((a) => !had.has(a.message))) return true;
+    const after = [...planOf(e.id), { ...p, id: "essai", employeeId: e.id, date }];
+    const before = alertsNow(e);
     // Titre de travail manquant ou expiré : jamais proposé, même si un shift posé à la main porte déjà l'alerte.
-    const known = new Set(
-      [...check(before, e.checks).filter((a) => a.rule !== "titre_travail"), ...check(after, {})].map((a) => a.message),
-    );
-    return check(after, e.checks).some(
+    const known = new Set(before.filter((a) => a.rule !== "titre_travail").map((a) => a.message));
+    const born = check(e, after, e.checks).filter(
       (a) => !known.has(a.message) && (a.rule !== "titre_travail" || a.date === null || a.date <= date),
     );
+    if (!born.length) return false;
+    if (born.some(isRest)) return true;
+    // Alerte nouvelle : celle que n'importe quel adulte à temps plein aurait aussi ne compte pas.
+    const common = new Set(check(e, after, {}).map((a) => a.message));
+    return born.some((a) => !common.has(a.message));
   };
   const canTake = (e: AutoEmployee, date: string, p: Pattern): boolean => {
     if (!e.activeDays.includes(date)) return false;

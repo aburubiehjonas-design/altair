@@ -6,7 +6,7 @@
  * - Aucun fabricant intégré ni vérifié : point d'entrée générique (INTEGRATION_REGISTRY.md). Une mesure de démonstration
  *   n'est possible que dans une organisation de démonstration (is_demo).
  */
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -195,11 +195,30 @@ const LATE_MS = 15 * 60_000;
 /** Une heure hors plage sans que personne n'ait ouvert l'alerte : elle est redonnée. */
 const STILL_OUT_MS = 3_600_000;
 
+/** Ce que l'équipe a appris en dernier sur cet écart : « toujours hors plage » ou « revenu », et combien de retours ont été dits. */
+async function dejaDit(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], establishmentId: string, caId: string) {
+  const A = schema.haccpLateAlerts;
+  const rows = await tx
+    .select({ key: A.taskKey })
+    .from(A)
+    .where(
+      and(
+        eq(A.establishmentId, establishmentId),
+        or(like(A.taskKey, `ca:${caId}:toujours%`), like(A.taskKey, `ca:${caId}:revenu%`)),
+      ),
+    )
+    .orderBy(asc(A.sentAt));
+  const retour = (k: string | undefined) => !!k?.includes(":revenu");
+  return { revenu: retour(rows.at(-1)?.key), retours: rows.filter((x) => retour(x.key)).length };
+}
+
 /**
  * Frigo toujours hors plage (audit 360°, chantier 16, tour 37, C16-106) : une seule alerte partait par épisode, et la
  * relance des 2 h n'est pas urgente (gardée jusqu'à 7 h la nuit). Une alerte manquée à minuit, et la chambre froide était
  * perdue au matin. Une seconde alerte, une seule fois par écart, et seulement si aucun responsable n'a ouvert la première
  * ni proposé d'action. Une mesure ancienne renvoyée par la passerelle, ou un simple dégivrage, ne la déclenche pas.
+ * Rechute (C16-363) : après « revenu à 3 °C », l'équipe croit le froid revenu. Ressorti depuis une heure, il est dit de nouveau
+ * hors plage, même si la première alerte avait été lue ou une action proposée.
  */
 async function warnStillOutTx(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
@@ -226,14 +245,15 @@ async function warnStillOutTx(
     .orderBy(asc(R.readAt))
     .limit(1);
   if (!start || o.at.getTime() - new Date(start.at).getTime() < STILL_OUT_MS) return;
+  const { revenu: rechute, retours } = await dejaDit(tx, s.establishmentId, o.caId);
   const [untouched] = await tx
     .select({ id: CA.id })
     .from(CA)
     .where(and(eq(CA.id, o.caId), isNull(CA.closedAt), isNull(CA.proposedAt)));
-  if (!untouched) return;
+  if (!untouched && !rechute) return;
   const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
   const href = `/haccp/actions-correctives?e=${s.establishmentId}`;
-  if (who.length) {
+  if (who.length && !rechute) {
     const [seen] = await tx
       .select({ id: N.id })
       .from(N)
@@ -254,7 +274,11 @@ async function warnStillOutTx(
     if (seen) return;
   }
   const A = schema.haccpLateAlerts;
-  const title = `${q.name} : toujours hors plage depuis plus d'une heure (${formatTemperature(o.t)})`.slice(0, 200);
+  const title =
+    `${q.name} : ${rechute ? "de nouveau" : "toujours"} hors plage depuis plus d'une heure (${formatTemperature(o.t)})`.slice(
+      0,
+      200,
+    );
   // Ni responsable ni tablette pour la recevoir (C16-207) : rien n'est noté, la mesure suivante réessaie.
   await ifSomeoneTold(tx as unknown as DB, async (tx) => {
     const [mark] = await tx
@@ -263,7 +287,7 @@ async function warnStillOutTx(
         organizationId: s.organizationId,
         establishmentId: s.establishmentId,
         day: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(o.detectedAt),
-        taskKey: `ca:${o.caId}:toujours`,
+        taskKey: `ca:${o.caId}:toujours${retours ? `:${retours + 1}` : ""}`,
         title,
       })
       .onConflictDoNothing()
@@ -272,7 +296,7 @@ async function warnStillOutTx(
     const alert = {
       kind: "temperature_hors_plage",
       title,
-      body: `Aucune action n'est encore notée (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
+      body: `${rechute ? "Il était revenu dans sa plage, puis il en est ressorti" : "Aucune action n'est encore notée"} (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
     };
     const told = await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
     const tablets = await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
@@ -283,8 +307,8 @@ async function warnStillOutTx(
 
 /**
  * Frigo revenu dans sa plage (appli HACCP, tour 175) : l'alerte partait à 1 h du matin, puis « toujours hors plage », et plus rien.
- * Le responsable se déplaçait pour un froid revenu depuis une heure. Dit une fois par écart, et une seconde fois si « toujours
- * hors plage » est parti entre-temps. Une mesure ancienne renvoyée par la passerelle ne dit rien. L'écart reste à clore.
+ * Le responsable se déplaçait pour un froid revenu depuis une heure. Dit une fois par écart, puis après chaque « hors
+ * plage » reparti entre-temps. Une mesure ancienne renvoyée par la passerelle ne dit rien. L'écart reste à clore.
  */
 async function warnBackInRangeTx(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
@@ -326,11 +350,8 @@ async function warnBackInRangeTx(
     .from(R)
     .where(and(mine, eq(R.conform, false), good ? gt(R.readAt, good.at) : undefined));
   if (!run?.start) return;
-  const [still] = await tx
-    .select({ id: A.id })
-    .from(A)
-    .where(and(eq(A.establishmentId, s.establishmentId), eq(A.taskKey, `ca:${open.id}:toujours`)))
-    .limit(1);
+  const dit = await dejaDit(tx, s.establishmentId, open.id);
+  if (dit.revenu) return;
   const title = `${q.name} : revenu à ${formatTemperature(o.t)}`.slice(0, 200);
   const minutes = Math.max(1, Math.round((o.at.getTime() - new Date(run.start).getTime()) / 60_000));
   const extreme = run.hot
@@ -345,7 +366,7 @@ async function warnBackInRangeTx(
         organizationId: s.organizationId,
         establishmentId: s.establishmentId,
         day: jourParis(new Date(open.detectedAt)),
-        taskKey: `ca:${open.id}:revenu${still ? ":2" : ""}`,
+        taskKey: `ca:${open.id}:revenu${dit.retours ? `:${dit.retours + 1}` : ""}`,
         title,
       })
       .onConflictDoNothing()
