@@ -4,7 +4,7 @@ import { eq, and, or, exists, sql, inArray, isNull, asc } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { punchDayCandidates, type ClockKind, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
+import { punchDayCandidates, type ClockKind, longBreakSince, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -219,11 +219,13 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
     const scoped = { ...ctx, establishmentIds: [establishmentId] };
     const day = await punchDay(scoped, establishmentId, employeeId, now, null, dbx);
     const ev = await dayEvents(scoped, establishmentId, [day], dbx, employeeId);
-    const last = (ev[ev.length - 1]?.kind ?? null) as ClockKind | null;
+    const lastEvent = ev[ev.length - 1];
+    const last = (lastEvent?.kind ?? null) as ClockKind | null;
     return {
       state: stateAfter(last),
       ...phoneNext(last, day, now),
-      since: ev.length ? parisHHMM(ev[ev.length - 1]!.at) : null,
+      since: lastEvent ? parisHHMM(lastEvent.at) : null,
+      longBreak: last && lastEvent ? longBreakSince({ kind: last, at: lastEvent.at }, now) : null,
       today: ev.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
     };
   };

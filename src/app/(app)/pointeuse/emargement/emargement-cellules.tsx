@@ -153,6 +153,11 @@ export function Reel({ r, e }: Ligne & { e: Emargement }) {
           />
           Repas
         </label>
+        {r.real?.breakUnended && (
+          <span className="font-semibold text-warning" data-pause-sans-fin>
+            Fin de pause oubliée ? Vérifiez la durée
+          </span>
+        )}
         {r.real && !r.real.breakClocked && (
           <span title="Pause non pointée : la pause prévue est reprise">pause prévue</span>
         )}
