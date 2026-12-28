@@ -185,7 +185,7 @@ async function waiting(t: Tenant, establishmentId: string) {
 beforeAll(async () => {
   await resetTestDatabase();
   const make = async (name: string) => {
-    const t = await makeTenant(name);
+    const t = await makeTenant(name, "owner", ["haccp", "rh", "achats", "marketing"]);
     const co = await createCompany(t.ctx, { legalName: `${name} SAS` });
     return { t, id: (await createEstablishment(t.ctx, { companyId: co.id, name })).id };
   };
