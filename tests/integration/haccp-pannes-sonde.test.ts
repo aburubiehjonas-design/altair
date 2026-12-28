@@ -1,10 +1,12 @@
 /** Appli HACCP, tour 173 : l'écart d'une sonde dit combien de temps la panne a duré et jusqu'où la température est allée. */
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { closeCorrectiveAction, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
-import { pannesDeSonde } from "@/lib/services/haccp/haccp-pannes-sonde";
+import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { dureesDesEcarts, pannesDeSonde } from "@/lib/services/haccp/haccp-pannes-sonde";
 import { createSensor, ingestSensorReading } from "@/lib/services/haccp/haccp-sensors";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -16,7 +18,7 @@ const ilYA = (minutes: number) => new Date(maintenant - minutes * 60_000);
 const mesure = (minutes: number, temperature: number) =>
   ingestSensorReading(jeton, { temperature, measuredAt: ilYA(minutes).toISOString() }, ilYA(minutes));
 const ecarts = async () => (await listCorrectiveActions(A.ctx, [est], { status: "toutes" })).map((r) => r.action);
-const texte = async (ctx = A.ctx) => [...(await pannesDeSonde(ctx, await ecarts())).values()];
+const texte = async (ctx = A.ctx) => [...(await dureesDesEcarts(ctx, await ecarts())).values()];
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -71,6 +73,50 @@ it("après la clôture, une autre panne a son propre texte ; un silence de la so
     `Hors plage du ${fmtDateTime(ilYA(300))} au ${fmtDateTime(ilYA(60))}, soit 4 h 00. Au plus froid : −2 °C. La sonde n'a rien envoyé pendant une partie de ce temps.`,
   );
   expect(textes.get(premier!.id)).toContain("2 fois hors plage");
+});
+
+it("relevé à la main : dernier relevé bon d'avant, puis le retour dans la plage ; annulé, il n'y a plus de texte", async () => {
+  const cave = (
+    await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Cave",
+      kind: "refrigerateur",
+      tempMin: "0",
+      tempMax: "4",
+      readingsPerDay: 1,
+    })
+  ).id;
+  const releve = (temperature: string, correctiveAction?: string) =>
+    recordTemperatures(A.ctx, {
+      establishmentId: est,
+      entries: [{ equipmentId: cave, temperature, correctiveAction }],
+    });
+  const dire = async () => {
+    const e = (await ecarts()).find((x) => x.source === "releve_hors_plage")!;
+    return (await dureesDesEcarts(A.ctx, [e])).get(e.id);
+  };
+  await releve("9", "Produits déplacés dans la chambre froide");
+  expect(await dire()).toBe("Aucun relevé dans la plage avant celui-ci. Pas encore de relevé revenu dans la plage.");
+  await db.insert(schema.temperatureReadings).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    equipmentId: cave,
+    readAt: ilYA(960),
+    temperature: "3.0",
+    tempMin: "0",
+    tempMax: "4",
+    conform: true,
+    recordedBy: A.userId,
+  });
+  expect(await dire()).toMatch(/^Dernier relevé dans la plage : 3 °C le .+, 16 h 0\d plus tôt\. Pas encore/);
+  await releve("3.5");
+  expect(await dire()).toMatch(/plus tôt\. Revenu à 3,5 °C le [^.]+\.$/);
+  const [mauvais] = await db
+    .select()
+    .from(schema.temperatureReadings)
+    .where(and(eq(schema.temperatureReadings.equipmentId, cave), eq(schema.temperatureReadings.conform, false)));
+  await cancelReading(A.ctx, mauvais!.id, "Faute de frappe");
+  expect(await dire()).toBeUndefined();
 });
 
 it("rien pour une autre organisation", async () => {
