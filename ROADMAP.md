@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15620.0)** : aide : photo d'une actualité, commentaires mis de côté, congés familiaux (audit 360°, tours 138 à 140).
+**28/12/2026 (v0.3071.0)** : aide : photo d'une actualité, commentaires mis de côté, congés familiaux (audit 360°, tours 138 à 140).
 
 **28/12/2026 (v0.15560.0)** : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
 
