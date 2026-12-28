@@ -6,7 +6,7 @@
  * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.250, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
@@ -510,13 +510,28 @@ export async function listCreditRequests(
     );
   // Écart entre deux dates calendaires de Paris (la date d'envoi aussi, pas sa date UTC).
   const t = Date.parse(today());
-  return rows.map((r) => ({
-    ...r,
-    waitingDays:
-      (r.req.status === "sent" || r.req.status === "partial") && r.req.sentAt
-        ? Math.max(0, Math.round((t - Date.parse(parisDate(r.req.sentAt))) / 86_400_000))
-        : null,
-  }));
+  // Avoir partiel : le fournisseur a répondu, le reste s'attend depuis son dernier avoir, comme à la relance (CMD-362).
+  const R = schema.creditRequestReceipts;
+  const partial = rows.filter((r) => r.req.status === "partial").map((r) => r.req.id);
+  const answered = new Map(
+    partial.length
+      ? (
+          await dbx
+            .select({ id: R.requestId, at: max(R.createdAt) })
+            .from(R)
+            .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.requestId, partial), isNull(R.cancelledAt)))
+            .groupBy(R.requestId)
+        ).map((x) => [x.id, x.at])
+      : [],
+  );
+  return rows.map((r) => {
+    const since =
+      r.req.status === "sent" || r.req.status === "partial" ? (answered.get(r.req.id) ?? r.req.sentAt) : null;
+    return {
+      ...r,
+      waitingDays: since ? Math.max(0, Math.round((t - Date.parse(parisDate(since))) / 86_400_000)) : null,
+    };
+  });
 }
 
 /** Reste à récupérer d'une demande : montant demandé moins les avoirs déjà reçus, jamais négatif. */

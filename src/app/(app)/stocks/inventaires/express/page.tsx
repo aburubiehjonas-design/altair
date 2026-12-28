@@ -80,6 +80,8 @@ export default async function ExpressCountPage({
   const sheet = await expressCountSheet(s.ctx, est.id);
   const canManage = hasPermission(s.ctx, "stock.manage");
   const done = sheet.thisWeek;
+  // Un seul comptage, fait une autre semaine, ne s'affichait nulle part (CMD-368).
+  const before = sheet.history.slice(done ? 1 : 0);
   return (
     // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
     <Fragment key={est.id}>
@@ -154,11 +156,11 @@ export default async function ExpressCountPage({
         <Alert tone="info" title="Seules les personnes qui gèrent le stock peuvent compter." />
       )}
 
-      {sheet.history.length > 1 && (
+      {before.length > 0 && (
         <Card className="mt-4">
           <CardTitle>Semaines précédentes</CardTitle>
           <ul className="mt-2 divide-y divide-border text-sm" data-express-history>
-            {sheet.history.slice(done ? 1 : 0).map((h) => (
+            {before.map((h) => (
               <li key={h.id} className="flex justify-between py-2">
                 <span>{longDay(h.countDate)}</span>
                 <span className="text-right tabular-nums">

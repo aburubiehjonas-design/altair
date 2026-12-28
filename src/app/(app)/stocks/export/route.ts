@@ -3,6 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
+import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -21,9 +22,10 @@ export async function GET(req: Request) {
   // Restaurant demandé mais inaccessible : refusé, plutôt que le stock d'un autre restaurant sous le même bouton.
   const est = wanted ? ests.find((e) => e.e.id === wanted) : ests[0];
   if (!est) return new Response("Aucun établissement", { status: 404 });
-  let rows;
+  let rows, incoming;
   try {
     rows = await stockLevels(s.ctx, est.e.id);
+    incoming = await incomingQuantities(s.ctx, est.e.id, todayParis());
   } catch (e) {
     // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
     if (!(e instanceof DomainError)) throw e;
@@ -33,7 +35,7 @@ export async function GET(req: Request) {
     ? new Map((await listSuppliers(s.ctx, { includeArchived: true })).map((x) => [x.id, x.name]))
     : null;
   const filter = stockFilter((k) => params.get(k));
-  const body = stockCsv(filterStock(rows, filter, todayParis()).rows, suppliers);
+  const body = stockCsv(filterStock(rows, filter, todayParis()).rows, suppliers, incoming);
   // Le nom dit qu'il manque des produits : un extrait gardé ne passe pas plus tard pour tout le stock.
   const name = `altair-stock-${fileSlug(est.e.name)}-${isFiltered(filter) ? "extrait-" : ""}${todayParis()}.csv`;
   await logGeneratedDownload(s.ctx, {
