@@ -43,6 +43,7 @@ import {
 import {
   PAR_RAPPORT_A_L_AN,
   comparable,
+  partDesCharges,
   refusDeComparer,
   comparaisonPartielle,
   manque,
@@ -241,9 +242,10 @@ export const personnel: Reponseur = async (d) => {
         { href: "/planning", label: "Ouvrir le planning" },
       ],
     });
+  const parmi = connu ? partDesCharges(d.texte, r, r.payrollChargesHt.value!) : null;
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${verdict}${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${e && d.contre ? ` C'est ${e}.` : ""}`
+      ? `${verdict}${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${parmi ? ` ${parmi}` : ""}${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],

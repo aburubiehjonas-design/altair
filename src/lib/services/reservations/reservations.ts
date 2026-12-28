@@ -77,8 +77,8 @@ export const reservationSchema = z.object({
     .enum(RESERVATION_SOURCES.map((s) => s.code) as [ReservationSource, ...ReservationSource[]])
     .default("telephone"),
   status: z.enum(["en_attente", "confirmee"]).default("confirmee"),
-  request: optText(500),
-  internalNote: optText(500),
+  request: optText(500, "Texte de la demande"),
+  internalNote: optText(500, "Commentaire interne"),
   tableIds: z.array(z.string().refine(isUuid, "Table invalide")).max(12, "12 tables au plus").default([]),
   durationMinutes: z
     .union([

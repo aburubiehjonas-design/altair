@@ -15,7 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
-import { eq, and, inArray, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
+import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -109,25 +109,31 @@ export async function listGooglePosts(
 export const isStoppedGooglePost = (p: { status: string; nextAttemptAt: Date | null }) =>
   p.status === "bloque" || (p.status === "echec" && !p.nextAttemptAt);
 
-/** File : actualités à valider, en échec ou bloquées (toutes dates). */
+/** Actualités lues au plus dans chaque partie de la file. */
+export const QUEUE_MAX = 100;
+
+/**
+ * File : actualités à valider, en échec ou bloquées (toutes dates), QUEUE_MAX au plus dans chaque partie. Lues à part : dans un
+ * groupe de nombreux restaurants, les échecs ne prennent pas la place des actualités à valider. Les échecs récents d'abord.
+ */
 export async function googlePostQueue(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const rows = await dbx
-    .select({ ...postCols, establishmentName: schema.establishments.name })
-    .from(P)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
-    .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        inArray(P.establishmentId, establishmentIds),
-        inArray(P.status, ["brouillon", "echec", "bloque"]),
-      ),
-    )
-    .orderBy(asc(P.scheduledFor))
-    .limit(100);
-  return rows.map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
+  const read = (side: SQL | undefined, order: SQL) =>
+    dbx
+      .select({ ...postCols, establishmentName: schema.establishments.name })
+      .from(P)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+      .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds), side))
+      .orderBy(order)
+      .limit(QUEUE_MAX);
+  const parts = await Promise.all([
+    read(eq(P.status, "brouillon"), asc(P.scheduledFor)),
+    read(and(eq(P.status, "echec"), isNotNull(P.nextAttemptAt)), asc(P.scheduledFor)),
+    read(or(eq(P.status, "bloque"), and(eq(P.status, "echec"), isNull(P.nextAttemptAt))), desc(P.scheduledFor)),
+  ]);
+  return parts.flat().map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
 }
 
 /** Actualités listées de chaque côté du calendrier. */
@@ -601,7 +607,12 @@ export const publishGooglePostNow = (
     ["brouillon", "planifie"],
     "planifie",
     "google_post.publish_now",
-    (p) => ({ nextAttemptAt: now, ...(p.approvedBy ? {} : { approvedBy: ctx.userId, approvedAt: now }) }),
+    // La raison qui la retenait est levée : la liste la disait encore « en attente d'accès » (C04-376).
+    (p) => ({
+      nextAttemptAt: now,
+      lastError: null,
+      ...(p.approvedBy ? {} : { approvedBy: ctx.userId, approvedAt: now }),
+    }),
     dbx,
     (p) => recheck(ctx, p, dbx, now),
     vue,

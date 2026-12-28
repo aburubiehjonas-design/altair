@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { computeSalesDetail, D } from "@/lib/finance";
-import { claimablePriceGap } from "@/lib/finance/document-match";
+import { claimablePriceGap, unitPriceGap } from "@/lib/finance/document-match";
 import type { DetailLineInput } from "@/lib/finance/sales-detail";
 import { hcrHolidays, holidayYears } from "@/lib/team/holiday-rights";
 import { mondayOf, type PlannedShift } from "@/lib/team/planning";
@@ -44,6 +44,28 @@ describe("ventes : rotation des tables", () => {
       ["5", "1.00"],
     ]);
     expect(d.tables.rotation.value).toBe("1.33");
+  });
+});
+
+describe("achats : écart de prix unitaire", () => {
+  const ecart = (paye: string, attendu: string, quantite: string | null, ligne: string | null = null) =>
+    unitPriceGap(
+      new D(paye),
+      new D(attendu),
+      quantite === null ? null : new D(quantite),
+      ligne === null ? null : new D(ligne),
+    ).toFixed();
+  it("gobelet à 0,021 € facturé 0,024 € : 0,003 € d'écart dès 10 centimes sur la ligne, dans le bon sens", () => {
+    expect(ecart("0.024", "0.021", "5000")).toBe("0.003");
+    expect(ecart("0.021", "0.024", "5000")).toBe("-0.003");
+    // 34 × 0,003 = 0,102 ; 33 × 0,003 = 0,099 : trop peu, les deux prix valent 0,02 €.
+    expect(ecart("0.024", "0.021", "34")).toBe("0.003");
+    expect(ecart("0.024", "0.021", "33")).toBe("0");
+  });
+  it("prix courant : au centime ; ligne au montant attendu, aucun écart", () => {
+    expect(ecart("12.50", "12.35", "10")).toBe("0.15");
+    expect(ecart("12.35", "12.50", "10")).toBe("-0.15");
+    expect(ecart("1.33", "1.335", "3", "4.00")).toBe("0");
   });
 });
 

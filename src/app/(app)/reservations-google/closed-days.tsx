@@ -176,7 +176,7 @@ export function ClosedDays({
                 </div>
                 <div>
                   <Label htmlFor="rg-close-note">Raison (facultatif, jamais publiée)</Label>
-                  <Input id="rg-close-note" name="note" maxLength={200} />
+                  <Input id="rg-close-note" name="note" />
                 </div>
               </div>
             </ActionForm>

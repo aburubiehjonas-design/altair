@@ -22,6 +22,7 @@ export type Found = {
   expired?: boolean;
   suggestion?: string | null;
   answer?: string | null;
+  rule?: string | null;
   ask?: boolean;
   emergency?: Emergency | null;
 };
@@ -56,6 +57,16 @@ export function quickRows(query: string, found: Found, pages: QuickPage[], recen
       detail: "",
       section: "",
       kind: "all",
+    });
+  // « Je peux recongeler ? » : la règle est écrite dans l'aide, avec sa source.
+  if (found.q === q && found.rule)
+    out.unshift({
+      id: "regle",
+      href: `/aide?q=${encodeURIComponent(q)}`,
+      label: `Lire la réponse : ${found.rule}`,
+      detail: "",
+      section: "",
+      kind: "result",
     });
   if (found.q === q && found.suggestion)
     out.push({

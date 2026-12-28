@@ -8,7 +8,7 @@ import { EVERYDAY_FOOD, EVERYDAY_PLACE, EVERYDAY_SERVICE } from "./theme-words";
 import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
 import type { ReplyLanguage } from "./review-language";
 import { memoize } from "@/lib/cache/memo";
-import { aLieu, deLieu, displayName, placerNom } from "@/lib/format/lieu";
+import { aLieu, deLieu, displayName, placerNom, unSeulPoint } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
@@ -668,6 +668,14 @@ export function buildReplyDraft(
   r: { rating: number; author: string | null; text: string | null },
   options: DraftOptions,
 ): ReplyDraft {
+  const draft = composeReply(r, options);
+  return { ...draft, text: unSeulPoint(draft.text, options.establishment) };
+}
+
+function composeReply(
+  r: { rating: number; author: string | null; text: string | null },
+  options: DraftOptions,
+): ReplyDraft {
   // « LE SOLEIL D'OR » : la réponse dit « au Soleil d'Or », comme les actualités.
   const o = { ...options, establishment: displayName(options.establishment) };
   const first = firstNameOf(r.author);
@@ -717,7 +725,7 @@ export function buildReplyDraft(
     // sauf s'il cite déjà les thèmes avec {themes}.
     if (!o.template.includes("{themes}") || o.template.includes("{perso}")) body = insertTouch(body, touch);
     // Modèle fait seulement de marqueurs, et rien à y mettre pour cet avis : la réponse habituelle, jamais un texte vide.
-    if (!/[^\s.,!?…:;-]/u.test(body)) return buildReplyDraft(r, { ...options, template: null });
+    if (!/[^\s.,!?…:;-]/u.test(body)) return composeReply(r, { ...options, template: null });
   } else {
     const b = BODIES[lang][tone];
     const key = replyKind(o.action, r.rating);

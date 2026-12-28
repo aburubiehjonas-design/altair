@@ -1,4 +1,6 @@
 /** Parties de la page d'une actualité Google. */
+import { requestNow } from "@/lib/request-now";
+import { LATE_APPROVAL_CONFIRM } from "@/lib/social/rules";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { versionActualite, versionTexte } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
@@ -51,14 +53,17 @@ export function Gestes({ p, editable, ready }: { p: Actu; editable: boolean; rea
 
 /** Valider, ou publier tout de suite. */
 function Envoi({ p, ready }: { p: Actu; ready: Etat }) {
+  // Heure passée : valider suffit à la faire partir, un seul bouton le dit (C04-375).
+  const leaves = p.status === "brouillon" && ready.ready && p.scheduledFor < requestNow();
   return (
     <>
       {p.status === "brouillon" && (
         <ActionForm
           action={approveGooglePostAction}
           hidden={{ id: p.id, vue: versionActualite(p) }}
-          submit="Valider"
+          submit={leaves ? "Valider et publier maintenant" : "Valider"}
           pending="Validation…"
+          confirm={leaves ? LATE_APPROVAL_CONFIRM : undefined}
           buttonClass={small}
           className="space-y-0"
         >
@@ -66,6 +71,7 @@ function Envoi({ p, ready }: { p: Actu; ready: Etat }) {
         </ActionForm>
       )}
       {(p.status === "brouillon" || p.status === "planifie") &&
+        !leaves &&
         (ready.ready ? (
           <ActionForm
             action={publishGooglePostNowAction}

@@ -2,7 +2,7 @@ import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { History, Pencil } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
 import { comptesRanges } from "@/lib/platform/comptes-ranges";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -43,6 +43,11 @@ export function ModulesEtUsage({ c, packs, usage }: Pick<FicheClient, "c" | "pac
                 À faire à la demande du restaurant. Un module retiré est masqué, ses données restent et reviennent si
                 vous le remettez. Le changement est écrit à son journal.
               </p>
+              {usage.upcomingTables > 0 && packs.includes("marketing") && (
+                <Alert tone="warning" title={`${pluriel(usage.upcomingTables, "réservation")} à venir`}>
+                  Sans Marketing, le restaurant n&apos;en voit plus la liste, et sa réservation en ligne se ferme.
+                </Alert>
+              )}
               {packs.map((p) => (
                 <input key={p} type="hidden" name="seen" value={p} />
               ))}

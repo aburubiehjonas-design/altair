@@ -119,7 +119,9 @@ export async function openRecordedNcTx(
     createdBy: ctx.userId,
   });
   const who = await membersWith(tx, ctx.organizationId, "haccp.manage", o.establishmentId, ctx.userId);
-  const late = o.detectedAt ? lateAlertNote(o.detectedAt, new Date()) : null; // C16-325
+  const late = o.detectedAt
+    ? lateAlertNote(o.detectedAt, new Date(), o.source === "liste_controle" ? "Contrôlé" : "Mesuré")
+    : null; // C16-325
   await dispatchNotification(tx, ctx.organizationId, who, {
     category: "hygiene",
     kind: `${o.source}_non_conforme`,

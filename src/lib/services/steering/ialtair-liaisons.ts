@@ -5,12 +5,14 @@ import { frDate, frDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { HEALTH_HELP, HEALTH_LABEL } from "@/lib/integrations/health";
+import { periodeParDefaut } from "@/lib/ialtair/periode";
 import { pathHidden } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { connectOverview, SETUP_HREF } from "@/lib/services/account/connect";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { LIGNES_MAX, SITES_MAX, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import type { DemandeVue } from "@/lib/services/steering/ialtair-synthese";
+import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
 import { listAdvances } from "@/lib/services/team/payroll-deductions";
 
 /** Les services qu'une question peut nommer, avec leur code dans le registre des connecteurs. */
@@ -93,8 +95,32 @@ export async function connexions(d: DemandeVue): Promise<Bloc> {
   });
 }
 
+/** « Combien j'ai donné de primes cette année ? » : les primes notées dans ALTAIR, sans les noms. */
+async function primes(d: Demande): Promise<Bloc> {
+  const p = d.periode ?? periodeParDefaut("mois", d.today);
+  const lus = d.sites.slice(0, SITES_MAX);
+  const rows = (await Promise.all(lus.map((s) => listPayrollBonuses(d.ctx, s.id, p.entiere)))).flat();
+  const gens = new Set(rows.map((r) => r.employeeId)).size;
+  return blocChiffres("acomptes", d, p, {
+    titre: "Primes versées",
+    texte: rows.length
+      ? `${pluriel(rows.length, "prime notée", "primes notées")} pour ${pluriel(gens, "personne", "personnes")} : ${formatEUR(Money.sum(rows.map((r) => Money.of(r.amountGross))))} brut.`
+      : "Aucune prime notée dans ALTAIR sur cette période. Cela ne veut pas dire que vous n'en avez pas versé : vos bulletins de paie font foi.",
+    chiffres: [],
+    certitude: rows.length ? "partielle" : "absente",
+    sources: ["RH › Masse salariale"],
+    aSavoir: [
+      "Je compte les primes saisies à la main, en brut, sans les cotisations.",
+      "Je ne donne pas les noms ici : ils sont dans RH › Masse salariale.",
+      ...(d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : []),
+    ],
+    liens: [lienSite(d, "/rh/masse-salariale", "Voir les primes")],
+  });
+}
+
 /** « Combien d'acomptes versés ? », « qui a demandé un acompte ? » : comptes et montants, les noms restent dans RH. */
 export async function acomptes(d: Demande): Promise<Bloc> {
+  if (/(?<= |^)primes?(?= |$)/.test(d.texte) && !/(?<= |^)acomptes?(?= |$)/.test(d.texte)) return primes(d);
   const lus = d.sites.slice(0, SITES_MAX);
   const mois = d.periode?.nature === "mois" ? d.periode.entiere.from.slice(0, 7) : null;
   const rows = (

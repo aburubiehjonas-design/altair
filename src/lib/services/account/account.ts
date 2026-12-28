@@ -12,7 +12,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzl
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
-import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
+import { codeDejaServi, generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { effacerMailsDeCompte } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
@@ -576,7 +576,7 @@ export type MfaResult =
       usedRecoveryCode: boolean;
       mailOrganizationId: string | null;
     }
-  | { ok: false; reason: "expired" | "invalid" | "throttled"; attemptsLeft?: number };
+  | { ok: false; reason: "expired" | "invalid" | "throttled"; attemptsLeft?: number; dejaServi?: boolean };
 
 /** Deuxième étape de connexion : code TOTP à 6 chiffres ou code de secours. */
 export async function completeMfaLogin(
@@ -641,6 +641,7 @@ export async function completeMfaLogin(
   }
 
   if (!accepted) {
+    const dejaServi = codeDejaServi(open(u.totpSecretEnc), trimmed, u.totpLastStep);
     const attempts = ch.attempts; // déjà compté par la réservation
     await recordFailure(meta.ip, "mfa", dbx);
     await writeAudit(dbx, {
@@ -653,7 +654,7 @@ export async function completeMfaLogin(
     });
     return attempts >= MFA_MAX_ATTEMPTS
       ? { ok: false, reason: "expired" }
-      : { ok: false, reason: "invalid", attemptsLeft: MFA_MAX_ATTEMPTS - attempts };
+      : { ok: false, reason: "invalid", attemptsLeft: MFA_MAX_ATTEMPTS - attempts, dejaServi };
   }
   // La demande a disparu : mot de passe changé pendant la saisie du code, ou même demande déjà utilisée.
   const mine = await dbx
@@ -774,6 +775,11 @@ export async function confirmAdminCode(
         .returning({ id: schema.users.id })
     ).length === 1;
   if (ok) return;
+  // Deux gestes de suite, ou un nom mal tapé puis corrigé : le téléphone affiche encore le même code. Ce n'est pas un essai faux.
+  if (codeDejaServi(open(u.totpSecretEnc), trimmed, step ?? u.totpLastStep))
+    throw new AccountError(
+      "Ce code vient de servir : rien n'a été fait. Attendez le prochain code de votre application (30 secondes au plus), puis recommencez.",
+    );
   await recordFailure(meta.ip, "mfa", dbx);
   await writeAudit(dbx, {
     organizationId: null,

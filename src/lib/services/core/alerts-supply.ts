@@ -3,6 +3,9 @@ import { D, Money, fmtThreshold, formatEUR, formatUnitPrice, totalRiseImpact, ty
 import { listCreditRequests } from "@/lib/services/finance/credit-requests";
 import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
 import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
+import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
+import { orderNeed } from "@/lib/purchasing/order-need";
+import { unitCount } from "@/lib/format/quantite";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { expiryAlerts, expiryKindLabel } from "@/lib/services/haccp/stock-expiry";
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control";
@@ -60,14 +63,19 @@ export async function stockLevelAlerts(a: AlertScope, out: AlertItem[]): Promise
   const { ctx, establishmentIds, today, dbx, estList } = a;
   const ests = (await estList()).filter((r) => establishmentIds.includes(r.e.id));
   for (const { e } of ests) {
-    for (const r of await stockLevels(ctx, e.id, { asOf: today }, dbx)) {
-      if (r.status !== "rupture" && r.status !== "sous_minimum") continue;
+    const low = (await stockLevels(ctx, e.id, { asOf: today }, dbx)).filter(
+      (r) => r.status === "rupture" || r.status === "sous_minimum",
+    );
+    if (!low.length) continue;
+    const incoming = await incomingQuantities(ctx, e.id, today, {}, dbx);
+    for (const r of low) {
+      const need = orderNeed(r.toOrder, incoming.get(r.item.id));
       const q = r.levelQuantity!.toDecimalPlaces(4).toString().replace(".", ",");
       out.push({
         kind: "stock",
         severity: r.status === "rupture" ? "danger" : "warning",
         title: `${r.item.name} : ${r.status === "rupture" ? "rupture" : "sous le minimum"}`,
-        detail: `${e.name} · ${q} ${r.item.unit} en stock${r.levelSource === "theorique" ? " théorique (estimation ventes × fiches)" : ""}${r.minStock ? `, minimum ${r.minStock.toString().replace(".", ",")}` : ""}${r.toOrder?.gt(0) ? ` · à commander : ${r.toOrder.toString().replace(".", ",")} ${r.item.unit}` : ""}`,
+        detail: `${e.name} · ${q} ${r.item.unit} en stock${r.levelSource === "theorique" ? " théorique (estimation ventes × fiches)" : ""}${r.minStock ? `, minimum ${r.minStock.toString().replace(".", ",")}` : ""}${need.incoming ? ` · ${unitCount(need.incoming, r.item.unit)} en livraison` : ""}${need.left?.gt(0) ? ` · à commander : ${unitCount(need.left, r.item.unit)}` : ""}`,
         href: `/stocks/produits/${r.item.id}?e=${e.id}`,
         date: null,
       });
