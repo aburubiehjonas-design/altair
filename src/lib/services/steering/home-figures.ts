@@ -80,7 +80,7 @@ export async function homeFigures(
   const month = monthOf(today);
   // Six semaines pour reconnaître les jours de fermeture, et tout le mois en cours.
   const recent: Period = { from: [addDaysIso(today, -43), month.from].sort()[0]!, to: today };
-  const [cur, prev, rows, forecast, goals, thresholds, first, noted] = await Promise.all([
+  const [cur, prev, rows, forecast, goalsOf, thresholds, first, noted] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, previous, dbx),
     dailyActuals(ctx, establishmentIds, recent, dbx),
@@ -268,6 +268,7 @@ export async function homeFigures(
     ? { ...reached, warnings: [forecast.leftOutNote, ...reached.warnings] }
     : reached;
 
+  const goals = goalsOf(forecast.leftOut);
   const share = goalShare(landing.value, goals);
   tiles.push({
     key: "fin-mois",
@@ -384,12 +385,18 @@ async function latestSale(ctx: AccessContext, ids: string[], dbx: DB): Promise<s
 }
 
 /** Objectif de CA HT du mois, additionné ; null si un seul des restaurants n'en a pas (une somme partielle tromperait). */
-async function monthGoals(ctx: AccessContext, ids: string[], month: string, dbx: DB): Promise<string | null> {
+async function monthGoals(ctx: AccessContext, ids: string[], month: string, dbx: DB) {
   const B = schema.monthlyBudgets;
   const rows = await dbx
     .select({ id: B.establishmentId, revenueHt: B.revenueHt })
     .from(B)
     .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids), eq(B.month, month)));
-  const known = rows.filter((r) => r.revenueHt !== null);
-  return known.length === ids.length ? Money.sum(known.map((r) => Money.of(r.revenueHt!))).toFixed() : null;
+  // `sauf` : restaurants mis à part de la prévision, à ôter aussi de l'objectif qu'on lui compare (C19-484).
+  return (sauf: readonly string[] = []): string | null => {
+    const wanted = ids.filter((id) => !sauf.includes(id));
+    const known = rows.filter((r) => r.revenueHt !== null && wanted.includes(r.id));
+    return wanted.length && known.length === wanted.length
+      ? Money.sum(known.map((r) => Money.of(r.revenueHt!))).toFixed()
+      : null;
+  };
 }
