@@ -74,6 +74,20 @@ export function checkAmounts(amountHt: string | null, amountTtc: string | null) 
     throw new MaintenanceError("Le montant HT dépasse le montant TTC : vérifiez les deux montants.");
 }
 
+/**
+ * Montants saisis, complétés par ceux du PDF. Un montant tapé qui contredit le PDF dit que la lecture est fausse : l'autre
+ * montant lu n'est pas repris. Corriger le seul TTC gardait un HT faux dans les coûts (C06-302).
+ */
+export function fillAmounts(typed: { amountHt: string | null; amountTtc: string | null }, read: ReadDocument | null) {
+  const { amountHt, amountTtc } = typed;
+  const agrees = (a: string | null, b: string | null | undefined) =>
+    !a || !b || toDecimal(a, "Montant").eq(toDecimal(b, "Montant"));
+  return {
+    amountHt: amountHt ?? (agrees(amountTtc, read?.totalTtc) ? (read?.totalHt ?? null) : null),
+    amountTtc: amountTtc ?? (agrees(amountHt, read?.totalHt) ? (read?.totalTtc ?? null) : null),
+  };
+}
+
 export const extractedJson = (r: ReadDocument | null | undefined) => (r ? { ...r } : null);
 
 /* ──────────────── Notifications ──────────────── */
