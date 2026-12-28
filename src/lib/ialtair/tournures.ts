@@ -21,6 +21,16 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 132. « Combien d'additions annulées hier ? » : les annulations, et non tous les tickets.
+  [
+    /^(?:combien (?:de |d )|les |nombre (?:de |d ))(?:additions?|tickets?|notes?) annulee?s?( .+)?$/,
+    (m) => `annulations${m[1] ?? ""}`,
+  ],
+  // « Quelle quantité de viande j'ai achetée ce mois-ci ? » : les achats de ce produit, et non tous les achats.
+  [
+    /^(?:quelle )?quantite (?:de |d )(\w+) (?:que )?(?:j ai|on a|nous avons) (?:achetee?s?|commandee?s?)( .+)?$/,
+    (m) => `achats de ${m[1]}${m[2] ?? ""}`,
+  ],
   // Tour 131. « Combien de salariés ont plus de 35 heures cette semaine ? » : les heures de chacun, et non la masse salariale.
   [
     /^combien (?:de |d )(?:salaries|personnes|employes|serveu\w+|gens|cuisinie\w+) (?:ont |font |ont fait |depassent |sont a |ont travaille |travaillent )?(?:a )?(?:plus de )?(\d{2}) ?(?:h|heures?)( (?:cette semaine|la semaine derniere|ce mois ci|le mois dernier))$/,

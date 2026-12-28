@@ -274,7 +274,7 @@ async function tellPlanner(tx: Tx, mail: FailedMail, reason: string) {
     title: `Planning non remis à ${`${e.first} ${e.last}`.trim()}`,
     body: `${reason} Donnez-lui ses horaires, puis corrigez l'e-mail sur sa fiche.`,
     href: `/equipe/${e.id}`,
-    email: false,
+    emailSansTelephone: true,
   });
 }
 
@@ -481,7 +481,7 @@ async function tellSender(tx: Tx, org: string, requestId: string, reason: string
     title: `Document à signer non remis à ${`${r.first} ${r.last}`.trim()}`,
     body: `${reason} Vérifiez l'e-mail sur sa fiche, puis renvoyez le document.`,
     href: `/equipe/${r.id}?onglet=documents`,
-    email: false,
+    emailSansTelephone: true,
   });
 }
 
@@ -514,7 +514,7 @@ async function tellSharer(tx: Tx, mail: FailedMail, reason: string) {
     title: "Dossier de contrôle non reçu par le contrôleur",
     body: `${mail.to} : ${reason} Donnez-lui un nouvel accès, ou montrez-lui le QR code.`,
     href: `/administratif/controles/${s.code}?e=${s.est}`,
-    email: false,
+    emailSansTelephone: true,
   });
 }
 

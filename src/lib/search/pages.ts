@@ -8,7 +8,7 @@ import type { SearchGroup } from "@/lib/services/core/search";
 import { estIban, sansMesure } from "@/lib/search/numbers";
 import { isMoment, sansGeste, withoutPeriod } from "@/lib/search/phrase";
 import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
-import { subPagesOf } from "@/lib/search/sub-pages";
+import { subPagesOf, pagesPourTous } from "@/lib/search/sub-pages";
 
 /** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
 export const searchKey = (v: string) =>
@@ -709,15 +709,17 @@ function rankPages(
   const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
     const path = href.split("?")[0]!;
     const match = address ? 0 : matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q, rawQuery);
+    const rank = match !== null && sub ? subRank(match) : match;
     if (seen.has(path)) {
-      // Même page sous un autre nom, tapé en entier (« Commandes fournisseurs ») : elle garde son nom du menu, mais en tête.
-      const same = match === -1 ? found.find((f) => f.item.href === href) : null;
-      if (same) same.rank = -1;
+      // Même page sous un autre nom : elle garde son nom du menu. Ce nom tapé en entier la met en tête ; et quand le menu ne
+      // faisait que ressembler, le bon mot la garde en liste (« bon de comma » perdait Commandes en route, C08-295).
+      const same = found.find((f) => f.item.id === `page:${path}`);
+      if (same && rank !== null && (match === -1 || same.rank >= WEAK)) same.rank = Math.min(same.rank, rank);
       return;
     }
-    if (match === null) return;
+    if (rank === null) return;
     seen.add(path);
-    found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank: sub ? subRank(match) : match });
+    found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank });
   };
   const opens = (p: { href: string; permission: string }) => can(p.permission) && droitsEnPlus(p.href).every(can);
   const entries = categories.flatMap((c) =>
@@ -733,5 +735,8 @@ function rankPages(
   // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
   for (const c of categories)
     for (const p of subPagesOf(c, can)) if (opens(p)) consider(p.href, p.label, c.label, p.words ?? []);
+  // Un menu vide n'est celui de personne : la recherche n'y propose rien.
+  if (categories.length)
+    for (const p of pagesPourTous(can)) consider(p.href, p.label, "Pour toute l'équipe", p.words ?? []);
   return found;
 }

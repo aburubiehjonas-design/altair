@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   LAST_COMPANY_MESSAGE,
   previewCompanyDeletion,
@@ -37,13 +37,14 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   if (!(await canDeleteStructure(s.ctx))) {
+    const voitRestaurants = hasPermission(s.ctx, "structure.view");
     return (
       <>
         <PageHeader eyebrow="Réglages" title="Supprimer une société" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm">
-          <Link href="/administration" className="underline">
-            Retour à Mes restaurants
+          <Link href={voitRestaurants ? "/administration" : "/"} className="underline">
+            {voitRestaurants ? "Retour à Mes restaurants" : "Retour à l'accueil"}
           </Link>
         </p>
       </>

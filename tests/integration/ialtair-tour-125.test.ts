@@ -384,3 +384,51 @@ describe("tour 131", () => {
     expect(JSON.stringify(b)).toMatch(/26 décembre|2026-12-26/);
   });
 });
+
+describe("tour 132", () => {
+  it.each([
+    [["Je veux mettre à pied un serveur"], /mise à pied/],
+    [["Je veux mettre à pied un serveur", "je dois le payer ?"], /mise à pied/],
+    [["Mes frais bancaires sont trop élevés", "comment les réduire ?"], /frais bancaires|commissions/i],
+    [["Mon chef veut commander du homard"], /produit de luxe/],
+    [["Le plongeur a un certificat médical de 3 jours"], /arrêt de travail reçu/],
+    [["Une chaise a cassé sous un client"], /chaise qui casse/],
+    [["Un voisin veut que je ferme à 22h"], /plus tôt/i],
+    [["Quelles ventes je fais entre 15h et 18h ?", "ça vaut le coup de rester ouvert ?"], /heures d'ouverture/],
+    [["Une entreprise veut 20 repas par jour"], /repas réguliers/],
+    [["Une entreprise veut 20 repas par jour", "je fais un prix ?"], /prix à un gros client/],
+    [["On a servi un plat pas cuit"], /pas assez cuit/],
+    [["Je peux mettre du parmesan dans un plat végétarien ?"], /végétariens/],
+    [["Le livreur Uber n'est pas venu", "qui rembourse ?"], /livreur de la plateforme/],
+    [["Je veux arrêter Uber Eats"], /Quitter une plateforme/],
+    [["La police veut voir mes caméras"], /police demande les images/],
+    [["Est-ce que je peux interdire le téléphone en service ?", "et le confisquer ?"], /téléphone pendant le service/],
+    [["Je veux repeindre la salle", "je peux rester ouvert pendant ?"], /travaux dans le restaurant/],
+    [["Les clients volent les verres"], /emportent la vaisselle/],
+    [["Un inspecteur veut goûter un plat"], /prélève un plat/],
+    [["Un fournisseur me propose 3 % de remise si je paie comptant", "j'accepte ?"], /payer plus tôt/],
+    [["Je dois rembourser une addition", "comment je fais dans la caisse ?"], /addition en caisse/],
+    [["Un salarié veut changer d'horaire tous les vendredis"], /autres horaires/],
+    [["Mon expert-comptable est en vacances"], /comptable n'est pas joignable/],
+    [["Le frigo à boissons est à 9 degrés", "c'est grave pour des bières ?"], /frigo à boissons/],
+    [["Une table se plaint de l'attente", "j'offre quoi ?"], /attend depuis trop longtemps/],
+    [["On a trop de réservations samedi", "je refuse du monde ?"], /Refuser un client/],
+    [["Quelle quantité de viande j'ai achetée ce mois-ci ?"], /viande/],
+    [["Combien d'additions annulées hier ?"], /Annulations en caisse/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("remonte d'une semaine après un week-end", async () => {
+    const b = await dire("Combien de vin j'ai vendu le week-end dernier ?", "et le week-end d'avant ?");
+    expect(JSON.stringify(b)).toMatch(/12 (?:au|et)|2026-12-12/);
+  });
+  it("lit les deux prix d'un produit dans les deux ordres, au taux d'un vin pour une bouteille", async () => {
+    for (const q of [
+      "Combien je gagne sur une bouteille à 30 euros achetée 9 ?",
+      "Marge d'une bouteille achetée 9 et vendue 30",
+    ])
+      expect((await dire(q)).texte).toMatch(/16,00\s€ HT par portion/);
+    expect((await dire("Combien je gagne sur une bouteille d'eau à 5 euros achetée 1 ?")).texte).toMatch(/3,55\s€/);
+  });
+  it("ne confond pas une personne de l'équipe avec un fournisseur", async () => {
+    expect((await dire("Combien j'ai payé Karim en novembre ?")).texte).toMatch(/personne de l'équipe/);
+  });
+});

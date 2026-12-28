@@ -103,7 +103,7 @@ export default async function MappingsPage({
           <EmptyState
             title="Aucune vente avec produit et quantité"
             action={
-              s.tablet ? undefined : (
+              s.tablet || !hasPermission(s.ctx, "sales.view") ? undefined : (
                 <LienIci href="/ventes" className={buttonClass("secondary", "sm")}>
                   Importer des ventes
                 </LienIci>

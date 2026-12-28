@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
@@ -24,7 +25,7 @@ import { opensMySpace } from "@/lib/services/team/planning-notices";
 import { activeMailConfig, enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { absenceRequestMail, absenceDecisionMail, keptDaysText } from "@/lib/mail/messages";
+import { absenceRequestMail, absenceDecisionMail, keptDaysText, pointerMail } from "@/lib/mail/messages";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { contractEndedBefore } from "@/lib/team/hr";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -203,7 +204,9 @@ export async function requestAbsence(
       entityId: me.id,
       after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part },
     });
-    // Responsables (droit équipe, même établissement) : cloche et push selon leurs préférences ; l'e-mail part toujours à la boîte de l'organisation.
+    // Responsables (droit équipe, même établissement) : cloche et push selon leurs préférences. L'e-mail part à la boîte de
+    // l'organisation ; sans cette boîte, à chaque responsable qui n'a relié aucun téléphone (C16-342).
+    const cfg = await activeMailConfig(ctx.organizationId, tx);
     const what = describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part });
     const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
     await dispatchNotification(tx, ctx.organizationId, managers, {
@@ -213,9 +216,8 @@ export async function requestAbsence(
       body: what,
       href: "/equipe/demandes",
       establishmentId: me.establishmentId,
-      email: false,
+      ...(cfg ? { email: false as const } : { emailSansTelephone: true, email: absenceAskedMail(me) }),
     });
-    const cfg = await activeMailConfig(ctx.organizationId, tx);
     if (cfg)
       await enqueueMail(
         tx,
@@ -289,7 +291,12 @@ export async function requestProfileCorrection(
       title: `${me.firstName} ${me.lastName} demande une correction : ${label}`,
       body: v.message ?? "Contactez le salarié pour connaître la bonne information.",
       href: `/equipe/${me.id}`,
-      email: false,
+      emailSansTelephone: true,
+      // Le message du salarié peut contenir son IBAN ou son numéro de sécurité sociale : il reste dans ALTAIR.
+      email: pointerMail(
+        `${me.firstName} ${me.lastName} demande une correction`,
+        `${me.firstName} ${me.lastName} demande une correction de sa fiche : ${label}.`,
+      ),
     });
   });
   return label;
@@ -364,6 +371,11 @@ const settleAbsence = (
     title: absenceTitle(e),
     body: describeRequest(r),
   });
+export const absenceAskedMail = (e: { firstName: string; lastName: string }) =>
+  pointerMail(
+    `Demande d'absence ${deNom(`${e.firstName} ${e.lastName}`)}`,
+    `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'absence.`,
+  );
 export const absenceTitle = (e: { firstName: string; lastName: string }) =>
   `Demande d'absence : ${e.firstName} ${e.lastName}`;
 

@@ -73,7 +73,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée ou remise, solde de congés corrigé, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation, ou à vous si elle n'en a pas et qu'aucun téléphone n'est relié) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée ou remise, solde de congés corrigé, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée. Un acompte, un document ou une correction à traiter arrive par e-mail tant qu'aucun téléphone n'est relié.",
     kinds: [
       "absence_demande",
       "absence_reponse",
@@ -93,7 +93,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document que vous aviez envoyé supprimé, fin de votre accès après votre dernier jour, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document que vous aviez envoyé supprimé, fin de votre accès après votre dernier jour, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé. Tant qu'aucun téléphone n'est relié, un nouveau bulletin ou document arrive par e-mail.",
     kinds: [
       "bulletin_disponible",
       "document_disponible",

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, like, ne } from "drizzle-orm";
+import { and, eq, isNull, like, ne } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -8,6 +8,7 @@ import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { endContract } from "@/lib/services/team/team-contrats";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runExitNotices } from "@/lib/services/team/depart-annonce";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -226,9 +227,32 @@ describe("salarié qui part", () => {
   it("sortie immédiate : un e-mail dit que l'accès est fermé et où demander ses fiches de paie", async () => {
     const e = await person({ file: true, account: true });
     await endContract(A.ctx, e.contractId, { endDate: addDays(TODAY, -1), endReason: "demission" });
-    expect(await told(e.userId)).toEqual(["Votre accès à ALTAIR est fermé"]);
-    expect(await db.$count(O, and(eq(O.toEmail, `essai${n}@test.local`), like(O.subject, "%est fermé")))).toBe(1);
+    const mine = and(eq(O.toEmail, `essai${n}@test.local`), like(O.subject, "%est fermé"));
+    expect(await db.$count(O, mine)).toBe(1);
     expect(await db.$count(schema.memberships, eq(schema.memberships.userId, e.userId))).toBe(0);
+    // Il part vraiment, même si la personne n'est plus membre au moment de l'envoi (C16-341).
+    await deliverOutbox(A.org.id, db, new Date(`${addDays(TODAY, 1)}T11:00:00Z`));
+    expect((await db.select({ status: O.status }).from(O).where(mine))[0]!.status).toBe("envoye");
+  });
+
+  it("revenu plus tard : ses alertes d'avant le départ ne comptent plus comme non lues (C16-340)", async () => {
+    const gone = await person({ account: true }),
+      here = await person({ account: true });
+    const N = schema.notifications;
+    const old = (userId: string) => ({
+      organizationId: A.org.id,
+      userId,
+      kind: "planning_publie",
+      title: "Planning publié",
+      href: "/mon-planning",
+      createdAt: new Date(Date.now() - 120 * DAY),
+    });
+    await db.insert(N).values([old(gone.userId), old(here.userId)]);
+    await db.delete(schema.memberships).where(eq(schema.memberships.userId, gone.userId));
+    await settleSolvedAlerts();
+    const unread = async (u: string) => db.$count(N, and(eq(N.userId, u), isNull(N.readAt)));
+    expect([await unread(gone.userId), await unread(here.userId)]).toEqual([0, 1]);
+    expect(await db.$count(N, eq(N.userId, gone.userId))).toBe(1);
   });
 
   it("déjà prévenu avant son dernier jour : pas de second message à la sortie", async () => {

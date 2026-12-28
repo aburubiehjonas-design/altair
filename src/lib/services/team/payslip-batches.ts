@@ -386,7 +386,7 @@ export async function distributePayslipBatch(
           title: `Votre bulletin de paie ${deMois(label)} est disponible`,
           body: "À retrouver dans Mon planning, rubrique Documents.",
           href: "/mon-planning/documents",
-          email: false,
+          emailSansTelephone: true,
         });
     }
     await tx
