@@ -111,14 +111,23 @@ export async function listGooglePosts(
 export const isStoppedGooglePost = (p: { status: string; nextAttemptAt: Date | null }) =>
   p.status === "bloque" || (p.status === "echec" && !p.nextAttemptAt);
 
+/** Deux passages du planificateur : avant, l'actualité est seulement sur le point de partir. */
+const WAITING_AFTER_MS = 30 * 60_000;
+
 /** Actualités lues au plus dans chaque partie de la file. */
 export const QUEUE_MAX = 100;
 
 /**
- * File : actualités à valider, en échec ou bloquées (toutes dates), QUEUE_MAX au plus dans chaque partie. Lues à part : dans un
+ * File : actualités à valider, en échec ou bloquées (toutes dates), et planifiées dont l'heure est passée (celles d'hier, en attente
+ * de Google, n'étaient plus dans le calendrier) ; QUEUE_MAX au plus dans chaque partie. Lues à part : dans un
  * groupe de nombreux restaurants, les échecs ne prennent pas la place des actualités à valider. Les échecs récents d'abord.
  */
-export async function googlePostQueue(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+export async function googlePostQueue(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "reviews.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
@@ -134,12 +143,13 @@ export async function googlePostQueue(ctx: AccessContext, establishmentIds: stri
     read(eq(P.status, "brouillon"), asc(P.scheduledFor)),
     read(and(eq(P.status, "echec"), isNotNull(P.nextAttemptAt)), asc(P.scheduledFor)),
     read(or(eq(P.status, "bloque"), and(eq(P.status, "echec"), isNull(P.nextAttemptAt))), desc(P.scheduledFor)),
+    read(
+      and(eq(P.status, "planifie"), lte(P.nextAttemptAt, new Date(now.getTime() - WAITING_AFTER_MS))),
+      asc(P.scheduledFor),
+    ),
   ]);
   return parts.flat().map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
 }
-
-/** Deux passages du planificateur : avant, l'actualité est seulement sur le point de partir. */
-const WAITING_AFTER_MS = 30 * 60_000;
 
 /**
  * Actualités dont l'heure est passée et qui attendent (compte à relier, fiche à choisir, arrêt d'urgence) : elles expirent un jour

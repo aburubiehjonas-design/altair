@@ -510,7 +510,7 @@ async function newsAlerts(ctx: AccessContext, establishmentId: string, now: Date
       href:
         waiting.length === 1
           ? `/reputation/actualites/${waiting[0]!.id}`
-          : `/reputation/actualites?e=${establishmentId}`,
+          : `/reputation/actualites?e=${establishmentId}#en-attente`,
     });
 
   return alerts;
