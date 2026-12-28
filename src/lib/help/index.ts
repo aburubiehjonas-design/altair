@@ -407,6 +407,19 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "noter-une-depense-a-venir",
   },
   {
+    words: [
+      "oublié son sac",
+      "oublié son manteau",
+      "oublié ses clés",
+      "oublié son téléphone",
+      "oublié son parapluie",
+      "objet trouvé",
+      "objets trouvés",
+    ],
+    text: "ALTAIR n'a pas de liste d'objets trouvés. Gardez l'objet en lieu sûr, notez la date et la table, et cherchez le numéro du client dans ses réservations.",
+    guide: "changer-ou-annuler-une-reservation",
+  },
+  {
     words: ["pourboire"],
     unless: ["prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
@@ -696,6 +709,42 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [
+      "payé en retard",
+      "payée en retard",
+      "pas encore payé",
+      "pas encore payée",
+      "pas été payé",
+      "pas été payée",
+      "salaire en retard",
+      "salaire est en retard",
+      "paie en retard",
+      "paie est en retard",
+      "pas reçu mon salaire",
+      "pas reçu ma paie",
+      "pas eu mon salaire",
+      "pas eu ma paie",
+      "pas touché mon salaire",
+      "salaire pas arrivé",
+      "salaire n'est pas arrivé",
+      "salaire n'est pas tombé",
+      "paie n'est pas arrivée",
+      "paie n'est pas tombée",
+      "attends mon salaire",
+      "attends toujours mon salaire",
+      "attends toujours ma paie",
+      "m'a pas payé",
+    ],
+    unless: ["heure", "heures", "congé", "congés", "repos", "acompte"],
+    text: "ALTAIR ne verse pas les salaires. Demandez à votre responsable la date du virement. Vous pouvez aussi demander un acompte. Toujours rien ? L'inspection du travail peut vous renseigner.",
+    guide: "demander-un-acompte",
+  },
+  {
+    words: ["en grève", "faire grève", "la grève"],
+    unless: ["métro", "train", "bus", "transport", "rer", "sncf", "ratp"],
+    text: "Une grève ne se déclare pas dans ALTAIR. Prévenez votre responsable de vive voix ou par écrit.",
+  },
   {
     // Tour 98 : la durée vient de `sessionTtlMs` (services/core/auth.ts) : quelques heures dans un navigateur, 30 à 90 jours dans l'application.
     words: [
