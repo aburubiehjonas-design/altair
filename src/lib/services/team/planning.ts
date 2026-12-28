@@ -1035,17 +1035,9 @@ export async function setWeekPublished(
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
     if (published)
-      ({ emailed, missed } = await notifyWeek(
-        tx,
-        ctx.organizationId,
-        establishmentId,
-        monday,
-        wasPublishedForTeam,
-        team,
-        teams,
-      ));
+      ({ emailed, missed } = await notifyWeek(tx, ctx, establishmentId, monday, wasPublishedForTeam, team, teams));
     else if (wasPublishedForTeam) {
-      ({ emailed, missed } = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team));
+      ({ emailed, missed } = await notifyWithdrawn(tx, ctx, establishmentId, monday, team));
       const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
       const out = week
         ? [
@@ -1185,7 +1177,7 @@ async function countMails<T extends { e: { firstName: string; lastName: string }
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
 async function notifyWithdrawn(
   tx: Tx,
-  organizationId: string,
+  { organizationId, userId: author }: AccessContext,
   establishmentId: string,
   monday: string,
   team: string | null = null,
@@ -1199,14 +1191,19 @@ async function notifyWithdrawn(
     // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
     ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
   ];
-  return countMails(concerned, ({ e, place: at }) =>
-    sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at }),
-  );
+  return countMails(concerned, async ({ e, place: at }) => {
+    // Celui qui retire son planning le sait déjà (C16-312) : « publié » non lu se règle, rien d'autre ne part.
+    if (e.userId === author) {
+      await replaceWeekNotice(tx, organizationId, e, { monday, place: at, days: [] });
+      return null;
+    }
+    return sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at });
+  });
 }
 
 async function notifyWeek(
   tx: Tx,
-  organizationId: string,
+  { organizationId, userId: author }: AccessContext,
   establishmentId: string,
   monday: string,
   already: boolean,
@@ -1244,6 +1241,8 @@ async function notifyWeek(
       lines: cur.lines,
       changedDays: news,
     });
+    // Responsable qui publie aussi ses propres horaires (C16-312) : il vient de le faire, ni sonnerie ni e-mail.
+    if (e.userId === author) return null;
     return sendWeekNotice(tx, organizationId, e, {
       monday,
       lines: cur.lines,

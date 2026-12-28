@@ -336,7 +336,7 @@ export async function decideAdvance(
         kinds: ["acompte_demande"],
         ...advanceNotice(e, r.amount, r.monthFrom),
       });
-    if (e?.userId)
+    if (e?.userId && e.userId !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "absences",
         kind: "acompte_reponse",
