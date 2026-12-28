@@ -30,6 +30,7 @@ export const dynamic = "force-dynamic";
 const LOCK_LABEL = {
   verrou: "Bloqué : trop d'essais",
   protection: "Bloqué : essais depuis plusieurs endroits",
+  reseau: "Bloqué : trop d'essais sur son Wi-Fi",
 } as const;
 
 /**

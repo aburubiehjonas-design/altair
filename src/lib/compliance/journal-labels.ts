@@ -450,6 +450,7 @@ const EXACT: Record<string, string> = {
   "auth.email_verified": "Adresse e-mail confirmée",
   "auth.email_verify_failed": "Échec de confirmation de l'adresse e-mail",
   "auth.email_verification_skipped": "Confirmation de l'adresse e-mail passée",
+  "auth.throttled": "Connexion refusée (trop d'essais ratés sur la même connexion Internet)",
   "auth.unverified": "Connexion refusée (adresse e-mail pas encore confirmée)",
   "auth.mfa_failed": "Code de sécurité refusé",
   "auth.mfa_required": "Code de sécurité demandé",

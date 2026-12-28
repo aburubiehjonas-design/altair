@@ -3,7 +3,13 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
-import { ACCOUNT_GLOBAL_MAX_FAILURES, MAX_FAILED_LOGINS, login } from "@/lib/services/core/auth";
+import {
+  ACCOUNT_GLOBAL_MAX_FAILURES,
+  MAX_FAILED_LOGINS,
+  THROTTLE_MAX_FAILURES,
+  hashPassword,
+  login,
+} from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   createEstablishmentGroup,
@@ -109,6 +115,25 @@ describe("comptes de tous les restaurants", () => {
     expect(await audits("platform.account_unlock")).toEqual([
       { org: R.org.id, before: { blocage: "verrou" }, after: { blocage: null } },
     ]);
+  });
+
+  it("Wi-Fi du restaurant bloqué par les essais des autres : la personne refusée se voit et se débloque (C14-279)", async () => {
+    const TEST_PASSWORD = "Un-Bon-Mot-De-Passe-14";
+    const passwordHash = await hashPassword(TEST_PASSWORD);
+    await db.update(schema.users).set({ passwordHash }).where(eq(schema.users.id, R.userId));
+    const wifi = { ip: "198.51.100.60", userAgent: null };
+    for (let i = 0; i < THROTTLE_MAX_FAILURES; i++) await login(`collegue${i}@exemple.test`, "mauvais", wifi);
+    const email = await emailOf(R.userId);
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).total).toBe(0);
+    for (let i = 0; i < 3; i++)
+      expect(await login(email, TEST_PASSWORD, wifi)).toMatchObject({ ok: false, reason: "throttled" });
+    // Un seul refus au journal par quart d'heure, et seulement la personne refusée est montrée.
+    expect(await audits("auth.throttled")).toHaveLength(1);
+    const { items } = await searchAccounts(A.userId, { filter: "bloques" });
+    expect(items.map((x) => [x.id, x.lock])).toEqual([[R.userId, "reseau"]]);
+    expect(await unlockAccount(A.userId, R.userId, META)).toEqual({ wasLocked: true });
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).total).toBe(0);
+    expect(await login(email, TEST_PASSWORD, wifi)).toMatchObject({ ok: true });
   });
 
   it("compte visé depuis plusieurs adresses IP : signalé comme protégé", async () => {
@@ -229,7 +254,7 @@ describe("journal de l'administration", () => {
     });
     expect(all.lines[1]!.detail).toContain("→ HACCP, RH & Planning");
     expect((await adminJournal(A.userId, { kind: "consultations" })).total).toBe(1);
-    expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(3);
+    expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(4);
     expect((await adminJournal(A.userId, { kind: "clients", q: "emile" })).total).toBe(1);
     expect((await adminJournal(A.userId, { q: "cafe" })).lines.map((l) => l.label)).toEqual([
       "Réponse d'ALTAIR à une demande",

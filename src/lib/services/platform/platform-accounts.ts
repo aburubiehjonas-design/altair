@@ -17,7 +17,13 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
-import { accountLocks, clearAccountFailures } from "@/lib/services/core/auth";
+import {
+  accountLocks,
+  clearAccountFailures,
+  debloquerReseaux,
+  refusParReseau,
+  type AccountLock,
+} from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replaceEmailByAltair } from "@/lib/services/account/account";
 import { resendVerificationByAltair } from "@/lib/services/account/signup";
@@ -54,8 +60,8 @@ export type PlatformAccount = {
   platformAdmin: boolean;
   /** Inscription dont le lien de confirmation n'a pas été ouvert : connexion refusée, compte effacé après 7 jours. */
   unconfirmed: boolean;
-  /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), ou compte visé depuis plusieurs endroits. */
-  lock: "verrou" | "protection" | null;
+  /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), compte visé depuis plusieurs endroits, ou Internet du lieu bloqué. */
+  lock: AccountLock | null;
   /** Connexions ouvertes en ce moment (téléphones, ordinateurs), sans les assistances d'ALTAIR. */
   sessions: number;
   restaurants: { id: string; name: string; role: string; suspended: boolean }[];
@@ -242,8 +248,10 @@ export async function unlockAccount(
     const t = await helpTarget(dbx, userId);
     const lock = (await accountLocks([t], dbx)).get(t.id) ?? null;
     if (!lock) return { wasLocked: false };
+    const reseaux = (await refusParReseau([t.id], dbx)).get(t.id) ?? [];
     await dbx.transaction(async (tx) => {
       await clearAccountFailures(t.id, tx, [t.email, t.username]);
+      await debloquerReseaux(reseaux, tx);
       await tx.update(schema.users).set({ failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, t.id));
       await writeAudit(tx, {
         organizationId: t.organizationId,
