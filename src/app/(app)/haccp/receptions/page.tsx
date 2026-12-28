@@ -24,7 +24,7 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams, { today: serviceDay(new Date()) });
+  const scope = await loadScope(s.ctx, await searchParams, { today: serviceDay(new Date()), trenteJours: true });
   const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period, undefined, LIGNES_MAX + 1);
   // Une ligne de plus que le plafond : la page dit quand elle ne montre pas tout (C12-113).
   const coupee = rows.length > LIGNES_MAX;

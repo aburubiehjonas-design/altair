@@ -4,7 +4,7 @@ import { sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
 import { assigneesGone } from "@/lib/services/marketing/reputation";
 import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { Badge, Card } from "@/components/ui/primitives";
-import { splitTranslation } from "@/lib/google/moderation";
+import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
 import { GoogleReplyBadge, frDay } from "./ui";
 import { Stars } from "@/components/ui/stars";
 import { nombre } from "@/lib/format/nombre";
@@ -53,7 +53,7 @@ function LigneAvis({ r, gone, pubs, tous }: Avis) {
           <span className="sm:ml-auto">
             {r.repliedAt ? (
               <Badge tone="success">Répondu</Badge>
-            ) : (
+            ) : pubs.get(r.id)?.lastError === REVIEW_GONE ? null : (
               <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>
             )}
           </span>

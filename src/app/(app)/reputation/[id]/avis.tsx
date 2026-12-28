@@ -10,7 +10,7 @@ import {
   themeLabel,
   themesOf,
 } from "@/lib/reputation/rules";
-import { splitTranslation } from "@/lib/google/moderation";
+import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
 import { Badge, Card } from "@/components/ui/primitives";
 import { GoogleReplyBadge } from "../ui";
 import { Stars } from "@/components/ui/stars";
@@ -57,6 +57,11 @@ export function AvisRecu({
       <p dir="auto" className="whitespace-pre-line text-sm">
         {original ?? "Avis sans texte."}
       </p>
+      {pub?.lastError === REVIEW_GONE && (
+        <p className="mt-2 text-sm text-muted">
+          Supprimé par son auteur ou par Google : il n'y a plus rien à répondre.
+        </p>
+      )}
       {!!r.photos?.length && (
         <ul className="mt-3 flex flex-wrap gap-2" data-review-photos>
           {r.photos.map((p, i) => (

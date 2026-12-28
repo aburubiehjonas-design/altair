@@ -28,7 +28,7 @@ export default async function HaccpHistoryPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()), trenteJours: true });
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
@@ -111,6 +111,7 @@ export default async function HaccpHistoryPage({
           <p className="text-xs text-muted">
             {mod.label} · {pluriel(nombre(h.active), "enregistrement")}
             {h.nonConform ? ` · ${pluriel(h.nonConform, "non conforme", "non conformes")}` : ""}
+            {h.ecarts !== null ? ` (${pluriel(h.ecarts, "écart")}, une panne suivie par une sonde compte pour un)` : ""}
             {h.imported ? ` · dont ${pluriel(h.imported, "importé")} d'un autre logiciel` : ""}
             {h.cancelled ? ` · ${pluriel(h.cancelled, "annulé")}` : ""}
             {h.cut && (

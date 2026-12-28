@@ -132,6 +132,8 @@ describe("réputation", () => {
     expect(await unansweredReviews(A.ctx, est)).toEqual({
       count: open.length,
       low: open.filter((r) => r.rating <= 2).length,
+      alone: 0,
+      again: 0,
     });
     const light = await listReviews(A.ctx, { selection: est, statistics: false }, TODAY);
     expect(light.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));

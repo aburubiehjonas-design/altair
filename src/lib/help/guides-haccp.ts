@@ -1286,4 +1286,24 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "changer ma méthode de cellule",
     ],
   },
+  {
+    slug: "exporter-les-temperatures-des-sondes",
+    area: "haccp",
+    title: "Télécharger les relevés de température",
+    steps: [
+      "Choisissez le restaurant, si vous en avez plusieurs.",
+      "Touchez « Exporter les relevés (CSV) » : le fichier va du 1er du mois à aujourd'hui.",
+      "Ouvrez le fichier avec Excel, Numbers ou Google Sheets.",
+    ],
+    tip: "Pour un contrôle d'hygiène, préparez plutôt le dossier complet : il est plus simple à lire.",
+    href: "/haccp/sondes",
+    open: "Sondes",
+    needs: ["haccp.view"],
+    words: [
+      "exporter les températures",
+      "relevés dans excel",
+      "télécharger les relevés de température",
+      "historique des sondes",
+    ],
+  },
 ];

@@ -8,9 +8,10 @@ import { clearNotificationsAction, readAllNotificationsAction } from "@/app/(app
 import type { AccessContext } from "@/lib/auth/permissions";
 import { nombre } from "@/lib/format/nombre";
 import { LiveCount } from "@/components/notifications/live-count";
-import { listNotifications } from "@/lib/services/core/feedback";
+import { listNotifications, unreadElsewhere } from "@/lib/services/core/feedback";
 import { groupNotifications, lisible, notificationDay } from "@/lib/notifications/group";
 import { categoryOf } from "@/lib/notify/catalog";
+import { companyHref } from "@/lib/notify/notification-href";
 import { showsUrgent } from "@/lib/notify/priority";
 import { fmtTime, frDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -45,10 +46,13 @@ export async function NotificationList({
   const now = new Date();
   const vu = { vu: now.toISOString() };
   const onlyUnread = search.filtre === "non-lues";
-  const l = await listNotifications(ctx, {
-    page: onlyUnread ? 1 : Number(search.page) || 1,
-    filter: onlyUnread ? "non_lues" : "toutes",
-  });
+  const [l, elsewhere] = await Promise.all([
+    listNotifications(ctx, {
+      page: onlyUnread ? 1 : Number(search.page) || 1,
+      filter: onlyUnread ? "non_lues" : "toutes",
+    }),
+    unreadElsewhere(ctx),
+  ]);
   const fresh = l.items.filter((n) => !n.readAt).map((n) => n.id);
   const left = l.unread - fresh.length;
   const days = new Map<string, ReturnType<typeof groupNotifications<(typeof l.items)[number]>>>();
@@ -92,6 +96,22 @@ export async function NotificationList({
           )
         }
       />
+      {elsewhere.length > 0 && (
+        <ul className="mb-5 divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+          {elsewhere.map((o) => (
+            <li key={o.id}>
+              {/* Lien simple : l'adresse change de société, elle ne doit jamais être préparée d'avance. */}
+              <a
+                href={companyHref(o.id, base)}
+                className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-surface-2/60"
+              >
+                <span className="min-w-0 font-semibold text-fg">{o.name}</span>
+                <span className="shrink-0 font-semibold text-accent">{pluriel(o.unread, "alerte")} à lire</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {(left > 0 || onlyUnread) && (
         <FilterChips
           label="Afficher"
