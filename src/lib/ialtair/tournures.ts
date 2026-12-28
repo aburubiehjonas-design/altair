@@ -704,6 +704,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:mes |les |total des )?achats? (?:de |d |en )(?!marchandises?|matieres?|la |le |cette |ce |cet |l |mes |mon |hier|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|nourriture|boissons?|produits?|noel|tout|demain|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|septembre|semaine|fournisseurs?)([a-z]{3,})$/,
     (m) => `combien j ai achete de ${m[1]} ce mois ci`,
   ],
+  // « Combien d'argent est rentré dans la caisse hier ? » : les ventes, et non la banque (C19-441).
+  [
+    /^combien (?:d argent |de sous )?(?:est |m est |il est )?(?:deja )?(?:rentre|entre) (?:dans|en|a) (?:la |ma )?caisse( .+)?$/,
+    (m) => `ca${m[1] ?? " aujourd hui"}`,
+  ],
   // « Combien d'argent est rentré ce mois-ci ? » : la banque, comme « est sorti » (CA15-160).
   [
     /^combien (?:d argent |de sous )(?:(?:est|m est|nous est) (?:deja )?(?:rentre|entre|arrive)|(?:j ai |on a )(?:deja )?(?:recu|encaisse en banque))( .+)?$/,
@@ -1332,6 +1337,10 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Est-ce que je dois une facture à un client ? », « quelles factures client restent impayées ? ».
   [
     /^(?:quelles? |mes |les )?factures? (?:de |des |a |aux )?(?:mes |nos |un )?clients? (?:qui )?(?:restent |sont |encore |pas |non )*(?:impayees?|a encaisser|en attente|en retard|payees?)$/,
+    "factures de mes clients",
+  ],
+  [
+    /^(?:mes |les )?(?:retards? de paiement (?:de |des )?(?:mes )?clients?|factures? clients? en retard de paiement)$/,
     "factures de mes clients",
   ],
   // « Qui de Lou ou Alex a fait le plus d'heures ? », « entre Lou et Alex, qui a le plus travaillé ? » : leurs heures.
@@ -2683,6 +2692,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "si je paie une facture en retard je risque quoi",
   ],
   [/^(?:mes |les |quelles )?factures? (?:de |des |de mes )?fournisseurs? (?:sont )?en retard$/, "factures en retard"],
+  // « Factures en retard de paiement » : aucun fournisseur ne s'appelle « paiement » (C19-438).
+  [
+    /^(?:mes |les |quelles )?(?:factures? (?:fournisseurs? )?en retard de paiement|retards? de paiement(?: (?:des |aux |de mes )?fournisseurs?)?)$/,
+    "factures en retard",
+  ],
   [
     /^(?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) (?:blessee?|accidentee?|en accident(?: du travail)?)(?: au travail)? (?:il |elle )?(?:a droit a quoi|touche quoi|est payee?(?: combien)?|touche combien)$/,
     "accident du travail il est paye",

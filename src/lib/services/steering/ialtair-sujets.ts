@@ -72,7 +72,7 @@ import { REPONSEURS } from "@/lib/services/steering/ialtair-reponseurs";
 /** Une question de ventes qui précise un produit, un endroit ou un service ne reçoit pas le total à la place. */
 export const VENTES_FILTRABLES = new Set<IntentionId>(["ca", "meilleures_ventes", "ventes_detail"]);
 export async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
-  const blocs = await repondreSujetBrut(id, d);
+  const blocs = (await repondreSujetBrut(id, d)).map((b, i) => (i ? b : endroitDit(id, d.texte, b)));
   // « Le résultat du samedi en novembre » : la réponse porte sur tout le mois, elle le dit.
   const jour = d.periode && nbJours(d.periode.entiere) > 7 && TOUT_LE_MOIS.has(id) ? jourNonSepare(d.texte) : null;
   // « Quel dessert se vend le mieux le soir » : les ventes d'un produit ne sont pas séparées par service.
@@ -150,6 +150,15 @@ const nonIsoles = (texte: string, sujet: IntentionId) =>
       // « Combien de bénéfice cette année ? » : c'est le résultat lui-même, et non une part à isoler (C15-1506).
       !(sujet === "resultat" && /^(?:benefices?|benef|profits?|gains?|pertes?)$/.test(m)),
   );
+/** « CA par mois en livraison », « ventes par semaine au bar » : un tableau de tout le restaurant le dit (C19-440). */
+function endroitDit(id: IntentionId, texte: string, b: Bloc): Bloc {
+  if (id !== "ca" && id !== "couverts" && id !== "ventes_detail") return b;
+  const reponse = `${b.titre} ${b.texte}`.toLowerCase();
+  const tus = [lieuDemande(texte), canalDemande(texte)?.dit ?? null].filter(
+    (x): x is string => x !== null && !reponse.includes(x),
+  );
+  return tus.length ? sansPrecision(b, tus) : b;
+}
 async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const mois = moisAClasser(d.texte);
   if (mois?.sujet === id) {

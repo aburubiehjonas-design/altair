@@ -8,9 +8,14 @@ export const raccourcisEvolutions = (texte: string): string =>
       /^(?:il |ca )(?:me |nous )?(?:reste|laisse) combien (?=(?:hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce mois|cette semaine|le mois|la semaine|en \w+)(?= |$))/,
       "resultat ",
     )
+    // « Bénéfice après impôt par mois » : le tableau des mois, qui dit qu'il est avant impôt (C19-437).
+    .replace(
+      /^(?:mon |le |notre )?(resultat|benefice) apres (?:l )?impots? (?=(?:par|chaque) mois(?= |$)|mois par mois(?= |$))/,
+      "$1 net ",
+    )
     // « Résultat net », « bénéfice net » : après l'impôt. Celui du comptable garde sa réponse (C19-437).
     .replace(
-      /^(?:quel est |c est quoi )?(?:mon |le |notre )?(?:resultat|benefice) net(?= |$)(?! (?:comptable|par |du |de mon comptable|d apres|selon|chez|pour le|pour mon|d impots?|avant|apres))/,
+      /^(?:quel est |c est quoi )?(?:mon |le |notre )?(?:resultat|benefice) net(?= |$)(?! (?:comptable|(?:par|chaque) mois|mois par mois|par rapport|du (?:comptable|bilan|pre bilan)|de mon comptable|d apres|selon|chez|pour le|pour mon|d impots?|avant|apres))/,
       "benefice apres impot",
     )
     // Ce qui entre en banque, les offerts, le ratio matière et personnel, l'écart de stock : dits autrement (C19-439).

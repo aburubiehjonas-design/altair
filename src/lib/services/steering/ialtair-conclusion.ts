@@ -33,6 +33,8 @@ const sansDoublon = (blocs: Bloc[]): Bloc[] =>
     (b, i) => blocs.findIndex((x) => x.titre === b.titre && x.texte === b.texte && x.portee === b.portee) === i,
   );
 
+/** « Mes ventes par semaine au bar », puis « et en novembre ? » : l'endroit reste dit (C19-440). */
+const ENDROIT_NOMME = / (?:en|au|a la|a l|a|de la|du) (?:terrasse|salle|bar|comptoir|livraison|emporter)(?= |$)/;
 /** Range les réponses, propose la suite et garde le contexte de la prochaine question. */
 export function conclure(
   e: Echange,
@@ -88,7 +90,7 @@ export function conclure(
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.
     // « Planning de Yanis », puis « et la semaine prochaine ? » : la personne aussi.
     precision: compte
-      ? phraseDuCalcul(compte)
+      ? phraseDuCalcul(compte) + (ENDROIT_NOMME.exec(l.texte)?.[0] ?? "")
       : precise(l.texte) ||
           (!garde && classe !== null) ||
           // « Heures sup ce mois-ci », puis « et le mois dernier ? » : encore les heures sup, et non la masse salariale.
