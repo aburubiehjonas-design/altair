@@ -103,7 +103,7 @@ const FROID =
   "(?:frigos?|congelateurs?|chambres? froides?|chambres? negatives?|vitrines?|armoires?|appareils?)(?: \\w+){0,3}?";
 const HORS_PLAGE = "(?:trop chaude?s?|hors (?:des |de la )?(?:plage|limites?|normes?)|sans froid)";
 export const DUREE_FROID = new RegExp(
-  `^(?:(?:pendant |depuis )?combien de temps|depuis quand) (?:est ce que )?(?:le |la |l |mon |ma )?(${FROID}) (?:est|a ete|est il|est elle|etait)(?: rest\\w+)? ${HORS_PLAGE}$|^(?:le |la |l |mon |ma )?(${FROID}) est rest\\w+ (?:combien de temps ${HORS_PLAGE}|${HORS_PLAGE} combien de temps)$|^(?:en |pendant )?combien de temps a dure la (?:derniere )?(?:panne|coupure) (?:de froid|(?:du |de la )(${FROID}))$|^la (?:derniere )?(?:panne|coupure) (?:de froid|(?:du |de la )(${FROID})) a dure combien de temps$|^(?:quand )?(?:le |la |l |mon |ma )?(${FROID}) est (?:il |elle )?revenue? (?:a la bonne temperature|dans (?:sa plage|les limites|la plage)|a la normale)(?: quand)?$`,
+  `^(?:(?:(?:pendant |depuis )?combien de temps|depuis quand) (?:est ce que )?(?:le |la |l |mon |ma )?(${FROID}) (?:est|a ete|est il|est elle|etait)(?: rest\\w+)? ${HORS_PLAGE}|(?:le |la |l |mon |ma )?(${FROID}) est rest\\w+ (?:combien de temps ${HORS_PLAGE}|${HORS_PLAGE} combien de temps)|(?:en |pendant )?combien de temps a dure la (?:derniere )?(?:panne|coupure) (?:de froid|(?:du |de la )(${FROID}))|la (?:derniere )?(?:panne|coupure) (?:de froid|(?:du |de la )(${FROID})) a dure combien de temps|(?:quand )?(?:le |la |l |mon |ma )?(${FROID}) est (?:il |elle )?revenue? (?:a la bonne temperature|dans (?:sa plage|les limites|la plage)|a la normale)(?: quand)?)(?: (?:hier|avant hier|cette nuit|ce matin|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier))?$`,
 );
 const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
@@ -122,7 +122,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Combien d'étiquettes à identifier ? », « quelles étiquettes n'ont pas de lot ? » : les tâches du jour (C01-478).
     id: "a_identifier",
-    dit: /^(?:combien d |quelles? |les |des |il y a des )etiquettes? (?:(?:sont |restent |reste t il )?(?:a (?:identifier|completer)|incompletes?)|(?:n ont|sont|n a) (?:pas )?(?:de |sans )?(?:numero de )?lot|sans (?:numero de )?lot)$/,
+    dit: /^(?:combien d |quelles? |les |des |il y a des )?etiquettes? (?:(?:sont |restent |reste t il )?(?:a (?:identifier|completer)|incompletes?)|(?:n ont|sont|n a) (?:pas )?(?:de |sans )?(?:numero de )?lot|sans (?:numero de )?lot)$/,
   },
   {
     // « Qu'est-ce qu'on a jeté hier ? » ne lisait que les pertes du stock, jamais les produits notés « Jeté » en cuisine (C01-456).
@@ -147,7 +147,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Quels jours on a oublié les relevés ? » ne donnait que ce qui reste aujourd'hui (C01-432).
     id: "oublis",
-    dit: /^(?=.*(?<= )(?:releves?|controles?|nettoyages?|temperatures?|listes?|haccp|hygiene)(?= |$))quels? jours? (?:\w+ ){0,5}(?:oublie\w*|manque\w*|rate\w*|saute\w*|pas (?:ete )?(?:faits?|releves?|notes?))(?= |$)|^(?:est ce qu )?(?:on a|a t on|avons nous|nous avons) (?:oublie|rate|saute|manque) (?:des |les |combien de )(?:releves?|controles?|nettoyages?|temperatures?)(?: \w+)* (?:hier|semaine|mois|derniere?|jours?)$/,
+    dit: /^(?=.*(?<= )(?:releves?|controles?|nettoyages?|temperatures?|listes?|haccp|hygiene)(?= |$))quels? jours? (?:\w+ ){0,5}(?:oublie\w*|manque\w*|rate\w*|saute\w*|pas (?:ete )?(?:faits?|releves?|notes?))(?= |$)|^(?:est ce qu )?(?:on a|a t on|avons nous|nous avons) (?:oublie|rate|saute|manque) (?:des |les |combien de )(?:releves?|controles?|nettoyages?|temperatures?)(?: \w+)* (?:hier|semaine|mois(?: ci)?|derniere?|jours?)$/,
     sauf: mot("comment|que faire|pointages?|pointer|caisses?|repos|conges?|shifts?|livraisons?"),
   },
   {
@@ -357,7 +357,7 @@ export function lotCherche(ecrit: string, texte: string): string | null {
   if (
     (!seul &&
       !mot(
-        "ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine|servie?s?|utilisee?s?|recue?s?",
+        "ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine|servie?s?|utilisee?s?|recue?s?|livree?s?",
       ).test(texte)) ||
     mot("rappelee?s?|que faire|comment|jeter").test(texte)
   )

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { constatDit } from "@/lib/ialtair/constats";
 import { temperatureConseillee } from "@/lib/ialtair/froid";
 import { registreDemande } from "@/lib/ialtair/registres";
+import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
 import { normaliser } from "@/lib/ialtair/texte";
 import { usageDemande } from "@/lib/ialtair/usages";
 
@@ -46,11 +47,31 @@ describe("incidents de cuisine", () => {
     expect(temperatureConseillee(normaliser("La sauce est descendue à 9 en 1 heure"))?.texte).toMatch(/^Oui/);
   });
 
+  it("le produit et la fréquence d'un poste du plan de nettoyage (C01-494)", () => {
+    for (const [q, nom] of [
+      ["Avec quel produit nettoyer la hotte ?", "hotte"],
+      ["Quel produit pour nettoyer le sol ?", "sol"],
+      ["Avec quoi je nettoie le plan de travail ?", "plan de travail"],
+      ["Quand est-ce qu'il faut nettoyer la chambre froide ?", "chambre froide"],
+    ] as const)
+      expect(nommeDansRegistre(normaliser(q)), q).toEqual({ quoi: "methode", nom });
+    // Le ramonage obligatoire de la hotte garde sa réponse.
+    expect(nommeDansRegistre(normaliser("Tous les combien on nettoie la hotte ?"))).toBeNull();
+  });
+
+  it("trois retours du contre-audit (C01-492)", () => {
+    expect(temperatureConseillee(normaliser("Le prix est descendu à 12 en 2 heures"))).toBeNull();
+    expect(registreDemande(normaliser("Étiquettes à identifier"))).toBe("a_identifier");
+    expect(registreDemande(normaliser("On a oublié des nettoyages ce mois-ci"))).toBe("oublis");
+    expect(nommeDansRegistre(normaliser("Dernier refroidissement bon ?"))).toEqual({ quoi: "refroidi", nom: "" });
+  });
+
   it("la durée d'une panne de froid", () => {
     for (const q of [
       "Combien de temps le frigo est resté trop chaud ?",
       "Depuis quand la vitrine est trop chaude ?",
       "La panne de froid a duré combien de temps ?",
+      "Combien de temps la chambre froide est restée hors plage hier ?",
       "Le frigo est revenu à la bonne température ?",
     ])
       expect(registreDemande(normaliser(q)), q).toBe("durees");

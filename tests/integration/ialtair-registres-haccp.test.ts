@@ -410,6 +410,18 @@ describe("registres remplis", () => {
       );
     });
   });
+  it("le produit et la fréquence écrits au plan de nettoyage (C01-494)", async () => {
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Pâtisserie" });
+    await saveCleaningTask(A.ctx, null, {
+      zoneId: zone.id,
+      name: "Laminoir",
+      frequency: "semaine",
+      method: "Dégraissant alimentaire, rinçage",
+    } as never);
+    const b = await dire("Avec quel produit nettoyer le laminoir ?");
+    expect(b.titre).toBe("Plan de nettoyage : laminoir");
+    expect(b.texte).toContain("chaque semaine. Produit et méthode : Dégraissant alimentaire, rinçage.");
+  });
   it("la durée d'une panne de froid vient des relevés, par appareil (C01-484)", async () => {
     const armoire = await saveEquipment(A.ctx, null, {
       establishmentId: est,
