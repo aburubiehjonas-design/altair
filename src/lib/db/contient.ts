@@ -70,3 +70,7 @@ export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL
       return or(...colonnes.map((c) => and(contient(c, motif), court ? debutDeMot(c, m) : fini(c))));
     }),
   );
+
+/** Le texte tapé tel quel, ou tous ses mots dans n'importe quel ordre : « prlv edf » trouve « PRLV SEPA EDF » (C11-163). */
+export const phraseOuMots = (colonne: SQLWrapper, tape: string): SQL =>
+  or(contient(colonne, `%${echappe(tape)}%`), contientMots([colonne], tape))!;

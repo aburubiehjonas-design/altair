@@ -12,7 +12,8 @@ export const LONG_LIST_STEP = 20;
 /** Rang des lignes affichées : celles qui contiennent le texte cherché, sinon les premières. */
 export function longListShown(searches: string[], query: string, all: boolean): Set<number> {
   const key = searchKey(query);
-  const found = searches.flatMap((s, i) => (!key || searchKey(s).includes(key) ? [i] : []));
+  const mots = key.split(" ");
+  const found = searches.flatMap((s, i) => (mots.every((m) => searchKey(s).includes(m)) ? [i] : []));
   return new Set(key || all ? found : found.slice(0, LONG_LIST_STEP));
 }
 

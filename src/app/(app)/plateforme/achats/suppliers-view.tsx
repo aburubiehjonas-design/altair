@@ -1,5 +1,5 @@
 import { deLieu } from "@/lib/format/lieu";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { D } from "@/lib/finance";
 import type { PSupplier } from "@/lib/services/platform/catalogue-commun";
@@ -211,7 +211,7 @@ export function SuppliersView({
     return `/plateforme/achats?${u.toString()}${id ? `#f-${id}` : ""}`;
   };
   const shown = suppliers.filter(
-    (s) => (!q || trouve(`${s.name} ${s.family ?? ""}`, q)) && (showHidden || !s.hiddenAt),
+    (s) => (!q || trouveMots(`${s.name} ${s.family ?? ""}`, q)) && (showHidden || !s.hiddenAt),
   );
   const families = [...new Set(shown.map((s) => s.family ?? NO_FAMILY))].sort((a, b) =>
     a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr"),
