@@ -41,8 +41,8 @@ import {
 } from "@/lib/services/team/signatures";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { mondayOf } from "@/lib/team/planning";
-import { accesArrete, connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers"
-import { dispatchNotification } from "@/lib/services/core/notification-center";;
+import { accesArrete, connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 
 // Données fictives uniquement ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
