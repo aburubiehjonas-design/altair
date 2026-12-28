@@ -3,6 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { addDays } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
@@ -138,7 +139,32 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
       "Aucune facture",
       "30,00 €",
     ]);
+    expect(b!.certitude).toBe("sure");
+    expect(JSON.stringify(b).match(/Pas de période/g)).toHaveLength(1);
     expect((await ask("Charges par mois", "et les achats ?"))[0]!.titre).toBe("Achats par mois");
     expect((await ask("Achats par mois", "et en 2025 ?"))[0]!.titre).toBe("Achats par mois");
+  });
+
+  it("des marchandises en charges sans leur facture : dit, et la réponse n'est plus sûre (C19-486)", async () => {
+    await createExpense(A.ctx, {
+      establishmentId: id.recent,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      dataStatus: "real_unvalidated",
+      category: "food",
+      label: "Achats fictifs",
+      amountHt: "900.00",
+      vatRate: "10",
+    });
+    const [b] = await ask("Mes achats par mois");
+    expect(b!.certitude).toBe("partielle");
+    expect(b!.texte.replace(/\s/g, " ")).toContain(
+      "Sur 1 mois, vos charges comptent plus de marchandises que vos factures : 900,00 € HT.",
+    );
+    expect(b!.tableau!.lignes.at(-2)!.map((x) => x.replace(/\s/g, " "))).toEqual([
+      "Novembre 2026",
+      "Aucune facture",
+      "900,00 €",
+    ]);
   });
 });
