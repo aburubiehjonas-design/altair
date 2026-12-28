@@ -2445,6 +2445,48 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce que )?(?:je |on )?(?:dois|doit|suis oblige(?:e)? de|est oblige de|faut il|il faut) (?:donner|remettre|imprimer|faire) (?:un |une |le |la )(?:recu|ticket|note|addition)(?: de caisse)? (?:a|pour) (?:chaque|tous les|tout) clients?$|^(?:la |une )note est (?:elle )?obligatoire(?: .+)?$/,
     "je dois donner une note a un client",
   ],
+  // « Quel jour j'ai le moins de monde au planning la semaine prochaine ? » : le nombre prévu chaque jour.
+  [
+    /^quel (?:est le )?jour (?:de la semaine )?(?:ou )?(?:est ce que )?(?:j |on |je )(?:ai|a) (?:mis )?le (?:plus|moins) (?:de |d )(?:personnel|employes?|salaries?|serveurs?|personnes?|gens|monde)(?: (?:au travail|qui travaillent?|au planning|dans l equipe|prevue?s?))* (?:(?:de |pour )?la semaine prochaine|cette semaine)$|^quel jour (?:de )?(?:la semaine prochaine|cette semaine) (?:j |on |je )(?:ai|a) le (?:plus|moins) (?:de |d )(?:personnel|employes?|salaries?|serveurs?)$/,
+    (m) => `qui travaille ${/semaine prochaine/.test(m[0]) ? "la semaine prochaine" : "cette semaine"}`,
+  ],
+  // Relecture du 28/12 (CA15-253).
+  [
+    /^(?:la |ma |une |les |mes )?(?:livraisons?|marchandises?|commandes?)(?: de [a-z]+)? (?:est |sont |a ete |ont ete )?(?:arrivee?s?|recue?s?|livree?s?) (?:trop |toute? |deja )?(?:chaudes?|tiedes?|pas (?:assez )?froides?)$/,
+    "que faire si la livraison arrive chaude",
+  ],
+  [
+    /^(?:le |un |son )chien (?:d un |du |de mon )client(?: .+)?$|^un client (?:vient|arrive|entre|veut (?:venir|entrer)) avec (?:son |un )chien$/,
+    "je peux refuser un chien",
+  ],
+  // Tour 147. « Le plus gros achat du mois » : la facture la plus élevée.
+  [/^(?:quel est )?(?:mon |le |notre )plus gros achat(?= |$)(.*)$/, (m) => `ma plus grosse facture d achat${m[1]}`],
+  [
+    /^(?:combien (?:est ce que )?(?:j ai|on a|il y a) )(?:de )?conges (?:payes )?(?:a payer|restants?|a prendre|a solder|dus)$/,
+    "conges payes restants de l equipe",
+  ],
+  [/^(?:est ce que )?(?:je |on )depense trop (?:en|pour les|de) (?:boissons?|vins?|alcools?)$/, "cout des boissons"],
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit) payer (?:le jour de |le )?(noel|25 decembre|1er janvier|14 juillet|jour de l an|11 novembre|15 aout|jours? feries?) (?:s ils?|si l equipe|si mes salaries|si on|si je) (?:ne )?(?:travaillent pas|travaille pas|sommes fermes?|est ferme|suis ferme|ferme)$/,
+    (m) => `je ferme le ${m[1] === "noel" ? "25 decembre" : m[1]} je paie l equipe`,
+  ],
+  [
+    /^(?:on |quelqu un |un acheteur )(?:me |nous )?(?:propose|demande|veut|voudrait|offre) (?:de |d )?(?:me |nous )?(?:racheter|rachete|acheter|reprendre) (?:mon |le |notre )(?:fonds|restaurant|affaire|etablissement)(?: de commerce)?$/,
+    "vendre mon restaurant",
+  ],
+  // Tour 146. « Je peux changer les horaires du jour au lendemain ? » : le délai pour prévenir, et non le planning du jour.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:changer|modifier) (?:les |des |ses |leurs |mes |un |le |son )?(?:horaires?|planning)(?: .+)? (?:du jour au lendemain|la veille|au dernier moment|le jour meme)$/,
+    "changer un horaire au dernier moment",
+  ],
+  [
+    /^(?:la )?dlc (?:de |du |des |d |de la |de l )[a-z ]{3,30} (?:est|a ete) (?:depassee|passee)(?: .+)?$/,
+    "que faire d un produit dont la dlc est depassee",
+  ],
+  [
+    /^(?:je (?:cherche|veux|prends|voudrais) )?(?:un|une|des) extras? pour (?:ce |le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|soir|demain|week end)(?: soir| midi)?(?: (?:je |on )?(?:fais|fait) comment| comment (?:je |on )?(?:fais|fait))?$/,
+    "comment embaucher un extra",
+  ],
   // Tour 145. « Mon chef dit que mes assiettes coûtent trop cher » : ce que pèsent les marchandises.
   [
     /^(?:mon |le |ma |un )?(?:chef|cuisinier|comptable|associee?|mari|femme) (?:me )?(?:dit|trouve|pense) que (?:mes |les |nos )(?:assiettes|plats) (?:me |nous )?(?:coutent|reviennent) (?:trop )?cher$/,
