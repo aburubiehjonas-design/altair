@@ -1,0 +1,101 @@
+rows
+  0
+    hour : 23
+    label : "23 h – 00 h"
+    line
+      revenueHt : CA HT de l'heure = 600.00 (EUR, real_unvalidated, high)
+        = Σ CA HT des ventes dont l'heure tombe dans cette heure
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+      costOfGoods : Coût des marchandises = 150.00 (EUR, estimated, low)
+        = CA HT × (coût des marchandises du jour ÷ CA HT du jour)
+        - source Charges saisies — module ALTAIR Finance
+      payroll : Masse salariale = 120.00 (EUR, estimated, medium)
+        = Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      otherCharges : Autres charges = 30.00 (EUR, estimated, low)
+        = Autres charges du jour × part du CA horodaté ÷ 2 heures ouvertes
+        - source Charges saisies — module ALTAIR Finance
+      profitBeforeTax : Bénéfice avant impôt estimé = 300.00 (EUR, estimated, medium)
+        = CA HT − coût des marchandises − masse salariale − autres charges
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      tax : Impôt estimé = 75.00 (EUR, estimated, medium)
+        = Bénéfice avant impôt × taux effectif 25,00 %
+        - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+      profitAfterTax : Bénéfice après impôt estimé = 225.00 (EUR, estimated, medium)
+        = Bénéfice avant impôt − impôt estimé
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      netMargin : Marge nette estimée = 37.50 (percent, estimated, medium)
+        = Bénéfice après impôt estimé ÷ CA HT × 100
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+  1
+    hour : 0
+    label : "00 h – 01 h"
+    line
+      revenueHt : CA HT de l'heure = 0.00 (EUR, real_unvalidated, high)
+        = Σ CA HT des ventes dont l'heure tombe dans cette heure
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+      costOfGoods : Coût des marchandises = 0.00 (EUR, estimated, low)
+        = CA HT × (coût des marchandises du jour ÷ CA HT du jour)
+        - source Charges saisies — module ALTAIR Finance
+      payroll : Masse salariale = 60.00 (EUR, estimated, medium)
+        = Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      otherCharges : Autres charges = 30.00 (EUR, estimated, low)
+        = Autres charges du jour × part du CA horodaté ÷ 2 heures ouvertes
+        - source Charges saisies — module ALTAIR Finance
+      profitBeforeTax : Bénéfice avant impôt estimé = -90.00 (EUR, estimated, medium)
+        = CA HT − coût des marchandises − masse salariale − autres charges
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      tax : Impôt estimé = 0.00 (EUR, estimated, medium)
+        = Bénéfice avant impôt × taux effectif 25,00 %
+        - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+      profitAfterTax : Bénéfice après impôt estimé = -90.00 (EUR, estimated, medium)
+        = Bénéfice avant impôt − impôt estimé
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      netMargin : Marge nette estimée = Donnée manquante (percent, missing, medium)
+        = Bénéfice après impôt estimé ÷ CA HT × 100
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+untimedHt : CA HT sans heure de vente = 400.00 (EUR, real_unvalidated, high)
+  = Σ CA HT des ventes importées sans heure
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Charges saisies — module ALTAIR Finance
+untimedRow
+  revenueHt : CA HT sans heure = 400.00 (EUR, real_unvalidated, high)
+    = Σ CA HT des ventes importées sans heure
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+  costOfGoods : Coût des marchandises = 100.00 (EUR, estimated, low)
+    = CA HT × (coût des marchandises du jour ÷ CA HT du jour)
+    - source Charges saisies — module ALTAIR Finance
+  payroll : Masse salariale = 120.00 (EUR, estimated, medium)
+    = Masse salariale du jour × part du CA sans heure
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  otherCharges : Autres charges = 40.00 (EUR, estimated, low)
+    = Autres charges du jour × part du CA sans heure
+    - source Charges saisies — module ALTAIR Finance
+  profitBeforeTax : Bénéfice avant impôt estimé = 140.00 (EUR, estimated, medium)
+    = CA HT − coût des marchandises − masse salariale − autres charges
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  tax : Impôt estimé = 35.00 (EUR, estimated, medium)
+    = Bénéfice avant impôt × taux effectif 25,00 %
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+  profitAfterTax : Bénéfice après impôt estimé = 105.00 (EUR, estimated, medium)
+    = Bénéfice avant impôt − impôt estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  netMargin : Marge nette estimée = 26.25 (percent, estimated, medium)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+warnings
+  0 : "400,00 € HT de ventes sans heure (40 % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges."
+available : true

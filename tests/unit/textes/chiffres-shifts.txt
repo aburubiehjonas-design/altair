@@ -1,0 +1,88 @@
+days
+  0
+    date : "2026-11-02"
+    budget
+      value : "1000.00"
+      source : "jour"
+    plannedMinutes : 600
+    maxMinutes : 1200
+    extraMinutes : 0
+    productivity : "100.00"
+    cost : "140.00"
+    loaded : true
+    extraCost : null
+    costPct : "14.00"
+    missingRateMinutes : 0
+    overHours : false
+    underProductivity : false
+    overCostPct : false
+  1
+    date : "2026-11-03"
+    budget
+      value : "500.00"
+      source : "jour"
+    plannedMinutes : 600
+    maxMinutes : 600
+    extraMinutes : 200
+    productivity : "50.00"
+    cost : "177.80"
+    loaded : true
+    extraCost : "65.80"
+    costPct : "35.56"
+    missingRateMinutes : 0
+    overHours : false
+    underProductivity : false
+    overCostPct : true
+  2
+    date : "2026-11-04"
+    budget
+      value : "0.00"
+      source : "ferme"
+    plannedMinutes : 90
+    maxMinutes : null
+    extraMinutes : 0
+    productivity : null
+    cost : "21.00"
+    loaded : true
+    extraCost : null
+    costPct : null
+    missingRateMinutes : 30
+    overHours : false
+    underProductivity : false
+    overCostPct : false
+  3
+    date : "2026-11-05"
+    budget
+      value : "0.50"
+      source : "semaine"
+    plannedMinutes : 0
+    maxMinutes : 1
+    extraMinutes : 0
+    productivity : null
+    cost : null
+    loaded : false
+    extraCost : null
+    costPct : null
+    missingRateMinutes : 0
+    overHours : false
+    underProductivity : false
+    overCostPct : false
+week
+  budget
+    value : "1500.50"
+    source : "jour"
+  plannedMinutes : 1290
+  maxMinutes : 1200
+  extraMinutes : 200
+  productivity : "69.79"
+  cost : "338.80"
+  loaded : true
+  extraCost : "65.80"
+  costPct : "22.58"
+  missingRateMinutes : 30
+  overHours : true
+  underProductivity : false
+  overCostPct : false
+  overCost : false
+warnings
+  0 : "Des heures sans taux horaire (contrat incomplet, dirigeant, stagiaire) ne sont pas valorisées : coût sous-estimé."
