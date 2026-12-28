@@ -9,6 +9,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { postHold } from "@/lib/services/marketing/social-envoi";
 import * as gpBase from "@/lib/services/marketing/google-posts";
 import * as gpBrouillons from "@/lib/services/marketing/google-posts-brouillons";
 import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
@@ -57,6 +58,7 @@ const LECTURES: Record<string, Geste> = {
   getPost: (c) => so.getPost(c, ids.post),
   getReview: (c) => re.getReview(c, ids.avis),
   readMedia: (c) => me.readMedia(c, ids.photo),
+  postHold: (c) => postHold(c, ids.post),
   readMediaThumb: (c) => me.readMediaThumb(c, ids.photo),
   readMarketingFile: (c) => mf.readMarketingFile(c, ids.fichier),
   listXhsPosts: (c) => xhs.listXhsPosts(c, ids.lieu),

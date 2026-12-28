@@ -265,6 +265,18 @@ describe("préparer, publier, suivre", () => {
     expect(await runXhsReminders(new Date("2026-12-25T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2027-01-10T17:30:00Z"))).toBe(0);
   });
+  it("rappels coupés : l'heure prévue se tait, le rappel demandé à la main sonne quand même (tour 173)", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    const F = schema.xiaohongshuProfiles;
+    await db.update(F).set({ remindPublish: false, remindComments: false }).where(eq(F.establishmentId, est));
+    const due = new Date("2026-12-22T17:30:00Z");
+    expect(await runXhsReminders(due)).toBe(0);
+    await snoozeXhsPost(A.ctx, id, due);
+    expect(await runXhsReminders(new Date(due.getTime() + 3_600_000))).toBe(1);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(1);
+    expect(await markXhsPublished(A.ctx, id, due)).toMatchObject({ remindComments: false });
+  });
   it("accès arrêté : la sonnerie attend la réouverture au lieu d'être perdue (C16-164)", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     await saveXhsPost(A.ctx, draft(), NOW);

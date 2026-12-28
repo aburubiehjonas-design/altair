@@ -14,6 +14,7 @@ import {
   scheduleVideoPost,
   updatePost,
 } from "@/lib/services/marketing/social";
+import { postHold } from "@/lib/services/marketing/social-envoi";
 import { attachPostImage } from "@/lib/services/marketing/social-images";
 import {
   chooseMetaPage,
@@ -346,12 +347,14 @@ export async function restorePostAction(_p: FormState, f: FormData): Promise<For
 export async function retryPostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  let hold: string | null;
   try {
     await retryPost(s.ctx, str(f, "id"));
+    hold = await postHold(s.ctx, str(f, "id"));
   } catch (e) {
     return fail(e);
   }
-  return done("Nouvel essai programmé.");
+  return done(hold ? `Nouvel essai enregistré, en attente. ${hold}` : "Nouvel essai programmé.");
 }
 
 /** Image PNG dessinée par le navigateur (rendu automatique du calendrier). */

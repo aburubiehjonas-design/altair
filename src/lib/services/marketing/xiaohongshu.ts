@@ -681,7 +681,8 @@ async function move(
     const r = await loadPost(ctx, id, tx, true);
     // Ligne tenue : l'état lu ici est encore le bon à l'écriture. Dire ce qui s'est passé, pas « a changé d'état ».
     if (!from.includes(r.status as XhsStatus)) throw new XiaohongshuError(dejaFait("publication", r.status));
-    const set = change(r, await loadProfile(ctx.organizationId, r.establishmentId, tx));
+    const profile = await loadProfile(ctx.organizationId, r.establishmentId, tx);
+    const set = change(r, profile);
     await tx
       .update(P)
       .set({ ...set, updatedAt: now })
@@ -695,7 +696,7 @@ async function move(
       before: { status: r.status },
       after: { status: set.status ?? r.status, remindAt: set.remindAt?.toISOString() ?? null },
     });
-    return r;
+    return { ...r, remindComments: profile.remindComments };
   });
 }
 const needAccount = (p: XhsProfile) => {
@@ -1367,6 +1368,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
     status: P.status,
     step: P.commentsStep,
     at: P.scheduledAt,
+    remindAt: P.remindAt,
     publishedAt: P.publishedAt,
     source: P.source,
     sourceKey: P.sourceKey,
@@ -1435,7 +1437,8 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
           sent++;
           return;
         }
-        if (p.remindPublish === false) return;
+        // Rappels coupés : ceux de l'heure prévue se taisent, pas celui demandé par « Me le rappeler dans une heure ».
+        if (p.remindPublish === false && p.remindAt?.getTime() === p.at.getTime()) return;
         await notify(tx, p.org, await managers(p.org, p.est, tx), {
           kind: "xiaohongshu_publier",
           title: "C'est l'heure de publier",

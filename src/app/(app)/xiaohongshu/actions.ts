@@ -112,8 +112,10 @@ export async function xhsDoneAction(
   id = asText(id);
   return run(async (s) => {
     if (what === "publiee") {
-      await markXhsPublished(s.ctx, id);
-      return "Bravo, c'est noté. ALTAIR vous rappellera de regarder les commentaires.";
+      const { remindComments } = await markXhsPublished(s.ctx, id);
+      return remindComments
+        ? "Bravo, c'est noté. ALTAIR vous rappellera de regarder les commentaires."
+        : "Bravo, c'est noté. Pensez à regarder les commentaires : leurs rappels sont coupés.";
     }
     if (what === "programmee") {
       await markXhsScheduledThere(s.ctx, id);
