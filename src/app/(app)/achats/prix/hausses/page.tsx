@@ -29,6 +29,8 @@ export default async function PriceRiseAlertsPage() {
   const { alerts, control, total } = await priceRiseAlerts(s.ctx, todayParis());
   const threshold = control.riseThresholdPct;
   const dishes = new Set(alerts.flatMap((a) => (a.recipes ?? []).filter((r) => r.isDish).map((r) => r.id)));
+  // Sans le droit « Fiches techniques », rien n'a été cherché : « 0 plat touché » était faux (CMD-364).
+  const dishesKnown = alerts.some((a) => a.recipes !== null);
   const withCheaper = alerts.filter((a) => a.cheaper).length;
   return (
     <>
@@ -68,7 +70,9 @@ export default async function PriceRiseAlertsPage() {
             </div>
             <div>
               <dt className="text-xs font-semibold text-muted">Plats touchés</dt>
-              <dd className="num mt-1 text-xl font-semibold sm:text-2xl">{dishes.size}</dd>
+              <dd className="num mt-1 text-xl font-semibold sm:text-2xl" data-rise-dishes>
+                {dishesKnown ? dishes.size : <span className="block text-sm text-muted">Non accessible</span>}
+              </dd>
               {withCheaper > 0 && (
                 <dd className="text-xs text-muted">{pluriel(withCheaper, "moins cher", "moins chers")} ailleurs</dd>
               )}

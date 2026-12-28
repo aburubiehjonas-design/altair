@@ -1,3 +1,4 @@
+import { ruleTitle } from "@/lib/help/regle-connue";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -13,6 +14,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
+import { avecOutilsPdf } from "@/lib/search/outils-pdf";
 import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
@@ -71,11 +73,15 @@ export default async function SearchPage({
   const central = isCentralPurchasing(s.user);
   const pages = family
     ? null
-    : searchPages(
-        menu,
+    : avecOutilsPdf(
+        searchPages(
+          menu,
+          words,
+          (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+          PAGES_LIMIT,
+        ),
         words,
-        (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
-        PAGES_LIMIT,
+        menu,
       );
   const help = family ? null : helpGroup(words, guides);
   const groups = openSearchGroups(
@@ -115,6 +121,18 @@ export default async function SearchPage({
   );
   const missing = family ? null : french ? motFrancais(french) : missingAnswer(q);
   const emergency = family ? null : emergencyFor(words);
+  const rule = family || missing || emergency ? null : ruleTitle(french ?? q);
+  const ruleLink = rule && (
+    <p className="mb-3">
+      <Link
+        href={`/aide?${new URLSearchParams({ q })}`}
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-2 sm:min-h-8"
+        data-search-rule
+      >
+        Lire la réponse : {rule}
+      </Link>
+    </p>
+  );
   // « Combien j'ai vendu hier ? » : la recherche ouvre une page, IA.LTAIR donne le chiffre.
   const ask = !family && isQuestion(q) && !s.tablet && peutDemander(s.ctx) && (
     <p className="mb-3">
@@ -208,6 +226,7 @@ export default async function SearchPage({
           </Alert>
         </div>
       )}
+      {ruleLink}
       {ask}
       {missing && (
         <div className="mb-4" data-search-missing>
@@ -220,7 +239,7 @@ export default async function SearchPage({
           {q && <p className="mb-4 text-sm text-muted">Tapez au moins 2 caractères.</p>}
           {shortcuts}
         </>
-      ) : total === 0 && (missing || emergency) ? null : total === 0 ? (
+      ) : total === 0 && (missing || emergency || rule) ? null : total === 0 ? (
         <>
           <EmptyState title={`Aucun résultat pour « ${q} »`}>
             {didYouMean}

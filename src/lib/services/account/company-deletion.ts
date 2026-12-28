@@ -16,6 +16,13 @@ import { memeNom } from "@/lib/platform/texte";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import {
+  dropWaitingMails,
+  membersOf,
+  stillExpected,
+  tellMembersGone,
+  type NotTold,
+} from "@/lib/services/account/establishment-deletion-suites";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { assertNoSubscription, refreshAfterDeletion, subscriptionBlock } from "@/lib/services/billing/accounts";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -62,6 +69,8 @@ export interface CompanyDeletionPreview {
   accessesRemoved: number;
   /** Membres limités à certains établissements, qui n'auront plus accès à aucun établissement (leur compte reste). */
   membersLosingAllAccess: number;
+  /** Clients attendus et livraisons commandées : la suppression ne les prévient pas (C16-329). */
+  notTold: NotTold;
 }
 
 async function guard(ctx: AccessContext, companyId: string, dbx: Conn) {
@@ -176,6 +185,7 @@ export async function previewCompanyDeletion(
     total: p.total,
     accessesRemoved: p.accessesRemoved,
     membersLosingAllAccess: await membersLosingAllAccess(ctx, ids, dbx),
+    notTold: await stillExpected(dbx, ctx.organizationId, ids),
   };
 }
 
@@ -207,6 +217,8 @@ export async function deleteCompany(
     const holdings = await holdingsOf(ctx, company.id, tx);
     // HX-22 : registres HACCP des établissements figés en PDF (lecture seule) avant l'effacement.
     await archiveHaccpBeforePurge(tx as unknown as DB, ctx, ids);
+    const lost = await membersOf(tx, ctx, ids);
+    await dropWaitingMails(tx, ctx.organizationId, ids);
     const { counts, blockers } = await purgeScope(tx, root(ctx, company.id), ids);
     if (blockers.length)
       throw new CompanyDeletionError(
@@ -261,6 +273,7 @@ export async function deleteCompany(
       body: `${establishments.length ? `Restaurants effacés avec elle : ${establishments.map((e) => e.name).join(", ")}. ` : ""}Si ce n'était pas voulu, changez votre mot de passe et prévenez l'équipe ALTAIR.`,
       href: "/administration",
     });
+    await tellMembersGone(tx, ctx.organizationId, lost);
     return { legalName, establishments: establishments.length, ...s };
   });
   await refreshAfterDeletion(ctx.organizationId, undefined, dbx);

@@ -7,10 +7,12 @@
 /** Numéro saisi (06…, +33 6…, 0033…) → format international sans « + » (33612345678), ou null s'il est invalide. */
 export function waNumber(raw: string | null | undefined, defaultCountry = "33"): string | null {
   if (!raw) return null;
-  let v = raw.trim().replace(/[\s.\-()/]/g, "");
+  let v = raw.trim().replace(/[\s.\-‐-―−()/]/g, "");
   if (v.startsWith("+")) v = v.slice(1);
   else if (v.startsWith("00")) v = v.slice(2);
   else if (/^0[1-9]\d{8}$/.test(v)) v = defaultCountry + v.slice(1);
+  // « 6 12 34 56 78 », sans le zéro : un mobile français, pas un numéro australien (+61…).
+  else if (defaultCountry === "33" && /^[67]\d{8}$/.test(v)) v = `33${v}`;
   // « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas.
   if (/^330[1-9]\d{8}$/.test(v)) v = `33${v.slice(3)}`;
   if (!/^[1-9]\d{7,14}$/.test(v)) return null;

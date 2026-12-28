@@ -30,6 +30,7 @@ export const dynamic = "force-dynamic";
 const LOCK_LABEL = {
   verrou: "Bloqué : trop d'essais",
   protection: "Bloqué : essais depuis plusieurs endroits",
+  reseau: "Bloqué : trop d'essais sur son Wi-Fi",
 } as const;
 
 /**
@@ -102,7 +103,11 @@ export default async function PlatformAccountsPage({
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-fg">{a.displayName}</span>
-                      {a.lock && <Badge tone="danger">{LOCK_LABEL[a.lock]}</Badge>}
+                      {a.lock && (
+                        <Badge tone="danger" className="whitespace-normal!">
+                          {LOCK_LABEL[a.lock]}
+                        </Badge>
+                      )}
                       {a.unconfirmed && <Badge tone="warning">Adresse non confirmée</Badge>}
                       {a.disabled && <Badge tone="neutral">Désactivé</Badge>}
                       {a.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}

@@ -23,6 +23,7 @@ const card = (o: Partial<KioskCard> = {}): KioskCard => ({
   status: "en_retard",
   missed: null,
   next: ["in"],
+  eve: false,
   mealTaken: null,
   ...o,
 });
@@ -51,7 +52,19 @@ describe("Borne de pointage : règles de l'écran", () => {
     const r = forToday(cards, "2026-12-23", now);
     expect(r.stale).toBe(true);
     expect(r.cards[0]).toMatchObject({ planned: [], status: "sans_shift", next: ["in"], clocked: { in: null } });
-    expect(r.cards[1]).toMatchObject({ planned: [], status: "en_cours", next: ["break_start", "out"] });
+    expect(r.cards[1]).toMatchObject({
+      planned: [],
+      status: "en_cours",
+      next: ["break_start", "out", "in"],
+      eve: true,
+    });
+    // Il commence un nouveau service sans réseau : l'heure d'hier ne passe pas pour celle d'aujourd'hui.
+    const old = { ...r.cards[1]!, clocked: { in: "18:30", out: null, breakMinutes: null } };
+    expect(withQueued([old], [q("in", "2026-12-24T09:00:00Z", "n")])[0]).toMatchObject({
+      eve: false,
+      next: ["break_start", "out"],
+      clocked: { in: "10:00", out: null },
+    });
     // 2 h du matin : encore la journée de service de la veille.
     expect(forToday(cards, "2026-12-23", new Date("2026-12-24T01:00:00Z"))).toEqual({ cards, stale: false });
   });

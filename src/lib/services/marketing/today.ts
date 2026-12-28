@@ -444,18 +444,28 @@ function metaAlerts(ctx: AccessContext, meta: Awaited<ReturnType<typeof getMetaS
   return alerts;
 }
 
+/** Délai pour valider : l'heure prévue, ou un jour de plus pour celles retenues à leur heure (`late` sur `total`). */
+const newsDeadline = (late: number, total: number) =>
+  !late
+    ? " avant l'heure prévue"
+    : late === total
+      ? " sous 24 h : l'heure prévue est passée"
+      : `, dont ${late} sous 24 h : l'heure prévue est passée`;
+
 /** Actualités Google à valider, arrêtées ou à corriger. */
-async function newsAlerts(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
+async function newsAlerts(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB): Promise<TodayAlert[]> {
   const alerts: TodayAlert[] = [];
   // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
   // essai déjà prévu n'est pas annoncé.
   const news = await googlePostQueue(ctx, [establishmentId], dbx);
   // Actualité à valider : elle expire à son heure si personne ne la valide, et rien ne le rappelait ici (C04-261).
   const newsToApprove = hasPermission(ctx, "reviews.manage") ? news.filter((p) => p.status === "brouillon") : [];
+  // Retenue à son heure : « avant l'heure prévue » était déjà impossible, il reste un jour pour la relire (C04-377).
+  const held = newsToApprove.filter((p) => p.scheduledFor < now).length;
   if (newsToApprove.length)
     alerts.push({
       tone: "warning",
-      text: `${pluriel(newsToApprove.length, "actualité")} Google à valider avant l'heure prévue.`,
+      text: `${pluriel(newsToApprove.length, "actualité")} Google à valider${newsDeadline(held, newsToApprove.length)}.`,
       href:
         newsToApprove.length === 1
           ? `/reputation/actualites/${newsToApprove[0]!.id}`
@@ -597,7 +607,7 @@ export async function marketingToday(
       ...(await reportAlerts(ctx, est.id, dbx)),
     );
 
-  if (reviewsOk) alerts.push(...(await newsAlerts(ctx, est.id, dbx)));
+  if (reviewsOk) alerts.push(...(await newsAlerts(ctx, est.id, now, dbx)));
   if (social) alerts.push(...(await adsAlerts(ctx, est.id, today, now, dbx)));
 
   return {

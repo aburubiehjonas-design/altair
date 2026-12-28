@@ -52,7 +52,7 @@ function Detail({
             <p className="font-medium">{pt ? `Planifié : ${pt}` : "Pas de shift prévu aujourd'hui"}</p>
             {(c.clocked.in || c.clocked.out) && (
               <p className="text-sm text-muted">
-                Émargé : {c.clocked.in ?? "?"} - {c.clocked.out ?? ""}
+                {c.eve ? "Dernier service" : "Émargé"} : {c.clocked.in ?? "?"} - {c.clocked.out ?? ""}
               </p>
             )}
           </div>
@@ -90,12 +90,19 @@ function Detail({
       </div>
       {
         <div className="mt-4 grid gap-3">
+          {c.eve && (
+            <p className="text-base" data-kiosk-eve-out>
+              Votre dernier départ n&apos;est pas pointé. Vous commencez un nouveau service ? Touchez « Commencer mon
+              shift », puis dites l&apos;heure oubliée à votre responsable.
+            </p>
+          )}
           {c.next.includes("in") && (
             <button
               type="button"
               disabled={busy}
               onClick={() => onChoose("in")}
-              className="h-16 rounded-2xl bg-success text-lg font-semibold text-white touch-manipulation disabled:opacity-60"
+              // Service de nuit encore ouvert : « Terminer » garde sa place, l'arrivée vient après.
+              className={`h-16 rounded-2xl bg-success text-lg font-semibold text-white touch-manipulation disabled:opacity-60 ${c.eve ? "order-last" : ""}`}
             >
               Commencer mon shift
             </button>

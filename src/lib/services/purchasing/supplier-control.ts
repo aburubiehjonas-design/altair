@@ -76,7 +76,7 @@ const tooManyPages = (note: { pages?: string[] }) => (note.pages?.length ?? 0) +
 /** Fenêtre des alertes « écart fournisseur » (jours). */
 export const SUPPLIER_ALERT_DAYS = 30;
 /** Une facture Pennylane est cherchée de 7 jours avant à 45 jours après la livraison. */
-const INVOICE_WINDOW = { before: 7, after: 45 } as const;
+export const INVOICE_WINDOW = { before: 7, after: 45 } as const;
 
 type Order = typeof schema.purchaseOrders.$inferSelect;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

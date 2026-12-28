@@ -361,7 +361,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-134 : fermeture du compte annulée, plus rien ne sera effacé.
-    kinds: ["fermeture_demandee", "fermeture_rappel"],
+    kinds: ["fermeture_demandee", "fermeture_rappel", "fermeture_equipe"],
     open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
   },
   {

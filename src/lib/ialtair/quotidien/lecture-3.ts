@@ -69,7 +69,8 @@ export function lecture3(texte: string): string | null {
       texte,
     )
   )
-    return `charges par ${/par (jour|mois|semaine)/.exec(texte)![1]}`;
+    // « En moyenne » demande la moyenne de plusieurs semaines ou mois, et non la période en cours (C19-428).
+    return `charges ${/par (?:jour|(?:mois|semaine)(?: en moyenne)?)/.exec(texte)![0]}`;
 
   // « Combien j'ai payé Boucherie Martin cette année ? » : le nom vient juste après le verbe.
   const payeA =

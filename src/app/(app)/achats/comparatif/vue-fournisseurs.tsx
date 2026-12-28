@@ -68,7 +68,7 @@ function LigneFournisseur({ r, today, logos }: { r: Comparatif["suppliers"][numb
         className={cn("num text-right font-semibold", vide(!r.compared))}
         title={
           r.savingProducts
-            ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
+            ? `${pluriel(r.savingProducts, "produit acheté chez lui, moins cher", "produits achetés chez lui, moins chers")} ailleurs · estimation`
             : undefined
         }
       >

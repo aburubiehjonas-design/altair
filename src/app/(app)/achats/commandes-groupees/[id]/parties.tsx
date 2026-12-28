@@ -1,6 +1,6 @@
 import { telHref } from "@/lib/contact";
 import type { ComponentProps } from "react";
-import { unpricedShort } from "@/lib/purchasing/unpriced-note";
+import { listAmount, unpricedLines, unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { MailLink } from "@/components/purchasing/mail-link";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
@@ -109,8 +109,16 @@ export function OrdersCard({
   manage: boolean;
   others: { id: string; name: string }[];
 }) {
-  const { group: g, orders, totals } = d;
+  const { group: g, totals } = d;
   const draft = g.status === "draft";
+  // « 0,00 € » se lisait « gratuit » pour un restaurant dont aucun prix n'est connu (CMD-367).
+  const orders = d.orders.map((o) => ({
+    ...o,
+    unpriced: unpricedLines(
+      o.lines.map((l) => l.line),
+      false,
+    ),
+  }));
   return (
     <Card className="mb-6">
       <CardTitle hint="Les frais de livraison sont partagés entre les établissements, selon le montant de chacun.">
@@ -129,20 +137,25 @@ export function OrdersCard({
             </tr>
           </thead>
           <tbody>
-            {orders.map(({ order: o, establishment: e, lines, backorders }) => (
+            {orders.map(({ order: o, establishment: e, lines, backorders, unpriced }) => (
               <tr key={o.id} data-group-order={e.name}>
                 <td className="font-medium">{e.name}</td>
                 <td data-label="Produits" className="num text-right">
                   {lines.length}
                 </td>
                 <td data-label="Montant HT" className="num text-right">
-                  {formatEUR(Money.of(o.linesHt))}
+                  {listAmount(Money.of(o.linesHt), unpriced).amount}
                 </td>
                 <td data-label="Part de livraison" className="num text-right">
                   {formatEUR(Money.of(o.deliveryFeeHt))}
                 </td>
                 <td data-label="Total HT" className="num text-right font-medium">
-                  {formatEUR(Money.of(o.totalHt))}
+                  <span>
+                    {listAmount(Money.of(o.totalHt), unpriced).amount}
+                    <span className="block text-xs font-normal text-warning">
+                      {listAmount(Money.of(o.totalHt), unpriced).unpriced}
+                    </span>
+                  </span>
                 </td>
                 <td className="case-large">
                   <Link href={`/achats/commandes/${o.id}`} className="text-accent">
@@ -167,17 +180,17 @@ export function OrdersCard({
               <td>Total</td>
               <td />
               <td data-label="Montant HT" className="num text-right">
-                {formatEUR(totals.linesHt)}
+                {listAmount(totals.linesHt, totals.unpriced).amount}
               </td>
               <td data-label="Part de livraison" className="num text-right">
                 {formatEUR(totals.feeHt)}
               </td>
               <td data-label="Total HT" className="num text-right">
                 <span>
-                  {formatEUR(totals.totalHt)}
-                  {totals.unpriced > 0 && (
-                    <span className="block text-xs font-normal text-warning">{unpricedShort(totals.unpriced)}</span>
-                  )}
+                  {listAmount(totals.totalHt, totals.unpriced).amount}
+                  <span className="block text-xs font-normal text-warning">
+                    {listAmount(totals.totalHt, totals.unpriced).unpriced}
+                  </span>
                 </span>
               </td>
               <td />

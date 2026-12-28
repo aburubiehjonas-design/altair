@@ -9,6 +9,13 @@
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
 import { assertNoSubscription, subscriptionBlock } from "@/lib/services/billing/accounts";
+import { CLOSURE_DAYS, closureDate } from "@/lib/account/closure-date";
+import {
+  afterClosure,
+  afterClosureText,
+  tellMembersClosing,
+  tellMembersStaying,
+} from "@/lib/services/account/account-closure-suites";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -26,16 +33,13 @@ import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { DomainError } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 
-/** Délai entre la demande et l'effacement (annulable). */
-export const CLOSURE_DAYS = 30;
+export { CLOSURE_DAYS, closureDate };
 
 /** Rappel avant l'effacement : l'archive demandée à la fermeture a alors plus de trois semaines. */
 export const REMINDER_DAYS = 7;
 
 export class AccountClosureError extends DomainError {}
 
-/** Date d'effacement prévue pour une demande faite à `requestedAt`. */
-export const closureDate = (requestedAt: Date) => new Date(requestedAt.getTime() + CLOSURE_DAYS * 86_400_000);
 const closureDay = (requestedAt: Date) =>
   closureDate(requestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
@@ -161,6 +165,7 @@ export async function cancelAccountClosure(ctx: AccessContext, dbx: DB = default
       body: `« ${org.name} » reste ouvert, rien n'est effacé.`,
       href: "/administration/fermer",
     });
+    await tellMembersStaying(tx, org.id, requestedAt);
   });
   await tellTeam(
     org.id,
@@ -261,12 +266,14 @@ export async function remindAccountClosures(now = new Date(), dbx: DB = defaultD
             entityId: org.id,
             after: { requestedAt: org.closureRequestedAt.toISOString() },
           });
+          const left = afterClosureText(await afterClosure(tx, org.id, org.closureRequestedAt));
           await noticeOwners(tx, org.id, {
             kind: "fermeture_rappel",
             title: `Votre compte sera effacé le ${closureDay(org.closureRequestedAt)}`,
-            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer le compte du restaurant.`,
+            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer le compte du restaurant.${left ? ` ${left}` : ""}`,
             href: "/administration/fermer",
           });
+          await tellMembersClosing(tx, org.id, closureDay(org.closureRequestedAt));
           sent++;
         });
       } catch (e) {

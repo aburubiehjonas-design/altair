@@ -1,6 +1,7 @@
 /**
  * Garde des mois clos (FIN-004), sans dépendance vers le calcul du résultat : importable depuis tout service d'écriture.
  */
+import { formatDiffere } from "@/lib/format/format-differe";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
@@ -22,13 +23,10 @@ export function monthBounds(month: string): { from: string; to: string } {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 }
+const MOIS = formatDiffere("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 export const monthLabel = (month: string) => {
   const [y, m] = month.split("-").map(Number) as [number, number];
-  const s = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("fr-FR", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const s = MOIS.format(new Date(Date.UTC(y, m - 1, 1)));
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 

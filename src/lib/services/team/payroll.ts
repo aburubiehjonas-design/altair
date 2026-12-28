@@ -4,6 +4,7 @@
  * repas pris sur place, absences par motif, pointages à valider. Export CSV pour le cabinet de paie.
  * Ce n'est pas un bulletin : les montants ne sont pas calculés ici.
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -117,12 +118,42 @@ export async function payrollToConfirm(
   establishmentId: string,
   month: string,
   dbx: DB = defaultDb,
-): Promise<ToConfirm[]> {
+): Promise<readonly ToConfirm[]> {
   assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
-  const { from, to } = payrollSpan(month);
   const today = serviceDay(new Date());
+  const read = () => toConfirmUncached(ctx, establishmentId, month, today, dbx);
+  if (dbx !== defaultDb) return read();
+  const org = ctx.organizationId,
+    jours = payrollSpan(month);
+  return KEPT_TO_CONFIRM.lire(
+    `${org}|${establishmentId}|${month}|${today}`,
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "shifts", org, jours },
+        { suivie: "clock_events", org, jours },
+        { suivie: "planning_absences", org, jours },
+        // Un départ écarte les services restés au planning (`expectedShift`).
+        ...[schema.employees, schema.employeeContracts].map((table) => ({
+          table,
+          where: eq(table.organizationId, org),
+        })),
+      ]),
+    read,
+  );
+}
+/** Gardées tant qu'aucune heure n'a changé (C10-130) : l'accueil relisait un mois de pointages par restaurant à chaque ouverture. */
+const KEPT_TO_CONFIRM = new LectureGardee<readonly ToConfirm[]>((v) => v.length);
+
+async function toConfirmUncached(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  today: string,
+  dbx: DB,
+): Promise<ToConfirm[]> {
+  const { from, to } = payrollSpan(month);
   const S = schema.shifts,
     C = schema.clockEvents,
     E = schema.employees;

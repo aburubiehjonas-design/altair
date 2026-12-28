@@ -102,6 +102,13 @@ describe("campagnes de groupe", () => {
       /marqueur inconnu/,
     );
     await expect(createGroupCampaign(A.ctx, base, NOW)).rejects.toThrow(/Écrivez/);
+    // Collé trop long : refusé avec le compte, jamais coupé (tour 151).
+    await expect(createGroupCampaign(A.ctx, { ...base, googleText: "a".repeat(1501) }, NOW)).rejects.toThrow(
+      /actualité Google trop long : retirez 1 caractère /,
+    );
+    await expect(createGroupCampaign(A.ctx, { ...base, socialCaption: "a".repeat(2212) }, NOW)).rejects.toThrow(
+      /retirez 12 caractères/,
+    );
     await expect(createGroupCampaign(A.ctx, { ...base, socialCaption: "Menu" }, NOW)).rejects.toThrow(/photo/);
     await expect(
       createGroupCampaign(A.ctx, { ...base, googleText: "Menu", scheduledAt: "2026-12-19T10:05" }, NOW),

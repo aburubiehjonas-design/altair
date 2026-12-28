@@ -1,4 +1,5 @@
 import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
+import { creditMailboxes } from "@/lib/purchasing/order-mailboxes";
 import { MailLink } from "@/components/purchasing/mail-link";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -53,8 +54,10 @@ export default async function CreditRequestPage({
   const notBilled = canManage ? await claimsNotBilled(s.ctx, data) : null;
   const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);
-  const sendable = !!(supplier.email || supplier.orderEmail);
-  const mailto = supplier.email ? { to: [supplier.email], ...mail } : null;
+  // Mêmes adresses que l'envoi par ALTAIR : fournisseur connu par sa seule boîte « commandes », le bouton manquait (CMD-361).
+  const boxes = creditMailboxes(supplier);
+  const sendable = boxes.length > 0;
+  const mailto = sendable ? { to: boxes, ...mail } : null;
   return (
     <>
       <RestaurantFiche id={r.establishmentId} />

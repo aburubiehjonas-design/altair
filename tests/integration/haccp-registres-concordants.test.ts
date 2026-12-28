@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { db, pool } from "@/lib/db/pool";
+import { eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import type { Period } from "@/lib/finance";
 import { serviceDay } from "@/lib/haccp/service-time";
+import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { readDossier } from "@/lib/services/haccp/haccp-dossier-lecture";
@@ -160,3 +161,27 @@ describe("C01-365 : le journal garde ce qui a été mesuré", () => {
 });
 
 const dossier = async () => readDossier(A.ctx, est, period, new Date(), db, 1000);
+
+describe("alerte d'un contrôle fait sans réseau", () => {
+  it("huile et liste de contrôle non conformes : l'alerte dit quand le contrôle a été fait (C16-325)", async () => {
+    const userId = await createUser({
+      email: "commis@test.local",
+      displayName: "Commis",
+      password: "MotDePasseTest-123",
+    });
+    await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role: "staff" });
+    const commis = { ...A.ctx, userId, role: "staff" as const };
+    const equipment = { establishmentId: est, name: "Friteuse 2", kind: "friteuse" as const, tempTracked: false };
+    const fryer = await saveEquipment(A.ctx, null, equipment);
+    const oil = { establishmentId: est, equipmentId: fryer.id, kind: "controle" as const, polarPct: "30" };
+    await recordOilCheck(commis, { ...oil, correctiveAction: "Huile changée", offline: late() });
+    const list = await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Fermeture", items: ["Gaz"] });
+    const no = [{ answer: "non" as const, comment: "Robinet refermé" }];
+    await submitChecklist(commis, { templateId: list.id, answers: no, offline: late() });
+    const N = schema.notifications;
+    const rows = await db.select({ kind: N.kind, body: N.body }).from(N).where(eq(N.userId, A.userId));
+    const body = (kind: string) => rows.find((r) => r.kind === kind)?.body;
+    expect(body("huile_non_conforme")).toMatch(/^Mesuré le .*, reçu le .*\. Action indiquée : Huile changée/);
+    expect(body("liste_controle_non_conforme")).toMatch(/^Contrôlé le .*, reçu le .*\. Action indiquée : /);
+  });
+});

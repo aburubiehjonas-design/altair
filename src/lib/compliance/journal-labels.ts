@@ -450,6 +450,7 @@ const EXACT: Record<string, string> = {
   "auth.email_verified": "Adresse e-mail confirmée",
   "auth.email_verify_failed": "Échec de confirmation de l'adresse e-mail",
   "auth.email_verification_skipped": "Confirmation de l'adresse e-mail passée",
+  "auth.throttled": "Connexion refusée (trop d'essais ratés sur la même connexion Internet)",
   "auth.unverified": "Connexion refusée (adresse e-mail pas encore confirmée)",
   "auth.mfa_failed": "Code de sécurité refusé",
   "auth.mfa_required": "Code de sécurité demandé",
@@ -1322,7 +1323,7 @@ export function changedFields(before: unknown, after: unknown, max = 6): { names
   const changed: string[] = rights ?? [];
   for (const k of keys) {
     if (rights && (k === "added" || k === "removed")) continue;
-    if (k === "updatedAt" || k === "createdAt" || k === "id" || k === "organizationId") continue;
+    if (k === "updatedAt" || k === "updatedBy" || k === "createdAt" || k === "id" || k === "organizationId") continue;
     if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) changed.push(fieldLabel(k));
   }
   // « autre information » en dernier, une seule fois.
@@ -1348,11 +1349,27 @@ export function nameFromData(before: unknown, after: unknown): string | null {
   return null;
 }
 
+/** Réglages dont « avant » et « après » portent tous les champs du formulaire : identiques, rien n'a bougé. */
+const REGLAGE_COMPLET =
+  /(settings|preferences|permissions|module_packs|photo_mode|home\.save|^employer\.update$|^establishment\.update$)/;
+export const SANS_CHANGEMENT = "Enregistré sans changement";
+
+/**
+ * « Enregistrer » pressé sans rien toucher (C07-188) : la ligne reste au journal, mais « modifié » accusait la personne d'un
+ * changement qu'elle n'a pas fait. Rien n'est affirmé quand les valeurs sont réservées ou masquées sans empreinte.
+ */
+export function sansChangement(r: { action: string; before: unknown; after: unknown }): boolean {
+  if (!REGLAGE_COMPLET.test(r.action) || !isPlainObject(r.before) || !isPlainObject(r.after)) return false;
+  const lu = JSON.stringify(r.after);
+  if (!Object.keys(r.after).length || "info" in r.after || lu.includes('"[masqué]"')) return false;
+  return !changedFields(r.before, r.after).names.length;
+}
+
 /** Résumé d'une ligne pour l'écran et l'export (« Fournisseur : modification · Modifié : nom, franco »). */
 export function journalSummary(r: { action: string; before: unknown; after: unknown }): string {
   const { label } = describeAction(r.action);
   const { names, more } = changedFields(r.before, r.after);
-  if (!names.length) return capitalize(label);
+  if (!names.length) return `${capitalize(label)}${sansChangement(r) ? ` · ${SANS_CHANGEMENT}` : ""}`;
   return `${capitalize(label)} · Modifié : ${names.join(", ")}${more ? ` et ${more} autre${more > 1 ? "s" : ""}` : ""}`;
 }
 

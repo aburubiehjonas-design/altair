@@ -48,7 +48,7 @@ export const entrepriseCherchee = (q: string): string | null => {
 
 /** Quantité, température ou taux : « 2 kg », « 6x75cl », « 3 °C », « 5,5 % ». Un « g » ou un « l » seul reste un numéro (« 0512G »). */
 const MESURE =
-  /(^|\s)-?(?:\d+\s?x\s?)?\d+(?:[.,]\d+)?(?:\s?(?:kgs?|kilos?|mg|cl|ml|litres?|grammes?|[°º]\s?c?|degr[eé]s?|%|[eé]toiles?)|\s?(?:gr?|l)(?=\s\S|\s*$))(?=\s|$)/giu;
+  /(^|\s)-?(?:\d+\s?x\s?)?\d+(?:[.,]\d+)?(?:\s?(?:kgs?|kilos?|mg|cl|ml|litres?|grammes?|[°º]\s?c?|degr[eé]s?|%|[eé]toiles?|ans?)|\s?(?:gr?|l)(?=\s\S|\s*$))(?=\s|$)/giu;
 const LETTRE_SEULE = /^\d+(?:gr?|l)$/i;
 
 /** La saisie sans ses quantités : « beurre 10 kg » cherche le beurre. Inchangée s'il n'y en a pas (C08-258). */

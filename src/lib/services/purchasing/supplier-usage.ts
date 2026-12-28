@@ -1,8 +1,10 @@
-import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
-import { requireAllEstablishments } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
+import { D } from "@/lib/finance";
+import { stillComingFrom } from "@/lib/purchasing/order-day";
 import { itemOrdersText, type SupplierUsage } from "@/lib/purchasing/supplier-archive-warning";
 
 /**
@@ -92,4 +94,34 @@ export async function itemOpenOrdersText(ctx: AccessContext, itemId: string, dbx
     pending: rows.find((r) => !r.draft)?.n ?? 0,
     drafts: rows.find((r) => r.draft)?.n ?? 0,
   });
+}
+
+/** Quantités commandées, pas encore reçues, par produit : la même règle pour Commander, Stock, la fiche produit et les alertes. */
+export async function incomingQuantities(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  opts: { itemId?: string; exceptOrderId?: string } = {},
+  dbx: DB = defaultDb,
+): Promise<Map<string, D>> {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const O = schema.purchaseOrders;
+  const L = schema.purchaseOrderLines;
+  const rows = await dbx
+    .select({ itemId: L.itemId, quantity: sql<string>`sum(${L.quantity})` })
+    .from(L)
+    .innerJoin(O, eq(O.id, L.orderId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(O.establishmentId, establishmentId),
+        inArray(O.status, ["sent", "confirmed"]),
+        gte(O.expectedDate, stillComingFrom(today)),
+        opts.itemId ? eq(L.itemId, opts.itemId) : undefined,
+        opts.exceptOrderId ? ne(O.id, opts.exceptOrderId) : undefined,
+      ),
+    )
+    .groupBy(L.itemId);
+  return new Map(rows.map((r) => [r.itemId, new D(r.quantity)]));
 }

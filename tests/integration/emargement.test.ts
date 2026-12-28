@@ -409,4 +409,27 @@ describe("Émargement", () => {
     const reste = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.status, "a_valider"));
     expect(reste.filter((e) => e.organizationId === A.ctx.organizationId)).toHaveLength(2);
   });
+
+  it("départ oublié la veille : la borne laisse commencer le service du lendemain (appli Planning, tour 129)", async () => {
+    const kitchen = as("cuisine");
+    const veille = new Date("2026-12-14T18:30:00+01:00"),
+      matin = new Date("2026-12-15T09:45:00+01:00");
+    const carte = async (now: Date) => (await kioskBoard(kitchen, est, now)).cards.find((c) => c.employeeId === dan)!;
+    const pointer = (now: Date) =>
+      punch(kitchen, { establishmentId: est, employeeId: dan, kind: "in" }, now, undefined, JPEG, { signature: PNG });
+    await pointer(veille);
+    // Même nuit, 2 h : son service continue, pas d'arrivée proposée.
+    expect(await carte(new Date("2026-12-15T02:00:00+01:00"))).toMatchObject({
+      next: ["break_start", "out"],
+      eve: false,
+    });
+    // Quinze heures après : seuls « pause » et « départ » étaient proposés.
+    expect(await carte(matin)).toMatchObject({ next: ["break_start", "out", "in"], eve: true });
+    await pointer(matin);
+    expect(await carte(new Date("2026-12-15T10:30:00+01:00"))).toMatchObject({
+      next: ["break_start", "out"],
+      eve: false,
+      clocked: { in: "09:45", out: null },
+    });
+  });
 });

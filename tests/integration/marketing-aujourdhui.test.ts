@@ -325,6 +325,14 @@ describe("Marketing › Aujourd'hui", () => {
       text: "1 actualité Google à valider avant l'heure prévue.",
       href: `/reputation/actualites/${draft}`,
     });
+    // Retenue à son heure : « avant l'heure prévue » n'était plus possible (C04-377).
+    await db
+      .update(schema.googlePosts)
+      .set({ scheduledFor: new Date(NOW.getTime() - 3_600_000), lastError: "Restaurant fermé." })
+      .where(eq(schema.googlePosts.id, draft));
+    expect((await alert("à valider"))!.text).toBe(
+      "1 actualité Google à valider sous 24 h : l'heure prévue est passée.",
+    );
     const stopped = await actualite("echec");
     expect(await alert()).toMatchObject({
       text: "1 actualité Google non partie : corriger ou relancer.",
