@@ -152,13 +152,28 @@ export async function call(
   }
   if (res.status === 401) markTokenRefused(token);
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
+  let read: unknown;
   try {
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+    read = text ? JSON.parse(text, readable) : {};
   } catch {
-    // Acceptée mais illisible : l'effet chez Google est inconnu, à revérifier comme après une coupure.
-    throw new GoogleError("Réponse illisible de Google.", null, true);
+    read = null;
   }
+  // Acceptée mais illisible : l'effet chez Google est inconnu, à revérifier comme après une coupure.
+  if (!read || typeof read !== "object" || Array.isArray(read))
+    throw new GoogleError("Réponse illisible de Google.", null, true);
+  return read as Record<string, unknown>;
 }
+
+/**
+ * Lecture tolérante : la base refuse le caractère nul (un seul avis qui en contient arrêtait la lecture de tous les autres), et une
+ * case vide dans une liste ne vaut rien.
+ */
+const readable = (_key: string, v: unknown): unknown =>
+  typeof v === "string"
+    ? v.replaceAll("\u0000", "")
+    : Array.isArray(v)
+      ? (v as unknown[]).filter((x) => x !== null)
+      : v;
 
 const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
@@ -257,8 +272,16 @@ export async function listReviews(
     const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(pageToken ? { pageToken } : {}) });
     const o = await call(token, "GET", `${GBP_V4}/${locationName}/reviews?${q}`, f);
     // Note moyenne exacte et nombre total d'avis tels que Google les calcule (v0.293, onglet Ma fiche).
-    if (i === 0 && typeof o.averageRating === "number" && Number.isFinite(Number(o.totalReviewCount)))
-      rating = { average: o.averageRating, total: Number(o.totalReviewCount) };
+    const total = Number(o.totalReviewCount);
+    if (
+      i === 0 &&
+      typeof o.averageRating === "number" &&
+      o.averageRating >= 0 &&
+      o.averageRating <= 5 &&
+      Number.isInteger(total) &&
+      total >= 0
+    )
+      rating = { average: o.averageRating, total };
     for (const r of arr(o.reviews)) {
       const u = Date.parse(str(r.updateTime) ?? "");
       if (opts.since && Number.isFinite(u) && u <= opts.since.getTime()) {
@@ -317,6 +340,13 @@ const parisDay = (d: Date) =>
     day: "2-digit",
   }).format(d);
 
+/** Date donnée par Google ; hors des années 2000 à 2100, elle ne vaut rien et la base refuserait toute la lecture. */
+const dateOf = (v: unknown): Date => {
+  const d = new Date(str(v) ?? "");
+  const y = d.getUTCFullYear();
+  return y >= 2000 && y <= 2100 ? d : new Date(Number.NaN);
+};
+
 export interface MappedReview {
   externalId: string;
   externalName: string | null;
@@ -353,9 +383,9 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
   const externalId = str(o.reviewId);
   const rating = STARS[String(o.starRating ?? "")];
   if (!externalId || !rating) return null;
-  const created = new Date(str(o.createTime) ?? "");
+  const created = dateOf(o.createTime);
   if (Number.isNaN(created.getTime())) return null;
-  const updatedRaw = new Date(str(o.updateTime) ?? "");
+  const updatedRaw = dateOf(o.updateTime);
   const updated = Number.isNaN(updatedRaw.getTime()) ? created : updatedRaw;
   const reviewer = (o.reviewer ?? {}) as { displayName?: unknown; isAnonymous?: unknown };
   const author = reviewer.isAnonymous === true ? null : str(reviewer.displayName)?.trim().slice(0, 120) || null;
@@ -368,7 +398,7 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
   } | null;
   const rr = sent?.reviewReplyState === "REJECTED" ? null : sent;
   const replyText = rr ? str(rr.comment)?.trim() : null;
-  const replyAt = rr ? new Date(str(rr.updateTime) ?? "") : null;
+  const replyAt = rr ? dateOf(rr.updateTime) : null;
   const name = str(o.name);
   return {
     externalId,
@@ -466,7 +496,7 @@ export interface MappedLocalPost {
 /** Actualité renvoyée par Google → forme ALTAIR (lecture tolérante). */
 export function mapLocalPost(o: Record<string, unknown>): MappedLocalPost {
   const name = str(o.name);
-  const c = new Date(str(o.createTime) ?? "");
+  const c = dateOf(o.createTime);
   const link = str(o.searchUrl);
   return {
     name: name && POST_RE.test(name) ? name : null,

@@ -1,5 +1,5 @@
 import { D } from "@/lib/finance/decimal";
-import { aLieu, deLieu } from "@/lib/format/lieu";
+import { aLieu, deLieu, unSeulPoint } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 
 /**
@@ -115,6 +115,10 @@ export function ideaCaption(
     | { kind: "avis"; text: string },
   restaurant: string,
 ): string {
+  return unSeulPoint(ideaText(idea, restaurant), restaurant);
+}
+
+function ideaText(idea: Parameters<typeof ideaCaption>[0], restaurant: string): string {
   switch (idea.kind) {
     case "plat":
       return `${idea.dish}, l'un des plats les plus demandés ${aLieu(restaurant)}.\nEt vous, vous l'avez déjà goûté ?`;

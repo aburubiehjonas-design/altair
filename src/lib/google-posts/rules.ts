@@ -4,7 +4,7 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
-import { aLieu, chezLieu, displayName } from "@/lib/format/lieu";
+import { aLieu, chezLieu, displayName, unSeulPoint } from "@/lib/format/lieu";
 import { ALCOHOL_WARNING } from "@/lib/marketing/alcohol";
 import {
   LOCAL_POST_ACTIONS,
@@ -235,6 +235,15 @@ export interface GeneratedDraft {
 }
 
 const list = (a: string[]) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}`);
+/** Ligne d'un menu ou d'une formule telle qu'elle est saisie (« - soupe », « Formule midi 15 €. ») : une seule ligne, sans puce ni point final. */
+const ligne = (s: string) => {
+  const t = s
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(?:[-–—*•·▪]+\s+)+/u, "")
+    .replace(/\s*[.,;:]+$/u, "");
+  return t || s.trim();
+};
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const clip = (s: string, n = SUMMARY_MAX) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…`);
 
@@ -522,9 +531,13 @@ export function templateDraft(
   switch (f.source) {
     case "menu_du_jour": {
       const when = f.day === e.today ? "aujourd'hui" : `${frLongDay(f.day, e.today)}`;
-      const lines = f.dishes.map((d) => `${foodEmoji(d) ?? "▪️"} ${cap(d)}`).join("\n");
+      const offers = f.offers.map(ligne);
+      const lines = f.dishes
+        .map(ligne)
+        .map((d) => `${foodEmoji(d) ?? "▪️"} ${cap(d)}`)
+        .join("\n");
       summary = end(
-        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} ${chezLieu(where)} :\n${lines}${f.offers.length ? `\n\n💶 ${f.offers.length > 1 ? "Formules" : "Formule"} : ${list(f.offers)}.` : ""}\n\n${pick(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
+        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} ${chezLieu(where)} :\n${lines}${offers.length ? `\n\n💶 ${/^(?:formule|menu)(?!\p{L})/iu.test(offers[0]!) ? "" : offers.length > 1 ? "Formules : " : "Formule : "}${list(offers)}.` : ""}\n\n${pick(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
       );
       rationale = "Menu du jour enregistré dans ALTAIR.";
       break;
@@ -548,7 +561,10 @@ export function templateDraft(
         : "Service modifié dans le calendrier des réservations.";
       break;
     case "meilleures_ventes": {
-      const lines = f.items.map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`).join("\n");
+      const lines = f.items
+        .map(ligne)
+        .map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`)
+        .join("\n");
       summary = end(
         `❤️ Vos coups de cœur du moment ${chezLieu(where)} :\n${lines}\n\n${pick(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`,
       );
@@ -596,7 +612,7 @@ export function templateDraft(
     }
   }
   if (e.style === "fast_food") for (const [re, by] of NO_BOOKING) summary = summary.replace(re, by);
-  return { topicType: "STANDARD", summary: clip(tidy(summary)), rationale };
+  return { topicType: "STANDARD", summary: clip(unSeulPoint(tidy(summary), name)), rationale };
 }
 
 /** Texte suivant d'un modèle, différent de celui affiché (« Régénérer » rendait le même sans IA). */
@@ -728,6 +744,8 @@ export function photoSubject(title: string | null | undefined): string | null {
     .replace(/\s+/g, " ")
     // « Plat du jour 12-10 » : la date de la photo ne se publie pas.
     .replace(/\s+(?:(?:du|le|au)\s+)?\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?$/i, "")
+    // « Salle. », « Dessert du jour ! » : la phrase continue après le titre.
+    .replace(/\s*[.,;:!…]+$/u, "")
     .trim();
   if (t.length < 3 || t.length > 80) return null;
   if (

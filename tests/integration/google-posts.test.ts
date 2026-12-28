@@ -46,7 +46,7 @@ import {
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
-import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
+import { avecPanneBase, accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
 process.env.GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret";
@@ -1337,16 +1337,17 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     const a = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:00", "Première actualité de la semaine."), NOW);
     const b = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:05", "Deuxième actualité de la semaine."), NOW);
     let sent = 0;
-    // PostgreSQL refuse le caractère nul : l'enregistrement échoue après l'envoi réussi.
+    // La base refuse l'enregistrement après l'envoi réussi.
     const broken: GoogleFetcher = async (url, init) => {
       const r = await fake(url, init);
       if (init.method !== "POST" || ++sent > 1) return r;
       const body = JSON.parse(await r.text()) as object;
-      return res(200, { ...body, searchUrl: "https://g.test/\u0000" });
+      return res(200, { ...body, searchUrl: "https://g.test/panne" });
     };
     // Le faux Google date ses actualités de l'horloge : elle est mise au jour de l'essai (tour 95).
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-01T09:10:00Z") });
-    const out = await publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken).finally(() =>
+    const send = () => publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken);
+    const out = await avecPanneBase("google_posts", "search_url", "https://g.test/panne", send).finally(() =>
       vi.useRealTimers(),
     );
     expect(out).toMatchObject({ published: 1, failed: 1 });
