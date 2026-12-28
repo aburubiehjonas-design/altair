@@ -1,3 +1,5 @@
+import { alcoholToMinor } from "./alcohol-minor";
+
 /**
  * Faits graves reconnus à n'importe quelle note, même sans « mais » (tour 79). À 4 ou 5 ★, « Très bon. Ma fille a fait une
  * réaction allergique » recevait un remerciement tout prêt : l'allergie y est le plus souvent un compliment, et la suite des
@@ -120,7 +122,7 @@ export function graveAnywhere(text: string | null | undefined): boolean {
   if (!text) return false;
   const read = withoutDeniedReaction(plain(text)).replace(DENIED_OTHER, " ");
   const raw = withoutDeniedReaction(text.toLowerCase().normalize("NFC")).replace(DENIED_OTHER, " ");
-  return GRAVE_ANYWHERE.some((re) => re.test(read) || re.test(raw));
+  return GRAVE_ANYWHERE.some((re) => re.test(read) || re.test(raw)) || alcoholToMinor(read) || alcoholToMinor(raw);
 }
 
 /**
