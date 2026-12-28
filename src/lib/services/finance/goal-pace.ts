@@ -16,8 +16,9 @@ import {
   type DaySales,
 } from "@/lib/administratif/objectives";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
-import { schema, type DB } from "@/lib/db/pool";
+import { db, schema, type DB } from "@/lib/db/pool";
 import { D, addDays, weakestStatus, type DataStatus } from "@/lib/finance";
 import { departmentOf, notableDatesOn, publicHolidayOn } from "@/lib/forecast/calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -26,14 +27,25 @@ import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
 
 const S = schema.salesEntries;
 
-/** Ventes d'un restaurant additionnées par jour. */
+/** Ventes d'un restaurant additionnées par jour : relues seulement quand une de ses ventes a changé (C10-145). */
 export async function dailySales(
   ctx: AccessContext,
   estId: string,
   from: string,
   to: string,
   dbx: DB,
-): Promise<DaySales[]> {
+): Promise<readonly DaySales[]> {
+  const org = ctx.organizationId;
+  if (dbx !== db) return readDailySales(org, estId, from, to, dbx);
+  return KEPT_SALES.lire(
+    `${org}|${estId}|${from}|${to}`,
+    () => empreinteDe(dbx, [{ suivie: "sales_entries", org, scopes: [estId], jours: { from, to } }]),
+    () => readDailySales(org, estId, from, to, dbx),
+  );
+}
+const KEPT_SALES = new LectureGardee<readonly DaySales[]>((v) => v.length);
+
+async function readDailySales(org: string, estId: string, from: string, to: string, dbx: DB): Promise<DaySales[]> {
   const rows = await dbx
     .select({
       date: S.businessDate,
@@ -44,12 +56,7 @@ export async function dailySales(
     })
     .from(S)
     .where(
-      and(
-        eq(S.organizationId, ctx.organizationId),
-        eq(S.establishmentId, estId),
-        gte(S.businessDate, from),
-        lte(S.businessDate, to),
-      ),
+      and(eq(S.organizationId, org), eq(S.establishmentId, estId), gte(S.businessDate, from), lte(S.businessDate, to)),
     )
     .groupBy(S.businessDate);
   return rows.map((r) => ({
