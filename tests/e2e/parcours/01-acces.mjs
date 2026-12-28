@@ -50,7 +50,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await drawer.waitFor({ state: "visible" });
       await p.setViewportSize({ width: 1366, height: 1024 });
       await drawer.waitFor({ state: "detached" });
-      assert.equal(await p.evaluate(() => document.body.style.overflow), "", "la page ne défile plus après rotation");
+      // Le style masque le tiroir un instant avant que React le retire : on attend que la page soit vraiment libérée.
+      await p
+        .waitForFunction(() => document.body.style.overflow === "", null, { timeout: 5_000 })
+        .catch(() => assert.fail("la page ne défile plus après rotation"));
       // C12-314 : le lien de la page déjà ouverte referme aussi le menu.
       await p.setViewportSize({ width: 390, height: 844 });
       await burger.click();
