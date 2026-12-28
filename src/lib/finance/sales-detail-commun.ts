@@ -161,6 +161,7 @@ export interface SalesDetail {
     discountsTtc: Figure;
     compsTtc: Figure;
     refundLines: Figure;
+    refundsTtc: Figure;
   };
   previousKpis: SalesDetail["kpis"] | null;
   products: {
@@ -239,6 +240,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
   const ht = new ExactSum(),
     ttc = new ExactSum(),
     disc = new ExactSum(),
+    refunded = new ExactSum(),
     comp = new ExactSum(),
     qty = new ExactSum();
   let qtyLines = 0,
@@ -271,6 +273,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
       comp.add(x.compTtc);
       compLines++;
     }
+    if (isNegative(x.amountTtc)) refunded.add(x.amountTtc);
     if (isNegative(x.amountTtc) || (x.quantity && isNegative(x.quantity))) refunds++;
     if (x.covers !== null && x.covers !== undefined) {
       coverLines++;
@@ -299,6 +302,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
     discLines,
     compLines,
     refunds,
+    refunded: refunded.toMoney(),
     coverLines,
     covers,
     tickets: tickets.size,

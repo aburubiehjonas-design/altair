@@ -1,8 +1,8 @@
 # Feuille de route
 
+**27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
 **27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.
-
 
 **27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
 **27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
@@ -13,6 +13,13 @@
 
 **28/12/2026 (v0.3025.0)** : HACCP, audit 360°, tours 97 et 98 : message orange quand une partie n'est pas enregistrée, lot lu à la douchette gardé seul dans les dates limites du stock.
 **28/12/2026 (v0.3032.0)** : HACCP, audit 360°, tour 99 : un produit rappelé se reconnaît aussi par le code de son carton.
+
+**27/12/2026 (v0.3035)** : Google, tours 89 à 91 : réponses aux avis plus justes, moins de relectures inutiles.
+**27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
+**27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
+**28/12/2026 (v0.3041.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
+
+**28/12/2026 (v0.15260.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
 
 **27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
 **27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
@@ -294,6 +301,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
+- v0.3047.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 123 à 125. Une seule fiche pour les locaux (C06-296, C06-297), alerte de panne juste après une correction (C06-298), quantité vide sur la feuille signée (C06-299), doublon signalé à la correction (C06-301).
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
 - v0.2784.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).

@@ -30,6 +30,7 @@ export function EmployerSignatory({
   info,
   locked = false,
   wide = false,
+  mentionsHref,
 }: {
   establishmentId: string;
   info: Awaited<ReturnType<typeof employerSignatureInfo>>;
@@ -37,6 +38,8 @@ export function EmployerSignatory({
   locked?: boolean;
   /** Page large : la signature à gauche, le paraphe et le tampon à droite (C07-146). */
   wide?: boolean;
+  /** Où se saisit le représentant légal. Dans Réglages : l'onglet voisin, ouvert aussi sans RH & Planning (C07-179). */
+  mentionsHref?: string;
 }) {
   const who = info.representativeName ?? info.signerName;
   if (locked)
@@ -64,7 +67,7 @@ export function EmployerSignatory({
             ) : (
               <p className="text-sm text-danger">
                 Renseignez d&apos;abord le représentant légal dans les{" "}
-                <Link href={`/equipe/employeur?e=${establishmentId}`} className="underline">
+                <Link href={mentionsHref ?? `/equipe/employeur?e=${establishmentId}`} className="underline">
                   mentions employeur
                 </Link>
                 .

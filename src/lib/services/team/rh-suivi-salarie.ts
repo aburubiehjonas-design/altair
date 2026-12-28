@@ -10,7 +10,8 @@ import { longLeaveMissing, splitLeave } from "@/lib/team/leave-split";
 import { addWorkingDays } from "@/lib/team/working-days";
 import type { holidayRights } from "@/lib/services/team/holiday-rights";
 import type { studentHours } from "@/lib/services/team/student-hours";
-import { nextMedicalVisit } from "@/lib/team/medical-visit";
+import { accidentToReport } from "@/lib/team/accident-report";
+import { midCareerVisitDue, nextMedicalVisit } from "@/lib/team/medical-visit";
 import { returnVisitDue } from "@/lib/team/return-visit";
 import { extendTrial } from "@/lib/team/trial-extension";
 import type { WatchEmployee } from "@/lib/team/rh";
@@ -157,6 +158,13 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
             nextVisit: e.medicalVisitNextDue,
           })
         : null,
+    // `told` n'est lu que pour qui voit les motifs d'absence.
+    accident: r.told && isEmployment(cur.kind) ? accidentToReport(ownAbs, r.today) : null,
+    midCareer:
+      r.sensitive &&
+      isEmployment(cur.kind) &&
+      cur.kind !== "extra" &&
+      midCareerVisitDue({ birthDate: e.birthDate, last: e.medicalVisitDate, next: e.medicalVisitNextDue }, r.today),
     pendingSignatures: r.pendingSigs.filter((s) => s.employeeId === e.id).length,
     trialBrokenOn: broken && (!end || (trialLast && end > trialLast)) ? broken : null,
     cpPrevBalance: cp.eligible ? cp.balancePrev : null,

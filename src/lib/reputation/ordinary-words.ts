@@ -101,6 +101,9 @@ const LISTS = [
    romantique mariage bapteme noel nouvel reveillon valentin fetes ferie feries brunch gouter snack happy hours`,
   // Tour 43 : mots de tous les jours qui retenaient des avis sans rien de grave
   `ont maintenant cependant toutefois ligne reproche redire revoir saluer salue jeune jeunes originaux charme largement deplorable ame mangeur mangeurs repart* perfectible desirer reprocher`,
+  // Tour 89 : compliments et reproches de tous les jours qui attendaient une relecture pour rien
+  `chapeau generosite reussi* grace hilarant* drole* craign* defaut fond moitie tort court courte chauffe chauffee dinette assourdissant* soupir* correspond* lire lu lus
+   devor* pause talent* interet bouchonne* aimez`,
   // Anglais
   `a about above after again ago all almost already also although always am an and another any anyone anything are aren around as ask asked asking at away awful back bad bar be because been
    beer before behind being best better between big bill bit bland boring both bread breakfast bring brought but by came can cannot can't cheap cheese chicken chips cocktail coffee cold come coming
@@ -140,7 +143,7 @@ export const alarmingEmoji = (text: string) => (text.match(ALARMING) ?? []).leng
 
 /** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée », « pas mal ». */
 const HARMLESS =
-  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|fausses? notes?|courants? d['’]air|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
+  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|fausses? notes?|courants? d['’]air|(?:grand|coups? de|bon|de tout|bon et grand) c(?:œ|oe)urs?|(?:fond(?:ait|ant)?|eau|explosion|plein) (?:dans |à |en )(?:la )?bouche|la porte [aà] c[oô]t[eé]|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
 
 /** Mots (ou emojis) d'un avis qui ne sont pas des reproches ordinaires, tels qu'ils sont écrits. Vide : rien d'inhabituel. */
 export function unusualWords(text: string | null | undefined): string[] {

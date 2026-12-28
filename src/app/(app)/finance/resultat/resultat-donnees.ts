@@ -49,7 +49,7 @@ export async function resultData(
   const otherRows = rows.filter((c) => c.group !== "cost_of_goods");
   const revenue = r.revenueHt.value ? Money.of(r.revenueHt.value) : null;
   const pctOf = (amount: Money | null) =>
-    amount && revenue && !revenue.isZero()
+    amount && revenue?.amount.gt(0)
       ? amount.div(revenue.amount).mul(100).round().toFixed().replace(".", ",") + " %"
       : "—";
   const payrollInjected = r.payrollMethod.detail.some((d) => d.injected);

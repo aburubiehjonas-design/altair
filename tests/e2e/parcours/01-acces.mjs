@@ -38,6 +38,28 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await ctx.close();
   });
 
+  await step(
+    "site public : menu ☰ ouvert, une tablette tournée ou un lien de la page même ne bloque pas (C12-313)",
+    async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/decouvrir/tarifs", { waitUntil: "networkidle" });
+      const burger = p.getByRole("button", { name: "Ouvrir le menu" });
+      const drawer = p.getByRole("navigation", { name: "Menu", exact: true });
+      await burger.click();
+      await drawer.waitFor({ state: "visible" });
+      await p.setViewportSize({ width: 1366, height: 1024 });
+      await drawer.waitFor({ state: "detached" });
+      assert.equal(await p.evaluate(() => document.body.style.overflow), "", "la page ne défile plus après rotation");
+      // C12-314 : le lien de la page déjà ouverte referme aussi le menu.
+      await p.setViewportSize({ width: 390, height: 844 });
+      await burger.click();
+      await drawer.getByRole("link", { name: "Tarifs" }).click();
+      await drawer.waitFor({ state: "detached" });
+      await ctx.close();
+    },
+  );
+
   await step("redirection vers /login sans session", async () => {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();

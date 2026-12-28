@@ -7,7 +7,8 @@
  */
 import { appelExterne } from "@/lib/http/appel-externe";
 import { gunzipSync } from "node:zlib";
-import { and, between, eq, or, sql } from "drizzle-orm";
+import { and, between, eq, ne, or, sql } from "drizzle-orm";
+import { SCHEDULER_SOURCE } from "@/lib/platform/incidents";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
@@ -215,7 +216,8 @@ export async function readContext(
       });
     for (const r of months) hotels.set(r.period.slice(0, 7), r.value);
   }
-  const sources = (await dbx.select().from(schema.contextSources)).map((s) => ({
+  const S = schema.contextSources;
+  const sources = (await dbx.select().from(S).where(ne(S.source, SCHEDULER_SOURCE))).map((s) => ({
     source: s.source,
     lastSuccessAt: s.lastSuccessAt,
     lastError: s.lastError,

@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
+import { contractsOffered, viewOf } from "@/lib/modules/packs";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { splitMentions } from "@/lib/team/contract-mentions";
 import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
@@ -80,15 +81,19 @@ export default async function EstablishmentPage({
   const mayDelete = await canDeleteStructure(s.ctx);
   // Fiche en 3 onglets (audit Réglages RG-13, lot 2, 17/12/2026) : Identité, Employeur, Signature ; un bouton par onglet,
   // un point orange sur l'onglet à compléter (avant : 5 boutons Enregistrer sur une seule page de 2 873 px).
-  const need = employer ? contractMentionsMissing(employer) : [];
+  // C07-180 : sans RH & Planning, ni contrat ni DPAE : rien à réclamer, et leurs deux cartes ne s'affichent pas. Un identifiant
+  // URSSAF déjà enregistré reste visible, pour pouvoir l'effacer.
+  const contracts = contractsOffered(viewOf(s.org));
+  const showDpae = contracts || !!dpaeLogin?.configured;
+  const need = employer && contracts ? contractMentionsMissing(employer) : [];
   // C07-100 : chaque onglet ne réclame que ce qui s'y saisit.
   const { identite: needIdentity, employeur: needEmployer } = splitMentions(need);
   // C07-111 : SIRET corrigé après l'autorisation DPAE, plus aucune DPAE ne part.
-  const dpaeOutdated = !!dpaeMandate?.outdated && dpaeMandate.available && !dpaeLogin?.configured;
+  const dpaeOutdated = contracts && !!dpaeMandate?.outdated && dpaeMandate.available && !dpaeLogin?.configured;
   const tabs = [
     { code: "identite", label: "Identité", todo: missing.length > 0 },
     ...(employer ? [{ code: "employeur", label: "Employeur", todo: needEmployer.length > 0 || dpaeOutdated }] : []),
-    ...(signatory ? [{ code: "signature", label: "Signature", todo: !signatory.dataUrl }] : []),
+    ...(signatory ? [{ code: "signature", label: "Signature", todo: contracts && !signatory.dataUrl }] : []),
   ];
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";
   const href = (code: string) =>
@@ -201,7 +206,7 @@ export default async function EstablishmentPage({
         </div>
       )}
       {/* Au téléphone, l'onglet fait cinq écrans : accès direct aux deux dernières parties. */}
-      {tab === "employeur" && employer && canTeam && (
+      {tab === "employeur" && employer && canTeam && contracts && (
         <nav aria-label="Dans cet onglet" className="mb-4 flex flex-wrap gap-2 sm:hidden">
           {dpaeLogin && dpaeMandate && (
             <a href="#dpae-urssaf" className={buttonClass("secondary", "sm")}>
@@ -232,7 +237,7 @@ export default async function EstablishmentPage({
             )}
             <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
           </Card>
-          {dpaeLogin && dpaeMandate && (
+          {showDpae && dpaeLogin && dpaeMandate && (
             <Card id="dpae-urssaf">
               <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
                 Envoi des DPAE à l&apos;URSSAF
@@ -248,13 +253,19 @@ export default async function EstablishmentPage({
           )}
         </div>
       )}
-      {tab === "employeur" && employer && canTeam && (
+      {tab === "employeur" && employer && canTeam && contracts && (
         <ContractTramesCard ctx={s.ctx} establishmentId={e.id} className="mt-6 max-xl:max-w-3xl" wide />
       )}
       {tab === "signature" && signatory && (
         <Card className="max-xl:max-w-3xl" id="signataire">
           <CardTitle hint="Sert à contresigner tous les documents RH de l'établissement">Signataire</CardTitle>
-          <EmployerSignatory establishmentId={e.id} info={signatory} locked={locked} wide />
+          <EmployerSignatory
+            establishmentId={e.id}
+            info={signatory}
+            locked={locked}
+            mentionsHref={href("employeur")}
+            wide
+          />
         </Card>
       )}
       {/* RG-10 : suppression à part, tout en bas de la fiche (avant : bouton rouge dans la liste, à côté de « Modifier »). */}

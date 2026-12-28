@@ -5,6 +5,7 @@
  * - `watchItems` : ce qui demande une action (fin d'essai, titre de séjour, fin de CDD, visite médicale, CP N-1,
  *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
+import type { AccidentReport } from "./accident-report";
 import { DAY_RATE_WARN, DAY_RATE_YEAR, daysOf } from "@/lib/team/day-rate";
 import { extensionText, type TrialExtension } from "./trial-extension";
 import { D } from "@/lib/finance/decimal";
@@ -248,6 +249,10 @@ export interface WatchEmployee {
   bankYearEnd: number | null;
   /** Reprise après un arrêt maladie ou accident depuis un mois au plus (loi 2024-364, RH-11). */
   sickReturn?: { to: string; informBy: string } | null;
+  /** Accident du travail ou de trajet commencé depuis une semaine au plus (C02-271) ; réservé à qui voit les motifs d'absence. */
+  accident?: AccidentReport | null;
+  /** Visite de mi-carrière à demander cette année (L4624-2-2, C02-272). */
+  midCareer?: boolean;
   /** Jours de fractionnement à vérifier (L3141-23, C02-225). */
   splitDays?: number;
   /** Aucun congé de 12 jours ouvrables de suite pris ni posé depuis le 1er mai (L3141-19, C02-243). */
@@ -378,6 +383,17 @@ function contractItems(e: WatchEmployee, today: string): WatchItem[] {
         action: "Contrat",
       });
   }
+  if (e.accident)
+    out.push({
+      key: `accident-${e.id}`,
+      severity: e.accident.urgent ? "rouge" : "orange",
+      title: "Accident à déclarer à l'Assurance Maladie",
+      date: e.accident.from,
+      detail: `${e.name} · arrêt depuis le ${frShort(e.accident.from, today)} : déclaration sur net-entreprises.fr dans les 48 h après l'avoir appris, hors dimanches et jours fériés, si ce n'est pas déjà fait`,
+      who: [who],
+      href: `${ficheOf(e.id)}?onglet=temps`,
+      action: "Fiche",
+    });
   if (e.unsignedCdd) {
     const { startedOn, before } = e.unsignedCdd;
     out.push({
@@ -505,6 +521,18 @@ function healthItems(list: readonly WatchEmployee[], today: string): WatchItem[]
       title: "Visite médicale",
       detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
       href: visits.length === 1 ? `${ficheOf(visits[0]!.id)}#sante` : "/equipe",
+      action: "Voir",
+    });
+  // Une autre visite est déjà réclamée : les deux peuvent se faire ensemble, un seul rappel suffit.
+  const mid = list.filter((e) => e.contract && e.midCareer && !late.includes(e) && !visits.includes(e));
+  if (mid.length)
+    out.push({
+      key: "mi-carriere",
+      n: mid.length,
+      severity: "bleu",
+      title: "Visite médicale de mi-carrière",
+      detail: `${plural(mid.length, "salarié")} (${names(mid)}) : 45 ans cette année, à demander au service de santé au travail avant le 31/12, sauf si elle a eu lieu avec une visite des deux dernières années`,
+      href: mid.length === 1 ? `${ficheOf(mid[0]!.id)}#sante` : "/equipe",
       action: "Voir",
     });
   return out;

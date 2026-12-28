@@ -9,6 +9,7 @@ import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasin
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
+import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -86,5 +87,54 @@ describe("Note du fournisseur après le passage au litre", () => {
     await invoice("F-3", addDays(T, -2), "L", "90", "3.40");
     prices = (await supplierRatings(A.ctx, [est], T)).get(sup)!.criteria.prices;
     expect([prices.good, prices.total]).toEqual([0, 1]);
+  });
+});
+
+describe("Réglages propres à un établissement (CMD-357)", () => {
+  it("la note suit la tolérance et le seuil de hausse de l'établissement livré, pas ceux de l'organisation", async () => {
+    const s2 = (await createSupplier(A.ctx, { name: "Maraîcher" })).id;
+    const { id } = await createOrder(A.ctx, { establishmentId: est, supplierId: s2, expectedDate: T });
+    await saveOrderDraft(A.ctx, id, {
+      expectedDate: T,
+      lines: [{ itemId: tomate, amount: "10", unitPriceHt: "2" }],
+    });
+    await sendOrder(A.ctx, id);
+    const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+    await receiveOrder(A.ctx, id, {
+      receivedDate: T,
+      lines: [{ lineId: l!.id, receivedQuantity: "9.6", receivedUnitPriceHt: "2" }],
+    });
+    for (const [n, d, price] of [
+      ["M-1", -20, "2.00"],
+      ["M-2", -3, "2.16"],
+    ] as const)
+      await createInvoice(A.ctx, {
+        establishmentId: est,
+        supplierId: s2,
+        invoiceNumber: n,
+        invoiceDate: addDays(T, d),
+        lines: [
+          {
+            label: "Tomate",
+            itemId: tomate,
+            unit: "kg",
+            quantity: "1",
+            unitPriceHt: price,
+            vatRate: "5.5",
+            category: "food",
+          },
+        ],
+      } as never);
+    const read = async () => {
+      const { conformity, prices } = (await supplierRatings(A.ctx, [est], T)).get(s2)!.criteria;
+      return { conform: conformity.good, stable: prices.good, details: `${conformity.detail} ${prices.detail}` };
+    };
+    // Réglages par défaut : aucune tolérance, hausse au-delà de 5 %.
+    expect(await read()).toMatchObject({ conform: 0, stable: 0 });
+    await savePurchaseControl(A.ctx, { establishmentId: est, receptionTolerancePct: "5", riseThresholdPct: "10" });
+    const own = await read();
+    expect(own).toMatchObject({ conform: 1, stable: 1 });
+    expect(own.details).toContain("tolérance de 5 %");
+    expect(own.details).toContain("plus de 10 %");
   });
 });

@@ -112,7 +112,10 @@ export function conclure(
           !contre &&
           avant.sujets.some((x) => gardes.includes(x))
         ? avant.periode
-        : null,
+        : // « TVA du trimestre », « je la paie quand ? », puis « combien ? » : le trimestre reste connu (C19-398).
+          gardes[0] === "echeances" && avant?.sujets.includes("tva")
+          ? (avant.periode ?? null)
+          : null,
     contre: contre ?? null,
   });
 }
