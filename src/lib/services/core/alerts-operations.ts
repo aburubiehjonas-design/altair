@@ -2,6 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { nonConformLink } from "@/lib/haccp/non-conform";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { nonConformesATraiter } from "@/lib/services/haccp/haccp-a-traiter";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
@@ -25,33 +26,46 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
   // Établissements traités 4 à la fois (TEC-005), l'ordre des alertes est conservé.
   const perEst = await mapLimit(dbx, await haccpDashboard(ctx, establishmentIds, new Date(), dbx), 4, async (h) => {
     const out: AlertItem[] = [];
-    if (h.nonConform7d > 0)
+    // Seulement ce qui reste à traiter : une non-conformité dont l'action corrective est close n'alerte plus (tour 169).
+    const nc = await nonConformesATraiter(ctx, h.establishmentId, new Date(), dbx);
+    const releves = nonConformLink(
+      { temperatures: nc.temperatures, receptions: nc.receptions },
+      h.establishmentId,
+      today,
+    );
+    if (releves)
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${pluriel(h.nonConform7d, "non-conformité")} HACCP`,
-        detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.",
-        href: nonConformLink(h.nonConform, h.establishmentId, today)!.href,
+        title: `${h.name} : ${pluriel(releves.total, "non-conformité")} HACCP à traiter`,
+        detail: "Relevés hors plage ou livraisons non conformes des 7 derniers jours, pas encore clos.",
+        href: releves.href,
         date: null,
       });
     const r = await routineStats(ctx, h.establishmentId, new Date(), dbx);
-    if (r.nonConform7d > 0)
+    const listes = nonConformLink({ checklists: nc.checklists, huiles: nc.huiles }, h.establishmentId, today);
+    if (listes)
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${pluriel(r.nonConform7d, "liste")} de contrôle avec « Non » ou huile non conforme`,
-        detail: "Sur les 7 derniers jours.",
-        href: nonConformLink(r.nonConform, h.establishmentId, today)!.href,
+        title: `${h.name} : ${pluriel(listes.total, "liste")} de contrôle avec « Non » ou huile non conforme`,
+        detail: "Sur les 7 derniers jours, pas encore clos.",
+        href: listes.href,
         date: null,
       });
     const t = await traceStats(ctx, h.establishmentId, new Date(), dbx);
-    if (t.nonConform7d > 0)
+    const plats = nonConformLink(
+      { refroidissement: nc.refroidissement, produit: nc.produit },
+      h.establishmentId,
+      today,
+    );
+    if (plats)
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${pluriel(t.nonConform7d, "température produit non conforme", "températures produit non conformes")}`,
-        detail: "Refroidissement, remise en température ou contrôle à cœur, sur les 7 derniers jours.",
-        href: nonConformLink(t.nonConform, h.establishmentId, today)!.href,
+        title: `${h.name} : ${pluriel(plats.total, "température produit non conforme", "températures produit non conformes")}`,
+        detail: "Refroidissement, remise en température ou contrôle à cœur, sur les 7 derniers jours, pas encore clos.",
+        href: plats.href,
         date: null,
       });
     if (t.cooling.late > 0)

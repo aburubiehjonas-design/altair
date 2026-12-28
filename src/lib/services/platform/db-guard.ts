@@ -137,6 +137,7 @@ export const GUARDED_REGISTRIES = [
   "reception_control_lines",
   "reception_control_photos",
   "trace_label_photos",
+  "trace_label_outcomes",
   "staff_meals",
   "task_completions",
   "maintenance_interventions",

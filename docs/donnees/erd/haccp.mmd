@@ -1007,6 +1007,17 @@ erDiagram
     text cancel_reason
     timestamptz created_at
   }
+  trace_label_outcomes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid trace_label_id FK
+    text kind
+    uuid recorded_by FK
+    timestamptz created_at
+    timestamptz removed_at
+    uuid removed_by FK
+  }
   trace_label_photos {
     uuid id PK
     uuid organization_id FK
@@ -1181,6 +1192,8 @@ erDiagram
   establishments ||--o{ temperature_sensors : "organization_id, establishment_id"
   establishments ||--o{ thermometer_checks : "establishment_id"
   establishments ||--o{ thermometer_checks : "organization_id, establishment_id"
+  establishments ||--o{ trace_label_outcomes : "establishment_id"
+  establishments ||--o{ trace_label_outcomes : "organization_id, establishment_id"
   establishments ||--o{ trace_label_photos : "establishment_id"
   establishments ||--o{ trace_label_photos : "organization_id, establishment_id"
   establishments ||--o{ trace_labels : "establishment_id"
@@ -1260,6 +1273,7 @@ erDiagram
   organizations ||--o{ temperature_readings : "organization_id"
   organizations ||--o{ temperature_sensors : "organization_id"
   organizations ||--o{ thermometer_checks : "organization_id"
+  organizations ||--o{ trace_label_outcomes : "organization_id"
   organizations ||--o{ trace_label_photos : "organization_id"
   organizations ||--o{ trace_labels : "organization_id"
   pennylane_records ||--o{ maintenance_invoices : "organization_id, pennylane_record_id"
@@ -1303,6 +1317,8 @@ erDiagram
   temperature_sensors ||--o{ temperature_readings : "sensor_id"
   trace_labels ||--o{ kitchen_labels : "organization_id, trace_label_id"
   trace_labels ||--o{ kitchen_labels : "trace_label_id"
+  trace_labels ||--o{ trace_label_outcomes : "organization_id, trace_label_id"
+  trace_labels ||--o{ trace_label_outcomes : "trace_label_id"
   trace_labels ||--o{ trace_label_photos : "organization_id, trace_label_id"
   trace_labels ||--o{ trace_label_photos : "trace_label_id"
   users ||--o{ accident_records : "cancelled_by"
@@ -1377,6 +1393,8 @@ erDiagram
   users ||--o{ temperature_sensors : "created_by"
   users ||--o{ thermometer_checks : "cancelled_by"
   users ||--o{ thermometer_checks : "recorded_by"
+  users ||--o{ trace_label_outcomes : "recorded_by"
+  users ||--o{ trace_label_outcomes : "removed_by"
   users ||--o{ trace_label_photos : "added_by"
   users ||--o{ trace_label_photos : "removed_by"
   users ||--o{ trace_labels : "cancelled_by"

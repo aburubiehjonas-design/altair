@@ -3,9 +3,10 @@ import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { fmtLabelTime } from "@/lib/format/date-heure";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { pluriel } from "@/lib/format/pluriel";
+import { Sortie } from "./lot-sortie";
 import { fr, type LotTrouve } from "./lot-commun";
 
-export function Preparations({ preparations }: Pick<LotTrouve, "preparations">) {
+export function Preparations({ preparations, sorties }: Pick<LotTrouve, "preparations" | "sorties">) {
   if (!preparations.length) return null;
   return (
     <Card id="lot-preparations" className="scroll-mt-24">
@@ -33,7 +34,10 @@ export function Preparations({ preparations }: Pick<LotTrouve, "preparations">) 
                   <td data-label="Lot">
                     <span className="font-mono text-xs">{x.lotNumber}</span>
                   </td>
-                  <td data-label="DLC">{fr(x.dlc)}</td>
+                  <td data-label="DLC">
+                    {fr(x.dlc)}
+                    <Sortie s={sorties.get(x.traceLabelId ?? "")} />
+                  </td>
                   <td data-label="Lien avec le lot" className="text-sm">
                     {x.link === "lot" ? (
                       <Badge tone="danger">Lot noté sur l&apos;étiquette</Badge>
