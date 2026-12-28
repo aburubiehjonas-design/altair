@@ -290,7 +290,7 @@ describe("HACCP", () => {
     expect([dlc(0), dlc(3), dlc(MAX_LABEL_DAYS)]).toEqual(["2026-12-28", "2026-12-31", "2027-03-28"]);
     expect([dlc(null), dlc(-1), dlc(1.5), dlc(MAX_LABEL_DAYS + 1)]).toEqual([null, null, null, null]);
   });
-  it("non-conformités : sept jours, aujourd'hui compris, page du bon registre", () => {
+  it("non-conformités : sept journées, aujourd'hui compris (C01-426), page du bon registre", () => {
     expect(nonConformLink({ temperatures: 0 }, "e", "2026-12-28")).toBeNull();
     expect(nonConformLink({ temperatures: 2 }, "e", "2026-12-28")).toEqual({
       total: 2,
