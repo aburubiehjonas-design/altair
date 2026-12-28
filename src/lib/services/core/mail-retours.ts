@@ -204,6 +204,29 @@ async function tellBilling(tx: Tx, mail: FailedMail, reason: string) {
 const OWN_ADDRESS_TITLE = "Vos e-mails d'ALTAIR n'arrivent pas";
 const OWN_ADDRESS_AGAIN_MS = 30 * 86_400_000;
 
+/** E-mails écrits à un membre sans passer par le centre : rapport du mois, objectifs, avis, sécurité du compte… (C16-352). */
+const TO_MEMBER = new Set([
+  "rapport_marketing",
+  "objectif_analyses",
+  "avis_alerte",
+  "acces_groupe",
+  "alerte_securite",
+  "app_install",
+  "telephone_perdu",
+]);
+/** Le membre de la société qui a cette adresse. */
+async function memberAt(tx: Tx, mail: FailedMail) {
+  const U = schema.users,
+    M = schema.memberships;
+  const [u] = await tx
+    .select({ id: U.id, email: U.email })
+    .from(U)
+    .innerJoin(M, and(eq(M.userId, U.id), eq(M.organizationId, mail.org)))
+    .where(and(isNull(U.disabledAt), sameAddress(U.email, mail.to)))
+    .limit(1);
+  return u ?? null;
+}
+
 /**
  * E-mail d'une notification : vrai, et la personne apprend une fois par mois au plus que son adresse est refusée (C16-149). Avant,
  * seule la page de ses réglages le disait, et chaque alerte par e-mail se perdait sans qu'elle le sache.
@@ -211,12 +234,13 @@ const OWN_ADDRESS_AGAIN_MS = 30 * 86_400_000;
 async function tellOwner(tx: Tx, mail: FailedMail, reason: string): Promise<boolean> {
   const D = schema.notificationDeliveries,
     U = schema.users;
-  const [who] = await tx
+  const [byCentre] = await tx
     .select({ id: U.id, email: U.email })
     .from(D)
     .innerJoin(U, eq(U.id, D.userId))
     .where(and(eq(D.organizationId, mail.org), eq(D.emailOutboxId, mail.id)))
     .limit(1);
+  const who = byCentre ?? (TO_MEMBER.has(mail.kind) ? await memberAt(tx, mail) : null);
   if (!who) return false;
   const address = mail.to.trim().toLowerCase();
   // Adresse changée depuis, ou boîte pleine : rien à corriger.

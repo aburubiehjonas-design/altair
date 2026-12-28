@@ -1242,10 +1242,13 @@ describe("e-mails de la nuit (tour 18)", () => {
       await db.update(M).set({ allEstablishments: true, permissionsRemoved: [] }).where(mien);
     }
   });
-  it("silence de nuit arrêté par la personne : l'e-mail part tout de suite", async () => {
+  it("silence de nuit arrêté par la personne : l'e-mail n'attend pas le matin", async () => {
     await setPreference(staff, { category: "nuit", channel: "push", enabled: false });
     at("2026-12-23T01:10:00Z");
     await alert("Écart ouvert", "ecart_en_retard");
+    // Société de plus de deux restaurants : dix minutes pour réunir le même rappel (C16-353), puis il part en pleine nuit.
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 0 });
+    at("2026-12-23T01:21:00Z");
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
   });
 });
