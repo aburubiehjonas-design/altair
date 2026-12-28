@@ -2,7 +2,7 @@
 /** Étiquette à vérifier : la date limite en grand et la durée de conservation. */
 import { Input } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { labelDateTitle, joursSaisis, MAX_LABEL_DAYS } from "@/lib/haccp/kitchen-labels";
+import { avisConservationLongue, labelDateTitle, joursSaisis, MAX_LABEL_DAYS } from "@/lib/haccp/kitchen-labels";
 import { frDayLong } from "./etiquette-commun";
 import type { FicheEtiquette, FicheProps } from "./fiche-etat";
 
@@ -70,6 +70,11 @@ export function DureeEtiquette({
               <input type="checkbox" name="remember" defaultChecked className="h-4 w-4" /> Mémoriser pour la prochaine
               fois
             </label>
+          )}
+          {kind === "production" && avisConservationLongue(n, choice.days) && (
+            <p className="basis-full text-sm font-semibold text-warning" data-conservation-longue>
+              {avisConservationLongue(n, choice.days)}
+            </p>
           )}
         </div>
       )}

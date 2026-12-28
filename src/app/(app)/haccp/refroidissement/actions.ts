@@ -1,4 +1,5 @@
 "use server";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
@@ -112,6 +113,12 @@ export async function saveCoolingMethodAction(_p: FormState, f: FormData): Promi
       f,
     );
     if (autre) throw new HaccpError(autre);
+    if (!id)
+      await refuserHomonyme(ctx, {
+        quoi: "methode",
+        establishmentId: str(f, "establishmentId"),
+        name: str(f, "name"),
+      });
     await saveCoolingMethod(ctx, {
       id,
       establishmentId: str(f, "establishmentId"),

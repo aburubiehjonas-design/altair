@@ -1,3 +1,4 @@
+import { fmtDateTime } from "@/lib/format/date-heure";
 import type { Metadata } from "next";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import Link from "next/link";
@@ -6,13 +7,13 @@ import { requirePage } from "@/lib/auth/session";
 import { equipeDansHaccp } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
-import { personnelBoard, renfortsASigner } from "@/lib/services/haccp/haccp-personnel";
+import { personnelBoard, personnesRetirees, renfortsASigner } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { AjouterPersonneForm, ProofForm, SignRulesForm } from "./forms";
+import { AjouterPersonneForm, ProofForm, RemettrePersonneForm, SignRulesForm } from "./forms";
 import { lireMessage } from "@/lib/web/message-signe";
 import { EtatDuPersonnel } from "./etat";
 import { TableauEquipe } from "./equipe";
@@ -37,6 +38,7 @@ export default async function HaccpPersonnelPage({
   // Tour 27 : la page Équipe est fermée à un restaurant qui n'a que le HACCP ; l'équipe se tient alors ici.
   const gereEquipe = !s.tablet && hasPermission(s.ctx, "team.manage") && equipeDansHaccp(viewOf(s.org!));
   const today = todayParis();
+  const retirees = est && gereEquipe ? await personnesRetirees(s.ctx, est.id) : [];
   const board = est ? await personnelBoard(s.ctx, est.id, today) : null;
   const q = est ? `?e=${est.id}` : "";
   const signerId = typeof sp.signer === "string" ? sp.signer : null;
@@ -154,6 +156,24 @@ export default async function HaccpPersonnelPage({
             <Card data-ajouter-personne>
               <CardTitle>Ajouter une personne</CardTitle>
               <AjouterPersonneForm establishmentId={est.id} />
+              {retirees.length > 0 && (
+                <details className="mt-4 border-t border-border pt-2" data-personnes-retirees>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-muted">
+                    Personnes retirées ({retirees.length})
+                  </summary>
+                  <ul className="divide-y divide-border">
+                    {retirees.map((r) => (
+                      <li key={r.employeeId} className="flex items-center justify-between gap-3 py-1 text-sm">
+                        <span className="min-w-0 wrap-anywhere">
+                          {r.name}
+                          <span className="block text-xs text-muted">Retirée le {fmtDateTime(r.archivedAt)}</span>
+                        </span>
+                        <RemettrePersonneForm employeeId={r.employeeId} name={r.name} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </Card>
           )}
 
