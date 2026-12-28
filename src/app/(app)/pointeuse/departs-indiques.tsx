@@ -35,8 +35,11 @@ export async function DepartsIndiques({
 }) {
   const list = await Promise.all(
     (["out", "break_end"] as const).map(async (kind) => {
-      const missing = rows.filter((r) =>
-        kind === "out" ? r.issues.includes(MISSING_OUT) : r.sessions.some(missesBreakEnd),
+      const missing = rows.filter(
+        (r) =>
+          // Heures déjà validées à la main : ajouter le pointage ne changerait plus rien.
+          !(r.shifts.length > 0 && r.shifts.every((s) => s.validated)) &&
+          (kind === "out" ? r.issues.includes(MISSING_OUT) : r.sessions.some(missesBreakEnd)),
       );
       const told = await toldOutsOfDay(
         ctx,

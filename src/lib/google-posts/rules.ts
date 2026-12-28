@@ -591,14 +591,14 @@ export function templateDraft(
               ? "approchent"
               : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${next([`${name} vous accueille pour l'occasion.`, `Toute l'équipe vous attend ${chezLieu(name)}.`])} `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${next([`${name} vous accueille pour l'occasion.`, ...(e.style === "fast_food" ? [] : [`Toute l'équipe vous attend ${chezLieu(name)}.`])])} `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
     }
     case "avis":
       summary = end(
-        `${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} ${next(["Merci à nos clients !", "Vos mots nous touchent !"])}\n\n« ${f.excerpt} »\n\n${next(["Toute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏", "Merci de votre confiance, et à très bientôt ! 🙏"])}\n📍 ${where}`,
+        `${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} ${next(["Merci à nos clients !", "Vos mots nous touchent !", "Un grand merci à vous !"])}\n\n« ${f.excerpt} »\n\n${next(["Toute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏", "Merci de votre confiance, et à très bientôt ! 🙏"])}\n📍 ${where}`,
       );
       rationale = `Avis récent de ${f.rating} étoiles (extrait anonyme).`;
       break;
@@ -622,6 +622,21 @@ export function templateDraft(
   if (e.style === "fast_food") for (const [re, by] of NO_BOOKING) summary = summary.replace(re, by);
   return { topicType: "STANDARD", summary: clip(unSeulPoint(tidy(summary), name)), rationale };
 }
+
+/**
+ * Texte de départ d'une actualité préparée : le suivant à chaque avis ou fête, sinon la fiche affichait toute l'année la même
+ * phrase autour de citations différentes (C21-269). `used` : clés « source|… » déjà traitées pour l'établissement.
+ */
+export const preparedTurn = (source: PostFacts["source"], used: ReadonlySet<string>): number =>
+  source === "avis" || source === "saison" ? [...used].filter((k) => k.startsWith(`${source}|`)).length : 0;
+
+/** Même citation, à la casse, la ponctuation et les espaces près : « Très bon accueil ! » de deux clients (C21-270). */
+export const quoteKey = (excerpt: string) =>
+  `citation|${excerpt
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()}`;
 
 /** Texte suivant d'un modèle, différent de celui affiché (« Régénérer » rendait le même sans IA). */
 export function nextTemplateTurn(f: PostFacts, e: EstablishmentInfo, shown: string): number {

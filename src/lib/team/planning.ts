@@ -312,6 +312,8 @@ export interface PlannedShift {
   startTime: string;
   endTime: string;
   breakMinutes: number;
+  /** Connu au planning : un total sur plusieurs restaurants le dit, il dépasse les heures de la ligne. */
+  establishmentId?: string;
 }
 export interface PlannedAbsence {
   employeeId: string;
@@ -405,12 +407,19 @@ export function checkEmployeeWeek(
     .sort((a, b) => a.start - b.start);
   const inWeek = own.filter((x) => days.includes(x.s.date));
   const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
+  // Changement d'heure du dimanche : un repos qui le traverse dure une heure de moins fin mars, une de plus fin octobre,
+  // comme à la fin de mois. Compté à la montre, 11 h fin mars passaient pour bonnes, et valaient 10 h (C02-298).
+  const spring = days[6]!.slice(5, 7) === "03";
+  const change = isDstWeekendDay(days[6]!) ? 6 * 1440 + (spring ? 120 : 180) : null;
+  const restMinutes = (from: number, to: number) =>
+    to - from + (change !== null && from <= change && to > change ? (spring ? -60 : 60) : 0);
+  const planned = `${fmtHours(total)} planifiées${new Set(inWeek.map((x) => x.s.establishmentId)).size > 1 ? " (tous restaurants compris)" : ""}`;
   if (hourLimits && total > HCR_WEEKLY_MAX_MIN)
     out.push({
       employeeId,
       date: null,
       level: "danger",
-      message: `${fmtHours(total)} planifiées : 48 h maximum par semaine`,
+      message: `${planned} : 48 h maximum par semaine`,
       rule: "semaine_max",
     });
   for (const d of days) {
@@ -444,12 +453,12 @@ export function checkEmployeeWeek(
     // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
     const young = minorOn(cur.s.date);
     const rest = young ? young.dailyRest : HCR_DAILY_REST_MIN;
-    if (employed && cur.s.date !== prev.s.date && cur.start - prev.end < rest)
+    if (employed && cur.s.date !== prev.s.date && restMinutes(prev.end, cur.start) < rest)
       out.push({
         employeeId,
         date: cur.s.date,
         level: "danger",
-        message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${young ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
+        message: `Repos de ${fmtHours(restMinutes(prev.end, cur.start))} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${young ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
         ...(young ? {} : { rule: "repos_quotidien" as const }),
       });
   }
@@ -458,8 +467,8 @@ export function checkEmployeeWeek(
   // entre le dernier shift et le premier de la semaine suivante est pris sur cette semaine), pour ne rien inventer.
   if (inWeek.length && !minor && employed) {
     const iv = inWeek.map((x) => [x.start, x.end] as const);
-    const gaps = iv.slice(1).map(([a], i) => a - iv[i]![1]);
-    gaps.push(iv[0]![0] + 7 * 1440 - Math.max(...iv.map(([, b]) => b)));
+    const gaps = iv.slice(1).map(([a], i) => restMinutes(iv[i]![1], a));
+    gaps.push(restMinutes(Math.max(...iv.map(([, b]) => b)), iv[0]![0] + 7 * 1440));
     const longest = Math.max(...gaps);
     if (longest < 35 * 60)
       out.push({
@@ -530,7 +539,7 @@ export function checkEmployeeWeek(
       employeeId,
       date: null,
       level: "warning",
-      message: `${fmtHours(total)} planifiées pour un stage de ${fmtHours(internMax)} : un stagiaire ne fait pas d'heures supplémentaires`,
+      message: `${planned} pour un stage de ${fmtHours(internMax)} : un stagiaire ne fait pas d'heures supplémentaires`,
     });
   if (hourLimits && !intern && cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
     const extra = total - cm;
@@ -539,7 +548,7 @@ export function checkEmployeeWeek(
         employeeId,
         date: null,
         level: "danger",
-        message: `${fmtHours(total)} planifiées pour un temps partiel de ${fmtHours(cm)} : un temps partiel ne peut pas atteindre 35 h (L3123-9)`,
+        message: `${planned} pour un temps partiel de ${fmtHours(cm)} : un temps partiel ne peut pas atteindre 35 h (L3123-9)`,
         rule: "heures_complementaires",
       });
     else if (extra * 3 > cm)

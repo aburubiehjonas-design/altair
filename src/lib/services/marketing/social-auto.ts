@@ -15,7 +15,14 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from 
 import { z } from "zod";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { photoSubject, pickSource, slotsFor, templateDraft, type PostFacts } from "@/lib/google-posts/rules";
+import {
+  photoSubject,
+  pickSource,
+  preparedTurn,
+  slotsFor,
+  templateDraft,
+  type PostFacts,
+} from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -417,13 +424,17 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
       recent.map((r) => factSourceOf(r.source)),
     );
     if (!f) continue; // aucune donnée réelle pour ce créneau : rien n'est inventé
+    const turn = preparedTurn(f.source, used);
     used.add(`${f.source}|${f.key}`);
     // Un verre de vin n'illustre pas une fermeture : la photo suivante, s'il y en a une.
     const photo =
       f.source !== "photo" && mentionsAlcohol(next.title, drinks)
         ? ((await nextPhoto(st, dbx, (title) => mentionsAlcohol(title, drinks))) ?? next)
         : next;
-    const caption = withHashtags(templateDraft(f, { ...info, publishDay: day }).summary, parseHashtags(st.hashtags));
+    const caption = withHashtags(
+      templateDraft(f, { ...info, publishDay: day }, turn).summary,
+      parseHashtags(st.hashtags),
+    );
     const bad = findForbiddenWords(caption, words);
     const alcohol = mentionsAlcohol(caption, drinks) || mentionsAlcohol(photo.title, drinks);
     const source = sourceOf(f.source);

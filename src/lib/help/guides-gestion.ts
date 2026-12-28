@@ -938,6 +938,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/administratif", "/administratif/controles/*", "/administratif/documents"],
   },
   {
+    // v0.3166 : un « Non » dans « Mon activité » masque le contrôle partout (registre, rappels, dossiers).
+    slug: "dire-ce-que-je-nai-pas",
+    area: "administratif",
+    title: "Dire que je n'ai pas de gaz, de hotte ou de terrasse",
+    steps: [
+      "En haut de la page, touchez « Mon activité ».",
+      "Choisissez « Non » à côté de ce que vous n'avez pas : gaz, hotte, friteuse, musique, caméras, terrasse ou alcool.",
+      "Touchez « Enregistrer » : les contrôles et les papiers qui vont avec ne vous sont plus demandés.",
+    ],
+    tip: "Vous en installez un plus tard ? Revenez ici et choisissez « Oui ». Ce qui est déjà noté reste.",
+    href: "/administratif/controles",
+    open: "Contrôles",
+    needs: ["compliance.view", "compliance.manage"],
+    words: ["mon activité", "pas de hotte", "pas de gaz", "tout électrique", "contrôle qui ne me concerne pas"],
+  },
+  {
     slug: "tenir-le-registre-de-securite",
     area: "administratif",
     title: "Tenir le registre de sécurité",

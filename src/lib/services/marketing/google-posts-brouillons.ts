@@ -10,6 +10,8 @@ import { parisHourOf } from "@/lib/google/publishing";
 import {
   type PostFacts,
   photoSubject,
+  preparedTurn,
+  quoteKey,
   type EstablishmentInfo,
   templateDraft,
   nextTemplateTurn,
@@ -458,10 +460,10 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
         const used = new Set(
           (
             await dbx
-              .select({ source: P.source, key: P.sourceKey })
+              .select({ source: P.source, key: P.sourceKey, excerpt: sql<string | null>`${P.facts}->>'excerpt'` })
               .from(P)
               .where(and(eq(P.establishmentId, st.establishmentId), isNotNull(P.sourceKey), liveSlot))
-          ).map((r) => `${r.source}|${r.key}`),
+          ).flatMap((r) => [`${r.source}|${r.key}`, ...(r.excerpt ? [quoteKey(r.excerpt)] : [])]),
         );
         for (const slot of slots) {
           // Une seule actualité par établissement et par jour (Paris) : un brouillon déplacé, une actualité saisie à la main ou une
@@ -482,7 +484,9 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
             recent.map((r) => r.source),
           );
           if (!facts) continue; // aucune donnée réelle pour ce créneau : rien n'est inventé
+          const turn = preparedTurn(facts.source, used);
           used.add(`${facts.source}|${facts.key}`);
+          if (facts.source === "avis") used.add(quoteKey(facts.excerpt));
           const d = await suggest(
             st.organizationId,
             facts,
@@ -492,6 +496,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
             recent.map((r) => r.summary),
             now,
             dbx,
+            turn,
           );
           const bad = findForbiddenWords(d.summary, words);
           // Alcool : une personne relit, et jamais de bouton « Réserver » ou « Commander », que Google refuse (C04-217).

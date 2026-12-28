@@ -21,6 +21,17 @@ export const inPublishHours = (now: Date) => {
   const h = parisHourOf(now);
   return h >= PUBLISH_HOURS.from && h < PUBLISH_HOURS.to;
 };
+/**
+ * Heure d'une passe qui dure. Quand Google répond lentement, une passe commencée à 21 h 50 finissait après 22 h en se
+ * croyant toujours à 21 h 50, et publiait la nuit (C21-273). Sous une minute, l'heure de départ convient.
+ */
+export function passClock(start: Date): () => Date {
+  const began = Date.now();
+  return () => {
+    const spent = Date.now() - began;
+    return spent < 60_000 ? start : new Date(start.getTime() + spent);
+  };
+}
 /** Instant du nouvel essai après `attempts` essais (le dernier délai se répète). */
 export const retryAt = (now: Date, attempts: number) =>
   new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? RETRY_DELAYS_MIN[RETRY_DELAYS_MIN.length - 1]!) * 60_000);
