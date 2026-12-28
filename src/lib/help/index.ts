@@ -900,7 +900,16 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "N'accusez personne sans preuve et ne fouillez personne. Notez la date, la somme et les témoins, et gardez les images. Vous pouvez porter plainte à la police ou à la gendarmerie. Avant toute sanction, demandez conseil à un avocat.",
   },
   {
-    words: ["je suis épuisé", "je suis épuisée", "burn out", "je craque"],
+    words: [
+      "je suis épuisé",
+      "je suis épuisée",
+      "burn out",
+      "je craque",
+      "je n'en peux plus",
+      "j'en peux plus",
+      "je suis à bout",
+    ],
+    unless: ["fournisseur", "logiciel", "altair", "bruit", "salarié", "voisin"],
     text: "Ne restez pas seul avec ça : parlez-en à votre médecin et à un proche. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
   },
   {
@@ -1220,6 +1229,126 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: [
+      "faire quoi aujourd'hui",
+      "à faire aujourd'hui",
+      "qu'est-ce qui est urgent",
+      "qu'est-ce qui presse",
+      "faire en priorité",
+    ],
+    unless: ["commande", "commander", "plat", "cuisine"],
+    when: (asked) =>
+      /^ (?:qu est ce qui|quoi|qui) est (?:en retard|urgent) $|^ est ce que tout est (?:bon|ok|en ordre) $/.test(asked),
+    text: "Ouvrez l'accueil : « À faire » range les tâches de vos modules, les plus importantes en premier. Touchez une ligne pour ouvrir la bonne page. La liste est vide ? Rien ne presse dans ALTAIR.",
+    guide: "bien-demarrer",
+    gerant: true,
+  },
+  {
+    // Tour 180 : questions courtes d'un débutant.
+    words: [],
+    when: (asked) =>
+      /^ (?:(?:la |ma |cette )?page (?:est )?(?:toute )?vide|c est (?:tout )?vide|il (?:n y |y )?a rien(?: sur la page| a l ecran)?|je (?:ne )?voi(?:s)? rien) $/.test(
+        asked,
+      ),
+    text: "Une page vide attend souvent une première saisie : cherchez le bouton pour ajouter. Vérifiez aussi le restaurant et la période choisis en haut.",
+    guide: "bien-demarrer",
+    gerant: true,
+  },
+  {
+    words: ["est-ce que c'est enregistré", "c'est bien enregistré", "bien été enregistré", "c'est enregistré ou pas"],
+    text: "Après le bouton « Enregistrer », rechargez la page : si votre saisie est là, elle est gardée. Un message rouge ? Rien n'est gardé, corrigez la case qu'il cite, puis recommencez.",
+    guide: "comprendre-un-message-derreur",
+    gerant: true,
+  },
+  {
+    words: ["obligatoire le haccp", "haccp obligatoire", "haccp est obligatoire", "obligé de faire le haccp"],
+    unless: ["formation", "affiche", "affichage"],
+    text: "Oui, pour tout restaurant : la loi européenne demande de maîtriser l'hygiène et de pouvoir le prouver. Commencez par les températures, le nettoyage et les dates. Un contrôleur peut demander ces relevés.",
+    guide: "preparer-un-controle-dhygiene",
+    gerant: true,
+  },
+  {
+    words: [
+      "traduire la facture",
+      "traduire une facture",
+      "traduire un contrat",
+      "traduire le contrat",
+      "traduire un document",
+      "traduire un pdf",
+      "traduire la carte",
+      "traduire le menu",
+    ],
+    text: "ALTAIR ne traduit pas les papiers ni la carte. Copiez le texte dans un traducteur gratuit, puis faites relire ce qui engage le restaurant : un contrat, un prix, un allergène.",
+  },
+  // Tour 181 : imprévus de la salle.
+  {
+    words: [],
+    when: (asked) => / (?:trouve|ramass\w*|laisse|jeter|traine|y a) (?:\w+ ){0,4}(?:seringue|aiguille) /.test(asked),
+    text: "Jamais à main nue. Éloignez tout le monde, prenez-la avec une pince et des gants, puis posez-la dans une bouteille en plastique dur. Demandez à la mairie où la déposer. Piqûre ? Appelez le 15.",
+    gerant: true,
+  },
+  {
+    words: ["client fume", "clients fument", "quelqu'un fume", "fume dans les toilettes", "fume en salle"],
+    unless: ["friteuse", "four", "électronique", "cigarette électronique"],
+    text: "Demandez-lui calmement d'aller dehors : fumer est interdit dans le restaurant. Il refuse ? Vous pouvez arrêter de le servir. Gardez l'affiche d'interdiction bien visible à l'entrée.",
+    guide: "imprimer-laffichage-obligatoire",
+    gerant: true,
+  },
+  {
+    words: ["peur d'un client", "client me fait peur", "client fait peur", "client me suit"],
+    text: "Ne restez pas seul avec cette personne : appelez un collègue et gardez de la distance. Vous vous sentez en danger ? Appelez le 17 tout de suite. Notez ensuite l'heure et ce qui s'est passé.",
+    gerant: true,
+  },
+  {
+    words: ["coups de fil malveillants", "appels malveillants", "appels anonymes", "appelle sans arrêt", "canulars"],
+    unless: ["fournisseur", "démarchage"],
+    text: "Ne discutez pas et raccrochez. Notez chaque appel : date, heure, numéro et mots dits. Bloquez le numéro sur le téléphone. Cela continue ou on vous menace ? Portez plainte avec ces notes ; en danger, appelez le 17.",
+    gerant: true,
+  },
+  {
+    words: [
+      "filme mon restaurant",
+      "filme le restaurant",
+      "filme la salle",
+      "filme les clients",
+      "filme mes salariés",
+      "client filme",
+      "nous filme",
+    ],
+    text: "Demandez-lui calmement d'arrêter : chez vous, vous pouvez refuser qu'on filme, surtout les clients et l'équipe. Ne prenez jamais son téléphone. Une vidéo est déjà en ligne ? Demandez son retrait au site.",
+    gerant: true,
+  },
+  {
+    words: ["police est là", "gendarmes sont là", "police arrive", "police veut entrer", "gendarmerie est là"],
+    text: "Restez calme et accueillez-les à l'écart de la salle. Demandez la raison de leur venue et prévenez le gérant. Gardez les papiers du restaurant prêts, et notez leurs noms et ce qu'ils emportent.",
+    guide: "ranger-les-papiers-du-restaurant",
+    gerant: true,
+  },
+  {
+    words: ["journaliste", "interview", "la télé veut", "la presse veut"],
+    text: "Rien ne vous oblige à répondre. Demandez le nom du média, le sujet et la date de parution, puis rappelez. Une seule personne parle pour le restaurant. Pas de réponse à chaud sur un incident.",
+    gerant: true,
+  },
+  {
+    words: [
+      "il neige",
+      "tempête de neige",
+      "verglas",
+      "grève des transports",
+      "grève des trains",
+      "pas de transport ce soir",
+    ],
+    unless: ["navigo", "remboursement"],
+    text: "Appelez l'équipe pour savoir qui peut venir, puis réduisez la carte ou les heures. Prévenez les clients qui ont réservé et corrigez vos horaires sur Google. Un retard dû à la route n'est pas une faute.",
+    guide: "voir-qui-travaille",
+    gerant: true,
+  },
+  {
+    words: ["manifestation devant", "manifestation dans la rue", "casseurs"],
+    text: "Rentrez la terrasse, fermez la porte et éloignez les clients des vitres. En danger, appelez le 17. Des dégâts ? Prenez des photos, portez plainte, et prévenez l'assurance dans les 5 jours.",
+    gerant: true,
+  },
+  {
+    words: [
       "données en sécurité",
       "données sont en sécurité",
       "données sont protégées",
@@ -1257,6 +1386,57 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) => / (?:trouve|ramass\w*|laisse|jeter|traine|y a) (?:\w+ ){0,4}(?:seringue|aiguille) /.test(asked),
+    text: "Jamais à main nue. Éloignez tout le monde, prenez-la avec une pince et des gants, puis posez-la dans une bouteille en plastique dur. Demandez à la mairie où la déposer. Piqûre ? Appelez le 15.",
+  },
+  {
+    words: ["sent l'alcool", "est ivre", "est saoul", "est bourré"],
+    unless: ["client", "cliente"],
+    text: "Prévenez votre responsable tout de suite, à l'écart des autres : couteaux, feu et machines deviennent dangereux. Ne le laissez pas conduire. Il va mal ? Appelez le 15.",
+  },
+  {
+    words: [
+      "demande de mentir",
+      "demande de tricher",
+      "faire un faux",
+      "signer un faux",
+      "changer les dates sur les étiquettes",
+    ],
+    text: "Vous pouvez refuser : ne signez rien de faux, même si on insiste. Notez la date et ce qu'on vous a demandé. L'inspection du travail peut vous conseiller, gratuitement et sans dire votre nom.",
+  },
+  {
+    // Tour 180 : questions courtes d'un débutant.
+    words: [],
+    when: (asked) =>
+      /^ (?:ca |l appli |altair )?(?:ne )?marche (?:pas|plu) $|^ (?:la |ma )?page (?:est )?(?:vide|blanche) $/.test(
+        asked,
+      ),
+    text: "Fermez l'application complètement, puis rouvrez-la, avec du réseau. Une liste vide veut souvent dire que votre responsable n'a encore rien publié ou envoyé. Toujours pareil ? Montrez-lui l'écran.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: ["vu ma demande", "reçu ma demande", "lu ma demande", "demande est envoyée", "demande est partie"],
+    text: "Votre demande est dans « Absences » ou « Acompte ». Tant que votre responsable n'a pas répondu, elle reste en attente. Vous recevez une alerte dès sa réponse. C'est pressé ? Dites-le-lui de vive voix.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [
+      "sais pas lire",
+      "parle pas bien français",
+      "parle mal français",
+      "comprends pas le français",
+      "comprend pas le français",
+    ],
+    text: "Votre téléphone peut lire l'écran à voix haute : cherchez « Accessibilité » dans ses réglages. Dans un navigateur, vous pouvez aussi traduire la page. Un papier à signer ? Faites-le expliquer avant.",
+  },
+  {
+    words: ["supprimer l'appli", "supprimer l'application", "désinstaller", "effacer l'appli"],
+    unless: ["compte"],
+    text: "Oui : vos horaires et vos papiers restent dans ALTAIR. Réinstallez l'application quand vous voulez, avec le même compte. Mais sans elle, vous ne recevez plus les alertes sur ce téléphone.",
+    guide: "etre-prevenu-sur-mon-telephone",
+  },
   {
     words: [],
     when: lostNewcomer,
@@ -1641,13 +1821,15 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "burn out",
       "mal au dos",
       "je craque",
-      "je n'en peux plus du travail",
+      "je n'en peux plus",
+      "j'en peux plus",
+      "je suis à bout",
       "trop de stress",
       "je dors plus",
       "je dors mal",
     ],
     unless: ["glissé", "tombé", "tombée", "accident", "blessé", "blessée", "chute"],
-    text: "Ne restez pas seul avec ça : parlez-en à votre médecin. Vous pouvez aussi demander une visite à la médecine du travail, à tout moment. Son numéro est dans « Affichage du restaurant », dans Documents.",
+    text: "Ne restez pas seul avec ça : parlez-en à votre médecin, ou demandez une visite à la médecine du travail (numéro dans « Affichage du restaurant »). Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
     guide: "lire-laffichage-du-restaurant",
   },
   {
