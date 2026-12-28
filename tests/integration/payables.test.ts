@@ -1,7 +1,7 @@
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { db, pool, schema } from "@/lib/db/pool";
+import { db, pool, schema, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -135,8 +135,13 @@ describe("Finance › À payer", () => {
         (await payables(A.ctx, [est], jour)).filter(isOverdue),
       );
     expect((await overduePayables(A.ctx, [est], addDays(TODAY, 30))).map((p) => p.number)).toEqual(["EDF-1"]);
-    expect(await lecturesCommandes(() => overduePayables(A.ctx, [est], addDays(TODAY, -5)))).toBe(0);
-    expect(await lecturesCommandes(() => overduePayables(A.ctx, [est], TODAY))).toBeGreaterThan(0);
+    // Hors mémoire (C10-130) : le contrôle gardé ne relit rien, on ne verrait plus s'il a été demandé.
+    const demande = (jour: string) =>
+      lecturesCommandes(() => overduePayables(A.ctx, [est], jour, Object.create(db) as DB));
+    expect(await demande(addDays(TODAY, -5))).toBe(0);
+    expect(await demande(TODAY)).toBeGreaterThan(0);
+    await overduePayables(A.ctx, [est], TODAY);
+    expect(await lecturesCommandes(() => overduePayables(A.ctx, [est], TODAY))).toBe(0);
   });
 
   it("par échéance, écart proposé « Ne pas payer », paiement programmé dans Pennylane affiché ; payé exclu", async () => {
