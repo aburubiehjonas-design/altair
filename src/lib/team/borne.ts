@@ -42,6 +42,8 @@ type Card = {
   status: KioskStatus;
   missed: string | null;
   next: ClockKind[];
+  /** Départ d'hier jamais pointé ; absent d'un tableau gardé par une ancienne version. */
+  eve?: boolean;
 };
 
 /** Cartes telles qu'elles seront une fois les pointages de la tablette envoyés : la suite proposée est toujours la bonne. */
@@ -54,11 +56,12 @@ export function withQueued<C extends Card>(cards: C[], queue: readonly Queued[])
       return {
         ...card,
         next: allowedNext(q.kind),
+        eve: false,
         missed: null,
         status: q.kind === "out" ? "termine" : q.kind === "break_start" ? "en_pause" : "en_cours",
         clocked: {
           ...card.clocked,
-          in: q.kind === "in" ? (card.clocked.in ?? t) : card.clocked.in,
+          in: q.kind === "in" ? (card.eve ? t : (card.clocked.in ?? t)) : card.clocked.in,
           out: q.kind === "out" ? t : null,
         },
       };
@@ -68,7 +71,7 @@ export function withQueued<C extends Card>(cards: C[], queue: readonly Queued[])
 
 /**
  * Tableau d'un autre jour (tablette rallumée sans réseau) : les horaires affichés ne sont plus ceux d'aujourd'hui, ils
- * sont retirés. Chacun peut toujours pointer ; un service de nuit resté ouvert garde son départ.
+ * sont retirés. Chacun peut toujours pointer ; un service de nuit resté ouvert garde son départ, avec l'arrivée du jour en plus.
  */
 export function forToday<C extends Card>(cards: C[], boardDay: string, now: Date): { cards: C[]; stale: boolean } {
   if (boardDay === serviceDay(now)) return { cards, stale: false };
@@ -81,7 +84,7 @@ export function forToday<C extends Card>(cards: C[], boardDay: string, now: Date
         planned: [],
         missed: null,
         ...(open
-          ? {}
+          ? { next: c.next.includes("in") ? c.next : [...c.next, "in" as const], eve: true }
           : {
               status: "sans_shift" as const,
               next: allowedNext(null),
