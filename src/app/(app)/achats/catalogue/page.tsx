@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ClosedDays } from "@/components/purchasing/closed-days";
 import { closedDeliveryDays } from "@/lib/services/purchasing/orders-lecture";
+import { param } from "@/lib/web/params";
 import { todayParis } from "@/lib/web/scope";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
@@ -123,6 +124,7 @@ export default async function CataloguePage({
         <ClosedDays days={closed}>
           <CatalogShop
             establishmentId={est}
+            recherche={param(sp.q).trim().slice(0, 80)}
             canManage={canManage}
             canApprove={hasPermission(s.ctx, "purchases.approve")}
             budgets={budgetViews(board)}

@@ -116,15 +116,20 @@ export default async function ProductPage({
           .join(" · ")}
         actions={
           <div className="flex items-center gap-3">
-            <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
-              Historique des prix
-            </Link>
-            <Link
-              href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
-              className="text-sm text-muted hover:text-fg max-sm:hidden"
-            >
-              ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
-            </Link>
+            {/* Barman, « stock en lecture » : ces deux pages lui sont refusées, les boutons menaient à un refus (CMD-375). */}
+            {canPurchases && (
+              <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
+                Historique des prix
+              </Link>
+            )}
+            {(canPurchases || isCentralPurchasing(s.user)) && (
+              <Link
+                href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
+                className="text-sm text-muted hover:text-fg max-sm:hidden"
+              >
+                ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
+              </Link>
+            )}
           </div>
         }
       />

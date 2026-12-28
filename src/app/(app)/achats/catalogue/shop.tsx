@@ -46,8 +46,11 @@ export function CatalogShop({
   itemsJson,
   unpriced = [],
   suppliers,
+  recherche = "",
 }: {
   establishmentId: string;
+  /** Recherche demandée par le lien qui ouvre la page (« ?q= »). */
+  recherche?: string;
   canManage: boolean;
   canApprove?: boolean;
   budgets?: PosteBudgetView[];
@@ -105,7 +108,7 @@ export function CatalogShop({
     [],
   );
 
-  const liste = useListeProduits({ items, families, familyImages, favs });
+  const liste = useListeProduits({ items, families, familyImages, favs, recherche });
   const { closeTo, favOnly, onlySup, setOnlySup, favSet, shown, sections, showAll, pages, current, top } = liste;
 
   const groups = useGroupes(cart, byId, sup);
