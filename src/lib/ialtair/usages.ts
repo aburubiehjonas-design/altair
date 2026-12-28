@@ -5,6 +5,7 @@
 import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
+import { OIL_POLAR_MAX, OIL_TEMP_MAX } from "@/lib/haccp/rules";
 import type { Definition } from "./savoir";
 import { ALIMENT, PERSONNE_MANQUE } from "./constats";
 import { mots, type RegleDite } from "./regles-dites";
@@ -7960,6 +7961,144 @@ const USAGES: readonly RegleDite[] = [
         label: "L'Hôtellerie Restauration, température du lave-vaisselle",
         url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/lave-vaisselle-a-quelle-temperature-doit-il-monter-pour-detruire-les-germes-42265",
       },
+      certitude: "partielle",
+    },
+  },
+  // Les gestes d'hygiène de base donnaient un prix, un planning ou « je n'ai pas compris » (C01-512).
+  {
+    si: [mots("contaminations? croisees?")],
+    dit: {
+      titre: "Du cru au contact d'un aliment prêt à manger",
+      texte:
+        "Si une viande, une volaille ou un poisson cru a touché un aliment qui se mange sans cuisson, jetez cet aliment : le rincer ne suffit pas. S'il doit encore bien cuire, il peut servir. Lavez, désinfectez et rincez la planche, le couteau et le plan de travail, puis lavez-vous les mains. Ensuite, gardez une planche et un couteau pour le cru, d'autres pour le cuit et les légumes, et rangez le cru en bas du frigo.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("planches?|couteaux?|ustensiles?|touchee?s?|contact|coule[re]?|coupee?s?|trancheuse"),
+      mots("crue?s?|poulets?|volailles?"),
+      mots("salades?|legumes?|crudites?|cuite?s?|fruits?|pain|fromages?|desserts?"),
+    ],
+    sauf: mots(
+      "prix|combien|cout\\w*|vendu\\w*|recettes?|doigts?|mains?|gard\\w*|conserv\\w*|temps|temperatures?|degres|menu|marge|commande\\w*|stock|livr\\w*|allerg\\w*",
+    ),
+    dit: {
+      titre: "Du cru au contact d'un aliment prêt à manger",
+      texte:
+        "Si une viande, une volaille ou un poisson cru a touché un aliment qui se mange sans cuisson, jetez cet aliment : le rincer ne suffit pas. S'il doit encore bien cuire, il peut servir. Lavez, désinfectez et rincez la planche, le couteau et le plan de travail, puis lavez-vous les mains. Ensuite, gardez une planche et un couteau pour le cru, d'autres pour le cuit et les légumes, et rangez le cru en bas du frigo.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("planches?"), mots("couleurs?|decouper|rouges?|vertes?|bleues?|jaunes?|laquelle|quelles? planches?")],
+    sauf: mots(
+      "prix|combien|cout\\w*|achet\\w*|command\\w*|logo|affiche|charcuterie|pichets?|vins?|verres?|aperitif|partager|mixtes?|propres?|nettoy\\w*|lav\\w*",
+    ),
+    dit: {
+      titre: "Une planche par type de produit",
+      texte:
+        "Le but est de ne jamais couper du cru et du prêt à manger sur la même planche. Les couleurs sont un usage pour s'y retrouver : souvent rouge pour la viande crue, jaune pour la volaille, bleu pour le poisson, vert pour les légumes. Choisissez votre code, affichez-le au mur et gardez toujours le même. Le bois brut est interdit en cuisine. Changez une planche trop rayée : elle ne se nettoie plus bien.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("gants?"), mots("obligatoires?|faut|doit|doivent|dois|porter|port|mettre|necessaires?")],
+    sauf: mots(
+      "coupures?|thermiques?|anti\\w*|recus?|combien|command\\w*|achet\\w*|prix|reste\\w*|stock|plonge|produits?|chimiques?|javel|pertes?|manque|notee?r?",
+    ),
+    dit: {
+      titre: "Les gants en cuisine",
+      texte:
+        "Service-Public demande de porter des gants pour préparer ou servir les aliments, de les jeter et d'en changer souvent. Un gant ne remplace pas le lavage des mains : lavez-les avant de les mettre et après les avoir retirés. Changez de gants entre le cru et le cuit, après avoir touché une poubelle, un téléphone ou de l'argent. Une plaie se couvre d'un pansement étanche et d'un gant.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("coupee?|plaies?|pansements?"),
+      mots("cuisin\\w*|travaill\\w*|toucher|manipuler|preparer"),
+      mots("peut|peux|droit|faut|doit"),
+    ],
+    sauf: mots("arret|accident|saigne\\w*|profonde?|courant|electricite|eau|gaz|combien|legumes?|viande|prix|poulet"),
+    dit: {
+      titre: "Cuisiner avec une plaie",
+      texte:
+        "Service-Public indique qu'une personne blessée avec une plaie ne doit pas manipuler d'aliments. Nettoyez la plaie, couvrez-la d'un pansement étanche, et confiez-lui une tâche sans contact avec les aliments, comme la caisse. Jetez ce qui a pu être touché et nettoyez le poste. Si cela saigne encore ou si la coupure est profonde, il faut un médecin. Notez aussi l'accident.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("legumes?|salades?|crudites?|fruits?|herbes?"),
+      mots("lave[rz]?|lavage|desinfect\\w*|rince[rz]?|rincage|decontamin\\w*"),
+    ],
+    sauf: mots(
+      "eviers?|bacs?|machines?|essoreuses?|prix|combien (?:coute|de kilos)|vendu\\w*|planches?|frigos?|chambre|panne|fournisseurs?|fait|hier|qui a",
+    ),
+    dit: {
+      titre: "Laver les légumes et les salades",
+      texte:
+        "Triez, retirez ce qui est abîmé, puis lavez à l'eau potable froide jusqu'à ce qu'il ne reste plus de terre. Si vous désinfectez, prenez un produit autorisé pour les végétaux, à la dose et pendant le temps écrits sur l'étiquette, en général quelques minutes. Rincez ensuite soigneusement à l'eau potable et égouttez. Gardez au froid, couvert, avec une étiquette. Faites-le loin des viandes et des poissons crus.",
+      page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vinaigre|javel|desinfectants?|desinfecter|desinfection"),
+      mots(
+        "remplac\\w*|utilis\\w*|rince[rz]?|agir|dos(?:e|er|age)|combien de (?:javel|desinfectant|temps)|pareil|difference|comment|peux|peut|quel produit pour desinfecter$|pour (?:desinfecter|nettoyer)$",
+      ),
+    ],
+    sauf: mots(
+      "legumes?|salades?|fruits?|hottes?|melang\\w*|coute\\w*|prix|litres?|stock|yeux|peau|mains?|aval\\w*|bu|recettes?|sauces?|vinaigrette|desinfecter (?:le|la|les|l) .*|punaises?|cafards?|rats?|souris",
+    ),
+    dit: {
+      titre: "Nettoyer, puis désinfecter",
+      texte:
+        "Nettoyer enlève la saleté, désinfecter tue les microbes : il faut les deux, dans cet ordre. Le vinaigre nettoie et détartre, mais ne remplace pas un désinfectant. Prenez un produit autorisé au contact des aliments, à la dose et pendant le temps écrits sur l'étiquette, puis rincez à l'eau potable ce qui touche les aliments, sauf si l'étiquette dit le contraire. Ne mélangez jamais deux produits, surtout la javel avec du vinaigre ou un détartrant : le gaz est dangereux.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+      source: {
+        label: "L'Hôtellerie Restauration, le vinaigre blanc en cuisine",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/vinaigre-blanc-peut-on-l-utiliser-en-cuisine-29712",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « À quelle température chauffer l'huile ? » donnait le dernier contrôle de la friteuse (C01-511).
+  {
+    si: [
+      mots("huiles?|friteuses?|bains? de friture"),
+      mots("temperatures?|combien de degres|quel degre|1[5-9]\\d(?: degres?| ?°c?)?|2[0-4]\\d(?: degres?| ?°c?)?"),
+    ],
+    sauf: mots(
+      "prix|coute\\w*|litres?|kilos?|kg|euros?|panne|hier|aujourd hui|ce matin|ce soir|ce midi|semaine|mois|derniere?s?|notee?s?|releves?|relevee?s?|oubli\\w*|garde\\w*|conserv\\w*|stock\\w*|olive|frites?|(?:ne |n )?chauffe plus|jete\\w*|refroidi\\w*",
+    ),
+    dit: {
+      titre: "La température de l'huile de friture",
+      texte: `Ne dépassez pas ${OIL_TEMP_MAX} °C : au-dessus, l'huile se dégrade vite. Pour les frites et la pomme de terre, restez à 175 °C au plus. Ces repères sont des recommandations. Vérifiez avec un thermomètre, pas seulement avec le bouton, et baissez le thermostat entre deux services. Une huile qui fume est trop chaude : coupez l'appareil et n'y mettez jamais d'eau. La limite légale porte sur l'usure de l'huile : ${OIL_POLAR_MAX} % de composés polaires.`,
+      page: { href: "/haccp/huiles", label: "Noter un contrôle d'huile" },
       certitude: "partielle",
     },
   },
