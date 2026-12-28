@@ -7,6 +7,82 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 130 : ces questions donnaient le stock, le planning, les charges, la rentabilité ou la liste des écarts (C01-507).
+  [
+    /^(?:si )?(?:on est|je suis|nous sommes) controlee?s? (?:demain|aujourd hui|cette semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:qu est ce qui|quoi|il) (?:me |nous )?manque(?: quoi)?| je suis pret| on est pret)$/,
+    () => "on est pret pour un controle",
+  ],
+  [
+    /^(?:quelles? (?:sont les )?|les )?(?:taches?|corvees?) (?:de nettoyages?|de menage) (?:pour |de |d )?(?:ce soir|aujourd hui|ce matin|ce midi)$|^(?:le |quel )?(?:nettoyage|menage) a faire (?:ce soir|aujourd hui)$|^qui est de (?:nettoyage|menage|corvee de nettoyage) (?:ce soir|aujourd hui|ce midi)$/,
+    () => "quels nettoyages restent a faire",
+  ],
+  [
+    /^quand (?:est ce qu )?(?:a t on|on a) (?:controle|note|verifie) (?:les |la |une )(?:livraisons?|receptions?)(?: (?:pour )?la derniere fois)?$/,
+    () => "les dernieres receptions",
+  ],
+  [
+    /^(?:est ce que )?(?:le |la |les )(poissons?|viandes?|volailles?) (?:de |d )(?:ce matin|aujourd hui|hier) (?:etaient|etait|est|sont) (?:(?:bien|assez) )?(?:frais|fraiche?s?|froide?s?|bon(?:ne)?s?)$/,
+    (m) => `les dernieres receptions de ${m[1]}`,
+  ],
+  [
+    /^(?:quels? )?plats? (?:(?:on a|a t on|ont ete) )controlee?s? (?:a |ce )?(?:midi|matin|soir|aujourd hui)$/,
+    () => "les controles de plats d aujourd hui",
+  ],
+  [
+    /^(?:il me faut |je veux |montre(?: moi)? |donne(?: moi)? )?(?:l )?historique des (?:releves de )?temperatures?((?: (?:de |d |du |en ))[a-z0-9]+(?: [a-z0-9]+){0,2})$/,
+    (m) => `les releves de temperature${m[1]}`,
+  ],
+  // Sans date, « température minimale du congélateur » demande la limite : la règle répond (CA01-16).
+  [
+    new RegExp(
+      `^(?:quelle (?:est|etait|a ete) )?(?:la )?temperature (?:(la plus (?:haute|elevee|basse|chaude|froide))|(?:la )?(maxim(?:ale|um))|(?:la )?(?:minimale|minimum)) (?:du |de la |des |dans le |dans la )([a-z]+(?: [a-z]+){0,2}?) (hier|avant hier|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$`,
+    ),
+    (m) => `temperature ${m[1] ?? (m[2] ? "la plus haute" : "la plus basse")} du ${m[3]} ${m[4]}`,
+  ],
+  [
+    /^quels? lots? (?:de |d )([a-z]+(?: [a-z]+){0,2}?) (?:(?:on a|a t on|j ai|ai je) )(?:utilise|servi|cuisine|consomme)s?(?: (?:hier|aujourd hui|ce matin|ce midi|ce soir|cette semaine))?$/,
+    (m) => `quels lots de ${m[1]} a t on recus`,
+  ],
+  // Le dégraissage de la hotte est un entretien par une entreprise : son échéance répond déjà.
+  [
+    /^(?:quand )?(?:la |le |les )(friteuses?|plancha|fours?) (?:a|ont) ete (?:degraissee?s?|detartree?s?|recuree?s?)(?: quand)?$/,
+    (m) => `quand la ${m[1]} a ete nettoyee`,
+  ],
+  [
+    /^(?:quelles? )?actions? correctives? (?:pour |avec |si )(?:un |une |le |la |mon |ma )(frigo|congelateur|chambre froide|vitrine) (?:est )?a (moins )?(\d+)(?: degres?)?$/,
+    (m) => `mon ${m[1]} est a ${m[2] ?? ""}${m[3]} degres`,
+  ],
+  // Tour 129 : ces questions donnaient les ventes, des pistes de rentabilité, la règle générale ou les tâches du jour (C01-506).
+  [
+    new RegExp(
+      `^(?:(?:on a |j ai )?refroidi combien de (?:plats?|preparations?|sauces?)|combien de (?:plats?|preparations?|sauces?) (?:on a |a t on |ont ete )?refroidie?s?) ${QUAND}$`,
+    ),
+    (m) => `les refroidissements ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:la |notre )?cellule (?:de refroidissement )?(?:marche|fonctionne|refroidit)(?: (?:bien|encore|toujours))?$/,
+    () => "les refroidissements",
+  ],
+  [
+    /^(?:est ce qu |est ce que )?(?:on a|nous avons|j ai|il y a|y a t il|a t on) (?:eu )?des nuisibles(?: (?:en ce moment|ici|en cuisine))?$/,
+    () => "les nuisibles",
+  ],
+  [
+    /^(?:il est ou |ou est )?(?:le )?dossier (?:pour |du |de )(?:le |l |la )?(?:controleurs?|controle|inspecteurs?|inspection|ddpp)(?: (?:il )?est ou)?$/,
+    () => "ou est le dossier haccp",
+  ],
+  [
+    new RegExp(
+      `^(?:combien de |quelles? |les )?non conformites? (?:a la |a l |des |de la |aux? )(?:livraisons?|receptions?|arrivee)(?: ${QUAND})?$`,
+    ),
+    (m) => `quelles livraisons ont ete refusees${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  [
+    new RegExp(
+      `^(?:montre(?: moi)? |affiche |liste )?(?:quels? |les )?(?:ecarts?) (?:(?:ont ete|sont) )?(?:fermee?s?|cloturee?s?|regles?)(?: ${QUAND})?$`,
+    ),
+    (m) => `les ecarts clos${m[1] ? ` ${m[1]}` : ""}`,
+  ],
   // Tour 128 : la réception du matin donnait les ventes du matin, les produits du lendemain l'état du stock (C01-503).
   [
     new RegExp(
