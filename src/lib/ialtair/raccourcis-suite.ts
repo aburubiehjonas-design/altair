@@ -247,10 +247,30 @@ export const raccourcisMargesEtReservations = (texte: string): string =>
       /^combien (?:(?:il |ca )?(?:me |nous )?reste(?: t il)?|(?:j ai|on a|ai je)) (?:encore )?(?:a|pour) (?:depenser|acheter|commander)(?: (?:en|pour|d|de|des|les|mes))?(?: (?:achats|marchandises|nourriture|courses))?(?= |$)/,
       "budget achats",
     )
+    // « Factures en retard de paiement de Metro » : en retard, tout simplement (C19-454).
+    .replace(
+      /^((?:quelles? (?:sont )?)?(?:les |mes |la )?factures? en retard) (?:de |du )?(?:paiement|reglement)(?= |$)/,
+      "$1",
+    )
+    // « Factures en retard de novembre » : les factures à payer, et non des achats de « retard » (C19-454).
+    .replace(
+      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? en retard (?:de |en |du mois de |d )(?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
+      "factures impayees de ",
+    )
+    // « Combien je dois à Boucherie Martin » : un fournisseur au nom composé (C19-454).
+    .replace(
+      /^combien (?:est ce que )?(?:je |on )?doi[st](?: je| on)?(?: encore)? (?:a |a la |au )(?=(?:boucherie|boulangerie|poissonnerie|cremerie|fromagerie|primeur|grossiste)(?= |$)|(?:cave|maison|epicerie|minoterie|brasserie|societe) \w{3,})/,
+      "factures a payer chez ",
+    )
     // « Factures en retard de chez Metro » : ce qui reste à lui payer. « De novembre » est une date,
     // et aucun fournisseur ne s'appelle « paiement » (C19-438).
     .replace(
       /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?:de chez|chez|de|du) (?!(?:la |ce|cette|l |plus|moins|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|jour|semaine|paiement|reglement))(?=\w{3,})/,
+      "factures a payer chez ",
+    )
+    // « Factures impayées Metro » : ce fournisseur aussi, sans petit mot devant (C19-454).
+    .replace(
+      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?=(?:metro|transgourmet|promocash|pomona|sysco|brake|episaveurs|passionfroid|terreazur|davigel|rungis)(?= |$))/,
       "factures a payer chez ",
     );
 

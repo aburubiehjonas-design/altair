@@ -155,18 +155,19 @@ export function fournisseursDemandes(texte: string, noms: readonly string[]): st
   const emetteur = /(?<= |^)factures? (?:de la |de l |du |de )(\w{3,})/.exec(texte)?.[1];
   if (emetteur) apres.add(emetteur);
   for (const w of mots) if (Object.hasOwn(ENSEIGNES, w)) apres.add(ENSEIGNES[w]!);
-  return noms.filter((n) => {
+  const motsDe = (n: string) => normaliser(n).split(" ");
+  const reconnu = (w: string) =>
+    !COMMUNS.has(w) &&
+    nomDeProduit(w) !== null &&
+    ((w.length >= 3 && apres.has(w)) || (w.length >= 4 && !METIERS.has(w) && mots.has(w)));
+  const trouves = noms.filter((n) => {
     const nom = normaliser(n);
-    if (nom.length >= 3 && ` ${texte} `.includes(` ${nom} `)) return true;
-    return nom
-      .split(" ")
-      .some(
-        (w) =>
-          !COMMUNS.has(w) &&
-          nomDeProduit(w) !== null &&
-          ((w.length >= 3 && apres.has(w)) || (w.length >= 4 && !METIERS.has(w) && mots.has(w))),
-      );
+    return (nom.length >= 3 && ` ${texte} `.includes(` ${nom} `)) || motsDe(n).some(reconnu);
   });
+  // « Chez Boucherie Martin » : pas la Boucherie Durand, qui n'a que le métier en commun (C19-454).
+  const parSonNom = (n: string) => motsDe(n).some((w) => reconnu(w) && !METIERS.has(w));
+  const metiersNommes = new Set(trouves.filter(parSonNom).flatMap((n) => motsDe(n).filter((w) => METIERS.has(w))));
+  return trouves.filter((n) => parSonNom(n) || !motsDe(n).some((w) => metiersNommes.has(w) && reconnu(w)));
 }
 /** « chez Metro » : le nom écrit, pour dire qu'il n'est pas connu. */
 export function chezQui(texte: string): string | null {

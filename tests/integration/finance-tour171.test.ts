@@ -1,6 +1,6 @@
-/** Audit 360°, chantier 19, tour 171 : ticket moyen par jour et par service, charges et marge par couvert, records (C19-449 à C19-453). */
+/** Audit 360°, chantier 19, tours 171 à 173 : ticket moyen par jour et par service, charges et marge par couvert, records, factures d'un fournisseur (C19-449 à C19-454). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { type Reponse } from "@/lib/ialtair/reponse";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -64,6 +64,28 @@ beforeAll(async () => {
         vatRate: "0",
       });
   }
+  await db.insert(schema.pennylaneRecords).values(
+    (
+      [
+        ["METRO FRANCE", "120.00"],
+        ["Boucherie Martin", "80.00"],
+        ["Boucherie Durand", "45.00"],
+      ] as const
+    ).map(([thirdParty, montant], i) => ({
+      organizationId: T.org.id,
+      establishmentId,
+      kind: "supplier_invoice" as const,
+      paymentStatus: "unpaid" as const,
+      externalId: `f-${i}`,
+      number: `F-${i}`,
+      thirdParty,
+      date: "2026-10-20",
+      dueDate: "2026-11-05",
+      amount: montant,
+      remaining: montant,
+      raw: { payment_status: "to_be_paid" },
+    })),
+  );
 }, 60_000);
 afterAll(async () => {
   await pool.end();
@@ -155,4 +177,31 @@ describe("Des ventes, et non des achats ni des plats (C19-452, C19-453)", () => 
   it("« top 5 des plats » : toujours les plats", async () => {
     expect((await poser("Top 5 des plats en septembre")).sujet).toBe("meilleures_ventes");
   });
+});
+
+describe("Les factures à payer d'un seul fournisseur (C19-454)", () => {
+  it.each([
+    ["Factures en retard de paiement de Metro", "METRO FRANCE", "120,00"],
+    ["Mes factures en retard de règlement chez Metro", "METRO FRANCE", "120,00"],
+    ["Factures impayées Metro", "METRO FRANCE", "120,00"],
+    ["Combien je dois à Boucherie Martin", "Boucherie Martin", "80,00"],
+    ["Combien je dois encore à la boucherie Durand", "Boucherie Durand", "45,00"],
+    ["Factures en retard de Boucherie Martin", "Boucherie Martin", "80,00"],
+    ["Combien je dois à la boucherie", "Boucherie Durand et Boucherie Martin", "125,00"],
+  ])("%s", async (q, fournisseur, montant) => {
+    const b = await poser(q);
+    expect(b.titre).toBe(`Factures à payer : ${fournisseur}`);
+    expect(b.texte).toContain(`${montant} € TTC à payer`);
+    expect(b.texte).toContain(`dont ${montant} € en retard`);
+    expect(b.blocs).toBe(1);
+  });
+
+  it.each(["Mes factures en retard de paiement", "Factures en retard de novembre"])(
+    "%s : tous les fournisseurs",
+    async (q) => {
+      const b = await poser(q);
+      expect(b.titre).toBe("Factures à payer");
+      expect(b.texte).toContain("245,00 € TTC à payer en 3 factures");
+    },
+  );
 });
