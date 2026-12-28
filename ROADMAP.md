@@ -10,6 +10,7 @@
 **28/12/2026 (v0.3206.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
 **28/12/2026 (v0.18700.0)** : aide : six guides et réponses franches sur la gratuité (audit 360°, tours 158 à 160).
 **28/12/2026 (v0.3207.0)** : Google, tours 106 à 108 de l'audit : actualités automatiques plus variées, avis cité relu juste avant l'envoi, rien après 22 h quand Google est lent (C21-269 à C21-273).
+**28/12/2026 (v0.3210.0)** : HACCP, tours 117 et 118 : IA.LTAIR donne le taux de conformité, les écarts par mois, ce qui a été jeté et la marche à suivre d'un rappel (C01-449 à C01-457).
 **28/12/2026 (v0.3182.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3161.0)** : Marketing, tours 129 à 131 : une publication ou une réponse retirée des réseaux ou de Google n'est plus comptée comme en ligne.
 **28/12/2026 (v0.3169.0)** : HACCP, tours 113 à 116 : la vue de groupe compte les mêmes non-conformités que l'accueil, et IA.LTAIR lit plus de questions de cuisine dans les registres (C01-425 à C01-438).
