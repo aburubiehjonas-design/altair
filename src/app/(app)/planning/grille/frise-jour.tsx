@@ -65,6 +65,11 @@ export function DayTrack({
       onPointerMove={(ev) => {
         const d = drag.current;
         if (!d) return;
+        if (!ev.buttons) {
+          drag.current = null;
+          setDraw(null);
+          return;
+        }
         const r = range(ev.clientX, d);
         if (r.e - r.s >= 15) {
           d.moved = true;

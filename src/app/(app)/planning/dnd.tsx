@@ -132,6 +132,12 @@ export function TimelineBar({
   const onMove = (ev: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
+    // Bouton lâché sans que la page le sache : rien n'est enregistré, la barre ne reste pas collée au curseur (C11-190).
+    if (!ev.buttons) {
+      drag.current = null;
+      setDelta(null);
+      return;
+    }
     const minutes = Math.round((((ev.clientX - d.x) / d.width) * width) / 15) * 15;
     if (minutes !== 0) d.moved = true;
     setDelta(decalagePermis(d.mode, minutes, { start, end }));

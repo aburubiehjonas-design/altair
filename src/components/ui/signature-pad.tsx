@@ -22,6 +22,8 @@ export function SignaturePad({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
+  /** Doigt ou stylet qui signe : la paume posée sur la tablette ne tire plus de traits vers elle (C11-190). */
+  const doigt = useRef<number | null>(null);
   const bounds = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [value, setValue] = useState("");
   const [empty, setEmpty] = useState(true);
@@ -78,8 +80,10 @@ export function SignaturePad({
       : { x0: x, y0: y, x1: x, y1: y };
   };
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 || (drawing.current && doigt.current !== e.pointerId && e.pointerType !== "pen")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     drawing.current = true;
+    doigt.current = e.pointerId;
     const p = point(e),
       g = e.currentTarget.getContext("2d")!;
     g.beginPath();
@@ -87,19 +91,19 @@ export function SignaturePad({
     grow(p.x, p.y);
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawing.current) return;
+    if (!drawing.current || doigt.current !== e.pointerId) return;
     const p = point(e),
       g = e.currentTarget.getContext("2d")!;
     g.lineTo(p.x, p.y);
     g.stroke();
     grow(p.x, p.y);
   };
-  const up = () => {
-    if (!drawing.current) return;
+  const up = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current || doigt.current !== e.pointerId) return;
     drawing.current = false;
     const b = bounds.current,
       c = canvas.current!;
-    if (!b || b.x1 - b.x0 < 15) return;
+    if (!b || Math.max(b.x1 - b.x0, b.y1 - b.y0) < 15) return;
     // Recadrage sur le tracé (marge 6 px), largeur ramenée à 400 px au plus : PNG léger.
     const ratio = c.width / c.clientWidth,
       m = 6;

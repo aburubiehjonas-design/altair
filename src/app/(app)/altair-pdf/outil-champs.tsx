@@ -176,9 +176,15 @@ export function PageOrder({
           <li
             key={`${p}-${i}`}
             draggable
-            onDragStart={() => setDrag(i)}
+            onDragStart={(e) => {
+              // Firefox ne commence pas un glissement sans contenu.
+              e.dataTransfer.setData("application/x-altair-page", String(i));
+              setDrag(i);
+            }}
+            onDragEnd={() => setDrag(null)}
             onDragOver={(e) => e.preventDefault()}
-            onDrop={() => {
+            onDrop={(e) => {
+              e.preventDefault();
               if (drag !== null) moveTo(drag, i);
               setDrag(null);
             }}

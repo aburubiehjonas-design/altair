@@ -46,6 +46,7 @@ export function Grab({
   const b = live ?? box;
   const down = (e: RPointerEvent, size: boolean) => {
     e.stopPropagation();
+    if (e.button !== 0) return;
     onSelect();
     if (pinned && !selected) return;
     const page = (e.currentTarget as HTMLElement).closest("[data-pdf-page]")!.getBoundingClientRect();
@@ -56,6 +57,8 @@ export function Grab({
     const s = start.current;
     if (!s) return;
     e.stopPropagation();
+    // Bouton lâché sans que la page le sache (clic droit, hors de la fenêtre) : le geste est fini (C11-190).
+    if (!e.buttons) return up(e);
     const [dx, dy] = [(e.clientX - s.x) / s.w, (e.clientY - s.y) / s.h];
     // Un doigt qui tremble n'est pas un déplacement.
     if (!live && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 4) return;

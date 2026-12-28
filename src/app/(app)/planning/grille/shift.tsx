@@ -165,6 +165,7 @@ function useEdgeResize(shift: ShiftView) {
     onPointerDown: (ev: React.PointerEvent) => {
       ev.stopPropagation();
       ev.preventDefault();
+      if (ev.button !== 0) return;
       (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
       const s = toMin(shift.startTime);
       let e = toMin(shift.endTime);
@@ -175,6 +176,12 @@ function useEdgeResize(shift: ShiftView) {
     onPointerMove: (ev: React.PointerEvent) => {
       const d = drag.current;
       if (!d) return;
+      if (!ev.buttons) {
+        drag.current = null;
+        setActive(false);
+        setPreview(null);
+        return;
+      }
       const r = compute(d, ev.clientX);
       if (r.s !== d.s || r.e !== d.e) d.moved = true;
       if (d.moved) setPreview({ startTime: toHHMM(r.s), endTime: toHHMM(r.e), minutes: r.e - r.s });
