@@ -736,7 +736,7 @@ const DECONGELER: Definition = {
 
 /** « Coupure de courant pendant 3 heures, le poisson est encore bon ? » : on mesure, aucune durée ne suffit à répondre. */
 const SANS_COURANT =
-  /(?<= |^)(?:(?:coupures?|pannes?) (?:de |d |du )?(?:courant|electricite|electriques?|secteur)|plus (?:de |d )(?:courant|electricite)|sans (?:courant|electricite)|(?:courant|electricite) (?:(?:a|est|etait|vient d etre|a ete) )?(?:encore |toujours |deja )?(?:saute|coupee?|disjoncte)|(?:a|ont|avez) coupee? (?:l |le |notre |mon )?(?:courant|electricite)|plus (?:de |aucune )?lumiere (?:\w+ ){0,2}(?:tout le (?:restaurant|resto)|partout|nulle part)|disjonct\w*)(?= |$)/;
+  /(?<= |^)(?:(?:coupures?|pannes?) (?:de |d |du )?(?:courant|electricite|electriques?|secteur)|plus (?:de |d )(?:courant|electricite)|sans (?:courant|electricite)|(?:courant|electricite) (?:(?:a|est|etait|vient d etre|a ete) )?(?:encore |toujours |deja )?(?:saute(?! (?:tout le temps|sans arret|souvent|encore))|coupee?|disjoncte)|(?:a|ont|avez) coupee? (?:l |le |notre |mon )?(?:courant|electricite)|plus (?:de |aucune )?lumiere (?:\w+ ){0,2}(?:tout le (?:restaurant|resto)|partout|nulle part)|disjonct\w*)(?= |$)/;
 const COURANT_COUPE: Definition = {
   titre: "Coupure de courant et produits froids",
   texte: `La durée ne suffit pas pour répondre : mesurez les produits. Au plus : ${limiteDe("viande_hachee")} pour la viande hachée et le poisson, ${limiteDe("plat_prepare")} pour les plats préparés, ${limiteDe("viande")} pour la viande et la volaille. Plus chaud, sans savoir depuis quand : jetez. Un produit décongelé ne se recongèle pas. Pendant la coupure, gardez les portes fermées. Notez l'heure, les températures et ce que vous jetez : votre assurance peut le demander.`,
@@ -745,7 +745,7 @@ const COURANT_COUPE: Definition = {
 
 /** « Le disjoncteur saute » : trouver l'appareil en cause, avant de parler des produits froids (C06-232). */
 const DISJONCTE =
-  /(?<= |^)(?:(?:disjoncteurs?|plombs?|fusibles?) (?:\w+ ){0,3}(?:saut\w*|tomb\w*|declench\w*|grille\w*|remont\w*|disjonct\w*|part|partent)|(?:fait|font) (?:tout )?(?:sauter|disjoncter)|(?:ca|tout) (?:a )?disjonct\w*)(?= |$)/;
+  /(?<= |^)(?:(?:disjoncteurs?|compteurs?(?: electriques?)?|plombs?|fusibles?|courant(?= saute (?:tout le temps|sans arret|souvent|encore))) (?:\w+ ){0,3}(?:saut\w*|tomb\w*|declench\w*|grille\w*|remont\w*|disjonct\w*|part|partent)|(?:fait|font) (?:tout )?(?:sauter|disjoncter)|(?:ca|tout) (?:a )?disjonct\w*)(?= |$)/;
 const DISJONCTEUR: Definition = {
   titre: "Le disjoncteur saute",
   texte:

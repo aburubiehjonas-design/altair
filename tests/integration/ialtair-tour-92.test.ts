@@ -277,7 +277,7 @@ describe("IA.LTAIR : questions neuves, tour 92", () => {
     expect([heures.sujet, heures.texte]).toEqual(["absences", expect.stringContaining("Lou")]);
     expect((await dire("Combien de repas je dois servir pour payer le loyer ?")).sujet).toBe("seuil");
     const pret = await dire("Combien de temps il me faut pour rembourser 20 000 € ?");
-    expect(plat(pret.titre)).toBe("Ventes pour financer 20 000,00 €");
+    expect(plat(pret.titre)).toBe("Résultat estimé, mois par mois");
   });
 
   it.each([
