@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.17800.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
+**28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
 
 
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.

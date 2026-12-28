@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.17800.0 : aide, nouveautés 0.3081 à 0.3131 et guides rejoués (tours 152 à 154)
+- [x] v0.3149.0 : aide, nouveautés 0.3081 à 0.3131 et guides rejoués (tours 152 à 154)
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
 - [x] v0.3107.0 : audit 360° chantier 11, tours 122 à 124 : bouton retour à jour après une création (C11-165), plan sanitaire validé qui le reste (C11-166), retour d'un élément HACCP sans doublon (C11-167).
