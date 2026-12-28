@@ -5,6 +5,7 @@
  */
 import { normaliser } from "@/lib/ialtair/texte";
 import { dangerDit } from "@/lib/ialtair/urgences";
+import { callNumbers } from "@/lib/search/numeros";
 import { nearWord } from "@/lib/search/pages";
 
 export interface Emergency {
@@ -52,9 +53,6 @@ const A_UNE_LETTRE = [
   "defibrillateur",
 ];
 
-/** Du 15 au 3114 (prévention du suicide) : ceux que les consignes citent. */
-const NUMEROS_D_APPEL = ["15", "17", "18", "112", "114", "115", "119", "3114", "3919"];
-
 export function emergencyFor(q: string): Emergency | null {
   const typed = normaliser(q).trim();
   if (!typed) return null;
@@ -66,6 +64,6 @@ export function emergencyFor(q: string): Emergency | null {
     title: found.titre,
     text: found.texte,
     source: found.source ?? null,
-    numbers: NUMEROS_D_APPEL.filter((n) => new RegExp(`\\ble ${n}\\b`).test(found.texte)),
+    numbers: callNumbers(found.texte),
   };
 }

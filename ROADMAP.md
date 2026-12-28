@@ -6,6 +6,11 @@
 **28/12/2026 (v0.3082.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 **28/12/2026 (v0.3090.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).
 
+**28/12/2026 (v0.3099.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
+
+**28/12/2026 (v0.15870.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
+
+**28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
 **28/12/2026 (v0.3069.0)** : Marketing, tours 108 à 110 : la fête, le plat ou l'avis que l'équipe vient de publier elle-même ne repart plus tout seul, photo retirée d'Instagram jamais reprise sur Xiaohongshu.
 **27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
 **28/12/2026 (v0.3064.0)** : HACCP, tour 104 : produit refusé noté comme tel, livraison de plus de 100 produits, poste retiré à réactiver.
