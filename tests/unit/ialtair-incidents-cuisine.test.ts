@@ -55,6 +55,13 @@ describe("incidents de cuisine", () => {
       ["Quand est-ce qu'il faut nettoyer la chambre froide ?", "chambre froide"],
     ] as const)
       expect(nommeDansRegistre(normaliser(q)), q).toEqual({ quoi: "methode", nom });
+    // Les mains et les plaies ne sont pas des postes du plan (CA01-12).
+    for (const q of ["Quand laver les mains ?", "Quel produit pour nettoyer une plaie ?"])
+      expect(nommeDansRegistre(normaliser(q)), q).toBeNull();
+    expect(nommeDansRegistre(normaliser("Quand nettoyer le lave-mains ?"))).toEqual({
+      quoi: "methode",
+      nom: "lave mains",
+    });
     // Le ramonage obligatoire de la hotte garde sa réponse.
     expect(nommeDansRegistre(normaliser("Tous les combien on nettoie la hotte ?"))).toBeNull();
   });

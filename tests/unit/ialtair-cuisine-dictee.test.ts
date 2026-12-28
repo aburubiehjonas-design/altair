@@ -81,6 +81,7 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["On a jeté combien de kilos cette semaine ?", "qu est ce qu on a jete cette semaine"],
     ["Montre les photos d'étiquettes d'hier", "les etiquettes faites hier"],
     ["Quand est-ce qu'il faut refaire le PMS ?", "le pms est a jour"],
+    ["Le PMS est à refaire quand ?", "le pms est a jour"],
     ["Qu'est-ce qui est en cours de décongélation ?", "quels produits decongelent"],
   ])("tours 119 à 125 (C01-458 à C01-495) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);

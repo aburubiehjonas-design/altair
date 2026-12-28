@@ -64,7 +64,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `les etiquettes faites${m[1] ? ` ${m[1]}` : ""}`,
   ],
   [
-    /^quand (?:est ce que? )?(?:il )?(?:faut(?: il)?|je dois|on doit|dois je|doit on) (?:refaire|revoir|mettre a jour|revalider) (?:le |mon |notre )?(?:pms|plan de maitrise sanitaire)$/,
+    /^quand (?:est ce que? )?(?:il )?(?:faut(?: il)?|je dois|on doit|dois je|doit on) (?:refaire|revoir|mettre a jour|revalider) (?:le |mon |notre )?(?:pms|plan de maitrise sanitaire)$|^(?:le |mon |notre )?(?:pms|plan de maitrise sanitaire) (?:est |il est )?a (?:refaire|revoir|revalider) quand$/,
     () => "le pms est a jour",
   ],
   [/^qu est ce qui est en cours de decongelation$/, () => "quels produits decongelent"],

@@ -64,6 +64,9 @@ const POSTES = [
 ];
 
 /** « Avec quel produit nettoyer la hotte ? » : le produit et la fréquence écrits dans le plan de nettoyage (C01-494). */
+const DU_CORPS = mot(
+  "(?<!lave )mains?|peau|plaies?|coupures?|brulures?|blessures?|doigts?|bras|yeux|visage|cheveux|corps",
+);
 const NETTOYER = "(?:nettoyer|nettoie|nettoyons|laver|lave|desinfecter|desinfecte|degraisser|degraisse)";
 const METHODES = [
   new RegExp(
@@ -97,7 +100,8 @@ export function nommeDansRegistre(texte: string): Nomme | null {
   if (duree) return { quoi: "refroidi", nom: duree };
   for (const re of METHODES) {
     const nom = lire(re);
-    if (nom) return { quoi: "methode", nom };
+    // « Quand laver les mains ? » n'est pas le poste « lave-mains », ni une plaie un poste (CA01-12).
+    if (nom && !DU_CORPS.test(nom)) return { quoi: "methode", nom };
   }
   if (CONSEIL.test(texte)) return null;
   // « Quel est le numéro de certibiocide ? » renvoyait aux fiches de l'équipe (C01-434).
