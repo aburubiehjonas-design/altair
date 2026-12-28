@@ -1,28 +1,33 @@
-/** Recherche générale : restaurants, réservations, devis et demandes de groupe. */
+/** Recherche générale : restaurants, réservations et demandes de groupe. */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { contientMots } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { searchKey } from "@/lib/search/pages";
 import { leadHref } from "@/lib/commercial/rules";
+import { addDays, statusLabel } from "@/lib/reservations/rules";
+import { TO_RECORD_DAYS } from "@/lib/services/reservations/reservations-google";
 import { frDate, type Recherche } from "@/lib/services/core/search-commun";
 
 const CLOSED_LEAD: Record<string, string> = { gagne: "gagnée", perdu: "perdue" };
 
-/** Restaurants, réservations, devis et demandes de groupe. */
+/** Restaurants, réservations et demandes de groupe. */
 export function chercherClientele(r: Recherche) {
-  const { ctx, today, dbx, q, can, org, estIn, telephone, siret, memeCode, chercher } = r;
-  // Un de ses restaurants, par son nom, sa ville ou son SIRET : son accueil, ou sa fiche quand il n'y en a qu'un.
+  const { ctx, today, dbx, q, can, org, estIn, telephone, siret, chercher } = r;
+  // Un de ses restaurants, par son nom, sa société, sa ville ou son SIRET : son accueil, ou sa fiche quand il n'y en a qu'un.
   chercher("restaurants", (max) =>
     listEstablishments(ctx, dbx).then((rows) => ({
       key: "restaurants",
       label: "Restaurants",
       items: rows
-        .filter(({ e }) => {
+        .filter(({ e, companyName }) => {
           // Début d'un mot seulement : « sel » ne donne pas tous les restaurants de Marseille.
           const text = ` ${searchKey(`${e.name} ${e.city ?? ""} ${e.siret ?? ""}`)}`;
           const words = searchKey(siret ?? q).split(" ");
+          // Raison sociale lue sur un courrier : en entier, sans quoi « SARL » donnerait tous les restaurants (C08-285).
+          const company = searchKey(companyName);
+          if (company.length > 2 && searchKey(q) === company) return true;
           // « 🍕 », « %%% » : aucune lettre à chercher, et tous les restaurants répondaient (C08-263).
           return q.length > 2 && !!words[0] && words.every((w) => text.includes(` ${w}`));
         })
@@ -42,6 +47,13 @@ export function chercherClientele(r: Recherche) {
 
   if (can("reservations.view")) {
     const r = schema.reservations;
+    const past = sql`${r.day} < ${today}`;
+    // Une réservation passée n'a plus de page : la fiche du client la raconte, à qui peut l'ouvrir. Sans fiche, seule une
+    // venue encore à noter se retrouve dans la liste (C08-283).
+    const toRecord = can("reservations.manage")
+      ? and(gte(r.day, addDays(today, -TO_RECORD_DAYS)), inArray(r.status, ["confirmee", "en_attente"]))
+      : undefined;
+    const withPage = or(gte(r.day, today), toRecord, can("customers.view") ? isNotNull(r.customerId) : undefined);
     // Réservations à venir d'abord, puis les plus récentes.
     chercher("reservations", (max) =>
       dbx
@@ -53,12 +65,15 @@ export function chercherClientele(r: Recherche) {
           time: r.time,
           covers: r.covers,
           status: r.status,
+          customer: r.customerId,
+          listed: sql<boolean>`${or(gte(r.day, today), toRecord)}`,
         })
         .from(r)
         .where(
           and(
             eq(r.organizationId, org),
             estIn(r.establishmentId),
+            withPage,
             // Le client rappelle : son numéro ou son e-mail suffit, même s'il n'a pas de fiche client.
             or(
               contientMots([r.name, r.email], q),
@@ -68,7 +83,7 @@ export function chercherClientele(r: Recherche) {
             ),
           ),
         )
-        .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day))
+        .orderBy(past, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day), asc(r.time), asc(r.id))
         .limit(max)
         .then((rows) => ({
           key: "reservations",
@@ -76,8 +91,17 @@ export function chercherClientele(r: Recherche) {
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: `${frDate(x.day)} à ${x.time} · ${pluriel(x.covers, "couvert")}`,
-            href: `/reservations/${x.id}`,
+            detail: [
+              `${frDate(x.day)} à ${x.time}`,
+              pluriel(x.covers, "couvert"),
+              x.status !== "confirmee" && statusLabel(x.status).toLowerCase(),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            // La liste de Marketing › Réservations, déjà filtrée sur ce client : confirmer, changer ou annuler s'y fait.
+            href: x.listed
+              ? `/reservations-google?${new URLSearchParams({ e: x.est, q: x.name.slice(0, 80) })}#reservations`
+              : `/clients/${x.customer}`,
             est: x.est,
           })),
         })),
@@ -85,39 +109,6 @@ export function chercherClientele(r: Recherche) {
   }
 
   if (can("quotes.view")) {
-    const d = schema.quotes;
-    chercher("devis", (max) =>
-      dbx
-        .select({
-          id: d.id,
-          est: d.establishmentId,
-          number: d.number,
-          title: d.title,
-          client: d.clientName,
-          company: d.clientCompany,
-        })
-        .from(d)
-        .where(
-          and(
-            eq(d.organizationId, org),
-            estIn(d.establishmentId),
-            or(contientMots([d.number, d.title, d.clientName, d.clientCompany], q), memeCode(d.number)),
-          ),
-        )
-        .orderBy(desc(d.issuedOn))
-        .limit(max)
-        .then((rows) => ({
-          key: "devis",
-          label: "Devis",
-          items: rows.map((x) => ({
-            id: x.id,
-            title: `${x.number} · ${x.title}`,
-            detail: [x.client, x.company].filter(Boolean).join(" · "),
-            href: `/devis/${x.id}`,
-            est: x.est,
-          })),
-        })),
-    );
     const l = schema.leads;
     chercher("commercial", (max) =>
       dbx

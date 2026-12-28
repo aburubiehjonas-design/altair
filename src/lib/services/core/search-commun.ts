@@ -21,7 +21,6 @@ const SEARCH_FAMILIES = [
   "fiches",
   "restaurants",
   "reservations",
-  "devis",
   "commercial",
   "documents",
   "tickets",
@@ -44,6 +43,7 @@ const SEARCH_FAMILIES = [
   "suivi",
   "inventaires",
   "recurrentes",
+  "categories",
 ] as const;
 export type SearchFamily = (typeof SEARCH_FAMILIES)[number];
 /** Famille lue dans l'adresse ; une valeur inconnue revient à la recherche complète. */
