@@ -15,6 +15,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { logged } from "@/lib/fallback";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { strFromU8, strToU8 } from "fflate";
 import {
   compteur,
@@ -36,13 +37,14 @@ import { hasWords, missingAmounts, signsMissing, wordRetention } from "./retenti
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
-import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
+import { OCR_MAX_PAGES_PER_JOB, PDF_MAX_FILE_BYTES, frBytes } from "./limits";
 import { printedOnly } from "./printed-cells";
 import { widenColumns } from "./column-widths";
 import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
+import { searchableScans } from "./hidden-layer";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
-import { framedPages, slidesText } from "./office-place";
+import { framedPages, hasFills, shapeRanks, slidesText } from "./office-place";
 import { drawnAsPictures, drawnFields, onePageSize, rewrittenText } from "./slide-rewrite";
 import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
@@ -734,6 +736,8 @@ const BESIDE_MS = 60_000;
 const MOST_FRAMED_BYTES = 200 * 1024 * 1024;
 /** Pages relues ensemble au contrôle d'un Word en cadres. */
 const FRAMED_SLICE = 10;
+/** Mots relus ensemble au plus : un texte justifié donne un cadre par mot, et le temps croît comme leur carré. */
+const SLICE_WORDS = 1_500;
 /** Temps laissé à la reprise d'une présentation en cadres : au-delà, le document suivi est livré. */
 const SLIDES_MS = 60_000;
 type Sheet = { w: number; h: number; blocks: { text: string }[][][] };
@@ -808,6 +812,9 @@ export async function pdfVersOffice(
   requirePdfPermission(p, "copy");
   const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
   let scans = 0;
+  /** Scans cherchables gardés en image : trop nombreux pour être relus, ou presque sans mot. */
+  let images = 0;
+  let tooMany = false;
   const refuse = () => {
     // Une page de photo, même sans un mot, fait une diapositive : elle n'est pas refusée.
     if (scanned && target === "docx")
@@ -817,14 +824,23 @@ export async function pdfVersOffice(
   };
   let sourceText = p.seenText.join("\n");
   let from = p.viewPath;
-  if (target === "pptx") {
+  // Un scan rendu cherchable : LibreOffice dessinerait son texte invisible par-dessus l'image, chaque mot paraîtrait deux fois.
+  const searchable =
+    mode === "auto"
+      ? await searchableScans(p.viewPath).catch(logged("altair-pdf-scans-cherchables", new Set<number>()))
+      : new Set<number>();
+  if (target === "pptx" || searchable.size) {
     const upright = await uprightText(dir, p.viewPath);
-    const written = upright.pages.some((x) => !x.blocks.length)
-      ? await scansWithText(dir, p, upright.path, upright.pages)
-      : null;
+    const written =
+      searchable.size || upright.pages.some((x) => !x.blocks.length)
+        ? await scansWithText(dir, p, upright.path, upright.pages, searchable)
+        : null;
     if (written) {
       ({ path: from, scans } = written);
-      sourceText += `\n${written.read}`;
+      tooMany = written.many;
+      images = written.pictures;
+      const kept = p.seenText.filter((_, i) => !searchable.has(i + 1));
+      sourceText = `${kept.join("\n")}\n${written.read}`;
     }
   }
   if (mode !== "modifiable") refuse();
@@ -868,17 +884,33 @@ export async function pdfVersOffice(
       const frames = parMorceaux(linkedFrames(read[i]!, page.links, sizes[i]!.blocks.flat(2)));
       read[i] = (await frames.catch(logged("altair-pdf-liens", null))) ?? read[i]!;
     }
+    // Pages à aplats : leur ordre de dessin est lu dans une seconde conversion ; sans lui, elles sortent comme avant.
+    const filled = files.filter((_, i) => hasFills(read[i]!));
+    if (filled.length)
+      await soffice(dir, ["--infilter=writer_pdf_import", "--convert-to", "odt", ...filled], apart, timeoutMs).catch(
+        logged("altair-pdf-ordre-dessins", null),
+      );
+    const ranks: (Map<string, number> | undefined)[] = [];
+    for (const f of files) {
+      const odt = filled.includes(f) ? await readFile(f.replace(/pdf$/, "odt")).catch(() => null) : null;
+      ranks.push(odt ? shapeRanks(odt) : undefined);
+      await setImmediate();
+    }
     const together = async (name: string, from: number, to: number) => {
-      const whole = await framedPages(read.slice(from, to), sizes.slice(from, to));
+      const whole = await framedPages(read.slice(from, to), sizes.slice(from, to), ranks.slice(from, to));
       if (!whole) throw refused;
       await writeFile(join(out, name), whole);
       return join(out, name);
     };
     const file = await together("cadres.docx", 0, read.length);
     const slices: string[] = [];
-    if (read.length > FRAMED_SLICE)
-      for (let i = 0; i < read.length; i += FRAMED_SLICE)
-        slices.push(await together(`tranche-${i}.docx`, i, i + FRAMED_SLICE));
+    for (let from = 0; from < read.length;) {
+      let [to, words] = [from, 0];
+      do words += sizes[to++]!.blocks.flat(2).length;
+      while (to < read.length && to - from < FRAMED_SLICE && words + sizes[to]!.blocks.flat(2).length <= SLICE_WORDS);
+      if (to - from < read.length) slices.push(await together(`tranche-${from}.docx`, from, to));
+      from = to;
+    }
     return { file, slices: slices.length ? slices : [file] };
   };
   const convert = async (pdf: string, tag: string, timeoutMs?: number) => {
@@ -1076,7 +1108,12 @@ export async function pdfVersOffice(
             "Aucun texte n'a été trouvé : seuls les images et les dessins sont repris. Si c'est un scan, vérifiez qu'il est net.",
           ]
         : []),
-      ...(scans
+      ...(images && !texte
+        ? [
+            `${pluriel(images, "page scannée gardée", "pages scannées gardées")} en image, sans texte modifiable${tooMany ? ` : divisez le document en morceaux de ${OCR_MAX_PAGES_PER_JOB} pages pour qu'elles soient lues` : " : trop peu de mots s'y lisent"}.`,
+          ]
+        : []),
+      ...(scans && !texte
         ? [
             `${pluriel(scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
           ]
@@ -1089,12 +1126,25 @@ export async function pdfVersOffice(
   if (target === "docx" && (mode === "texte" || long || failed(checks))) {
     // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
     file = await pdfVersWordTexte(dir, p.viewPath);
-    checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
+    // Repris du PDF d'origine, texte invisible des scans compris : c'est à lui qu'il est comparé.
+    checks = await reread(dir, file, p.info.pages, p.seenText.join("\n"), target, "texte");
     texte = true;
   }
   const run = asRun(texte);
   if (!failed(checks)) return run;
   const kept = await reordered([...attempts, { checks, run }]);
+  if (!kept && target === "docx" && searchable.size) {
+    // Un scan dont presque rien ne se lit (graphique, plan) : son image est gardée, plutôt que de tout refuser.
+    const pictures = await scansWithText(dir, p, p.viewPath, await layoutOf(p.viewPath), searchable, true);
+    sourceText = p.seenText.filter((_, i) => !searchable.has(i + 1)).join("\n");
+    const plain =
+      pictures && (await convert(pictures.path, "images").catch(logged("altair-pdf-scans-cherchables", null)));
+    if (plain && !failed(plain.checks)) {
+      ({ file, checks } = plain);
+      [scans, images] = [0, searchable.size];
+      return asRun(false);
+    }
+  }
   return kept ? { ...kept.run, outputs: kept.run.outputs.map((x) => ({ ...x, checks: kept.checks })) } : run;
 }
 
