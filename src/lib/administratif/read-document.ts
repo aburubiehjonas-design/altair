@@ -264,15 +264,21 @@ const TITLE =
  * demandé au contrôle (C05-170). Le premier intitulé décide : une facture qui cite son devis reste une facture.
  */
 const NOT_A_PIECE =
-  /^(?:devis|proposition commerciale|(?:(?:bon|confirmation|accuse de reception) de )?(?:votre )?commande|bon de livraison|mise en demeure|(?:lettre de )?relance|rappel de paiement|quittance de loyer|releve (?:de compte|bancaire)|constat amiable)\b/;
+  /^(?:devis|proposition commerciale|(?:(?:bon|confirmation|accuse de reception) de )?(?:votre )?commande|bon de livraison|mise en demeure|(?:lettre de )?relance|rappel de paiement|quittance de loyer|releve (?:de compte|bancaire)|constat amiable)\b(?! ?:)/;
+/** Le vrai intitulé après une référence (« Commande n° 55 », puis « FACTURE N° 12 »). */
+const REAL_TITLE = /^(?:facture(?: ?$| n ?[°o]| du\b)|n ?[°o] (?:de )?facture)/;
 function onlyNames(text: string, name: string): boolean {
   if (!text.trim()) return NOT_A_PIECE.test(name);
-  for (const line of text.split(/\r?\n/).slice(0, 15)) {
-    const l = legible(line).trim();
-    if (NOT_A_PIECE.test(l)) return true;
-    if (l.length < 100 && TITLE.test(l)) return false;
-  }
-  return false;
+  const lines = text
+    .split(/\r?\n/)
+    .slice(0, 15)
+    .map((x) => x.trim());
+  const at = lines.findIndex((x) => NOT_A_PIECE.test(legible(x)));
+  if (at < 0 || lines.slice(0, at).some((x) => x.length < 100 && TITLE.test(legible(x)))) return false;
+  // Écrit en capitales, l'intitulé suivant est celui du papier ; en minuscules, une prestation du devis.
+  return !lines
+    .slice(at + 1)
+    .some((x) => REAL_TITLE.test(legible(x)) || (x === x.toUpperCase() && legible(x).search(TITLE) === 0));
 }
 /** Matériel loué ou en crédit-bail : « bailleur » et « preneur » y sont écrits, ce n'est pas le bail du local (C05-170). */
 const LEASED = /\b(?:credit.?bail|location (?:longue duree|financiere|de materiels?|d'equipements?))\b/;

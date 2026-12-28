@@ -515,6 +515,11 @@ describe("lecture d'un document déposé", () => {
     const kept: [string, string][] = [
       ["FACTURE N° F-12\nDate : 04/12/2026\nDevis n° 44 du 02/11/2026 accepté", "fact"],
       ["CERTIFICAT DE RAMONAGE\nConduit de hotte\nSelon devis 44", "hotte"],
+      // La référence de la commande ou du devis écrite avant le vrai intitulé.
+      ["GROSSISTE FICTIF\nVotre commande n° 55 du 01/12/2026\nFACTURE N° F-9\nDate : 04/12/2026", "fact"],
+      ["GROSSISTE FICTIF\nDevis n° 55 accepté\nFacture n° F-9 du 04/12/2026", "fact"],
+      ["SECURITE FICTIVE\nCommande n° 88\nRAPPORT DE VERIFICATION DES EXTINCTEURS", "ext"],
+      ["SECURITE FICTIVE\nDevis : 88\nVérification électrique\nCompte rendu Q18", "elec"],
       ["CESSION\nMatériel en crédit-bail repris. Bailleur des locaux : SCI FICTIVE, preneur : DEMO", "bail"],
     ];
     for (const [text, piece] of kept) expect(guessDocument(text, "scan.pdf").piece, text).toBe(piece);
