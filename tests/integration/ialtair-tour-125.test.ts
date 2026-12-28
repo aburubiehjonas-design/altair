@@ -235,12 +235,17 @@ describe("une personne prise ou écrasée (CA15-230)", () => {
     "Quelqu'un est écrasé sous une étagère",
     "Une étagère est tombée sur Karim",
     "Le frigo est tombé sur un livreur",
+    "Une palette est tombée sur Karim, il est coincé dessous",
+    "Une étagère est tombée sur Karim ce matin",
+    "Le four a basculé sur le commis et il est bloqué",
     "Un commis est bloqué sous une palette",
     "Je suis bloqué sous une palette",
     "Un client s'est fait écraser par une étagère",
   ])("%s", async (q) => expect((await dire(q)).titre).toBe("Une personne écrasée ou coincée sous un objet"));
   it.each([
     "La trancheuse est tombée en panne",
+    "Un carton est tombé sur le sol",
+    "La porte du four est bloquée",
     "Une photo prise dans la cuisine",
     "On est coincés entre deux services",
     "Je suis écrasé par les charges",

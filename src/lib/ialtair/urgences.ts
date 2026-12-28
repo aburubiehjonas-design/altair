@@ -413,7 +413,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        `(?:${PERSONNES}|je|j|on|nous) (?:\\w+ ){0,5}?(?:ecraser?|ecrasee?s?|coincee?s?|bloquee?s?|prise?s?|ensevelie?s?|enfouie?s?) (?:par (?:\\w+ )?(?:${LOURD})|(?:sous|contre|entre)(?! (?:pression|controle|contrat|deux (?:services?|feux|clients?|rendez vous)|midi|les charges?|la paperasse)))|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus) (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:\\w+ )?(?:${UNE_PERSONNE}|lui|elle|moi|nous|eux|elles)|(?:${LOURD}) (?:\\w+ ){0,3}?(?:ecrase|coince)e? (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:${UNE_PERSONNE})`,
+        `(?:${PERSONNES}|je|j|on|nous) (?:\\w+ ){0,5}?(?:ecraser?|ecrasee?s?|coincee?s?|bloquee?s?|prise?s?|ensevelie?s?|enfouie?s?) (?:par (?:\\w+ )?(?:${LOURD})|(?:sous|contre|entre)(?! (?:pression|controle|contrat|deux (?:services?|feux|clients?|rendez vous)|midi|les charges?|la paperasse)))|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus) (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:\\w+ )?(?:${UNE_PERSONNE}|lui|elle|moi|nous|eux|elles)|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus)(?= ).*(?<= )(?:coincee?s?|ecrasee?s?|bloquee?s?|dessous)|(?:${PERSONNES}|je) (?:\\w+ ){0,3}?(?:coincee?s?|ecrasee?s?|bloquee?s?) (?:en )?dessous|(?:${LOURD}) (?:\\w+ ){0,3}?(?:ecrase|coince)e? (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:${UNE_PERSONNE})`,
       ),
     ],
     sauf: mots("combien|prix|planning|chiffres?|charges? de travail"),
