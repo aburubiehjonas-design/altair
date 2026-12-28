@@ -9,6 +9,7 @@ import { reviewAssignees } from "@/lib/services/marketing/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/marketing/reputation";
 import { canPublishReply, publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { PageHeader } from "@/components/ui/primitives";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { frDay } from "../ui";
 import { REMOVED_BY_PERSON, cancelledReplyText } from "@/lib/reputation/reponse-annulee";
 import { requestNow } from "@/lib/request-now";
@@ -31,6 +32,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const sent = sentimentOf(r.rating);
   const people = manage ? await reviewAssignees(s.ctx, r.establishmentId) : [];
   const pub = (await publicationsFor(s.ctx, [r.id])).get(r.id) ?? null;
+  /** Avis supprimé chez Google : un formulaire de réponse ne mènerait nulle part (C04-392). */
+  const deleted = pub?.lastError === REVIEW_GONE;
   /** Avis lu sur une fiche reliée : la réponse relue (ou modifiée) part sur Google d'ici, sans copier-coller. */
   const canPublish = manage && (await canPublishReply(s.ctx, r));
   /** Réponse gardée dans ALTAIR seulement (saisie à la main) : on propose de la publier, pas de « modifier » une réponse en ligne. */
@@ -67,7 +70,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <ReponsePrevue r={r} pub={pub} manage={manage} rejected={rejected} stopped={stopped} leaving={leaving} />
           )}
         </div>
-        {manage && !ready && (
+        {manage && !ready && !deleted && (
           <Repondre
             g={g}
             sent={sent}
@@ -80,7 +83,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         )}
         {/* Au téléphone : l'avis, puis la réponse, puis le suivi interne. */}
         {manage && (
-          <div className={`min-w-0 space-y-6 ${ready ? "xl:col-start-2 xl:row-span-2 xl:row-start-1" : ""}`}>
+          <div className={`min-w-0 space-y-6 ${ready || deleted ? "xl:col-start-2 xl:row-span-2 xl:row-start-1" : ""}`}>
             <Responsable g={g} people={people} moi={s.ctx.userId} />
             <NoteInterne r={r} />
             <Supprimer id={r.id} canPublish={canPublish} />

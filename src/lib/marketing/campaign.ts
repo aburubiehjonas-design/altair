@@ -34,7 +34,8 @@ export function adaptCampaignText(text: string, site: { name: string; city: stri
 }
 
 export type SitePostStatus = string | null;
-export type CampaignSiteState = "a_valider" | "valide" | "publie" | "partiel" | "echec" | "expire" | "annule";
+export type CampaignSiteState =
+  "a_valider" | "valide" | "publie" | "partiel" | "echec" | "expire" | "retire" | "annule";
 
 export const CAMPAIGN_SITE_STATES: Record<CampaignSiteState, { label: string; tone: string }> = {
   a_valider: { label: "À valider sur place", tone: "warning" },
@@ -43,6 +44,7 @@ export const CAMPAIGN_SITE_STATES: Record<CampaignSiteState, { label: string; to
   partiel: { label: "Publiée en partie", tone: "warning" },
   echec: { label: "Échec", tone: "danger" },
   expire: { label: "Pas validée à temps", tone: "danger" },
+  retire: { label: "Retirée depuis", tone: "neutral" },
   annule: { label: "Refusée ou annulée", tone: "neutral" },
 };
 
@@ -52,14 +54,14 @@ export function campaignPostState(s: SitePostStatus): CampaignSiteState | null {
   if (s === "brouillon" || s === "bloque" || s === "a_valider") return "a_valider";
   if (s === "planifie" || s === "publishing") return "valide";
   // Parties sur un seul des deux réseaux, ou restées sans validation : ce n'est ni « publiée » ni « refusée » (C04-264).
-  if (s === "publie" || s === "partiel" || s === "echec" || s === "expire") return s;
-  return "annule"; // annule, retire
+  if (s === "publie" || s === "partiel" || s === "echec" || s === "expire" || s === "retire") return s;
+  return "annule";
 }
 
 /** État d'un établissement d'après ses publications (actualité Google et/ou publication Instagram/Facebook). */
 export function campaignSiteState(google: SitePostStatus, social: SitePostStatus): CampaignSiteState {
   const states = [google, social].map(campaignPostState);
-  for (const s of ["echec", "a_valider", "partiel", "expire", "valide", "publie"] as const)
+  for (const s of ["echec", "a_valider", "partiel", "expire", "valide", "publie", "retire"] as const)
     if (states.includes(s)) return s;
   return "annule";
 }

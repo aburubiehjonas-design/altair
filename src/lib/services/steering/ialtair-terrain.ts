@@ -1523,7 +1523,7 @@ export const avis: Reponseur = async (d) => {
         }
       : {}),
     texte: s.count
-      ? `${tete}${tendance}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
+      ? `${tete}${tendance}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : s.replied < s.count ? "Aucun n'attend de réponse." : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [
