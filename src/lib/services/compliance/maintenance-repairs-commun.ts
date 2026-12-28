@@ -82,8 +82,10 @@ export function fillAmounts(typed: { amountHt: string | null; amountTtc: string 
   const { amountHt, amountTtc } = typed;
   const agrees = (a: string | null, b: string | null | undefined) =>
     !a || !b || toDecimal(a, "Montant").eq(toDecimal(b, "Montant"));
+  // Réparation gratuite, sous garantie : 0 € TTC fait 0 € HT, ce n'est pas un montant manquant (C06-377).
+  const free = !!amountTtc && toDecimal(amountTtc, "Montant TTC").isZero();
   return {
-    amountHt: amountHt ?? (agrees(amountTtc, read?.totalTtc) ? (read?.totalHt ?? null) : null),
+    amountHt: amountHt ?? (free ? "0.00" : agrees(amountTtc, read?.totalTtc) ? (read?.totalHt ?? null) : null),
     amountTtc: amountTtc ?? (agrees(amountHt, read?.totalHt) ? (read?.totalTtc ?? null) : null),
   };
 }
