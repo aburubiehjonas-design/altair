@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.16200.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
 **28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
 **28/12/2026 (v0.3095.0)** : HACCP, tours 105 à 107 : motif d'une livraison refusée dit partout, note du produit au dossier et à l'export, poste supprimé plus compté non fait, document jamais rangé dans un contrat remplacé (C01-399 à C01-403).
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
