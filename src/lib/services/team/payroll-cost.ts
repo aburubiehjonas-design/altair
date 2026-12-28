@@ -7,7 +7,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { debutDuCourant, morceaux } from "@/lib/cache/morceaux";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, like, lte, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -530,6 +530,56 @@ export async function payrollOverlapFlags(
   );
 }
 
+/** Coefficients lus chez l'ancienne société Pennylane : retirés des mois ouverts, gardés dans les mois clôturés (C07-215). */
+async function oublierCoefficientAncien(
+  organizationId: string,
+  establishmentId: string,
+  depuis: Date,
+  userId: string | null,
+  dbx: DB,
+): Promise<boolean> {
+  const [p, A] = [schema.payrollParameters, schema.auditLog];
+  const [relu] = await dbx
+    .select({ id: A.id })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        inArray(A.action, ["payroll.parameters.auto_pennylane", "payroll.parameters.auto_pennylane_erased"]),
+        sql`${A.after}->>'establishmentId' = ${establishmentId}`,
+        gt(A.createdAt, depuis),
+      ),
+    )
+    .limit(1);
+  if (relu) return false;
+  const closed = await closedMonthsIn(dbx, organizationId, establishmentId, "2000-01-01", "9999-12-31");
+  const open = closed.length ? addDays(monthBoundsOf(closed[closed.length - 1]!).to, 1) : "2000-01-01";
+  return dbx.transaction(async (tx) => {
+    const gone = await tx
+      .update(p)
+      .set({ employerChargePct: null, sourceNote: null })
+      .where(
+        and(
+          eq(p.organizationId, organizationId),
+          eq(p.establishmentId, establishmentId),
+          gte(p.effectiveFrom, open),
+          like(p.sourceNote, `${BOOKS_CHARGE_RATE_NOTE}%`),
+        ),
+      )
+      .returning({ from: p.effectiveFrom });
+    if (!gone.length) return false;
+    await writeAudit(tx, {
+      organizationId,
+      userId,
+      action: "payroll.parameters.auto_pennylane_erased",
+      entityType: "payroll_parameters",
+      entityId: establishmentId,
+      after: { establishmentId, from: gone.map((g) => g.from) },
+    });
+    return true;
+  });
+}
+
 /**
  * Coefficient de charges patronales tiré de la balance du comptable (audit « chiffres complets », 20/12/2026), appelé après
  * chaque lecture de Pennylane. Rien n'est saisi par le restaurant :
@@ -537,6 +587,8 @@ export async function payrollOverlapFlags(
  * - sinon ALTAIR enregistre le coefficient calculé (charges sociales ÷ salaires des 3 derniers mois finis), une seule fois
  *   par valeur : première version datée après le dernier mois clôturé (ou du 01/01/2000), puis une nouvelle version au
  *   1er du mois en cours quand le rapport change ;
+ * - autre société Pennylane reliée (`depuis`, C07-215) : le coefficient de l'ancienne quitte tous les mois ouverts, même si
+ *   la nouvelle n'a pas encore de paie à lire ; il restait sinon appliqué aux mois passés sans rien en dire ;
  * - un mois clôturé n'est jamais touché. Audit « payroll.parameters.auto_pennylane ». Interne (appel du connecteur).
  */
 export async function syncChargeRateFromBooks(
@@ -546,8 +598,10 @@ export async function syncChargeRateFromBooks(
   by: { userId: string | null },
   today: string,
   dbx: DB = defaultDb,
+  { depuis = null }: { depuis?: Date | null } = {},
 ): Promise<{ saved: string | null; reason: string | null }> {
   const r = chargeRateFromBooks(books, today);
+  const repart = !!depuis && (await oublierCoefficientAncien(organizationId, establishmentId, depuis, by.userId, dbx));
   if (r.pct === null) return { saved: null, reason: r.reason };
   const p = schema.payrollParameters;
   const versions = await dbx
@@ -573,7 +627,7 @@ export async function syncChargeRateFromBooks(
   if (!author) return { saved: null, reason: "Aucun propriétaire du compte pour signer la version." };
   const closed = await closedMonthsIn(dbx, organizationId, establishmentId, "2000-01-01", "9999-12-31");
   const afterClosed = closed.length ? addDays(monthBoundsOf(closed[closed.length - 1]!).to, 1) : null;
-  let from = current ? `${today.slice(0, 7)}-01` : "2000-01-01";
+  let from = current && !repart ? `${today.slice(0, 7)}-01` : "2000-01-01";
   if (afterClosed && afterClosed > from) from = afterClosed;
   const note = `${BOOKS_CHARGE_RATE_NOTE} : charges sociales ÷ salaires (${r.months.map(monthLabel).join(", ")}), à valider par l'expert-comptable.`;
   return dbx.transaction(async (tx) => {
