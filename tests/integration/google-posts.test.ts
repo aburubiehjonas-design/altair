@@ -1272,6 +1272,22 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     ).resolves.toBeTruthy();
   });
 
+  it("heure où Google ne reçoit rien : refusée à l'enregistrement et au déplacement (C04-378)", async () => {
+    const soir = MANUAL("2027-04-02T22:30", "Ce soir, concert dès 23 h.");
+    await expect(createGooglePost(E.ctx, est, soir, NOW)).rejects.toThrow(/entre 8 h et 22 h/);
+    await expect(createGooglePost(E.ctx, est, { ...soir, scheduledFor: "2027-04-02T07:59" }, NOW)).rejects.toThrow(
+      /entre 8 h et 22 h/,
+    );
+    const id = await createGooglePost(E.ctx, est, { ...soir, scheduledFor: "2027-04-02T21:59" }, NOW);
+    await expect(updateGooglePost(E.ctx, id, soir, NOW)).rejects.toThrow(/entre 8 h et 22 h/);
+    // Ancienne actualité déjà prévue la nuit : son texte se corrige sans devoir changer l'heure.
+    await db
+      .update(schema.googlePosts)
+      .set({ scheduledFor: new Date("2027-04-02T20:30:00Z") })
+      .where(eq(schema.googlePosts.id, id));
+    await expect(updateGooglePost(E.ctx, id, { ...soir, summary: "Concert ce soir." }, NOW)).resolves.toBeUndefined();
+  });
+
   it("fermeture de plusieurs jours : une seule actualité, sans la raison ; avis importé ancien ignoré", async () => {
     for (const d of ["2027-03-09", "2027-03-10", "2027-03-11"]) await close(d);
     await db.insert(schema.reviews).values({

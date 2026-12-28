@@ -12,8 +12,15 @@ import { CLOSED_THAT_DAY } from "@/lib/services/marketing/social-insights";
 import { announcesClosure } from "@/lib/social/deja-dit";
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { requestNow } from "@/lib/request-now";
-import { addDaysIso, frLongDay, LATE_APPROVAL_CONFIRM } from "@/lib/social/rules";
-import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
+import { addDaysIso, frLongDay } from "@/lib/social/rules";
+import {
+  EDITABLE,
+  LATE_NEWS_CONFIRM,
+  TOPIC_LABELS,
+  sourceLabel,
+  statusInfo,
+  type GooglePostStatus,
+} from "@/lib/google-posts/rules";
 import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import {
   OUTSIDE_MAX,
@@ -103,7 +110,7 @@ function PostCard({
       )}
       {late && (
         <p className="mt-1 text-xs font-medium text-warning" data-gpost-late>
-          Heure passée : validée, elle part tout de suite.
+          Heure passée : validée, elle part dans les 15 minutes, entre 8 h et 22 h.
         </p>
       )}
       {closed && !(p.status === "brouillon" && p.lastError) && (
@@ -126,7 +133,7 @@ function PostCard({
             hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
-            confirm={late ? LATE_APPROVAL_CONFIRM : undefined}
+            confirm={late ? LATE_NEWS_CONFIRM : undefined}
             buttonClass={small}
             className="space-y-0"
           />
