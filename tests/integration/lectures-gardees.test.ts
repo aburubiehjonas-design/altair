@@ -14,6 +14,7 @@ import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listTickets } from "@/lib/services/finance/sales-detail";
+import { getServerProductivity } from "@/lib/services/team/server-productivity";
 import { importSalesFile, listSalesTotals, revertImport } from "@/lib/services/finance/sales";
 import { jourParis } from "@/lib/format/date-heure";
 import { debutDuCourant, morceaux } from "@/lib/cache/morceaux";
@@ -655,6 +656,60 @@ describe("heures à confirmer du mois (C10-130)", () => {
       vi.useRealTimers();
     }
     await run(sql`DELETE FROM shifts WHERE establishment_id = ${est2}`);
+  });
+});
+
+describe("serveurs et productivité (tour 117)", () => {
+  it("suit ventes, heures, associations et salariés, et n'est refait que si une ligne change", async () => {
+    const org = A.ctx.organizationId,
+      user = A.ctx.userId,
+      AVRIL = { from: "2026-04-01", to: "2026-04-30" };
+    const lire = (dbx?: DB) => getServerProductivity(A.ctx, [est, est2], AVRIL, dbx);
+    await createEmployee(A.ctx, {
+      establishmentId: est2,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Modèle",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const qui = sql`(SELECT id FROM employees WHERE organization_id = ${org} AND first_name IN ('Zoé', 'Marc') AND birth_name = 'Modèle')`;
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-05-02T10:00:00Z") });
+    try {
+      await suivre(
+        lire,
+        [
+          ["vente", () => vente(org, user, est2, "2026-04-07", 300)],
+          ["vente de l'autre restaurant", () => vente(org, user, est, "2026-04-08", 90)],
+          [
+            "serveur associé",
+            () => sql`INSERT INTO sales_server_links (organization_id, establishment_id, server_key, server_label, employee_id, created_by)
+              VALUES (${org}, ${est2}, 'marc', 'Marc', ${qui}, ${user})`,
+          ],
+          [
+            "heures faites",
+            () => sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, validated_at, created_by)
+              VALUES (${org}, ${est2}, ${qui}, 'Salle', '2026-04-07', '10:00', '15:00', now(), ${user})`,
+          ],
+          [
+            "heures corrigées",
+            () => sql`UPDATE shifts SET end_time = '18:00' WHERE date = '2026-04-07' AND employee_id = ${qui}`,
+          ],
+          ["nom corrigé", () => sql`UPDATE employees SET first_name = 'Marc' WHERE id = ${qui}`],
+          [
+            "« pas un salarié »",
+            () => sql`UPDATE sales_server_links SET employee_id = NULL WHERE establishment_id = ${est2}`,
+          ],
+          ["association retirée", () => sql`DELETE FROM sales_server_links WHERE establishment_id = ${est2}`],
+          ["vente retirée", () => sql`DELETE FROM sales_entries WHERE business_date = '2026-04-07'`],
+        ],
+        horsMemoire,
+      );
+      expect(await lecturesDe("sales_entries", lire)).toBe(0);
+      // Un seul des deux restaurants : jamais le tableau gardé du groupe.
+      expect((await getServerProductivity(A.ctx, [est2], AVRIL)).rows).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
