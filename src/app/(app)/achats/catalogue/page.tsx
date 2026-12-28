@@ -8,6 +8,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { orderingCatalog } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
+import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { suppliersWithCustomerRef } from "@/lib/services/purchasing/supplier-customer-refs";
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -64,7 +65,7 @@ export default async function CataloguePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.selection === "all" ? scope.establishments[0]?.id : scope.selection;
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [cat, logos, withRef, familyIcons, familySettings, board, closed] = await Promise.all([
+  const [cat, logos, withRef, familyIcons, familySettings, board, closed, control] = await Promise.all([
     orderingCatalog(s.ctx, est),
     suppliersWithLogo(s.ctx),
     suppliersWithCustomerRef(s.ctx, est),
@@ -72,6 +73,7 @@ export default async function CataloguePage({
     listFamilySettings(s.ctx),
     budgetBoard(s.ctx, est),
     closedDeliveryDays(s.ctx, est, todayParis()),
+    getPurchaseControl(s.ctx, est),
   ]);
   // Catégories du restaurant (v0.356) : son ordre et ses vignettes (image importée, icône choisie ou automatique).
   const families = orderFamilies(cat.families, familySettings);
@@ -134,6 +136,7 @@ export default async function CataloguePage({
               ...x,
               logo: logos.get(x.id) ?? null,
               noCustomerRef: !withRef.has(x.id),
+              refRequired: control.effective.requireCustomerRef,
             }))}
           />
         </ClosedDays>

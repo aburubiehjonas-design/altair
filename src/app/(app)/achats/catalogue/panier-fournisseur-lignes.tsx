@@ -113,7 +113,10 @@ export function FicheIncomplete({ g }: { g: CartGroup }) {
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span className="min-w-0">
-            <b>Numéro client manquant.</b> Le bon indiquera « Code client : À communiquer ».{" "}
+            <b>Numéro client manquant.</b>{" "}
+            {g.s.refRequired
+              ? "La commande restera en brouillon : votre restaurant exige ce numéro pour envoyer."
+              : "Le bon indiquera « Code client : À communiquer »."}{" "}
             <Link href={`/fournisseurs/${g.s.id}`} className="underline">
               À saisir sur la fiche du fournisseur.
             </Link>

@@ -69,7 +69,7 @@ export function CartAside({
         {posteBudget && <BudgetBar b={posteBudget} adding={total.toFixed()} className="mt-4" />}
         {offline && (
           <p className="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-meta font-medium text-warning" data-cart-offline>
-            Sans réseau : le panier est gardé sur cet appareil et partira au retour du réseau.
+            Sans réseau : le panier est gardé sur cet appareil. Validez-le dès que le réseau revient.
           </p>
         )}
         <Button type="button" className="mt-4 w-full" disabled={!cart.length} onClick={() => onOpen()} data-cart-open>
@@ -120,7 +120,7 @@ export function CartBanner({
         {/* Une seule ligne : sur un petit téléphone, la barre en prenait sept. Très grands textes : ligne masquée. */}
         <span className={`block text-meta opacity-80 ${offline ? "" : "truncate [[data-grand-texte]_&]:hidden"}`}>
           {offline ? (
-            <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
+            <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, à valider au retour</span>
           ) : posteGauge?.pct != null ? (
             <span data-cart-banner-budget>
               {COST_CENTER_LABELS[poste]} {posteGauge.pct} %
