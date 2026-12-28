@@ -4,7 +4,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 import { quickSaveShift } from "../actions";
 import { type CellInfo, useGrid } from "./etat";
-import { useRun } from "./gestes";
+import { MINUIT } from "@/lib/team/frise";
+import { toast, useRun } from "./gestes";
 import { pad2, toHHMM, hmLabel, durLabel } from "./heures";
 
 /**
@@ -78,6 +79,12 @@ export function DayTrack({
         if (!d.moved || r.e - r.s < 15) {
           setDraw(null);
           g.openCreate(cell);
+          return;
+        }
+        // Enregistré sur ce jour, il commencerait au petit matin, 24 heures trop tôt (C11-188).
+        if (r.s >= MINUIT) {
+          setDraw(null);
+          toast({ ok: false, message: "Ce shift commence après minuit : dessinez-le sur le jour suivant." });
           return;
         }
         const hh = (m: number) => {

@@ -5,6 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { TimelineBar } from "./dnd";
 import { DayTrack } from "./grille/frise-jour";
 import { pluriel } from "@/lib/format/pluriel";
+import { bornesFrise } from "@/lib/team/frise";
 import { hm, PART } from "./format";
 import type { PlanningView, Shift } from "./view-data";
 import { StaffStrip } from "./staff-strip";
@@ -30,9 +31,9 @@ export function DayView({ v }: { v: PlanningView }) {
   if (phone) return <PhoneDay v={v} />;
   // Frise de 6 h à 2 h du matin, une ligne par salarié (v0.285) : glisser sur une zone vide dessine un shift,
   // glisser une barre la décale, ses bords changent le début ou la fin. Enregistré au lâcher.
-  const from = 6 * 60,
-    to = 26 * 60;
   const dayShifts = allShifts.filter((x) => x.date === jour);
+  const { from, to } = bornesFrise(dayShifts.map(span));
+  const heures = Array.from({ length: (to - from) / 120 + 1 }, (_, i) => from / 60 + i * 2);
   const dayLabel = `${DAY_LABELS[w.days.indexOf(jour)]?.toLowerCase()} ${shortDate(jour)}`;
   const bar = (x: Shift) => {
     const sp2 = span(x);
@@ -56,7 +57,7 @@ export function DayView({ v }: { v: PlanningView }) {
     <div className="grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] gap-2 text-xs text-muted" aria-hidden>
       <span />
       <div className="num relative h-4">
-        {[6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26].map((h) => (
+        {heures.map((h) => (
           <span
             key={h}
             // Fenêtre étroite (iPad partagé en deux) : une heure sur deux, sinon les chiffres se chevauchent.

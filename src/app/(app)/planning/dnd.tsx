@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
 import { moveShiftDnd, type DndResult } from "./actions";
 import { ValidatedMark } from "./validated-mark";
+import { decalagePermis } from "@/lib/team/frise";
 import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -134,7 +135,7 @@ export function TimelineBar({
   const left = `${((clamp(s0) - from) / width) * 100}%`,
     w = `${((clamp(e0) - clamp(s0)) / width) * 100}%`;
   const onDown = (mode: "move" | "start" | "end", ev: React.PointerEvent) => {
-    if (!canEdit) return;
+    if (!canEdit || ev.button !== 0) return;
     ev.stopPropagation();
     const track = ref.current?.parentElement;
     if (!track) return;
@@ -146,13 +147,7 @@ export function TimelineBar({
     if (!d) return;
     const minutes = Math.round((((ev.clientX - d.x) / d.width) * width) / 15) * 15;
     if (minutes !== 0) d.moved = true;
-    setDelta(
-      d.mode === "move"
-        ? { s: minutes, e: minutes }
-        : d.mode === "start"
-          ? { s: Math.min(minutes, end - start - 15), e: 0 }
-          : { s: 0, e: Math.max(minutes, 15 - (end - start)) },
-    );
+    setDelta(decalagePermis(d.mode, minutes, { start, end }));
   };
   const onUp = () => {
     const d = drag.current;
