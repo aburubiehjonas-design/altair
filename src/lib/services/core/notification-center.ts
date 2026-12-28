@@ -13,7 +13,8 @@ import { serviceDayIs } from "@/lib/db/service-day";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission, memberSubject } from "@/lib/auth/permissions";
 import { pathRemoved } from "@/lib/modules/removed";
-import { viewOf, moduleVisible, pathHidden } from "@/lib/modules/packs";
+import { viewOf, pathHidden } from "@/lib/modules/packs";
+import { sujetMasque } from "@/lib/services/core/alerte-permise";
 import { type Channel, resolveEnabled, categoryOf, type TemplateVars, CHANNEL_CODES } from "@/lib/notify/catalog";
 import { cutText } from "@/lib/format/couper";
 import { untilMorning, NIGHT_PREF, LEAVE_PREF, BODY_MAX } from "@/lib/notify/priority";
@@ -247,11 +248,7 @@ export async function dispatchNotification(
   const href = path && !pathRemoved(path) && !(org && pathHidden(path, viewOf(org))) ? place.href : null;
   // Module fermé par le restaurant : plus aucune notification de ce sujet (il n'est plus dans « Mes notifications », la
   // personne ne pouvait donc pas la couper, et son lien ramenait à l'accueil).
-  // Sauf les réservations : un client peut annuler une table déjà prise après la fermeture du module.
-  if (org && cat.modules?.length && cat.code !== "reservations") {
-    const view = viewOf(org);
-    if (!cat.modules.some((m) => moduleVisible(m, view))) return res;
-  }
+  if (org && sujetMasque(cat, viewOf(org))) return res;
   const kind = n.kind ?? cat.code;
   const now = new Date();
   // Cloche coupée par la personne : le doublon se reconnaît à la trace de l'envoi, une empreinte du texte et jamais le texte.

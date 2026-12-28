@@ -452,7 +452,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     // Mission de lutte contre les drogues (drogues.gouv.fr) : 7 500 euros, preuve de majorité obligatoire.
     words: [],
     when: (asked) =>
-      / (?:mineur|mineure|moin de 18|1[4-7] an) /.test(asked) && / (?:alcool|biere|vin|cocktail|boire) /.test(asked),
+      / (?:mineur|mineure|moin de 18(?: ans)?|1[4-7] ans?) /.test(asked) &&
+      / (?:alcool|biere|vin|cocktail|boire) /.test(asked),
     text: "C'est interdit avant 18 ans, même une bière et même avec les parents. Demandez une pièce d'identité à chaque doute, et refusez sans elle. L'amende va jusqu'à 7 500 €, et le restaurant peut être fermé. L'affiche est obligatoire.",
     guide: "imprimer-laffichage-obligatoire",
   },
@@ -470,7 +471,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["rembourser un client", "demande le remboursement", "demande un remboursement", "veut être remboursé"],
-    unless: ["avoir", "fournisseur"],
+    unless: ["avoir", "fournisseur", "acompte", "arrhes", "réservation"],
     text: "Écoutez-le, puis proposez de refaire le plat, de l'offrir ou de ne pas le compter : c'est vous qui décidez. Le remboursement se fait dans votre caisse, avec un ticket. Il dit être malade ? Notez son nom, l'heure et les plats.",
     guide: "declarer-une-intoxication",
   },
@@ -539,7 +540,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:sent l alcool|a (?:trop )?bu(?! (?:un |une |de |du |son )?(?:cafe|eau|the|coca|jus|the))|(?:est|arrive|arrivee|venu|venue) (?:ivre|bourre|bourree|saoul|soul|drogue|droguee|defonce|alcoolise)|boit (?:pendant|au|en|sur)|se drogue\w*|fume (?:du|de la) (?:shit|cannabi\w*|joint)|prend de la (?:drogue|cocaine|coke)) /.test(
+      / (?:sent l alcool|a (?:trop )?bu(?! (?:\w+ ){0,3}(?:cafe|eau|the|coca|jus|soda|sirop|chocolat) )|(?:est|arrive|arrivee|venu|venue) (?:ivre|bourre|bourree|saoul|soul|drogue|droguee|defonce|alcoolise)|boit (?:pendant|au|en|sur)|se drogue\w*|fume (?:du|de la) (?:shit|cannabi\w*|joint)|prend de la (?:drogue|cocaine|coke)) /.test(
         asked,
       ) &&
       / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti) /.test(
@@ -628,6 +629,22 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:restaurant|salle|terrasse|client|cliente|accepter|refuser|interdire|entrer|droit) /.test(asked),
     unless: ["cuisine", "réserve"],
     text: "Un chien guide ou d'assistance entre toujours : le refuser est puni par la loi. Pour les autres animaux, c'est vous qui décidez : dites-le à l'entrée. Aucun animal en cuisine ni dans la réserve.",
+  },
+  {
+    // « Avocat » est aussi un fruit : il faut une lettre ou un contact (CA17-06).
+    words: [],
+    when: (asked) =>
+      / avocat /.test(asked) &&
+      / (?:lettre|courrier|mail|email|recu|recoi|ecrit|contacte|appelle|appele|menace) /.test(asked) &&
+      !/ (?:livraison|livre|commande|facture|kilo|kg|cagette|fournisseur|mur|toast|fruit|avocat mur) /.test(asked),
+    text: "Ne répondez pas à chaud, ni au téléphone. Gardez la lettre et l'enveloppe, notez la date de réception et le délai demandé. Prévenez votre assurance : la protection juridique paie parfois un avocat. Montrez-lui tout avant d'écrire quoi que ce soit.",
+    guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    words: ["reçu un recommandé", "reçu une lettre recommandée", "avis de passage", "un recommandé à la poste"],
+    unless: ["salarié", "démission"],
+    text: "Allez le chercher vite : la poste le garde 15 jours, et un délai peut courir même si vous ne le retirez pas. Gardez l'enveloppe et notez la date. Vous ne comprenez pas la lettre ? Montrez-la à votre comptable ou à votre assurance.",
+    guide: "ranger-les-papiers-du-restaurant",
   },
   {
     words: ["en justice", "aux prud'hommes", "prud'hommes", "assignation"],
@@ -995,6 +1012,31 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 export const SALARIE_ANSWERS: readonly Answer[] = [
   // Tour 145 : les coups durs du salarié. Règles relues sur Service-Public, justice.fr et code.travail.gouv.fr (12/2026).
   {
+    // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
+    words: ["pointé deux fois", "pointé trop tard", "plus de batterie", "téléphone déchargé"],
+    when: (asked) => / oublie (?:de |d )?(?:pointer|badger|depointer|debadger|repointer)/.test(asked),
+    text: "Dites à votre responsable l'heure exacte de votre arrivée et de votre départ : il corrige votre journée. Plus de batterie ? Pointez sur la borne du restaurant. Vérifiez ensuite dans « Mes pointages ».",
+    guide: "prevenir-dun-retard",
+  },
+  {
+    words: ["géolocalisation", "localisation", "position refusée", "pas ma position", "trop loin du restaurant"],
+    text: "Allez dans les réglages de votre téléphone, puis Applications, et autorisez la position pour ALTAIR ou votre navigateur. Restez près de l'entrée et réessayez. Toujours rien ? Pointez sur la borne et prévenez votre responsable.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [
+      "page blanche",
+      "écran blanc",
+      "appli blanche",
+      "appli bug",
+      "appli bloquée",
+      "appli marche pas",
+      "application marche pas",
+      "ça bug",
+    ],
+    text: "Fermez l'application complètement, puis rouvrez-la. Vérifiez que vous avez du réseau. Toujours pareil ? Mettez-la à jour dans l'App Store ou Google Play. En attendant, pointez sur la borne et demandez vos horaires au restaurant.",
+  },
+  {
     // F2278 : 3 jours pour un parent, un conjoint, un frère ou une sœur.
     words: [],
     when: (asked) =>
@@ -1122,6 +1164,44 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "voir-mes-heures",
   },
   {
+    // Le temps d'un retard peut ne pas être payé, jamais davantage (éditions Tissot, tour 150).
+    words: [],
+    when: (asked) =>
+      / retard /.test(asked) &&
+      / (?:retenue?|retenu|retire\w*|enleve\w*|deduit|salaire|paie|paye|paient|amende) /.test(asked),
+    unless: [
+      "salaire en retard",
+      "salaire est en retard",
+      "paie en retard",
+      "paie est en retard",
+      "paye en retard",
+      "paye est en retard",
+      "retard de salaire",
+      "retard de paie",
+    ],
+    text: "Le temps où vous n'étiez pas là peut ne pas être payé, à la minute près. Pas plus : une heure retirée pour dix minutes de retard, c'est interdit. Comparez vos heures avec votre fiche de paie et montrez l'écart à votre responsable.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / j ai (?:casse|fait tomber|renverse|abime) /.test(asked) &&
+      !/ (?:retien\w*|retenu\w*|retire\w*|enleve\w*|pren\w*|pris|payer|rembourser|euro|salaire|paie|dent|bra|jambe|pied|doigt|poignet|main|telephone|portable) /.test(
+        asked,
+      ),
+    text: "Prévenez votre responsable tout de suite. Du verre par terre ? Ramassez-le avec une pelle, jamais à la main, et jetez les aliments à côté. Une casse par accident ne se retire pas de votre salaire : la loi l'interdit.",
+  },
+  {
+    words: ["retenue sur salaire", "retenue sur mon salaire", "retenue sur ma paie", "retenue sur ma paye"],
+    when: (asked) =>
+      / (?:retire|enleve|prend|pris|manque) (?:de l argent|\d+ euro|une somme) (?:sur|de|dan) (?:ma|mon) /.test(
+        asked,
+      ) || / m a (?:retire|enleve|pris) \d+ euro /.test(asked),
+    unless: ["cassé", "retard", "caisse"],
+    text: "Demandez à quoi elle correspond. Un acompte déjà reçu, une absence ou une saisie peuvent être retirés. Une casse, une erreur de caisse ou une amende, jamais : la loi l'interdit. On insiste ? L'inspection du travail peut vous aider.",
+    guide: "trouver-ma-fiche-de-paie",
+  },
+  {
     // F2234 : aucune sanction en argent.
     words: [
       "retirer de mon salaire",
@@ -1132,7 +1212,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "me la retirer",
     ],
     when: (asked) =>
-      / (?:rembourser|payer) /.test(asked) && / (?:caisse|casse|cassee|trou|perdu|manque|assiette|verre) /.test(asked),
+      / (?:rembourser|payer|retien\w*|retenu\w*|retire\w*|enleve\w*|prend|prennent|pris) /.test(asked) &&
+      / (?:caisse|casse|cassee|trou|perdu|manque|assiette|verre|vaisselle|couvert) /.test(asked),
     unless: ["transport", "navigo", "titre", "mutuelle"],
     text: "Non : la loi interdit les amendes et les sanctions en argent. Une assiette cassée ou un écart de caisse ne se retire pas de votre salaire. Refusez poliment, demandez-le par écrit, et parlez-en à l'inspection du travail si on insiste.",
   },
@@ -1203,10 +1284,30 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "lire-laffichage-du-restaurant",
   },
   {
+    // Servir n'est pas boire : la réponse du gérant parle du client (Code du travail, L4153-6).
+    words: [],
+    when: (asked) =>
+      / (?:mineur|mineure|1[4-7] ans?) /.test(asked) &&
+      / (?:servir|sert|serve|travailler|travaille|bar) /.test(asked) &&
+      / (?:alcool|biere|vin|cocktail|bar) /.test(asked),
+    unless: ["client", "clients", "cliente"],
+    text: "Avant 18 ans, vous ne travaillez pas au service du bar. Une exception existe à 16 et 17 ans, en apprentissage ou en formation, si le restaurant a l'agrément. Dans le doute, dites-le à votre responsable ou à votre école.",
+  },
+  {
+    // Service-Public F2216 (tour 150). Le soir a sa propre réponse, juste après.
+    words: ["je suis mineur", "je suis mineure"],
+    when: (asked) =>
+      / 1[4-7] ans? /.test(asked) && / (?:combien|heure|semaine|dimanche|repos|pause|droit) /.test(asked),
+    unless: ["nuit", "minuit", "soir", "tard", "finir", "finis", "alcool"],
+    text: "À 16 ou 17 ans : 8 heures par jour et 35 heures par semaine au plus, 30 minutes de pause après 4 h 30, 12 heures de repos entre deux journées et deux jours de repos de suite. Votre planning dépasse ? Dites-le à votre responsable.",
+    guide: "voir-mon-planning",
+  },
+  {
     // Service-Public F1688 et `team/planning.ts` (R3163-2).
     words: [],
     when: (asked) =>
-      / (?:mineur|mineure|1[4-7] an) /.test(asked) && / (?:nuit|minuit|soir|tard|heure|finir|fini|22|23) /.test(asked),
+      / (?:mineur|mineure|1[4-7] ans?) /.test(asked) &&
+      / (?:nuit|minuit|soir|tard|finir|fini|2[0-3]|2[0-3]h) /.test(asked),
     unless: ["pause"],
     text: "À 16 ou 17 ans, pas de travail entre 22 h et 6 h. Dans un restaurant, l'inspection du travail peut autoriser jusqu'à 23 h 30, jamais plus tard. Avant 16 ans, la limite est 20 h. Un horaire dépasse ? Dites-le à votre responsable.",
   },

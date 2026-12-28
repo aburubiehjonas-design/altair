@@ -17,7 +17,7 @@ import {
 } from "@/lib/services/marketing/avis-auto-actions";
 import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { avecPanneBase, makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
 process.env.GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret";
@@ -235,10 +235,12 @@ describe("file d'envoi des réponses", () => {
     const [deux] = await queue(linked, 1, T0);
     await db.update(P).set({ attempts: 4 }).where(eq(P.reviewId, une!));
     let envois = 0;
-    // PostgreSQL refuse le caractère nul : l'enregistrement échoue après l'envoi réussi.
+    // La base refuse l'enregistrement après l'envoi réussi.
     const f: GoogleFetcher = async (url, init) =>
-      init.method === "PUT" && ++envois === 1 ? res(200, { reviewReplyState: "\u0000" }) : fake(url, init);
-    expect(await publishDueReplies(A.ctx.organizationId, T0, db, f)).toMatchObject({ published: 1, failed: 1 });
+      init.method === "PUT" && ++envois === 1 ? res(200, { reviewReplyState: "PANNE" }) : fake(url, init);
+    const envoi = () => publishDueReplies(A.ctx.organizationId, T0, db, f);
+    const out = await avecPanneBase("review_publications", "google_reply_state", "PANNE", envoi);
+    expect(out).toMatchObject({ published: 1, failed: 1 });
     const de = async (id: string) => (await db.select().from(P).where(eq(P.reviewId, id)))[0];
     expect(await de(une!)).toMatchObject({ status: "publishing", lastError: null });
     expect(await de(deux!)).toMatchObject({ status: "published" });

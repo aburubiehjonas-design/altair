@@ -26,6 +26,17 @@ describe("accueil « À faire » : marketing arrêté ou ouvert à tort (C08-255
     expect(read({ pageCut: true })[0]).toMatchObject({ title: "Page de réservation coupée", level: "urgent" });
   });
 
+  it("résumé du mois que plus personne ne reçoit (C08-293)", () => {
+    expect(read({ reportLost: true }, "Café fictif")).toMatchObject([
+      {
+        title: "Résumé marketing du mois : personne ne le reçoit",
+        level: "temps",
+        detail: "la personne qui le recevait n'a plus accès · Café fictif",
+        href: "/marketing-aujourdhui/rapport?e=e1",
+      },
+    ]);
+  });
+
   it("réservable un jour fermé : urgent dans la semaine, jours habituels nommés", () => {
     const [near] = read({
       bookable: [

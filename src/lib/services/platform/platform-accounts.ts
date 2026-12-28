@@ -10,13 +10,20 @@
  */
 import { rangerParNom } from "@/lib/format/ordre";
 import { modulesDeRetour } from "@/lib/services/account/module-packs";
+import { tablesAVenir } from "@/lib/services/reservations/a-venir";
 import { uneLigne } from "@/lib/platform/texte";
 import { and, desc, eq, exists, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
-import { accountLocks, clearAccountFailures } from "@/lib/services/core/auth";
+import {
+  accountLocks,
+  clearAccountFailures,
+  debloquerReseaux,
+  refusParReseau,
+  type AccountLock,
+} from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replaceEmailByAltair } from "@/lib/services/account/account";
 import { resendVerificationByAltair } from "@/lib/services/account/signup";
@@ -53,8 +60,8 @@ export type PlatformAccount = {
   platformAdmin: boolean;
   /** Inscription dont le lien de confirmation n'a pas été ouvert : connexion refusée, compte effacé après 7 jours. */
   unconfirmed: boolean;
-  /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), ou compte visé depuis plusieurs endroits. */
-  lock: "verrou" | "protection" | null;
+  /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), compte visé depuis plusieurs endroits, ou Internet du lieu bloqué. */
+  lock: AccountLock | null;
   /** Connexions ouvertes en ce moment (téléphones, ordinateurs), sans les assistances d'ALTAIR. */
   sessions: number;
   restaurants: { id: string; name: string; role: string; suspended: boolean }[];
@@ -241,8 +248,10 @@ export async function unlockAccount(
     const t = await helpTarget(dbx, userId);
     const lock = (await accountLocks([t], dbx)).get(t.id) ?? null;
     if (!lock) return { wasLocked: false };
+    const reseaux = (await refusParReseau([t.id], dbx)).get(t.id) ?? [];
     await dbx.transaction(async (tx) => {
       await clearAccountFailures(t.id, tx, [t.email, t.username]);
+      await debloquerReseaux(reseaux, tx);
       await tx.update(schema.users).set({ failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, t.id));
       await writeAudit(tx, {
         organizationId: t.organizationId,
@@ -403,7 +412,15 @@ export type ClientUsage = {
   modules: { module: DataRoomModule; actions: number }[];
   /** Demandes envoyées à ALTAIR. */
   requests: { total: number; waiting: number };
+  /** Tables déjà réservées, d'aujourd'hui à plus tard : à dire avant de masquer Marketing, suspendre ou effacer (C14-276). */
+  upcomingTables: number;
 };
+
+/** Tables à venir d'un client, pour la page qui le supprime. */
+export async function clientUpcomingTables(adminUserId: string, organizationId: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(() => tablesAVenir(organizationId, null, new Date(), dbx));
+}
 
 /** Usage d'un client sur 30 jours : combien de personnes et d'actions par module, jamais leur contenu. */
 export async function clientUsage(
@@ -418,7 +435,7 @@ export async function clientUsage(
     const l = schema.auditLog;
     const real = and(eq(l.organizationId, org.id), usageReel("audit_log"));
     const since = new Date(now.getTime() - 30 * 86_400_000);
-    const [[last], families, [people], req] = await Promise.all([
+    const [[last], families, [people], req, upcomingTables] = await Promise.all([
       dbx.select({ at: l.createdAt }).from(l).where(real).orderBy(desc(l.createdAt)).limit(1),
       dbx
         .select({ action: l.action, n: sql<number>`count(*)::int` })
@@ -432,6 +449,7 @@ export async function clientUsage(
         )
         .then((r) => r.rows as { n: number }[]),
       listRequests(adminUserId, { filter: "toutes", organizationId: org.id }, dbx),
+      tablesAVenir(org.id, null, now, dbx),
     ]);
     const by = new Map<DataRoomModule, number>();
     for (const r of families) {
@@ -444,6 +462,7 @@ export async function clientUsage(
       actions30: families.reduce((n, r) => n + r.n, 0),
       modules: [...by].map(([module, actions]) => ({ module, actions })).sort((a, b) => b.actions - a.actions),
       requests: { total: req.counts.toutes, waiting: req.counts["a-traiter"] },
+      upcomingTables,
     };
   });
 }

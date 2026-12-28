@@ -106,6 +106,284 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 131.
+  {
+    si: [mots("bornes? de (?:commande|caisse)|commander sur (?:une )?borne|kiosque de commande")],
+    sauf: mots("combien (?:de |j ai )|recharge|panne"),
+    dit: {
+      titre: "Une borne de commande",
+      texte:
+        "Elle sert surtout à un restaurant rapide, avec une file au comptoir et une carte simple. Avant de signer, demandez le prix total sur trois ans : borne, abonnement, installation, dépannage et commission par paiement. Vérifiez qu'elle parle à votre caisse, qu'elle affiche les allergènes et qu'un client peut toujours commander à une personne. Demandez un mois d'essai et comparez le ticket moyen avant et après.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fauteuils? roulants?|handicap\\w*|mobilite reduite|pmr|malvoyante?s?|sourde?s?|chien guide"),
+      mots("clients?|clientes?|restaurant|salle|accueil\\w*|acces\\w*|reserv\\w*|table"),
+    ],
+    sauf: mots("evacu\\w*|incendie|combien|embauch\\w*|salariee?s?|travailleurs?|sourde? oreille"),
+    dit: {
+      titre: "Accueillir une personne handicapée",
+      texte:
+        "Dites oui et demandez simplement de quoi la personne a besoin. Prévoyez une table facile d'accès, sans marche, avec une chaise en moins et un passage libre jusqu'aux toilettes. Un chien guide entre toujours. Refuser quelqu'un à cause de son handicap est un délit. Votre restaurant doit être accessible, sauf dérogation accordée, et tenir un registre d'accessibilité que le public peut lire. Source pour l'accès et le registre : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, accessibilité d'un établissement recevant du public",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32873",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:fin d annee|fin de l annee|fin d exercice|avant le 31 decembre|cloture de l exercice)"),
+      mots("(?:faire|fais|faut|preparer?|prevoir|penser|oublier|checklist|liste)"),
+    ],
+    sauf: mots("combien|primes?|chiffre|ca|ventes?|resultat|menus?|fetes?|cadeaux?|repas|bilan haccp|solde"),
+    dit: {
+      titre: "Préparer la fin de l'année",
+      texte:
+        "Comptez le stock le soir du dernier jour : votre comptable en a besoin. Retrouvez les factures manquantes et relancez les clients qui doivent payer. Regardez les congés pas encore pris. Vérifiez les contrats et assurances qui se renouvellent seuls, et les CDD qui finissent. Faites la clôture annuelle de la caisse et gardez-la. Demandez à votre comptable la date de votre clôture : elle n'est pas toujours au 31 décembre.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("cautions?|depots? de garantie"), mots("local|locaux|bail|proprietaire|bailleur|loyers?|murs")],
+    sauf: mots("appartement|logement|salariee?s?|materiel|bouteilles?|futs?|consignes?"),
+    dit: {
+      titre: "Le dépôt de garantie d'un local",
+      texte:
+        "Il est écrit dans le bail et se négocie, mais il est plafonné à un trimestre de loyer pour un bail commercial signé ou renouvelé depuis la loi de simplification de 2026. Un bail plus ancien peut prévoir davantage. À votre départ, le propriétaire le rend dans les 3 mois après la remise des clés, moins les réparations dues : faites un état des lieux à l'entrée et à la sortie. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, loi de simplification et bail commercial",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18929",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("terrasses?"),
+      mots("jusqu a|jusqu|quelle heure|fermer|ranger|tard|horaires?"),
+      mots("ouvrir|ouverte?|fermer|servir|ranger|laisser|tard|droit|peux|peut"),
+    ],
+    sauf: mots("combien|ventes?|chauff\\w*|meteo|pluie|pleut|il fait|froid|rapporte"),
+    dit: {
+      titre: "L'heure de fin de la terrasse",
+      texte:
+        "Elle est écrite dans votre autorisation de terrasse, ou dans un arrêté de la mairie : elle change d'une ville à l'autre, et peut finir avant la salle. Lisez votre arrêté ou appelez la mairie. Même dans les heures permises, le bruit des clients peut être puni : baissez le ton de la terrasse en fin de soirée et rentrez les tables sans les traîner.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ma |la |notre )terrasse (?:est |reste |etait )?(?:toujours |souvent |presque )?(?:vide|deserte|calme)|personne (?:ne va |ne vient |ne s installe )?(?:en|sur (?:la|ma)) terrasse",
+      ),
+    ],
+    sauf: mots("combien|vent|vide ordures?"),
+    dit: {
+      titre: "Une terrasse vide",
+      texte:
+        "Regardez-la depuis le trottoir : on doit voir une table dressée, la carte et les prix. Installez les premiers clients devant, car une terrasse vide n'attire pas. Vérifiez l'ombre, le vent et le bruit. Essayez une offre courte pour le dehors : un café et un dessert, un apéritif à partager. Dites sur votre fiche Google que la terrasse est ouverte. Notez les ventes des jours de beau temps pour comparer.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 130.
+  {
+    si: [mots("stagiaires?|stage"), mots("contrat|convention|papiers?|signer")],
+    sauf: mots("combien|payer|gratifi\\w*|rompre|arreter|finir|embauch\\w*|serie|rapport"),
+    dit: {
+      titre: "Une convention de stage",
+      texte:
+        "Ce n'est pas un contrat de travail : c'est une convention de stage, même pour trois jours. Elle est signée avant l'arrivée par l'école ou l'organisme, le stagiaire (et ses parents s'il est mineur) et vous. Elle dit les dates, les heures, les tâches, le tuteur et l'assurance. Sans convention, la personne ne peut pas commencer : elle serait vue comme un salarié non déclaré. Rangez-la dans ses documents.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("origines?|provenance|pays"),
+      mots("viandes?|boeuf|porc|agneau|mouton|volailles?|poulet|canard|veau|steak"),
+    ],
+    sauf: mots("combien|fournisseurs?|lots?|allergenes?|recette|(?:vient|viennent|provient|proviennent) de"),
+    dit: {
+      titre: "L'origine des viandes",
+      texte:
+        "Oui, pour le bœuf, le porc, le mouton et la volaille, sur place comme à emporter. Écrivez-la de façon lisible, sur la carte ou sur une affiche : « Origine : France » si l'animal y est né, élevé et abattu, sinon le pays d'élevage et le pays d'abattage (et de naissance pour le bœuf). L'amende va jusqu'à 1 500 €, 3 000 € en récidive. Notez l'origine lue sur l'étiquette à chaque réception. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, origine des viandes au restaurant",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18108",
+      },
+      page: { href: "/haccp/receptions", label: "Ouvrir les réceptions" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("origines?|provenance"), mots("poissons?|crustaces?|fruits de mer|coquillages?|saumon")],
+    sauf: mots("combien|fournisseurs?|lots?"),
+    dit: {
+      titre: "L'origine du poisson",
+      texte:
+        "L'obligation que j'ai lue pour les restaurants vise les viandes de bœuf, de porc, de mouton et de volaille : elle ne cite pas le poisson. Vous pouvez l'écrire si vous êtes sûr, avec les mots de l'étiquette : une fausse origine trompe le client et peut être punie. Gardez les étiquettes et les bons de livraison comme preuve.",
+      page: { href: "/haccp/receptions", label: "Ouvrir les réceptions" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("equipe|salariee?s|employee?s|personnel|serveu\\w+"),
+      mots("contente?s?|heureu\\w+|satisfaite?s?|motivee?s?|se sent\\w* bien|bien au travail|ambiance"),
+    ],
+    sauf: mots(
+      "combien|clients?|prime|avis|pas (?:contente?s?|motivee?s?|satisfaite?s?)|plus motivee?s?|motiver|mauvaise|tendue?|ameliorer|mecontente?s?",
+    ),
+    dit: {
+      titre: "Savoir si l'équipe va bien",
+      texte:
+        "ALTAIR ne mesure pas l'humeur d'une équipe. Regardez les signes : retards et absences qui montent, départs, demandes de changement d'horaire. Puis demandez : dix minutes seul à seul avec chacun, avec trois questions, ce qui va bien, ce qui gêne, ce qu'il changerait. Notez une chose à corriger et faites-la dans la semaine. Demandez-moi « Combien d'absences ce mois-ci ? ».",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("restes?|surplus|invendus?"),
+      mots("cuisiner|utiliser|recettes?|idees?|plats?|soupe|salade"),
+      mots(
+        "(?:avec|de) (?:mes |les |des |le |la |mon )?(?:restes?|surplus|invendus?)|(?:mes |les |des )?restes? (?:de|d) \\w+",
+      ),
+    ],
+    sauf: mots("combien|argent|clients?|budget|a emporter|doggy|donner|associations?|stock|que faire|pain|hier|servir"),
+    dit: {
+      titre: "Cuisiner les restes",
+      texte:
+        "Seulement ce qui n'a pas quitté la cuisine, a été refroidi vite et porte une date encore bonne : dans le doute, jetez. Un reste sert une seule fois. Une volaille ou une viande cuite va dans un parmentier, une salade, un croque ou une soupe ; des légumes dans un velouté ou une quiche ; du pain dans un pain perdu. Proposez-le en plat du jour, avec ses allergènes, et réchauffez à cœur au moment de servir.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:serveu\\w+|commis|salariee?|employee?|plongeu\\w+|cuisini\\w+|barman|runner|apprentie?|stagiaire|chef) (?:a |vient de )(?:encore )?(?:tout )?(?:casser?|fait tomber|renverse) (?:\\w+ ){0,3}(?:assiettes?|verres?|vaisselle|bouteilles?|tasses?|carafes?|piles?|plateau)",
+      ),
+    ],
+    sauf: mots(
+      "combien|retenir|retire\\w*|deduire|enleve\\w*|paye|paie|payer|rembourser|note|noter|main|doigt|pied|blesse\\w*|saigne\\w*|coupee?|sur (?:un|une|le|la) client\\w*|assurance",
+    ),
+    dit: {
+      titre: "De la vaisselle cassée",
+      texte:
+        "Faites d'abord balayer et écartez l'équipe : un morceau de verre près des plats, et tout ce qui était à côté se jette. Vous ne pouvez pas retenir la casse sur la paie, sauf faute lourde, c'est-à-dire l'envie de vous nuire. Regardez la cause : sol glissant, pile trop haute, service trop chargé. Comptez ce qu'il reste avant le prochain service et recommandez à temps.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("comptable|cabinet|expert comptable"),
+      mots("releves? (?:de |du )?(?:banque|bancaires?|compte)"),
+      mots("reclame\\w*|demande\\w*|veut|besoin|envoy\\w*|donner|transmet\\w*"),
+    ],
+    sauf: mots("combien de temps|garder|conserver"),
+    dit: {
+      titre: "Donner les relevés de banque au comptable",
+      texte:
+        "Téléchargez-les depuis le site de votre banque, un fichier PDF par mois, puis envoyez-les par l'espace de votre cabinet ou dans Pennylane. Si votre banque est reliée à Pennylane, le cabinet voit déjà les opérations : demandez-lui ce qui manque. Beaucoup de banques proposent aussi un accès en lecture seule pour le comptable, qui vous évite l'envoi chaque mois. Ne donnez jamais votre code.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:besoin d|faut|faudrait|trouver?|cherche|veux|voudrais) ?(?:un |une |deux |il )?(?:un |une |deux )?(?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|runner|extra)",
+      ),
+      mots(
+        "(?:pour )?(?:ce soir|ce midi|demain(?: soir| midi)?|tout de suite|aujourd hui|en urgence|urgent|maintenant)",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|contrat|papiers?|declar\\w*|dpae|travaille"),
+    dit: {
+      titre: "Trouver quelqu'un pour un service proche",
+      texte:
+        "Appelez d'abord l'équipe : quelqu'un en repos, avec son accord et 11 h de repos entre deux journées. Ensuite vos anciens extras, puis une agence d'intérim ou une plateforme d'extras, plus chère mais rapide. Pour un extra, faites la déclaration d'embauche (DPAE) avant qu'il commence, et le contrat écrit. Si personne ne vient, raccourcissez la carte et répartissez le poste entre tous.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "serveu\\w+|commis|salariee?|employee?|plongeu\\w+|cuisini\\w+|barman|runner|apprentie?|stagiaire|chef|equipe|nouveau|nouvelle",
+      ),
+      mots(
+        "(?:ne |n )?(?:sait|savent) (?:pas|toujours pas|rien) (?:encore )?(?:\\w+er|\\w+ir|faire|cuire|prendre|tenir|se servir|utiliser)\\b|(?:sait|savent) rien faire",
+      ),
+    ],
+    sauf: mots("combien|lire|nager|conduire|parler|francais|pourquoi"),
+    dit: {
+      titre: "Un geste de métier à apprendre",
+      texte:
+        "Montrez le geste une fois lentement, faites-le faire devant vous, puis corrigez un seul point à la fois. Donnez-lui une petite quantité, hors du coup de feu, et une fiche avec une photo du résultat voulu. Confiez-le à la même personne pendant deux semaines. Pour un couteau ou une machine, commencez par la sécurité : main repliée, planche calée, protections en place.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("pain"), mots("coute (?:trop )?cher|trop cher|cher")],
+    sauf: mots("combien|quel|vends?|clients?|hausse|augment\\w*"),
+    dit: {
+      titre: "Le pain coûte cher",
+      texte:
+        "Regardez d'abord ce qui revient en cuisine : servez de plus petites corbeilles et resservez quand le client le demande. Comptez les corbeilles d'un service, puis commandez cette quantité. Demandez un prix à deux boulangers pour le même poids. Le pain non servi peut finir en croûtons, en chapelure ou en pain perdu. Demandez-moi « Combien me coûte le pain par mois ? ».",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:faire|fais|faisons|fait) (?:le |mon |son |notre |du )?pain (?:moi meme|nous memes?|soi meme|maison|sur place)",
+      ),
+    ],
+    sauf: mots("combien|recette"),
+    dit: {
+      titre: "Faire son pain soi-même",
+      texte:
+        "Comparez le coût complet, et non la farine seule : le temps d'une personne chaque matin, le four, l'énergie et la place. Faites deux semaines d'essai avec un seul pain simple, puis divisez le total par le nombre de pains réussis. C'est surtout utile si le pain maison vous permet de vendre mieux, par exemple avec un sandwich ou un brunch. Notez la recette en fiche technique, avec le gluten.",
+      page: { href: "/menus", label: "Ouvrir les fiches" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:re|res)?serv\\w*|reutilis\\w*|remettre|remet\\w*|recycl\\w*|redonner"),
+      mots(
+        "(?:le |du |les |des )?(?:pains?|corbeilles?|beurre|restes?)(?: de pain)? (?:non (?:mangee?s?|consommee?s?|touchee?s?|finie?s?)|pas (?:mangee?s?|touchee?s?|consommee?s?|finie?s?)|(?:revenu\\w*|laisse\\w*|reste\\w*) (?:de |des |sur |a )(?:la |les |une )?(?:tables?|salle)|d une (?:autre )?table|des clients|entamee?s?)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Resservir ce qui revient de table",
+      texte:
+        "Non. Ce qui a été posé sur une table a pu être touché : jetez-le, même s'il paraît intact, et n'en faites pas de croûtons. Seul ce qui n'a jamais quitté la cuisine ou l'office se garde. Pour jeter moins, servez de petites portions et proposez d'en remettre.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("qui"),
+      mots(
+        "(?:a |s est )?(?:fait|faite|compte|comptee?|ferme|fermee?|occupee? de|cloture|cloturee?) (?:de )?(?:la )?caisse",
+      ),
+    ],
+    sauf: mots("combien|doit|devrait|peut|sait faire|coffre|vole\\w*|entreprise"),
+    dit: {
+      titre: "Qui a fait la caisse",
+      texte:
+        "Je ne donne pas le nom de la personne qui a compté la caisse. Ouvrez la clôture du jour : ce qui a été compté et noté y est écrit. Regardez aussi le planning pour savoir qui fermait. Pour la suite, faites compter à deux et signer le ticket de fin de journée.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 119. Avant les règles plus larges sur le chauffage, l'équipe et la durée du travail.
   {
     si: [
@@ -2883,8 +3161,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("acomptes?|arrhes"),
-      mots("client|groupe|reservations?|table|mariage|banquet|privatisation|annul\\w*"),
-      mots("garder|rembourser|rendre|rembourse|annul\\w*|perd\\w*"),
+      mots("clients?|groupes?|reservations?|table|mariage|banquet|privatisation|annul\\w*|arrhes"),
+      mots(
+        "garder?|garde|rembours\\w*|rendre|recuperer|annul\\w*|perd\\w*|vient pas|venus? pas|ou (?:un )?acompte|ou arrhes",
+      ),
     ],
     sauf: mots("salarie\\w*|salaire|paie|combien|comment|liste|quelles?"),
     dit: {
@@ -3051,6 +3331,17 @@ const USAGES: readonly RegleDite[] = [
         url: "https://code.travail.gouv.fr/code-du-travail/d4711-3",
       },
       page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    },
+  },
+  // Un bon de livraison est une pièce comptable ; seul, il n'est pas un relevé d'hygiène.
+  {
+    si: [...GARDER, mots("bons? de (?:livraison|commande|reception)")],
+    sauf: mots("haccp|hygiene|tracabilite|temperatures?|etiquettes?"),
+    dit: {
+      titre: "Garder les bons de livraison",
+      texte:
+        "10 ans à partir de la clôture de l'exercice pour les bons de commande, de livraison et de réception : ce sont des pièces comptables, comme les factures. Ceux qui portent aussi une température ou un numéro de lot servent pour l'hygiène : suivez alors en plus la durée écrite dans votre plan de maîtrise sanitaire. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
     },
   },
   {
@@ -4011,6 +4302,10 @@ const USAGES: readonly RegleDite[] = [
       ),
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|second|barman|commis|equipe|quelqu un"),
     ],
+    // « Mon cuisinier a bu un café » (CA17-06).
+    sauf: mots(
+      "(?:bu|boit|boivent|buvait) (?:\\w+ ){0,3}(?:cafes?|eau|thes?|cocas?|jus|sodas?|sirops?|limonade|chocolat)",
+    ),
     dit: {
       titre: "Un salarié ivre ou drogué au travail",
       texte:
@@ -4108,6 +4403,140 @@ const USAGES: readonly RegleDite[] = [
         label: "Service-Public, réglementation dans un bar ou un restaurant",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34287",
       },
+    },
+  },
+  // Tour 129.
+  {
+    si: [mots("retrouver"), mots("ancienne facture")],
+    dit: {
+      titre: "Retrouver une facture d'achat",
+      texte:
+        "Cherchez le fournisseur dans vos achats : les factures reliées à Pennylane y sont. Pour un appareil, regardez aussi sa fiche dans les équipements. Sinon, demandez un double au vendeur, avec la date et le montant lus sur votre relevé de banque. Un relevé, un bon de livraison ou des photos aident l'assureur en attendant.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|employee?s?|commis|plongeu\\w+|equipe|apprentie?|chef|barman|barmaid"),
+      mots("cheveux|chignon|barbe|ongles?|vernis|bijoux|piercings?|parfum"),
+    ],
+    sauf: mots(
+      "combien|clients?|clientes?|pris|prise?s?|coince\\w*|brule\\w*|accroche\\w*|assiette|plat|soupe|trouvee?",
+    ),
+    dit: {
+      titre: "Cheveux, barbe et bijoux d'un salarié",
+      texte:
+        "En cuisine, demandez des cheveux attachés et couverts, des ongles courts sans vernis et pas de bijoux aux mains : c'est une règle d'hygiène. Vous ne pouvez pas exiger une coupe. En salle, demandez une présentation propre et soignée, la même règle pour les hommes et les femmes, écrite dans le règlement intérieur ou une note remise à tous. Parlez-lui en privé avant toute sanction.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("imposer|obliger|exiger|obligatoire"),
+      mots("tenues?|uniformes?|chemises?|tabliers?"),
+      mots("serveu\\w+|equipe|salariee?s?|employee?s?|salle|personnel"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Imposer une tenue",
+      texte:
+        "Oui, si la tenue a une raison liée au travail : l'hygiène, la sécurité ou le contact avec les clients. Écrivez-la dans le contrat, le règlement intérieur ou une note. Une tenue imposée se fournit, et son entretien est à votre charge. Le temps pour la mettre et l'enlever sur place, quand c'est obligatoire, donne droit à une contrepartie en repos ou en argent : voyez-la avec votre cabinet de paie.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?|livreuse|transporteurs?|chauffeurs?|fournisseurs?"),
+      mots("sign(?:e|er|es|ature)|bon de livraison"),
+      mots("sans (?:verifier|regarder|controler|compter|ouvrir|que je)|presse\\w*|vite|refuse\\w*|veut pas attendre"),
+    ],
+    sauf: mots("combien|contrat"),
+    dit: {
+      titre: "Signer une livraison sans la vérifier",
+      texte:
+        "Ne signez pas tout de suite. Comptez les colis, prenez la température du frais et regardez les dates et les emballages. S'il ne veut pas attendre, écrivez sur le bon ce que vous n'avez pas pu contrôler, avec l'heure, et gardez une photo. Écrire seulement « sous réserve » ne suffit souvent pas : dites précisément ce qui manque ou est abîmé. Prévenez ensuite le fournisseur par écrit le jour même.",
+      page: { href: "/haccp/receptions", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?|serveu\\w+|cuisini\\w+|employee?|candidate?|commis|chef|il|elle"),
+      mots("menti|ment|mentir|mensonges?|mentait|faux|fausse?s?|bidon"),
+      mots("cv|diplomes?|experiences?|references?|entretien"),
+    ],
+    sauf: mots("combien|billets?|factures?"),
+    dit: {
+      titre: "Un mensonge à l'embauche",
+      texte:
+        "Un candidat doit répondre de bonne foi. S'il a été embauché sur de fausses informations, il peut être licencié, et la faute peut être grave si l'information a compté dans votre choix. Rassemblez d'abord des preuves : le CV, l'annonce, la réponse de l'école ou de l'ancien employeur. Puis écoutez-le, et prenez conseil avant d'agir : un simple embellissement ne suffit souvent pas, surtout s'il fait bien son travail.",
+      source: {
+        label: "Entreprendre.Service-Public, choisir un candidat",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F39155",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("quand|a quel moment|tous les combien|combien de fois"),
+      mots("chang\\w*|revoir|augment\\w*|modifi\\w*|reviser"),
+      mots("mes prix|les prix|mes tarifs|(?:la |ma |les prix de la )carte|mon menu"),
+    ],
+    sauf: mots("fournisseurs?|bancaire|achats?|credit"),
+    dit: {
+      titre: "Quand changer ses prix",
+      texte:
+        "Regardez vos prix au moins deux fois par an, et tout de suite quand le coût d'un plat monte pour de bon. Commencez par les plats très vendus dont le coût matière dépasse 30 % du prix hors taxes, un repère du métier. Montez peu à la fois, sur quelques plats, au moment d'une nouvelle carte. Changez ensemble la carte, l'affichage dehors, la caisse et le site.",
+      page: { href: "/menus", label: "Voir les coûts des plats" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("ouvrir|ouvre|ouvert|service"),
+      mots(
+        "(?:n est |est |etre |sera )(?:que |seulement )?(?:a |que )?(?:deux|trois|quatre|2|3|4)|a (?:deux|trois|2|3) (?:en |au )(?:salle|cuisine|service)|sous effectif|manque du monde|equipe reduite",
+      ),
+      mots("si|quand meme|peut|peux|possible"),
+    ],
+    sauf: mots("combien|clients?|couverts?|tables?|heures?|janvier|decembre"),
+    dit: {
+      titre: "Ouvrir avec une équipe réduite",
+      texte:
+        "Oui, si la cuisine et la salle ont chacune au moins une personne et si chacun garde ses pauses et son repos. Réduisez avant d'ouvrir : une carte courte de plats déjà prêts, moins de tables, des arrivées espacées, pas de livraison. Prévenez les réservations d'un service plus lent. S'il manque la personne qui sait tenir la cuisine ou l'hygiène, fermez plutôt. Demandez-moi « Il me faut combien de monde demain ? » pour comparer.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:un |une )?(?:salariee?|apprentie?|jeune|majeure?)"),
+      mots("18 ans"),
+      mots("nuit|soir|tard|minuit|heures?"),
+    ],
+    sauf: mots("moins de 18|avant 18|combien|16|17"),
+    dit: {
+      titre: "Un jeune de 18 ans le soir",
+      texte:
+        "À 18 ans, les règles des mineurs ne s'appliquent plus : il peut finir à minuit, même en apprentissage. Il garde les règles de tous : 11 heures de repos avant de reprendre, 10 heures de travail par jour au plus en général, et ses jours de cours comptent dans son temps de travail. Ne le planifiez pas tard la veille d'un cours.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|employee?s?"),
+      mots("choisi\\w*|impose\\w*|decide\\w*"),
+      mots("(?:dates? (?:de |des |du )?(?:ses |leurs )?)?(?:conges?|vacances)"),
+    ],
+    sauf: mots("combien|qui est"),
+    dit: {
+      titre: "Qui choisit les dates de congés",
+      texte:
+        "Il demande, et c'est vous qui acceptez les dates. Vous pouvez refuser si le service l'exige, en le disant tôt et avec la raison. Une fois acceptées, elles ne se changent plus au dernier moment. Regardez son solde et le planning, puis répondez à sa demande dans les absences.",
+      page: { href: "/rh/absences", label: "Voir les absences" },
+      certitude: "partielle",
     },
   },
   // « Le produit le plus ancien en stock » : un produit, et non un salarié (CA15-226).

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LiveSearchInput } from "@/components/purchasing/live-search";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
@@ -54,6 +55,7 @@ export default async function MercurialesPage({
     pageProducts,
     pageRows,
     pages,
+    partial,
     per,
     perRestaurant,
     rows,
@@ -132,8 +134,13 @@ export default async function MercurialesPage({
       )}
       {!rows.length ? (
         <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>
-          Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et
-          compare les prix au kg, au litre ou à l&apos;unité.
+          {offers.length ? (
+            <LienIci href="/achats/mercuriales" className="underline">
+              Voir toute la mercuriale
+            </LienIci>
+          ) : (
+            "Déposez le fichier de prix d'un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et compare les prix au kg, au litre ou à l'unité."
+          )}
         </EmptyState>
       ) : (
         <MercurialesTable
@@ -148,6 +155,7 @@ export default async function MercurialesPage({
           own={own}
           pageProducts={pageProducts}
           pageRows={pageRows}
+          partial={partial}
           per={per}
           perRestaurant={perRestaurant}
           rows={rows}

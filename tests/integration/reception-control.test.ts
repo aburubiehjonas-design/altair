@@ -12,6 +12,9 @@ import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let fa1: string, est: string, est2: string, sup: string, lait: string, oeufs: string, po: string;

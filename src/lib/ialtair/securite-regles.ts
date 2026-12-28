@@ -7,6 +7,7 @@ import { TOPICS } from "@/lib/admin/registers";
 import { controlesDemandes } from "./controles";
 import { mots, type RegleDite } from "./regles-dites";
 import { REGLES_SUITE } from "./securite-regles-suite";
+import { REGLES_TRAVAIL } from "./securite-regles-travail";
 import type { Definition } from "./savoir";
 
 const REGISTRE = { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" };
@@ -29,7 +30,7 @@ const DUERP = {
   },
   page: { href: "/rh/duerp", label: "Voir le DUERP" },
 };
-const EST_DUERP = mots("duerp|document unique");
+const EST_DUERP = mots("duerp|documents? uniques?");
 /** « Faut-il… », « est-ce obligatoire ? » : la règle, et non ce qui est noté dans le registre. */
 const REGLE = mots(
   "faut|obligatoires?|obligation|oblige\\w*|besoin d(?:e|un)?|(?:dois|doit) (?:je |on |t on )?(?:avoir|mettre|installer|tenir)|necessaires?",
@@ -255,7 +256,7 @@ const REGLES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "erp|(?:5e|5eme|cinquieme|4e|4eme) categorie|combien de (?:personnes?|clients?|gens) (?:max\\w*|au max\\w*|au plus|(?:\\w+ ){0,4}(?:droit|maximum|autorisee?s?|accueillir)|(?:\\w+ ){0,5}max\\w*)|(?:capacite|effectif|jauge) (?:\\w+ ){0,3}(?:maxim\\w*|accueil|autorisee?|public)",
+        "combien de (?:personnes?|clients?|gens) peu\\w* (?:\\w+ )?(?:entrer|rentrer|tenir|accueillir)|erp|(?:5e|5eme|cinquieme|4e|4eme) categorie|combien de (?:personnes?|clients?|gens) (?:max\\w*|au max\\w*|au plus|(?:\\w+ ){0,4}(?:droit|maximum|autorisee?s?|accueillir)|(?:\\w+ ){0,5}max\\w*)|(?:capacite|effectif|jauge) (?:\\w+ ){0,3}(?:maxim\\w*|accueil|autorisee?|public)",
       ),
     ],
     sauf: mots("logiciel|ventes?|servi\\w*|reserv\\w*|hier|semaine|mois|dernier\\w*|reunion|equipe|salaries|par table"),
@@ -472,7 +473,7 @@ const REGLES: readonly RegleDite[] = [
 ];
 
 const FREQUENCE =
-  /(?<= |^)(?:tous les combien|toutes les combien|(?:a |quelle |la )*(?:frequence|periodicite)|combien de fois (?:par an|dans l annee)|combien d(?= exercices? (?:d evacuation|incendie)(?: par an| faut il|$))|tous les (?:ans|mois|\d+ (?:ans|mois))|chaque annee|par an)(?= |$)/;
+  /(?<= |^)(?:tous les combien|toutes les combien|(?:a |quelle |la )*(?:frequence|periodicite)|combien de fois (?:par an|dans l annee|faut il)|combien de fois$|combien d(?= exercices? (?:d evacuation|incendie)(?: par an| faut il|$))|tous les (?:ans|mois|\d+ (?:ans|mois))|chaque annee|par an)(?= |$)/;
 /** « Un contrat d'entretien pour la hotte, c'est obligatoire ? » : le contrôle est attendu, avec ou sans contrat (C06-248). */
 const OBLIGATION = mots("(?:est ce |c est |est il |est elle )?obligatoires?|obligation");
 const ATTENDUS = ["controle:hotte", "controle:extincteurs", "controle:gaz", "controle:electricite"];
@@ -506,7 +507,9 @@ function frequence(texte: string): Definition | null {
 export function regleSecurite(texte: string): Definition | null {
   return (
     frequence(texte) ??
-    [...REGLES, ...REGLES_SUITE].find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ??
+    [...REGLES, ...REGLES_SUITE, ...REGLES_TRAVAIL].find(
+      (u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte),
+    )?.dit ??
     null
   );
 }

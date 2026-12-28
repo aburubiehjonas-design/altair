@@ -1,3 +1,5 @@
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { tropLong } from "@/lib/format/trop-long";
 import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 /**
@@ -24,6 +26,7 @@ import { manageLink } from "@/lib/reservations/self-cancel";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { createLead } from "@/lib/services/marketing/commercial";
 import { leadHref } from "@/lib/commercial/rules";
+import { closureDate } from "@/lib/account/closure-date";
 import { todayParis } from "@/lib/web/scope";
 import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import { availability } from "@/lib/services/reservations/reservations-agenda";
@@ -52,7 +55,7 @@ export const onlineSettingsSchema = z.object({
   message: z
     .string()
     .trim()
-    .max(400)
+    .max(400, tropLong("Message affiché aux clients", 400))
     .optional()
     .nullable()
     .transform((v) => v || null),
@@ -182,9 +185,10 @@ async function loadPublic(token: string, dbx: DB) {
   const t = schema.reservationSettings;
   // Marketing masqué : la page se ferme, personne n'aurait plus d'écran pour suivre les tables prises (CA07-01).
   const [r] = await dbx
-    .select({ s: t, e: schema.establishments })
+    .select({ s: t, e: schema.establishments, closing: schema.organizations.closureRequestedAt })
     .from(t)
     .innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, t.organizationId))
     .where(and(eq(t.onlineToken, token), moduleOuvert(t.organizationId, "marketing")))
     .limit(1);
   if (!r || !r.s.onlineEnabled || !r.s.onlineBy) return null;
@@ -226,8 +230,16 @@ async function loadPublic(token: string, dbx: DB) {
     ...memberSubject(m),
     establishmentIds: [r.s.establishmentId],
   };
-  return { s: r.s, e: r.e, ctx };
+  // Compte bientôt effacé : dernier jour où une réservation sera encore connue du restaurant (C16-331).
+  const until = r.closing ? addDays(todayParis(closureDate(r.closing)), -1) : null;
+  return { s: r.s, e: r.e, ctx, until };
 }
+
+/** Dernier jour proposé au public : l'horizon choisi, sans dépasser la fermeture du compte. */
+const lastDayOf = (p: { until: string | null }, today: string, days: number) => {
+  const last = addDays(today, days);
+  return p.until && p.until < last ? p.until : last;
+};
 
 /** Vrai si la page publique de ce jeton accepte des réservations (ouverte, compte auteur toujours habilité). */
 export async function isPublicBookingOpen(token: string, dbx: DB = defaultDb) {
@@ -349,7 +361,7 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
     address,
     maxCovers: p.s.onlineMaxCovers,
     firstDay: today,
-    lastDay: addDays(today, p.s.onlineDays - 1),
+    lastDay: lastDayOf(p, today, p.s.onlineDays - 1),
     message: p.s.onlineMessage,
     autoConfirm: p.s.onlineAutoConfirm,
     groups: p.s.onlineGroups && hasPermission(p.ctx, "quotes.manage"),
@@ -369,7 +381,7 @@ async function openTimes(
   dbx: DB,
 ) {
   const today = todayParis(now);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > addDays(today, p.s.onlineDays - 1)) return [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > lastDayOf(p, today, p.s.onlineDays - 1)) return [];
   if (!Number.isInteger(covers) || covers < 1 || covers > p.s.onlineMaxCovers) return [];
   const earliest = now.getTime() + p.s.onlineLeadMinutes * 60_000;
   const avail = await availability(p.ctx, p.e.id, day, covers, {}, dbx);
@@ -406,7 +418,7 @@ export async function publicNextDay(
 ): Promise<string | null> {
   const p = await loadPublic(token, dbx);
   if (!p || !isCalendarDay(day)) return null;
-  const last = addDays(todayParis(now), p.s.onlineDays - 1);
+  const last = lastDayOf(p, todayParis(now), p.s.onlineDays - 1);
   for (let i = 1; i <= NEXT_DAY_SEARCH; i++) {
     const d = addDays(day, i);
     if (d > last) return null;
@@ -477,7 +489,7 @@ export const publicBookingSchema = z.object({
   request: z
     .string()
     .trim()
-    .max(300)
+    .max(300, tropLong("Texte de votre demande", 300))
     .optional()
     .nullable()
     .transform((v) => v || null)
@@ -765,7 +777,7 @@ export const publicGroupSchema = z
     message: z
       .string()
       .trim()
-      .max(2000)
+      .max(2000, tropLong("Texte de votre projet", 2000))
       .optional()
       .nullable()
       .transform((v) => v || null),
@@ -796,7 +808,7 @@ export async function publicGroupPage(token: string, now = new Date(), dbx: DB =
   return {
     restaurant: p.e.name,
     firstDay: today,
-    lastDay: addDays(today, 730),
+    lastDay: lastDayOf(p, today, 730),
     message: p.s.onlineMessage,
     menus,
     establishmentId: p.e.id,
@@ -838,6 +850,8 @@ async function enregistrerDemandeGroupe(
   const today = todayParis(now);
   if (d.eventDate && (d.eventDate < today || d.eventDate > addDays(today, 730)))
     throw new PublicBookingError("Choisissez une date à venir (jusqu'à deux ans).");
+  if (d.eventDate && p.until && d.eventDate > p.until)
+    throw new PublicBookingError("Pour cette date, appelez le restaurant.");
   const kind = eventKindLabel(d.eventKind);
   // Menu choisi sur la page : seulement un menu de groupe ou d'événement montré au public, disponible à la date demandée.
   const menu = d.menuId
@@ -865,29 +879,37 @@ async function enregistrerDemandeGroupe(
   ]
     .filter(Boolean)
     .join("\n\n");
-  const [twin] = await dbx
-    .select({ id: L.id })
-    .from(L)
-    .where(
-      and(
-        eq(L.organizationId, p.s.organizationId),
-        eq(L.establishmentId, p.e.id),
-        eq(L.title, title),
-        eq(L.contactName, d.contactName),
-        d.eventDate ? eq(L.eventDate, d.eventDate) : isNull(L.eventDate),
-        d.email ? eq(L.email, d.email) : isNull(L.email),
-        eq(L.notes, notes),
-        gt(L.createdAt, new Date(Date.now() - TWIN_MS)),
-      ),
-    )
-    .limit(1);
+  const findTwin = async (on: Pick<DB, "select">) =>
+    (
+      await on
+        .select({ id: L.id })
+        .from(L)
+        .where(
+          and(
+            eq(L.organizationId, p.s.organizationId),
+            eq(L.establishmentId, p.e.id),
+            eq(L.title, title),
+            eq(L.contactName, d.contactName),
+            d.eventDate ? eq(L.eventDate, d.eventDate) : isNull(L.eventDate),
+            d.email ? eq(L.email, d.email) : isNull(L.email),
+            eq(L.notes, notes),
+            gt(L.createdAt, new Date(Date.now() - TWIN_MS)),
+          ),
+        )
+        .limit(1)
+    )[0];
+  const twin = await findTwin(dbx);
   if (twin) {
     await rendre();
     return { leadId: twin.id, organizationId: p.s.organizationId, emailed: await mailPossible(p, d.email, dbx) };
   }
   // Demande et alerte d'un seul tenant (C16-213).
   let emailed = false;
-  const lead = await dbx.transaction(async (tx) => {
+  const made = await dbx.transaction(async (tx) => {
+    // Deux envois au même instant (double appui) : le second attend, puis retrouve la demande du premier (C16-324).
+    await unSeulGeste(tx, `groupe-en-ligne:${p.e.id}`);
+    const again = await findTwin(tx);
+    if (again) return { again };
     const lead = await createLead(
       p.ctx,
       {
@@ -936,7 +958,11 @@ async function enregistrerDemandeGroupe(
           cfg,
         );
     }
-    return lead;
+    return { lead };
   });
-  return { leadId: lead.id, organizationId: p.s.organizationId, emailed };
+  if (made.again) {
+    await rendre();
+    return { leadId: made.again.id, organizationId: p.s.organizationId, emailed: await mailPossible(p, d.email, dbx) };
+  }
+  return { leadId: made.lead.id, organizationId: p.s.organizationId, emailed };
 }

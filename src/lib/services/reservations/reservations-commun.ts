@@ -1,3 +1,4 @@
+import { tropLong } from "@/lib/format/trop-long";
 import { z } from "zod";
 import { type DB } from "@/lib/db/pool";
 import { DomainError } from "@/lib/errors";
@@ -20,11 +21,12 @@ export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
   .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
-export const optText = (max: number) =>
+/** `quoi` : nom du champ, pour dire lequel est trop long et de combien. */
+export const optText = (max: number, quoi = "Texte") =>
   z
     .string()
     .trim()
-    .max(max)
+    .max(max, tropLong(quoi, max))
     .optional()
     .nullable()
     .transform((v) => v || null);

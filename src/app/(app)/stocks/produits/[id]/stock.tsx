@@ -1,11 +1,12 @@
 /** Produit : stock en continu et mouvements. */
+import { orderNeedText } from "@/lib/purchasing/order-need";
 import { priceOrigin } from "@/lib/purchasing/price-origin";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 import Link from "next/link";
 import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
-import { formatEUR, formatUnitPrice } from "@/lib/finance";
+import { formatEUR, formatUnitPrice, type D } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { SettingsForm } from "../../settings-form";
@@ -17,12 +18,14 @@ export function StockEnContinu({
   r,
   est,
   estName,
+  incoming,
   canManage,
 }: {
   item: Article;
   r: Niveau;
   /** Établissement affiché. */ est: string | undefined;
   estName: string;
+  /** Commandé, pas encore reçu. */ incoming: D | undefined;
   canManage: boolean;
 }) {
   return (
@@ -62,9 +65,7 @@ export function StockEnContinu({
             tone={r.status === "rupture" ? "danger" : "warning"}
             title={r.status === "rupture" ? "Rupture de stock" : "Sous le stock minimum"}
           >
-            {r.toOrder?.gt(0)
-              ? `Commander ${unitCount(r.toOrder, item.unit)} pour revenir au stock cible.`
-              : "Définissez un stock cible pour obtenir la quantité à commander."}
+            {orderNeedText(r.toOrder, incoming, item.unit)}
           </Alert>
         </div>
       )}

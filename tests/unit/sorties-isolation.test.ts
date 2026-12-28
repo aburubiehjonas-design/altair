@@ -24,7 +24,7 @@ const SANS_CONTROLE: { raison: string; fonctions: Record<string, string> }[] = [
       "access.ts": "listUserOrganizations",
       "establishment-groups.ts": "managedGroupNames",
       "switch-groups.ts": "organizationSwitchGroups",
-      "retenir-appareil.ts": "retenirAppareil",
+      "retenir-appareil.ts": "retenirAppareil reconnaitreSiReseauBloque",
       "clock-qr.ts": "qrOtherCompany",
       "feedback.ts": "nothingToRead doneOnDevice markTouchedNotification",
       "notification-appareils.ts":

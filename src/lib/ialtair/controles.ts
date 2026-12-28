@@ -27,7 +27,7 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
   ["controle:defibrillateur", "defibrillateurs?"],
   [
     "controle:commission_securite",
-    "QUAND (?:\\w+ ){0,5}commission de securite|commission de securite (?:\\w+ ){0,4}(?:quand|passee?)",
+    "QUAND (?:\\w+ ){0,5}commission de securite|QUAND (?:\\w+ ){0,3}visite de (?:la )?commission|commission de securite (?:\\w+ ){0,4}(?:quand|passee?)",
   ],
   ["exercice_incendie:evacuation", "exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)"],
 ];

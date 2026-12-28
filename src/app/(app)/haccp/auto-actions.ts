@@ -16,6 +16,7 @@ import {
   decideCorrectiveAction,
   reportCorrectiveAction,
 } from "@/lib/services/haccp/haccp-corrective";
+import { solderCongesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
 import { closeFalseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
@@ -174,4 +175,18 @@ export async function closeFalseGapsAction(_p: FormState, f: FormData): Promise<
     status: "success",
     message: n ? `${pluriel(n, "écart clos", "écarts clos")} avec l'explication.` : "Aucun écart ouvert à tort.",
   };
+}
+
+/** Appli HACCP, tour 163 : jours sans rien au registre, reconnus fermés d'un geste ; leurs écarts sont clos ensemble. */
+export async function closeForgottenLeaveAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  let n: number;
+  try {
+    n = await solderCongesOublies(s.ctx, str(f, "establishmentId"), { from: str(f, "from"), to: str(f, "to") });
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  return { status: "success", message: `Fermeture notée, ${pluriel(n, "écart clos", "écarts clos")}.` };
 }

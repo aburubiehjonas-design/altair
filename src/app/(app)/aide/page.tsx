@@ -7,6 +7,7 @@ import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
 import { foundText, ownGuide, searchHelp } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
+import { knownRule } from "@/lib/help/regle-connue";
 import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { EmergencyNotice } from "@/components/emergency-notice";
@@ -46,8 +47,12 @@ export default async function AidePage({
   const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
   const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
   const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
+  // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
+  const rule = hits && !hits.missing && !danger ? knownRule(q) : null;
   const found =
-    other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
+    (rule && !rule.after) || other || away || locked || (own && !hits?.guides.length)
+      ? "Une réponse trouvée."
+      : hits && foundText(hits);
   // Appli HACCP, tour 133 : dans une appli des stores, un autre module sans guide s'ouvrait sur une rubrique vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = (await menuCategories(s)).filter((c) => !app || storeAppAllows(app, c.href));
@@ -76,7 +81,7 @@ export default async function AidePage({
       {lifeAtRisk(danger) ? (
         <ApresUrgence guides={guidesAfter(hits?.guides ?? [])} missing={hits?.missing ?? null} />
       ) : hits ? (
-        await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked })
+        await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule })
       ) : (
         // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.
         <AccueilAide s={s} from={from} ask={ask} search={search && !app} guides={guides} categories={categories} />

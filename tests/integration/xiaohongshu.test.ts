@@ -16,6 +16,7 @@ import {
   linkXhsAccount,
   listXhsOlder,
   listXhsPosts,
+  xhsWarnings,
   markXhsPublished,
   markXhsScheduledThere,
   prepareXhsPosts,
@@ -418,6 +419,25 @@ describe("préparation automatique", () => {
     expect(await ring()).toBe("prete");
     await shut("2026-12-28");
     expect(await ring()).toBe("a_valider");
+    // La liste dit pourquoi, à côté de « Valider » (C04-373).
+    const said = async () => {
+      const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+      return (await xhsWarnings(A.ctx, est, waiting, NOW)).get(p!.id);
+    };
+    expect(await said()).toBe("Les dates de fermeture ont changé depuis la préparation.");
+    // Écrite par une personne pour un jour noté fermé ensuite : elle sonnera, la liste le dit.
+    const asPhoto = (scheduledAt: Date) =>
+      db.update(P).set({ source: "manuel", kind: "ambiance", scheduledAt }).where(eq(P.id, p!.id));
+    await asPhoto(new Date("2026-12-26T11:00:00Z"));
+    expect(await said()).toBe("Le restaurant est noté fermé ce jour-là.");
+    // Heure passée : elle paraîtrait aujourd'hui, c'est aujourd'hui qui compte.
+    const { waiting: late } = await listXhsPosts(A.ctx, est, NOW);
+    expect((await xhsWarnings(A.ctx, est, late, new Date("2026-12-26T15:00:00Z"))).get(p!.id)).toBe(
+      "Le restaurant est fermé aujourd'hui.",
+    );
+    await asPhoto(p!.scheduledAt);
+    expect(await said()).toBeUndefined();
+    await db.update(P).set({ source: "fermeture", kind: "fermeture" }).where(eq(P.id, p!.id));
     await db.delete(X).where(eq(X.day, "2026-12-28"));
     await shut("2026-12-25");
     expect(await ring()).toBe("a_valider");

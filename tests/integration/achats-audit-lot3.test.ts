@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -21,6 +21,7 @@ import {
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
 
 // Lot 3 de l'audit Achats du 18/12/2026 (v0.589) : stock juste. Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -81,6 +82,7 @@ describe("Pertes (AC-16)", () => {
 
 describe("Consommation entre deux inventaires (AC-09)", () => {
   it("une réception de commande sans facture compte dans les achats, au prix livré", async () => {
+    onTestFinished(aLaDate("2026-12-28T11:00:00Z"));
     const e = (
       await createEstablishment(A.ctx, {
         companyId: (await createCompany(A.ctx, { legalName: "Rot SAS" })).id,

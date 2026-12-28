@@ -23,6 +23,9 @@ import {
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, noMail: string, saumon: string, beurre: string;

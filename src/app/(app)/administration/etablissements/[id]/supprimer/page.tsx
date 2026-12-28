@@ -14,6 +14,7 @@ import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
 import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { NotToldAlert } from "@/components/admin/not-told";
 import { DeletionGroups, totalEfface } from "@/components/admin/deletion-groups";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
@@ -120,7 +121,10 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
                 {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
               </Alert>
             ) : (
-              <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />
+              <>
+                <NotToldAlert notTold={p.notTold} />
+                <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />
+              </>
             )}
             <p className="mt-4 text-sm">
               <Link href="/administration" className="underline">

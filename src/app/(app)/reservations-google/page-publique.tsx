@@ -298,7 +298,7 @@ function Reglages({
           </div>
           <div>
             <Label htmlFor="rg-message">Message affiché aux clients</Label>
-            <Input id="rg-message" name="message" maxLength={400} defaultValue={online.message ?? ""} />
+            <Input id="rg-message" name="message" defaultValue={online.message ?? ""} />
           </div>
         </div>
       </details>

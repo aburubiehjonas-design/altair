@@ -97,7 +97,11 @@ export interface GoogleInsights {
 }
 export const KEYWORD_HISTORY_MONTHS = 6;
 
-const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : 0);
+/** Compte de Google : entier positif, sinon 0 (une valeur négative faisait tomber la page « Ma fiche »). */
+const num = (v: unknown) => {
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
 const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -200,7 +204,7 @@ export async function fetchSearchKeywords(
     .map((k) => {
       const v = obj(k.insightsValue);
       return {
-        keyword: String(k.searchKeyword ?? "").trim(),
+        keyword: str(k.searchKeyword) ?? "",
         count: v.value !== undefined ? num(v.value) : null,
         below: v.threshold !== undefined ? num(v.threshold) : null,
       };
@@ -253,7 +257,9 @@ export async function fetchFicheInfo(
     website: str(o.websiteUri),
     address:
       [
-        Array.isArray(addr.addressLines) ? (addr.addressLines as unknown[]).map(String).join(" ") : "",
+        Array.isArray(addr.addressLines)
+          ? (addr.addressLines as unknown[]).filter((l) => typeof l === "string").join(" ")
+          : "",
         [str(addr.postalCode), str(addr.locality)].filter(Boolean).join(" "),
       ]
         .filter(Boolean)

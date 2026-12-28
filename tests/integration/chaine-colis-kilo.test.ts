@@ -14,6 +14,9 @@ import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 /**
  * Audit ACHATS-003 (13/12/2026) : la chaîne entière, d'un seul tenant, sans flottant. Mercuriale au colis (carton de 5 kg

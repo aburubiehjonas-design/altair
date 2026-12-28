@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq, inArray, isNull } from "drizzle-orm";
+import { eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -431,6 +431,25 @@ describe("alertes réglées", () => {
     await deleteShift(A.ctx, await told());
     await settleSolvedAlerts();
     expect(await unread()).toEqual([]);
+    // Borne sans réseau : l'arrivée pointée à l'heure n'arrive qu'après l'alerte (C16-326). Celle du midi ne vaut pas pour le soir.
+    const shift = await told();
+    const at = async (minutesFromStart: number) => {
+      await db.execute(sql`insert into clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, status, created_by)
+        select organization_id, establishment_id, employee_id, 'in',
+          ((date + start_time::time) at time zone 'Europe/Paris') + ${minutesFromStart} * interval '1 minute', date, 'hors_ligne', 'a_valider', ${A.userId}
+        from shifts where id = ${shift}`);
+      await db.execute(
+        sql`update shifts set missed_clock_alert_at = ((date + start_time::time) at time zone 'Europe/Paris') + interval '20 minutes' where id = ${shift}`,
+      );
+      await db.execute(sql`update notifications set created_at = (select missed_clock_alert_at from shifts where id = ${shift})
+        where organization_id = ${org}`);
+      await settleSolvedAlerts();
+      return unread();
+    };
+    expect(await at(-300)).toContain("équipe");
+    expect(await at(40)).toContain("équipe");
+    expect(await at(-5)).toEqual([]);
+    await db.update(schema.clockEvents).set({ status: "annule", cancelReason: "Fin de l'essai" });
     await told();
     await setAbsence(A.ctx, { employeeId: emp, date: day(0), kind: "maladie" });
     await settleSolvedAlerts();

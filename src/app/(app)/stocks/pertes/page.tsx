@@ -148,7 +148,7 @@ export default async function LossesPage({
         </div>
       )}
       {!rows.length ? (
-        <EmptyState title="Aucune déclaration.">
+        <EmptyState title="Aucune déclaration sur cette période">
           Les pertes (casse, DLC dépassée, repas du personnel, offert…) apparaissent ici ; chacune sort du stock et est
           valorisée au dernier prix connu.
         </EmptyState>

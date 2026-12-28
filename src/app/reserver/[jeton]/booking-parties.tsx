@@ -245,7 +245,7 @@ export function Coordonnees({ r, info }: { r: Reservation; info: InfoReservation
       </div>
       <div>
         <Label htmlFor="bk-req">Une demande particulière ?</Label>
-        <Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" />
+        <Input id="bk-req" name="request" placeholder="Anniversaire, chaise haute, allergie…" />
       </div>
       <Nouvelles hasMail={hasMail} />
       <p className="text-xs text-muted">

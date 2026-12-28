@@ -1428,7 +1428,8 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
   const text = r.stdout.toString("utf8");
   const out = join(dir, "texte.txt");
   await writeFile(out, text);
-  const empty = p.info.pages - p.info.textPages.length;
+  const garbled = p.info.garbledPages.length;
+  const empty = p.info.pages - p.info.textPages.length - garbled;
   const checks: QcCheck[] = [
     {
       label: "Texte extrait",
@@ -1441,6 +1442,12 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
       label: "Pages sans texte",
       status: "attention",
       detail: `${pluriel(empty, "page scannée ou vide", "pages scannées ou vides")} : utilisez « Lire le texte » (OCR).`,
+    });
+  if (garbled)
+    checks.push({
+      label: "Texte illisible",
+      status: "attention",
+      detail: `Sur ${pluriel(garbled, "page", "pages")}, ce PDF ne dit pas quelles lettres il montre : utilisez « Lire le texte » (OCR), qui les lit dans l'image.`,
     });
   return {
     outputs: [{ name: `${stem(p.name)}.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
@@ -1571,7 +1578,8 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
  * sinon ils seraient écrits deux fois l'un sur l'autre et le texte du document en serait abîmé.
  */
 async function hideOwnText(dir: string, p: PreparedPdf, page: number, image: string): Promise<string> {
-  if (!p.info.textChars[page - 1]) return image;
+  // Texte aux signes sans sens : ses mots ne sont pas dans le fichier, c'est l'image qui les donne.
+  if (!p.info.textChars[page - 1] || p.info.garbledPages.includes(page)) return image;
   const n = String(page);
   const r = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", "-f", n, "-l", n, p.viewPath, "-"], {
     cwd: dir,
@@ -1660,6 +1668,8 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   });
   const res = await pdfOut(dir, out, `${stem(p.name)}-cherchable.pdf`, p, {
     pages: p.info.pages,
+    // Des signes sans sens, mêlés à la couche posée dessus, ne se comparent pas.
+    sourceTextPages: p.textPages.map((t, i) => (p.info.garbledPages.includes(i + 1) ? "" : t)),
     sourceInk: inkOf(dir, p),
   });
   const after = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", out, "-"], {
@@ -2443,7 +2453,9 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   requirePdfPermission(a, "copy");
   requirePdfPermission(b, "copy");
   // Pages scannées : leur texte est lu, sinon un prix changé d'un scan à l'autre ne se verrait pas.
-  const bare = [a, b].map((p) => p.seenText.flatMap((t, i) => (t.trim() ? [] : [i + 1])));
+  const bare = [a, b].map((p) =>
+    p.seenText.flatMap((t, i) => (t.trim() && !p.info.garbledPages.includes(i + 1) ? [] : [i + 1])),
+  );
   const count = bare.flat().length;
   const tooMany = count > OCR_MAX_PAGES_PER_JOB;
   if (count && !tooMany) await assertLang(dir, "fra+eng");

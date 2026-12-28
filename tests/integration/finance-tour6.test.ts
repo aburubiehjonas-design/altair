@@ -29,6 +29,9 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 type Json = Record<string, unknown>;
 const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({

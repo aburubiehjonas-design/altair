@@ -93,7 +93,7 @@ export interface MarketingWaiting {
   /** Actualités Google arrêtées : personne ne les relancera, et elles expirent. */
   stuckNews: readonly { id: string }[];
   /** Actualités Google à valider : elles expirent à leur heure (C04-261). */
-  newsToApprove?: readonly { id: string }[];
+  newsToApprove?: readonly { id: string; late?: boolean }[];
   /** Clients sans réponse (C04-259) : réservations à confirmer, `href` au premier jour, et demandes de groupe jamais rappelées. */
   waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
   /** Clients attendus un jour noté fermé (C08-253) : `href` au premier de ces jours. */
@@ -306,6 +306,7 @@ function accordsAttendus(w: MarketingWaiting, place: Place): TodoTask[] {
       ),
     );
   const news = w.newsToApprove ?? [];
+  const held = news.filter((p) => p.late).length;
   if (news.length)
     out.push(
       line(
@@ -317,7 +318,9 @@ function accordsAttendus(w: MarketingWaiting, place: Place): TodoTask[] {
           ...own,
           level: "semaine",
           minutes: 2 * news.length,
-          detail: "sans votre accord avant l'heure prévue, rien n'est publié",
+          detail: held
+            ? `${held === news.length ? "l'heure prévue est passée" : `heure passée pour ${held}`} : sans votre accord sous 24 h, rien n'est publié`
+            : "sans votre accord avant l'heure prévue, rien n'est publié",
           href: news.length === 1 ? `/reputation/actualites/${news[0]!.id}` : `/reputation/actualites?e=${place.id}`,
           action: "Valider",
         },

@@ -62,10 +62,10 @@ export const PLUSIEURS_AU_PLUS_MAL = mots(
   "se reveillent (?:pas|plus)|respirent (?:pas|plus|mal)|reagissent (?:pas|plus)|se relevent (?:pas|plus)|sont (?:evanouie?s|inconsciente?s|par terre|au sol)|se sont (?:evanouie?s|effondree?s|ecroulee?s)|suffoquent|convulsent",
 );
 
-/** « La trancheuse a pris la manche de Léa », « une étagère est tombée sur Karim » : le prénom en fin de phrase (CA15-230). */
+/** « Une étagère est tombée sur Karim », « … sur Karim ce matin » : le prénom qui suit la chute (CA15-230, CA15-233). */
 export const personneALaFin = (texte: string): string | null => {
   const m = new RegExp(
-    `^(.*(?<= )(?:tombee?s?|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|coincee?|ecrasee?|happee?|attrapee?|pris)(?: sur)?) (${PRENOM})$`,
+    `^(.*(?<= )(?:tombee?s?|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|coincee?|ecrasee?|happee?|attrapee?|pris)(?: sur)?) (${PRENOM})(?= |$)`,
   ).exec(`${texte}`);
   return m && !new RegExp(`^(?:${PAS_UN_PRENOM})$`).test(m[2]!) ? `${m[1]} une personne` : null;
 };

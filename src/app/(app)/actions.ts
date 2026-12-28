@@ -70,6 +70,8 @@ export async function switchOrganizationAction(form: FormData) {
         organizationId: orgId,
         source: s.assistance ? "assistance" : undefined,
       });
+      // Le bouton retour rouvrait les pages de l'ancien restaurant, gardées par le navigateur (C11-165).
+      revalidatePath("/", "layout");
       redirect(await landing(back, orgId));
     }
     if (!adminId) redirect("/acces-refuse?permission=organization");

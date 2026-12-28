@@ -971,3 +971,58 @@ describe("aide : chercher un mot du lexique (tour 49)", () => {
       ).toContain(t.slug);
   });
 });
+
+describe("aide : questions très courtes du salarié (tour 148)", () => {
+  const ask = (q: string) => searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS);
+  it.each([
+    ["mdp", "changer-mon-mot-de-passe"],
+    ["solde congés", "voir-mes-heures"],
+    ["combien il me reste de congés", "voir-mes-heures"],
+    ["numéro du chef", "voir-la-liste-de-mes-collegues"],
+  ])("« %s » → %s", (q, slug) => expect(ask(q).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["j'ai oublié de pointer hier", "l'heure exacte"],
+    ["j'ai pointé deux fois", "il corrige"],
+    ["j'ai plus de batterie pour pointer", "borne"],
+    ["la géolocalisation marche pas", "position"],
+    ["appli blanche", "rouvrez-la"],
+  ])("« %s » reçoit une réponse", (q, said) => expect(ask(q).missing).toContain(said));
+});
+
+describe("aide : contre-audit du 28/12 (tour 150)", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+  const mine = (q: string) => searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing;
+  it.each([
+    ["mon patron retient 50 euros pour un verre cassé", "ne se retire pas de votre salaire"],
+    ["on m'a enlevé 20 euros parce que j'ai cassé une assiette", "ne se retire pas de votre salaire"],
+    ["mon chef m'a retiré 30 euros", "Demandez à quoi"],
+    ["j'étais en retard on m'enlève une heure", "à la minute près"],
+    ["mon salaire est en retard", "date du virement"],
+    ["j'ai cassé un verre", "avec une pelle"],
+    ["j'ai 17 ans et je finis à minuit", "22 h"],
+    ["j'ai 17 ans combien d'heures", "35 heures"],
+    ["la pause d'un mineur", "30 minutes"],
+    ["j'ai 16 ans on me fait servir de l'alcool", "service du bar"],
+  ])("salarié : « %s »", (q, said) => expect(mine(q)).toContain(said));
+  it.each(["j'ai 25 ans combien d'heures", "j'ai cassé mon téléphone", "j'arrive en retard demain"])(
+    "salarié : « %s » garde ses guides",
+    (q) => expect(mine(q)).toBeNull(),
+  );
+  it.each([
+    ["j'ai reçu une lettre d'avocat", "à chaud"],
+    ["un avocat m'écrit", "à chaud"],
+    ["j'ai reçu un recommandé", "15 jours"],
+    ["le chef a bu une bière pendant le service", "Retirez-le"],
+  ])("gérant : « %s »", (q, said) => expect(searchHelp(q, manager).missing).toContain(said));
+  it.each([
+    "mon cuisinier a bu un café",
+    "mon serveur a bu un verre d'eau en salle",
+    "j'ai commandé des avocats",
+    "un kilo d'avocats",
+    "un client demande le remboursement d'un acompte",
+  ])("gérant : « %s » ne reçoit pas une réponse à côté", (q) => expect(searchHelp(q, manager).missing).toBeNull());
+  it("aucune réponse n'est écrite deux fois (une fusion en avait recopié cinq)", () => {
+    const texts = SALARIE_ANSWERS.map((a) => `${a.words.join()} ${a.text}`);
+    expect(texts.filter((t, i) => texts.indexOf(t) !== i)).toEqual([]);
+  });
+});
