@@ -208,7 +208,7 @@ export interface ExpiryRow {
 export { allocateFifo };
 
 /** Lots ouverts d'un établissement avec reste estimé et état, du plus urgent au moins urgent. Sans droit : l'appelant vérifie. */
-async function openLotsUnchecked(
+export async function openLotsUnchecked(
   ctx: AccessContext,
   establishmentId: string,
   asOf: string,

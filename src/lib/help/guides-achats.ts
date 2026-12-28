@@ -728,7 +728,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Choisissez le restaurant de départ et celui d'arrivée.",
       "Choisissez le produit et sa quantité. « Ajouter un produit » pour en mettre d'autres.",
       "Touchez « Enregistrer le transfert ».",
-      "Les deux stocks se mettent à jour tout seuls.",
+      "Les deux stocks se mettent à jour tout seuls. La date limite et le numéro de lot suivent le produit. Si ALTAIR ne sait pas quel lot est parti, il vous demande de noter la date.",
     ],
     tip: "Il faut au moins deux restaurants dans votre compte.",
     href: "/stocks/transferts/nouveau",

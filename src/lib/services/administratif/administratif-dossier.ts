@@ -121,7 +121,8 @@ async function modulePlan(
         ),
         ...lab.visits
           .filter((x) => !x.cancelledAt)
-          .slice(0, 4)
+          // Toutes celles de la période demandée, et au moins les quatre dernières : une année d'analyses s'arrêtait à la quatrième (C01-394).
+          .filter((x, i) => i < 4 || x.visitOn >= days.from)
           .flatMap((x) => files(x.documents, `analyses-${x.visitOn}`, (id) => readLabDocument(ctx, id, dbx))),
       ];
     }

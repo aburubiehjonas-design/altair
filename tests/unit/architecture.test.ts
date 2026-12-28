@@ -101,6 +101,8 @@ const NO_PERMISSION: Record<string, string> = {
   "reservation-self-service.ts": "page publique du client, protégée par un jeton secret à usage limité",
   "setup.ts": "installation initiale, protégée par ALTAIR_SETUP_TOKEN et refusée dès qu'un compte existe",
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
+  "stock-expiry-transfer.ts":
+    "dates limites d'un transfert de stock : appelé par stock-transfers.ts, qui vérifie le droit et les deux restaurants",
   "edit-conflict.ts":
     "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
   "haccp-suivis-retard.ts":
