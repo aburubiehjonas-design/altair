@@ -1,8 +1,8 @@
 import { chacun } from "@/lib/ops/chacun";
-import { sql, and, eq, asc, gt, gte, isNotNull, inArray, lt, or, isNull } from "drizzle-orm";
+import { sql, and, eq, asc, gt, gte, isNotNull, inArray, lt, notInArray, or, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
+import { repeatedPending, sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning-validation";
@@ -47,7 +47,7 @@ export async function pendingPunchDays(ctx: AccessContext, establishmentId: stri
 
 /**
  * Accepte d'un coup les pointages hors ligne d'une journée (AP-107). Une soirée sans réseau en laissait plusieurs dizaines à
- * accepter un par un. Renvoie aussi les salariés dont les heures du jour étaient déjà validées : elles n'ont pas changé.
+ * accepter un par un. Un pointage qui en répète un autre reste à part (`leftAside`). Renvoie aussi les salariés dont les heures du jour étaient déjà validées : elles n'ont pas changé.
  */
 export async function approveDay(
   ctx: AccessContext,
@@ -63,18 +63,19 @@ export async function approveDay(
   const CE = schema.clockEvents,
     S = schema.shifts,
     E = schema.employees;
-  const rows = await dbx.transaction(async (tx) => {
+  const ofDay = and(eq(CE.organizationId, ctx.organizationId), eq(CE.establishmentId, establishmentId), eq(CE.day, d));
+  const { done: rows, leftAside } = await dbx.transaction(async (tx) => {
+    const all = await tx
+      .select({ id: CE.id, employeeId: CE.employeeId, kind: CE.kind, at: CE.at, status: CE.status })
+      .from(CE)
+      .where(ofDay);
+    const aside = [...new Set(all.map((e) => e.employeeId))].flatMap((id) => [
+      ...repeatedPending(all.filter((e) => e.employeeId === id)),
+    ]);
     const done = await tx
       .update(CE)
       .set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now })
-      .where(
-        and(
-          eq(CE.organizationId, ctx.organizationId),
-          eq(CE.establishmentId, establishmentId),
-          eq(CE.day, d),
-          eq(CE.status, "a_valider"),
-        ),
-      )
+      .where(and(ofDay, eq(CE.status, "a_valider"), aside.length ? notInArray(CE.id, aside) : undefined))
       .returning();
     for (const row of done)
       await writeAudit(tx, {
@@ -86,9 +87,14 @@ export async function approveDay(
         before: { ...row, status: "a_valider", reviewedBy: null, reviewedAt: null },
         after: row,
       });
-    return done;
+    return { done, leftAside: aside.length };
   });
-  if (!rows.length) throw new ClockError("Aucun pointage n'attend votre accord pour cette journée.");
+  if (!rows.length)
+    throw new ClockError(
+      leftAside
+        ? "Ces pointages en répètent d'autres déjà faits : validez-les ou annulez-les un par un dans Pointeuse."
+        : "Aucun pointage n'attend votre accord pour cette journée.",
+    );
   const already = await dbx
     .selectDistinct({ id: E.id, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName })
     .from(S)
@@ -102,7 +108,7 @@ export async function approveDay(
         inArray(E.id, [...new Set(rows.map((r) => r.employeeId))]),
       ),
     );
-  return { approved: rows.length, alreadyValidated: already.map(fullName) };
+  return { approved: rows.length, leftAside, alreadyValidated: already.map(fullName) };
 }
 
 /**

@@ -1,4 +1,5 @@
 import { alcoholToMinor } from "./alcohol-minor";
+import { gravePartout } from "./grave-partout";
 
 /**
  * Faits graves reconnus à n'importe quelle note, même sans « mais » (tour 79). À 4 ou 5 ★, « Très bon. Ma fille a fait une
@@ -62,7 +63,7 @@ const GRAVE_ANYWHERE: RegExp[] = [
   /\b(?:plongeu\w+|serveu\w+|employee?|commis|apprentie?|cuisini\w+) (?:etait |a fini )?en (?:pleurs|larmes)\b/,
   /\b(?:bouts?|morceaux?) (?:de |d')(?:gants?|pansements?|ongles?|(?:bois|ficelle|papier|carton|eponge|caoutchouc) dans)\b/,
   /\bdents? en moins\b|\bperdu une dent\b/,
-  /\b(?:a|ont|s'est fait|se sont) (?:frapp|gifl|cogn)\w+\b(?! a la (?:\w+ )?porte)/,
+  /\b(?:a|ont|s'est fait|se sont|(?:a|ont) ete) (?:frapp|gifl|cogn)\w+\b(?! a la (?:\w+ )?porte)/,
   /\bs(?:'est|e sont) (?:brule|coupe(?!\w* du monde)|electrocute)\w*\b|\bme suis (?:brule|coupe|electrocute)\w*\b/,
   /\b(?:pas|sans|aucune?) (?:de |d')?(?:sorties?|issues?) de secours\b|\b(?:sorties?|issues?) de secours (?:\w+ )?(?:bloque|ferme|encombre|condamne|verrouille)\w*/,
   /\bparce qu(?:e |')(?:(?:mon|ma|mes) \w+ |(?:je|nous|on|il|elle|ils|elles) )(?:est|sont|suis|sommes|etait|etaient|etais|etions) (?:noir|arabe|juif|juive|musulman|asiatique|chinois|africain|gay|homo|lesbienne|etranger|gros|handicap|voile)\w*/,
@@ -114,6 +115,15 @@ const plain = (s: string) =>
     .replace(/ł/g, "l")
     .replace(/œ/g, "oe");
 
+/** Autres alphabets que le latin : eux seuls ont besoin du texte avec ses accents. */
+const OTHER_ALPHABET = /[\u0370-\u1dff\u2e80-\ud7ff\uf900-\ufaff]/;
+/**
+ * Lectures d'un avis : sans accents, et tel quel s'il n'est pas écrit en alphabet latin. Relu avec ses accents, « vite éteinte »
+ * n'excusait plus rien.
+ */
+export const readings = (text: string): string[] =>
+  OTHER_ALPHABET.test(text) ? [plain(text), text.toLowerCase().normalize("NFC")] : [plain(text)];
+
 /** Retire « no allergic reaction » d'un texte déjà en minuscules et sans accents. */
 export const withoutDeniedReaction = (read: string): string => read.replace(DENIED_REACTION, " ");
 
@@ -122,7 +132,12 @@ export function graveAnywhere(text: string | null | undefined): boolean {
   if (!text) return false;
   const read = withoutDeniedReaction(plain(text)).replace(DENIED_OTHER, " ");
   const raw = withoutDeniedReaction(text.toLowerCase().normalize("NFC")).replace(DENIED_OTHER, " ");
-  return GRAVE_ANYWHERE.some((re) => re.test(read) || re.test(raw)) || alcoholToMinor(read) || alcoholToMinor(raw);
+  return (
+    GRAVE_ANYWHERE.some((re) => re.test(read) || re.test(raw)) ||
+    alcoholToMinor(read) ||
+    alcoholToMinor(raw) ||
+    readings(text).some((t) => gravePartout(withoutDeniedReaction(t).replace(DENIED_OTHER, " ")))
+  );
 }
 
 /**
@@ -130,7 +145,7 @@ export function graveAnywhere(text: string | null | undefined): boolean {
  * sont lus que dans une phrase sans aucun compliment : « Très bon repas. Mon sac a disparu. »
  */
 const TROUBLE =
-  /\b(?:(?:(?:est|sont|suis) (?:\w+ )?tombee?s?|failli tomber)(?! (?:sur (?:ce|cette|un|une|votre|le|la)\b|par hasard|amoureu\w+|sous le charme|bien|d'accord|a pic|en amour))|chut(?:e|es|er)|gliss(?:e|ee|ant\w*) (?:sur|dans)|cloques?|brulante?s? [^.!?]{0,20}(?:main|doigt|cloque|bras)|(?:nuit|soiree|journee) aux? (?:toilettes|wc)|au lieu d(?:e|es|u)|(?:nous|m'|me) (?:a |ont )?suivi\w*|(?:nous|m'|l') ?(?:a|ont) (?:traite|appele)e?s? de|(?:nous|m') ?(?:a|ont) (?:insulte|humilie|crie|hurle|ignore|oublie|bouscule|pousse|touche|fixe|mate|drague|embrasse|enferme|menti|ment|trompe)\w*|sales? (?:touristes?|etrangers?)|sans rampe|pas de rampe|(?:compte|facture|ajoute|rajoute)s? (?:\w+ ){0,2}(?:\d+|deux|trois|quatre|six|dix|douze) |s'est (?:casse|ouvert|blesse|evanoui|senti\w* mal)\w*|saigne|pompier|(?:une|la) guepe|piqure|dents?|toux|toussait|eternu\w*|sans gants|mains sales|ongles sales|poubelles? |cafards?|fievre|febriles?|nausees?|maux de|verrou|verrouillage|cles? cassee?|caress\w*|colle a moi|effleur\w*|a disparu|ont disparu|disparition|jamais retrouvee?s?|(?:carte|compte) (?:\w+ ){0,3}(?:utilisee?|piratee?|clonee?|videe?)|achats? inconnus?|decroch\w+|effondr\w*|ecroul\w*|elastique|epingle|aiguille|agrafe|fil de fer|(?:fumait|fume|fumaient|clope|cigarette)\b[^.!?]{0,30}\b(?:cuisine|plats?|nourriture|assiettes?)|(?:cuisinier|chef|serveur|serveuse)s? (?:qui )?(?:fumait|fumaient|fume)|crottes?|excrements?|rongeurs?|vermine|voile|hijab|foulard|kippa|accent|(?:chien|chat)s? [^.!?]{0,25}\b(?:en|la|leur) cuisine|ivres?|soule?s?|bourree?s?|drogue\w*|halal|casher|kasher|odeur de (?:gaz|egout|brule|urine|pourri)|forte odeur|egouts?|refuse (?:ma|mon|mes|notre|nos|l'entree)|nous a (?:chasses?|vires?|mis dehors)|chass(?:e|es|ee|ees)|bagarre|coup de (?:poing|pied|couteau)|incendie|court-circuit|fuite|inonde\w*|sang|saign\w*|(?:gluten|cacahuetes?|noix) dans|billed for|(?:fell|fallen) (?:down|off|over)|(?:dropped|dropping) on|blisters?|scald\w*|handrail|handle left|followed (?:us|me)|instead of (?:ten|the price|\d+)|wasps?|fever|feverish|headache|vanished|disappeared|never (?:found|seen again)|(?:card|account) (?:was |got )?(?:\w+ )?(?:used|hacked|cloned|emptied)|purchases i|(?:crash|tumbl|collaps|cav)\w* (?:down|in|onto)|rubber band|needle|staple|smok(?:ing|ed)\b[^.!?]{0,20}\b(?:over|kitchen|food)|droppings?|rodents?|veil|headscarf|hijab|kosher|turned (?:\w+ ){0,3}away|kicked (?:us|me|him|her) out|dog in the kitchen|drunk|fight|blood|leak(?:ed|ing)|smell(?:ed)? of (?:gas|sewage|urine|drains)|(?:gluten|peanuts?|nuts) in)\b/;
+  /\b(?:(?:(?:est|sont|suis) (?:\w+ )?tombee?s?|failli tomber)(?! (?:sur (?:ce|cette|un|une|votre|le|la)\b|par hasard|amoureu\w+|sous le charme|bien|d'accord|a pic|en amour))|chut(?:e|es|er)|gliss(?:e|ee|ant\w*) (?:sur|dans)|cloques?|brulante?s? [^.!?]{0,20}(?:main|doigt|cloque|bras)|(?:nuit|soiree|journee) aux? (?:toilettes|wc)|au lieu d(?:e|es|u)|(?:nous|m'|me) (?:a |ont )?suivi\w*|(?:nous|m'|l') ?(?:a|ont) (?:traite|appele)e?s? de|(?:nous|m') ?(?:a|ont) (?:insulte|humilie|crie|hurle|ignore|oublie|bouscule|pousse|touche|fixe|mate|drague|embrasse|enferme|menti|ment|trompe)\w*|sales? (?:touristes?|etrangers?)|sans rampe|pas de rampe|(?:compte|facture|ajoute|rajoute)s? (?:\w+ ){0,2}(?:\d+|deux|trois|quatre|six|dix|douze) |s'est (?:casse|ouvert|blesse|evanoui|senti\w* mal)\w*|saigne|pompier|(?:une|la) guepe|piqure|dents?|toux|toussait|eternu\w*|sans gants|mains sales|ongles sales|poubelles? |cafards?|fievre|febriles?|nausees?|maux de|verrou|verrouillage|cles? cassee?|(?<!des )caress\w*|colle a moi|effleur\w*|a disparu|ont disparu|disparition|jamais retrouvee?s?|(?:carte|compte) (?:\w+ ){0,3}(?:utilisee?|piratee?|clonee?|videe?)|achats? inconnus?|decroch\w+|effondr\w*|ecroul\w*|elastique|epingle|aiguille|agrafe|fil de fer|(?:fumait|fume|fumaient|clope|cigarette)\b[^.!?]{0,30}\b(?:cuisine|plats?|nourriture|assiettes?)|(?:cuisinier|chef|serveur|serveuse)s? (?:qui )?(?:fumait|fumaient|fume)|crottes?|excrements?|rongeurs?|vermine|voile|hijab|foulard|kippa|accent|(?:chien|chat)s? [^.!?]{0,25}\b(?:en|la|leur) cuisine|ivres?|soule?s?|bourree?s?|drogue\w*|(?:halal|casher|kasher)(?! (?:\w+ )?respect)|odeur de (?:gaz|egout|brule|urine|pourri)|forte odeur|egouts?|refuse (?:ma|mon|mes|notre|nos|l'entree)|nous a (?:chasses?|vires?|mis dehors)|chass(?:e|es|ee|ees)|bagarre|coup de (?:poing|pied|couteau)|incendie|court-circuit|fuite|inonde\w*|sang|saign\w*|(?:gluten|cacahuetes?|noix) dans|billed for|(?:fell|fallen) (?:down|off|over)|(?:dropped|dropping) on|blisters?|scald\w*|handrail|handle left|followed (?:us|me)|instead of (?:ten|the price|\d+)|wasps?|fever|feverish|headache|vanished|disappeared|never (?:found|seen again)|(?:card|account) (?:was |got )?(?:\w+ )?(?:used|hacked|cloned|emptied)|purchases i|(?:crash|tumbl|collaps|cav)\w* (?:down|in|onto)|rubber band|needle|staple|smok(?:ing|ed)\b[^.!?]{0,20}\b(?:over|kitchen|food)|droppings?|rodents?|veil|headscarf|hijab|kosher|turned (?:\w+ ){0,3}away|kicked (?:us|me|him|her) out|dog in the kitchen|drunk|fight|blood|leak(?:ed|ing)|smell(?:ed)? of (?:gas|sewage|urine|drains)|(?:gluten|peanuts?|nuts) in)\b/;
 
 /** Phrase de reproche à 4 ou 5 ★ : aucun compliment, et un mot inquiétant. */
 export function troubleApart(text: string, praised: (sentence: string) => boolean): boolean {
