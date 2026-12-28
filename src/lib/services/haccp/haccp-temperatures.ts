@@ -1,11 +1,17 @@
 import { serviceDayBetween, serviceDayOf, serviceDayIs } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { sql, and, eq, inArray, isNull, desc, asc, type SQL, gte } from "drizzle-orm";
+import { sql, and, eq, inArray, isNull, desc, asc, type SQL, gt, gte } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { checkDeclaredTime, lateMinutes, LATE_ALERT_MINUTES, lateEntryText } from "@/lib/haccp/offline-time";
+import {
+  checkDeclaredTime,
+  lateAlertNote,
+  lateMinutes,
+  LATE_ALERT_MINUTES,
+  lateEntryText,
+} from "@/lib/haccp/offline-time";
 import { parseTemperature, TemperatureInputError, isConform, formatTemperature, formatRange } from "@/lib/haccp/rules";
 import { type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -228,13 +234,20 @@ export async function recordTemperatures(
       const line = (r: (typeof bad)[number]) =>
         `${byId.get(r.equipmentId)!.name} : ${formatTemperature(r.temperature)}`;
       const one = bad.length === 1 ? bad[0]! : null;
+      // Reçu longtemps après la mesure (C16-325) : l'heure est dite, et si l'appareil est revenu dans sa plage depuis.
+      const note = lateAlertNote(bad[0]!.readAt, bad[0]!.createdAt);
+      const since = note ? await backInRange(tx, bad) : 0;
+      const when = note
+        ? `${note}.${since === bad.length ? " Revenu dans la plage depuis." : since ? ` ${since} sur ${bad.length} revenus dans la plage depuis.` : ""} `
+        : "";
       const r = await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
         kind: "temperature_hors_plage",
         title: one ? `${line(one)} hors plage` : `${bad.length} équipements hors plage`,
         body: one
-          ? `Action indiquée : ${one.correctiveAction ?? "—"}`
-          : [...bad.slice(0, 5).map(line), ...(bad.length > 5 ? [`et ${pluriel(bad.length - 5, "autre")}`] : [])].join(
+          ? `${when}Action indiquée : ${one.correctiveAction ?? "—"}`
+          : when +
+            [...bad.slice(0, 5).map(line), ...(bad.length > 5 ? [`et ${pluriel(bad.length - 5, "autre")}`] : [])].join(
               " · ",
             ),
         href: readingsHref(data.establishmentId, bad),
@@ -242,7 +255,8 @@ export async function recordTemperatures(
       told = reachedSomeone(r);
     }
     // HX-02 : relevé antidaté de plus d'1 h (envoyé longtemps après l'heure indiquée) : les responsables HACCP sont prévenus.
-    const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
+    // Hors plage : son alerte dit déjà le retard, une seconde pour le même relevé ne dirait rien de plus (C16-325).
+    const late = inserted.filter((r) => r.conform && lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
     if (late.length) {
       const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
       await dispatchNotification(tx, ctx.organizationId, who, {
@@ -264,6 +278,25 @@ export async function recordTemperatures(
       ...(refused.length ? { refused } : {}),
     };
   });
+}
+
+/** Nombre de ces relevés suivis, depuis, d'un relevé conforme du même équipement. */
+async function backInRange(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  bad: readonly { equipmentId: string; readAt: Date }[],
+): Promise<number> {
+  const R = schema.temperatureReadings;
+  let n = 0;
+  for (const r of bad) {
+    const [last] = await tx
+      .select({ conform: R.conform })
+      .from(R)
+      .where(and(eq(R.equipmentId, r.equipmentId), isNull(R.cancelledAt), gt(R.readAt, r.readAt)))
+      .orderBy(desc(R.readAt))
+      .limit(1);
+    if (last?.conform) n++;
+  }
+  return n;
 }
 
 export async function cancelReading(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {

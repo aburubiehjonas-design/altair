@@ -46,10 +46,14 @@ const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveS
 
 /**
  * Oubli de pointage annoncé pour un service qui n'attend plus personne (C16-284) : décalé plus tard, donné à un autre, supprimé,
- * ou absence notée depuis. L'heure de la marque relie l'alerte à son service.
+ * ou absence notée depuis. L'heure de la marque relie l'alerte à son service. De même quand son arrivée, pointée à l'heure sur une
+ * borne sans réseau, n'est parvenue qu'après l'alerte (C16-326) : la pointeuse a gardé l'oubli d'un salarié présent.
  */
 const missedShift = (whose: SQL) => sql`exists (select 1 from ${schema.shifts}
   where ${schema.shifts.organizationId} = ${N}.organization_id and ${whose} and not ${awayAtStart()}
+    and not exists (select 1 from ${schema.clockEvents} c where c.employee_id = ${schema.shifts.employeeId}
+      and c.kind = 'in' and c.status <> 'annule' and c.at <= ${schema.shifts.missedClockAlertAt}
+      and c.at >= ((${schema.shifts.date} + ${schema.shifts.startTime}::time) at time zone 'Europe/Paris') - interval '2 hours')
     and ${schema.shifts.missedClockAlertAt} between ${N}.created_at - interval '30 minutes' and ${N}.created_at + interval '30 minutes')`;
 
 const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [

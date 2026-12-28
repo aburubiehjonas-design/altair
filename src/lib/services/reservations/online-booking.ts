@@ -1,3 +1,4 @@
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 /**
@@ -865,29 +866,37 @@ async function enregistrerDemandeGroupe(
   ]
     .filter(Boolean)
     .join("\n\n");
-  const [twin] = await dbx
-    .select({ id: L.id })
-    .from(L)
-    .where(
-      and(
-        eq(L.organizationId, p.s.organizationId),
-        eq(L.establishmentId, p.e.id),
-        eq(L.title, title),
-        eq(L.contactName, d.contactName),
-        d.eventDate ? eq(L.eventDate, d.eventDate) : isNull(L.eventDate),
-        d.email ? eq(L.email, d.email) : isNull(L.email),
-        eq(L.notes, notes),
-        gt(L.createdAt, new Date(Date.now() - TWIN_MS)),
-      ),
-    )
-    .limit(1);
+  const findTwin = async (on: Pick<DB, "select">) =>
+    (
+      await on
+        .select({ id: L.id })
+        .from(L)
+        .where(
+          and(
+            eq(L.organizationId, p.s.organizationId),
+            eq(L.establishmentId, p.e.id),
+            eq(L.title, title),
+            eq(L.contactName, d.contactName),
+            d.eventDate ? eq(L.eventDate, d.eventDate) : isNull(L.eventDate),
+            d.email ? eq(L.email, d.email) : isNull(L.email),
+            eq(L.notes, notes),
+            gt(L.createdAt, new Date(Date.now() - TWIN_MS)),
+          ),
+        )
+        .limit(1)
+    )[0];
+  const twin = await findTwin(dbx);
   if (twin) {
     await rendre();
     return { leadId: twin.id, organizationId: p.s.organizationId, emailed: await mailPossible(p, d.email, dbx) };
   }
   // Demande et alerte d'un seul tenant (C16-213).
   let emailed = false;
-  const lead = await dbx.transaction(async (tx) => {
+  const made = await dbx.transaction(async (tx) => {
+    // Deux envois au même instant (double appui) : le second attend, puis retrouve la demande du premier (C16-324).
+    await unSeulGeste(tx, `groupe-en-ligne:${p.e.id}`);
+    const again = await findTwin(tx);
+    if (again) return { again };
     const lead = await createLead(
       p.ctx,
       {
@@ -936,7 +945,11 @@ async function enregistrerDemandeGroupe(
           cfg,
         );
     }
-    return lead;
+    return { lead };
   });
-  return { leadId: lead.id, organizationId: p.s.organizationId, emailed };
+  if (made.again) {
+    await rendre();
+    return { leadId: made.again.id, organizationId: p.s.organizationId, emailed: await mailPossible(p, d.email, dbx) };
+  }
+  return { leadId: made.lead.id, organizationId: p.s.organizationId, emailed };
 }

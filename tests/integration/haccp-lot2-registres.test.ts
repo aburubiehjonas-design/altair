@@ -121,6 +121,38 @@ describe("HX-02 antidatage", () => {
     expect(notes.rows).toEqual([{ href: `/haccp/temperatures?e=${est}&from=2026-12-10&to=2026-12-10` }]);
   });
 
+  it("relevé hors plage reçu des heures après : l'heure est dite, un seul message, et le retour dans la plage aussi (C16-325)", async () => {
+    const N = schema.notifications;
+    const bad = async (hoursAgo: number) => {
+      await db.delete(N);
+      await recordTemperatures(
+        staff,
+        {
+          establishmentId: est,
+          entries: [
+            { equipmentId: frigo, temperature: "11", clientRef: randomUUID(), correctiveAction: "Porte refermée" },
+          ],
+          offline: { readAt: new Date(now.getTime() - hoursAgo * 3600_000).toISOString() },
+        },
+        db,
+        now,
+      );
+      return db.select({ kind: N.kind, body: N.body }).from(N).where(eq(N.organizationId, A.ctx.organizationId));
+    };
+    // Un relevé conforme de 9 h UTC est déjà au registre (essai précédent).
+    const [early, ...more] = await bad(5);
+    expect(more).toEqual([]);
+    expect(early!.kind).toBe("temperature_hors_plage");
+    expect(early!.body).toMatch(
+      /Mesuré le 10\/12\/2026 08:00, reçu le 10\/12\/2026 13:00\. Revenu dans la plage depuis\. Action indiquée/,
+    );
+    const [last] = await bad(2);
+    expect(last!.body).toContain("Mesuré le 10/12/2026 11:00");
+    expect(last!.body).not.toContain("Revenu");
+    const [fresh] = await bad(0);
+    expect(fresh!.body).not.toContain("Mesuré");
+  });
+
   it("un responsable HACCP peut envoyer jusqu'à 72 h, jamais au-delà ; le renvoi n'est jamais compté deux fois", async () => {
     expect((await send(A.ctx, 40)).count).toBe(1);
     await expect(send(A.ctx, 80)).rejects.toThrow(/trop ancien/);

@@ -28,6 +28,7 @@ import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notif
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { previousDay, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
+import { lateAlertNote } from "@/lib/haccp/offline-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
 import { addDaysIso } from "@/lib/haccp/kitchen-labels";
@@ -117,11 +118,12 @@ export async function openRecordedNcTx(
     createdBy: ctx.userId,
   });
   const who = await membersWith(tx, ctx.organizationId, "haccp.manage", o.establishmentId, ctx.userId);
+  const late = o.detectedAt ? lateAlertNote(o.detectedAt, new Date()) : null; // C16-325
   await dispatchNotification(tx, ctx.organizationId, who, {
     category: "hygiene",
     kind: `${o.source}_non_conforme`,
     title: o.title.slice(0, 200),
-    body: `Action indiquée : ${o.action ?? "—"}`,
+    body: `${late ? `${late}. ` : ""}Action indiquée : ${o.action ?? "—"}`,
     href: o.href,
   });
   return id;
