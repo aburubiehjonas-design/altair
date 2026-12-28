@@ -574,7 +574,7 @@ function PastFold<T>({
 function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: string }) {
   // Rendu ou annulé : la ligne ne demande plus rien.
   const past = (g: WorkGear) => !!g.cancelledAt || !!g.returnedOn;
-  const active = gear.filter((g) => !past(g));
+  const active = gear.filter((g) => !past(g) && !g.movedTo);
   return (
     <Card className="mb-5 scroll-mt-24" id="equipements" data-safety-gear>
       <CardTitle hint="Chaussures, gants, tabliers : ce que chacun a reçu, à faire signer">
@@ -593,12 +593,13 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
               </p>
               <p className="break-words text-xs text-muted">
                 {[
-                  `remis le ${fr(g.performedOn)}`,
+                  `remis le ${fr(g.performedOn)}${g.notedAt ? ` à ${g.notedAt}` : ""}`,
                   g.size && `taille ${g.size}`,
                   g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
-                  g.nextDueOn && !g.leftOn && !g.returnedOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.nextDueOn && !g.leftOn && !g.returnedOn && !g.movedTo && `à remplacer le ${fr(g.nextDueOn)}`,
                   g.returnedOn && !g.cancelledAt && `rendu le ${fr(g.returnedOn)}`,
-                  g.leftOn && !past(g) && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
+                  g.movedTo && !past(g) && `suivi par ${g.movedTo}, où travaille le salarié`,
+                  g.leftOn && !past(g) && !g.movedTo && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
                   g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
                 ]
                   .filter(Boolean)
@@ -613,12 +614,15 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
               ) : (
                 <div className={rowActions}>
                   <GearReturn g={g} today={today} />
-                  {!g.returnedOn && <GearCorrect g={g} today={today} />}
-                  <CancelRow
-                    id={g.id}
-                    of="entry"
-                    name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
-                  />
+                  {/* Notée dans un autre restaurant : la ligne se corrige et s'annule à son registre. */}
+                  {!g.returnedOn && !g.notedAt && <GearCorrect g={g} today={today} />}
+                  {!g.notedAt && (
+                    <CancelRow
+                      id={g.id}
+                      of="entry"
+                      name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
+                    />
+                  )}
                 </div>
               )}
             </li>
