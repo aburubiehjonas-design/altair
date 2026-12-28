@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
 - [x] v0.3107.0 : audit 360° chantier 11, tours 122 à 124 : bouton retour à jour après une création (C11-165), plan sanitaire validé qui le reste (C11-166), retour d'un élément HACCP sans doublon (C11-167).
 - [x] v0.3121.0 : Achats, tours 100 à 102 de l'audit 360° (C03-388 à C03-391)
+- [x] v0.3123.0 (audit 360°, chantier 08, tours 136 à 138) : outils d'AltairPDF et mots des dernières nouveautés dans la recherche, résumé marketing perdu dit sur l'accueil (C08-291 à C08-294).
 - [x] Audit 360°, chantier 04 Marketing, tours 114 à 116 (v0.3093.0) : congés notés hors des réservations, dates changées sur Xiaohongshu (C04-371, C04-372).
 - [x] v0.3108.0 (audit 360°, chantier 20, tour 90) : AltairPDF, « PDF en Word » garde le décor d'un menu ou d'une photo derrière le texte ; les PDF dont le texte copié sort en signes sans sens sont lus dans l'image par Word, PowerPoint, Excel et « Lire le texte » ; mots peu lisibles d'un scan gardés (CA20-222 à 225)
 - [x] v0.3097.0 (audit 360°, chantier 20, tours 87 à 89) : AltairPDF, dans Word : texte vertical gardé, police d'Office la plus proche avec son gras, largeur des textes du PDF, illustrations et titres d'un scan cherchable ; « PDF en PowerPoint » : espaces et ordre des phrases retrouvés, mots qui ne se chevauchent plus (CA20-218 à 221)
