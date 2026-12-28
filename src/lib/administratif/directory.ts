@@ -91,6 +91,20 @@ export function siretStillFits(name: string, foundName: string): boolean {
   return a === b || (a.length > 1 && b.length > 1 && (a.includes(b) || b.includes(a)));
 }
 
+/**
+ * Métier et « En urgence » quand on choisit une société trouvée. Un métier rempli par la société d'avant suit la nouvelle ;
+ * celui choisi à la main reste, comme la case cochée à la main (C05-169).
+ */
+export function tradeOnChoice(
+  now: { trade: string; urgent: boolean },
+  found: string | null,
+  byHand: { filledTrade: string; urgent: boolean },
+): { trade: string; urgent: boolean } {
+  if (now.trade && now.trade !== byHand.filledTrade) return { trade: now.trade, urgent: now.urgent };
+  const trade = found ?? "";
+  return { trade, urgent: byHand.urgent ? now.urgent : !!trade && tradeOf(trade).urgent };
+}
+
 /** Clé de rapprochement d'un nom de société (accents, casse, forme juridique et ponctuation ignorés). */
 export const companyKey = (name: string) =>
   name
