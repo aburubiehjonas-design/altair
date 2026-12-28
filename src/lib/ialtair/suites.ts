@@ -54,6 +54,8 @@ const pareil = (a: Avant) => a.question;
 /** « Depuis l'an passé », puis « laquelle a le plus monté ? » : la même comparaison, donc les mêmes écarts (CA15-73). */
 const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
+/** « 2025 », « trimestre en 2025 » : une année seule, et non « novembre 2025 ». */
+const anDit = (quand: string) => /^(?:en |l |annee |(?:tri|se)mestre )*(20\d\d)$/.exec(quand)?.[1];
 /** Le montant de la question d'avant, à redire avec « par couvert » ou « par rapport à » : ce poste de charges s'il est nommé. */
 const montantDit = (a: Avant): string | null => {
   switch (a.sujets[0]) {
@@ -2392,6 +2394,34 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:(?:ca|cela) fait )?(?:combien )?(?:par jour|en moyenne par jour)"),
     apres: ["resultat"],
     question: avec("benefice par jour"),
+  },
+  // « Charges par mois », puis « et par trimestre ? » : le même montant, découpé autrement (C19-475).
+  {
+    mots: seule("(?:combien )?(?:par|chaque) (trimestre|semestre)"),
+    apres: ["couverts"],
+    question: (a, m) => `${/ticket|panier/.test(a.question) ? "ticket moyen" : "couverts"} par ${m[1]}`,
+  },
+  {
+    mots: seule("(?:combien )?(?:par|chaque) (mois|trimestre|semestre)"),
+    apres: ["charges", "personnel", "marge", "matiere", "tva"],
+    question: (a, m) => {
+      const quoi = montantDit(a);
+      if (!quoi) return null;
+      const an = anDit(a.quand);
+      return `${quoi} par ${m[1]}${an ? ` en ${an}` : ""}`;
+    },
+  },
+  // « CA par trimestre », puis « et la masse salariale ? » : le même découpage.
+  {
+    mots: seule(
+      "(?:la |le |les |ma |mon |mes )?(ca|resultat|benefice|charges|masse salariale|marge(?: brute)?|cout matiere|tva|loyer|couverts|ticket moyen)",
+    ),
+    apres: ["ca", "resultat", "charges", "personnel", "marge", "matiere", "tva", "couverts"],
+    dite: /(?<= |^)par (?:tri|se)mestre(?= |$)/,
+    question: (a, m) => {
+      const an = anDit(a.quand);
+      return `${m[1]} par ${/semestre/.test(a.question) ? "semestre" : "trimestre"}${an ? ` en ${an}` : ""}`;
+    },
   },
   // « Couverts de novembre », puis « par jour ? », « et le meilleur jour ? ».
   {

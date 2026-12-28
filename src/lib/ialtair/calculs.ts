@@ -316,7 +316,8 @@ export function calculDemande(
     ici("(?:quel|meilleur|pire|par|chaque|combien de) (?:tri|se)mestres?|(trimestre|semestre) (?:par|apres) \\1").test(
       texte,
     ) &&
-    !autre
+    !autre &&
+    !/(?<= |^)tva(?= |$)/.test(texte)
   )
     return /(?<= |^)semestres?(?= |$)/.test(texte) ? { genre: "trimestres", semestre: true } : { genre: "trimestres" };
   if (ANNEES.test(texte) && !autre) return { genre: "annees" };
