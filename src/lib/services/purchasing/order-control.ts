@@ -19,10 +19,12 @@ import { unpricedLines } from "@/lib/purchasing/unpriced-note";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, gapsLeftByInvoice, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
+import { Money, addDays, gapsLeftByInvoice, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
 import {
+  INVOICE_WINDOW,
   deliveryNoteControlUnchecked,
   invoiceGapsAcknowledged,
   noteGapsAcknowledged,
@@ -152,10 +154,66 @@ export async function orderControlBoard(
   period: Period,
   opts: { supplierId?: string } = {},
   dbx: DB = defaultDb,
-) {
+): Promise<OrderControlBoard> {
   assertPermission(ctx, "purchases.view");
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
-  if (!scope.length) return { rows: [] as OrderControlRow[], truncated: false };
+  if (!scope.length) return { rows: [], truncated: false };
+  const read = () => boardUncached(ctx, scope, period, opts, dbx);
+  if (dbx !== defaultDb) return read();
+  const org = ctx.organizationId,
+    R = schema.pennylaneRecords,
+    C = schema.integrationConnections;
+  return KEPT_BOARDS.lire(
+    `${org}|${[...scope].sort().join()}|${period.from}|${period.to}|${opts.supplierId ?? ""}`,
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "purchase_orders", org, scopes: scope },
+        { suivie: "purchase_order_lines", org },
+        { suivie: "purchase_invoices", org },
+        { suivie: "purchase_invoice_lines", org },
+        { suivie: "suppliers", org },
+        // Les factures cherchées débordent la période : livraisons voisines (CMD-320), puis fenêtre de chacune.
+        {
+          table: R,
+          where: and(
+            eq(R.organizationId, org),
+            inArray(R.establishmentId, scope),
+            eq(R.kind, "supplier_invoice"),
+            gte(R.date, addDays(period.from, -MARGE_FACTURES)),
+            lte(R.date, addDays(period.to, MARGE_FACTURES)),
+          ),
+        },
+        { table: C, where: and(eq(C.organizationId, org), eq(C.provider, "pennylane")) },
+        // Le changement d'unité lu dans le journal marque aussi l'article (`unit_converted_at`).
+        ...[
+          schema.purchaseItems,
+          schema.supplierOffers,
+          schema.creditRequests,
+          schema.deliveryNoteScans,
+          schema.purchaseControlSettings,
+          schema.establishments,
+        ].map((table) => ({ table, where: eq(table.organizationId, org) })),
+      ]),
+    read,
+  );
+}
+
+export interface OrderControlBoard {
+  readonly rows: readonly OrderControlRow[];
+  readonly truncated: boolean;
+}
+/** Tableaux gardés tant qu'aucun achat n'a changé (C10-130) : l'accueil rapprochait un mois de commandes à chaque ouverture. */
+const KEPT_BOARDS = new LectureGardee<OrderControlBoard>((v) => v.rows.length * 5);
+/** Jours lus au plus de part et d'autre de la période : deux fois la fenêtre d'une facture, et une troisième par prudence. */
+const MARGE_FACTURES = 3 * (INVOICE_WINDOW.before + INVOICE_WINDOW.after);
+
+async function boardUncached(
+  ctx: AccessContext,
+  scope: string[],
+  period: Period,
+  opts: { supplierId?: string },
+  dbx: DB,
+): Promise<OrderControlBoard> {
   const O = schema.purchaseOrders,
     C = schema.creditRequests;
   const day = sql<string>`coalesce(${O.receivedDate}, ${O.expectedDate})`;

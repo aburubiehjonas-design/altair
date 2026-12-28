@@ -137,3 +137,19 @@ export const accesArrete = (organizationId: string, arrete: boolean) =>
     .update(schema.organizations)
     .set({ serviceStoppedAt: arrete ? new Date() : null })
     .where(eq(schema.organizations.id, organizationId));
+
+/** Base en panne au moment d'enregistrer : l'écriture qui met `valeur` dans `colonne` est refusée pendant `essai`, puis tout revient. */
+export async function avecPanneBase<T>(table: string, colonne: string, valeur: string, essai: () => Promise<T>) {
+  const [t, c] = [sql.identifier(table), sql.identifier(colonne)];
+  await db.execute(
+    sql`CREATE OR REPLACE FUNCTION essai_panne() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$`,
+  );
+  await db.execute(
+    sql`CREATE TRIGGER essai_panne BEFORE UPDATE ON ${t} FOR EACH ROW WHEN (NEW.${c} = ${sql.raw(`'${valeur}'`)}) EXECUTE FUNCTION essai_panne()`,
+  );
+  try {
+    return await essai();
+  } finally {
+    await db.execute(sql`DROP FUNCTION essai_panne() CASCADE`);
+  }
+}

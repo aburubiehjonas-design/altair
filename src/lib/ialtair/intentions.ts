@@ -1419,7 +1419,14 @@ export const INTENTIONS: readonly Intention[] = [
     droits: ["team.sensitive"],
     page: "/rh/acomptes",
     defaut: null,
-    motifs: [[15, "acomptes?(?! (?:\\w+ ){0,3}(?:fournisseurs?|clients?|reservations?|is|impots?|tva))"]],
+    motifs: [
+      [15, "acomptes?(?! (?:\\w+ ){0,3}(?:fournisseurs?|clients?|reservations?|is|impots?|tva))"],
+      // « Combien j'ai donné de primes cette année ? » donnait le chiffre d'affaires, dit sûr.
+      [
+        16,
+        "(?:donne|verse|paye|distribue)e?s? (?:\\w+ ){0,3}primes(?! (?:cost|d assurance|d activite))|primes? (?:\\w+ ){0,3}(?:versees?|payees?|donnees?|distribuees?)|primes (?:cette annee|ce mois|de l an(?:nee)?|du mois|(?:de |en |d )(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))|qui a (?:eu|recu|touche) (?:\\w+ ){0,2}primes?",
+      ],
+    ],
     exemples: ["Combien d'acomptes à verser ?"],
   }),
   def({
@@ -2008,7 +2015,7 @@ const COMPARE_A =
  * dernier » compare : la question reste entière.
  */
 const L_AN_DERNIER =
-  / (?:(?<!(?:avance|retard) )sur |de |en |pour |(?<! sur ))l (?:an|annee) (?:derniere?|passee?|precedente?|d avant)$/;
+  / (?:(?<!(?:avance|retard) )sur |de |en |pour |(?<! (?:sur|que|qu|a) ))l (?:an|annee) (?:derniere?|passee?|precedente?|d avant)$/;
 
 /** « Donne-moi mes salaires d'hier » : ce qui ouvre la demande ne dit rien du sujet. */
 const OUVRE_LA_DEMANDE =
@@ -2026,6 +2033,9 @@ function sujetPuisPeriode(texte: string): string | null {
     const fin = mots.slice(n).join(" ");
     // « CA moyen par jour » : « par » ne finit pas un sujet.
     if (/^(?:par|sur|et|ou|avec|sans|que)$/.test(mots[n - 1]!)) continue;
+    // « Combien de monde samedi prochain » demande plus qu'un sujet, et « CA des vacances de février » dit une période.
+    if (/^(?:combien|quel(?:le)?s?|quand|qui|ce|ca sera|il|je|on)(?= |$)|(?<= |^)vacances(?: d[eu]?)?$/.test(sujet))
+      continue;
     if ((MOYENNE_OU_TRIMESTRE.test(fin) || seulementPeriode(fin)) && reconnaitre(sujet).length) return sujet;
   }
   return null;
@@ -2074,7 +2084,9 @@ export function lireQuestion(brut: string): Lecture {
   const court = entiere?.identique || seulLAn ? null : sujetPuisPeriode(garde);
   const duSujet = !dehors && court ? ressemblance(court) : null;
   // Même sujet des deux côtés : la phrase entière en dit plus, comme « écart de température ce mois-ci ».
-  const proche = duSujet && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
+  // « CA en mars prochain » reste une prévision : « CA » seul ne dirait que les ventes déjà faites.
+  const prevu = entiere?.sujet === "prevision_ca" && duSujet?.sujet === "ca";
+  const proche = duSujet && !prevu && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
   const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);

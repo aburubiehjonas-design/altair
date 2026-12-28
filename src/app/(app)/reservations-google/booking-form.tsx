@@ -110,7 +110,7 @@ function Fields({ k, today, v }: { k: string; today: string; v?: Partial<Booking
         </div>
         <div>
           <Label htmlFor={`${k}-request`}>Demande (facultatif)</Label>
-          <Input id={`${k}-request`} name="request" maxLength={500} defaultValue={v?.request ?? ""} />
+          <Input id={`${k}-request`} name="request" defaultValue={v?.request ?? ""} />
         </div>
       </div>
     </>

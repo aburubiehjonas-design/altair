@@ -22,6 +22,7 @@ import {
   suggestionsFromInvoice,
   suggestionsFromOrder,
 } from "@/lib/services/finance/credit-requests";
+import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { aLaDate } from "../aides/horloge";
@@ -529,6 +530,14 @@ describe("Délai d'attente", () => {
       .where(eq(schema.creditRequests.id, ids[1]!));
     const rows = await listCreditRequests(A.ctx, [est]);
     expect(ids.map((id) => rows.find((r) => r.req.id === id)!.waitingDays)).toEqual([0, 7]);
+    // Avoir partiel noté aujourd'hui : le fournisseur a répondu, le reste s'attend depuis aujourd'hui (CMD-362).
+    await recordCreditReceipt(A.ctx, ids[1]!, {
+      creditNoteNumber: "AV-PART-362",
+      creditNoteDate: day,
+      amountHt: "0.4",
+    });
+    const after = (await listCreditRequests(A.ctx, [est])).find((r) => r.req.id === ids[1])!;
+    expect([after.req.status, after.waitingDays]).toEqual(["partial", 0]);
   });
 
   it("demande annulée après un inventaire : dit que le stock ne change pas (CMD-317)", async () => {

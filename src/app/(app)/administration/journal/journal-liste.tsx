@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { listAuditLog, AUDIT_EXPORT_MAX, type ReadableAuditRow } from "@/lib/services/compliance/audit-journal";
 import { buttonClass, tableClass } from "@/components/ui/primitives";
+import { SANS_CHANGEMENT } from "@/lib/compliance/journal-labels";
 import { pluriel } from "@/lib/format/pluriel";
 import { TechDetail } from "./tech-detail";
 import { PhoneMore } from "@/components/ui/phone-more";
@@ -27,6 +28,7 @@ function What({ r }: { r: ReadableAuditRow }) {
       {r.summary !== r.label && r.summary.includes("Modifié :") && (
         <span className="block text-meta text-muted">{r.summary.slice(r.summary.indexOf("Modifié :"))}</span>
       )}
+      {r.summary.endsWith(SANS_CHANGEMENT) && <span className="block text-meta text-muted">{SANS_CHANGEMENT}</span>}
     </>
   );
 }

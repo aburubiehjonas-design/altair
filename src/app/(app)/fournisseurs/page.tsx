@@ -160,7 +160,7 @@ export default async function SuppliersPage({
       )}
       {!suppliers.length ? (
         <EmptyState
-          title="Aucun fournisseur"
+          title={q ? `Aucun fournisseur trouvé pour « ${q} »` : "Aucun fournisseur"}
           action={
             canManage ? (
               <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("secondary", "sm")}>
@@ -169,7 +169,13 @@ export default async function SuppliersPage({
             ) : undefined
           }
         >
-          Tapez son nom : ALTAIR retrouve son SIRET et son adresse dans l&apos;annuaire des entreprises.
+          {q ? (
+            <Link href={view === "planning" ? "/fournisseurs?vue=planning" : "/fournisseurs"} className="underline">
+              Voir tous les fournisseurs
+            </Link>
+          ) : (
+            "Tapez son nom : ALTAIR retrouve son SIRET et son adresse dans l'annuaire des entreprises."
+          )}
         </EmptyState>
       ) : view === "panel" ? (
         <SupplierSelectList

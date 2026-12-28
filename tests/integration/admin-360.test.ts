@@ -3,7 +3,13 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
-import { ACCOUNT_GLOBAL_MAX_FAILURES, MAX_FAILED_LOGINS, login } from "@/lib/services/core/auth";
+import {
+  ACCOUNT_GLOBAL_MAX_FAILURES,
+  MAX_FAILED_LOGINS,
+  THROTTLE_MAX_FAILURES,
+  hashPassword,
+  login,
+} from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   createEstablishmentGroup,
@@ -15,6 +21,7 @@ import { adminJournal, exportAdminJournal, listPlatformAdministrators } from "@/
 import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
 import {
+  clientUpcomingTables,
   clientUsage,
   closeAccountSessions,
   correctAccountEmail,
@@ -26,6 +33,10 @@ import {
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { systemChecks } from "@/lib/services/platform/supervision";
 import { expireStaleMails } from "@/lib/services/core/mail-envoi";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createReservation } from "@/lib/services/reservations/reservations";
+import { addDays } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° chantier 14 (v0.901). Comptes fictifs, aucun e-mail réel.
@@ -106,6 +117,25 @@ describe("comptes de tous les restaurants", () => {
     ]);
   });
 
+  it("Wi-Fi du restaurant bloqué par les essais des autres : la personne refusée se voit et se débloque (C14-279)", async () => {
+    const TEST_PASSWORD = "Un-Bon-Mot-De-Passe-14";
+    const passwordHash = await hashPassword(TEST_PASSWORD);
+    await db.update(schema.users).set({ passwordHash }).where(eq(schema.users.id, R.userId));
+    const wifi = { ip: "198.51.100.60", userAgent: null };
+    for (let i = 0; i < THROTTLE_MAX_FAILURES; i++) await login(`collegue${i}@exemple.test`, "mauvais", wifi);
+    const email = await emailOf(R.userId);
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).total).toBe(0);
+    for (let i = 0; i < 3; i++)
+      expect(await login(email, TEST_PASSWORD, wifi)).toMatchObject({ ok: false, reason: "throttled" });
+    // Un seul refus au journal par quart d'heure, et seulement la personne refusée est montrée.
+    expect(await audits("auth.throttled")).toHaveLength(1);
+    const { items } = await searchAccounts(A.userId, { filter: "bloques" });
+    expect(items.map((x) => [x.id, x.lock])).toEqual([[R.userId, "reseau"]]);
+    expect(await unlockAccount(A.userId, R.userId, META)).toEqual({ wasLocked: true });
+    expect((await searchAccounts(A.userId, { filter: "bloques" })).total).toBe(0);
+    expect(await login(email, TEST_PASSWORD, wifi)).toMatchObject({ ok: true });
+  });
+
   it("compte visé depuis plusieurs adresses IP : signalé comme protégé", async () => {
     const email = await emailOf(C.userId);
     for (let i = 0; i < ACCOUNT_GLOBAL_MAX_FAILURES; i++)
@@ -181,8 +211,29 @@ describe("modules et usage d'un client", () => {
       { module: "RH & Planning", actions: 1 },
     ]);
     expect(u.lastActionAt).toBeInstanceOf(Date);
+    expect(u.upcomingTables).toBe(0);
     const idle = await clientUsage(A.userId, C.org.id);
     expect(idle).toMatchObject({ lastActionAt: null, people30: 0, actions30: 0, modules: [] });
+  });
+});
+
+describe("réservations à venir d'un client (C14-276)", () => {
+  it("comptées pour l'administrateur seul, sans les passées, les annulées ni celles d'un autre client", async () => {
+    const company = await createCompany(C.ctx, { legalName: "Café Fictif" });
+    const est = await createEstablishment(C.ctx, { companyId: company.id, name: "Café" });
+    const table = { establishmentId: est.id, time: "20:00", covers: 2, name: "Client Fictif", phone: "0600000000" };
+    const day = (n: number) => addDays(todayParis(), n);
+    await createReservation(C.ctx, { ...table, day: day(2) });
+    await createReservation(C.ctx, { ...table, day: day(3) });
+    const annulee = await createReservation(C.ctx, { ...table, day: day(4) });
+    await db
+      .update(schema.reservations)
+      .set({ status: "annulee" })
+      .where(eq(schema.reservations.id, annulee.reservation.id));
+    expect((await clientUsage(A.userId, C.org.id)).upcomingTables).toBe(2);
+    expect(await clientUpcomingTables(A.userId, C.org.id)).toBe(2);
+    expect(await clientUpcomingTables(A.userId, R.org.id)).toBe(0);
+    await expect(clientUpcomingTables(R.userId, C.org.id)).rejects.toThrow(PlatformAccessError);
   });
 });
 
@@ -203,7 +254,7 @@ describe("journal de l'administration", () => {
     });
     expect(all.lines[1]!.detail).toContain("→ HACCP, RH & Planning");
     expect((await adminJournal(A.userId, { kind: "consultations" })).total).toBe(1);
-    expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(3);
+    expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(4);
     expect((await adminJournal(A.userId, { kind: "clients", q: "emile" })).total).toBe(1);
     expect((await adminJournal(A.userId, { q: "cafe" })).lines.map((l) => l.label)).toEqual([
       "Réponse d'ALTAIR à une demande",

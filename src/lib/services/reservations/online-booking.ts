@@ -1,4 +1,5 @@
 import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { tropLong } from "@/lib/format/trop-long";
 import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 /**
@@ -54,7 +55,7 @@ export const onlineSettingsSchema = z.object({
   message: z
     .string()
     .trim()
-    .max(400)
+    .max(400, tropLong("Message affiché aux clients", 400))
     .optional()
     .nullable()
     .transform((v) => v || null),
@@ -488,7 +489,7 @@ export const publicBookingSchema = z.object({
   request: z
     .string()
     .trim()
-    .max(300)
+    .max(300, tropLong("Texte de votre demande", 300))
     .optional()
     .nullable()
     .transform((v) => v || null)
@@ -776,7 +777,7 @@ export const publicGroupSchema = z
     message: z
       .string()
       .trim()
-      .max(2000)
+      .max(2000, tropLong("Texte de votre projet", 2000))
       .optional()
       .nullable()
       .transform((v) => v || null),

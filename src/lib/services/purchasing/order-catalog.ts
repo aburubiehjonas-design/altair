@@ -11,10 +11,11 @@ import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
+import { jourParis } from "@/lib/format/date-heure";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -124,7 +125,8 @@ const hhmmParis = (now: Date) =>
     minute: "2-digit",
     hourCycle: "h23",
   }).format(now);
-const todayParis = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+/** Le format est gardé : en créer un par commande prenait 27 ms de l’accueil d’un groupe (C10-131). */
+const todayParis = (now: Date) => jourParis(now);
 
 /** Livraison possible si l'on commande maintenant : aujourd'hui avant l'heure limite, sinon demain. */
 export function deliveryIfOrderedNow(
@@ -757,6 +759,8 @@ export async function receptionsByDate(
   establishmentIds: string[],
   now = new Date(),
   dbx: DB = defaultDb,
+  /** `aRecevoir` : sans les livraisons déjà reçues, que l'accueil ne montre pas (C10-130). */
+  opts: { aRecevoir?: boolean } = {},
 ) {
   assertPermission(ctx, "purchases.view");
   if (!establishmentIds.length)
@@ -792,7 +796,10 @@ export async function receptionsByDate(
       and(
         eq(O.organizationId, ctx.organizationId),
         inArray(O.establishmentId, establishmentIds),
-        sql`((${O.status} IN ('sent', 'confirmed') AND ${O.expectedDate} >= ${staleBefore}) OR (${O.status} = 'received' AND ${O.receivedDate} >= ${dayAdd(today, -14)}))`,
+        or(
+          and(inArray(O.status, ["sent", "confirmed"]), gte(O.expectedDate, staleBefore)),
+          opts.aRecevoir ? undefined : and(eq(O.status, "received"), gte(O.receivedDate, dayAdd(today, -14))),
+        ),
       ),
     )
     .orderBy(asc(O.expectedDate), asc(schema.suppliers.name));

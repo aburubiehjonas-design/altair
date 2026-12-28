@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { moduleOuvert } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -560,7 +560,8 @@ async function byToken(token: string, dbx: DB | Tx) {
     ? await dbx
         .select()
         .from(R)
-        .where(and(eq(R.id, rs.requestId), organisationOuverte(R.organizationId)))
+        // Achats masqué : personne ne lirait la réponse du fournisseur (C14-277).
+        .where(and(eq(R.id, rs.requestId), moduleOuvert(R.organizationId, "achats")))
     : [];
   if (!rs || !r) throw new PriceRequestError("Ce lien n'est plus valable.");
   return { rs, r };
