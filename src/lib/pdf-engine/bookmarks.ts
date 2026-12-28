@@ -19,8 +19,10 @@ import {
 } from "pdf-lib";
 import { openPdf } from "./open-pdf";
 import type { PreparedPdf } from "./prepare";
+import { forgotten } from "./left-behind";
 import { tooManyAnnots } from "./stream-bytes";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 
 /** Position dans une page : les paramètres qui suivent la page dans une destination PDF (« XYZ 0 700 null »). */
 type Spot = { page: number; view: (string | number | null)[] };
@@ -327,9 +329,10 @@ export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
 
 /**
  * Remet sommaire et liens dans `file` (réécrit sur place). Faux si le fichier ne s'y prête pas : il reste tel quel.
- * `layers` : fichier fait d'une copie de `tagLayers`, dont le réglage des calques est à refaire.
+ * `layers` : fichier fait d'une copie de `tagLayers`, dont le réglage des calques est à refaire. `removed` : des pages du document
+ * n'y sont plus, ce que le fichier disait d'elles part aussi.
  */
-export async function carryGuide(file: string, parts: Part[], layers: boolean): Promise<boolean> {
+export async function carryGuide(file: string, parts: Part[], layers: boolean, removed = false): Promise<boolean> {
   const bytes = await readFile(file);
   if (bytes.length > MAX_BYTES) return false;
   const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
@@ -337,6 +340,7 @@ export async function carryGuide(file: string, parts: Part[], layers: boolean): 
   if (tooManyAnnots(doc)) return false;
   applyGuide(doc, parts);
   if (layers) applyLayers(doc);
+  await parMorceaux(forgotten(doc, removed));
   await writeFile(file, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return true;
 }

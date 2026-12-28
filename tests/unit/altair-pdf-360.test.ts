@@ -19,15 +19,8 @@ import { wordRetention } from "@/lib/pdf-engine/retention";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
 import { paperLevel, turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
-import {
-  distinct,
-  leftoverTerms,
-  nearHits,
-  pageList,
-  redactionHits,
-  scrubStrings,
-  unturn,
-} from "@/lib/pdf-engine/redact";
+import { distinct, leftoverTerms, nearHits, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
+import { pageList } from "@/lib/pdf-engine/parse";
 import { uncovered } from "@/lib/pdf-engine/ocr-unread";
 
 const words = (s: string) => s.split(" ").map((text) => ({ text }));

@@ -196,21 +196,39 @@ export function parsePageRanges(input: string, total: number): { pages: number[]
   return { pages };
 }
 
+/** « page 3 », « pages 3, 5 et 9 », les douze premières au plus. Règle pure. */
+export function pageList(pages: number[]): string {
+  if (pages.length === 1) return `page ${pages[0]}`;
+  const shown = pages.slice(0, 12);
+  if (pages.length > shown.length) return `pages ${shown.join(", ")}…`;
+  return `pages ${shown.slice(0, -1).join(", ")} et ${shown.at(-1)}`;
+}
+
 /** Part de signes sans lettre connue à partir de laquelle le texte d'une page ne se lit plus. */
 const GARBLED_SHARE = 0.05;
+/** Signes sans lettre à partir desquels un passage de la page ne se lit pas ; un ou deux sont des puces ou des tirets. */
+const FEW = 8;
 /** Signes de commande, signe de remplacement, et suites de signes « privés » (un seul est une puce ou un pictogramme). */
-const NO_LETTER = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ufffd]|[\ue000-\uf8ff]{3,}/g;
+const NO_LETTER = /[\u0000-\u0008\u000e-\u001f\u0080-\u009f\ufffd]|[\ue000-\uf8ff]{3,}/g;
 
 /**
  * La page montre des mots, mais sa police ne dit pas quelles lettres elle dessine : le texte tiré du fichier n'est qu'une
- * suite de signes sans sens (« 3WCPF » pour « Quand », espaces comprises). Seule l'image se lit. Règle pure.
+ * suite de signes sans sens (« 3WCPF » pour « Quand », espaces comprises). Seule l'image se lit. `some` :
+ * quelques passages seulement (un titre, un encadré). Règle pure.
  */
-export function isGarbled(text: string): boolean {
+export function garble(text: string): "all" | "some" | null {
   const all = text.replace(/\s+/g, "").length;
-  if (all < 20) return false;
+  if (all < 20) return null;
   let odd = 0;
-  for (const m of text.matchAll(NO_LETTER)) odd += m[0].length;
-  return odd > GARBLED_SHARE * all;
+  let inWords = 0;
+  for (const [word] of text.matchAll(/\S+/g)) {
+    let here = 0;
+    for (const m of word.matchAll(NO_LETTER)) here += m[0].length;
+    odd += here;
+    // Un signe seul est celui d'une formule ou d'une case à cocher.
+    if (word.length > 3) inWords += here;
+  }
+  return odd > GARBLED_SHARE * all ? "all" : inWords >= FEW ? "some" : null;
 }
 
 /** Une page dont les images couvrent au moins cette part est un scan (ticket compris), sauf si elle porte aussi un vrai texte. */
@@ -282,6 +300,13 @@ export const plainXml = (s: string) =>
         ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
         : (valeurDe(ENTITIES, e) ?? m),
     );
+
+/**
+ * Signe « effacer » (U+007F), affiché comme une petite case vide : une suite est une ligne de points de conduite dont la police
+ * n'a pas donné le nom, un signe seul ne dit rien. Règle pure.
+ */
+export const dotted = (text: string) =>
+  text.replace(/\u007f+/g, (run) => (run.length < 3 ? " ".repeat(run.length) : ".".repeat(run.length)));
 
 /** Limite de la norme PDF, en octets : au-delà, les lecteurs coupent le mot de passe. */
 const PASSWORD_BYTES = 127;

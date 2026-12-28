@@ -1046,7 +1046,7 @@ export async function pdfVersOffice(
               `${pluriel(photos, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
             ]
           : []),
-        ...garbledNote(p.info.garbledPages, again),
+        ...garbledNote(p.info, again),
         ...(word.left
           ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
           : []),
@@ -1133,7 +1133,7 @@ export async function pdfVersOffice(
             `${pluriel(images, "page scannée gardée", "pages scannées gardées")} en image, sans texte modifiable${tooMany ? ` : divisez le document en morceaux de ${OCR_MAX_PAGES_PER_JOB} pages pour qu'elles soient lues` : " : trop peu de mots s'y lisent"}.`,
           ]
         : []),
-      ...(texte || scans ? garbledNote(p.info.garbledPages, new Set(texte ? [] : p.info.garbledPages)) : []),
+      ...garbledNote(p.info, new Set(texte || !scans ? [] : p.info.garbledPages)),
       ...(scans > p.info.garbledPages.length && !texte
         ? [
             `${pluriel(scans - p.info.garbledPages.length, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,

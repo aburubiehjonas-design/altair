@@ -64,7 +64,7 @@ import { GUESSED, uncovered, unreadIn, unreadNote } from "./ocr-unread";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
 import { pageByPage } from "./page-by-page";
-import { normalizedWords, plainXml } from "./parse";
+import { normalizedWords, pageList, plainXml } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 
 type BboxWord = { x0: number; y0: number; x1: number; y1: number; text: string };
@@ -676,14 +676,6 @@ export function distinct(boxes: Box[]): number {
     if (!kept.some((k) => x > k.x0 && x < k.x1 && y > k.y0 && y < k.y1)) kept.push(b);
   }
   return kept.length;
-}
-
-/** « page 3 », « pages 3, 5 et 9 », les douze premières au plus. Règle pure. */
-export function pageList(pages: number[]): string {
-  if (pages.length === 1) return `page ${pages[0]}`;
-  const shown = pages.slice(0, 12);
-  if (pages.length > shown.length) return `pages ${shown.join(", ")}…`;
-  return `pages ${shown.slice(0, -1).join(", ")} et ${shown.at(-1)}`;
 }
 
 const MAX_TERMS = 40;
