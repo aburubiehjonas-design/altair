@@ -87,6 +87,8 @@ export const labContractSchema = z
     path: ["endsOn"],
   });
 
+const CONTRAT_REMPLACE = "Ce contrat a été remplacé depuis. Rouvrez la page.";
+
 /** Contrat en cours d'un restaurant : un deuxième contrat le range, la personne doit le savoir avant (C12-058). */
 export async function activeLabContractId(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
@@ -119,7 +121,7 @@ export async function saveLabContract(
         );
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
-      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rouvrez la page.");
+      if (before.archivedAt) throw new HaccpError(CONTRAT_REMPLACE);
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
@@ -381,7 +383,9 @@ async function docTarget(ctx: AccessContext, kind: LabDocKind, id: string, dbx: 
 async function lockDocTarget(tx: Pick<DB, "select">, t: { contractId: string | null; visitId: string | null }) {
   // Le verrou du contrat compte aussi : deux envois à la fois dépassaient le nombre de fichiers permis.
   if (t.contractId) {
-    await tx.select({ id: C.id }).from(C).where(eq(C.id, t.contractId)).for("update");
+    const [c] = await tx.select({ archivedAt: C.archivedAt }).from(C).where(eq(C.id, t.contractId)).for("update");
+    // C01-403 : page restée ouverte pendant un changement de prestataire, le fichier partait dans l'ancien contrat.
+    if (!c || c.archivedAt) throw new HaccpError(CONTRAT_REMPLACE);
     return;
   }
   const [v] = await tx.select({ cancelledAt: V.cancelledAt }).from(V).where(eq(V.id, t.visitId!)).for("update");
