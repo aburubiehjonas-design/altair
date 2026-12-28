@@ -25,6 +25,7 @@ const FICHE = {
 };
 const REGLAGES = {
   enabled: true,
+  srcPhotos: true,
   scheduleMode: "weekdays",
   weekdays: ["1"],
   perWeek: "3",
