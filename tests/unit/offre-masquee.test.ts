@@ -19,9 +19,11 @@ describe("offre payante masquée", () => {
     expect(text).not.toMatch(/249|tarifs|période gratuite|essai gratuit|abonne[rz]/i);
   });
   it("aide : aucun guide ne parle de l'abonnement à ALTAIR", async () => {
-    const { HELP_GUIDES } = await import("@/lib/help");
+    const { HELP_GUIDES, missingAnswer } = await import("@/lib/help");
     expect(HELP_GUIDES.filter((g) => g.href === "/administration/abonnement")).toEqual([]);
     expect(HELP_GUIDES.length).toBeGreaterThan(100);
+    for (const q of ["combien coûte altair", "abonnement altair", "altair est gratuit ou payant", "ma facture altair"])
+      expect(missingAnswer(q), q).toMatch(/ne facture rien aujourd'hui/);
   });
   it("chaque page d'abonnement est fermée, même par son adresse", () => {
     const pages = (dir: string): string[] =>

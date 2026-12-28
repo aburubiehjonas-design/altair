@@ -38,7 +38,7 @@ describe("offre payante masquée", () => {
     await saveSettings(
       P.userId,
       { creditorId: "FR72ZZZ123456", iban: "FR7630006000011234567890189", fileVersion: "08", pennylaneToken: "" },
-      { ip: "192.0.2.1", userAgent: "test" },
+      { ip: "192.0.2.1" },
     );
     // L'offre visible, ce compte serait fermé : c'est bien l'interrupteur qui le garde ouvert.
     expect((await accountBillingState(t.org, after))?.kind).toBe("coupe");
