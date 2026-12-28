@@ -11,6 +11,7 @@ import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { myMonthHours } from "@/lib/services/team/my-counters";
+import { leaveCounters } from "@/lib/services/team/leave";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
@@ -21,6 +22,7 @@ import { setWeekPublished } from "@/lib/services/team/planning";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { gridStyle, rowCounts } from "@/lib/team/planning-month-grille";
+import { cpCounted } from "@/lib/team/leave";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { addDays, fmtHours } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -197,6 +199,7 @@ const sameEverywhere = async (moved: boolean) => {
   const bank = await hourBankBalances(A.ctx, est, "2026-06-28");
   const absent = await absencesOfPeriod(A.ctx, est, { from: "2026-06-01", to: "2026-06-30" });
   const cumul = await cumulativeBalances(A.ctx, est, "2026-06-22");
+  const leave = await leaveCounters(A.ctx, { establishmentIds: [est], filter: "tous", today: "2026-07-01" });
   const seen = [];
   for (const id of emps) {
     const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, id));
@@ -223,6 +226,12 @@ const sameEverywhere = async (moved: boolean) => {
         Object.entries(absent.lines.find((l) => l.id === id)?.byKind ?? {}).map(([k, v]) => [k, v / 2]),
       ),
     ]);
+    // Congés retirés du compteur (la période commence le 1er juin) : les mêmes jours que dans l'onglet et l'export.
+    const cp = leave.find((r) => r.employee.id === id)!.cp;
+    const taken = Number(cp.takenPrev) + Number(cp.takenCur);
+    const tab = Number(absent.lines.find((l) => l.id === id)?.cpCounted ?? 0);
+    const counted = cpCounted(row.absenceDates.conge_paye ?? [], cp.unit).toNumber();
+    expect([e!.firstName, taken, counted]).toEqual([e!.firstName, counted, tab]);
     // Totaux par motif au pied du planning remis au comptable : les mêmes jours que la préparation de la paie (C02-280).
     const paid = new Map<string, number>();
     for (const [k, v] of days) paid.set(gridStyle(k).code, (paid.get(gridStyle(k).code) ?? 0) + Number(v));
