@@ -5,7 +5,7 @@ import { addDays } from "@/lib/reservations/rules";
 import { eq, sql, and, asc } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
-import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { receptionExpirySchema, insertReceptionLotsUnchecked } from "@/lib/services/haccp/stock-expiry";
@@ -86,6 +86,18 @@ export type ReceptionInput = z.input<typeof receptionSchema>;
 /** Un bon peut être saisi après coup, des mois après sa livraison ; à près d'un an d'écart, c'est l'année qui est fausse. */
 const MAX_DAYS_BEFORE_ORDER = 300;
 
+/**
+ * Lot sans date limite, noté par une personne sans accès au registre HACCP (C01-386) : il reste écrit sur la commande.
+ * Les autres le retrouvent à la traçabilité ou au registre des réceptions, et un lot daté dans les dates limites du stock.
+ */
+const noteWithLot = (
+  g: { note: string | null; expiry?: { expiresOn: string | null; lotNumber: string | null } },
+  keep: boolean,
+) =>
+  keep && g.expiry?.lotNumber && !g.expiry.expiresOn
+    ? [g.note, `Lot ${g.expiry.lotNumber}`].filter(Boolean).join(" · ")
+    : g.note;
+
 /** Réception : quantités et prix réellement livrés (0 = manquant). La commande est ensuite figée et entre dans le stock. */
 export async function receiveOrder(ctx: AccessContext, id: string, input: ReceptionInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -151,7 +163,7 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
           receivedQuantity: new D(g.receivedQuantity).toFixed(4),
           receivedUnitPriceHt: new D(g.receivedUnitPriceHt).toFixed(6),
           receivedLineHt: ht.toFixed(),
-          receptionNote: g.note,
+          receptionNote: noteWithLot(g, new D(g.receivedQuantity).gt(0) && !hasPermission(ctx, "haccp.record")),
         })
         .where(eq(schema.purchaseOrderLines.id, l.id));
     }

@@ -306,7 +306,9 @@ export async function cancelClientDeletionAction(_p: FormState, f: FormData): Pr
   const a = await admin();
   let r: Awaited<ReturnType<typeof cancelClientDeletion>>;
   try {
-    r = await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    const organizationId = String(f.get("organizationId") ?? "");
+    r = await cancelClientDeletion(a.userId, organizationId, a.meta);
+    if (r.cancelled) deliverAfterResponse(organizationId);
   } catch (e) {
     return fail(e);
   }

@@ -101,6 +101,7 @@ const ECRITURES: Record<string, Geste> = {
   assignReview: (c) => re.assignReview(c, ids.avis, null),
   saveSettings: (c) => re.saveSettings(c, ids.lieu, { signature: "L'équipe" }),
   publishReply: (c) => au.publishReply(c, ids.avis, "Merci beaucoup"),
+  removePublishedReply: (c) => au.removePublishedReply(c, ids.avis, "Merci"),
   publishNow: (c) => au.publishNow(c, ids.avis),
   cancelScheduledReply: (c) => au.cancelScheduledReply(c, ids.avis),
   editScheduledReply: (c) => au.editScheduledReply(c, ids.avis, "Merci beaucoup"),

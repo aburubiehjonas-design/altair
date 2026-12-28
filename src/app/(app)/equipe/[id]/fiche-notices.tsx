@@ -39,6 +39,7 @@ export function FicheNotices({ v }: { v: EmployeeView }) {
           );
         })()}
       {sp.avenant &&
+        /^\d+~/.test(sp.avenant) &&
         (() => {
           const [weeks, delta, kind] = sp.avenant.split("~");
           const n = Number(weeks) || 0;

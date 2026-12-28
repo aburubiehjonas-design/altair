@@ -4,6 +4,7 @@ import { Phone } from "lucide-react";
 import { formatPhone } from "@/lib/administratif/directory";
 import { equipmentSheet, listIssues } from "@/lib/services/compliance/maintenance";
 import { equipmentInvoices } from "@/lib/services/compliance/maintenance-repairs";
+import { isPremises } from "@/lib/maintenance/rules";
 import { dayWords } from "@/lib/maintenance/passage";
 import { otherEquipment } from "@/lib/services/compliance/maintenance-visite";
 import { INTERVENTION_KINDS, issueStatusLabel } from "@/lib/ops/rules";
@@ -35,20 +36,26 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
 }
 
 function SheetForm({ e }: { e: Sheet["equipment"] }) {
+  // Des locaux n'ont ni marque, ni numéro de série, ni garantie, et leur nom ne change pas (C06-296).
+  const premises = isPremises(e);
   return (
     <ActionForm action={saveSheetAction} hidden={{ id: e.id }} submit="Enregistrer la fiche">
       <OpenedSince />
       <div className="grid grid-cols-2 items-end gap-3">
-        <div>
-          <Label htmlFor="fe-n" required>
-            Nom
-          </Label>
-          <Input id="fe-n" name="name" required maxLength={80} defaultValue={e.name} />
-        </div>
-        <div>
-          <Label htmlFor="fe-l">Emplacement</Label>
-          <Input id="fe-l" name="location" maxLength={80} defaultValue={e.location ?? ""} />
-        </div>
+        {!premises && (
+          <>
+            <div>
+              <Label htmlFor="fe-n" required>
+                Nom
+              </Label>
+              <Input id="fe-n" name="name" required maxLength={80} defaultValue={e.name} />
+            </div>
+            <div>
+              <Label htmlFor="fe-l">Emplacement</Label>
+              <Input id="fe-l" name="location" maxLength={80} defaultValue={e.location ?? ""} />
+            </div>
+          </>
+        )}
         <div>
           <Label htmlFor="fe-m">Entretien tous les (mois)</Label>
           <Input
@@ -62,10 +69,12 @@ function SheetForm({ e }: { e: Sheet["equipment"] }) {
             placeholder="Ex. 6"
           />
         </div>
-        <div>
-          <Label htmlFor="fe-i">Mis en service le</Label>
-          <Input id="fe-i" name="installedOn" type="date" defaultValue={e.installedOn ?? ""} />
-        </div>
+        {!premises && (
+          <div>
+            <Label htmlFor="fe-i">Mis en service le</Label>
+            <Input id="fe-i" name="installedOn" type="date" defaultValue={e.installedOn ?? ""} />
+          </div>
+        )}
         <div>
           <Label htmlFor="fe-p">Dépanneur</Label>
           <Input id="fe-p" name="servicePartner" maxLength={120} defaultValue={e.servicePartner ?? ""} />
@@ -80,32 +89,36 @@ function SheetForm({ e }: { e: Sheet["equipment"] }) {
             defaultValue={formatPhone(e.servicePhone) ?? e.servicePhone ?? ""}
           />
         </div>
-        <div>
-          <Label htmlFor="fe-g">Garantie jusqu&apos;au</Label>
-          <Input id="fe-g" name="warrantyUntil" type="date" defaultValue={e.warrantyUntil ?? ""} />
-        </div>
-        <div>
-          <Label htmlFor="fe-a">Prix d&apos;achat HT (€)</Label>
-          <Input
-            id="fe-a"
-            name="purchasePriceHt"
-            inputMode="decimal"
-            maxLength={20}
-            defaultValue={frAmount(e.purchasePriceHt)}
-          />
-        </div>
-        <div>
-          <Label htmlFor="fe-b">Marque</Label>
-          <Input id="fe-b" name="brand" maxLength={80} defaultValue={e.brand ?? ""} />
-        </div>
-        <div>
-          <Label htmlFor="fe-o">Modèle</Label>
-          <Input id="fe-o" name="model" maxLength={80} defaultValue={e.model ?? ""} />
-        </div>
-        <div>
-          <Label htmlFor="fe-s">N° de série</Label>
-          <Input id="fe-s" name="serialNumber" maxLength={80} defaultValue={e.serialNumber ?? ""} />
-        </div>
+        {!premises && (
+          <>
+            <div>
+              <Label htmlFor="fe-g">Garantie jusqu&apos;au</Label>
+              <Input id="fe-g" name="warrantyUntil" type="date" defaultValue={e.warrantyUntil ?? ""} />
+            </div>
+            <div>
+              <Label htmlFor="fe-a">Prix d&apos;achat HT (€)</Label>
+              <Input
+                id="fe-a"
+                name="purchasePriceHt"
+                inputMode="decimal"
+                maxLength={20}
+                defaultValue={frAmount(e.purchasePriceHt)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="fe-b">Marque</Label>
+              <Input id="fe-b" name="brand" maxLength={80} defaultValue={e.brand ?? ""} />
+            </div>
+            <div>
+              <Label htmlFor="fe-o">Modèle</Label>
+              <Input id="fe-o" name="model" maxLength={80} defaultValue={e.model ?? ""} />
+            </div>
+            <div>
+              <Label htmlFor="fe-s">N° de série</Label>
+              <Input id="fe-s" name="serialNumber" maxLength={80} defaultValue={e.serialNumber ?? ""} />
+            </div>
+          </>
+        )}
       </div>
     </ActionForm>
   );

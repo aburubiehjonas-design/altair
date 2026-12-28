@@ -1,4 +1,5 @@
 import { D, FinancialInputError, type DecimalInput } from "@/lib/finance";
+import { packName } from "./count-units";
 import { compatibleUnits, convertQuantity, convertToItemUnit, resolveItemContent } from "@/lib/finance/stock";
 
 /**
@@ -31,7 +32,7 @@ export function lossUnits(item: LossItem): { value: string; label: string }[] {
   if (item.unit !== PACK_UNIT && item.packSize && new D(item.packSize).gt(1))
     out.push({
       value: PACK_UNIT,
-      label: `${(item.packLabel || "colis").toLowerCase()} de ${new D(item.packSize).toString().replace(".", ",")}`,
+      label: `${(packName(item.packLabel) ?? "colis").toLowerCase()} de ${new D(item.packSize).toString().replace(".", ",")}`,
     });
   return out;
 }

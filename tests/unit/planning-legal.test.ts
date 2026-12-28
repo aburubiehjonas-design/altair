@@ -137,7 +137,7 @@ describe("contrôles légaux du planning", () => {
   });
 });
 
-// Audit 60 métiers A-13 (v0.554) : temps partiel sans accord, une seule coupure par jour, de 2 h au plus (L3123-30).
+// Audit 60 métiers A-13 (v0.554) : temps partiel, coupures. Règle HCR depuis le tour 121 (avenant n° 2, art. 13 ; C02-273).
 describe("temps partiel : coupures", () => {
   const MON2 = "2026-12-14";
   const s = (id: string, start: string, end: string) => ({
@@ -149,17 +149,28 @@ describe("temps partiel : coupures", () => {
     endTime: end,
     breakMinutes: 0,
   });
-  it("alerte sur une coupure de plus de 2 h ou sur deux coupures, seulement à temps partiel", () => {
-    const long = [s("a", "11:00", "14:00"), s("b", "18:00", "21:00")];
-    const rule = (opts: { partTime?: boolean }, sh = long) =>
-      checkEmployeeWeek("p", "Salle", MON2, sh, [], opts).filter((x) => x.rule === "temps_partiel");
-    expect(rule({ partTime: true })).toHaveLength(1);
-    expect(rule({ partTime: false })).toHaveLength(0);
-    expect(rule({ partTime: true }, [s("a", "11:00", "14:00"), s("b", "15:30", "18:00")])).toHaveLength(0);
-    expect(
-      rule({ partTime: true }, [s("a", "08:00", "09:00"), s("b", "10:00", "11:00"), s("c", "12:00", "13:00")])[0]
-        ?.message,
-    ).toMatch(/2 coupures/);
+  const why = (sh: ReturnType<typeof s>[], opts = { partTime: true }) =>
+    checkEmployeeWeek("p", "Salle", MON2, sh, [], opts).flatMap((x) => (x.rule === "temps_partiel" ? [x.message] : []));
+  it("midi et soir : 5 h au plus, et 3 h de travail de chaque côté au-delà de 2 h", () => {
+    expect(why([s("a", "11:00", "14:00"), s("b", "18:00", "21:00")])).toEqual([]);
+    expect(why([s("a", "11:00", "14:00"), s("b", "19:00", "22:00")])).toEqual([]);
+    expect(why([s("a", "11:00", "14:00"), s("b", "19:15", "22:15")])).toEqual([
+      expect.stringContaining("coupure de 5h15 ; 5 h au plus"),
+    ]);
+    expect(why([s("a", "11:30", "14:00"), s("b", "18:00", "22:00")])).toEqual([
+      expect.stringContaining("coupure de 4h ; au-delà de 2 h, au moins 3 h de travail avant et après"),
+    ]);
+    expect(why([s("a", "12:00", "14:00"), s("b", "16:00", "18:00")])).toEqual([]);
+    expect(why([s("a", "11:30", "14:00"), s("b", "19:30", "22:00")], { partTime: false })).toEqual([]);
+  });
+  it("deux coupures, services qui s'enchaînent et journée trop courte", () => {
+    expect(why([s("a", "08:00", "10:00"), s("b", "11:00", "12:00"), s("c", "13:00", "14:00")])[0]).toMatch(
+      /2 coupures/,
+    );
+    // Deux postes à la suite : une seule période, donc une seule coupure.
+    expect(why([s("a", "10:00", "12:00"), s("b", "12:00", "14:00"), s("c", "18:00", "21:00")])).toEqual([]);
+    expect(why([s("a", "12:00", "13:30")])).toEqual([expect.stringContaining("moins de 2 h de travail d'affilée")]);
+    expect(why([s("a", "12:00", "14:00")])).toEqual([]);
   });
 });
 

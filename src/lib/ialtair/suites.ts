@@ -6199,6 +6199,14 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:midi|soir)(?= |$)/,
     question: (_, d) => `qu est ce que je perds si je ferme le ${/(?<= |^)(?:midi|soir)(?= |$)/.exec(d)![0]}`,
   },
+  // Un livreur ou un fournisseur n'est pas un salarié (CA15-220).
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:(?:je |on )(?:peux |peut |dois )(?:lui |leur |le |les )?(?:faire payer|faire rembourser|facturer|demander (?:un avoir|de payer|de rembourser))|(?:c est )?qui (?:va |doit )?(?:paie|paye|payer|rembourse|rembourser)|c est a (?:lui|eux) de payer)",
+    ),
+    dite: /(?<= |^)(?:livreu\w+|fournisseurs?|transporteurs?)(?= ).*(?<= )(?:casse\w*|abime\w*|endommage\w*|renverse\w*|ecrase\w*|fait tomber|raye\w*)(?= |$)/,
+    question: (_, d) => d,
+  },
   {
     mots: seule(
       "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:lui |leur |le |les )?(?:retenir|retirer|deduire|faire payer|faire rembourser)(?: (?:sur (?:sa paie|son salaire)))?",

@@ -175,6 +175,9 @@ export async function saveEquipmentDetails(
   if (before.archivedAt)
     throw new MaintenanceError("Cet équipement vient d'être retiré du suivi : remettez-le en place pour le modifier.");
   const d = detailsSchema.parse(input);
+  // Son nom la fait reconnaître : renommée, le signalement suivant en créait une seconde (C06-296).
+  if (isPremises(before) && d.name !== undefined && d.name !== before.name)
+    throw new MaintenanceError("La ligne des locaux garde son nom : c'est elle qui reçoit les pannes sans équipement.");
   if (d.installedOn && d.warrantyUntil && d.warrantyUntil < d.installedOn)
     throw new MaintenanceError("La garantie ne peut pas finir avant la mise en service.");
   return dbx.transaction(async (tx) => {
@@ -414,7 +417,10 @@ export const issueSchema = z.object({
   }),
 });
 
-/** Ligne « Locaux » de l'établissement, ajoutée au premier signalement : signaler n'attend pas la direction. */
+/**
+ * Ligne « Locaux » de l'établissement, ajoutée au premier signalement : signaler n'attend pas la direction. Retirée depuis, elle
+ * revient avec son historique, sinon les pannes des locaux se partageaient entre deux fiches du même nom (C06-297).
+ */
 async function premisesOf(ctx: AccessContext, establishmentId: string, tx: Tx) {
   const E = schema.equipment;
   await unSeulGeste(tx, `locaux:${establishmentId}`);
@@ -427,11 +433,24 @@ async function premisesOf(ctx: AccessContext, establishmentId: string, tx: Tx) {
         eq(E.establishmentId, establishmentId),
         eq(E.kind, "autre"),
         eq(E.name, PREMISES_NAME),
-        isNull(E.archivedAt),
       ),
     )
+    .orderBy(sql`${E.archivedAt} desc nulls first`)
     .limit(1);
-  if (known) return known;
+  if (known && !known.archivedAt) return known;
+  if (known) {
+    const [back] = await tx.update(E).set({ archivedAt: null }).where(eq(E.id, known.id)).returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "equipment.restore",
+      entityType: "equipment",
+      entityId: known.id,
+      before: known,
+      after: back,
+    });
+    return back!;
+  }
   const [last] = await tx
     .select({ position: sql<number>`coalesce(max(${E.position}), 0)::int` })
     .from(E)
@@ -524,13 +543,15 @@ export async function tellIssue(
   how: "signalée" | "corrigée" | "rouverte" | "complétée",
   /** Personne déjà prévenue autrement (l'auteur du signalement, quand la panne est rouverte). */
   told?: string,
+  /** Seulement ces personnes, parmi celles qui suivent les pannes. */
+  only?: readonly string[],
 ): Promise<boolean> {
   const to = [
     ...new Set([
       ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", equipment.establishmentId, ctx.userId)),
       ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", equipment.establishmentId, ctx.userId)),
     ]),
-  ].filter((u) => u !== told);
+  ].filter((u) => u !== told && (!only || only.includes(u)));
   if (!to.length) return false;
   const [me] = await tx
     .select({ name: schema.users.displayName })
@@ -596,9 +617,22 @@ export async function equipmentForCorrection(ctx: AccessContext, issueId: string
   return rows.some(isPremises) ? list : [...list, { id: PREMISES, name: PREMISES_NAME }];
 }
 
+/** Personnes dont l'alerte de cette panne est encore non lue. */
+async function unreadBy(tx: Tx, organizationId: string, alert: { kinds: string[]; href: string }) {
+  const n = schema.notifications;
+  const rows = await tx
+    .selectDistinct({ userId: n.userId })
+    .from(n)
+    .where(
+      and(eq(n.organizationId, organizationId), inArray(n.kind, alert.kinds), eq(n.href, alert.href), isNull(n.readAt)),
+    );
+  return rows.map((r) => r.userId);
+}
+
 /**
  * Signalement corrigé (mauvais équipement, gravité ou texte). La direction n'est prévenue de nouveau que si la panne devient
- * plus grave ou change d'équipement : son ancienne alerte, devenue fausse, s'éteint.
+ * plus grave ou change d'équipement : son ancienne alerte, devenue fausse, s'éteint. Moins grave, « Panne bloquante » restait
+ * non lue : elle est remplacée, seulement pour qui ne l'a pas encore lue (C06-298).
  */
 export async function correctIssue(
   ctx: AccessContext,
@@ -663,12 +697,12 @@ export async function correctIssue(
       },
     });
     const rank = (s: string) => ISSUE_SEVERITIES.findIndex((x) => x.code === s);
-    if (moved || rank(d.severity) < rank(before.severity)) {
-      await settleNotifications(tx, ctx.organizationId, {
-        kinds: ["panne_signalee", "petite_panne"],
-        href: `/maintenance/pannes/${before.id}`,
-      });
-      await tellIssue(tx, ctx, { ...d, id: before.id }, e, "corrigée");
+    if (moved || d.severity !== before.severity) {
+      const alert = { kinds: ["panne_signalee", "petite_panne"], href: `/maintenance/pannes/${before.id}` };
+      const all = moved || rank(d.severity) < rank(before.severity);
+      const unread = all ? undefined : await unreadBy(tx, ctx.organizationId, alert);
+      await settleNotifications(tx, ctx.organizationId, alert);
+      await tellIssue(tx, ctx, { ...d, id: before.id }, e, "corrigée", undefined, unread);
     }
     return row;
   });

@@ -15,6 +15,7 @@ import {
   scanDeliveryNote,
 } from "@/lib/services/purchasing/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/finance/credit-auto";
+import { dlcDuRegistre, lotsSansDate, temperatureIllisible } from "@/lib/purchasing/reception-registre";
 import { recordReceptionTemperatures } from "@/lib/services/haccp/reception-haccp";
 import { parisInstant } from "@/lib/reservations/rules";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
@@ -230,6 +231,8 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
     })),
   };
   const id = str(f, "id");
+  const illisible = temperatureIllisible(f, ids);
+  if (illisible) return { status: "error", message: illisible };
   try {
     await receiveOrder(s.ctx, id, input);
   } catch (e) {
@@ -252,12 +255,13 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
             lineId,
             category: c as ReceptionCategory,
             temperature: t,
-            dlc: str(f, `rd:${lineId}`) || null,
+            dlc: dlcDuRegistre(f, lineId, input.receivedDate),
             lotNumber: str(f, `rl:${lineId}`) || null,
           },
         ]
       : [];
   });
+  const lots = lotsSansDate(f, ids, new Set(temps.map((t) => t.lineId)));
   // Audit ChatGPT OPS-01, OPS-02, OPS-19 (v0.563) : contrôle visuel déclaré, heure réelle de la livraison, et une erreur
   // d'écriture au registre HACCP est montrée à l'écran (la réception, elle, reste enregistrée).
   const visual = str(f, "rpk");
@@ -267,6 +271,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   let haccpFailed = false;
   await recordReceptionTemperatures(s.ctx, id, temps, receivedAt, undefined, {
     visual: visual === "ok" || visual === "ko" ? visual : null,
+    lots,
     notes: Object.fromEntries(ids.map((lineId) => [lineId, str(f, `rn:${lineId}`)])),
   }).catch((e) => {
     console.error("[réception] températures HACCP", e);

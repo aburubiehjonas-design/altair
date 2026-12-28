@@ -6,7 +6,7 @@ import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { REPLY_CHANGED } from "@/lib/services/marketing/avis-auto-publication";
-import { cancelScheduledAction, editScheduledAction, publishNowAction } from "../google-actions";
+import { cancelScheduledAction, editScheduledAction, publishNowAction, removeReplyAction } from "../google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle } from "@/components/ui/primitives";
 import { btn, primary, stamp, type Fiche, type Publication } from "./commun";
@@ -15,9 +15,11 @@ import { btn, primary, stamp, type Fiche, type Publication } from "./commun";
 export function ReponseDonnee({
   r,
   pub,
+  removable,
 }: {
   r: Fiche["review"] & { repliedAt: Date; replyText: string };
   pub: Publication | null;
+  /** En ligne sur une fiche reliée : elle peut se retirer d'ici. */ removable: boolean;
 }) {
   return (
     <Card>
@@ -54,6 +56,18 @@ export function ReponseDonnee({
       {pub?.status === "published" && pub.lastError && (
         <div className="mt-3">
           <Alert tone="warning" title={pub.lastError} />
+        </div>
+      )}
+      {removable && (
+        <div className="mt-4 border-t border-border pt-4">
+          <ActionForm
+            action={removeReplyAction}
+            hidden={{ id: r.id, shown: r.replyText }}
+            submit="Retirer de Google"
+            pending="Envoi à Google…"
+            buttonClass={`${btn} text-danger`}
+            confirm="Retirer votre réponse de Google ? Les clients ne la verront plus et l'avis redevient « à répondre »."
+          />
         </div>
       )}
     </Card>

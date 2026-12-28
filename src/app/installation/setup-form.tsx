@@ -1,4 +1,5 @@
 "use client";
+import { decoder } from "@/lib/web/decoder";
 import { useActionState, useEffect, useState } from "react";
 import { setupAction, type SetupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
@@ -17,7 +18,7 @@ export function SetupForm() {
     const read = () => {
       const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
       if (m?.[1]) {
-        setToken(decodeURIComponent(m[1]));
+        setToken(decoder(m[1]));
         history.replaceState(null, "", window.location.pathname);
       }
     };

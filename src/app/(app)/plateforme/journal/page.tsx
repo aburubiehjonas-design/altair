@@ -113,7 +113,7 @@ export default async function PlatformJournalPage({
                               ) : (
                                 <Link
                                   href={`/plateforme/${l.client.id}`}
-                                  className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+                                  className="inline-flex min-h-8 items-center text-accent underline underline-offset-2"
                                 >
                                   {l.client.name}
                                 </Link>
@@ -125,7 +125,7 @@ export default async function PlatformJournalPage({
                               {l.href ? (
                                 <Link
                                   href={l.href}
-                                  className="inline-flex min-h-6 items-center text-accent underline underline-offset-2 pointer-coarse:min-h-11"
+                                  className="inline-flex min-h-8 items-center text-accent underline underline-offset-2 pointer-coarse:min-h-11"
                                 >
                                   {l.detail}
                                 </Link>

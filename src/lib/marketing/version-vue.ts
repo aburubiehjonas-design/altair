@@ -47,6 +47,7 @@ export const versionActualite = (p: {
   offerCoupon: string | null;
   offerUrl: string | null;
   offerTerms: string | null;
+  photoMediaId: string | null;
   scheduledFor: Date;
 }) =>
   empreinte([
@@ -62,6 +63,7 @@ export const versionActualite = (p: {
     p.offerCoupon,
     p.offerUrl,
     p.offerTerms,
+    p.photoMediaId,
     p.scheduledFor.toISOString(),
   ]);
 

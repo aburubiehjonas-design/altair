@@ -404,13 +404,17 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   // Un mois sans ses achats paraît toujours le meilleur : il ne gagne pas le classement (C19-158).
   const sur = rang.find(({ r }) => !achatsIncomplets(r));
   // « Combien je gagne par mois en moyenne ? » : la moyenne d'abord, sauf si la question cherche un mois.
+  // Un mois en cours, ou sans ses achats, fausserait la moyenne (C19-422).
+  const finis = connus.filter(
+    ({ m, r }) => m.from.endsWith("-01") && m.to === monthOf(m.from).to && m.to < d.today && !achatsIncomplets(r),
+  );
   const moyenne =
-    connus.length > 1 && /(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte)
+    finis.length > 1 && /(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte)
       ? `${formatEUR(
-          Money.sum(connus.map(({ r }) => Money.of(r.operatingResult.value!)))
-            .div(connus.length)
+          Money.sum(finis.map(({ r }) => Money.of(r.operatingResult.value!)))
+            .div(finis.length)
             .round(),
-        )} par mois en moyenne, sur ${connus.length} mois. `
+        )} par mois en moyenne, sur ${finis.length} mois finis. `
       : "";
   // « Quel mois j'ai gagné le plus ? » : le meilleur d'abord, et non le plus faible (C19-333).
   const gagnant =

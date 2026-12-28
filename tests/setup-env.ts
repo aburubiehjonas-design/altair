@@ -5,6 +5,9 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 process.env.ALTAIR_ENV = "test";
 if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+// PostgreSQL comme en production (`jit=off`, deploy/docker-compose.prod.yml) : la compilation des grosses requêtes rendait le
+// règlement des alertes sept fois plus lent, jusqu'à dépasser les 20 s d'un essai quand la machine de la CI est chargée.
+process.env.PGOPTIONS ??= "-c jit=off";
 // Clé de chiffrement propre aux tests (jamais utilisée hors tests).
 process.env.ALTAIR_ENCRYPTION_KEY ??= "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 // Aucun envoi réel d'e-mail pendant les tests.

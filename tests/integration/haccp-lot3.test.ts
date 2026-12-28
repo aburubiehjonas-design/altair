@@ -251,6 +251,40 @@ describe("HX-07 : le rappel d'un lot retrouve les préparations", () => {
     // Autre organisation : rien.
     await expect(searchLot(B.ctx, [est], "LOT-ABC123")).rejects.toThrow();
   });
+
+  it("C12-312 : le n° de lot d'une sauce maison retrouve les plats faits avec elle", async () => {
+    const base = {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      kind: "production",
+      dlc: day(ago(-1)),
+      shelfLifeDays: 3,
+      format: "62x100",
+      printedBy: A.ctx.userId,
+    };
+    const avecSauce = [
+      { name: "Sauce gribiche", allergens: ["oeufs"], parts: [{ name: "Œufs", allergens: ["oeufs"] }] },
+    ];
+    await db.insert(schema.kitchenLabels).values([
+      { ...base, productLabel: "Sauce gribiche", lotNumber: "L-GRI-1", producedAt: ago(2) },
+      { ...base, productLabel: "Tête de veau", lotNumber: "L-GRI-2", producedAt: ago(1), ingredients: avecSauce },
+      { ...base, productLabel: "Salade verte", lotNumber: "L-GRI-3", producedAt: ago(1) },
+      { ...base, productLabel: "Ancienne tête", lotNumber: "L-GRI-4", producedAt: ago(30), ingredients: avecSauce },
+      {
+        ...base,
+        establishmentId: est2,
+        productLabel: "Tête du voisin",
+        lotNumber: "L-GRI-5",
+        producedAt: ago(1),
+        ingredients: avecSauce,
+      },
+    ]);
+    const r = await searchLot(A.ctx, [est, est2], "L-GRI-1");
+    expect(r.preparations.map((p) => [p.lotNumber, p.link, p.via])).toEqual([
+      ["L-GRI-1", "lot", null],
+      ["L-GRI-2", "ingredient", "Sauce gribiche"],
+    ]);
+  });
 });
 
 describe("HX-09 : alertes sanitaires", () => {

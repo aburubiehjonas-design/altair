@@ -26,7 +26,7 @@ import {
 } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { balisesSeules } from "@/lib/files/balises";
-import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { PdfEngineError, engineFailed, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutDeadReferences } from "./dead-references";
 import { withoutExternalLinks } from "./external-links";
 import { refuseTooManyWords } from "./helpers";
@@ -294,12 +294,18 @@ async function soffice(dir: string, args: string[], outDir: string, timeoutMs?: 
   // 134 et 139 : arrêt brutal, le plus souvent faute de mémoire.
   if (r.code === 134 || r.code === 139)
     throw new PdfEngineError("Ce document est trop chargé, ou abîmé, pour être converti en une fois : divisez-le.");
-  if (r.code !== 0) throw new PdfEngineError(`LibreOffice n'a pas pu convertir ce fichier (code ${r.code}).`);
+  if (r.code !== 0)
+    throw engineFailed(
+      "LibreOffice",
+      r.code,
+      "Ce fichier n'a pas pu être converti : ouvrez-le pour vérifier qu'il se lit, enregistrez-le de nouveau, puis réessayez.",
+    );
 }
 
 async function onlyFile(outDir: string, ext: string): Promise<string> {
   const files = (await readdir(outDir)).filter((f) => f.toLowerCase().endsWith(`.${ext}`));
-  if (!files.length) throw new PdfEngineError("LibreOffice n'a produit aucun fichier : document illisible ou protégé.");
+  if (!files.length)
+    throw new PdfEngineError("La conversion n'a rien donné : document illisible ou protégé par un mot de passe.");
   return join(outDir, files[0]!);
 }
 
@@ -767,7 +773,12 @@ async function pdfVersWordTexte(dir: string, pdf: string): Promise<string> {
   const r = await runEngine("pdftohtml", ["-q", "-s", "-i", "-noframes", "-enc", "UTF-8", pdf, join(html, "texte")], {
     cwd: dir,
   });
-  if (r.code !== 0) throw new PdfEngineError(`Poppler n'a pas pu lire le texte de ce PDF (code ${r.code}).`);
+  if (r.code !== 0)
+    throw engineFailed(
+      "Poppler",
+      r.code,
+      "Le texte de ce PDF n'a pas pu être lu : le fichier est peut-être abîmé. Essayez l'outil « Réparer ».",
+    );
   const page = await onlyFile(html, "html");
   const out = join(dir, "office-texte");
   await soffice(dir, ["--infilter=HTML (StarWriter)", "--convert-to", "docx:MS Word 2007 XML", page], out);

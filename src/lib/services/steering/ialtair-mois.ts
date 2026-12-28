@@ -1,5 +1,5 @@
 /** « Quel mois j'ai le plus dépensé en énergie ? » (IA.LTAIR) : les mois classés sur un poste, et non sur les ventes. Lecture seule. */
-import { type D, Money, formatEUR, toDecimal } from "@/lib/finance";
+import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode } from "@/lib/ialtair/periode";
 import type { MoisClasses } from "@/lib/ialtair/precision";
@@ -67,6 +67,11 @@ async function duMois(d: Demande, { poste }: MoisClasses, m: { from: string; to:
 const ecart = (n: D, couverts: boolean) =>
   ` Écart : ${couverts ? `${n.toNumber().toLocaleString("fr-FR")} couverts` : formatEUR(Money.of(n.toFixed(2)))}.`;
 
+const moyenneDite = (n: D, poste: MoisClasses["poste"]) =>
+  poste === "couverts"
+    ? `${n.toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber().toLocaleString("fr-FR")} couverts`
+    : `${formatEUR(Money.of(n.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)))}${poste === "personnel" ? "" : " HT"}`;
+
 export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
   const longue = d.periode && moisDe(d.periode.period).length > 1 ? d.periode : null;
   const p = longue ?? lirePeriode("12 derniers mois", d.today)!;
@@ -81,21 +86,30 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
   );
   const classes = xs
     .filter((x): x is (typeof xs)[number] & { n: D } => x.plein && !x.flou && x.n !== null)
-    .sort((a, b) => (c.sens === "haut" ? b.n.comparedTo(a.n) : a.n.comparedTo(b.n)));
+    .sort((a, b) => (c.sens === "bas" ? a.n.comparedTo(b.n) : b.n.comparedTo(a.n)));
   const dite = c.poste === "charges" ? chargeDite(d.texte) : null;
   const nom = dite ? `Charge « ${dite[2]} »` : TITRES[c.poste];
   const unite = c.poste === "couverts" ? " couverts" : c.poste === "ticket" ? " TTC par couvert" : "";
   const un = classes[0],
     dernier = classes.at(-1);
-  const haut = c.sens === "haut";
+  const haut = c.sens !== "bas";
+  const enMoyenne =
+    c.sens === "moyenne" && un
+      ? `${moyenneDite(D.sum(...classes.map((x) => x.n)).div(classes.length), c.poste)} par mois en moyenne, sur ${pluriel(classes.length, "mois fini", "mois finis")}. `
+      : "";
   return blocChiffres(c.sujet, d, p, {
     titre: `${nom}, mois par mois`,
     texte:
-      un && dernier && un !== dernier
+      enMoyenne +
+      (un && dernier && un !== dernier
         ? un.n.equals(dernier.n)
           ? `Le même montant chaque mois : ${un.dit}${unite}.`
           : `Le mois le plus ${haut ? "haut" : "bas"} : ${un.nom}, ${un.dit}${unite}. Le plus ${haut ? "bas" : "haut"} : ${dernier.nom}, ${dernier.dit}${unite}.${ecart(un.n.minus(dernier.n).abs(), c.poste === "couverts")}`
-        : "Il faut au moins deux mois complets et connus : je ne peux pas les classer.",
+        : enMoyenne
+          ? "Aucun autre mois complet et connu pour comparer."
+          : c.sens === "moyenne"
+            ? "Aucun mois complet et connu sur cette période : je ne peux pas faire de moyenne."
+            : "Il faut au moins deux mois complets et connus : je ne peux pas les classer."),
     chiffres: [],
     certitude: classes.length < 2 ? "absente" : classes.length < xs.length ? "partielle" : "sure",
     sources: un?.sources ?? [],
@@ -108,7 +122,11 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
       ...(longue ? [] : ["Pas de période dans votre question : j'ai pris les 12 derniers mois."]),
       ...(classes.length < xs.length
         ? [
-            `${pluriel(xs.length - classes.length, "mois n'est pas classé", "mois ne sont pas classés")} : en cours, sans donnée, ou avec des achats qui manquent.`,
+            `${
+              c.sens === "moyenne"
+                ? pluriel(xs.length - classes.length, "mois n'est pas compté", "mois ne sont pas comptés")
+                : pluriel(xs.length - classes.length, "mois n'est pas classé", "mois ne sont pas classés")
+            } : en cours, sans donnée, ou avec des achats qui manquent.`,
           ]
         : []),
       ...(c.poste === "couverts" || c.poste === "ticket"

@@ -137,6 +137,16 @@ describe("registres remplis", () => {
     expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
     expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");
   });
+  it("à 1 h du matin, « aujourd'hui » reste la journée HACCP de la veille (C01-393)", async () => {
+    const nuit = new Date("2026-12-25T00:30:00Z");
+    const b = (await repondre(A.ctx, "Quelles livraisons ont été refusées aujourd'hui ?", vue, null, nuit)).blocs[0]!;
+    expect(b.texte).toContain("1 livraison refusée");
+    expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["Marée"]);
+    // À 4 h, la journée suivante commence.
+    const matin = new Date("2026-12-25T03:30:00Z");
+    const c = (await repondre(A.ctx, "Quelles livraisons ont été refusées aujourd'hui ?", vue, null, matin)).blocs[0]!;
+    expect(c.texte).toContain("Aucune réception n'est notée");
+  });
   describe("avec les droits d'un cuisinier, sans achats ni chiffres (tour 135)", () => {
     const cuisine = async (q: string) => (await repondre({ ...A.ctx, role: "cuisine" }, q, vue, null, NOW)).blocs[0]!;
     beforeAll(async () => {

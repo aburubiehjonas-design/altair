@@ -241,8 +241,8 @@ function layersShut(doc: PDFDocument): { all: PDFDict[]; off: Set<PDFDict> } {
   return { all, off };
 }
 
-/** Copie dont chaque calque éteint ou non déclaré porte une marque, relue après la fusion ; le fichier tel quel s'il n'en a pas. */
-export async function tagLayers(path: string, copy: string): Promise<string> {
+/** Copie dont chaque calque éteint ou non déclaré porte une marque, relue après la fusion ; le fichier tel quel s'il n'en a pas. `split` : pour une découpe, qui oublie jusqu'aux calques allumés. */
+export async function tagLayers(path: string, copy: string, split = false): Promise<string> {
   const bytes = await readFile(path);
   // Un document sans calque, de loin le plus courant, n'est pas réécrit.
   if (bytes.length > MAX_BYTES) return path;
@@ -251,7 +251,7 @@ export async function tagLayers(path: string, copy: string): Promise<string> {
   const { all, off } = layersShut(doc);
   const known = new Set(all);
   const lost = layersOf(doc).filter(([, g]) => !known.has(g));
-  if (!off.size && !lost.length) return path;
+  if (!off.size && !lost.length && !(split && all.length)) return path;
   for (const [, g] of lost) g.set(LAYER_LOST, N("Oui"));
   for (const g of off) if (!g.has(LAYER_LOST)) g.set(LAYER_OFF, N("Oui"));
   await writeFile(copy, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));

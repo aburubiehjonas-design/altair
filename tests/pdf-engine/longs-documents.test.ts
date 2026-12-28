@@ -30,6 +30,13 @@ vi.mock("@/lib/pdf-engine/word-layout", async (original) => {
       return pages;
     },
     markedWords: (...a: Parameters<typeof vrai.markedWords>) => (vu.soulignes.push(vu.tour), vrai.markedWords(...a)),
+  };
+});
+
+vi.mock("@/lib/pdf-engine/word-page", async (original) => {
+  const vrai = await original<typeof import("@/lib/pdf-engine/word-page")>();
+  return {
+    ...vrai,
     pageItems: (...a: Parameters<typeof vrai.pageItems>) => (vu.paragraphes.push(vu.tour), vrai.pageItems(...a)),
   };
 });

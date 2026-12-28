@@ -1,3 +1,4 @@
+import { packName } from "@/lib/purchasing/count-units";
 import { restaurantDuStock } from "../../commun";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { unitCount } from "@/lib/format/quantite";
@@ -105,7 +106,9 @@ export default async function ProductPage({
           item.family,
           item.storageZone,
           `unité : ${item.unit}`,
-          item.packLabel && item.packSize ? `${item.packLabel} de ${unitCount(item.packSize, item.unit)}` : null,
+          item.packLabel && item.packSize
+            ? `${packName(item.packLabel)} de ${unitCount(item.packSize, item.unit)}`
+            : null,
           item.archivedAt ? "archivé" : null,
         ]
           .filter(Boolean)

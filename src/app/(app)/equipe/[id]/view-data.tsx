@@ -42,12 +42,15 @@ async function stageAlerts(
 export async function loadEmployeeView(
   s: Awaited<ReturnType<typeof requirePage>>,
   params: Promise<{ id: string }>,
-  searchParams: Promise<Record<string, string | undefined>>,
+  searchParams: Promise<Record<string, string | string[] | undefined>>,
 ) {
   // Modules fermés pour l'organisation (packs) : non proposés dans « Accès salarié ».
   const hiddenParts = Object.values(PART_HOME).filter((p) => pathHidden(p, viewOf(s.org)));
   const { id } = await params;
-  const sp = await searchParams;
+  // Un paramètre répété (« ?avenant=a&avenant=b ») arrive en liste : le premier compte.
+  const sp: Record<string, string | undefined> = Object.fromEntries(
+    Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+  );
   const tab: TabKey = TABS.some((t) => t.key === sp.onglet) ? (sp.onglet as TabKey) : "informations";
   let data;
   try {

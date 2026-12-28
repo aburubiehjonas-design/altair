@@ -20,6 +20,7 @@ import {
   Q,
   hasValidQuote,
   extractedJson,
+  fillAmounts,
   takenInCharge,
   notifyApprovers,
   amountText,
@@ -72,8 +73,7 @@ export async function addQuote(
     .where(eq(schema.equipment.id, issue.equipmentId));
   const repairer = d.repairer ?? read?.seller ?? eqp?.partner ?? null;
   if (!repairer) throw new MaintenanceError("Indiquez le nom du réparateur.");
-  const amountHt = d.amountHt ?? read?.totalHt ?? null;
-  const amountTtc = d.amountTtc ?? (d.amountHt ? null : (read?.totalTtc ?? null));
+  const { amountHt, amountTtc } = fillAmounts(d, read);
   if (!amountHt && !amountTtc) {
     throw new MaintenanceError(
       file

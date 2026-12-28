@@ -233,3 +233,60 @@ describe("tour 124", () => {
     [["Mon chiffre d'affaires de l'été", "mieux que l'été dernier ?"], /Chiffre d'affaires/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("remarques de la relecture (CA15-219 à CA15-222)", () => {
+  it.each([
+    [["L'électricité est coupée"], /Coupure de courant/],
+    [["L'électricité a sauté"], /Coupure de courant/],
+    [["Il n'y a plus de lumière dans tout le restaurant"], /Coupure de courant/],
+    [["On a coupé l'eau"], /Plus d'eau/],
+    [["On nous a coupé l'eau"], /Plus d'eau/],
+    [["On nous a coupé le gaz"], /Plus de gaz/],
+    [["Le livreur a cassé une caisse"], /cassés à la livraison/],
+    [["Le livreur a cassé une caisse", "je peux lui faire payer ?"], /cassés à la livraison/],
+    [["Le transporteur a abîmé les cartons", "qui paie ?"], /cassés à la livraison/],
+    [["Le fournisseur a abîmé la porte", "je peux lui faire payer ?"], /abîmé vos locaux/],
+    [["Un serveur a cassé dix assiettes", "je peux lui faire payer ?"], /par un salarié/],
+    [["La caisse est cassée"], /imprimante est en panne/],
+    [["Un client ne peut pas payer son addition"], /ne peut pas payer/],
+    [["Un client n'a pas pu payer"], /ne peut pas payer/],
+    [["Une table n'a pas payé"], /part sans payer/],
+    [["Un client refuse de payer"], /part sans payer/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it("la garantie et le numéro de série disent aussi qu'un appareil est absent", async () => {
+    for (const q of ["Le frigo du bar est sous garantie ?", "Le numéro de série du frigo du bar"])
+      expect((await dire(q)).texte).toMatch(/^Je ne trouve pas d'appareil « bar »/);
+    expect((await dire("Le frigo de la cuisine est sous garantie ?")).texte).not.toMatch(/Je ne trouve pas/);
+  });
+});
+
+describe("un braquage (CA15-223)", () => {
+  it.each([
+    "On nous braque",
+    "On se fait braquer",
+    "Un hold-up dans le restaurant",
+    "Un vol à main armée en ce moment",
+    "Un client a sorti une arme",
+    "Il a une arme",
+    "Ils ont des armes",
+    "On nous cambriole",
+    "Un voleur est dans la réserve",
+    "Que faire en cas de braquage ?",
+  ])("%s", async (q) => {
+    const r = await dire(q);
+    expect(r.titre).toBe("Un vol ou une personne armée");
+    expect(r.texte).toMatch(/17 ou le 112/);
+  });
+  it.each([
+    "On a été braqués hier",
+    "Le restaurant a été braqué cette nuit",
+    "On a été volés",
+    "On m'a braqué la caisse",
+    "Le voleur est parti",
+    "Le cambrioleur s'est enfui",
+  ])("déjà passé : %s", async (q) => expect((await dire(q)).titre).toBe("Un vol au restaurant"));
+  it.each(["On nous vole des clients", "Mon four est braqué"])("rien à voir : %s", async (q) =>
+    expect((await dire(q)).titre).not.toBe("Un vol ou une personne armée"),
+  );
+});

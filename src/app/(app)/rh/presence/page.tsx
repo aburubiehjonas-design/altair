@@ -19,7 +19,6 @@ import { Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
-import { pluriel } from "@/lib/format/pluriel";
 import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { MonthRows } from "./month-rows";
 import { PresencePhone } from "./phone-cards";
@@ -283,7 +282,7 @@ function MonthTable({
                 planned: fmtHours(r.plannedMin),
                 emarged: r.daysEmarged,
                 present: r.daysPresent,
-                missing: r.daysMissing ? `${pluriel(r.daysMissing, "jour prévu")} sans pointage` : null,
+                missing: r.daysMissing ? `${r.daysMissing} j sans pointage` : null,
                 signature: <SignatureCell sig={r.signature} />,
                 cells: r.days.map((d) => ({
                   date: d.date,

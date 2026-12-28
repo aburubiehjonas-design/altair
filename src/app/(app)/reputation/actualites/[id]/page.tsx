@@ -15,6 +15,7 @@ import {
 } from "@/lib/google-posts/rules";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostPhotos } from "@/lib/services/marketing/google-posts-visuels";
 import { getGooglePost } from "@/lib/services/marketing/google-posts";
 import { db } from "@/lib/db/pool";
 import { closedDays } from "@/lib/services/marketing/post-facts";
@@ -39,6 +40,10 @@ export default async function GooglePostPage({
   }); // v0.412, BUG-002
   const manage = hasPermission(s.ctx, "reviews.manage");
   const editable = manage && EDITABLE.includes(p.status as GooglePostStatus);
+  const library = editable ? await googlePostPhotos(s.ctx, p.establishmentId, p.photoMediaId) : null;
+  // Photo retirée depuis de Mes photos : encore sur cette actualité, elle reste visible et choisie.
+  if (library && p.photoMediaId && !library.photos.some((x) => x.id === p.photoMediaId))
+    library.photos.unshift({ id: p.photoMediaId, title: "Photo actuelle" });
   const st = statusInfo(p.status);
   const ready = publishReadiness(await accessState(s.ctx.organizationId, p.establishmentId));
   const today = todayParis();
@@ -77,7 +82,17 @@ export default async function GooglePostPage({
       </div>
       <Alertes p={p} ready={ready} past={past} editable={editable} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Contenu p={p} editable={editable} />
+        <Contenu
+          p={p}
+          library={
+            library && {
+              ...library,
+              chosen: p.photoMediaId,
+              asked: false,
+              canAdd: hasPermission(s.ctx, "marketing.manage"),
+            }
+          }
+        />
         <div className="space-y-4">
           <Apercu p={p} />
           <Pourquoi p={p} today={today} />

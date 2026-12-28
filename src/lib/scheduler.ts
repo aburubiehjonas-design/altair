@@ -1,7 +1,7 @@
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
-import { recordIncidents } from "@/lib/services/platform/platform-incidents";
+import { noteSchedulerPass, recordIncidents } from "@/lib/services/platform/platform-incidents";
 import { passFailure, safeTaskError } from "@/lib/platform/incidents";
 import { pool } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
@@ -196,6 +196,9 @@ export async function tick(now = new Date()) {
       info("passe déjà en cours dans un autre processus : ignorée");
       return;
     }
+    const noter = (at: Date, start: boolean) =>
+      noteSchedulerPass(at, start).catch((e) => console.error("[planificateur] heure de la passe", e));
+    await noter(now, true);
     const { run, paused } = activeSchedulerSteps(schedulerSteps(now));
     if (paused.length && !pausedLogged) {
       pausedLogged = true;
@@ -208,6 +211,7 @@ export async function tick(now = new Date()) {
     await recordIncidents(r.failed, now, undefined, undefined, r.dailyDone).catch((e) =>
       console.error("[planificateur] relevé des incidents", e),
     );
+    await noter(new Date(), false);
     if (r.failed.length) failure = new Error(passFailure(r.failed));
   } catch (e) {
     failure = new Error(safeTaskError(e instanceof Error ? e.message : String(e)));

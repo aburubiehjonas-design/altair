@@ -1616,7 +1616,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Ajouter une coupure », puis écrivez l'heure de « reprise » et l'heure de fin du soir.",
       "Touchez « Ajouter » : les deux services s'affichent dans la même case.",
     ],
-    tip: "Pour un salarié à temps partiel, le planning vous prévient si la coupure dépasse deux heures.",
+    tip: "Temps partiel : le planning signale une coupure de plus de 5 h, ou de plus de 2 h avec un service de moins de 3 h. Certains juristes s'en tiennent à 2 h : à voir avec votre conseil.",
     href: "/planning",
     open: "Planning",
     needs: ["team.view", "team.manage"],
