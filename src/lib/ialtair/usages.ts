@@ -2883,8 +2883,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("acomptes?|arrhes"),
-      mots("client|groupe|reservations?|table|mariage|banquet|privatisation|annul\\w*"),
-      mots("garder|rembourser|rendre|rembourse|annul\\w*|perd\\w*"),
+      mots("clients?|groupes?|reservations?|table|mariage|banquet|privatisation|annul\\w*|arrhes"),
+      mots(
+        "garder?|garde|rembours\\w*|rendre|recuperer|annul\\w*|perd\\w*|vient pas|venus? pas|ou (?:un )?acompte|ou arrhes",
+      ),
     ],
     sauf: mots("salarie\\w*|salaire|paie|combien|comment|liste|quelles?"),
     dit: {
@@ -4011,6 +4013,10 @@ const USAGES: readonly RegleDite[] = [
       ),
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|second|barman|commis|equipe|quelqu un"),
     ],
+    // « Mon cuisinier a bu un café » (CA17-06).
+    sauf: mots(
+      "(?:bu|boit|boivent|buvait) (?:\\w+ ){0,3}(?:cafes?|eau|thes?|cocas?|jus|sodas?|sirops?|limonade|chocolat)",
+    ),
     dit: {
       titre: "Un salarié ivre ou drogué au travail",
       texte:
