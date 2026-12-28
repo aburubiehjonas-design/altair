@@ -81,7 +81,7 @@ export function wordFontsOf(inner: string, spec: Spec, specs: Iterable<Spec>): s
     if (/^<\/?b>$/i.test(bit)) bold = bit[1] !== "/";
     else if (/^<\/?i>$/i.test(bit)) italic = bit[1] !== "/";
     if (bit.startsWith("<")) continue;
-    const looks = (f: string) => /bold/i.test(f) === bold && /italic|oblique/i.test(f) === italic;
+    const looks = (f: string) => /bold/i.test(f) === bold && /ital|obliq/i.test(f) === italic;
     const font = looks(spec.family)
       ? spec
       : all.find((s) => looks(s.family) && plainFamily(s.family) === plainFamily(spec.family));
@@ -363,6 +363,8 @@ export function keptSpacing(
   before: { text: string; width: number; natural: number },
   after: { text: string; natural: number },
   size: number,
+  /** Ligne centrée ou à droite : elle garde son axe, pas sa largeur. */
+  free = false,
 ): { word: number; letter: number } {
   const none = { word: 0, letter: 0 };
   const extra = before.width - before.natural;
@@ -373,6 +375,8 @@ export function keptSpacing(
     // Presque rien (approche des lettres, justification légère) : le même écart suffit, sans se recaler.
     if (Math.abs(each) < 0.03) return { word: each * size, letter: 0 };
     if (each > 0 && !m) return none;
+    // Trop peu pour une ligne justifiée (« San Bernardino » d'un tableau) : étirée, la ligne raccourcie aurait des trous.
+    if (each > 0 && (free || each < 0.08)) return { word: each * size, letter: 0 };
     if (each > 0)
       return { word: Math.min(0.45, Math.max(-0.06, (before.width - after.natural) / m / size)) * size, letter: 0 };
   }
@@ -755,7 +759,7 @@ function standardWidths(f: PDFDict, reads: Reads): { map: Map<number, number>; d
   const looks = STANDARD.find(([is]) => is.test(name))?.[1];
   // Ses 224 signes comptent comme ceux d'un tableau : 40 000 polices sur une page arrêtaient le site 4,5 s (C13-238).
   if (!looks || (reads.left -= 224) < 0) return null;
-  const font = Font.load(looks[(/bold/i.test(name) ? 1 : 0) + (/italic|oblique/i.test(name) ? 2 : 0)]!);
+  const font = Font.load(looks[(/bold/i.test(name) ? 1 : 0) + (/ital|obliq/i.test(name) ? 2 : 0)]!);
   const map = new Map<number, number>();
   for (const [ch, code] of simpleCodes(f, reads).map) {
     const point = ch.codePointAt(0)!;
@@ -873,7 +877,7 @@ export function lineSize(height: number, span: number, read: number): number {
 /** Familles à empattements, livres et articles faits avec LaTeX compris (Computer Modern : « CMR10 », « SFRM1000 »). */
 const SERIF =
   /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni|cambria|caladea|minion|palatino|pagella|termes|century|antiqua|charter|caslon|utopia|nimbusrom|roman|^(CM(R|BX|TI|SL|CSC)|SF(RM|TI|BX|SL|CC)|LM(Roman|R))/i;
-export const isSerif = (plain: string) => SERIF.test(plain) && !/sans/i.test(plain);
+export const isSerif = (plain: string) => SERIF.test(plain) && !/sans|gothic/i.test(plain);
 
 /** Nom d'une police. Lettres dessinées (pages imprimées par Chrome) : il n'est que dans sa description. */
 export function fontName(f: PDFDict): string {
@@ -942,9 +946,9 @@ function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
     ref,
     codes,
     ...lineHeight(name, asc, desc_),
-    serif: isSerif(plain) || ((flags & 2) !== 0 && !/sans/i.test(plain)),
+    serif: isSerif(plain) || ((flags & 2) !== 0 && !/sans|gothic/i.test(plain)),
     bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
-    italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
+    italic: (flags & 64) !== 0 || /ital|obliq/i.test(plain),
     drawn,
     widths: cid ? cidWidths(cid, reads) : drawn ? drawnWidths(f, reads) : simpleWidths(f, d, reads),
   };
@@ -1030,7 +1034,7 @@ export async function fontVerdict(dir: string, fonts: DocFont[], name: string, o
       name,
       serif: isSerif(name.replace(/^[A-Z]{6}\+/, "")),
       bold: /bold/i.test(name),
-      italic: /italic/i.test(name),
+      italic: /ital|obliq/i.test(name),
     },
   );
   return {

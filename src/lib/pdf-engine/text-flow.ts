@@ -242,12 +242,19 @@ export function linePen(
     // Ligne justifiée ou titre espacé : la nouvelle ligne garde cet espacement.
     const kept =
       em !== null && oldEm !== null
-        ? keptSpacing({ text: e.o, width: oldW, natural: oldEm * size }, { text: e.v, natural: em * size }, size)
+        ? keptSpacing(
+            { text: e.o, width: oldW, natural: oldEm * size },
+            { text: e.v, natural: em * size },
+            size,
+            e.a !== "g",
+          )
         : { word: 0, letter: 0 };
     const spaced = kept.word * (e.v.split(" ").length - 1) + kept.letter * (e.v.length - 1);
     // Police voisine plus large que celle du PDF : resserrée comme l'était l'ancienne ligne, sinon elle déborderait.
     const wide = ff && canWrite(ff, e.o) ? ff.widthOfTextAtSize(e.o, size) : 0;
-    const squeeze = wide > 0 ? Math.min(1, Math.max(0.7, oldW / wide)) : 1;
+    // À chasse fixe, elle s'élargit aussi : les colonnes d'un relevé restent alignées.
+    const most = /mono/i.test(fallback?.file ?? "") ? 1.25 : 1;
+    const squeeze = wide > 0 ? Math.min(most, Math.max(0.7, oldW / wide)) : 1;
     const width = line
       ? line.width(size) * squeeze
       : em !== null
