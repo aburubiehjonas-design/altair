@@ -698,7 +698,7 @@ export function simulate(base: SimulationBase, levers: SimulationLevers): Simula
     fixedDeltaHt: parseLever("fixedDeltaHt", levers.fixedDeltaHt),
   };
   const neutral = Object.values(L).every((v) => v === null);
-  const has = base.revenueHt !== null && base.revenueStatus !== "missing" && !Money.of(base.revenueHt).isZero();
+  const has = base.revenueHt !== null && base.revenueStatus !== "missing" && Money.of(base.revenueHt).amount.gt(0);
   const sumCat = (cats: readonly string[]) =>
     Money.sum(base.chargesByCategory.filter((c) => cats.includes(c.category)).map((c) => Money.of(c.amountHt)));
   const cogs = sumCat(["food", "beverage"]);
