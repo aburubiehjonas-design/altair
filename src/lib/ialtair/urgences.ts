@@ -246,6 +246,7 @@ const URGENCES: readonly RegleDite[] = [
       titre: "Un vol ou une personne armée",
       texte:
         "Ne résistez pas : donnez ce qui est demandé, sans geste brusque, et ne poursuivez personne. Appelez le 17 ou le 112 dès que vous pouvez le faire sans danger. Si vous ne pouvez pas parler, écrivez un SMS au 114. Retenez ce que vous voyez : visages, vêtements, voiture, direction de fuite. Après leur départ, fermez, ne touchez à rien, soignez l'équipe et gardez les images. Portez plainte et prévenez l'assurance.",
+      certitude: "partielle",
     },
   },
   {
