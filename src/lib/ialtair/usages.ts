@@ -4954,10 +4954,7 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      ...GARDER,
-      mots("(?:bulletins?|fiches?)(?: de)? (?:paies?|salaires?)|contrats? de travail|registre du personnel"),
-    ],
+    si: [...GARDER, mots("bulletins?|fiches? (?:de )?(?:paies?|salaires?)|contrats? de travail|registre du personnel")],
     dit: {
       titre: "Garder les papiers de l'équipe",
       texte:
@@ -5519,6 +5516,13 @@ const USAGES: readonly RegleDite[] = [
     // « Il fait 32 en cuisine » : la chaleur, et non les personnes prévues en cuisine.
     si: [
       /(?<= |^)(?:il |ca )?fait (?:presque |plus de |deja )?(?:2[89]|[34]\d) ?(?:°c?|degres?|c)? (?:en|dans la) (?:cuisine|plonge)(?= |$)/,
+    ],
+    dit: CHALEUR_EN_CUISINE,
+  },
+  {
+    // « Quelle est la température maximale autorisée en cuisine » : celle de la pièce, et non celle d'un plat ou d'un frigo.
+    si: [
+      /^(?:quelle est |c est quoi |quelle )?(?:la |une )?temperatures? (?:maxi\w*|max|legales?|limites?|autorisees?)(?: (?:maxi\w*|max|legales?|limites?|autorisees?|est|on a))* (?:(?:en|dans (?:la|une|ma)|de la) cuisine|au travail|pour travailler)(?: autorisee)?$/,
     ],
     dit: CHALEUR_EN_CUISINE,
   },
