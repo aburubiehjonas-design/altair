@@ -5,9 +5,9 @@ const found = (name: string, ...queries: string[]) => queries.filter((q) => sear
 
 describe("C03-370 : un produit se trouve comme on l'écrit en cuisine", () => {
   it("la contenance collée ou non", () => {
-    expect(found("Coca 33 cl", "coca 33cl", "coca 33 cl", "33cl")).toEqual([]);
+    expect(found("Coca 33 cl", "coca 33cl", "coca 33 cl", "33cl", "coca33cl")).toEqual([]);
     expect(found("Coca 33cl x24", "coca 33cl", "coca 33 cl", "coca 33")).toEqual([]);
-    expect(found("Eau 1,5L", "eau 1.5 l", "eau 1,5l")).toEqual([]);
+    expect(found("Eau 1,5L", "eau 1.5 l", "eau 1,5l", "eau1,5l")).toEqual([]);
     expect(searchRank("Coca 50cl", null, "coca 33 cl")).toBeNull();
   });
   it("St ou Saint, pdt, chou-fleur", () => {

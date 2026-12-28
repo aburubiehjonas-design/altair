@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.15520.0)** : Achats, audit 360° chantier 03, tours 92 à 94 : colonnes des fichiers importés, colis nommé une seule fois, prix inconnu jamais exporté à 0 € (C03-372 à C03-377).
+
 **27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.
 

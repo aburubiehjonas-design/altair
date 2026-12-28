@@ -81,6 +81,8 @@ export function frDecimal(v: string, dp: number): string {
 }
 /** « 0.0550 » → « 5,5 % » ; vide si la TVA reste à choisir. */
 const vatLabel = (v: string | null | undefined) => (v ? `${frDecimal(new D(v).times(100).toFixed(4), 2)} %` : null);
+/** Prix d'une offre ; 0 € = prix à confirmer (règle des Achats), jamais « 0,00 € » dans un fichier transmis (C03-373). */
+export const priceCell = (v: string) => (new D(v).isZero() ? MISSING : frDecimal(v, 4));
 const isoToFr = (d: string | null) => (d ? d.split("-").reverse().join("/") : null);
 
 export function parseExportRequest(sp: URLSearchParams): (ExportRequest & { format: ExportFormat }) | null {
@@ -190,7 +192,7 @@ export function buildMercurialeExport(
         r.offer.label ?? r.itemName,
         r.itemName,
         familyOf(r.family),
-        frDecimal(r.offer.priceHt, 4),
+        priceCell(r.offer.priceHt),
         frDecimal(r.offer.contentQuantity, 4),
         r.offer.contentUnit,
         vatLabel(r.vatRate),
@@ -254,7 +256,7 @@ export function buildMercurialeExport(
       perLabel(r),
       r.supplierName,
       r.offer.supplierRef,
-      frDecimal(r.offer.priceHt, 4),
+      priceCell(r.offer.priceHt),
       frDecimal(r.offer.contentQuantity, 4),
       r.offer.contentUnit,
       isoToFr(r.offer.priceDate),
