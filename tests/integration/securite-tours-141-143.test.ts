@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { HELP_GUIDES } from "@/lib/help";
+import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveActivity } from "@/lib/services/administratif/administratif-activity";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
@@ -15,6 +17,7 @@ import {
 } from "@/lib/services/administratif/administratif-registre";
 import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
 import { addRegisterEntry, restoreRegisterEntry } from "@/lib/services/compliance/registers";
+import { repondre } from "@/lib/services/steering/ialtair";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -126,6 +129,25 @@ describe("C06-342 : un restaurant sans gaz ni hotte", () => {
     expect(await suivis(deux)).toContain("hotte");
     await expect(saveActivity({ ...A.ctx, role: "rh" }, un, { hood: "oui" })).rejects.toThrow(PermissionDeniedError);
   });
+});
+
+it.each([
+  ["Je n'ai pas de hotte", true],
+  ["On est tout électrique, faut-il une vérification gaz ?", true],
+  ["Comment enlever le contrôle de la hotte, on n'en a pas ?", true],
+  ["Mon restaurant est sans installation de gaz", true],
+  // Une coupure de gaz garde sa réponse, une odeur de gaz aussi.
+  ["Je n'ai pas de gaz", false],
+  ["Ça sent le gaz et il n'y a pas de hotte", false],
+  ["Combien coûte une hotte ?", false],
+])("C06-343 : %s", async (q, attendu) => {
+  const vue = {
+    view: viewOf({ modulePacks: PACKS.map((p) => p.code) }),
+    isDemo: false,
+    guides: async () => HELP_GUIDES,
+  };
+  const bloc = (await repondre(A.ctx, q, vue)).blocs[0]!;
+  expect(bloc.titre === "Un restaurant sans gaz ou sans hotte").toBe(attendu);
 });
 
 describe("la date d'un rapport déposé est corrigée dans Documents", () => {
