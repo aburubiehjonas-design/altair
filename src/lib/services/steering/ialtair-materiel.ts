@@ -146,7 +146,8 @@ export function materielDemande(t: string): Materiel | null {
   if (ACCIDENTS.test(t) && !PAS_COMPTER.test(t)) return { quoi: "accidents" };
   if (PROTECTION.test(t) && !LIVRAISON.test(t)) {
     if (A_RENDRE.test(t)) return { quoi: "rendre" };
-    if (REMIS.test(t) && /(?<= |^)(?:qui|combien|quels?)(?= |$)/.test(t) && !PANNES.test(t)) return { quoi: "remis" };
+    if (REMIS.test(t) && /(?<= |^)(?:qui|combien|quels?|salaries?|employes?|equipe)(?= |$)/.test(t) && !PANNES.test(t))
+      return { quoi: "remis" };
   }
   const type = SECOURS.find(([motif]) => motif.test(t))?.[1];
   if (type) return OU_COMBIEN.test(t) && !REGLE.test(t) && !DANGER.test(t) ? { quoi: "secours", type } : null;
@@ -685,6 +686,20 @@ async function accidents(e: Echange, sites: Site[], rh: boolean): Promise<Lu> {
   };
 }
 
+const liste = (titre: string, texte: string) => bloc({ sujet: "definition", titre, texte, certitude: "partielle" });
+const REMISES = liste(
+  "Équipements remis à l'équipe",
+  "Cette liste est réservée à la personne qui tient le registre de sécurité : demandez-la à la direction. Si un équipement de protection vous manque, dites-le avant de commencer le travail.",
+);
+const RESERVES = {
+  declarer: liste(
+    "Accidents à déclarer",
+    "Cette liste est réservée à la personne qui tient le registre de sécurité : demandez-la à la direction. L'employeur déclare un accident du travail dans les 48 heures, hors dimanches et jours fériés. Si une personne s'est blessée, prévenez votre responsable aujourd'hui.",
+  ),
+  remis: REMISES,
+  rendre: REMISES,
+};
+
 /** `seulementSecours` : l'emplacement noté passe avant le conseil général « regardez le registre ». */
 export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours = false): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, compte } = e;
@@ -712,6 +727,9 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
     m.quoi === "remis" ||
     m.quoi === "declarer" ||
     m.quoi === "accidents";
+  // Réservé à la gestion du registre : « accidents à déclarer ? » donnait la cotisation foncière des entreprises (C06-324).
+  if ((m.quoi === "declarer" || m.quoi === "remis" || m.quoi === "rendre") && !hasPermission(ctx, "compliance.manage"))
+    return c.fin([RESERVES[m.quoi]], []);
   if (sujetPermis(ctx, vue.view, registre ? "documents" : "pannes") !== "oui") return null;
   // Remises et accidents : la page est réservée à la gestion du registre.
   if (registre && !hasPermission(ctx, m.quoi === "secours" ? "compliance.view" : "compliance.manage")) return null;
