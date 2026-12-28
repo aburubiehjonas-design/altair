@@ -1133,6 +1133,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 113 et 114 (v0.3266.0) : fiche passée sous un autre compte Google, alcool servi à un mineur dans toutes les langues (C21-277, C21-278).
 - [x] Audit 360°, chantier 21 Google, lots 111 et 112 (v0.3253.0) : import des anciens avis repris tout seul, plat retiré de la carte signalé avant l'envoi (C21-275, C21-276).
 - [x] Audit 360°, chantier 21 Google, lots 109 et 110 (v0.3227.0) : proposition devenue fausse signalée au moment de la valider, chiffres de la fiche recalculés (C21-274).
 - [x] Audit 360°, chantier 21 Google, lots 106 à 108 (v0.3207.0) : une année automatique rejouée, avis cité relu avant l'envoi, Google très lent (C21-269 à C21-273).
