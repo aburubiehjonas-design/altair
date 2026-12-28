@@ -17,6 +17,7 @@ import {
   pct1,
   nombreFr,
 } from "@/lib/services/steering/ialtair-commun";
+import { PAR_RAPPORT_A_L_AN } from "@/lib/services/steering/ialtair-finance-commun";
 import { CHANNEL_LABELS } from "@/lib/finance/sales-detail";
 import { salesSide } from "@/lib/finance/my-money";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
@@ -411,9 +412,18 @@ const periodeDesVentes = (d: Demande, par: "article" | "endroit") =>
     ? { ...lirePeriode("8 dernieres semaines", d.today)!, parDefaut: true }
     : periodeDe(d, "ca");
 
+/** La période de comparaison, et si la question la demande. */
+function avantDesVentes(d: Demande, p: PeriodeLue) {
+  const voisines = references(d, p);
+  // « Le vin ce mois-ci par rapport à l'an dernier » : le même mois un an avant, et non le mois d'avant.
+  const anDemande = !d.contre && p.nature !== "annee" && PAR_RAPPORT_A_L_AN.test(d.texte);
+  const c = anDemande ? { ...voisines, avant: voisines.an, avantDit: voisines.anDit } : voisines;
+  return { c, comparer: Boolean(d.contre) || anDemande };
+}
+
 export async function ventesDe(d: Demande, mot: string, par: "article" | "endroit"): Promise<Bloc> {
   const p = periodeDesVentes(d, par);
-  const c = references(d, p);
+  const { c, comparer } = avantDesVentes(d, p);
   const lire = async (period: Period) => {
     const tout = await salesGrouped(d.ctx, d.ids, period, par);
     return { tout, lignes: tout.filter((x) => correspond(x.nom, mot) || correspond(x.groupe, mot)) };
@@ -470,7 +480,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
     quantite && par === "article" ? compareEnNombre(d.ecrit, quantite, ici.lignes, avant.lignes, c.avant) : "";
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
-    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${enNombre}${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${
+    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${enNombre}${e && comparer ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${
       classe
         ? enTeteDeListe(
             rangs.map((r) => r.nom),
@@ -481,7 +491,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
     }${reparties ? ` ${reparties.texte}` : ""}`,
     points: [
       ...(partEcrite ? [`C'est ${partEcrite} du CA HT de la période (${formatEUR(total)}).`] : []),
-      ...(e && !d.contre ? [`Ventes ${e}.`] : []),
+      ...(e && !comparer ? [`Ventes ${e}.`] : []),
     ],
     chiffres: [
       { figure: ca, avant: caAvant, avantDit: c.avantDit },

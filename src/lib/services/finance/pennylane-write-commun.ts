@@ -12,6 +12,7 @@ import {
   pennylaneWrite,
   pennylaneUpload,
 } from "@/lib/pennylane/client";
+import { autreSocieteJusqua } from "@/lib/services/finance/pennylane-societe";
 import { connection } from "@/lib/services/finance/pennylane-commun";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -111,6 +112,16 @@ export const ATTEMPT_DONE = "pennylane.create.done";
 const ATTEMPT_FAILED = "pennylane.create.failed";
 const ATTEMPT_WINDOW_MS = 24 * 3600_000;
 
+/**
+ * Début de la mémoire des envois : 24 h, ou moins si une autre société Pennylane était reliée entre-temps. Le numéro d'une
+ * fiche ou d'un fichier de l'ancienne société n'existe pas chez la nouvelle, et la facture était refusée (C07-214).
+ */
+async function memoireDepuis(ctx: AccessContext, establishmentId: string, dbx: Pick<DB, "select">, now = new Date()) {
+  const jour = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
+  const autre = await autreSocieteJusqua(ctx.organizationId, establishmentId, dbx);
+  return autre && autre > jour ? autre : jour;
+}
+
 /** Empreinte stable d'une création (même facture, même fichier = même clé). */
 export function creationKey(kind: string, establishmentId: string, body: unknown, fileBytes?: Uint8Array): string {
   const h = createHash("sha256").update(kind).update("\0").update(establishmentId).update("\0");
@@ -147,8 +158,14 @@ export const FILE_USED = "pennylane.file.used";
  * Fichier déjà déposé chez Pennylane dans les 24 h pour ce contenu et resté sans facture (import refusé, FI-18) : son
  * numéro, pour le réutiliser. Un fichier déjà porté par une facture n'est jamais repris.
  */
-export async function uploadedFile(ctx: AccessContext, fileHash: string, dbx: DB): Promise<number | null> {
+export async function uploadedFile(
+  ctx: AccessContext,
+  establishmentId: string,
+  fileHash: string,
+  dbx: DB,
+): Promise<number | null> {
   const A = schema.auditLog;
+  const since = await memoireDepuis(ctx, establishmentId, dbx);
   const [row] = await dbx
     .select({ after: A.after })
     .from(A)
@@ -157,7 +174,7 @@ export async function uploadedFile(ctx: AccessContext, fileHash: string, dbx: DB
         eq(A.organizationId, ctx.organizationId),
         eq(A.action, FILE_UPLOADED),
         sql`${A.after}->>'fileHash' = ${fileHash}`,
-        gte(A.createdAt, new Date(Date.now() - ATTEMPT_WINDOW_MS)),
+        gte(A.createdAt, since),
         sql`not exists (select 1 from ${A} u where u.organization_id = ${ctx.organizationId}
           and u.action = ${FILE_USED} and u.after->>'fileId' = ${A.after}->>'fileId')`,
       ),
@@ -188,7 +205,7 @@ export async function guardedCreate<T>(
   await dbx.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`pennylane-create:${key}`}))`);
     const A = schema.auditLog;
-    const since = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
+    const since = await memoireDepuis(ctx, establishmentId, tx, now);
     const rows = await tx
       .select({ action: A.action, at: A.createdAt })
       .from(A)
@@ -254,11 +271,13 @@ export async function guardedCreate<T>(
  */
 async function createdParty(
   ctx: AccessContext,
+  establishmentId: string,
   action: "pennylane.supplier.create" | "pennylane.customer.create",
   key: string,
   dbx: DB,
 ): Promise<string | null> {
   const A = schema.auditLog;
+  const since = await memoireDepuis(ctx, establishmentId, dbx);
   const [row] = await dbx
     .select({ after: A.after })
     .from(A)
@@ -267,7 +286,7 @@ async function createdParty(
         eq(A.organizationId, ctx.organizationId),
         eq(A.action, action),
         sql`${A.after}->>'key' = ${key}`,
-        gte(A.createdAt, new Date(Date.now() - ATTEMPT_WINDOW_MS)),
+        gte(A.createdAt, since),
       ),
     )
     .orderBy(desc(A.createdAt))
@@ -286,6 +305,7 @@ const PARTY_WAIT_MS = 30_000;
  */
 export async function createPartyOnce(
   ctx: AccessContext,
+  establishmentId: string,
   action: "pennylane.supplier.create" | "pennylane.customer.create",
   key: string,
   dbx: DB,
@@ -295,7 +315,7 @@ export async function createPartyOnce(
   for (;;) {
     const r = await siLibre(
       `pennylane-fiche:${ctx.organizationId}:${key}`,
-      async () => (await createdParty(ctx, action, key, dbx)) ?? (await create()),
+      async () => (await createdParty(ctx, establishmentId, action, key, dbx)) ?? (await create()),
     );
     if (r.pris) return r.valeur;
     if (Date.now() >= limit)

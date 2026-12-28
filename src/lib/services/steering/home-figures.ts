@@ -189,7 +189,7 @@ async function landingFigure(
   const waiting = [...from.values()].sort()[0]!;
   const notReceived =
     waiting < today
-      ? (await calendarForecast(ctx, establishmentIds, { from: waiting, to: addDaysIso(today, -1) }, dbx)).days
+      ? (await calendarForecast(ctx, establishmentIds, { from: waiting, to: addDaysIso(today, -1) }, dbx, today)).days
       : [];
   const reached = monthLanding({
     month,
@@ -243,7 +243,7 @@ export async function homeFigures(
     getOperatingResult(ctx, establishmentIds, previous, dbx),
     dailyActuals(ctx, establishmentIds, recent, dbx),
     // Même calcul et même premier jour que la page Prévisions (fériés, vacances, événements) : les montants sont les mêmes.
-    calendarForecast(ctx, establishmentIds, { from: today, to: month.to }, dbx),
+    calendarForecast(ctx, establishmentIds, { from: today, to: month.to }, dbx, today),
     monthGoals(ctx, establishmentIds, month.from, dbx),
     laborAlertThresholds(ctx, establishmentIds, today, dbx),
     firstSalesUnchecked(ctx.organizationId, establishmentIds, dbx),

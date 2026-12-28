@@ -1116,6 +1116,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Combien je vais vendre en janvier ? » : la prévision des ventes, comme avec « on va vendre », et non le résultat (C19-487).
   [/^combien (?:est ce que )?(?:je vais|nous allons) vendre((?! (?:de |d )).*)$/, (m) => `combien on va vendre${m[1]}`],
+  // « Ma pire journée de novembre, il s'est passé quoi ? » en une phrase : son compte rendu, comme en deux (C19-494).
+  [
+    /^(?:ma |la |notre )?(pire|meilleure) journee((?: (?:de|du|d|en|cette|ce|des) (?!qu ).+?)?) (?:il s est passe quoi|(?:qu est ce qui|que|qu est ce qu il) s est(?: il)? passe|que s est il passe|pourquoi)$/,
+    (m) => `compte rendu de ma ${m[1]} journee${m[2]}`,
+  ],
   // « Combien je vais payer de charges en janvier ? » : l'argent qui va sortir ; « acheter » : les achats (C19-491).
   [
     /^(?:combien (?:est ce que )?(?:je vais|on va|nous allons) payer (?:de |en |comme )charges|quelles (?:charges|depenses) (?:est ce que )?(?:je vais|on va|nous allons) payer)( .+)?$/,
@@ -1943,7 +1948,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Est-ce que je paie trop de loyer ? » : comparé au CA.
   [
     /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons) trop (?:de |cher (?:de |mon |le )?)loyer$/,
-    "loyer en part du ca",
+    "loyer trop cher en part du ca",
   ],
   // « Où en est l'inventaire ? » : le dernier validé.
   [
@@ -2148,7 +2153,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Est-ce que je paye trop de loyer ? » : sa part dans les ventes.
   [
     /^(?:est ce que )?(?:(?:je|on|nous) pay\w+ trop (?:de |cher (?:de |le |mon )?)?loyer|(?:mon|le) loyer est (?:il )?(?:trop (?:cher|eleve|haut)|correct|normal))$/,
-    "loyer en part du ca",
+    "loyer trop cher en part du ca",
   ],
   // « Le comptable me demande les charges de novembre » : les charges, et non un poste « comptable ».
   [
@@ -2435,6 +2440,175 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [
     /^(?:est ce que |que se passe t il si |je risque quoi si )?(?:(?:je|on) (?:peux|peut|risque) )?(?:je |on )?(?:ne pas )?(?:payer?|paie|regler?) (?:les |mes |un |mon |le |nos )?(?:fournisseurs?|factures?(?: (?:de |des |d un )?fournisseurs?)?) (?:en retard|plus tard|a temps|avec du retard|apres la date)$|^factures? (?:de |d un )?fournisseurs? payees? en retard$/,
     "je risque quoi si je paie une facture en retard",
+  ],
+  [/^(?:je|la je|je vais) craquer?(?: completement| nerveusement)?$/, "je n en peux plus"],
+  [
+    /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
+    "salarie qui veut travailler le dimanche",
+  ],
+  // Tour 157. « Combien de couverts j'attends le 31 ? » : ce qui vient, et non un jour déjà passé.
+  [
+    /^combien de (?:couverts|clients|personnes|monde|gens) (?:est ce que )?(?:j |on |je )(?:attends?|vais avoir|va avoir) ((?:le |la |ce |cette |pour |demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi).*)$/,
+    (m: RegExpExecArray) => `combien de couverts prevus ${m[1]}`,
+  ],
+  [
+    /^(?:(?:il me |il nous |me |nous )?faut |j ai besoin de )?combien de (?:clients?|couverts?|personnes?) (?:il (?:me |nous )?faut )?par jour pour (?:m en sortir|s en sortir|vivre|tenir|gagner ma vie|ne pas perdre(?: d argent)?|payer mes charges|couvrir mes charges)$/,
+    "combien de couverts par jour pour etre rentable",
+  ],
+  [
+    /^il (?:me |nous )?faut combien de (?:clients?|couverts?|personnes?) par jour pour (?:m en sortir|s en sortir|vivre|tenir|gagner ma vie|ne pas perdre(?: d argent)?|payer mes charges|couvrir mes charges)$/,
+    "combien de couverts par jour pour etre rentable",
+  ],
+  // « Je peux embaucher en janvier ? » : un mois à venir n'a pas encore de masse salariale.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:embaucher|recruter|prendre)(?: quelqu un| une? (?:personne|salariee?|serveu(?:r|se)|cuisini(?:er|ere)|commis))? (?:en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|le mois prochain|l annee prochaine|la semaine prochaine|bientot)$/,
+    "je peux embaucher quelqu un",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|veux|voudrais) (?:imprimer|sortir|avoir) (?:le |mon |un )?planning(?: (?:en|sur|au format) (?:pdf|papier|le papier))?$|^planning (?:en pdf|pdf|papier|sur papier|a imprimer)$/,
+    "comment imprimer le planning",
+  ],
+  [
+    /^(?:comment (?:est ce que )?(?:je |on )?(?:peux |peut )?|(?:est ce que )?(?:je |on )(?:peux|peut) )(?:change|changer|modifie|modifier|corrige|corriger) (?:un |des |les |l |le )?(?:horaires?|planning|shifts?|services?) (?:deja |une fois |qui est deja )?(?:publiee?s?|envoyee?s?|publiees)$/,
+    "comment changer un horaire",
+  ],
+  [
+    /^(?:(?:le |la |mon |ma )?(?:wi ?fi|internet|box|connexion(?: internet)?|reseau)(?: du restaurant| du resto)? (?:est |sont )?(?:en panne|coupee?|tombee?|hs|marche plus|ne marche plus)(?: et)? (?:est ce que )?(?:la |ma )?caisse .*|(?:j ai |on a |il y a |y a |je n ai |on n a )?plus (?:de |d )?connexion(?: internet)?|(?:panne|coupure) (?:d |de |du )?(?:internet|wi ?fi|reseau))$/,
+    "le wifi est en panne",
+  ],
+  [
+    /^(?:je |on |le restaurant |mon restaurant )(?:change d adresse|demenage(?: le restaurant)?|vais demenager|va demenager)(?: (?:qui je previens|je previens qui|je dois prevenir qui|je fais quoi|que faire|qui prevenir|il faut prevenir qui))?$/,
+    "le restaurant demenage",
+  ],
+  // Tour 156. « La meilleure période pour des travaux ? » : la semaine où l'on perd le moins de ventes.
+  [
+    /^(?:quelle est |c est quoi |quelle )?(?:la |ma )?(?:meilleure|bonne) (?:periode|semaine|moment|date) (?:de l annee )?pour (?:faire (?:des |les |mes )?travaux|fermer(?: le restaurant)?|(?:prendre |mes |des |nos )*(?:conges|vacances))$|^(?:quelle est |quelle a ete )?(?:la |ma )?semaine (?:la )?plus (?:calme|faible|creuse|basse)(?: de l annee| cette annee)?$/,
+    "quelle a ete ma pire semaine cette annee",
+  ],
+  [
+    /^combien de (?:repas|couverts|personnes) (?:est ce que )?(?:je |on )(?:sers?|fais|fait) (?:par|chaque) jour$/,
+    "couverts par jour en moyenne",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux |peut )(?:garder|faire|prendre|embaucher|avoir) )?(?:un |une |mon |ma )?(?:(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|employee?) en )?cdd (?:de |pendant |sur |pour )?(?:\d+|un|deux|trois|quatre) (?:ans?|annees?|mois)(?: (?:c est |est ce )?(?:possible|legal|permis|autorise))?$/,
+    "duree maximale d un cdd",
+  ],
+  [
+    /^(?:un |une |le |la |des |les )?clients? (?:a |ont |m a |nous a )?(?:laisse|glisse|mis|donne|ajoute|paye)\w* (?:(?:un |des |le |son )?pourboires?(?: (?:sur|par|avec|en|dans) (?:la |sa |l )?(?:carte|cb|carte bleue|addition|note|especes))?|(?:un |des )(?:billets?|pieces?) (?:dans|sous|sur|avec) (?:la |l |le )?(?:addition|note|table|assiette|ticket))$/,
+    "je peux garder les pourboires",
+  ],
+  [
+    /^(?:quand |a quelle date |dans combien de temps )(?:est ce qu ?e? ?)?(?:je |on )?(?:touche|recois|recoit|recupere|sont payes?|arrivent?)(?: (?:l |mon )?argent)?(?: (?:de |des |les |mes ))?(?:tickets?|titres?|cartes?) (?:restaurants?|restos?)$/,
+    "quand arrive l argent des titres restaurant",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:faire )?signer (?:un |une |des |le |les |mes )?(?:contrats?|avenants?|documents?) (?:sur|avec|a|par) (?:une |la |un |le )?(?:tablette|telephone|distance|internet|ordinateur|mail|ligne)$|^(?:faire signer (?:un |des )?contrats? a distance|signature electronique(?: d un contrat)?)$/,
+    "comment faire signer un contrat",
+  ],
+  // Tour 155. « Mon plus gros mois de l'année » : un mois à trouver, et non le total de l'année.
+  [
+    /^(?:quel est |c est quoi |quel a ete )?(?:mon |le )?plus (gros|fort|grand|petit|faible) mois((?: (?:de |d )(?:l |cette )?annee(?: derniere)?)?)$/,
+    (m) => `mon ${/petit|faible/.test(m[1]!) ? "pire" : "meilleur"} mois${m[2]}`,
+  ],
+  [
+    /^(?:je dois |il faut |on doit )?(?:faire |verifier |penser a )?(?:que |quoi |comment )?(?:dois je |je dois |faut il )?(?:faire |verifier )?(?:quoi )?(?:a la fermeture|en fermant|avant de fermer|pour fermer)(?: (?:le restaurant|le soir|du soir))*$|^(?:liste|taches|check ?list) (?:de |pour (?:la )?)fermeture(?: du soir)?$/,
+    "fermer le restaurant apres le service du soir",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux |peut |veux |veut |voudrais ))?(?:vendre|servir|proposer|mettre|cuisiner|cuisiner avec) (?:du |des |le |un )?(?:\S+ (?:au |avec du )|produits? au )?(?:cbd|cannabis|cannabidiol|chanvre)(?: (?:a la carte|dans (?:un |mes |les )?(?:plats?|gateaux?|boissons?)|au restaurant))?$/,
+    "vendre du cbd au restaurant",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )?(?:peux |peut )?(?:refuser?) (?:les |des |un )(?:gros |grands? )?billets?(?: de (\d+)(?: euros?| €)?)?$/,
+    (m) => `refuser un billet de ${m[1] ?? "200"} euros`,
+  ],
+  // Tour 154. « Il a fait tomber un plateau, je peux le lui retenir ? » : la paie, et non les pertes.
+  [
+    /^(?=.*(?<= |^)(?:serveu(?:r|se)|salariee?|employee?|commis|cuisini(?:er|ere)|plongeu(?:r|se)|barman|barmaid|il|elle)(?= |$))(?=.*(?<= |^)(?:cassee?s?|tomber|renversee?|abimee?|perdue?)(?= |$))(?=.*(?<= |^)(?:retenir|rembourser|faire payer|deduire|retirer|enlever)(?= |$))(?!.*(?<= |^)(?:cliente?s?|fournisseurs?|assurance|stock)(?= |$)).+$/,
+    "retenir la casse sur le salaire",
+  ],
+  [
+    /^(?=.*(?<= |^)(?:affich\w*|ecrire|mettre|carte|menu)(?= |$))(?=.*(?<= |^)(?:prix|tarifs?)(?= |$))(?=.*(?<= |^)(?:hors taxes?|ht|sans (?:la )?(?:tva|taxes?)|ttc|toutes taxes comprises)(?= |$))(?!.*(?<= |^)(?:combien|\d+|calcul\w*|marge)(?= |$)).+$|^prix affiches? (?:hors taxes?|ht|ttc|sans tva)$/,
+    "prix affiches ttc",
+  ],
+  [
+    /^(?:c est quoi |quel est |quel )?(?:le )?(?:meilleur|bon) (?:moment|jour) (?:pour |de )(?:faire )?(?:l |un |mon |les )?inventaires?$/,
+    "quand faire l inventaire",
+  ],
+  [
+    /^(?:est ce qu )?(?:il )?(?:faut(?: il)?|dois je|je dois|on doit|je peux|proposer|faire|c est utile) (?:avoir |faire |proposer |mettre )?(?:d avoir )?(?:un |des )?(?:menus?|formules?) (?:pour )?(?:les )?enfants?$/,
+    "proposer un menu enfant",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|veux|veut|voudrais) |comment )?(?:mettre|installer|poser|sortir|avoir|ouvrir) (?:une |des |les |mes |quelques )?(?:terrasse|(?:tables?|chaises?)(?: et (?:des |les )?chaises?)? (?:sur le trottoir|dehors|dans la rue|devant(?: le restaurant)?))$/,
+    "autorisation pour une terrasse",
+  ],
+  [
+    /^(?=.*(?<= |^)(?:controleu(?:r|se)|inspect(?:eur|rice)|controle)(?= |$))(?=.*(?<= |^)(?:(?:fiches?|bulletins?) de (?:paie|salaire)|registre (?:unique )?du personnel|contrats? de travail|dpae)(?= |$)).+$/,
+    "controle de l inspection du travail",
+  ],
+  // Tour 153. « Combien coûte un salarié au SMIC à 20 heures par semaine ? » : son coût, et non la durée maximale.
+  [
+    /^((?:combien )?(?:me |ca )?(?:cout\w*|revient) (?:un |une |d un |d une )\S+ .*\d{1,2}) ?h(?:eures?)?(?: ?(30))? par semaine$/,
+    (m) => `${m[1]} h${m[2] ? " 30" : ""}`,
+  ],
+  // Tour 153. « Mon meilleur produit de la semaine » : un produit, et non un service ou un serveur.
+  [
+    /^(?:quel est |c est quoi |quels sont |c est quel )?(?:mon |le |mes |les )?meilleure?s? (?:produits?|articles?)(?: vendus?)?((?: (?!et |par |pour |sans |avec )\S+)*)$/,
+    (m) => `le produit le plus vendu${m[1]}`,
+  ],
+  [
+    /^(?:quel est |c est quoi )?(?:mon |le )?meilleur vendeur((?: (?!c |est )\S+)*) c est quoi$/,
+    (m) => `le produit le plus vendu${m[1]}`,
+  ],
+  [
+    /^(?:quelles? (?:est|sont) |c est quoi )?(?:la |les |ma |mes )?(?:boissons? (?:la |les )?plus vendue?s?|meilleures? (?:ventes? (?:de |en )?)?boissons?)((?: (?!et |par |pour |sans |avec )\S+)*)$/,
+    (m) => `quelle boisson se vend le mieux${m[1]}`,
+  ],
+  [/^quelles? boissons? (?:je |on )vends? le plus((?: \S+)*)$/, (m) => `quelle boisson se vend le mieux${m[1]}`],
+  [
+    /^((?:mes |les |le |mon |la )?(?:ventes?|ca|chiffre(?: d affaires)?) (?:de |d )?(?:la |cette )semaine(?: derniere| passee)?) (?:contre|vs|face a) (?:celles? de )?(?:l )?(?:annee|an) (?:derniere?|passee?|d avant)$/,
+    (m) => `${m[1]} par rapport a la meme semaine l an dernier`,
+  ],
+  [
+    /^(?:mon |mes |un |des |le )?fournisseurs? (?:a |ont |vient d |viennent d |veut |veulent )?(?:augmente(?:nt|r)?|monte(?:nt|r)?) (?:ses|leurs|les|tous ses) (?:prix|tarifs)(?:,)? (?:je |on |que |quoi )?(?:fais|fait|faire|dois faire|dois je faire|peux faire)(?: quoi)?$/,
+    "fournisseur qui augmente ses prix",
+  ],
+  [
+    /^(?:quelle est |quelle |c est quoi )?(?:la )?temperature (?:ideale |maximale |max |normale |obligatoire )?(?:d un |pour un |dans un )(?:frigo|refrigerateur|meuble|tiroir)s? (?:a|pour) (?:le |la |les )?(poissons?|viandes?|fromages?|legumes?)$/,
+    (m) => `quelle temperature pour conserver le ${m[1]}`,
+  ],
+  [
+    /^(?:quelle est |quelle |c est quoi )?(?:la )?temperature (?:ideale |maximale |max |normale |obligatoire )?(?:d une |dans une )chambre froide$/,
+    "quelle temperature pour une chambre froide",
+  ],
+  [
+    /^(?=.*(?<= |^)(?:eau|carafes?)(?= |$))(?=.*(?<= |^)(?:gratuite?s?|gratuitement)(?= |$))(?!.*(?<= |^)(?:facture|livraison|fuite)(?= |$))(?:\S+ ){1,11}\S+$/,
+    "je dois fournir une carafe d eau gratuite",
+  ],
+  [
+    /^(?:(?:un |le |mon |quand un |quand le )?livreur (?:attend|arrive|est la|est arrive) )?(?:je |on |il faut |que |quoi )?(?:dois |doit |faut il )?(?:verifie|verifier|controle|controler|regarde|regarder) quoi(?: (?:quand|a|avec|sur|dans) (?:un |le |la |une )?(?:livreur|livraison|reception)(?: (?:arrive|attend|d une livraison))?)?$/,
+    (m) => (/livr|reception/.test(m[0]) ? "controler une livraison a la reception" : m[0]),
+  ],
+  [
+    /^(?:que |quoi |comment )(?:dois je |faut il |je dois )?(?:verifier|controler|regarder) (?:a |sur |dans |pour |quand )?(?:la |une |l )?(?:reception d une |arrivee d une )?livraison$/,
+    "controler une livraison a la reception",
+  ],
+  [
+    /^(?:quel (?:est|doit etre) |c est quoi |quel )?(?:mon |le |un |bon )*(?:cout (?:de )?matieres?|food cost|ratio matieres?) (?:ideal|conseille|recommande|normal|a viser|moyen d un restaurant)$|^quel (?:repere|objectif) pour (?:le |mon )?(?:cout (?:de )?matieres?|food cost)$/,
+    "repere de cout matiere",
+  ],
+  [
+    /^(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:se plaint|s est plaint|s est plainte|vient se plaindre) (?:d |de )(?:un |une |son |sa |ses |la |le )?(?:autre )?(?:collegues?|salariee?|serveu(?:r|se)|cuisini(?:er|ere)|chef|manager)$/,
+    "salarie qui se plaint d un collegue",
+  ],
+  [
+    /^(?:est ce que )?(?:c est |est ce )?(?:le (?:bon )?moment (?:d |de |pour )|(?:je |on )?(?:dois |doit )(?:j )?)(?:embaucher|recruter)(?: quelqu un)?(?: maintenant)?$/,
+    "est ce que je peux embaucher",
+  ],
+  [
+    /^(?:je |on )?(?:peux |peut |veux )?(?:licencier|virer|renvoyer) (?:un |une |mon |ma |quelqu un )?(?:\w+ )?(?:pour |a cause )(?:de |des |ses )?retards?(?: repetes)?$/,
+    "retards repetes et fin de contrat",
   ],
   // Relecture du 28/12 (CA15-256 et salaire d'un poste).
   [

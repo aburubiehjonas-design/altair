@@ -180,7 +180,10 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
 
   it("« Combien je vais gagner en janvier ? », le 4 janvier sans vente reçue : une réponse pour le mois à venir (C19-488)", async () => {
     for (const q of ["Combien je vais gagner en janvier ?", "Est-ce que je serai dans le rouge en janvier ?"])
-      expect((await askOn("2027-01-04", q))[0]!.titre).toBe("Résultat d'une période à venir");
+      expect((await askOn("2027-01-04", q))[0]).toMatchObject({
+        titre: "Résultat d'une période à venir",
+        portee: expect.stringMatching(/^janvier 2027/),
+      });
     // Le passé garde sa réponse.
     expect((await askOn("2027-01-04", "Combien j'ai gagné en janvier ?"))[0]!.titre).toBe("Résultat estimé");
   });
@@ -205,5 +208,12 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
     expect((await dit("Combien je vais acheter en janvier ?")).titre).toBe("Achats");
     expect((await dit("Combien de TVA je vais payer en février ?")).texte).toContain("Je ne peux pas encore le dire");
     expect((await dit("Quelle sera ma marge en janvier ?")).texte).toContain("Je ne prévois pas la marge");
+  });
+
+  it("« Ma pire journée de novembre, il s'est passé quoi ? » en une phrase : le compte rendu de ce jour (C19-494)", async () => {
+    const [b] = await ask("Ma pire journée de novembre, il s'est passé quoi ?");
+    expect(b!.titre).toBe("Compte rendu");
+    expect(b!.texte).toMatch(/^Votre journée la plus faible : /);
+    expect((await ask("Ma pire journée de novembre"))[0]!.titre).toBe("Journées les plus faibles");
   });
 });

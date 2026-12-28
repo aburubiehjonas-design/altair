@@ -19,7 +19,15 @@ import { requirePage } from "@/lib/auth/session";
 import { gmailHint } from "@/lib/mail/envois";
 import { viewOf } from "@/lib/modules/packs";
 import { comptesARelier } from "@/lib/modules/comptes-a-relier";
-import { ERROR, LINKED, TO_LINK, countState, lineState, type LineState } from "@/lib/modules/etat-connexion";
+import {
+  ERROR,
+  LINKED,
+  TO_LINK,
+  countState,
+  lineState,
+  metaLineState,
+  type LineState,
+} from "@/lib/modules/etat-connexion";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
@@ -179,9 +187,7 @@ export default async function ConnectionsPage({
         : gst.hasToken
           ? ERROR
           : TO_LINK;
-  const metaState = metas
-    ? lineState(metas.map((m) => ({ linked: m.state === "connected", error: m.state === "error" })))
-    : null;
+  const metaState = metas ? metaLineState(metas) : null;
   const clubState = clubs
     ? lineState(
         clubs.map(({ conn: c }) => ({ linked: c.connected, error: c.hasSecret && !c.connected && !!c.lastError })),

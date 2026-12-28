@@ -9,6 +9,7 @@
  * jours d'ouverture du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364). Un jour de fermeture (habituel ou
  * noté) n'attend aucune vente : il ne prend rien de la semaine ni du mois (C19-198).
  */
+import { todayParis } from "@/lib/web/scope";
 import { cache } from "react";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
@@ -98,7 +99,7 @@ async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDat
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
   if (canReadResult(ctx) && (!week?.salesForecastHt || dayRows.length < 7)) {
-    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx, todayParis());
     for (const d of f.days) {
       if (d.closed) shut.add(d.date);
       else if (d.revenue.value !== null) {

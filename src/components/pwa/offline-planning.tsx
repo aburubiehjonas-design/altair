@@ -3,6 +3,7 @@ import { effacerCopies } from "@/lib/pwa/effacer-copies";
 import { oublierOnglet } from "@/lib/web/cle-saisie";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
+import { usePageGardee } from "@/lib/pwa/use-page-gardee";
 import { signalApres } from "@/lib/web/demande-json";
 
 const SANS_RESEAU = "Pas de réseau : réessayez dès le retour de la connexion.";
@@ -48,17 +49,6 @@ async function garderPlanning() {
   (await navigator.serviceWorker.ready).active?.postMessage("garder-planning");
 }
 
-/** La page affichée vient-elle de la copie gardée ? (Wi-Fi sans internet : le téléphone se dit pourtant connecté) */
-function vientDeLaCopie(): Promise<boolean> {
-  const sw = "serviceWorker" in navigator ? navigator.serviceWorker.controller : null;
-  if (!sw) return Promise.resolve(false);
-  return new Promise((ok) => {
-    const ch = new MessageChannel();
-    ch.port1.onmessage = (e) => ok(e.data === true);
-    sw.postMessage("copie-gardee", [ch.port2]);
-  });
-}
-
 /** Se déconnecter sans réseau affichait « ALTAIR est momentanément indisponible » : on reste sur le planning, avec la raison. */
 function onOfflineSubmit(e: SubmitEvent) {
   if (navigator.onLine || !(e.target instanceof HTMLFormElement) || e.target.dataset.deconnexion === undefined) return;
@@ -74,10 +64,8 @@ function onOfflineSubmit(e: SubmitEvent) {
  */
 export function OfflinePlanning({ savedAt }: { savedAt: string }) {
   const [offline, setOffline] = useState(false);
-  const [copy, setCopy] = useState(false);
   // Page relue depuis (retour dans l'appli) : ce n'est plus la copie gardée sur le téléphone.
-  const [openedAt] = useState(savedAt);
-  const fromCopy = copy && savedAt === openedAt;
+  const fromCopy = usePageGardee(savedAt);
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     const update = () => setOffline(!navigator.onLine);
@@ -85,7 +73,6 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
       if (document.visibilityState === "visible") void garderPlanning();
     };
     update();
-    void vientDeLaCopie().then(setCopy);
     void garderPlanning();
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", update);

@@ -619,7 +619,8 @@ async function secours(e: Echange, sites: Site[], type: string): Promise<Lu | nu
 
 async function protections(e: Echange, sites: Site[], quoi: "rendre" | "remis"): Promise<Lu> {
   const notes = (await Promise.all(sites.map((s) => workGear(e.ctx, s.id, e.today)))).flat();
-  const actifs = notes.filter((g) => !g.cancelledAt && !g.returnedOn);
+  // Salarié parti dans un autre restaurant : son équipement est compté là-bas, une seule fois (C06-379).
+  const actifs = notes.filter((g) => !g.cancelledAt && !g.returnedOn && !g.movedTo);
   // « Chaussures » : le mot de la question choisit le type, sinon tous.
   const types = TOPICS.epi.filter((t) => {
     const mot = t.code.split("_")[0]!.replace(/s$/, "");

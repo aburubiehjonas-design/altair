@@ -244,7 +244,13 @@ async function joursNonRecus(d: Demande, hier: { from: string; to: string }) {
   const retards = await lateSalesOn(d.ctx, d.ids, hier, d.today);
   if (!retards.length) return null;
   const debut = new Map(retards.map((r) => [r.id, [addDaysIso(r.until, 1), hier.from].sort()[1]!]));
-  const f = await calendarForecast(d.ctx, d.ids, { from: [...debut.values()].sort()[0]!, to: hier.to });
+  const f = await calendarForecast(
+    d.ctx,
+    d.ids,
+    { from: [...debut.values()].sort()[0]!, to: hier.to },
+    undefined,
+    d.today,
+  );
   const jours = f.days.flatMap((j) =>
     j.byEstablishment.filter((x) => j.date >= (debut.get(x.establishmentId) ?? d.today)).map((x) => x.central),
   );
@@ -287,7 +293,7 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   const [fait, avant, f, retard] = await Promise.all([
     ventes(d, hier),
     ventes(d, an),
-    calendarForecast(d.ctx, d.ids, { from: d.today, to }),
+    calendarForecast(d.ctx, d.ids, { from: d.today, to }, undefined, d.today),
     joursNonRecus(d, hier),
   ]);
   if (absent(fait.ca) || absent(f.total) || (retard && !retard.total)) return null;

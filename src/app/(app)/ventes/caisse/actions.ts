@@ -26,13 +26,23 @@ const refresh = () => {
   revalidatePath("/connect");
   revalidatePath("/administration/connexions");
 };
-const tested = (r: { ok: boolean; error: string | null; closures: number; sample: string | null }): FormState =>
+const tested = (r: {
+  ok: boolean;
+  error: string | null;
+  closures: number;
+  sample: string | null;
+  anciennes?: number;
+}): FormState =>
   !r.ok
     ? { status: "error", message: `Accès enregistré, mais Cashpad ne répond pas : ${r.error}` }
     : {
         status: "success",
         message: `Cashpad répond (${pluriel(r.closures, "clôture trouvée")}).${
           r.sample ? ` ${r.sample} : vérifiez que ce chiffre est le même dans votre Cashpad.` : ""
+        }${
+          r.anciennes
+            ? ` ${pluriel(r.anciennes, "clôture lue", "clôtures lues")} avec les accès précédents ${r.anciennes > 1 ? "restent" : "reste"} dans vos ventes : si ce n'était pas la bonne caisse, annulez-${r.anciennes > 1 ? "les" : "la"} sur la page « Import des ventes ».`
+            : ""
         }`,
       };
 

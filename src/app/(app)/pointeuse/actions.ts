@@ -76,7 +76,10 @@ export async function approveDayAction(_p: FormState, f: FormData): Promise<Form
   return run("clock.manage", "approve_day", async (ctx) => {
     const r = await approveDay(ctx, str(f, "establishmentId"), str(f, "day"));
     const names = r.alreadyValidated;
-    return `${pluriel(r.approved, "pointage accepté")}.${
+    const aside = r.leftAside
+      ? ` ${pluriel(r.leftAside, "pointage")} en double ${r.leftAside > 1 ? "restent" : "reste"} à valider ou annuler à la main.`
+      : "";
+    return `${pluriel(r.approved, "pointage accepté")}.${aside}${
       names.length
         ? ` Heures déjà validées, non changées : ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` et ${names.length - 5} de plus` : ""}. Rouvrez leur shift dans Émargement pour les reprendre.`
         : ""

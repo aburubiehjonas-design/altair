@@ -67,16 +67,31 @@ export function readingSlots(configured: readonly string[], perDay: number): str
 }
 
 /**
+ * Heures réglées qui ne servent pas comme on le croit : trop peu pour un équipement (il garde celles d'ALTAIR), ou une heure
+ * de trop qu'aucun équipement ne demande (C07-205). Affiché aussi sous les cases, tant que c'est vrai.
+ */
+export function avisHeures(reglees: readonly string[], relevesParJour: readonly number[]): string | null {
+  const heures = normalizeTimes(reglees);
+  if (!heures.length || !relevesParJour.length) return null;
+  const besoin = Math.min(Math.max(...relevesParJour), 4);
+  if (heures.length < besoin)
+    return `un équipement demande ${besoin} relevés par jour : sans ${besoin} heures ici, les siens restent à ${DEFAULT_READING_TIMES[besoin]!.map(heure).join(", ")}.`;
+  const servies = new Set(relevesParJour.flatMap((n) => readingSlots(heures, n)));
+  const inutiles = heures.filter((h) => !servies.has(h)).map(heure);
+  if (!inutiles.length) return null;
+  return `aucun relevé n'est demandé à ${inutiles.join(" ni à ")}. Le nombre de relevés par jour se change dans Équipements.`;
+}
+
+/**
  * Réponse à l'enregistrement des heures (C07-177) : trop peu d'heures pour les équipements suivis, ALTAIR reprend les
  * siennes (readingSlots). « Enregistré. » seul laissait croire que l'heure saisie comptait.
  */
 export function messageHeures(saisies: readonly string[], relevesParJour: readonly number[]): string {
-  const saisi = normalizeTimes(saisies).length;
   const besoin = Math.min(Math.max(1, ...relevesParJour), 4);
-  if (saisi >= besoin) return "Enregistré.";
-  const reprises = DEFAULT_READING_TIMES[besoin]!.map(heure).join(", ");
-  if (!saisi) return `Enregistré. Sans heure choisie, les relevés restent à ${reprises}.`;
-  return `Enregistré, mais un équipement demande ${besoin} relevés par jour : sans ${besoin} heures ici, les siens restent à ${reprises}.`;
+  if (!normalizeTimes(saisies).length)
+    return `Enregistré. Sans heure choisie, les relevés restent à ${DEFAULT_READING_TIMES[besoin]!.map(heure).join(", ")}.`;
+  const avis = avisHeures(saisies, relevesParJour);
+  return avis ? `Enregistré, mais ${avis}` : "Enregistré.";
 }
 
 /** Choisit n heures réparties dans la liste (la première et la dernière d'abord). */
@@ -284,11 +299,19 @@ export function lateBanner(tasks: readonly NowTask[]): string {
   return controls > late.length ? `${text}, soit ${controls} contrôles` : text;
 }
 
-/** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */
+/**
+ * Dernier moment de la journée HACCP pour un rappel, 20 minutes avant 4 h (le planificateur passe tous les quarts d'heure).
+ * C07-202 : fermeture à 2 h 30 et « me prévenir 2 heures après » tombaient après 4 h ; la journée changeait, rien ne partait.
+ */
+const DERNIER_RAPPEL = (24 + HACCP_DAY_CUTOFF_HOUR) * 60 - 20;
+
+/** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`, ou journée qui se termine. */
 export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMinutes: number | null): NowTask[] {
   if (afterMinutes === null) return [];
   const n = toMinutes(nowHHMM);
-  return tasks.filter((t) => t.state === "en_retard" && t.dueBy && n - toMinutes(t.dueBy) >= afterMinutes);
+  return tasks.filter(
+    (t) => t.state === "en_retard" && t.dueBy && n >= Math.min(toMinutes(t.dueBy) + afterMinutes, DERNIER_RAPPEL),
+  );
 }
 
 /** « 11 h 00 » → texte de l'heure limite affiché à l'équipe. */

@@ -27,6 +27,7 @@ import { syncOutcome, nextSyncAfter } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "@/lib/services/finance/pennylane-prices";
 import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-factures";
 import { writeAudit } from "@/lib/services/core/audit";
+import { autreSocieteJusqua, rattacherBiens } from "@/lib/services/finance/pennylane-societe";
 import { connexionTenue } from "@/lib/services/core/sync-journal";
 import { booksMonthsToRead, lastMonths, readBooksRevenue, BOOKS_RECENT_MONTHS } from "@/lib/pennylane/trial-balance";
 import {
@@ -336,11 +337,15 @@ async function runPennylaneSyncLocked(
     return true;
   });
   if (!gardee) return result;
+  if (!fatal)
+    await rattacherBiens(c.organizationId, establishmentId, cfg0.companyId ?? null, by.userId, dbx).catch((e) =>
+      console.error("[pennylane] biens du registre", e),
+    );
   // Coefficient de charges patronales depuis la balance du comptable (20/12/2026) : jamais bloquant, jamais sur un coefficient
   // saisi à la main.
   if (!fatal && !booksRevenueError)
-    await syncChargeRateFromBooks(c.organizationId, establishmentId, booksPayroll, by, parisDay(now), dbx).catch((e) =>
-      console.error("[pennylane] coefficient de charges du comptable", e),
-    );
+    await syncChargeRateFromBooks(c.organizationId, establishmentId, booksPayroll, by, parisDay(now), dbx, {
+      depuis: await autreSocieteJusqua(c.organizationId, establishmentId, dbx),
+    }).catch((e) => console.error("[pennylane] coefficient de charges du comptable", e));
   return result;
 }

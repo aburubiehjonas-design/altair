@@ -48,7 +48,7 @@ export async function createSupplierInPennylane(
   if (s.address) body.postal_address = { ...s.address, postal_code: s.address.postalCode, country_alpha2: "FR" };
   if (body.postal_address) delete (body.postal_address as Record<string, unknown>).postalCode;
   const key = creationKey("supplier", establishmentId, body);
-  return createPartyOnce(ctx, "pennylane.supplier.create", key, dbx, async () => {
+  return createPartyOnce(ctx, establishmentId, "pennylane.supplier.create", key, dbx, async () => {
     const j = await write(connId, token, "POST", "/suppliers", body, dbx, fetcher);
     const id = String(j?.id ?? "");
     if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le fournisseur.");
@@ -148,7 +148,7 @@ export async function importInvoiceToPennylane(
     // FI-18 (v0.600) : un fichier déjà déposé chez Pennylane (import refusé puis corrigé) est réutilisé, pas redéposé.
     const fileHash = createHash("sha256").update(establishmentId).update("\0").update(inv.file.bytes).digest("hex");
     const fileId =
-      (await uploadedFile(ctx, fileHash, dbx)) ??
+      (await uploadedFile(ctx, establishmentId, fileHash, dbx)) ??
       (await (async () => {
         try {
           const uploaded = await pennylaneUpload(token, inv.file.bytes, inv.file.name, fetcher, inv.file.type);

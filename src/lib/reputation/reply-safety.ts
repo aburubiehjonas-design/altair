@@ -13,7 +13,10 @@
  * - Avis dans une autre langue : réponse écrite dans cette langue et envoyée sans relecture, sauf fait grave (25/12/2026).
  */
 
-import { graveAnywhere, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
+import { memoize } from "@/lib/cache/memo";
+import { praisedAbroad } from "./grave-abroad";
+import { graveAnywhere, readings, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
+import { graveReproche } from "./grave-reproche";
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
 import { foreignGrave, otherGrave } from "./replies-foreign";
 import { detectReviewLanguage, isOtherLanguage, type ReplyLanguage } from "./review-language";
@@ -424,7 +427,7 @@ const ENGLISH_GRAVE_MORE = [
   /\b(?:touch(?:ed|ing)|grabb(?:ed|ing)|grop(?:ed|ing)|strok(?:ed|ing)|push(?:ed|ing)|shov(?:ed|ing)|slapp(?:ed|ing)|hit(?:ting)?) (?:me|us|her|him|my (?:shoulders?|arms?|legs?|backs?|hair|waist|thighs?|hands?|bags?|wife|husband|daughter|son|friend|bottom|butt|face))\b/,
   /\b(?:uncomfortable (?:with|around|by)|made (?:me|us|her|my \w+) (?:feel )?(?:very |so |really )?(?:uncomfortable|unsafe)|unsafe|walked in on|no lock|locked in|locked us|threw (?:the|a|my|our|it|them)\b.{0,20}\b(?:at|in) (?:me|us|my|our)|(?:photo|picture|video)s? of (?:me|us|my|our|her|him)\b.{0,30}\b(?:without|asking|permission|consent)|mock(?:ed|ing) (?:my|our|me|us|her|his)|made fun of|laughed at (?:me|us|my|our)|(?:my|our) (?:accent|skin|race|religion|nationality|hijab|headscarf|turban|disability)|no (?:blacks?|arabs?|jews?|muslims?|foreigners?|asians?|gays?|dogs? and)|foreigners? (?:pay|get|are)|because (?:we|i) (?:don't|do not|didn't|did not|couldn't|could not) speak|cried|crying|in tears)\b/,
   // Argent
-  /\b(?:kiss(?:ed|ing)? (?:me|us|her|him|my)|spat|spit(?:ting)?|pick(?:ed|ing) (?:his|her|their) nose|not (?:be )?(?:welcome|allowed)|go back to (?:your|our|my|his|her)|(?:called|calling) (?:me|us|my \w+|her|him) (?:an? )?(?!back\b|over\b|to\b|for\b|a taxi|a cab)\w+|(?:gay|lesbian|muslim|jewish|arab|black|disabled|pregnant|autistic) (?:couples?|people|man|woman|friends?|wife|husband|son|daughter|person|customers?)|(?:guide|service|assistance) dog|wheelchair|years? old\b.{0,30}\b(?:alcohol|beer|wine|vodka)|(?:alcohol|beer|wine|vodka)\b.{0,30}\byears? old)\b/,
+  /\b(?:kiss(?:ed|ing)? (?:me|us|her|him|my)|spat|spit(?:ting)?|pick(?:ed|ing) (?:his|her|their) nose|not (?:be )?(?:welcome|allowed)|go back to (?:your|his|her)|(?:called|calling) (?:me|us|my \w+|her|him) (?:an? )?(?!back\b|over\b|to\b|for\b|a taxi|a cab)\w+|(?:gay|lesbian|muslim|jewish|arab|black|disabled|pregnant|autistic) (?:couples?|people|man|woman|friends?|wife|husband|son|daughter|person|customers?)|(?:guide|service|assistance) dog|wheelchair|years? old\b.{0,30}\b(?:alcohol|beer|wine|vodka)|(?:alcohol|beer|wine|vodka)\b.{0,30}\byears? old)\b/,
   // Hygiène vue de ses yeux, affaires abîmées, tromperie
   /\b(?:slugs?|snail in|crawl(?:ed|ing)|bugs?|insects?|someone else'?s|poo|pee|vomit\w*|sewer|(?:on|off) the floor and|dropped .{0,25}\bon the (?:floor|ground)|(?:fish|meat|chicken|seafood|milk|cream|oysters?|prawns?|shrimps?) (?:was|were|is|smelled|tasted) (?:clearly |definitely |totally )?(?:off|bad|sour|spoiled|raw)|(?:night|day|hours) (?:in|on) the (?:bathroom|toilet)|(?:burn(?:ed|t)|ruined|stained|damaged|tore|broke) (?:my|our|his|her)|fake|watered down|counterfeit|free \w+ for (?:5|five) stars?|keep (?:my|our) (?:passport|card|phone|id)|kept (?:my|our) (?:passport|card|phone|id|change|money))\b/,
   /\b(?:charged (?:\w+ )?(?:again|twice|double)|(?:refus\w+|without|never|no) (?:\w+ ){0,3}receipt|deposit|cover (?:fee|charge)|hidden (?:fee|charge)s?|not (?:shown|listed|written|mentioned) on the menu|never ordered|did(?:n't| not) order|(?:euros?|pounds?|dollars?) too much|too much on (?:the|our|my) (?:bill|card)|wrong (?:amount|change)|short ?changed|(?:added|extra) (?:a )?(?:tip|charge)s?|(?:tip|card|paid|pay|billed) (?:\w+ ){0,2}twice|forced (?:me|us) to (?:tip|pay|buy))\b/,
@@ -471,19 +474,23 @@ const SLOW_BILL =
 const ABSENT_STAFF =
   /\b(?:waiters?|waitress(?:es)?|servers?|staff|he|she|they|everyone|owner|manager|bartender) (?:just |then |simply |completely )?(?:disappeared|went missing)\b(?! with\b)/g;
 
-/** Contrôles d'une réponse avant publication sans relecture. */
-export function checkAutoReply(
-  review: { rating: number; text: string | null; translation?: string | null },
-  reply: string,
-  establishment?: string,
-): AutoReplyCheck {
-  const markers = leftoverMarkers(reply);
-  const wrongRatings = ratingMismatch(reply, review.rating, establishment);
+const LAUGHING = /\b(?:malades?|morte?s?|pliée?s?|écroulée?s?) de rire\b|\b(?:died|dying|sick) (?:of|with) laugh\w*/gi;
+
+interface ReviewToCheck {
+  rating: number;
+  text: string | null;
+  translation?: string | null;
+}
+
+/** Ce que l'avis dit à lui seul, quelle que soit la réponse : sujets graves, mots inhabituels, langue. */
+function readReview(review: ReviewToCheck) {
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
   // « rất » veut dire « très » en vietnamien : ce n'est pas un rat.
   const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");
-  const whole = `${own}\n${review.translation ?? ""}`;
   const low = review.rating <= 3;
+  const all = `${own}\n${review.translation ?? ""}`;
+  // CA21-12 : « on était malades de rire » n'est pas une maladie.
+  const whole = low ? all : all.replace(LAUGHING, " ");
   const language = reviewLanguage(review.text);
   // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
   const topics = (
@@ -510,10 +517,40 @@ export function checkAutoReply(
   if (!topics.length && graveAnywhere(`${written}\n${review.translation ?? ""}`)) topics.push("fait grave");
   // C21-230 : à 4 ou 5 ★, une phrase entière sans compliment peut être un reproche, même sans « mais ».
   if (!topics.length && !low && troubleApart(whole, (s) => PRAISE.test(s))) topics.push("fait grave");
+  // C21-281 : mots graves lus dans un reproche seulement, dans toutes les langues.
+  if (
+    !topics.length &&
+    graveReproche(
+      readings(whole),
+      review.rating,
+      (s) =>
+        praisedAbroad(s, language) ?? PRAISE.test(s.replace(/\btast(?:ed|es?|ing) (?:of|like|bad|awful|off)\b/g, " ")),
+    )
+  )
+    topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
   // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
   const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;
   const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
+  return { low, language, other, topics, unusual };
+}
+
+/**
+ * Des centaines de tournures sont cherchées dans chaque avis, et les mêmes avis sont relus à chaque ouverture de l'accueil et du
+ * rapport marketing : une lecture est gardée tant que la note, le texte et la traduction sont les mêmes (C10-147).
+ */
+const keptReading = memoize((review: string) => {
+  const [rating, text, translation] = JSON.parse(review) as [number, string | null, string | null];
+  return readReview({ rating, text, translation });
+}, 5000);
+
+/** Contrôles d'une réponse avant publication sans relecture. */
+export function checkAutoReply(review: ReviewToCheck, reply: string, establishment?: string): AutoReplyCheck {
+  const markers = leftoverMarkers(reply);
+  const wrongRatings = ratingMismatch(reply, review.rating, establishment);
+  const { low, language, other, topics, unusual } = keptReading(
+    JSON.stringify([review.rating, review.text, review.translation ?? null]),
+  );
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
   if (wrongRatings.length)
@@ -528,7 +565,7 @@ export function checkAutoReply(
     hold.push(
       `${low ? `avis ${review.rating === 3 ? "mitigé" : "négatif"}` : "avis positif qui contient peut-être un reproche"}, mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
     );
-  return { hold, markers, wrongRatings, topics, language };
+  return { hold, markers, wrongRatings, topics: [...topics], language };
 }
 
 /**

@@ -192,7 +192,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "1");
     await shot(p, "17-inventaire-telephone");
     await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await p.getByText(/Brouillon enregistré : 1 article/).waitFor();
+    await p.getByText(/Brouillon enregistré\s: 1 article/).waitFor();
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
     acceptNextConfirm(p);

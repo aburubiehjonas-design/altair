@@ -316,9 +316,11 @@ describe("salarié qui part", () => {
   });
 
   it("déjà prévenu avant son dernier jour : pas de second message à la sortie", async () => {
-    const e = await person({ end: addDays(TODAY, 1), file: true, account: true });
+    // Entre 23 h et minuit, « dans 25 heures » tombe deux jours plus tard : le dernier jour suit l'heure de l'annonce.
+    const last = todayParis(later(25));
+    const e = await person({ end: last, file: true, account: true });
     expect(await runExitNotices(later(25))).toBe(1);
-    expect(await runEmployeeExits(addDays(TODAY, 2))).toBeGreaterThan(0);
+    expect(await runEmployeeExits(addDays(last, 1))).toBeGreaterThan(0);
     expect(await db.$count(schema.memberships, eq(schema.memberships.userId, e.userId))).toBe(0);
     expect(await told(e.userId)).toHaveLength(1);
   });

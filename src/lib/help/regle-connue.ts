@@ -69,7 +69,7 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
     dit: {
       titre: "Les gants en cuisine",
       texte:
-        "Aucune règle ne les impose pour toucher les aliments. Ce qui compte : des mains lavées très souvent. Un gant se change à chaque tâche, sinon il salit autant que la main. Sur un pansement, il est nécessaire.",
+        "Service-Public demande d'en porter pour préparer ou servir les aliments, et d'en changer souvent. Ils ne remplacent pas des mains lavées. Un gant se change à chaque tâche, sinon il salit autant que la main. Sur un pansement, il est nécessaire.",
     },
   },
   {

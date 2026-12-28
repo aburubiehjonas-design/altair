@@ -52,7 +52,7 @@ const page = (rows: ReturnType<typeof row>[]) => {
 describe("consommation négative entre deux inventaires", () => {
   it("nomme la catégorie négative même si le total est positif", () => {
     const html = page([row("food", "100", "20"), row("beverage", "0", "43.74")]);
-    expect(html).toContain("Consommation négative : Achats boissons");
+    expect(html).toContain("Consommation négative\u00a0: Achats boissons");
   });
   it("ne dit rien quand tout est positif", () => {
     expect(page([row("food", "100", "20")])).not.toContain("Consommation négative");

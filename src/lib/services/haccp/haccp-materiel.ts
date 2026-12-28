@@ -129,7 +129,11 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
         const why = data.thresholdReason ?? "";
         if (why.length < 3)
           throw new HaccpError("Plage modifiée : indiquez le motif (ex. frigo réservé aux viandes hachées).");
-        if (correctiveTextProblem(why)) throw new HaccpError(`Motif : ${correctiveTextProblem(why)}`);
+        // Règle des motifs, mais l'aide d'une action corrective (« produits jetés ») n'a rien à faire ici (C07-207).
+        if (correctiveTextProblem(why))
+          throw new HaccpError(
+            "Motif trop court : dites en quelques mots pourquoi la plage change (ex. frigo réservé aux viandes hachées).",
+          );
         await tx.insert(schema.equipmentThresholdChanges).values({
           organizationId: ctx.organizationId,
           establishmentId: before.establishmentId,

@@ -7,6 +7,7 @@
  * Mémoire des rappels : le journal d'audit (action document.reminder), sans nouvelle table. Une date corrigée change la
  * clé, donc relance les rappels. Personne ne reçoit le nom d'un document que son rôle ne peut pas lire.
  */
+import { cutText } from "@/lib/format/couper";
 import { chacun } from "@/lib/ops/chacun";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -221,6 +222,6 @@ const docHref = (est: string, id: string) => `/administratif/documents?e=${est}&
 const listHref = (est: string) => `/administratif/documents?e=${est}&voir=traiter`;
 const named = (list: readonly Due[]) => {
   const more = list.length - LISTED;
-  const shown = list.slice(0, LISTED).map((x) => `${x.doc.title.slice(0, 60)} (${reminderText(x.reminder)})`);
+  const shown = list.slice(0, LISTED).map((x) => `${cutText(x.doc.title, 60)} (${reminderText(x.reminder)})`);
   return shown.join(", ") + (more > 0 ? `, et ${more} autre${more > 1 ? "s" : ""}.` : ".");
 };

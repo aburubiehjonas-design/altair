@@ -291,7 +291,15 @@ function partDuPoste({ d, r }: Lues, { dite, ligne }: Poste) {
     part && !parmi && dite![2] === "loyer"
       ? ["Repère pour un loyer de restaurant : souvent entre 6 % et 10 % du CA HT (L'Hôtellerie Restauration)."]
       : [];
-  return { part, repere };
+  // « C'est trop ? » : le verdict d'abord, face au même repère.
+  const partLoyer = repere.length ? Money.of(ligne!.amountHt).amount.div(ventesHt!.amount).times(100) : null;
+  const verdict =
+    partLoyer && /(?<= |^)(?:trop|chere?|normale?|elevee?|correcte?|raisonnable)(?= |$)/.test(d.texte)
+      ? partLoyer.gt(10)
+        ? "Il pèse plus que le repère courant, de 6 % à 10 % du CA HT. "
+        : "Il ne dépasse pas le repère courant, de 6 % à 10 % du CA HT. "
+      : "";
+  return { part, repere, verdict };
 }
 
 function partDuTotal({ d, r }: Lues, { ligne }: Poste) {
@@ -416,6 +424,8 @@ function chargesDuDernierMois({ d, p, fixes, variables, retire }: Lues, dite: Po
 
 type PhraseDuPoste = {
   seule: string;
+  /** « C'est trop ? » : le loyer face au repère du métier. */
+  verdict: string;
   part: string;
   plusTard: boolean;
   petites: boolean;
@@ -426,7 +436,7 @@ type PhraseDuPoste = {
 /** Phrase principale de la liste des charges. */
 async function phraseDesCharges(
   lues: Lues,
-  { seule, part, plusTard, petites, premiere, partTotale }: PhraseDuPoste,
+  { seule, part, verdict, plusTard, petites, premiere, partTotale }: PhraseDuPoste,
   surLigne: boolean,
 ) {
   const { r, fixes, variables, retire, total } = lues;
@@ -444,7 +454,7 @@ async function phraseDesCharges(
   }
   const { ecart, refus } = ecartDuTotal(lues);
   const precis = seule || parCouvert;
-  return `${debut}${seule ? "" : `${refus}${fixesPar}`}${parCouvert}${seule}${part}${precis ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${precis ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} ${extreme}`;
+  return `${debut}${seule ? "" : `${refus}${fixesPar}`}${parCouvert}${verdict}${seule}${part}${precis ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${precis ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} ${extreme}`;
 }
 
 function titreDesCharges({ fixes, variables, retire }: Lues) {
@@ -496,7 +506,7 @@ export const charges: Reponseur = async (d) => {
     !dite &&
     /(?<= |^)(?:plus (?:petite|faible|basse)s?|moins (?:grosse|elevee|importante|chere)s?)(?= |$)/.test(d.texte);
   const rangees = petites ? rows.filter((x) => Money.of(x.amountHt).amount.gt(0)).reverse() : rows;
-  const { part, repere } = partDuPoste(lues, poste);
+  const { part, repere, verdict } = partDuPoste(lues, poste);
   const bouge = evolutionDuPoste(lues, poste);
   const reduites = fixes || variables || !!retire;
   const partielle = (douteux(r) && !fixes) || (dite && !ligne) || attendues.length > 0 || plusTard;
@@ -508,6 +518,7 @@ export const charges: Reponseur = async (d) => {
           {
             seule: phraseDuPoste(lues, poste),
             part,
+            verdict,
             plusTard: !!plusTard,
             petites,
             premiere: rangees[0],

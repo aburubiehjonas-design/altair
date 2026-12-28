@@ -5,6 +5,7 @@
 import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
+import { OIL_POLAR_MAX, OIL_TEMP_MAX } from "@/lib/haccp/rules";
 import type { Definition } from "./savoir";
 import { ALIMENT, PERSONNE_MANQUE } from "./constats";
 import { mots, type RegleDite } from "./regles-dites";
@@ -131,6 +132,170 @@ const USAGES: readonly RegleDite[] = [
       titre: "Une porte ou une serrure forcée",
       texte:
         "C'est peut-être un vol. N'entrez pas seul : si quelqu'un peut être encore là, éloignez-vous et appelez le 17. Ne touchez à rien, ni à la serrure ni à la caisse, et prenez des photos. Portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Gardez les images des caméras. Faites poser une fermeture provisoire, et changer la serrure seulement après l'accord de l'assurance.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 157.
+  {
+    si: [/^le restaurant demenage$/],
+    dit: {
+      titre: "Le restaurant change d'adresse",
+      texte:
+        "Commencez avant le déménagement. Si l'adresse de la société change aussi, faites la modification sur le site du guichet unique des formalités des entreprises, avec l'aide de votre comptable. Prévenez la mairie pour la licence d'alcool, et le service vétérinaire du département pour la nouvelle cuisine. Prévenez aussi l'assurance, la banque, les impôts, l'Urssaf, les fournisseurs, l'électricité, le terminal de carte et vos salariés. Terminez par votre fiche Google, votre site et ALTAIR.",
+      page: { href: "/administration", label: "Changer l'adresse dans ALTAIR" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^servir sans lave vaisselle$/],
+    dit: {
+      titre: "Servir sans lave-vaisselle",
+      texte:
+        "Oui, si vous lavez bien à la main : eau très chaude et produit vaisselle, rinçage à l'eau propre, puis séchage à l'air. Un torchon humide salit de nouveau. Prenez un produit prévu pour la vaisselle si vous désinfectez, au dosage de l'étiquette, et rincez. Raccourcissez la carte pour salir moins. Si vous n'avez plus de vaisselle propre ou plus d'eau chaude, arrêtez le service. Appelez le réparateur et notez la panne.",
+      page: { href: "/maintenance/panne", label: "Noter la panne" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 156.
+  {
+    si: [/^quand arrive l argent des titres restaurant$/],
+    dit: {
+      titre: "L'argent des titres-restaurant",
+      texte:
+        "Je ne connais pas la date : elle dépend de chaque émetteur et de la façon dont le titre a été payé. Une carte titre-restaurant est en général versée en quelques jours, comme une carte bancaire. Un titre papier n'est payé qu'après votre envoi : regroupez-les et envoyez-les chaque semaine. Le délai et la commission sont écrits dans le contrat de chaque émetteur. Vérifiez ensuite l'arrivée sur la banque.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 155.
+  {
+    si: [/^salarie qui veut travailler le dimanche$/],
+    dit: {
+      titre: "Un salarié veut travailler le dimanche",
+      texte:
+        "C'est possible : un restaurant peut faire travailler son équipe le dimanche. Vérifiez trois choses. Son repos : 11 heures entre deux journées, et ses jours de repos de la semaine, à décaler si besoin. Ses heures : au-delà de son contrat, elles se paient en plus, avec la majoration des heures supplémentaires pour un temps plein. Son contrat : si le dimanche devient fixe et que ses jours y sont écrits, faites signer un avenant. Ajoutez ensuite le shift au planning.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fermer le restaurant apres le service du soir$/],
+    dit: {
+      titre: "Avant de fermer le soir",
+      texte:
+        "En cuisine : éteignez les fours, les plaques et la friteuse, fermez le gaz, filmez et datez les restes, puis relevez les températures. Nettoyez les plans de travail, la hotte et le sol, et sortez les poubelles. En salle : comptez la caisse, clôturez-la et mettez l'argent à l'abri. Pour finir, regardez les toilettes et les réserves, fermez les fenêtres et les sorties, mettez l'alarme. Dans ALTAIR, notez ce qui reste à faire dans l'hygiène du jour.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^vendre du cbd au restaurant$/],
+    dit: {
+      titre: "Vendre du CBD",
+      texte:
+        "Pas dans un plat, un gâteau ou une boisson : un aliment qui contient du CBD n'est pas autorisé à la vente, et les contrôles ont été renforcés en 2026. Les graines de chanvre et leur huile, sans CBD ajouté, restent permises. Cette règle bouge et des recours sont en cours : avant d'acheter quoi que ce soit, demandez à la DDPP de votre département et un écrit à votre fournisseur.",
+      source: {
+        label: "Ordre des pharmaciens, communiqué du ministère de l'Agriculture de mai 2026",
+        url: "https://www.ordre.pharmacien.fr/les-communications/focus-sur/les-actualites/denrees-alimentaires-contenant-du-cannabidiol-cbd-des-produits-illegaux-qui-doivent-etre-retires-du-marche",
+      },
+      certitude: "partielle",
+    },
+  },
+  // Tour 154.
+  {
+    si: [/^porter plainte apres un vol$/],
+    dit: {
+      titre: "Déclarer un vol",
+      texte:
+        "À la police ou à la gendarmerie d'abord : portez plainte et gardez le récépissé. À votre assurance ensuite, tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Joignez le montant volé, le ticket de clôture de la caisse et les images des caméras. Prévenez aussi votre comptable : les ventes de la soirée restent dans la caisse et ne s'effacent pas, le vol se note à part.",
+      page: { href: "/administratif/documents", label: "Voir le contrat d'assurance" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^prix affiches ttc$/],
+    dit: {
+      titre: "Afficher les prix avec la TVA",
+      texte:
+        "Non : pour un client, le prix s'écrit toujours en euros et toutes taxes comprises. C'est vrai sur la carte, à l'extérieur, sur votre site et sur les plateformes. Un prix HT ne peut être montré qu'en plus, par exemple sur le devis d'une entreprise, à côté du prix TTC. Une erreur d'affichage peut coûter 3 000 € d'amende, et 15 000 € pour une société.",
+      source: {
+        label: "Justice.fr, affichage des prix",
+        url: "https://www.justice.fr/fiche/affichage-prix-regles-respecter",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^proposer un menu enfant$/],
+    dit: {
+      titre: "Un menu pour enfants",
+      texte:
+        "Rien ne vous y oblige. Il vaut le coup si des familles viennent, surtout le week-end : c'est souvent l'enfant qui fait choisir le restaurant. Restez simple : une petite portion d'un plat déjà à la carte, un dessert et une boisson, sans produit acheté exprès. Essayez un mois et comptez combien vous en vendez. Écrivez-le sur la carte et sur votre fiche Google.",
+      page: { href: "/menus", label: "Ouvrir les menus" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 153.
+  {
+    si: [/^repere de cout matiere$/],
+    dit: {
+      titre: "Le repère du coût matière",
+      texte: `Le repère courant est de ${BENCHMARKS.materialPct.toString()} % des ventes HT, nourriture et boissons ensemble. C'est un repère de la profession, pas une norme : une pizzeria peut être en dessous, une carte de poisson ou de belle viande au-dessus. Regardez aussi le personnel : les deux réunis restent en général sous ${BENCHMARKS.primePct.toString()} % des ventes. Pour vous situer, demandez « Mon coût matière ? ».`,
+      page: { href: "/finance", label: "Ouvrir la finance" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fournisseur qui augmente ses prix$/],
+    dit: {
+      titre: "Un fournisseur augmente ses prix",
+      texte:
+        "Relisez d'abord votre contrat : si un prix y est fixé, il tient jusqu'à sa date de fin. Demandez ensuite la nouvelle liste par écrit, avec sa date de départ. Calculez l'effet sur vos plats, en commençant par les produits que vous achetez le plus. Demandez un devis à un ou deux concurrents, puis négociez : prix bloqué quelques mois, remise sur la quantité ou hausse en deux fois. Si rien ne bouge, changez de fournisseur, de produit ou de portion avant de toucher au prix de la carte. Demandez « Quels prix ont augmenté ? » pour voir vos propres hausses.",
+      page: { href: "/achats/prix/hausses", label: "Voir les hausses" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^controler une livraison a la reception$/],
+    dit: {
+      titre: "Vérifier une livraison",
+      texte:
+        "Avant de signer : comptez les colis face au bon de livraison, puis vérifiez les produits, les quantités et les dates. Mesurez la température des produits frais et surgelés, et comparez avec l'étiquette. Refusez un emballage ouvert, une boîte bombée ou un produit qui a dégelé. Écrivez sur le bon tout ce qui manque ou que vous refusez, et prenez-le en photo. Rangez d'abord le surgelé et le frais, puis notez la réception dans ALTAIR.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^retards repetes et fin de contrat$/],
+    dit: {
+      titre: "Se séparer d'un salarié souvent en retard",
+      texte:
+        "Pas du jour au lendemain. Un retard seul ne suffit presque jamais : il faut des faits répétés, datés, et en général des avertissements écrits restés sans effet. Il y a ensuite une procédure : une convocation écrite, au moins 5 jours ouvrables avant l'entretien, puis une lettre envoyée au plus tôt 2 jours ouvrables après, et dans le mois si le motif est une faute. Je ne peux pas dire si votre dossier est solide : faites-le relire par votre comptable ou un avocat avant d'agir, une erreur coûte cher.",
+      source: {
+        label: "Service-Public, licenciement pour motif personnel",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2839",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^garder un salarie apres son preavis$/],
+    dit: {
+      titre: "Garder un salarié après son préavis",
+      texte:
+        "Pas sans son accord : à la fin du préavis, il est libre de partir. Vous pouvez lui proposer de rester plus longtemps, quelques semaines par exemple. S'il accepte, écrivez la nouvelle date de départ et signez tous les deux avant la fin du préavis. S'il refuse, prévoyez vite la suite : annonce, extra et passage des recettes ou des clés avec lui. Faites vérifier l'écrit par votre cabinet de paie.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^salarie qui se plaint d un collegue$/],
+    dit: {
+      titre: "Un salarié se plaint d'un collègue",
+      texte:
+        "Recevez-le seul et vite, et demandez des faits : quand, quoi, devant qui. Notez-les. Écoutez ensuite l'autre personne, sans dire que vous avez déjà jugé. Si c'est un désaccord de travail, fixez une règle simple et refaites le point une semaine après. S'il parle d'insultes répétées, de menaces, de gestes ou de propos sexuels, ce n'est plus un simple conflit : vous devez le protéger tout de suite et faire une enquête. Ne sanctionnez jamais quelqu'un parce qu'il s'est plaint.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
       certitude: "partielle",
     },
   },
@@ -447,7 +612,7 @@ const USAGES: readonly RegleDite[] = [
       mots("clients?|clientes?|passants?|quelqu un|enfant"),
       mots("tombe|tombent|glisse\\w*|chute\\w*|blesse\\w*|fait mal|se brule"),
     ],
-    sauf: mots("combien|serveu\\w+|cuisini\\w+|salariee?s?"),
+    sauf: mots("pourboires?|combien|serveu\\w+|cuisini\\w+|salariee?s?"),
     dit: {
       titre: "Un client qui se blesse chez vous",
       texte:
@@ -7102,7 +7267,7 @@ const USAGES: readonly RegleDite[] = [
     ],
     // « Qui appeler ? » demande un numéro, et non une liste (CA15-177).
     sauf: mots(
-      "combien|(?<!(?:appelle|appeler|previens|prevenir|contacte|contacter) )qui(?! (?:appeler|j appelle|appelle|on appelle|appelle t on|je dois appeler|dois je appeler|faut il appeler|il faut appeler|prevenir|je previens|contacter|je contacte)(?= |$))|liste",
+      "pourboires?|gliss\\w+ (?:un |une |des |son |sa |le |la )(?:billets?|mot|pieces?|carte|lettre|note|numero)|combien|(?<!(?:appelle|appeler|previens|prevenir|contacte|contacter) )qui(?! (?:appeler|j appelle|appelle|on appelle|appelle t on|je dois appeler|dois je appeler|faut il appeler|il faut appeler|prevenir|je previens|contacter|je contacte)(?= |$))|liste",
     ),
     dit: {
       titre: "Un client blessé",
@@ -7796,6 +7961,144 @@ const USAGES: readonly RegleDite[] = [
         label: "L'Hôtellerie Restauration, température du lave-vaisselle",
         url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/lave-vaisselle-a-quelle-temperature-doit-il-monter-pour-detruire-les-germes-42265",
       },
+      certitude: "partielle",
+    },
+  },
+  // Les gestes d'hygiène de base donnaient un prix, un planning ou « je n'ai pas compris » (C01-512).
+  {
+    si: [mots("contaminations? croisees?")],
+    dit: {
+      titre: "Du cru au contact d'un aliment prêt à manger",
+      texte:
+        "Si une viande, une volaille ou un poisson cru a touché un aliment qui se mange sans cuisson, jetez cet aliment : le rincer ne suffit pas. S'il doit encore bien cuire, il peut servir. Lavez, désinfectez et rincez la planche, le couteau et le plan de travail, puis lavez-vous les mains. Ensuite, gardez une planche et un couteau pour le cru, d'autres pour le cuit et les légumes, et rangez le cru en bas du frigo.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("planches?|couteaux?|ustensiles?|touchee?s?|contact|coule[re]?|coupee?s?|trancheuse"),
+      mots("crue?s?|poulets?|volailles?"),
+      mots("salades?|legumes?|crudites?|cuite?s?|fruits?|pain|fromages?|desserts?"),
+    ],
+    sauf: mots(
+      "prix|combien|cout\\w*|vendu\\w*|recettes?|doigts?|mains?|gard\\w*|conserv\\w*|temps|temperatures?|degres|menu|marge|commande\\w*|stock|livr\\w*|allerg\\w*",
+    ),
+    dit: {
+      titre: "Du cru au contact d'un aliment prêt à manger",
+      texte:
+        "Si une viande, une volaille ou un poisson cru a touché un aliment qui se mange sans cuisson, jetez cet aliment : le rincer ne suffit pas. S'il doit encore bien cuire, il peut servir. Lavez, désinfectez et rincez la planche, le couteau et le plan de travail, puis lavez-vous les mains. Ensuite, gardez une planche et un couteau pour le cru, d'autres pour le cuit et les légumes, et rangez le cru en bas du frigo.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("planches?"), mots("couleurs?|decouper|rouges?|vertes?|bleues?|jaunes?|laquelle|quelles? planches?")],
+    sauf: mots(
+      "prix|combien|cout\\w*|achet\\w*|command\\w*|logo|affiche|charcuterie|pichets?|vins?|verres?|aperitif|partager|mixtes?|propres?|nettoy\\w*|lav\\w*",
+    ),
+    dit: {
+      titre: "Une planche par type de produit",
+      texte:
+        "Le but est de ne jamais couper du cru et du prêt à manger sur la même planche. Les couleurs sont un usage pour s'y retrouver : souvent rouge pour la viande crue, jaune pour la volaille, bleu pour le poisson, vert pour les légumes. Choisissez votre code, affichez-le au mur et gardez toujours le même. Le bois brut est interdit en cuisine. Changez une planche trop rayée : elle ne se nettoie plus bien.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("gants?"), mots("obligatoires?|faut|doit|doivent|dois|porter|port|mettre|necessaires?")],
+    sauf: mots(
+      "coupures?|thermiques?|anti\\w*|recus?|combien|command\\w*|achet\\w*|prix|reste\\w*|stock|plonge|produits?|chimiques?|javel|pertes?|manque|notee?r?",
+    ),
+    dit: {
+      titre: "Les gants en cuisine",
+      texte:
+        "Service-Public demande de porter des gants pour préparer ou servir les aliments, de les jeter et d'en changer souvent. Un gant ne remplace pas le lavage des mains : lavez-les avant de les mettre et après les avoir retirés. Changez de gants entre le cru et le cuit, après avoir touché une poubelle, un téléphone ou de l'argent. Une plaie se couvre d'un pansement étanche et d'un gant.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("coupee?|plaies?|pansements?"),
+      mots("cuisin\\w*|travaill\\w*|toucher|manipuler|preparer"),
+      mots("peut|peux|droit|faut|doit"),
+    ],
+    sauf: mots("arret|accident|saigne\\w*|profonde?|courant|electricite|eau|gaz|combien|legumes?|viande|prix|poulet"),
+    dit: {
+      titre: "Cuisiner avec une plaie",
+      texte:
+        "Service-Public indique qu'une personne blessée avec une plaie ne doit pas manipuler d'aliments. Nettoyez la plaie, couvrez-la d'un pansement étanche, et confiez-lui une tâche sans contact avec les aliments, comme la caisse. Jetez ce qui a pu être touché et nettoyez le poste. Si cela saigne encore ou si la coupure est profonde, il faut un médecin. Notez aussi l'accident.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("legumes?|salades?|crudites?|fruits?|herbes?"),
+      mots("lave[rz]?|lavage|desinfect\\w*|rince[rz]?|rincage|decontamin\\w*"),
+    ],
+    sauf: mots(
+      "eviers?|bacs?|machines?|essoreuses?|prix|combien (?:coute|de kilos)|vendu\\w*|planches?|frigos?|chambre|panne|fournisseurs?|fait|hier|qui a",
+    ),
+    dit: {
+      titre: "Laver les légumes et les salades",
+      texte:
+        "Triez, retirez ce qui est abîmé, puis lavez à l'eau potable froide jusqu'à ce qu'il ne reste plus de terre. Si vous désinfectez, prenez un produit autorisé pour les végétaux, à la dose et pendant le temps écrits sur l'étiquette, en général quelques minutes. Rincez ensuite soigneusement à l'eau potable et égouttez. Gardez au froid, couvert, avec une étiquette. Faites-le loin des viandes et des poissons crus.",
+      page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vinaigre|javel|desinfectants?|desinfecter|desinfection"),
+      mots(
+        "remplac\\w*|utilis\\w*|rince[rz]?|agir|dos(?:e|er|age)|combien de (?:javel|desinfectant|temps)|pareil|difference|comment|peux|peut|quel produit pour desinfecter$|pour (?:desinfecter|nettoyer)$",
+      ),
+    ],
+    sauf: mots(
+      "legumes?|salades?|fruits?|hottes?|melang\\w*|coute\\w*|prix|litres?|stock|yeux|peau|mains?|aval\\w*|bu|recettes?|sauces?|vinaigrette|desinfecter (?:le|la|les|l) .*|punaises?|cafards?|rats?|souris",
+    ),
+    dit: {
+      titre: "Nettoyer, puis désinfecter",
+      texte:
+        "Nettoyer enlève la saleté, désinfecter tue les microbes : il faut les deux, dans cet ordre. Le vinaigre nettoie et détartre, mais ne remplace pas un désinfectant. Prenez un produit autorisé au contact des aliments, à la dose et pendant le temps écrits sur l'étiquette, puis rincez à l'eau potable ce qui touche les aliments, sauf si l'étiquette dit le contraire. Ne mélangez jamais deux produits, surtout la javel avec du vinaigre ou un détartrant : le gaz est dangereux.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+      source: {
+        label: "L'Hôtellerie Restauration, le vinaigre blanc en cuisine",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/vinaigre-blanc-peut-on-l-utiliser-en-cuisine-29712",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « À quelle température chauffer l'huile ? » donnait le dernier contrôle de la friteuse (C01-511).
+  {
+    si: [
+      mots("huiles?|friteuses?|bains? de friture"),
+      mots("temperatures?|combien de degres|quel degre|1[5-9]\\d(?: degres?| ?°c?)?|2[0-4]\\d(?: degres?| ?°c?)?"),
+    ],
+    sauf: mots(
+      "prix|coute\\w*|litres?|kilos?|kg|euros?|panne|hier|aujourd hui|ce matin|ce soir|ce midi|semaine|mois|derniere?s?|notee?s?|releves?|relevee?s?|oubli\\w*|garde\\w*|conserv\\w*|stock\\w*|olive|frites?|(?:ne |n )?chauffe plus|jete\\w*|refroidi\\w*",
+    ),
+    dit: {
+      titre: "La température de l'huile de friture",
+      texte: `Ne dépassez pas ${OIL_TEMP_MAX} °C : au-dessus, l'huile se dégrade vite. Pour les frites et la pomme de terre, restez à 175 °C au plus. Ces repères sont des recommandations. Vérifiez avec un thermomètre, pas seulement avec le bouton, et baissez le thermostat entre deux services. Une huile qui fume est trop chaude : coupez l'appareil et n'y mettez jamais d'eau. La limite légale porte sur l'usure de l'huile : ${OIL_POLAR_MAX} % de composés polaires.`,
+      page: { href: "/haccp/huiles", label: "Noter un contrôle d'huile" },
       certitude: "partielle",
     },
   },
@@ -9420,7 +9723,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:suis|me sens) au bout du rouleau|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
+        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|(?:je n|j) en peux plus|(?:envie|marre) de tout (?:arreter|lacher|plaquer)|(?:suis|me sens) au bout du rouleau|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
       ),
     ],
     dit: {

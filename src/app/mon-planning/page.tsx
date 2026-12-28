@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { myEmployee } from "@/lib/services/team/my-employee";
+import { contractDates, myEmployee, startsOn } from "@/lib/services/team/my-employee";
 import { inMyCalendar, myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
@@ -17,7 +17,7 @@ import { logged } from "@/lib/fallback";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 import { Compteurs, tuiles } from "./compteurs";
-import { PlanningsASigner, RappelQcm, ServiceEnCours } from "./rappels";
+import { ArriveeProchaine, PlanningsASigner, RappelQcm, ServiceEnCours } from "./rappels";
 import { ChoixSemaine, Jour } from "./semaine";
 
 /**
@@ -37,12 +37,14 @@ export default async function MyPlanningApp({
   if (!me) {
     return <NotLinked title="Mon planning" />;
   }
-  const [w, pending, counters, quiz] = await Promise.all([
+  const [w, pending, counters, quiz, contracts] = await Promise.all([
     myPlanningWeek(s.ctx, date),
     myPendingSignatures(s.ctx),
     myCounters(s.ctx, { today }),
     myQuizStatus(s.ctx).catch(logged("mon-planning", null)),
+    contractDates(s.ctx.organizationId, me.id),
   ]);
+  const arrival = startsOn(contracts, today);
   // Après minuit, le service d'hier soir encore en cours. Dans la nuit de dimanche à lundi, il est dans l'autre semaine.
   const hhmm = parisHHMM(new Date());
   const lateShift =
@@ -79,6 +81,7 @@ export default async function MyPlanningApp({
   return (
     <>
       <h1 className="mb-3 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
+      {arrival && mondayOf(date) < mondayOf(arrival) && <ArriveeProchaine day={arrival} />}
       {night && <ServiceEnCours night={night} />}
       {toSign.length > 0 && <PlanningsASigner toSign={toSign} />}
       {quiz && <RappelQcm quiz={quiz} />}

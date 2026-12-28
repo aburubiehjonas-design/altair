@@ -28,6 +28,7 @@ import { metaRenewal, type MetaExpiry } from "@/lib/social/renouvellement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { markMetaRevoked } from "@/lib/services/marketing/social-acces";
+import { retenirPourAutrePage } from "@/lib/services/marketing/social-page-changee";
 import {
   IC,
   META_PROVIDER,
@@ -239,6 +240,7 @@ async function storeMetaPageUneFois(
       await tx
         .insert(IC)
         .values({ organizationId: ctx.organizationId, establishmentId, provider: META_PROVIDER, ...values });
+    await retenirPourAutrePage(tx, ctx, establishmentId, page);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -401,6 +403,15 @@ async function saveMetaConnectionUneFois(
       "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
     );
   const existing = await metaRow(ctx.organizationId, establishmentId, dbx);
+  // Une faute de frappe ne coupe pas une page qui publie (C07-210) : le nouveau code est essayé avant de remplacer.
+  if (existing?.secretEnc && existing.status === "connected") {
+    try {
+      await verifyPage(token, pageId, fetcher);
+    } catch (e) {
+      if (!(e instanceof MetaError)) throw e;
+      throw new SocialError(`Rien n'a changé, la page déjà reliée le reste. ${e.message}`);
+    }
+  }
   const base: MetaConfig = { pageId, pageName: null, igUserId: null, igUsername: null, tokenHint: token.slice(-4) };
   const values = {
     status: "pending_verification" as const,
@@ -421,17 +432,23 @@ async function saveMetaConnectionUneFois(
     eq(IC.secretEnc, values.secretEnc),
   );
   let result: { ok: boolean; error: string | null };
+  let pageName: string | null = null;
   try {
     const v = await verifyPage(token, pageId, fetcher);
-    await dbx
-      .update(IC)
-      .set({
-        status: "connected",
-        lastError: null,
-        lastSyncAt: new Date(),
-        publicConfig: { ...base, pageName: v.pageName, igUserId: v.igUserId, igUsername: v.igUsername },
-      })
-      .where(encore);
+    pageName = v.pageName;
+    await dbx.transaction(async (tx) => {
+      const [relie] = await tx
+        .update(IC)
+        .set({
+          status: "connected",
+          lastError: null,
+          lastSyncAt: new Date(),
+          publicConfig: { ...base, pageName: v.pageName, igUserId: v.igUserId, igUsername: v.igUsername },
+        })
+        .where(encore)
+        .returning({ id: IC.id });
+      if (relie) await retenirPourAutrePage(tx, ctx, establishmentId, { id: pageId, name: v.pageName });
+    });
     result = { ok: true, error: null };
   } catch (e) {
     const error = e instanceof MetaError ? e.message : "Erreur technique pendant la vérification.";
@@ -445,13 +462,13 @@ async function saveMetaConnectionUneFois(
     action: "social.meta_connect",
     entityType: "integration",
     entityId: establishmentId,
-    after: { pageId, tokenHint: base.tokenHint, ...result },
+    after: { pageId, pageName, tokenHint: base.tokenHint, ...result },
   });
   oublierCommentaires(establishmentId);
   return result;
 }
 
-/** Retire la connexion Meta : le jeton est effacé, les publications planifiées restent en attente d'accès. */
+/** Retire la connexion Meta : le jeton est effacé, les publications planifiées restent en attente d'accès (à valider si une autre page est reliée). */
 export async function disconnectMeta(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
   await requireEstablishment(ctx, establishmentId, dbx);

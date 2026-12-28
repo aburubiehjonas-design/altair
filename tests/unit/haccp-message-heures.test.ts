@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { messageHeures, readingSlots } from "@/lib/haccp/now";
+import { avisHeures, messageHeures, readingSlots } from "@/lib/haccp/now";
 
 describe("réponse à l'enregistrement des heures de relevé (C07-177)", () => {
   it("assez d'heures : un simple « Enregistré. »", () => {
@@ -14,5 +14,18 @@ describe("réponse à l'enregistrement des heures de relevé (C07-177)", () => {
     expect(messageHeures(["10:00"], [1, 2])).toMatch(/demande 2 relevés par jour.*11\sh\s00, 19\sh\s00/);
     // Un doublon ne compte qu'une fois.
     expect(messageHeures(["10:00", "10:00"], [2])).toContain("demande 2 relevés");
+  });
+});
+
+describe("heure réglée qui ne sert à rien (C07-205)", () => {
+  it("trois heures pour des équipements à deux relevés : celle du milieu est nommée", () => {
+    expect(readingSlots(["10:00", "15:00", "22:00"], 2)).toEqual(["10:00", "22:00"]);
+    expect(messageHeures(["10:00", "15:00", "22:00"], [2, 2])).toMatch(/Enregistré, mais.*15\sh\s00/);
+    expect(avisHeures(["10:00", "15:00", "22:00"], [2])).toMatch(/15\sh\s00.*Équipements/);
+  });
+  it("un seul équipement qui s'en sert suffit ; sans équipement, rien à dire", () => {
+    expect(avisHeures(["10:00", "15:00", "22:00"], [2, 3])).toBeNull();
+    expect(avisHeures(["10:00", "15:00"], [])).toBeNull();
+    expect(avisHeures([], [2])).toBeNull();
   });
 });
