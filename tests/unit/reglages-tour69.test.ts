@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { changedFields } from "@/lib/compliance/journal-labels";
+import { changedFields, journalSummary, sansChangement } from "@/lib/compliance/journal-labels";
 
 const lire = (f: string) => readFileSync(f, "utf8");
 
@@ -31,6 +31,30 @@ describe("journal : réglage fin des accès (C07-148)", () => {
       changedFields({ role: "chef", ...base }, { role: "rh", added: [], removed: ["stock.view"] }).names,
     ).not.toContainEqual(expect.stringMatching(/^droit/));
     expect(changedFields({ added: 1 }, { added: 2 }).names).toHaveLength(1);
+  });
+});
+
+describe("journal : « Enregistrer » sans rien toucher (C07-188)", () => {
+  const ligne = (action: string, before: unknown, after: unknown) => ({ action, before, after });
+
+  it("le dit, au lieu de laisser croire à une modification", () => {
+    const l = ligne("organization.module_packs", { packs: ["rh"] }, { packs: ["rh"] });
+    expect(journalSummary(l)).toMatch(/ · Enregistré sans changement$/);
+    expect(
+      sansChangement(
+        ligne("haccp_day_settings.save", { a: 1, updatedAt: "1", updatedBy: "x" }, { a: 1, updatedAt: "2" }),
+      ),
+    ).toBe(true);
+    expect(journalSummary({ ...l, after: { packs: ["rh", "haccp"] } })).toContain("Modifié :");
+  });
+
+  it("n'affirme rien quand la valeur est cachée, incomplète, ou que ce n'est pas un réglage", () => {
+    const non = (action: string, v: unknown) => expect(sansChangement(ligne(action, v, v))).toBe(false);
+    non("employer.update", { info: "Réservé" });
+    non("employer.update", { postalCode: "[masqué]" });
+    non("employer.update", {});
+    non("order.send", { status: "envoyee" });
+    expect(sansChangement(ligne("employer.update", null, { a: 1 }))).toBe(false);
   });
 });
 
