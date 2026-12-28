@@ -4,6 +4,7 @@
 **28/12/2026 (v0.3169.0)** : HACCP, tours 113 à 116 : la vue de groupe compte les mêmes non-conformités que l'accueil, et IA.LTAIR lit plus de questions de cuisine dans les registres (C01-425 à C01-438).
 **28/12/2026 (v0.3174.0)** : Achats, audit 360° chantier 03, tours 103 à 106 : fichiers de recettes, de prix et d'inventaire mieux lus, tableaux sur tablette (C03-392 à C03-402).
 
+**28/12/2026 (v0.3181.0)** : Google, tours 103 et 104 de l'audit : actualité jamais publiée deux fois après une panne de Google, gestes relus après une coupure, messages exacts si la base tombe en panne (C21-265 à C21-267).
 **28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
 **28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).

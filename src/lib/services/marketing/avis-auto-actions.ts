@@ -1,10 +1,12 @@
 import { CANCELLED_BY_PERSON, REMOVED_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
+import { logged } from "@/lib/fallback";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
 import {
   REPLY_MAX_BYTES,
   deleteReply,
+  peutEtreFait,
   getReview as googleGetReview,
   mapReview,
   type GoogleFetcher,
@@ -19,6 +21,7 @@ import {
   isConnected,
   orgConnection,
   locationOf,
+  noterApresGoogle,
   establishmentConnection,
 } from "@/lib/services/marketing/google-connection";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
@@ -302,7 +305,14 @@ export async function removePublishedReply(
   const online = mapReview(await googleGetReview(token, r.externalName!, f))?.reply;
   if (online && !sameReply(online.text, text)) throw new AutopublishError(changed);
   // Refusée ou déjà retirée chez Google : rien n'y est visible, le retrait reste sans danger.
-  await deleteReply(token, r.externalName!, f);
+  await deleteReply(token, r.externalName!, f).catch(async (e) => {
+    // Coupure après l'envoi : la réponse est peut-être déjà retirée (C21-266).
+    const brut = peutEtreFait(e)
+      ? await googleGetReview(token, r.externalName!, f).catch(logged("Google : relecture de la réponse", null))
+      : null;
+    const lu = brut && mapReview(brut);
+    if (!lu || lu.reply) throw e;
+  });
   const values = {
     status: "cancelled",
     rating: r.rating,
@@ -315,7 +325,7 @@ export async function removePublishedReply(
     googleReplyState: "DELETED",
     updatedAt: now,
   };
-  await dbx.transaction(async (tx) => {
+  await noterApresGoogle(dbx, async (tx) => {
     // Avis supprimé pendant l'appel à Google : la réponse y est retirée, il ne reste rien à mettre à jour ici.
     if ((await reserverAvis(tx, ctx.organizationId, [reviewId])).size) {
       await tx

@@ -23,6 +23,7 @@ import {
   establishmentConnection,
   isConnected,
   locationOf,
+  noterApresGoogle,
   orgConnection,
   safeError,
 } from "@/lib/services/marketing/google-connection";
@@ -174,7 +175,7 @@ export async function placeGoogleButton(
           });
   // Déjà en place : « posé le… » garde sa vraie date, un nouvel appui ne la change pas (C21-128).
   const placedAt = plan.kind === "ok" && c.placedAt && c.knownName === link.name ? c.placedAt : now;
-  await dbx.transaction(async (tx) => {
+  await noterApresGoogle(dbx, async (tx) => {
     await tx
       .insert(schema.bookingChannels)
       .values({
@@ -230,7 +231,7 @@ export async function removeGoogleButton(
   for (const l of mine) await deleteBookingLink(token, l.name, f);
   if (!mine.length && !c.knownName) return false;
   const B = schema.bookingChannels;
-  await dbx.transaction(async (tx) => {
+  await noterApresGoogle(dbx, async (tx) => {
     await tx
       .update(B)
       .set({ googleLinkName: null, googleLinkAt: null, updatedBy: ctx.userId, updatedAt: now })
