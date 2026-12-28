@@ -22,6 +22,30 @@ export function establishmentFromQuery(v: string | null): string | null {
     : null;
 }
 
+/**
+ * Lien vers un restaurant que ce compte n'ouvre pas (retiré de ses accès, supprimé, ou d'une autre société) : la page
+ * montrait le sien sans le dire, et un réglage changé en suivant le lien d'un collègue allait au mauvais restaurant (C07-201).
+ * Même phrase dans tous les cas : elle ne dit pas si ce restaurant existe.
+ */
+export function lienHorsAcces(
+  recherche: string,
+  accessibles: readonly { id: string; name: string }[],
+  autresSocietes: boolean,
+): { e: string; texte: string } | null {
+  const e = new URLSearchParams(recherche).get("e");
+  const id = establishmentFromQuery(e);
+  if (!e || !id || id === "all" || !accessibles.length || accessibles.some((x) => x.id === id)) return null;
+  const seul = accessibles.length === 1 ? accessibles[0]!.name : null;
+  return {
+    e,
+    texte: [
+      "Ce lien vise un restaurant absent de vos accès",
+      autresSocietes ? ", ou rattaché à une autre de vos sociétés. " : ". ",
+      seul ? `Vous voyez ici ${seul}.` : "Vérifiez le restaurant affiché avant d'enregistrer.",
+    ].join(""),
+  };
+}
+
 /** Choix montré par l'en-tête (« e:… ») : le restaurant de la page (« ?e= ») s'il est proposé, sinon le choix retenu. */
 export function restaurantAffiche(
   e: string | null,

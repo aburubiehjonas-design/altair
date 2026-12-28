@@ -28,6 +28,7 @@ import {
 } from "@/components/shell/plus-tard";
 import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";
+import { LienHorsAcces } from "@/components/shell/lien-hors-acces";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { headers, cookies } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -55,7 +56,7 @@ import { Bandeaux } from "./cadre-bandeaux";
 import { CompteDuTiroir, CompteEnTete, OutilsDuMenu } from "./cadre-compte";
 import { EnTete } from "./cadre-en-tete";
 import { menuDeLaPage } from "./cadre-menu";
-import { restaurantChoices } from "./cadre-restaurants";
+import { avisLienHorsAcces, restaurantChoices } from "./cadre-restaurants";
 import { cadreTablette } from "./cadre-tablette";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -67,7 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Audit vitesse du 21/12 : les lectures de l'en-tête partent ensemble (avant, le bouton « Restaurant » et le sélecteur
   // de société attendaient la fin des quatre premières, soit trois allers-retours de base au lieu d'un).
-  const [notes, seen, me, layout, restaurants, switchGroups, billing] = await Promise.all([
+  const [notes, seen, me, layout, restaurants, switchGroups, billing, horsAcces] = await Promise.all([
     // Accessoires de l'en-tête : en panne, chacun s'efface et la page s'ouvre quand même (audit 360°, chantier 08, tour 31).
     dansLeDelai(unreadNotificationCount(s.ctx)).catch(logged("en-tete-cloche", 0)),
     dansLeDelai(seenRelease(s.ctx.userId)).catch(logged("en-tete-nouveautes", CURRENT_RELEASE.version)),
@@ -81,6 +82,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
     dansLeDelai(organizationSwitchGroups(s)).catch(logged("en-tete-societes", [])),
     dansLeDelai(currentBilling()).catch(logged("en-tete-abonnement", null)),
+    dansLeDelai(avisLienHorsAcces(s)).catch(logged("en-tete-lien-restaurant", null)),
   ]);
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const { nav, platformConsole, categories, tabs } = menuDeLaPage(s, { me, layout, billing, storeApp });
@@ -183,6 +185,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <NavCategoriesProvider value={categories}>
               <Breadcrumbs />
+              {horsAcces && (
+                <Suspense fallback={null}>
+                  <LienHorsAcces e={horsAcces.e}>{horsAcces.texte}</LienHorsAcces>
+                </Suspense>
+              )}
               {/* Autre restaurant choisi en haut : la page repart de zéro, un texte commencé pour l'un partait chez l'autre (C07-130). */}
               <Fragment key={`${s.org.id}:${chosenRestaurant}`}>{children}</Fragment>
             </NavCategoriesProvider>
