@@ -167,6 +167,23 @@ export function normalizePhone(raw: string | null | undefined): string | null {
   return p.length >= 6 ? p : null;
 }
 
+type Horaires = { firstTime: string; lastTime: string };
+/** Un service peut finir après minuit, jamais après 5 h : au-delà, les deux heures ont été inversées ou mal tapées (tour 160). */
+export function serviceHoursProblem(s: Horaires): string | null {
+  if (s.lastTime >= s.firstTime || s.lastTime <= "05:00") return null;
+  const h = (v: string) => v.replace(":", " h ");
+  return `La dernière arrivée (${h(s.lastTime)}) est avant la première (${h(s.firstTime)}) : vérifiez les deux heures.`;
+}
+/** Deux services ouverts le même jour aux mêmes heures : leurs places s'additionnent sur la page de réservation. */
+export function servicesOverlap(a: Horaires & { weekdays: number[] }, b: Horaires & { weekdays: number[] }): boolean {
+  const fin = (s: Horaires) => toMinutes(s.lastTime) + (s.lastTime < s.firstTime ? 1440 : 0);
+  return (
+    a.weekdays.some((d) => b.weekdays.includes(d)) &&
+    toMinutes(a.firstTime) <= fin(b) &&
+    toMinutes(b.firstTime) <= fin(a)
+  );
+}
+
 /**
  * Ce qui empêcherait de rappeler ce numéro, ou null. Un chiffre oublié passait (« 06 12 34 56 7 ») : la réservation était
  * prise, et le restaurant ne pouvait plus joindre le client (tour 154).

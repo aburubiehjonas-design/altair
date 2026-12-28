@@ -3,7 +3,7 @@ import { and, eq, asc, sql, gte, lte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { addDays } from "@/lib/reservations/rules";
+import { addDays, serviceHoursProblem } from "@/lib/reservations/rules";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -99,6 +99,9 @@ export async function saveService(
       // Un service déjà sans limite sur une page ouverte (réglage ancien) reste modifiable.
       const garde = Object.fromEntries(Object.entries(valuesOf(before)).filter(([k]) => inchanges.has(k)));
       const d = { ...saisie, ...garde };
+      const heures = serviceHoursProblem(d);
+      if (heures && (d.firstTime !== before.firstTime || d.lastTime !== before.lastTime))
+        throw new ReservationError(heures);
       if (!sansLimite(before)) await refuserSansLimite(tx, d);
       const [row] = await tx
         .update(schema.reservationServices)
@@ -116,6 +119,8 @@ export async function saveService(
       });
       return row!;
     }
+    const heures = serviceHoursProblem(saisie);
+    if (heures) throw new ReservationError(heures);
     await refuserSansLimite(tx, saisie);
     // Ajout renvoyé après une coupure : un service en double doublerait les places proposées en ligne (C07-081).
     const deja = await dejaSaisi(tx, schema.reservationServices, `services-resa:${saisie.establishmentId}`, {

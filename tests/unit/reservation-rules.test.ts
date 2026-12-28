@@ -12,6 +12,8 @@ import {
   tableFit,
   timeInService,
   phoneProblem,
+  serviceHoursProblem,
+  servicesOverlap,
 } from "@/lib/reservations/rules";
 
 describe("réservations : règles", () => {
@@ -120,5 +122,28 @@ describe("numéro que le restaurant pourra rappeler (tour 154)", () => {
       expect(phoneProblem(p), p).toMatch(/mal écrit|incomplet|à vérifier/);
     expect(phoneProblem("0612345678/0142000000")).toMatch(/un seul numéro/);
     expect(phoneProblem("+33612345678 +33142000000")).toMatch(/un seul numéro/);
+  });
+});
+
+describe("horaires d'un service (tour 160)", () => {
+  const h = (firstTime: string, lastTime: string, weekdays = [1, 2]) => ({ firstTime, lastTime, weekdays });
+  it("après minuit accepté, heures inversées ou mal tapées refusées", () => {
+    for (const [a, b] of [
+      ["12:00", "14:00"],
+      ["19:00", "00:30"],
+      ["22:00", "05:00"],
+      ["12:00", "12:00"],
+    ] as const)
+      expect(serviceHoursProblem(h(a, b)), a).toBeNull();
+    expect(serviceHoursProblem(h("19:30", "10:30"))).toBe(
+      "La dernière arrivée (10 h 30) est avant la première (19 h 30) : vérifiez les deux heures.",
+    );
+    expect(serviceHoursProblem(h("14:00", "12:00"))).toMatch(/vérifiez/);
+  });
+  it("services aux mêmes heures le même jour", () => {
+    expect(servicesOverlap(h("12:00", "14:00"), h("19:00", "22:00"))).toBe(false);
+    expect(servicesOverlap(h("12:00", "14:30"), h("14:00", "22:00"))).toBe(true);
+    expect(servicesOverlap(h("12:00", "14:30"), h("12:00", "14:30", [6, 7]))).toBe(false);
+    expect(servicesOverlap(h("19:00", "01:00"), h("23:00", "02:00"))).toBe(true);
   });
 });

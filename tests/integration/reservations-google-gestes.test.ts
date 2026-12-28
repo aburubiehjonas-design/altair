@@ -1,5 +1,5 @@
 /** Marketing › Réservations : le client ou un collègue a changé la réservation pendant que la page était ouverte (chantier 21, tour 22). */
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -25,7 +25,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: session.ctx }) }));
-const { addBookingAction, editBookingAction, reservationStatusAction } =
+const { addBookingAction, editBookingAction, reservationStatusAction, saveServiceAction } =
   await import("@/app/(app)/reservations-google/actions");
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
@@ -99,6 +99,34 @@ it("réservation déplacée par un collègue : corriger le téléphone ne la rem
   expect(await send({ time: "20:30", covers: "4" })).toMatchObject({ status: "success" });
   expect(await send({ phone: "06 12 34 56 78" })).toMatchObject({ status: "success" });
   expect(await read(id)).toMatchObject({ time: "20:30", covers: 4, phone: "+33612345678" });
+});
+
+it("service : heures inversées refusées, mêmes heures qu'un autre service dites (tour 160)", async () => {
+  const send = (o: Record<string, string>) =>
+    saveServiceAction(
+      idle,
+      form({
+        establishmentId: est,
+        name: "Essai",
+        weekday: "1",
+        firstTime: "19:30",
+        slotMinutes: "30",
+        slotCapacity: "",
+        serviceCapacity: "10",
+        durationMinutes: "90",
+        ...o,
+      }),
+    );
+  expect((await send({ lastTime: "10:30" })).message).toMatch(/dernière arrivée \(10 h 30\) est avant la première/);
+  const S = schema.reservationServices;
+  const count = async () => (await db.select().from(S).where(eq(S.establishmentId, est))).length;
+  const before = await count();
+  expect(await send({ name: "Terrasse", lastTime: "21:30" })).toMatchObject({ status: "success" });
+  expect((await send({ name: "Bar", lastTime: "21:30" })).message).toMatch(
+    /mêmes heures que .*Terrasse.*s'additionnent/,
+  );
+  expect(await count()).toBe(before + 2);
+  await db.delete(S).where(and(eq(S.establishmentId, est), inArray(S.name, ["Terrasse", "Bar"])));
 });
 
 it("chiffre oublié ou année mal choisie : refusés, sans bloquer une ancienne réservation (tours 154 et 157)", async () => {

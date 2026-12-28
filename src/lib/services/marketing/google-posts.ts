@@ -15,7 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
-import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
+import { jourTropLoin, PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -227,6 +227,8 @@ export function parseLocalDateTime(v: string): Date {
 
 /** Un événement ou une offre déjà terminés le jour de la publication expireraient sans jamais partir : refusés tout de suite. */
 function notAfterEvent(c: { topicType: string; eventEndDate: string | null; eventEndTime?: string | null }, at: Date) {
+  if (c.eventEndDate && jourTropLoin(c.eventEndDate, at))
+    throw new GooglePostError("La fin est dans plus de deux ans : vérifiez l'année.");
   if (outdatedFacts({ ...c, facts: null }, at))
     throw new GooglePostError(
       `${c.topicType === "OFFER" ? "L'offre sera terminée" : "L'événement sera terminé"} avant la publication : corrigez une des deux dates.`,

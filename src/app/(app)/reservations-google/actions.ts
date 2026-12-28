@@ -18,6 +18,7 @@ import { ReservationError } from "@/lib/services/reservations/reservations-commu
 import {
   closeDays,
   createDefaultServices,
+  listServices,
   removeExceptions,
   saveService,
 } from "@/lib/services/reservations/reservations-services";
@@ -36,7 +37,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { champsInchanges, fusionner } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
-import { parisInstant, phoneProblem, type ReservationSource } from "@/lib/reservations/rules";
+import { parisInstant, phoneProblem, servicesOverlap, type ReservationSource } from "@/lib/reservations/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATH = "/reservations-google";
@@ -192,8 +193,9 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
     f,
   );
   if (autre) return { status: "error", message: autre };
+  let doubles: string[];
   try {
-    await saveService(
+    const row = await saveService(
       s.ctx,
       id,
       {
@@ -211,11 +213,19 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
       undefined,
       champsInchanges(f),
     );
+    const autres =
+      row.active && hasPermission(s.ctx, "reservations.view") ? await listServices(s.ctx, row.establishmentId) : [];
+    doubles = autres.filter((x) => x.id !== row.id && x.active && servicesOverlap(x, row)).map((x) => x.name);
   } catch (e) {
     return fail(e);
   }
   revalidatePath(PATH);
-  return { status: "success", message: id ? "Service enregistré." : "Service ajouté." };
+  return {
+    status: "success",
+    message: `${id ? "Service enregistré." : "Service ajouté."}${
+      doubles.length ? ` Attention : mêmes heures que ${doubles.join(", ")}, les places s'additionnent.` : ""
+    }`,
+  };
 }
 
 /** Ferme la réservation en ligne un jour ou une période. */
