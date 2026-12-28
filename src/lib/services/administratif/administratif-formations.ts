@@ -325,11 +325,11 @@ export async function updateSafetyTraining(
   input: Omit<z.input<typeof schemaIn>, "establishmentId" | "employeeId">,
   today: string,
   dbx: DB = defaultDb,
-) {
+): Promise<string> {
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Formation introuvable.");
   const d = schemaIn.omit({ establishmentId: true, employeeId: true }).parse(input);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [old] = await tx
       .select({
         status: T.status,
@@ -379,6 +379,7 @@ export async function updateSafetyTraining(
       before,
       after: next,
     });
+    return establishmentId;
   });
 }
 
