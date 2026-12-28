@@ -379,4 +379,18 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await g.ctx.close();
     },
   );
+
+  await step("Clavier : le curseur reste sur place quand le bouton choisi disparaît (C11-192)", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await g.page.goto(BASE + "/achats/avoirs/nouvelle", { waitUntil: "networkidle" });
+    const retirer = g.page.locator("main").getByRole("button", { name: /^Retirer la ligne/ });
+    await g.page.getByRole("button", { name: /^Ajouter une ligne/ }).click();
+    const avant = await retirer.count();
+    await retirer.last().focus();
+    await g.page.keyboard.press("Enter");
+    await g.page.waitForFunction(() => document.activeElement?.closest("main") !== null, null, { timeout: 8000 });
+    assert.equal(await retirer.count(), avant - 1);
+    await g.ctx.close();
+  });
 }
