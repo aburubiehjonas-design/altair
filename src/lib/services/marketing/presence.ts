@@ -18,6 +18,7 @@ import { loadAccessContext, organisationOuverte } from "@/lib/services/core/acce
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
+import { addDaysIso } from "@/lib/reports/period";
 import { percentFigure } from "@/lib/reports/closing";
 import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
 import type { MetaFetcher } from "@/lib/social/meta";
@@ -167,6 +168,9 @@ const parisParts = (now: Date) => {
   return { weekday: g("weekday"), hour: Number(g("hour")), day: `${g("year")}-${g("month")}-${g("day")}` };
 };
 
+/** Jours depuis le lundi où l'alerte de la semaine peut encore partir : le mercredi au plus tard. */
+const JOURS_DE_LA_SEMAINE: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2 };
+
 /** Dernier lundi relu, noté dans la connexion de l'établissement. */
 const PRESENCE_LUE = "presenceLue";
 /** Lecture en échec ce lundi : heure du prochain essai (le planificateur repasse tous les quarts d'heure). */
@@ -177,7 +181,7 @@ const RETRY_MS = 3_600_000;
  * Alerte du lundi (à partir de 9 h, Paris) : pour chaque établissement relié à Google ou Facebook d'une organisation réelle,
  * une notification « N informations à corriger en ligne » aux personnes qui gèrent le Marketing de cet établissement, si
  * des alertes importantes (poids ≥ 2) restent. Une seule par établissement et par semaine (lundi noté dans la
- * connexion) ; tout est juste = une seule lecture ce jour-là, lecture en échec = nouvel essai une heure après. Lecture seule chez Google et Meta.
+ * connexion). Lundi manqué, serveur arrêté ou Google muet : rattrapée le mardi ou le mercredi (C16-306). Tout est juste = une seule lecture ce jour-là, lecture en échec = nouvel essai une heure après. Lecture seule chez Google et Meta.
  */
 export async function runPresenceAlerts(
   now: Date,
@@ -185,7 +189,9 @@ export async function runPresenceAlerts(
   metaFetcher?: MetaFetcher,
 ): Promise<{ notified: number; checked: number }> {
   const t = parisParts(now);
-  if (t.weekday !== "Mon" || t.hour < 9) return { notified: 0, checked: 0 };
+  const late = JOURS_DE_LA_SEMAINE[t.weekday];
+  if (late === undefined || t.hour < 9) return { notified: 0, checked: 0 };
+  const monday = addDaysIso(t.day, -late);
   const IC = schema.integrationConnections;
   const rows = await dbx
     .selectDistinct({ organizationId: IC.organizationId, establishmentId: IC.establishmentId })
@@ -198,6 +204,8 @@ export async function runPresenceAlerts(
         eq(IC.status, "connected"),
         organisationOuverte(IC.organizationId),
         eq(schema.organizations.isDemo, false),
+        // Rattrapage : un restaurant déjà suivi. Relié mardi, il attend son premier lundi.
+        late ? sql`${IC.publicConfig} ->> ${PRESENCE_LUE} < ${monday}` : undefined,
       ),
     );
   let notified = 0,
@@ -215,7 +223,7 @@ export async function runPresenceAlerts(
     const [already] = await dbx
       .select({ id: IC.id })
       .from(IC)
-      .where(and(listings, sql`${IC.publicConfig} ->> ${PRESENCE_LUE} = ${t.day}`))
+      .where(and(listings, sql`${IC.publicConfig} ->> ${PRESENCE_LUE} >= ${monday}`))
       .limit(1);
     if (already) continue;
     const to = await membersWith(dbx, r.organizationId, "marketing.manage", est);

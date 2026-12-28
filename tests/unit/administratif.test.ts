@@ -465,6 +465,124 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(t, "scan.pdf"), t).toMatchObject({ issuedOn: null, expiresOn: null });
   });
 
+  it("papiers du quotidien d'un restaurant : pièce, date et fin de validité (C05-163)", () => {
+    const cases: [string, string | null, string | null, string | null][] = [
+      ["Installations thermiques : friteuse, four à gaz\nDate d'intervention : 08/02/2027", "gaz", "2027-02-08", null],
+      ["Bordereau de déchets\nHuiles de friture usagées\nDate d'enlèvement : 12/04/2027", "huile", "2027-04-12", null],
+      ["Système de sécurité incendie\nDéclencheurs manuels\nIntervention du 21/06/2027", "alarme", "2027-06-21", null],
+      ["Traitement contre les rongeurs\nDate de passage : 04/07/2027", "nuis", "2027-07-04", null],
+      ["Fiche d'aptitude médicale\nVisite du 13/09/2027", "med", "2027-09-13", null],
+      ["Décisions de l'associé unique\nApprobation des comptes\nLe 30 juin 2027", "statuts", "2027-06-30", null],
+      ["Assemblée générale ordinaire du 28 juin 2027\nExercice clos le 31/12/2026", "statuts", "2027-06-28", null],
+      ["Statuts\nLa durée de la société est fixée à 99 ans\nFait à Paris le 01/12/2025", "statuts", "2025-12-01", null],
+      ["Plan de maîtrise sanitaire\nVersion 3, mise à jour du 22/08/2027", "pms", "2027-08-22", null],
+      ["Installation électrique\nVérification du 25 au 26 août 2027", "elec", "2027-08-26", null],
+      ["Commission de sécurité\nVisite périodique du 11 mai 2027", "avis", "2027-05-11", null],
+      ["Terrasse\nSaison 2027 : du 15 mars au 15 novembre 2027", "terr", null, "2027-11-15"],
+      // Une durée écrite en toutes lettres se compte depuis la date du papier.
+      ["Permis d'exploitation\nDélivré le 15/06/2017\nValable dix ans", "permis", "2017-06-15", "2027-06-15"],
+      ["Permis d'exploitation délivré le 29/02/2024\nDurée de validité : 10 ans", "permis", "2024-02-29", "2034-02-28"],
+      ["Dégraissage de la hotte réalisé le 31/08/2027\nValidité 6 mois", "hotte", "2027-08-31", "2028-02-29"],
+      ["Attestation d'assurance valable 12 mois à compter du 14/04/2027", "assur", null, "2028-04-14"],
+      [
+        "Vidéoprotection\nParis, le 20 mai 2026\nAutorisation délivrée pour une durée de cinq ans",
+        "cam",
+        "2026-05-20",
+        "2031-05-20",
+      ],
+    ];
+    for (const [text, piece, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
+  });
+
+  it("la garantie du matériel n'est jamais la fin d'un contrôle annuel ni d'une facture (CA05-10)", () => {
+    const control = "Vérification des extincteurs effectuée le 12/02/2027\n";
+    for (const t of [
+      "Matériel garanti, garantie valable 2 ans",
+      "Matériel garanti 2 ans",
+      "Matériel garanti, valable deux ans",
+      "Garantie jusqu'au 12/02/2029",
+      "Fin de garantie : 12/02/2029",
+      "Certificat valable 3 ans",
+    ]) {
+      expect(guessDocument(control + t, "scan.pdf"), t).toEqual({
+        piece: "ext",
+        issuedOn: "2027-02-12",
+        expiresOn: null,
+      });
+      expect(guessDocument(`Facture n° 12\nDate : 12/02/2027\n${t}`, "scan.pdf").expiresOn, t).toBeNull();
+    }
+    const next = "Garantie valable 2 ans\nProchaine vérification : 02/2028";
+    expect(guessDocument(control + next, "scan.pdf").expiresOn).toBe("2028-02-29");
+    expect(guessDocument("Ramonage fait le 09/08/2027\nValable 1 an", "scan.pdf").expiresOn).toBe("2028-08-09");
+    // Pour une assurance, la garantie est bien ce que le papier couvre.
+    const cover = "Attestation d'assurance\nGarantie valable du 01/03/2027 au 29/02/2028";
+    expect(guessDocument(cover, "scan.pdf").expiresOn).toBe("2028-02-29");
+  });
+
+  it("« 1er » et « juillet » mal lus sur une photo gardent leur date (C05-165)", () => {
+    // Textes rendus par la lecture optique de papiers fictifs photographiés.
+    const cases: [string, string | null, string | null][] = [
+      ["AUTORISATION DE TERRASSE\nValable du ler avril au 31 octobre 2027", null, "2027-10-31"],
+      [
+        "Multirisque\nValable du Ler janvier 2027 au ler janvier 2028\nNantes, le ler décembre 2026",
+        "2026-12-01",
+        "2028-01-01",
+      ],
+      ["Extrait Kbis\nà jour au 7 jullet 2027", "2027-07-07", null],
+      ["Bail commercial\nPrend fin le 1° juillet 2036", null, "2036-07-01"],
+      [
+        "Vidéoprotection\nParis, le 20 mai 2026\nAutorisation délivrée pour une durée de cing ans",
+        "2026-05-20",
+        "2031-05-20",
+      ],
+      // Hors d'une date, « ler » n'est pas touché.
+      ["Bail commercial\nPremier loyer : 4 juin", null, null],
+    ];
+    for (const [text, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.jpg"), text).toMatchObject({ issuedOn, expiresOn });
+  });
+
+  it("une photo se range d'après son nom de fichier (C05-164)", () => {
+    const names: Record<string, string | null> = {
+      "bail.jpg": "bail",
+      "Assurance 2027.jpg": "assur",
+      "RC pro.pdf": "assur",
+      "PV AG 2026.pdf": "statuts",
+      "licence4.jpg": "licence",
+      "controle electrique.jpg": "elec",
+      "gaz.jpg": "gaz",
+      "PMS.pdf": "pms",
+      "document unique.pdf": "duerp",
+      "contrat CDI.pdf": "contrats",
+      "visite médicale.jpg": "med",
+      "Z du 12.jpg": "z",
+      "caméra préfecture.pdf": "cam",
+      "huile.jpg": "huile",
+      "huile olive fournisseur.jpg": null,
+      "souris ordinateur.jpg": null,
+      // Une facture reste une facture, quoi qu'elle facture.
+      "facture extincteurs.pdf": "fact",
+      "huile d'olive facture.pdf": "fact",
+      "WhatsApp Image 2027-01-01.jpg": null,
+      "menu.pdf": null,
+    };
+    for (const [name, piece] of Object.entries(names)) expect(guessDocument("", name).piece, name).toBe(piece);
+    // Le texte du papier passe avant un nom de fichier trompeur.
+    expect(guessDocument("Facture n° 12\nLoyer du bail commercial", "bail.pdf").piece).toBe("fact");
+  });
+
+  it("jamais de fin inventée : garantie, devis, tacite reconduction, durée sans date, bulletin de paie (C05-163)", () => {
+    for (const t of [
+      "Facture n° 118\nFour à gaz\nDate de facture : 03/03/2027\nGarantie 2 ans",
+      "Devis nettoyage de la hotte\nDate : 03/03/2027\nDevis valable 3 mois",
+      "Contrat dératisation signé le 02/02/2027\nValable 1 an, tacite reconduction",
+      "Permis d'exploitation valable dix ans",
+      "Bulletin de salaire\nPériode du 01/10/2027 au 31/10/2027",
+    ])
+      expect(guessDocument(t, "scan.pdf").expiresOn, t).toBeNull();
+  });
+
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",

@@ -1,4 +1,4 @@
-import { Money, NO_PAYMENT_METHOD, type Period, formatEUR, toDecimal } from "@/lib/finance";
+import { D, Money, NO_PAYMENT_METHOD, type Period, formatEUR, toDecimal } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, lirePeriode } from "@/lib/ialtair/periode";
@@ -111,13 +111,21 @@ export const tva: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
     });
   }
+  // « Mon taux de TVA moyen » : la TVA rapportée aux ventes hors taxes (C19-415).
+  const ht = Money.sum(m.vatByRate.map((r) => Money.of(r.ht.value ?? "0")));
+  const moyen =
+    /(?<= |^)taux (?:de (?:la )?tva )?moyen|(?<= |^)tva moyenne(?= |$)/.test(d.texte) &&
+    !absent(m.vatCollected) &&
+    ht.amount.gt(0)
+      ? `Votre taux moyen est de ${Money.of(m.vatCollected.value!).amount.div(ht.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} % des ventes HT. `
+      : "";
   const aPayerTva = due?.total ? `${majuscule(phraseTva(due.total))}, estimation. ` : "";
   return blocChiffres("tva", d, p, {
     ...(due?.connus.length ? { titre: "TVA à payer, estimation" } : {}),
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
       ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+      : `${moyen}${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
     chiffres: [
       ...(due?.total
         ? [
@@ -199,11 +207,20 @@ export const paiements: Reponseur = async (d) => {
       : `${majuscule(x.dit)} : aucun encaissement connu.`;
   });
   const montant = Money.sum(trouves.map((r) => Money.of(r.ttc.value!)));
+  // La carte écrite de deux façons par la caisse (« CB », « Carte »), ou un moyen négatif à cause d'un remboursement : la part se
+  // lit sur le total encaissé, au lieu d'un montant seul (C19-409).
+  const encaisse = Money.sum(rows.map((r) => Money.of(r.ttc.value!)));
+  const part =
+    trouves.length === 1 && !absent(trouves[0]!.sharePct)
+      ? valeur(trouves[0]!.sharePct)
+      : encaisse.amount.gt(0) && !montant.isNegative() && montant.amount.lte(encaisse.amount)
+        ? `${montant.amount.div(encaisse.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`
+        : null;
   return blocChiffres("paiements", d, p, {
     texte:
       connu && voulu
         ? trouves.length
-          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 && !absent(trouves[0]!.sharePct) ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${part ? `, soit ${part} des encaissements` : ""}.`
           : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
         : connu && plusieurs.length
           ? plusieurs.join(" ")

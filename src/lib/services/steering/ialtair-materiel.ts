@@ -27,7 +27,13 @@ import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { LIGNES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
 import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
-import { equipementsNommes, equipementsVises, lire, typeEcrit } from "@/lib/services/steering/ialtair-reparations";
+import {
+  auLieuDit,
+  equipementsNommes,
+  equipementsVises,
+  lire,
+  typeEcrit,
+} from "@/lib/services/steering/ialtair-reparations";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
@@ -406,16 +412,17 @@ async function inventaire(e: Echange, sites: Site[]): Promise<Lu | null> {
 }
 
 const FICHES_MAX = 5;
-
+/** « Le frigo du bar » : l'endroit dit juste après l'appareil. */
 /** Une réponse par équipement nommé ; `null` si aucun n'est reconnu. */
 async function fiches(e: Echange, sites: Site[], quoi: string): Promise<Lu | null> {
   const { ctx } = e;
   const tous = (await Promise.all(sites.map((s) => equipmentRegister(ctx, s.id, e.now)))).flat();
-  const vises = (quoi === "identite" || quoi === "remarche" ? equipementsNommes : equipementsVises)(
+  const lus0 = (quoi === "identite" || quoi === "remarche" ? equipementsNommes : equipementsVises)(
     e.l.texte,
     tous.map((r) => ({ ...r, name: r.equipment.name, kind: r.equipment.kind })),
   );
-  if (!vises.length) return null;
+  if (!lus0.length) return null;
+  const { vises, dabord } = auLieuDit(e.l.texte, lus0, (r) => `${r.name} ${r.equipment.location ?? ""}`);
   if (quoi === "service") {
     // Le ramonage d'une hotte se note au registre : sa date y passe avant celle de la fiche.
     const auRegistre =
@@ -532,12 +539,13 @@ async function fiches(e: Echange, sites: Site[], quoi: string): Promise<Lu | nul
         remarche: "État de l'équipement",
         identite: "Fiche de l'équipement",
       }[quoi] ?? "Réparer ou remplacer",
-    texte:
+    texte: `${dabord}${
       lus.length === 1
         ? lus[0]!.dit
-        : `${pluriel(vises.length, "équipement correspond", "équipements correspondent")} à votre question.`,
+        : `${pluriel(vises.length, "équipement correspond", "équipements correspondent")} à votre question.`
+    }`,
     ...(lus.length > 1 ? { points: lus.map((x) => x.dit) } : {}),
-    certitude: lus.some((x) => x.su) ? "sure" : "absente",
+    certitude: !lus.some((x) => x.su) ? "absente" : dabord ? "partielle" : "sure",
     aSavoir: [
       ...(quoi === "signalee" ? ["Le nom de la personne est sur la fiche de la panne, pas ici."] : []),
       ...(quoi === "remplacer" ? ["C'est une aide : l'âge de l'appareil et l'avis du réparateur comptent aussi."] : []),

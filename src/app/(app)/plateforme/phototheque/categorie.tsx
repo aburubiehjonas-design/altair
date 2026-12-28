@@ -104,7 +104,7 @@ export function Categorie({ e, f }: { e: Etat; f: ManagedFolder }) {
                   </span>
                 )}
               </button>
-              <label className="absolute left-1 top-1 grid h-7 w-7 cursor-pointer pointer-coarse:h-9 pointer-coarse:w-9 place-items-center rounded-full bg-white/90 shadow-xs">
+              <label className="absolute left-1 top-1 grid h-8 w-8 cursor-pointer pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-full bg-white/90 shadow-xs">
                 <input
                   type="checkbox"
                   checked={selected.has(p.id)}

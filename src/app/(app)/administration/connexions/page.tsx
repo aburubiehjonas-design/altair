@@ -16,6 +16,7 @@ import {
 import { SETTINGS_TONE, type SettingsTone } from "@/components/ui/settings-list";
 import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
+import { gmailHint } from "@/lib/mail/envois";
 import { viewOf } from "@/lib/modules/packs";
 import { comptesARelier } from "@/lib/modules/comptes-a-relier";
 import { ERROR, LINKED, TO_LINK, countState, lineState, type LineState } from "@/lib/modules/etat-connexion";
@@ -295,7 +296,7 @@ export default async function ConnectionsPage({
               icon={Mail}
               tone="reglages"
               title="Boîte Gmail d'envoi"
-              hint="Plannings, invitations et commandes, depuis votre adresse"
+              hint={gmailHint(view)}
               state={mailState}
               href="/equipe/emails"
             />

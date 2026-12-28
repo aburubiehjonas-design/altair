@@ -112,6 +112,7 @@ export function GestesSensibles({ c, protectedOrg, billing }: Pick<FicheClient, 
 
 /** Restaurant vendu, propriétaire parti ou injoignable : la direction passe à un membre déjà connecté (C14-264). */
 function ChangerProprietaire({ c, billing }: Pick<FicheClient, "c" | "billing">) {
+  const groupes = [...new Set(c.establishments.flatMap((e) => e.groups.map((g) => g.name)))];
   const candidats = c.members.filter((m) => m.role !== "owner" && !m.disabled && m.lastLoginAt);
   return (
     <AdminDialog
@@ -146,6 +147,12 @@ function ChangerProprietaire({ c, billing }: Pick<FicheClient, "c" | "billing">)
             Pour un restaurant vendu, ou un propriétaire parti ou injoignable. L&apos;ancien devient administrateur, et
             les deux sont prévenus par e-mail. Vérifiez d&apos;abord la demande, par exemple avec un extrait Kbis.
           </p>
+          {groupes.length > 0 && (
+            <Alert tone="warning" title="Restaurant dans un groupe">
+              {groupes.join(", ")} : les gérants du groupe gardent leur accès. Restaurant vendu : retirez-le aussi du
+              groupe, dans cette fiche.
+            </Alert>
+          )}
           {!!billing?.live.length && billing.mandates.length > 0 && (
             <Alert tone="warning" title="Le même compte bancaire reste prélevé">
               {billing.mandates.map((m) => `${m.name}, IBAN ···· ${m.last4}`).join(" ; ")}. Même société : le nouveau

@@ -505,7 +505,8 @@ export async function saveCompetitors(ctx: AccessContext, establishmentId: strin
       .values({ establishmentId: e.id, organizationId: ctx.organizationId, competitors: ok, updatedBy: ctx.userId })
       .onConflictDoUpdate({
         target: S.establishmentId,
-        set: { competitors: ok, updatedBy: ctx.userId, updatedAt: new Date() },
+        // `updatedBy` reste l'auteur des publications automatiques, qui partent avec ses droits (C04-361).
+        set: { competitors: ok, updatedAt: new Date() },
       });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

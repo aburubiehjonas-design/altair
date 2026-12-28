@@ -322,6 +322,31 @@ export interface ComplianceAlert {
 }
 
 /**
+ * Journée d'un temps partiel (HCR, avenant n° 2 du 5 février 2007, art. 13.4 et 13.5 ; C02-273) : une seule coupure, de 5 h au
+ * plus ; au-delà de 2 h, au moins 3 h de travail d'affilée de chaque côté, sauf autres contreparties d'un accord d'entreprise ;
+ * et 2 h d'affilée au moins par jour. Lu le 27/12/2026 : fiche HCR de la DREETS Occitanie et texte de l'avenant (L'Hôtellerie
+ * Restauration). Une avocate estime que seules les 2 h du Code du travail (L3123-30) restent valables : l'aide le dit.
+ * `services` : triés, en minutes. Rend ce qui ne va pas, ou null.
+ */
+function partTimeSplit(services: readonly { start: number; end: number }[]): string | null {
+  // Deux services qui s'enchaînent sans pause sont une seule période de travail.
+  const parts: { start: number; end: number }[] = [];
+  for (const x of services) {
+    const last = parts.at(-1);
+    if (last && x.start <= last.end) last.end = Math.max(last.end, x.end);
+    else parts.push({ start: x.start, end: x.end });
+  }
+  if (!parts.length) return null;
+  if (parts.length > 2) return `${parts.length - 1} coupures ; une seule par jour`;
+  const gap = parts.length === 2 ? parts[1]!.start - parts[0]!.end : 0;
+  if (gap > 5 * 60) return `coupure de ${fmtHours(gap)} ; 5 h au plus`;
+  const lengths = parts.map((x) => x.end - x.start);
+  if (gap > 2 * 60 && Math.min(...lengths) < 3 * 60)
+    return `coupure de ${fmtHours(gap)} ; au-delà de 2 h, au moins 3 h de travail avant et après`;
+  return Math.max(...lengths) < 2 * 60 ? "moins de 2 h de travail d'affilée dans la journée" : null;
+}
+
+/**
  * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) et le lundi suivant pour le repos de 11 h.
  */
 export function checkEmployeeWeek(
@@ -431,17 +456,15 @@ export function checkEmployeeWeek(
         rule: "repos_hebdo",
       });
   }
-  // Audit 60 métiers A-13 (v0.554) : temps partiel sans accord, au plus une coupure par jour et de 2 h au plus (L3123-30).
   if (opts.partTime && hourLimits && !intern)
     for (const d of days) {
-      const day = inWeek.filter((x) => x.s.date === d);
-      const gaps = day.slice(1).map((x, i) => x.start - day[i]!.end);
-      if (gaps.length > 1 || gaps.some((g) => g > 120))
+      const why = partTimeSplit(inWeek.filter((x) => x.s.date === d));
+      if (why)
         out.push({
           employeeId,
           date: d,
           level: "warning",
-          message: `Temps partiel le ${shortDate(d)} : ${gaps.length > 1 ? `${gaps.length} coupures` : `coupure de ${fmtHours(Math.max(...gaps))}`} ; une seule coupure de 2 h au plus`,
+          message: `Temps partiel le ${shortDate(d)} : ${why}`,
           rule: "temps_partiel",
         });
     }
@@ -472,8 +495,8 @@ export function checkEmployeeWeek(
         });
     }
   }
-  // Audit RH v0.631 (P1-1) : temps partiel, heures complémentaires au-delà du dixième (un tiers avec accord, L3123-20
-  // et L3123-28), et jamais jusqu'à la durée légale (L3123-9). Alerte seulement : le porteur planifie librement.
+  // Audit RH v0.631 (P1-1) : temps partiel, heures complémentaires au-delà du dixième (permises jusqu'au tiers en HCR,
+  // avenant n° 2 art. 13.4, dans la limite écrite au contrat, L3123-6 ; C02-274), et jamais jusqu'à la durée légale (L3123-9). Alerte seulement : le porteur planifie librement.
   const cm = opts.contractMinutes ?? null;
   // Stage : la durée de la convention, 35 h au plus ; pas d'heures supplémentaires sans contrat de travail (C02-258).
   const internMax = Math.min(cm || 35 * 60, 35 * 60);
@@ -507,7 +530,7 @@ export function checkEmployeeWeek(
         employeeId,
         date: null,
         level: "warning",
-        message: `${fmtHours(extra)} complémentaires pour ${fmtHours(cm)} au contrat : plus du dixième, possible seulement avec un accord (jusqu'au tiers)`,
+        message: `${fmtHours(extra)} complémentaires pour ${fmtHours(cm)} au contrat : plus du dixième, payées 25 % de plus et seulement si le contrat le prévoit`,
         rule: "heures_complementaires",
       });
   }

@@ -17,7 +17,7 @@ import { createOrder, holdItemsUnchecked, orderPacksUnchecked, saveOrderDraft } 
 import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderPack } from "@/lib/purchasing/pack-count";
-import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
+import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { onLeave } from "@/lib/services/core/notification-reglages";
 import { membersWith } from "@/lib/services/core/notification-commun";
@@ -503,7 +503,7 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         eq(T.active, true),
         eq(schema.organizations.isDemo, false),
         // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
-        organisationOuverte(T.organizationId),
+        moduleOuvert(T.organizationId, "achats"),
         sql`${isoWeekdayOf(day)} = ANY(${T.weekdays})`,
         sql`(${T.lastPreparedOn} IS NULL OR ${T.lastPreparedOn} < ${day})`,
       ),

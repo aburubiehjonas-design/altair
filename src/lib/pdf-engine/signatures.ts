@@ -273,7 +273,7 @@ function checkOne(
   index: number,
   room: { chars: number },
 ): SignatureCheck {
-  const [a, b, c, d] = [m[1], m[2], m[3], m[4]].map(Number) as [number, number, number, number];
+  const [a, b, c, d] = [m[1], m[2], m[3], m[4]].map((v) => Number(v ?? 0)) as [number, number, number, number];
   const base: SignatureCheck = {
     index,
     kind: "signature",
@@ -325,7 +325,8 @@ function checkOne(
 export async function verifySignatures(bytes: Uint8Array): Promise<SignatureReport> {
   const file = Buffer.from(bytes);
   const latin = file.toString("latin1");
-  const re = /\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g;
+  // Plage mal écrite : la signature est là quand même, « Aucune signature » serait faux. Elle est rendue comme invalide.
+  const re = /\/ByteRange\s*\[(?:\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\])?/g;
   const out: SignatureCheck[] = [];
   let m: RegExpExecArray | null;
   let found = 0;

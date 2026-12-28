@@ -442,24 +442,35 @@ async function results(ctx: AccessContext, ids: string[], dbx: DB) {
       .where(inArray(mc.id, ids)),
     // Une demande de groupe n'est liée à aucune fiche : retrouvée par l'adresse à laquelle la newsletter est partie.
     hasPermission(ctx, "quotes.view")
-      ? dbx
-          .select({ id: cr.campaignId, n: sql<number>`count(distinct ${ld.id})::int` })
-          .from(cr)
-          .innerJoin(mc, eq(mc.id, cr.campaignId))
+      ? // Partir des demandes, et chercher l'une ou l'autre correspondance à part : « l'une OU l'autre » dans la jointure
+        // comparait chaque destinataire à chaque demande (1,5 s pour 36 000 destinataires, vitesse, tour 93).
+        dbx
+          .select({ id: mc.id, n: sql<number>`count(*)::int` })
+          .from(mc)
           .innerJoin(
             ld,
             and(
               eq(ld.organizationId, mc.organizationId),
               eq(ld.establishmentId, mc.establishmentId),
-              or(
-                eq(ld.customerId, cr.customerId),
-                and(sql`${cr.email} <> ''`, sql`lower(trim(${ld.email})) = lower(${cr.email})`),
-              ),
               after(ld.createdAt),
             ),
           )
-          .where(inArray(cr.campaignId, ids))
-          .groupBy(cr.campaignId)
+          .where(
+            and(
+              inArray(mc.id, ids),
+              or(
+                sql`(${mc.id}, ${ld.customerId}) in ${dbx
+                  .select({ c: cr.campaignId, x: cr.customerId })
+                  .from(cr)
+                  .where(inArray(cr.campaignId, ids))}`,
+                sql`(${mc.id}, lower(trim(${ld.email}))) in ${dbx
+                  .select({ c: cr.campaignId, x: sql`lower(${cr.email})` })
+                  .from(cr)
+                  .where(and(inArray(cr.campaignId, ids), sql`${cr.email} <> ''`))}`,
+              ),
+            ),
+          )
+          .groupBy(mc.id)
       : null,
   ]);
   const m = new Map<string, Results>();

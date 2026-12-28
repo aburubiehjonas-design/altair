@@ -12,6 +12,8 @@ import {
   teamMailState,
 } from "@/lib/services/core/mail";
 import { canResend, recentMails } from "@/lib/services/core/mail-envoi";
+import { envoisDe } from "@/lib/mail/envois";
+import { viewOf } from "@/lib/modules/packs";
 import { mailKindLabel } from "@/lib/mail/kinds";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
@@ -55,7 +57,7 @@ export default async function MailSettingsPage() {
       <PageHeader
         eyebrow={canEdit ? "Réglages" : "RH & Planning"}
         title="E-mails et signature"
-        description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
+        description="Les e-mails d'ALTAIR partent de votre boîte Gmail, au nom du restaurant."
         actions={
           <Link
             href={canEdit ? "/administration/connexions" : "/equipe"}
@@ -178,22 +180,12 @@ export default async function MailSettingsPage() {
 
         <Card>
           <CardTitle>Ce qui est envoyé</CardTitle>
-          <ul className="space-y-2 text-sm">
-            <li>
-              <strong>Invitation</strong> : le lien pour créer son mot de passe, quand vous ouvrez l&apos;accès
-              d&apos;un salarié.
-            </li>
-            <li>
-              <strong>Planning</strong> : à chaque publication, chaque salarié reçoit ses horaires de la semaine («
-              Planning modifié » si vous republiez).
-            </li>
-            <li>
-              <strong>Absences</strong> : vous recevez chaque demande ; le salarié reçoit votre réponse.
-            </li>
-            <li>
-              <strong>Signature électronique</strong> : le salarié reçoit le document à signer, puis un code à usage
-              unique ; vous recevez tous les deux l&apos;exemplaire signé avec son certificat.
-            </li>
+          <ul className="space-y-2 text-sm" data-envois>
+            {envoisDe(viewOf(s.org)).map((e) => (
+              <li key={e.titre}>
+                <strong>{e.titre}</strong> : {e.texte}
+              </li>
+            ))}
           </ul>
           <p className="mt-3 text-xs text-muted">
             Les e-mails ne contiennent ni numéro de sécurité sociale, ni IBAN, ni salaire. Gmail limite l&apos;envoi à
