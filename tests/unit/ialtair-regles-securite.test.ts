@@ -237,7 +237,6 @@ describe("locaux et santé au travail (C06-327 à C06-331)", () => {
     "Les clients boivent plus de bière pendant la canicule ?",
     "Combien de bières vendues ?",
     "Combien de couverts pendant la canicule ?",
-    "La porte automatique est bloquée",
     "Quelles attestations de vigilance manquent ?",
     "Combien de temps garder le registre du personnel ?",
     "Prix du contrat d'entretien de la clim",

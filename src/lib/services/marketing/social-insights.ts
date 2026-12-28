@@ -26,6 +26,7 @@ import {
   type BestTime,
   type PlannedPost,
 } from "@/lib/social/insights";
+import { encoreVisible } from "@/lib/services/marketing/deja-annonce";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
 import { announcesClosure, mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
@@ -140,6 +141,7 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
       sourceKey: P.sourceKey,
       mediaIds: P.mediaIds,
       caption: P.caption,
+      visible: encoreVisible,
       visualTitle: V.title,
     })
     .from(P)
@@ -160,15 +162,16 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
     key: keyOf(r),
     caption: r.caption,
     source: r.source,
+    visible: r.visible,
   }));
 }
 
 /**
- * Parue ou encore à paraître. Un échec, ou un accord jamais donné avant la date prévue, n'est pas une publication parue : ni
- * l'idée ni le sujet ne sont pris.
+ * Parue ou encore à paraître. Un échec, un accord jamais donné avant la date prévue, ou une publication retirée partout (C04-383)
+ * n'est pas une publication parue : ni l'idée ni le sujet ne sont pris.
  */
-const counts = (p: { status: string; day: string }, today: string) =>
-  p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today);
+const counts = (p: { status: string; day: string; visible: boolean }, today: string) =>
+  p.visible && p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today);
 
 /** Avertissements de publications données : jour de fermeture (C04-370), répétition, date déjà passée dans le texte (tour 93). Ne vérifie aucun droit : appelé par listPosts. */
 export async function postWarningsUnchecked(

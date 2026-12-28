@@ -5737,7 +5737,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:clients?|clientes?|enfant|convive) (?:\\w+ ){1,7}?et (?:il |elle )?s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal)|(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
+        "chutes? (?:(?:dans|sur|a|au|en) (?:\\w+ ){1,4})?(?:d un |d une |du |de la )(?:client|cliente|enfant|convive)|(?:clients?|clientes?|enfant|convive) (?:\\w+ ){1,7}?et (?:il |elle )?s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal)|(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
       ),
     ],
     // « Qui appeler ? » demande un numéro, et non une liste (CA15-177).
@@ -5816,14 +5816,18 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambrioles?|cambriolee|braquee?s?|braquer|cambrioler|voler)|(?:avons|etes|etions) ete (?:voles?|braques?|cambrioles?)|cambriolages?|braquages?|hold up|(?:voleurs?|cambrioleurs?) (?:\\w+ ){0,3}(?:parti\\w*|enfui\\w*)|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
+        "vol (?:dans|de) (?:la |ma |notre )?caisse|ai ete (?:volee?|cambriolee?|braquee?)|(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambrioles?|cambriolee|braquee?s?|braquer|cambrioler|voler)|(?:avons|etes|etions) ete (?:voles?|braques?|cambrioles?)|cambriolages?|braquages?|hold up|(?:voleurs?|cambrioleurs?) (?:\\w+ ){0,3}(?:parti\\w*|enfui\\w*)|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
       ),
     ],
     sauf: mots("combien|quels?|quelles?|liste"),
     dit: {
       titre: "Un vol au restaurant",
       texte:
-        "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, et il est court pour un vol. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
+        "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Avant son accord, ne faites que les réparations urgentes. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
+      source: {
+        label: "Justice.fr, déclarer un vol à l'assurance",
+        url: "https://www.justice.fr/fiche/assurance-habitation-vol-cambriolage",
+      },
       page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
     },
   },

@@ -35,6 +35,7 @@ import {
   statFigures,
   SOCIAL_SOURCES,
 } from "@/lib/social/rules";
+import { encoreVisible } from "@/lib/services/marketing/deja-annonce";
 import { versionPublication, CHANGE_AVANT_SAISIE, CHANGE_AVANT_ENVOI } from "@/lib/marketing/version-vue";
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -149,6 +150,8 @@ async function refuseTwinPost(
         eq(P.establishmentId, establishmentId),
         eq(P.caption, post.caption),
         inArray(P.status, ["planifie", "a_valider", "publie", "partiel"]),
+        // Retirée à l'instant (mauvaise photo) : la refaire avec le même texte n'est pas un doublon (C04-385).
+        encoreVisible,
         gte(P.createdAt, sql`now() - interval '10 minutes'`),
       ),
     );

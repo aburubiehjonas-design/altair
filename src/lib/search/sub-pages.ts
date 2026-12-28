@@ -250,6 +250,17 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
   ],
 };
 
+/** L'accueil n'est dans aucun menu (le logo y mène) : « accueil » ou « à faire » ne le proposaient pas (C08-298). */
+const ACCUEIL: SubPage = page("/", "Accueil", "dashboard.view", [
+  "à faire",
+  "mes tâches",
+  "ce que je dois faire",
+  "quoi faire aujourd'hui",
+  "en bref",
+  "tableau de bord",
+  "page d'accueil",
+  "urgent",
+]);
 /**
  * Pages ouvertes à tous, même quand leur catégorie n'est pas dans le menu du compte : un chef de cuisine tapait « signaler une
  * panne », « aide » ou « notifications » sans jamais voir la page (C08-297). Seule la panne demande un droit.
@@ -262,10 +273,32 @@ const POUR_TOUS: ReadonlySet<string> = new Set([
   "/aide/lexique",
   "/aide/applications",
 ]);
-export const pagesPourTous = (can: (permission: string) => boolean): readonly SubPage[] =>
-  Object.values(SUB_PAGES)
-    .flat()
-    .filter((p) => POUR_TOUS.has(p.href) && (p.permission === "dashboard.view" || can(p.permission)));
+/** Pages que le droit du compte ouvre sans que son menu les montre : le nom du module, puis la page (C08-299). */
+const HORS_MENU: readonly (readonly [string, SubPage])[] = [
+  ["Administratif", page("/administratif/pannes", "Pannes et entretien", "maintenance.view")],
+  ["Administratif", page("/administratif/pannes/couts", "Coûts de réparation", "maintenance.view")],
+  ["RH & Planning", page("/rh/duerp", "Document unique (DUERP)", "compliance.view")],
+  ["Achats", page("/achats/catalogue", "Produits et prix", "purchases.view", ["prix des produits"])],
+];
+/** Qui gère la structure a déjà ces mentions dans ses réglages, sur la fiche du restaurant. */
+const MENTIONS = page("/equipe/employeur", "Mentions employeur", "team.manage", ["convention collective", "code naf"]);
+
+const A_FAIRE_RH = page("/rh", "À faire", "team.view", ["mes tâches", "ce que je dois faire", "accueil"]);
+
+/** Pages à proposer après celles du menu, avec le lieu à afficher ; une page déjà au menu n'y revient pas. */
+export function pagesHorsMenu(can: (permission: string) => boolean): readonly (readonly [string, SubPage])[] {
+  return [
+    ...(can("dashboard.view") ? [["Vue d'ensemble", ACCUEIL] as const] : []),
+    // Sans accueil, la première page du responsable RH s'appelle « À faire ».
+    ...(!can("dashboard.view") && can("team.view") ? [["RH & Planning", A_FAIRE_RH] as const] : []),
+    ...Object.values(SUB_PAGES)
+      .flat()
+      .filter((p) => POUR_TOUS.has(p.href) && (p.permission === "dashboard.view" || can(p.permission)))
+      .map((p) => ["Pour toute l'équipe", p] as const),
+    ...HORS_MENU.filter(([, p]) => can(p.permission)),
+    ...(can("team.manage") && !can("structure.manage") ? [["Équipe", MENTIONS] as const] : []),
+  ];
+}
 
 /** Pages ajoutées d'une catégorie que ce compte peut ouvrir. */
 export const subPagesOf = (c: NavCategory, can: (permission: string) => boolean): readonly SubPage[] =>

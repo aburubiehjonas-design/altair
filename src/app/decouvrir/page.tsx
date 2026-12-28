@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { ClearAfterLogout } from "@/components/site/clear-after-logout";
@@ -28,7 +29,7 @@ export const metadata: Metadata = sitePageMeta({
 
 /** Accueil du site public (affiché sur « / » pour un visiteur sans session, cf. src/proxy.ts). */
 export default async function SiteHome() {
-  const [signupOpen, places] = await Promise.all([siteSignupOpen(), siteLaunchPlaces()]);
+  const [signupOpen, places] = await Promise.all([siteSignupOpen(), offerShown() ? siteLaunchPlaces() : null]);
   const start = signupOpen
     ? { href: "/inscription", label: "Créer mon compte" }
     : { href: "/login", label: "Se connecter" };
@@ -39,7 +40,7 @@ export default async function SiteHome() {
       <Accroche start={start} />
       <Philosophie />
       <Ecosysteme />
-      <Tarifs signupOpen={signupOpen} places={places} />
+      {offerShown() && <Tarifs signupOpen={signupOpen} places={places} />}
       <Applications />
       <Metiers />
       <IaLtair />

@@ -52,6 +52,7 @@ const draft = async () => {
 describe("commande sans numéro client", () => {
   it("par défaut, l'envoi passe (avertissement seulement)", async () => {
     const id = await draft();
+    expect((await getOrder(A.ctx, id))!.customerRefRequired).toBe(false);
     await sendOrder(A.ctx, id);
     expect((await getOrder(A.ctx, id))!.order.status).toBe("sent");
   });
@@ -61,6 +62,8 @@ describe("commande sans numéro client", () => {
     expect(c.effective.requireCustomerRef).toBe(true);
     expect(c.effective.priceTolerancePct).toBe("2");
     const id = await draft();
+    // Le bon l'annonce avant l'envoi, au lieu de « Vous pouvez envoyer quand même » (CMD-370).
+    expect((await getOrder(A.ctx, id))!.customerRefRequired).toBe(true);
     await expect(sendOrder(A.ctx, id)).rejects.toThrow(/Numéro client manquant/);
     expect((await getOrder(A.ctx, id))!.order.status).toBe("draft");
     await setSupplierCustomerRefs(A.ctx, sup, [{ establishmentId: est, customerRef: "CLI-42" }]);

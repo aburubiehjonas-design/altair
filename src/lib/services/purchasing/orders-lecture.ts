@@ -13,6 +13,7 @@ import {
   unitsBeforeChangeUnchecked,
   type UnitChange,
 } from "@/lib/services/purchasing/purchases-commun";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { z } from "zod";
 import { sql, eq, and, isNotNull, isNull, inArray, desc, asc, ne } from "drizzle-orm";
@@ -322,11 +323,17 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
   const belowMinimum = francoState ? !francoState.ok : false;
   const currentRef = await customerRefFor(dbx, ctx.organizationId, o.establishmentId, o.supplierId);
   const customerRef = orderCustomerRef(o, currentRef);
+  const customerRefRequired =
+    o.status === "draft" &&
+    !customerRef &&
+    (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!.requireCustomerRef;
   return {
     order: o,
     supplier: sup!,
     establishmentName: est?.name ?? "",
     customerRef,
+    /** Réglage du restaurant : sans numéro client, l'envoi est refusé (CMD-370). */
+    customerRefRequired,
     /** Numéro de l'établissement changé depuis l'envoi : le bon garde celui qui a été transmis (affiché pour contrôle). */
     customerRefChanged: o.sentCustomerRef !== null && o.status !== "draft" && (currentRef ?? "") !== o.sentCustomerRef,
     currentCustomerRef: currentRef,

@@ -103,8 +103,8 @@ export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null)
     // Sans droit sur le stock (rôle « Finance »), « Commander » serait refusé : la liste des commandes à la place (C08-081).
     opts.inventory ? "/achats/catalogue" : "/achats/commandes",
     "/achats/receptions",
-    "/achats/accueil",
-    ...(opts.inventory ? ["/stocks/inventaires"] : []),
+    // Sans le stock, l'accueil du module renvoie aux commandes, déjà première case (CMD-378).
+    ...(opts.inventory ? ["/achats/accueil", "/stocks/inventaires"] : []),
     ...(recipes ? ["/menus"] : []),
   ];
 }
