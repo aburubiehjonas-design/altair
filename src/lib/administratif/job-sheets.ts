@@ -320,6 +320,7 @@ const FEMININE: Record<string, string> = {
   apprentie: "apprenti",
   vendeuse: "vendeur",
   livreuse: "livreur",
+  runneuse: "runner",
   hote: "hotesse",
   premiere: "1er",
   premier: "1er",
@@ -356,18 +357,25 @@ export const positionKey = (label: string) => {
   return kept.join(" ") || textKey(label);
 };
 
-/** Fiche qui couvre un intitulé de contrat : d'abord un intitulé rattaché, sinon le titre de la fiche. */
+/** Type de contrat ou horaire écrit après le poste : « Chef de rang CDI », « Serveur extra », « Commis (temps partiel) ». */
+const TERMS = /(?:^| )(?:cdi|cdd|extras?|saisonnier|temps (?:plein|partiel|complet)|\d{2} ?h(?:eures)?)(?= |$)/g;
+
+/**
+ * Fiche qui couvre un intitulé de contrat : d'abord un intitulé rattaché, puis le titre de la fiche, et enfin le poste sans son
+ * type de contrat. Une fiche « Serveur extra » écrite par le restaurant reste donc la première (C05-172).
+ */
 export function sheetFor<S extends { title: string; positions: readonly string[] }>(
   position: string | null | undefined,
   sheets: readonly S[],
 ): S | null {
   const k = position ? positionKey(position) : "";
   if (!k) return null;
-  return (
-    sheets.find((s) => s.positions.some((p) => positionKey(p) === k)) ??
-    sheets.find((s) => positionKey(s.title) === k) ??
-    null
-  );
+  const by = (key: string) =>
+    sheets.find((s) => s.positions.some((p) => positionKey(p) === key)) ??
+    sheets.find((s) => positionKey(s.title) === key) ??
+    null;
+  const bare = k.replace(TERMS, "").trim();
+  return by(k) ?? (bare && bare !== k ? by(bare) : null);
 }
 export const templateFor = (position: string) => sheetFor(position, SHEET_TEMPLATES);
 
