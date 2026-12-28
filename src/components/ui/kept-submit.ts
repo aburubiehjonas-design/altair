@@ -1,6 +1,7 @@
 "use client";
 import { startTransition, useEffect, useRef, type FormEvent } from "react";
 import { showToast } from "@/components/ui/toast";
+import { insecable } from "@/lib/format/espaces";
 import { MESSAGE_COUPURE, estMessageCoupure } from "@/lib/web/coupure-reseau";
 
 /**
@@ -9,8 +10,10 @@ import { MESSAGE_COUPURE, estMessageCoupure } from "@/lib/web/coupure-reseau";
  */
 export function showFormMessage(form: HTMLElement, message: string | null | undefined) {
   if (!message) return;
+  // L'écran colle les signes au mot (`insecable`), le message reçu non : même phrase, sans tenir compte du type d'espace.
+  const cherche = insecable(message);
   const box = [...form.querySelectorAll<HTMLElement>("[aria-live],[role=alert],[role=status],p,span")].find((e) =>
-    e.textContent?.includes(message),
+    insecable(e.textContent ?? "").includes(cherche),
   );
   if (!box) return;
   box.style.scrollMargin = "5rem 0 calc(var(--tabbar-h, 0px) + 0.5rem)";

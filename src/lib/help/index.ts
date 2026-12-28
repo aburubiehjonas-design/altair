@@ -462,7 +462,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "payer un salarié en liquide",
     ],
     unless: ["trésorerie"],
-    text: "Un salaire peut se payer en espèces jusqu'à 1 500 € par mois, si le salarié le demande, contre un reçu signé. Au-dessus : chèque ou virement. Il peut aussi demander un compte grâce au droit au compte, à la Banque de France.",
+    text: "Un salaire de moins de 1 500 € par mois se paie en espèces si le salarié le demande : vous ne pouvez pas refuser. Faites-lui signer un reçu. Au-dessus : chèque ou virement. Il peut aussi demander un compte grâce au droit au compte, à la Banque de France.",
     gerant: true,
   },
   {
@@ -1856,7 +1856,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "quitter mon apprentissage",
       "casser mon contrat d'apprentissage",
     ],
-    text: "Parlez-en d'abord à votre école : elle peut vous aider à trouver un autre restaurant. Les 45 premiers jours en entreprise, vous pouvez arrêter par écrit. Après, il faut passer par le médiateur de l'apprentissage, gratuit.",
+    text: "Parlez-en d'abord à votre école : elle peut vous aider à trouver un autre restaurant. Les 45 premiers jours en entreprise, vous pouvez arrêter par écrit. Après, voyez d'abord le médiateur de l'apprentissage. Mineur ? Un parent signe aussi.",
   },
   {
     words: ["entretien ailleurs", "entretien d'embauche", "je cherche un autre travail"],
@@ -1896,7 +1896,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "veut la note",
     ],
     unless: ["salaire", "paie", "payé"],
-    text: "Les espèces sont acceptées jusqu'à 1 000 €. Comptez devant le client et rendez la monnaie avant de ranger le billet. Le ticket se donne dès que le client le demande, et la note toujours à partir de 25 €.",
+    text: "Les espèces sont acceptées jusqu'à 1 000 €, plus pour un client qui habite à l'étranger. Comptez devant le client et rendez la monnaie avant de ranger le billet. Le ticket se donne dès que le client le demande, et la note toujours à partir de 25 €.",
   },
   {
     words: ["client veut réserver", "prendre une réservation", "réserver une table", "client a réservé"],

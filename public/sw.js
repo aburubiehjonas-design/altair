@@ -3,7 +3,8 @@
  * sur le téléphone, réseau d'abord, copie gardée en secours ; aucune autre page d'ALTAIR n'est mise en cache. La copie est
  * effacée à la page de connexion (déconnexion ou session expirée). */
 // v2 (audit ChatGPT SEC-01, v0.563) : seule la page du planning est gardée, jamais Moi, Documents, Absences, Acompte ou
-// Signature (données personnelles) ; la copie v1, qui pouvait les contenir, est effacée à l'activation.
+// Signature (données personnelles) ; la copie v1, qui pouvait les contenir, est effacée à l'activation. S'y ajoute l'écran
+// Pointer (tour 154) : nom du restaurant et boutons, pour pointer en arrivant dans une cave ou un sous-sol sans réseau.
 const MY_CACHE = "altair-mon-planning-v2";
 // Inventaire en cours sans réseau (audit Achats du 18/12/2026, AC-08, v0.589) : la page d'un inventaire (quantités et
 // produits, aucune donnée personnelle) est gardée comme Mon planning, pour se recharger dans une cave ou une chambre froide.
@@ -275,6 +276,9 @@ function parisMonday(weeks = 0) {
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 7 * weeks);
   return d.toISOString().slice(0, 10);
 }
+const POINTER = "/mon-planning/pointer";
+/** L'écran Pointer sans le code d'une borne (?b=…&t=…), qui ne vaut que quelques secondes. */
+const isPointer = (u) => u.pathname === POINTER && !u.search;
 const weekUrl = (monday) => `/mon-planning?date=${monday}`;
 /** Copie du planning pour cette adresse, ou undefined. Une copie faite la semaine passée laisse la place à celle de cette semaine. */
 async function planningCopy(c, url) {
@@ -292,13 +296,13 @@ const planningNotice = (title, text, back) =>
   );
 async function planningPage(event, url) {
   const c = await caches.open(MY_CACHE);
-  const copy = PLANNING_START.has(url.pathname) ? await planningCopy(c, url) : undefined;
+  const copy = PLANNING_START.has(url.pathname) ? await planningCopy(c, url) : isPointer(url) ? await c.match(POINTER) : undefined;
   const network = fetch(event.request).then(async (res) => {
     if (url.pathname === "/mon-planning") {
       const landed = new URL(res.url || url.href);
       if (res.ok && !res.redirected && landed.pathname === "/mon-planning") await c.put(event.request, res.clone());
       else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
-    }
+    } else if (isPointer(url)) await keepPointer(c, res, url.href);
     return res;
   });
   // La réponse tardive met quand même la copie à jour.
@@ -324,6 +328,17 @@ async function planningPage(event, url) {
     return Response.error();
   }
 }
+/** Garde l'écran Pointer, ou retire sa copie quand le restaurant a coupé le pointage au téléphone (retour au planning). */
+async function keepPointer(c, res, asked) {
+  const landed = new URL(res.url || asked, self.location.origin).pathname;
+  if (landed === "/login") return void (await caches.delete(MY_CACHE));
+  // Le navigateur suit lui-même les redirections d'une page : ici, elle n'a ni adresse d'arrivée ni statut.
+  if (res.type !== "opaqueredirect" && !res.ok) return;
+  if (res.type === "opaqueredirect" || landed !== POINTER) return void (await c.delete(POINTER));
+  const html = await res.clone().text();
+  await c.put(POINTER, new Response(html, { status: 200, headers: res.headers }));
+  return html;
+}
 /** Cette semaine et la suivante, avec les fichiers dont elles ont besoin : prêtes dès la première connexion. */
 async function keepPlanning() {
   const c = await caches.open(MY_CACHE);
@@ -340,6 +355,9 @@ async function keepPlanning() {
     for (const f of filesOf(html)) files.add(f);
     for (const m of html.matchAll(/\/brand\/[\w./-]+\.(?:svg|png)/g)) files.add(m[0]);
   }
+  const punch = await fetch(POINTER, { credentials: "same-origin", headers: { Accept: "text/html" } }).catch(() => null);
+  const html = punch && (await keepPointer(c, punch, POINTER));
+  if (html) for (const f of filesOf(html)) files.add(f);
   for (const f of files) if (!(await c.match(f))) await c.add(f).catch(() => {});
   await trimStatic();
   // Semaines passées ouvertes auparavant : inutiles hors ligne, elles ne s'accumulent plus.

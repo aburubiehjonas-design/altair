@@ -143,6 +143,33 @@ export function phoneNext(last: ClockKind | null, day: string, now: Date): { nex
   return { next: eve ? [...next, "in"] : next, eve };
 }
 
+/**
+ * Pointages faits sans réseau qui répètent ce qui est déjà pointé (tour 155) : une arrivée gardée sur le téléphone alors que la
+ * borne avait la sienne. Acceptés avec les autres, ils ouvraient une période sans fin et la journée perdait ses heures.
+ * `events` : la journée d'un salarié dans un restaurant, sans les pointages annulés. Rien n'est annulé d'office : le
+ * responsable sait si c'est un double ou un départ oublié.
+ */
+export function repeatedPending(
+  events: readonly { id: string; kind: string; at: Date; status: string }[],
+): Set<string> {
+  const ev = events.filter((e) => e.status !== "annule").sort((a, b) => a.at.getTime() - b.at.getTime());
+  const follows = (last: string | null, kind: string) =>
+    allowedNext(last as ClockKind | null).includes(kind as ClockKind);
+  const out = new Set<string>();
+  let last: string | null = null;
+  ev.forEach((e, i) => {
+    if (e.status === "a_valider") {
+      const after = ev[i + 1];
+      const repeatsBefore = last !== null && !follows(last, e.kind);
+      const repeatsAfter =
+        after?.status === "ok" && after.kind === e.kind && follows(last, after.kind) && !follows(e.kind, after.kind);
+      if (repeatsBefore || repeatsAfter) return void out.add(e.id);
+    }
+    last = e.kind;
+  });
+  return out;
+}
+
 export type ClockEventLite = { kind: ClockKind; at: Date };
 export type ClockSession = {
   start: Date;

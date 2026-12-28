@@ -5,6 +5,8 @@
 **28/12/2026 (v0.3280)** : aide, les questions pleines de fautes sont relues par le son, réponses de cuisine et de salle pour le gérant (tours 185 à 187).
 **28/12/2026 (v0.3282.0)** : HACCP, tours 129 à 131 : IA.LTAIR répond juste à dix-sept questions de cuisine de plus, et la température la plus haute d'une période est le vrai plus haut relevé (C01-505 à C01-507).
 
+**28/12/2026 (v0.3287.0)** : Google, tour 118 de l'audit : moins d'alertes pour rien sur les compliments (CA21-12, CA21-14).
+**28/12/2026 (v0.3286.0)** : Google, tours 115 à 117 de l'audit : faits graves reconnus dans 12 langues, soirée exceptionnelle qui déborde sur le lendemain expliquée (C21-279 à C21-281).
 **28/12/2026 (v0.3266.0)** : Google, tours 113 et 114 de l'audit : fiche passée sous un autre compte Google retrouvée sans rien perdre, alcool servi à un mineur reconnu dans toutes les langues (C21-277, C21-278).
 **28/12/2026 (v0.3269.0)** : HACCP, tours 126 à 128 : un refroidissement qui démarre déjà froid est refusé avec l'explication, et IA.LTAIR ne dit plus « huile à changer » quand elle vient de l'être (C01-496 à C01-504).
 **28/12/2026 (v0.3270)** : aide, réponses pour l'équipe en plein service et pour les jours difficiles du gérant (tours 182 à 184).
@@ -402,6 +404,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - v0.3274.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 168 à 170. Un geste annulé dans le document unique ne demande plus de publier (C06-373), échéance ou organisme effacé d'un rapport retiré aussi du registre (C06-374).
+- v0.3288.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 175 à 177. Actions au nom long dans la cloche (C06-376), réparation gratuite dans les coûts (C06-377), motif d'un devis retiré gardé en entier (C06-378).
 - v0.3277.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 171 à 174. La cloche garde le nom des actions de prévention tel qu'il est écrit (C06-375).
 - v0.3263.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 165 à 167. Règles de sécurité d'IA.LTAIR resserrées pour laisser le stock, les horaires et les machines à leur sujet (C06-371), collègue blessé et dépanneur qui ne vient pas (C06-372).
 - v0.3255.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 163 et 164. Questions de l'équipe à IA.LTAIR, dont une blessure qui donne d'abord les premiers gestes (C06-369), sécurité d'un seul restaurant ou comparaison (C06-370).
