@@ -294,6 +294,16 @@ export async function updateReply(
   return { comment: str(o.comment), updateTime: str(o.updateTime), state: str(o.reviewReplyState) };
 }
 
+/** Retire la réponse de la fiche (DELETE …/reply). Déjà retirée (404) : c'est fait. */
+export async function deleteReply(token: string, reviewName: string, f: GoogleFetcher = defaultFetcher()) {
+  if (!REVIEW_RE.test(reviewName)) throw new GoogleError("Avis Google invalide.");
+  try {
+    await call(token, "DELETE", `${GBP_V4}/${reviewName}/reply`, f);
+  } catch (e) {
+    if (!(e instanceof GoogleError) || e.status !== 404) throw e;
+  }
+}
+
 /* ───────── Lecture d'un avis Google ───────── */
 
 const STARS: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };

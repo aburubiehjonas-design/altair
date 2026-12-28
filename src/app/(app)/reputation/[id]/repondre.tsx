@@ -18,6 +18,7 @@ export function Repondre({
   sent,
   canPublish,
   cancelled,
+  withdrawn,
   online,
   removed,
 }: {
@@ -25,6 +26,7 @@ export function Repondre({
   sent: ReturnType<typeof sentimentOf>;
   /** Fiche Google reliée : la réponse part d'ici. */ canPublish: boolean;
   /** Texte d'une réponse annulée, à reprendre. */ cancelled: string | null;
+  /** Ce texte était en ligne et vient d'être retiré. */ withdrawn: boolean;
   /** Réponse visible sur Google. */ online: boolean;
   /** Réponse retirée de Google. */ removed: boolean;
 }) {
@@ -42,7 +44,7 @@ export function Repondre({
           </div>
         )}
         {canPublish ? (
-          <PublierSurGoogle g={g} cancelled={cancelled} online={online} removed={removed} />
+          <PublierSurGoogle g={g} cancelled={cancelled} withdrawn={withdrawn} online={online} removed={removed} />
         ) : (
           <EnregistrerReponse g={g} cancelled={cancelled} />
         )}
@@ -55,11 +57,13 @@ export function Repondre({
 function PublierSurGoogle({
   g,
   cancelled,
+  withdrawn,
   online,
   removed,
 }: {
   g: Fiche;
   cancelled: string | null;
+  withdrawn: boolean;
   online: boolean;
   removed: boolean;
 }) {
@@ -89,7 +93,9 @@ function PublierSurGoogle({
           <p className="text-xs font-medium" data-reponse-annulee>
             {r.replyText
               ? "C'est le texte de la modification annulée. Rien n'a changé sur Google."
-              : "C'est le texte de la réponse annulée. Rien n'est parti sur Google."}
+              : withdrawn
+                ? "C'est la réponse retirée de Google. Elle n'est plus visible des clients."
+                : "C'est le texte de la réponse annulée. Rien n'est parti sur Google."}
           </p>
         )}
         {r.replyText ? (

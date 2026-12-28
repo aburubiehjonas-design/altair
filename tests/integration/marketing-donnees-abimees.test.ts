@@ -105,6 +105,7 @@ const FICHES: Record<string, Geste> = {
   getReview: (c, i) => re.getReview(c, i),
   assignReview: (c, i) => re.assignReview(c, i, null),
   publishReply: (c, i) => au.publishReply(c, i, "Merci beaucoup"),
+  removePublishedReply: (c, i) => au.removePublishedReply(c, i, "Merci"),
   publishNow: (c, i) => au.publishNow(c, i),
   cancelScheduledReply: (c, i) => au.cancelScheduledReply(c, i),
   editScheduledReply: (c, i) => au.editScheduledReply(c, i, "Merci beaucoup"),
