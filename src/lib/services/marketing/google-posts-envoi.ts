@@ -14,7 +14,7 @@ import {
   updateLocalPostText,
   GoogleError,
 } from "@/lib/google/business";
-import { inPublishHours, MAX_ATTEMPTS, retryAt } from "@/lib/google/publishing";
+import { inPublishHours, MAX_ATTEMPTS, passClock, retryAt } from "@/lib/google/publishing";
 import { type GooglePostStatus, postProblems } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay } from "@/lib/social/rules";
@@ -110,6 +110,7 @@ export async function publishDueGooglePosts(
     res.outsideHours = true;
     return res;
   }
+  const clock = passClock(now);
   const O = schema.organizations;
   const stale = new Date(now.getTime() - 30 * 60_000);
   // Sans l'image ni limite ici : une actualité en attente d'accès ne retient jamais les suivantes (C12-041). L'actualité
@@ -179,6 +180,11 @@ export async function publishDueGooglePosts(
       const st = await settingsRow(organizationId, establishmentId, dbx);
       for (const { id, status: was } of list) {
         if (sends >= SENDS_PER_PASS) return res;
+        const at = clock();
+        if (!inPublishHours(at)) {
+          res.outsideHours = true;
+          return res;
+        }
         const [p] = await dbx.select().from(P).where(eq(P.id, id));
         // Annulée ou reprise par une personne depuis le début de la passe.
         if (!p || p.status !== was) continue;
@@ -187,8 +193,8 @@ export async function publishDueGooglePosts(
         try {
           r =
             p.status === "publishing"
-              ? await reconcile(p, token, loc, now, dbx, f)
-              : await publishOne(p, st, token, loc, appUrl, now, dbx, f);
+              ? await reconcile(p, token, loc, at, dbx, f)
+              : await publishOne(p, st, token, loc, appUrl, at, dbx, f);
         } catch (e) {
           // Une actualité en erreur ne retient jamais celles des autres établissements ; déjà partie, `reconcile` la retrouvera.
           console.error("[actualités Google] publication", p.id, safeError(e));
@@ -746,9 +752,10 @@ export async function runGooglePosts(
 ) {
   // Son échec est signalé à la fin : il n'empêche ni la préparation ni la publication des autres restaurants (C12-048).
   const retard = chacun("actualités Google en retard");
+  const clock = passClock(now);
   const expired = await expireGoogleDrafts(now, dbx, retard);
   const generated = await generateGooglePostDrafts(now, dbx);
-  const pub = await publishDueGooglePosts(now, appUrl, dbx, f);
+  const pub = await publishDueGooglePosts(clock(), appUrl, dbx, f);
   retard.conclure();
   return { expired, generated, ...pub };
 }

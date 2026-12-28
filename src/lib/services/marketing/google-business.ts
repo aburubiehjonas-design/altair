@@ -60,6 +60,7 @@ import {
   type Tx,
 } from "@/lib/services/marketing/google-connection";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { passClock } from "@/lib/google/publishing";
 import { pickDueListings } from "@/lib/reputation/sync-budget";
 import {
   OPEN_PUBLICATION,
@@ -524,6 +525,7 @@ async function noterErreur(
  */
 export async function runGoogleReviews(now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher) {
   const out = { orgs: 0, synced: 0, added: 0, published: 0, rejected: 0 };
+  const clock = passClock(now);
   if (!googleConfigured()) return out;
   // Avant la v0.899, le refus d'une seule fiche mettait tout le compte en erreur : ces comptes sont rouverts d'eux-mêmes.
   await dbx
@@ -624,13 +626,13 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
       for (const d of due) {
         if (d.orgId !== r.orgId) continue;
         const e = r.listings.find((x) => x.id === d.key)!;
-        const res = await syncGoogleReviews(r.ctx, e.establishmentId!, now, dbx, f);
+        const res = await syncGoogleReviews(r.ctx, e.establishmentId!, clock(), dbx, f);
         out.synced++;
         out.added += res.added;
       }
-      out.published += (await publishDueReplies(r.orgId, now, dbx, f)).published;
-      out.rejected += (await recheckPublished(r.orgId, now, dbx, f)).rejected;
-      await recheckListingPhotos(r.orgId, now, dbx, f);
+      out.published += (await publishDueReplies(r.orgId, clock(), dbx, f)).published;
+      out.rejected += (await recheckPublished(r.orgId, clock(), dbx, f)).rejected;
+      await recheckListingPhotos(r.orgId, clock(), dbx, f);
     } catch (e) {
       console.error("[google] organisation", r.orgId, e instanceof PermissionDeniedError ? e.message : safeError(e));
     }
