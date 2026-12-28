@@ -960,7 +960,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
+        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes?|frelons?|punaises|crottes|insectes?|nuisibles?|charancons?",
       ),
       mots(
         "passe|passee?s?|traverse|court|couru|il y a|y a|j ai|on a|vus?|trouve\\w*|partout|pleins?|envahi\\w*|dans|sur|sous|des|plein de",

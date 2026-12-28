@@ -106,6 +106,327 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 132.
+  {
+    si: [
+      mots("(?:expert )?comptable"),
+      mots("vacances|conges?|absente?|ne repond (?:pas|plus)|injoignable|ferme|malade"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Votre comptable n'est pas joignable",
+      texte:
+        "Les dates ne bougent pas pendant son absence : TVA, déclaration des salaires et paiement de l'URSSAF restent dus. Demandez à son cabinet qui le remplace, et par e-mail la liste de ce qui est à payer ou à envoyer avant son retour. Si une date approche et que personne ne répond, contactez directement l'organisme et expliquez la situation avant la date, pas après.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("boissons?|bieres?|sodas?"),
+      mots("dangereu\\w*|risque|perdue?s?"),
+      mots("tiedes?|chaude?s?|froid|frais"),
+    ],
+    sauf: mots("combien|lait|jus|stock|perime\\w*|ouverte?s?"),
+    dit: {
+      titre: "Un frigo à boissons pas assez froid",
+      texte:
+        "Pour des bières, des sodas et des eaux fermés, ce n'est pas un danger : elles seront seulement moins bonnes à servir. Retirez par contre tout ce qui est fragile : lait, crème, jus frais, bouteilles ouvertes et garnitures, et mettez-les dans un frigo entre 0 et 4 °C. Nettoyez la grille, vérifiez le joint de la porte et le réglage, puis reprenez la température une heure après.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("police|gendarmes?|gendarmerie|policiers?"),
+      mots("cameras?|video ?surveill\\w*|videos?|images|enregistrements?"),
+    ],
+    sauf: mots("tiktok|combien de temps"),
+    dit: {
+      titre: "La police demande les images des caméras",
+      texte:
+        "Restez coopératif, et demandez une demande écrite : une réquisition, avec le nom et le service du policier. Vous remettez alors seulement les images demandées, sur la bonne période. Notez la date, l'heure et à qui vous les avez données, et gardez une copie de la demande. Mettez vite les images à l'abri : elles s'effacent d'elles-mêmes après quelques jours ou un mois. Ne les donnez jamais à un client ou à un voisin.",
+      source: {
+        label: "CNIL, la vidéosurveillance dans les commerces",
+        url: "https://www.cnil.fr/fr/la-videosurveillance-dans-les-commerces",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("telephones?|portables?|smartphones?"),
+      mots("interdi\\w*|confisqu\\w*|defendre|ranger|limiter|autoriser"),
+      mots("service|travail|cuisine|salle|salariee?s?|serveu\\w*|employee?s?|equipe|commis|personnel"),
+    ],
+    sauf: mots("numero|combien|vole\\w*|clients?"),
+    dit: {
+      titre: "Le téléphone pendant le service",
+      texte:
+        "Vous pouvez demander de le ranger en cuisine et pendant le service : l'hygiène, la sécurité et le travail avec les clients le justifient. Une interdiction totale, pauses comprises, serait excessive. Écrivez la règle dans une note de service ou le règlement intérieur, dites où laisser les téléphones et comment joindre la personne en cas d'urgence. Ne le confisquez pas et ne lisez jamais son contenu : si la règle n'est pas suivie, faites un rappel, puis un avertissement.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "repeindre|peinture|travaux|renover|renovation|refaire (?:la |le |les |ma |mon |une )?(?:salle|cuisine|sol|facade|terrasse|decor\\w*|toilettes)",
+      ),
+      mots("salle|cuisine|restaurant|fermer|ouverte?|sol|facade|terrasse|toilettes|decor\\w*|etablissement"),
+    ],
+    sauf: mots(
+      "combien|(?:dans|de) la rue|devant|voisins?|budget|amorti\\w*|factures?|bruit|proprietaire|bailleur|mairie",
+    ),
+    dit: {
+      titre: "Faire des travaux dans le restaurant",
+      texte:
+        "Pour une peinture ou un sol, prenez vos jours de fermeture ou une semaine calme : l'odeur, la poussière et les échafaudages ne vont pas avec des clients ou des aliments. En cuisine, arrêtez la préparation, sortez ou couvrez les denrées, puis nettoyez et désinfectez avant de reprendre. Relisez votre bail avant tout gros travail. Si vous touchez aux murs, aux sorties, à la façade ou aux accès, demandez d'abord à la mairie : une autorisation est souvent nécessaire.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|gens|tables?"),
+      mots(
+        "(?:vole\\w*|piqu\\w+|embarqu\\w+|part\\w* avec|emport\\w+|repart\\w* avec|pren\\w+) (?:\\w+ ){0,2}(?:verres?|couverts?|assiettes?|tasses?|cendriers?|serviettes?|salieres?|deco\\w*|carafes?|vaisselle)",
+      ),
+    ],
+    sauf: mots("combien|doggy|restes?|a emporter"),
+    dit: {
+      titre: "Des clients emportent la vaisselle",
+      texte:
+        "C'est courant avec les beaux verres. Débarrassez dès que le verre est vide, et ne laissez pas de pièce de valeur sur les tables dehors. Proposez le verre à la vente avec votre nom dessus : certains préfèrent l'acheter. Si vous voyez le geste, dites avec le sourire « je vous débarrasse ? », sans fouiller le sac : vous n'en avez pas le droit. Notez les verres perdus, pour savoir si cela vaut un modèle moins cher.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("inspect\\w+|controleu\\w+|agents?|services? d hygiene"),
+      mots("gouter|goutee?|prelev\\w*|echantillons?|emporter (?:un |des )?(?:plats?|produits?|aliments?)"),
+    ],
+    sauf: mots("combien|prelevement (?:bancaire|automatique|a la source)"),
+    dit: {
+      titre: "Un inspecteur prélève un plat",
+      texte:
+        "Vérifiez d'abord sa carte professionnelle. Un contrôleur ne goûte pas un plat pour vous noter, mais il peut en prélever un échantillon pour l'analyser. Ne l'en empêchez pas. Demandez un document qui dit ce qui est prélevé, quand et par qui, puis demandez les résultats au service qui est venu. Notez le plat, sa date de fabrication et le lot des produits.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|grossiste|brasseur"),
+      mots("(?:remise|escompte|reduction|rabais|\\d+(?:,\\d+)? ?%)"),
+      mots("comptant|cash|tout de suite|d avance|plus vite|plus tot|sous \\d+ jours|escompte"),
+    ],
+    sauf: mots("client"),
+    dit: {
+      titre: "Une remise pour payer plus tôt",
+      texte:
+        "C'est souvent une bonne affaire, si votre compte le permet : 3 % sur 1 000 €, c'est 30 € gagnés pour avoir payé quelques semaines plus tôt. Aucun placement ne rapporte autant. Vérifiez deux choses : que le compte reste au-dessus de zéro après les salaires et les charges, et que la remise est écrite sur la facture. Ne payez jamais avant d'avoir reçu et vérifié la marchandise.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/(?<= |^)(?:rembourser|annuler)(?= ).*(?<= )(?:additions?|caisse|tickets?)(?= |$)/],
+    sauf: mots(
+      "combien|fournisseurs?|creer|erreurs?|trou|manqu\\w*|ecarts?|salariee?s?|serveu\\w*|employee?s?|casse\\w*",
+    ),
+    dit: {
+      titre: "Annuler ou rembourser une addition en caisse",
+      texte:
+        "Faites-le dans votre logiciel de caisse, jamais dans ALTAIR : retrouvez le ticket, puis choisissez l'annulation ou l'avoir. Le ticket d'origine reste, et un second ticket le corrige : c'est normal, une vente encaissée ne s'efface pas. Rendez l'argent par le même moyen : sur la carte si le client a payé par carte. Écrivez la raison et gardez les deux tickets.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "changer d horaires?|autres? horaires?|amenager (?:ses |les )?horaires?|(?:finir|partir|commencer) plus (?:tot|tard)",
+      ),
+      mots("tous les|chaque|toutes les"),
+      mots("salariee?|serveu\\w*|employee?|cuisini\\w*|commis|plongeu\\w*"),
+    ],
+    sauf: mots("combien|echang\\w*"),
+    dit: {
+      titre: "Un salarié demande d'autres horaires",
+      texte:
+        "Demandez-lui pourquoi, sans exiger de détail privé : une garde d'enfant ou un traitement ne se règle pas comme une simple envie. Regardez si son poste peut être tenu ce jour-là, puis essayez pendant un mois. S'il est à temps partiel et que ses jours sont écrits dans le contrat, faites un avenant signé. Vous pouvez refuser, avec une raison liée au service et la même règle pour tous.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("mis(?:e|er|es)? a pied|mettre a pied|mettre \\w+ a pied")],
+    sauf: mots("combien de (?:salaries|serveurs)|notee?s?"),
+    dit: {
+      titre: "Une mise à pied",
+      texte:
+        "Il y en a deux. La mise à pied disciplinaire est une sanction : quelques jours sans travail ni salaire, jamais plus que la durée écrite dans votre règlement intérieur. La mise à pied conservatoire écarte la personne le temps d'une procédure pour faute grave. Dans les deux cas : une convocation écrite, un entretien, puis une décision au moins 2 jours ouvrables et au plus un mois après. Agissez dans les deux mois qui suivent les faits. Une erreur coûte cher : faites relire par un avocat ou votre syndicat.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:chaise|tabouret|banquette|banc|table|fauteuil)s? (?:\\w+ ){0,2}(?:casse\\w*|cede\\w*|effondre\\w*|lache\\w*)",
+      ),
+      mots("clients?|clientes?|quelqu un|enfant|monsieur|dame"),
+    ],
+    sauf: mots("combien|acheter|(?:client|cliente|enfant) a casse"),
+    dit: {
+      titre: "Une chaise qui casse sous un client",
+      texte:
+        "Occupez-vous d'abord de la personne : demandez où elle a mal, ne la relevez pas de force, et appelez le 15 ou le 112 si elle a mal au dos, à la tête ou ne peut pas se lever. Gardez la chaise et prenez des photos. Notez l'heure, le nom, le téléphone et les témoins. Prévenez votre assurance responsabilité civile, sans promettre d'argent. Retirez les chaises du même modèle et vérifiez-les une par une.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("entreprise|societe|bureau|chantier|ecole|association|hotel"),
+      mots("\\d+ (?:repas|menus|couverts|plateaux|dejeuners)"),
+      mots("par jour|par semaine|tous les (?:jours|midis)|chaque (?:jour|midi|semaine)|regulier\\w*"),
+    ],
+    sauf: mots("combien (?:j ai|on a)|personnel|vendus?"),
+    dit: {
+      titre: "Une entreprise veut des repas réguliers",
+      texte:
+        "Bonne nouvelle, si la cuisine suit. Fixez un menu unique avec deux choix, une heure et un nombre minimum. Calculez d'abord votre coût pour un repas, puis une remise qui laisse encore une vraie marge : 5 à 10 % suffit souvent. Écrivez tout : prix, durée, délai d'annulation, paiement à la fin du mois. Commencez par un essai d'un mois. Attention au délai de paiement : vous achetez avant d'être payé.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:faire|fais|fait|accorder|donner) (?:un |une )(?:prix|remise|tarif)"),
+      mots("entreprises?|societes?|habitues?|regulier\\w*"),
+    ],
+    sauf: mots("combien (?:de remises|j ai)|fournisseurs?"),
+    dit: {
+      titre: "Faire un prix à un gros client",
+      texte:
+        "Oui, contre quelque chose : un nombre minimum, un jour calme ou un paiement rapide. Partez du coût d'un repas, et non du prix de la carte : une remise de 10 % peut manger la moitié du bénéfice. Restez entre 5 et 10 %, ou offrez plutôt le café ou le dessert, qui vous coûtent moins. Écrivez la remise, sa durée et ses conditions.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:pas (?:assez )?|mal |peu )cuite?s?"), mots("servi\\w*|client\\w*|mange\\w*|envoye\\w*|assiette")],
+    sauf: mots("combien|boeuf|agneau|magret|entrecote|steaks?|legumes?|pates?|riz|frites?|pain|pizzas?|gateaux?"),
+    dit: {
+      titre: "Un plat servi pas assez cuit",
+      texte:
+        "Reprenez l'assiette tout de suite, excusez-vous et servez un autre plat. Si c'est de la volaille, du porc, de la viande hachée, un poisson ou un œuf, et que la personne en a mangé, dites-le-lui franchement : elle doit appeler un médecin si elle a de la fièvre, des vomissements ou mal au ventre, et vite pour un enfant, une femme enceinte ou une personne âgée. Vérifiez les autres assiettes, notez l'heure et la table, et mesurez la cuisson à cœur : 70 °C pour ces viandes.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("parmesan|gorgonzola|grana|comte|roquefort|fromages?|presure"), mots("vegetarien\\w*|vegan\\w*")],
+    sauf: mots("combien|vendus?"),
+    dit: {
+      titre: "Le fromage et les végétariens",
+      texte:
+        "Attention au parmesan : la recette de l'appellation demande une présure animale, tirée de l'estomac du veau. Beaucoup de végétariens n'en mangent pas. Prenez un fromage dont l'étiquette dit « présure végétale » ou « microbienne », et écrivez-le sur la carte. Aucun fromage ne convient à un client vegan, sauf s'il est fait sans lait. Dans le doute, dites au client ce que vous utilisez.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?"),
+      mots("uber\\w*|deliveroo|just eat|plateforme|coursiers?"),
+      mots("pas venu|venu pas|vient pas|toujours pas|en retard|n est pas (?:la|passe)|jamais (?:venu|passe)"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Le livreur de la plateforme ne vient pas",
+      texte:
+        "Regardez la commande sur la tablette : l'heure prévue change souvent. Contactez l'aide de la plateforme depuis cette commande, et demandez un autre livreur. Gardez le plat au chaud à 63 °C au moins, ou refaites-le si l'attente est longue. Prenez une photo du sac prêt et de l'heure. Si la commande est annulée alors que votre plat était prêt, demandez le remboursement à la plateforme : son contrat dit dans quels cas.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:arreter|quitter|resilier|stopper|abandonner|supprimer) (?:avec )?(?:uber(?: eats)?|deliveroo|just eat|(?:la |les )?(?:plateformes?|livraisons?))",
+      ),
+    ],
+    sauf: mots("combien|pause|ce soir|aujourd hui|demain|maintenant"),
+    dit: {
+      titre: "Quitter une plateforme de livraison",
+      texte:
+        "Regardez d'abord ce qu'elle vous laisse : les ventes, moins la commission, les emballages et les ingrédients. Si le reste est faible, essayez avant une carte plus courte ou des prix plus hauts sur la plateforme. Pour partir, lisez votre contrat : il fixe le préavis et ce qui se passe avec la tablette. Prévenez vos clients et proposez le retrait sur place. Téléchargez vos relevés avant la fermeture du compte.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:voisins?|voisine|mairie|syndic|police|copropriete)"),
+      mots("(?:ferme|fermer|fermions|arrete|arreter)"),
+      mots("\\d{1,2} ?h(?:eures?)?|plus tot|minuit"),
+    ],
+    sauf: mots("combien|ventes?|fermeture (?:administrative)"),
+    dit: {
+      titre: "On vous demande de fermer plus tôt",
+      texte:
+        "Un voisin ne peut pas vous l'imposer : l'heure de fermeture vient de l'arrêté du préfet ou de la mairie, et parfois du règlement de l'immeuble. Mais le bruit peut être puni, même dans vos heures. Écoutez-le, demandez les jours et les heures, et proposez un geste précis : terrasse rentrée plus tôt, porte fermée, poubelles le matin. Si c'est la mairie ou la police, demandez le texte écrit et respectez-le pendant que vous vérifiez.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:reduire|baisser|negocier|diminuer) (?:les |mes |ses )?(?:frais|commissions?) (?:bancaires?|de (?:la )?(?:banque|carte|cb)|cb|tpe)",
+      ),
+    ],
+    dit: {
+      titre: "Réduire ses frais bancaires",
+      texte:
+        "Séparez deux choses : l'abonnement du compte et la commission sur chaque paiement par carte. Demandez à votre banque le détail d'un mois, puis deux offres ailleurs pour les mêmes montants. Dites votre volume de cartes : c'est lui qui fait baisser le taux. Vérifiez aussi la location du terminal, les cartes titres-restaurant et les frais que vous n'utilisez pas. Changer de terminal sans changer de banque est possible.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:trouve|trouver|avoir|obtenir|telecharger|recuperer|demander) (?:\\w+ ){0,2}(?:kbis|extrait k)|kbis (?:\\w+ )?(?:ou|gratuit\\w*|en ligne)",
+      ),
+    ],
+    sauf: mots("combien de"),
+    dit: {
+      titre: "Obtenir un Kbis",
+      texte:
+        "Connectez-vous avec une identité numérique sur MonIdenum, le service des greffes : le dirigeant y télécharge le Kbis de sa société gratuitement. Sinon, il s'achète sur le site officiel Infogreffe. On vous demande souvent un extrait de moins de 3 mois : regardez sa date avant de l'envoyer. Rangez-le ensuite dans vos documents ALTAIR.",
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("homards?|langoustes?|truffes?|caviar|foie gras|wagyu|coquilles? saint jacques"),
+      mots("commander|acheter|proposer|mettre|carte|rentable|chef"),
+    ],
+    sauf: mots("combien|vendus?|temperature|conserver|stock"),
+    dit: {
+      titre: "Un produit de luxe à la carte",
+      texte:
+        "Essayez sans risque : une petite quantité, sur réservation ou en plat du jour, deux soirs seulement. Calculez le coût de l'assiette entière avant de commander, casse et pertes comprises. Un prix à 30 % de coût peut être trop haut pour vos clients : regardez plutôt les euros gagnés par assiette. Vendez-le à voix haute et prévoyez quoi faire du reste.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:arret|certificat) (?:maladie |medical )?(?:de |d )?(?:\\d+|un|deux|trois|quelques) (?:jours?|semaines?)|certificat medical",
+      ),
+      mots("serveu\\w+|commis|salariee?|employee?|plongeu\\w+|cuisini\\w+|barman|runner|apprentie?|chef|il|elle"),
+    ],
+    sauf: mots("combien|sport|visite|aptitude|embauche|stagiaire"),
+    dit: {
+      titre: "Un arrêt de travail reçu",
+      texte:
+        "Notez l'absence dans ALTAIR avec ses dates, et envoyez l'arrêt à votre cabinet de paie le jour même : il fait l'attestation de salaire pour l'Assurance Maladie. Un simple certificat n'est pas un arrêt de travail : demandez le volet destiné à l'employeur. Ne faites pas travailler la personne pendant l'arrêt, même si elle le propose. Prévoyez ensuite son remplacement : un collègue, un extra ou un CDD.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 131.
   {
     si: [mots("bornes? de (?:commande|caisse)|commander sur (?:une )?borne|kiosque de commande")],
