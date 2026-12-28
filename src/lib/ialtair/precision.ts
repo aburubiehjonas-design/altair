@@ -967,8 +967,8 @@ export interface MoisClasses {
   sujet: IntentionId;
   /** `moyenne` : « mes charges moyennes par mois », les mois finis et connus seulement (C19-421). */
   sens: "haut" | "bas" | "moyenne";
-  /** « Mes charges moyennes par semaine » : les semaines entières, au lieu des mois (C19-423). */
-  pas?: "semaine";
+  /** « Mes charges moyennes par semaine » (C19-423), « TVA par trimestre » (C19-475) : les parts entières, au lieu des mois. */
+  pas?: "semaine" | "trimestre" | "semestre";
 }
 /** « Salaire moyen par mois » au singulier est celui d'une personne ; « ticket moyen par mois » est déjà une moyenne. */
 const PAS_UNE_MOYENNE =
@@ -1022,6 +1022,17 @@ export function moisAClasser(texte: string): MoisClasses | null {
     return null;
   const [, nom, sujet] = poste;
   const depense = nom === "charges" || nom === "personnel" || nom === "matiere";
+  // « Masse salariale par trimestre » : une ligne par trimestre, et non le seul trimestre en cours. Le résultat a déjà la sienne.
+  const longue = /(?<= |^)(?:par|chaque|quel) (trimestre|semestre)(?= |$)/.exec(texte)?.[1] as MoisClasses["pas"];
+  if (longue)
+    return nom === "resultat" || /(?<= |^)(?:combien|fixes?|variables?|hors|sans|sauf)(?= |$)/.test(texte)
+      ? null
+      : {
+          poste: nom,
+          sujet,
+          sens: MOYEN.test(texte) && nom !== "ticket" ? "moyenne" : /(?<= |^)moins(?= |$)/.test(texte) ? "bas" : "haut",
+          pas: longue,
+        };
   const pas = pasDeLaMoyenne(texte);
   if (pas === "mois" && nom !== "resultat") return { poste: nom, sujet, sens: "moyenne" };
   if (pas === "semaine" && nom !== "couverts") return { poste: nom, sujet, sens: "moyenne", pas: "semaine" };
