@@ -7,6 +7,7 @@ import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { accord, pluriel } from "@/lib/format/pluriel";
+import { controlsIn } from "@/lib/haccp/now";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -1215,14 +1216,17 @@ export const haccp: Reponseur = async (d) => {
     releves &&
     !taches.length &&
     !(await Promise.all(ouverts.map(({ s }) => todayRound(d.ctx, s.id, d.now)))).some((x) => x.length);
-  const retard = taches.filter(({ t }) => t.state === "en_retard").length;
+  // Une tournée de 8 frigos compte 8 contrôles, comme sur l'accueil et le HACCP du jour : la réponse disait « 18 contrôles »
+  // pour 18 tâches, quand la page en annonçait 10 rien qu'en retard (C01-474).
+  const enTout = controlsIn(taches.map((x) => x.t));
+  const retard = controlsIn(taches.flatMap(({ t }) => (t.state === "en_retard" ? [t] : [])));
   const faits = releves ? 0 : tous.reduce((n, x) => n + x.r.doneToday, 0);
   return blocChiffres("haccp", d, null, {
     titre: releves ? "Relevés de température aujourd'hui" : "HACCP aujourd'hui",
     texte: !ouverts.length
       ? "Établissement fermé aujourd'hui : rien à faire en HACCP."
       : taches.length
-        ? `${releves ? pluriel(taches.length, "relevé de température", "relevés de température") : pluriel(taches.length, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
+        ? `${releves ? pluriel(enTout, "relevé de température", "relevés de température") : pluriel(enTout, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
         : sansAppareil
           ? "Aucun appareil n'est suivi en température dans ALTAIR."
           : releves
@@ -1230,7 +1234,12 @@ export const haccp: Reponseur = async (d) => {
             : faits
               ? "Tous les contrôles prévus jusqu'ici sont faits."
               : "Aucun contrôle n'est prévu pour le moment.",
-    points: faits ? [`${pluriel(faits, "contrôle fait", "contrôles faits")} aujourd'hui.`] : [],
+    points: [
+      ...(enTout > taches.length
+        ? [`Regroupés en ${pluriel(taches.length, "tâche")}, comme dans « HACCP du jour ».`]
+        : []),
+      ...(faits ? [`${pluriel(faits, "contrôle fait", "contrôles faits")} aujourd'hui.`] : []),
+    ],
     chiffres: [],
     certitude: "sure",
     sources: ["HACCP › contrôles du jour"],
@@ -1245,7 +1254,7 @@ export const haccp: Reponseur = async (d) => {
                 t.dueBy ?? "—",
                 t.state === "en_retard" ? "En retard" : "À faire",
               ]),
-            ...reste(taches.length, "contrôles"),
+            ...reste(taches.length, "tâches"),
           },
         }
       : {}),

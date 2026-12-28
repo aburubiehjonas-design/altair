@@ -102,4 +102,9 @@ describe("IA.LTAIR : un numéro de lot cherché (C01-411)", () => {
     "pas une recherche : %s",
     (q) => expect(cherche(q)).toBeNull(),
   );
+  it("un lot servi, et le fournisseur le plus refusé d'un mois (C01-467, C01-472)", () => {
+    const q = "On a servi le lot L-T33 ?";
+    expect(lotCherche(q, normaliser(q))).toBe("L-T33");
+    expect(registreDemande(normaliser("Quel fournisseur a le plus de refus ce mois-ci ?"))).toBe("refusees");
+  });
 });

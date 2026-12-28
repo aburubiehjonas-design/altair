@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.18500.0)** : HACCP, tours 119 et 120 : IA.LTAIR lit les rappels en cours, les réceptions contrôlées et le dernier contrôle officiel, et compte les contrôles restants comme la page (C01-458 à C01-475).
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
 
 **28/12/2026 (v0.3203.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
