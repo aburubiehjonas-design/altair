@@ -1,12 +1,14 @@
 /**
  * Recherche globale (audit 360°, chantier 08, tour 127) : ce que le restaurant nomme lui-même et qui ne se trouvait pas :
- * postes de nettoyage, listes de contrôle, thermomètres, sondes, inventaires, commandes récurrentes et catégories de fiches techniques. Mêmes règles que les
+ * postes de nettoyage, contrats nuisibles et laboratoire, listes de contrôle, thermomètres, sondes, inventaires, commandes récurrentes et catégories de fiches techniques. Mêmes règles que les
  * autres familles : le droit de la page du résultat, les restaurants accessibles, lecture seule.
  */
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { hasPermission } from "@/lib/auth/permissions";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
+import { formatPhone } from "@/lib/contact";
+import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 import { cleaningFrequencyLabel } from "@/lib/haccp/rules";
 import { effectiveRecipeCategory } from "@/lib/recipes/categories";
@@ -71,6 +73,40 @@ export function suiviFamilies({ ctx, q, ests, dbx }: MoreSearch): MoreFamily[] {
           .orderBy(pertinence(T.name, q), asc(T.name), asc(T.id))
           .limit(max)
       ).map((x) => ({ id: x.id, title: x.name, detail, href: href(x.id), est: x.est }));
+    // Entreprise contre les nuisibles, laboratoire : leur nom ou leur numéro, avec le contrat et les passages (C08-289).
+    const telephone = chiffresTelephone(q);
+    const prestataire = async (
+      T: typeof schema.pestControlContracts | typeof schema.labContracts,
+      detail: string,
+      href: string,
+      max: number,
+    ): Promise<FoundItem[]> =>
+      (
+        await dbx
+          .select({ id: T.id, est: T.establishmentId, name: T.providerName, phone: T.contactPhone })
+          .from(T)
+          .where(
+            and(
+              eq(T.organizationId, org),
+              inArray(T.establishmentId, ids),
+              isNull(T.archivedAt),
+              or(
+                contientMots([T.providerName, T.contactEmail], q),
+                telephone.length >= 4
+                  ? sql`regexp_replace(${T.contactPhone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
+                  : undefined,
+              ),
+            ),
+          )
+          .orderBy(asc(T.providerName), asc(T.id))
+          .limit(max)
+      ).map((x) => ({
+        id: x.id,
+        title: x.name,
+        detail: parts(detail, x.phone && formatPhone(x.phone)),
+        href,
+        est: x.est,
+      }));
     out.push({
       key: "suivi",
       label: "HACCP : nettoyage et contrôles",
@@ -84,6 +120,8 @@ export function suiviFamilies({ ctx, q, ests, dbx }: MoreSearch): MoreFamily[] {
               (id) => (can("haccp.record") ? `/haccp/checklists/${id}` : "/haccp/checklists"),
               max,
             ),
+            prestataire(schema.pestControlContracts, "Contrat nuisibles", "/haccp/nuisibles", max),
+            prestataire(schema.labContracts, "Laboratoire d'analyses", "/haccp/laboratoire", max),
             nommes(schema.haccpThermometers, "Thermomètre", () => "/haccp/thermometres", max),
             nommes(schema.temperatureSensors, "Sonde de température", () => "/haccp/sondes", max),
           ])

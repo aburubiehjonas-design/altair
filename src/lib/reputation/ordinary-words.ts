@@ -48,7 +48,7 @@ const LISTS = [
   `plat menu carte formule repas dejeuner diner souper manger mange mangee manges mangeable immangeable cuisine cuisson cuit cuite cuisine* recette nourriture
    bouffe produit ingredient qualite gout gouteux gustatif saveur savoureux savoureuse fade insipide sel sale poivre epice* sucre* acide gras grasse huileux sec seche dur
    dure caoutchouteu* mou molle tiede rechauffe* surgele* congele* industriel* boite micro ondes onde maison frais fraiche fraicheur moelleux croustillant croquant
-   tendre delicieu* bon excellent* correct correcte moyen moyenne mediocre mauvais mauvaise passable quelconque banal banale basique ordinaire simple decevant* deception
+   tendre delicieu* bon nerf* nerveuse excellent* correct correcte moyen moyenne mediocre mauvais mauvaise passable quelconque banal banale basique ordinaire simple decevant* deception
    decu* decevoir nul catastroph* horrible affreux degoutant ecoeurant infect infecte lamentable minable pitoyable inadmissible inacceptable honteux honte scandaleux
    entrecote steak frites frite burger hamburger viande boeuf veau agneau canard poulet poisson saumon thon cabillaud moules moule pizza pates pate risotto riz
    legume salade tomate avocat fromage camembert oeuf oeufs omelette croque monsieur madame tartare jambon saucisse soupe oignon gratin dauphinois puree sauce mayonnaise ketchup
@@ -143,7 +143,7 @@ export const alarmingEmoji = (text: string) => (text.match(ALARMING) ?? []).leng
 
 /** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée », « pas mal ». */
 const HARMLESS =
-  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|fausses? notes?|courants? d['’]air|(?:grand|coups? de|bon|de tout|bon et grand) c(?:œ|oe)urs?|(?:fond(?:ait|ant)?|eau|explosion|plein) (?:dans |à |en )(?:la )?bouche|la porte [aà] c[oô]t[eé]|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
+  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|fausses? notes?|courants? d['’]air|(?:grand|coups? de|bon|de tout|bon et grand) c(?:œ|oe)urs?|(?:fond(?:ait|ant)?|eau|explosion|plein) (?:dans |à |en )(?:la )?bouche|la porte [aà] c[oô]t[eé]|(?:coinc[eé]+s?|plac[eé]+s?|assis|install[eé]+s?|table|c[oô]t[eé] de|pr[eè]s de|devant|face [aà]) (?:entre |pr[eè]s de |[aà] c[oô]t[eé] de |devant |juste |contre |derri[eè]re |face [aà] )?la porte(?: d['’]entr[eé]e| des toilettes| de la cuisine)?(?=\s*(?:et |,|\.|!|$))|coinc[eé]+s? (?=entre |contre |pr[eè]s )|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
 
 /** Mots (ou emojis) d'un avis qui ne sont pas des reproches ordinaires, tels qu'ils sont écrits. Vide : rien d'inhabituel. */
 export function unusualWords(text: string | null | undefined): string[] {

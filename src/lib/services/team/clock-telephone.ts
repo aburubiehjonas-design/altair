@@ -123,6 +123,8 @@ export async function setPhoneSettings(
     autoApply: v.autoApply,
     // La personne qui (ré)active le report en devient le garant ; le couper efface ce lien.
     autoApplyBy: v.autoApply ? (before?.autoApply && before.autoApplyBy ? before.autoApplyBy : ctx.userId) : null,
+    // Report remis en marche : il repart de la veille, sans reprendre les journées où il était coupé exprès.
+    ...(v.autoApply && !before?.autoApply ? { autoAppliedDay: null } : {}),
     updatedBy: ctx.userId,
     updatedAt: new Date(),
   };

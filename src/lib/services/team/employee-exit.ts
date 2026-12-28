@@ -151,7 +151,7 @@ export async function offboardEmployee(
       kind: "acces_conserve",
       title: `Accès à retirer : ${name}`,
       body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Réglages › Équipe et accès.",
-      href: "/administration/membres",
+      href: `/administration/membres?membre=${employee.userId}`,
     });
   }
   if (outcome.pinRemoved || membership !== "none") {

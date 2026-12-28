@@ -125,7 +125,13 @@ export function chercherClientele(r: Recherche) {
           and(
             eq(l.organizationId, org),
             estIn(l.establishmentId),
-            contientMots([l.title, l.contactName, l.company], q),
+            // Le client rappelle pour son groupe : son numéro ou son e-mail suffit (C08-286).
+            or(
+              contientMots([l.title, l.contactName, l.company, l.email], q),
+              telephone.length >= 4
+                ? sql`regexp_replace(${l.phone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
+                : undefined,
+            ),
           ),
         )
         // Demandes à traiter d'abord ; une demande gagnée ou perdue le dit (C08-195).

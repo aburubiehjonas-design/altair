@@ -59,6 +59,7 @@ import {
   type UninvoicedDelivery,
 } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { AUCUN_SALAIRE, payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { passeSuffisant } from "@/lib/services/team/payroll-cost-morceaux";
 import { estimateFees, type FeeRule, type FeeSale, type RealCharge } from "@/lib/finance/fee-estimates";
 import { feeRulesUnchecked, paymentsOfRules, platformPaidSales } from "@/lib/services/purchasing/fee-rules";
 import { depreciationExpenses } from "@/lib/finance/depreciation";
@@ -631,23 +632,32 @@ const monthName = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
 type PayrollEntries = Parameters<typeof computePayrollEstimate>[0];
-const payrollMemo = new WeakMap<object, Map<string, ReturnType<typeof computePayrollEstimate>>>();
+/** Deux ans de mois pour un groupe de six sociétés. */
+const KEPT_PAYROLLS = new CalculsGardes<ReturnType<typeof computePayrollEstimate>>(200);
 /**
- * Masse salariale d'une longue période déjà calculée sur les mêmes entrées gardées (`payrollCostInputs`, figées : toute
- * modification en base donne un autre objet). Pour qui ne lit que le montant : l'heure de calcul est celle du premier calcul.
+ * Masse salariale déjà calculée sur les mêmes heures gardées (`payrollCostInputs`, figées : toute modification en base donne un
+ * autre objet). Le Pré-bilan et le Bénéfice demandent la même année pour le résultat et pour le taux d'impôt. Un mois fini
+ * (C10-129) ne dépend que des semaines passées : un pointage du jour faisait recalculer les onze mois d'avant.
+ * L'heure est dans la clé : « Calculé le » a une heure au plus. Les tranches d'un jour ou d'une semaine ne sont pas gardées.
  */
 function keptPayroll(inputs: object, entries: PayrollEntries) {
-  if (!Object.isFrozen(inputs)) return computePayrollEstimate(entries);
-  let kept = payrollMemo.get(inputs);
-  if (!kept) payrollMemo.set(inputs, (kept = new Map()));
-  const { period, establishmentIds, payrollCharges, withDetail, isDemo } = entries;
-  const key = JSON.stringify([period, establishmentIds, payrollCharges, withDetail, isDemo]);
-  const hit = kept.get(key);
-  if (hit) return hit;
-  if (kept.size >= 20) kept.clear();
-  const estimate = computePayrollEstimate(entries);
-  kept.set(key, estimate);
-  return estimate;
+  const { period, establishmentIds, payrollCharges, withDetail, isDemo, versions, notes, companyOf } = entries;
+  if (!Object.isFrozen(inputs) || addDays(period.from, 27) > period.to) return computePayrollEstimate(entries);
+  const key = JSON.stringify([
+    new Date().toISOString().slice(0, 13),
+    period,
+    establishmentIds,
+    payrollCharges,
+    withDetail,
+    entries.confidential,
+    isDemo,
+    // Rangés avec les semaines en cours, donc à comparer quand seul le passé sert de repère.
+    versions,
+    notes,
+    companyOf,
+    withDetail ? entries.employeeNames : null,
+  ]);
+  return KEPT_PAYROLLS.lire(passeSuffisant(inputs, period) ?? inputs, key, () => computePayrollEstimate(entries));
 }
 
 /**
@@ -815,7 +825,7 @@ export function operatingResultKept(
 
 /**
  * Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements.
- * `amountOnly` : l'appelant ne garde que le montant (taux d'impôt), la masse salariale peut venir de `keptPayroll`.
+ * `amountOnly` : l'appelant ne garde que le montant (taux d'impôt).
  */
 export function operatingResultFromInputs(
   inp: OperatingInputs,
@@ -956,7 +966,7 @@ export function operatingResultFromInputs(
     employeeNames: withDetail ? pi.employeeNames : undefined,
     isDemo: inp.isDemo,
   };
-  const payroll = amountOnly ? keptPayroll(pi, payrollEntries) : computePayrollEstimate(payrollEntries);
+  const payroll = keptPayroll(pi, payrollEntries);
   // Commissions des plateformes et redevances (FIN-FEES-001) : estimées sur les ventes, sauf les jours couverts par une
   // charge réelle du même poste (charge saisie, Pennylane, ou facture d'achat : son mois entier).
   const months = new Map<string, { periodStart: string; periodEnd: string }>();
