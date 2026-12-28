@@ -44,13 +44,17 @@ const GESTE: Partial<Record<Registre, string>> = {
   refroidissements: "comment faire un refroidissement",
 };
 
-/** La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. */
-export function suiteDuRegistre(texte: string, avant: string | null | undefined): string | null {
+/**
+ * La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. `registreLu` : la réponse
+ * d'avant venait bien d'un registre. « Mon food cost est bon ? » a la forme de « la crème est bonne ? », mais « et les
+ * boissons ? » y parle du coût, pas d'une étiquette.
+ */
+export function suiteDuRegistre(texte: string, avant: string | null | undefined, registreLu = true): string | null {
   if (!avant) return null;
-  const nom = suiteDuNom(texte, avant);
+  const nom = registreLu ? suiteDuNom(texte, avant) : null;
   if (nom) return nom;
   const registre = registreDemande(avant);
-  if (!registre) return suiteDuProduit(texte, avant);
+  if (!registre) return registreLu ? suiteDuProduit(texte, avant) : null;
   const date = DATE.exec(texte)?.[1];
   if (date) {
     if (registre === "refroidissements")

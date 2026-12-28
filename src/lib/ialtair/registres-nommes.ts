@@ -58,13 +58,17 @@ const POSTES = [
   ),
 ];
 
+/** « C'est bon ? », « on peut servir quand même ? » : ces mots ne nomment aucun produit. */
+const PAS_UN_NOM =
+  /^(?:c|ca|cela|ceci|tout|il|elle|ils|elles|on|celui ci|celle ci|quand meme|encore|maintenant|demain|a manger|les clients|le midi|le soir)$/;
+
 /** Ce que la question nomme, ou `null`. */
 export function nommeDansRegistre(texte: string): Nomme | null {
   const sansDate = texte.replace(DATE_FINALE, "");
   const lire = (re: RegExp) => re.exec(sansDate)?.slice(1).find(Boolean)?.trim();
   for (const re of SERVIR) {
     const nom = lire(re);
-    if (nom) return { quoi: "servir", nom };
+    if (nom && !PAS_UN_NOM.test(nom)) return { quoi: "servir", nom };
   }
   if (CONSEIL.test(texte)) return null;
 

@@ -7442,10 +7442,17 @@ const APRES_UNE_REGLE: readonly {
   },
   {
     mots: seule(
-      "(?:et )?(?:je |on )(?:fais|fait|sers|sert|cuisine|propose) quoi(?: a manger)?(?: ce soir| ce midi| aux clients)?",
+      "(?:et )?(?:est ce que |est ce qu )?(?:je |on )(?:peux|peut) (?:servir|ouvrir|travailler)(?: quand meme)?|(?:et )?(?:je |on )(?:fais|fait|sers|sert|cuisine|propose) quoi(?: a manger)?(?: ce soir| ce midi| aux clients)?",
     ),
     dite: /(?<= |^)gaz(?= |$).*(?<= |^)(?:marche|coupe|panne|plus)(?= |$)|(?<= |^)plus de gaz(?= |$)/,
     question: "cuisiner et servir sans gaz",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je fais |on fait )?comment (?:(?:je|on) (?:fais|fait) )?(?:pour )?(?:descendre|baisser|passer|revenir|arriver|tomber)(?: (?:a|sous|en dessous de) \\d+(?: (?:pour cent|%))?.*)?",
+    ),
+    dite: /(?<= |^)(?:food cost|cout matiere|matieres?|marchandises)(?= |$)/,
+    question: "comment faire baisser le cout des marchandises",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

@@ -253,3 +253,14 @@ describe("tour 137", () => {
     expect((await dire("Un enfant peut manger du tartare de saumon ?")).titre).not.toMatch(/Servir du poisson cru/);
   });
 });
+
+/** Les registres HACCP lisaient « et les boissons ? » comme un nom de produit, même après une question sur l'argent. */
+describe("une question courte ne passe pas aux étiquettes sans raison", () => {
+  it.each([
+    [["Mon food cost est bon ?", "et les boissons ?"], /^(?!Étiquettes)/],
+    [["Le steak haché, je le cuis comment ?", "et pour un enfant ?"], /viande hachée/],
+    [["Le gaz est coupé", "on peut servir quand même ?"], /gaz/],
+    [["La température du congélateur", "c'est bon ?"], /^(?!Étiquettes)/],
+    [["Mon food cost est à 40 %", "comment je fais pour descendre à 28 % ?"], /coût des marchandises/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});
