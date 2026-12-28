@@ -199,4 +199,19 @@ describe("rappel après une embauche", () => {
     expect(apresEmbauche("stage")).toContain("convention de stage avant le premier jour");
     expect(apresEmbauche("dirigeant")).toBe(DPAE_NOT_APPLICABLE.dirigeant);
   });
+
+  it("chaque information absente est nommée, une par une", () => {
+    expect(dpaeMissing(em, p, { ...c, hireTime: "09:00" })).toEqual([]);
+    expect(dpaeMissing(em, { ...p, birthPlace: null }, c)).toContain("Commune de naissance du salarié");
+    expect(dpaeMissing(em, { ...p, birthDate: null }, c)).toContain("Date de naissance du salarié");
+    expect(dpaeMissing(em, { ...p, birthDepartment: null }, c)).toContain("Département de naissance du salarié");
+    expect(dpaeMissing(em, { ...p, birthCountry: "Italie", birthDepartment: null }, c)).not.toContain(
+      "Département de naissance du salarié",
+    );
+    expect(dpaeMissing({ ...em, apeCode: null }, p, c)).toContain(
+      "Code APE de l'établissement (Réglages › Mes restaurants)",
+    );
+    expect(dpaeMissing(em, p, { ...c, kind: "cdd", endDate: null })).toContain("Date de fin du contrat");
+    expect(dpaeMissing(em, p, { ...c, hireTime: null })).toContain("Heure d'embauche (onglet Contrats)");
+  });
 });
