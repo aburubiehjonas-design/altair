@@ -11,6 +11,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
+import { serviceDay } from "@/lib/team/clock";
 import { motifSaisi } from "@/lib/format/motif";
 import { isoDate, LOSS_REASONS, optText, today, ProductError, isUuid } from "@/lib/services/purchasing/products-commun";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
@@ -61,8 +62,11 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   }
   const quantity = inStock.toDecimalPlaces(4, D.ROUND_HALF_UP);
   if (quantity.lte(0)) throw new ProductError("Quantité trop petite.");
+  // Après minuit, le service en cours porte encore la date de la veille : un prix saisi à l'instant compte pour lui. Sinon la
+  // perte était dite « sans prix connu » jusqu'à 5 h pour un produit créé dans la nuit (C21-285).
+  const pricedOn = data.lossDate === serviceDay(new Date()) ? today() : data.lossDate;
   const price = (
-    await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx, { currentUnit: true })
+    await lastPricesUnchecked(ctx, [data.establishmentId], pricedOn, [item.id], dbx, { currentUnit: true })
   ).get(item.id);
   const value = price ? Money.of(quantity.times(price.price)).round() : null;
   // Plus que le stock connu : enregistré quand même (le comptage peut être en retard), mais signalé (« 100 » pour « 10 »).
