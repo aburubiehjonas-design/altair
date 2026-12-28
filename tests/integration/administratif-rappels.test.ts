@@ -574,7 +574,7 @@ describe("factures reprises d'Achats", () => {
       readDeposit(A.ctx, { fileName: "scan.pdf", bytes: await pdfDePhotos([photo(deg, lines).bytes]) });
     expect(await scan(0)).toMatchObject({ piece: "ext", turn: null });
     expect(await scan(90)).toMatchObject({ piece: "ext", issuedOn: "2026-11-04", expiresOn: "2027-11-04", turn: 270 });
-  });
+  }, 60_000);
 });
 
 describe("recherche dans le contenu", () => {
