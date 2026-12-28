@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { db, pool, schema } from "@/lib/db/pool";
+import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
@@ -206,5 +206,45 @@ describe("Tour 103 : Google a fait le geste mais répond en panne", () => {
     panne = { status, fait: true };
     await removePublishedReply(A.ctx, r!.id, "Merci beaucoup", T, db, google);
     expect(await lu()).toBeNull();
+  });
+});
+
+describe("Tour 104 : Google a fait le geste, la base tombe en panne au moment de le noter (C21-267)", () => {
+  /** Vraie base dont l'écriture échoue `fois` fois après l'appel à Google. */
+  const enPanne = (fois: number) => {
+    let reste = fois;
+    return new Proxy(db, {
+      get(t, k) {
+        if (k === "transaction")
+          return (fn: Parameters<DB["transaction"]>[0]) =>
+            t.transaction(async (tx) => {
+              await fn(tx);
+              if (reste-- > 0) throw new Error("panne simulée");
+            });
+        const v = Reflect.get(t, k) as unknown;
+        return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    }) as DB;
+  };
+  const gestes = {
+    retirer: (id: string, d: DB) => removeFromGoogle(A.ctx, id, T, d, google),
+    corriger: (id: string, d: DB) => correctOnGoogle(A.ctx, id, "La fondue est à 24 € ce soir.", "", T, d, google),
+  };
+
+  it.each(["retirer", "corriger"] as const)("%s : panne passagère, le geste est noté une fois", async (g) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = await publiee();
+    await gestes[g](p.id, enPanne(1));
+    expect(await lue(p.id)).toMatchObject(
+      g === "retirer" ? { status: "retire" } : { status: "publie", summary: enLigne[0]!.summary },
+    );
+    const J = schema.auditLog;
+    expect(await db.select().from(J).where(eq(J.entityId, p.id))).toHaveLength(1);
+  });
+
+  it.each(["retirer", "corriger"] as const)("%s : panne qui dure, jamais « rien n'a été modifié »", async (g) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = await publiee();
+    await expect(gestes[g](p.id, enPanne(2))).rejects.toThrow(/Google a bien fait la modification/);
   });
 });

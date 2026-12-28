@@ -37,7 +37,7 @@ import { versionActualite, CHANGE_AVANT_SAISIE, CHANGE_AVANT_ENVOI } from "@/lib
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { accessToken, safeError } from "@/lib/services/marketing/google-connection";
+import { accessToken, noterApresGoogle, safeError } from "@/lib/services/marketing/google-connection";
 import {
   getPostRow,
   V,
@@ -667,21 +667,25 @@ export async function removeFromGoogle(
     });
     throw new GooglePostError(safeError(e));
   }
-  await dbx.transaction(async (tx) => {
-    const done = await tx
-      .update(P)
-      .set({ status: "retire", updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
-      .returning({ id: P.id });
-    if (!done.length) return; // Retirée au même moment par un double appui : une seule trace au journal.
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google_post.remove",
-      entityType: "google_post",
-      entityId: p.id,
-      before: { status: "publie", googleName: p.googleName },
-      after: { status: "retire" },
-    });
-  });
+  await noterApresGoogle(
+    dbx,
+    async (tx) => {
+      const done = await tx
+        .update(P)
+        .set({ status: "retire", updatedAt: now })
+        .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
+        .returning({ id: P.id });
+      if (!done.length) return; // Retirée au même moment par un double appui : une seule trace au journal.
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "google_post.remove",
+        entityType: "google_post",
+        entityId: p.id,
+        before: { status: "publie", googleName: p.googleName },
+        after: { status: "retire" },
+      });
+    },
+    GooglePostError,
+  );
 }
