@@ -6,6 +6,7 @@ import { hygieneTrainingState, renewalDate } from "@/lib/haccp/personnel";
 import { createPrintToken, readPrintToken } from "@/lib/haccp/print-link";
 import { readFileUnit } from "@/lib/purchasing/file-unit";
 import { priceInStockUnit } from "@/lib/stock/invoice-line-pricing";
+import { changedContact, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { contractEndedBefore } from "@/lib/team/hr";
 import { matchPages } from "@/lib/team/payslip-split";
 import { employeeMonthState, type TransportPass } from "@/lib/team/transport";
@@ -117,6 +118,25 @@ describe("hygiène", () => {
 });
 
 describe("équipe", () => {
+  it("coordonnées ouvertes sur deux écrans : seuls les champs changés sont enregistrés, l'adresse d'un bloc", () => {
+    const vu: ContactValues = {
+      phone: "0100000000",
+      addressLine: "1 rue Fictive",
+      postalCode: "75000",
+      city: "Paris",
+      emergencyContact: null,
+      emergencyPhone: null,
+    };
+    const change = (o: Partial<ContactValues>) => changedContact({ ...vu, ...o }, readShownContact(shownContact(vu)));
+    expect(change({})).toEqual({});
+    expect(change({ phone: " 0100000000 ", emergencyContact: "" })).toEqual({});
+    expect(change({ phone: "0200000000" })).toEqual({ phone: "0200000000" });
+    expect(change({ city: "Lyon" })).toEqual({ addressLine: "1 rue Fictive", postalCode: "75000", city: "Lyon" });
+    expect(change({ emergencyPhone: "0300000000" })).toEqual({ emergencyPhone: "0300000000" });
+    // Ancienne page encore ouverte : ce qu'elle montrait est inconnu, tout est enregistré.
+    expect(changedContact(vu, null)).toEqual(vu);
+    expect(["", "x", "[]", '["a"]', null, `"${"a".repeat(3000)}"`].map(readShownContact)).toEqual(Array(6).fill(null));
+  });
   it("contrat fini avant le jour : aucun autre contrat ne doit courir", () => {
     const c = (startDate: string, endDate: string | null, endReason: string | null = null) => ({
       startDate,
