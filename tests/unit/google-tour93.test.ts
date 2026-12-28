@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { reviewFeel } from "@/lib/reputation/personal-touch";
 import { checkAutoReply, reviewLanguage } from "@/lib/reputation/reply-safety";
 
 /** Tour 93 (C21-249) : 149 avis graves inventés, en 13 langues ; 37 recevaient une réponse envoyée sans relecture. */
@@ -64,4 +65,8 @@ describe("un avis ordinaire part toujours sans relecture", () => {
   it("« sick » reste un fait de santé quand quelqu'un est malade", () =>
     expect(held(4, "Great but I was sick after")).toBe(true));
   it("« rip-off » est de l'anglais", () => expect(reviewLanguage("Total rip-off.")).toBe("en"));
+  it("« note corsée pour deux entrées » : le reproche est le prix, pas les plats", () => {
+    expect(reviewFeel("Note corsée pour deux entrées", 3).regretted).toEqual(["prix"]);
+    expect(reviewFeel("La note est un peu corsée", 3).regretted).toEqual(["prix"]);
+  });
 });

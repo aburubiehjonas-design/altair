@@ -806,6 +806,11 @@ function withoutFalseFriends(p: string, rating: number): string {
       " ",
     );
   if (!STEEP_BILL.test(out)) out = out.replace(/ corsee?s? /g, " ");
+  // « Note corsée pour deux entrées » : le reproche est le prix, pas les entrées (tour 93).
+  else
+    out = out
+      .replace(/ notes? (?=(?:[a-z]+ ){0,5}corsee?s? )/g, " addition ")
+      .replace(/ (corsee?s?) (?:pour|vu) (?:[a-z0-9]+ ){1,4}/g, " $1 ");
   if (!FACTORY_FOOD.test(out) || INDUSTRIAL_LOOK.test(out)) out = out.replace(/ industriel(?:le)?s? /g, " ");
   if (rating >= 4 && !WAITING.test(out)) out = out.replace(/ long(?:ue)? /g, " ");
   if (COLD_WEATHER.test(out) && !COLD_FOOD.test(out)) out = out.replace(/ froide? /g, " ");
