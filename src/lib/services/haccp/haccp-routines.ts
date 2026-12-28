@@ -12,7 +12,7 @@ import { serviceDayStart } from "@/lib/db/service-day";
 import { nonConformFrom } from "@/lib/haccp/non-conform";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { effectiveDueBy } from "@/lib/haccp/now";
-import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { closuresOf } from "@/lib/services/haccp/haccp-routines-commun";

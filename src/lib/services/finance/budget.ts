@@ -29,14 +29,9 @@ import {
   type Period,
 } from "@/lib/finance";
 import { addDaysIso, monthOf, sameYearsBack } from "@/lib/reports/period";
-import {
-  goodsAndRevenue,
-  getOperatingResult,
-  loadOperatingInputs,
-  operatingResultFromInputs,
-  readyInputs,
-  revenueReader,
-} from "@/lib/services/steering/reporting";
+import { goodsAndRevenue, getOperatingResult, revenueReader } from "@/lib/services/steering/reporting";
+import { loadOperatingInputs } from "@/lib/services/steering/reporting-entrees";
+import { operatingResultFromInputs, readyInputs } from "@/lib/services/steering/reporting-resultat";
 import { writeAudit } from "@/lib/services/core/audit";
 import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";

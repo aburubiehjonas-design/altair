@@ -3,13 +3,8 @@ import Link from "next/link";
 import { Euro, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  equipmentRegister,
-  issuesTakenBy,
-  listInterventions,
-  listIssues,
-  retiredEquipment,
-} from "@/lib/services/compliance/maintenance";
+import { equipmentRegister, retiredEquipment } from "@/lib/services/compliance/maintenance";
+import { issuesTakenBy, listInterventions, listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { pendingQuotes, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { INTERVENTION_KINDS } from "@/lib/ops/rules";

@@ -39,7 +39,8 @@ import {
 } from "@/lib/administratif/objectives";
 import { mondayOf } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { getOperatingResult, lastSalesImport } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { lastSalesImport } from "@/lib/services/steering/reporting-commun";
 import { getOrganization } from "@/lib/services/account/structure";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { planningObjectives, saveDayBudgets } from "@/lib/services/team/planning-strip";

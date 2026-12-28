@@ -20,7 +20,7 @@ import {
   setFamilyRule,
 } from "@/lib/services/finance/sales-settings";
 import { listTickets } from "@/lib/services/finance/sales-detail";
-import { getSalesMetrics } from "@/lib/services/steering/reporting";
+import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -399,7 +399,7 @@ describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à lig
     evidence: [...f.evidence].sort(),
   });
   it("tickets et tickets moyens : SQL = calcul JavaScript (v1, v2, mélange, période vide)", async () => {
-    const { getTicketMetrics } = await import("@/lib/services/steering/reporting");
+    const { getTicketMetrics } = await import("@/lib/services/steering/reporting-ventes");
     for (const ids of [[est], [est2], [est, est2]]) {
       for (const period of [nov, { from: "2026-11-02", to: "2026-11-02" }, { from: "2025-01-01", to: "2025-01-31" }]) {
         const [js, db2] = await Promise.all([
@@ -430,7 +430,8 @@ describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à lig
 
   it("garde-fou mémoire : au-delà du plafond, le détail ligne à ligne est refusé avec un message ; les totaux restent calculés en base", async () => {
     const { SALES_DETAIL_MAX_LINES, SalesVolumeError } = await import("@/lib/services/finance/sales");
-    const { getOperatingResult, getTicketMetrics } = await import("@/lib/services/steering/reporting");
+    const { getOperatingResult } = await import("@/lib/services/steering/reporting");
+    const { getTicketMetrics } = await import("@/lib/services/steering/reporting-ventes");
     const [b] = await db
       .select({ id: schema.salesImportBatches.id })
       .from(schema.salesImportBatches)

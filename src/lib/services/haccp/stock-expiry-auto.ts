@@ -12,7 +12,8 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
-import { closeForSettledLotsTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
 
 /**
  * Lots reçus avant que leur produit passe au litre ou au kilo, remis dans l'unité actuelle : « 3 fûts » valait 3 L dans la

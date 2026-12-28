@@ -5,12 +5,8 @@ import { db, pool } from "@/lib/db/pool";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
-import {
-  registerDigest,
-  registerOverdue,
-  safetyRegister,
-  safetyRegisterPdf,
-} from "@/lib/services/administratif/administratif-registre";
+import { registerDigest, registerOverdue, safetyRegister } from "@/lib/services/administratif/administratif-registre";
+import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import {
   fireInstructions,
   listPostings,

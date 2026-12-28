@@ -5,11 +5,11 @@ import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signature
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
-import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
+import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective-auto";
 import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers";
 import { runRunningLateAlerts } from "@/lib/services/haccp/haccp-suivis-retard";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
-import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { info, publicAppUrl, type SchedulerStep } from "@/lib/scheduler-commun";
 

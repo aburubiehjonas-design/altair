@@ -14,8 +14,10 @@ import {
 } from "@/lib/services/team/payroll-deductions";
 import { monthLabel } from "@/lib/services/finance/period-guard";
 import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
-import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
-import { TransportError, declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
+import { signWithMySignature } from "@/lib/services/team/signatures-signataire";
+import { TransportError } from "@/lib/services/team/transport-commun";
+import { declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport-salarie";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { mergeReadPass, passKindLabel, readPassText } from "@/lib/team/transport";
 import { asForm } from "@/lib/web/action-args";

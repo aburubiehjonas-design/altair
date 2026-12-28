@@ -6,17 +6,16 @@ import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
 import { assignTables, liveFloor, seatWalkIn } from "@/lib/services/reservations/reservations-salle";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
 import {
-  anonymizeCustomer,
   createCustomer,
   exportCustomers,
-  mergeCustomers,
-  possibleDuplicates,
   getCustomer,
   listCustomers,
   setConsent,
   updateCustomer,
 } from "@/lib/services/reservations/customers";
+import { mergeCustomers, possibleDuplicates } from "@/lib/services/reservations/customers-doublons";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

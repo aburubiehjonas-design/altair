@@ -1,6 +1,6 @@
 import { unitCount } from "@/lib/format/quantite";
 import { listInvoices } from "@/lib/services/purchasing/purchases";
-import { listOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { Money, comparisonBase, formatEUR, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
 import { type InvoiceRow } from "./invoice-table";
 import { type OfferRow } from "./offer-table";

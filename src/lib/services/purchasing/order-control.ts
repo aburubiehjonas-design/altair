@@ -23,16 +23,14 @@ import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, gapsLeftByInvoice, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
+import { INVOICE_WINDOW } from "@/lib/services/purchasing/supplier-control-commun";
+import { deliveryNoteControlUnchecked, prefetchLatestScans } from "@/lib/services/purchasing/supplier-control";
+import { invoiceGapsAcknowledged, noteGapsAcknowledged } from "@/lib/services/purchasing/supplier-control-ecarts";
 import {
-  INVOICE_WINDOW,
-  deliveryNoteControlUnchecked,
-  invoiceGapsAcknowledged,
-  noteGapsAcknowledged,
   invoicesOfPeriodUnchecked,
-  prefetchLatestScans,
   prefetchPennylaneInvoices,
   type PennylaneInvoiceState,
-} from "@/lib/services/purchasing/supplier-control";
+} from "@/lib/services/purchasing/supplier-control-factures";
 
 /** Une demande d'avoir sans réponse depuis plus de 7 jours est à relancer. */
 export const PENDING_CREDIT_DAYS = 7;

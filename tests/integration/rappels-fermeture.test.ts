@@ -3,12 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  openCorrectiveActionTx,
-  openDaysOf,
-  openOnDay,
-  runCorrectiveReminders,
-} from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
+import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { runOrderTemplates, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { createProduct } from "@/lib/services/purchasing/products";

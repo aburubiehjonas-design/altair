@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import { requirePage } from "@/lib/auth/session";
-import { supplierComparison } from "@/lib/services/purchasing/supplier-offers";
+import { supplierComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { D } from "@/lib/finance";
 import { StatusTabs } from "@/components/purchasing/status-tabs";

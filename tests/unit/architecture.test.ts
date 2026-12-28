@@ -20,6 +20,14 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "haccp-corrective-commun.ts":
+    "action corrective ouverte dans la transaction d'un relevé déjà contrôlé, ou par le contrôle automatique ; journalisée",
+  "haccp-corrective-rappels.ts": "rappels du planificateur : aucune action d'une personne",
+  "haccp-jours-ouverts.ts": "aucune écriture en base : les seuls « delete » retirent un jour d'un ensemble en mémoire",
+  "signatures-rappels.ts":
+    "rappels et demandes expirées, lancés par le planificateur ; chaque changement est journalisé",
+  "transport-commun.ts":
+    "justificatif rangé et relance rouverte dans la transaction de transport.ts ou transport-salarie.ts, déjà gardés",
   "establishment-deletion-suites.ts":
     "appelé par establishment-deletion et company-deletion, qui vérifient le droit de supprimer (assertCanDeleteStructure)",
   "avis-paiement-reprise.ts":

@@ -10,17 +10,19 @@ import {
 } from "@/lib/services/administratif/administratif-formations";
 import {
   addAccident,
+  cancelAccident,
+  restoreAccident,
+  sameAccident,
+} from "@/lib/services/administratif/administratif-registre-accidents";
+import {
   addSafetyDevice,
   alreadyPlaced,
   archiveSafetyDevice,
-  cancelAccident,
-  restoreAccident,
   restoreSafetyDevice,
-  sameAccident,
-} from "@/lib/services/administratif/administratif-registre";
+} from "@/lib/services/administratif/administratif-registre-equipements";
 import { correctGear, markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import { workGear } from "@/lib/services/administratif/administratif-remises";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { maintenanceCostReport } from "@/lib/services/compliance/maintenance-couts";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, autoLinkInvoices } from "@/lib/services/compliance/maintenance-factures";

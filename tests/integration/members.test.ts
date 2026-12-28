@@ -6,20 +6,15 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
+import { accessAdmins, listMembers, removeMember, updateMember } from "@/lib/services/account/members";
+import { accessFingerprint } from "@/lib/services/account/members-commun";
 import {
-  accessAdmins,
-  accessFingerprint,
   applyJobProfile,
   getMemberAccess,
-  inviteMember,
-  listMembers,
-  memberResetLink,
-  removeMember,
-  resendInvite,
   resetMemberPermissions,
   setMemberPermissions,
-  updateMember,
-} from "@/lib/services/account/members";
+} from "@/lib/services/account/members-droits";
+import { inviteMember, memberResetLink, resendInvite } from "@/lib/services/account/members-invitations";
 import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/account/password-reset";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

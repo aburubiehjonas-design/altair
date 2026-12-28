@@ -5,7 +5,7 @@ import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { waitingFirst } from "@/lib/auth/members-order";
 import { effectivePermissions, ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
-import { GRANTABLE_ROLES } from "@/lib/services/account/members";
+import { GRANTABLE_ROLES } from "@/lib/services/account/members-commun";
 import { sensitiveAdded } from "@/lib/auth/permission-catalog";
 import {
   accessGap,

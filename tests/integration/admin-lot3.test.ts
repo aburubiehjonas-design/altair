@@ -13,7 +13,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { getEmployee } from "@/lib/services/team/team-lecture";
 import { suspendOrganization } from "@/lib/services/platform/platform";
-import { inviteMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;

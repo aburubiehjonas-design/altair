@@ -8,7 +8,7 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { cancelOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { receptionGaps } from "@/lib/services/purchasing/orders-controle";
-import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
+import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
 import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { addDays } from "@/lib/finance";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
