@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { eq, and, isNull, inArray, sql, asc } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -116,7 +117,7 @@ export async function offerHiddenRestaurantsUnscoped(userId: string, offerIds: s
         sql`${schema.organizations.modulePacks} ? 'achats'`,
       ),
     )
-    .orderBy(asc(sql`lower(${schema.organizations.name})`));
+    .orderBy(asc(ordreNom(schema.organizations.name)));
   return { clients, hiddenByOffer };
 }
 
@@ -272,7 +273,7 @@ export async function supplierHiddenRestaurantsUnscoped(userId: string, supplier
         sql`${schema.organizations.modulePacks} ? 'achats'`,
       ),
     )
-    .orderBy(asc(sql`lower(${schema.organizations.name})`));
+    .orderBy(asc(ordreNom(schema.organizations.name)));
   return { clients, hiddenBySupplier };
 }
 

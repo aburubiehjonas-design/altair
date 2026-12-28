@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
 import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 
 const SHOWN = 10;
 const MORE = 50;
@@ -31,7 +31,7 @@ export function GroupEstablishments({
   const inGroup = (c: (typeof clients)[number]) => c.establishments.some((e) => first.has(e.id));
   const sorted = [...clients].sort((a, b) => Number(inGroup(b)) - Number(inGroup(a)));
   const match = (c: (typeof clients)[number]) =>
-    !q.trim() || trouve(c.name, q) || c.establishments.some((e) => trouve(e.name, q));
+    !q.trim() || trouveMots(c.name, q) || c.establishments.some((e) => trouveMots(e.name, q));
   const found = sorted.filter(match);
   const limit = Math.max(SHOWN, sorted.filter(inGroup).length);
   const visible = found.slice(0, limit + extra);

@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { and, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertEstablishment, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -121,7 +122,7 @@ export async function resolveEstablishmentScope(
               ),
             ),
       )
-      .orderBy(E.name);
+      .orderBy(ordreNom(E.name));
     return rows.map((r) => r.id);
   }
   await requireEstablishment(ctx, selection, dbx);

@@ -3,6 +3,7 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
@@ -66,7 +67,14 @@ export async function employeeHierarchy(ctx: AccessContext, employeeId: string, 
     .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team })
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), eq(E.managerId, e.id), isNull(E.archivedAt)))
-    .orderBy(asc(E.lastName), asc(E.firstName));
+    .orderBy(asc(E.lastName), asc(E.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
   return { manager: manager ?? null, supervised };
 }
 
@@ -86,7 +94,14 @@ export async function managerCandidates(ctx: AccessContext, employeeId: string, 
         ne(E.id, e.id),
       ),
     )
-    .orderBy(asc(E.lastName), asc(E.firstName));
+    .orderBy(asc(E.lastName), asc(E.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
   return rows.filter((r) => r.managerId !== e.id);
 }
 

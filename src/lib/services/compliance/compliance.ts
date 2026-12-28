@@ -15,6 +15,7 @@
  *   personnelle sensible : sur la fiche salarié, elle reste lisible avec team.view et saisie avec team.manage (team.ts, recordDpae).
  *   Ces alertes ne sont jamais transmises à l'assistant IA (assistant.ts) et n'ouvrent aucun déclencheur d'automatisation.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -571,7 +572,7 @@ export async function hrComplianceRows(
     })
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.establishmentId, ids), isNull(E.archivedAt)))
-    .orderBy(asc(sql`lower(${E.lastName})`), asc(sql`lower(${E.firstName})`));
+    .orderBy(asc(ordreNom(E.lastName)), asc(ordreNom(E.firstName)));
   if (!emps.length) return { ...base, rows: [] };
   const contracts = await dbx
     .select()

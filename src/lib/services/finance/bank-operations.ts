@@ -4,7 +4,7 @@
  * (GET /transactions/{id}/matched_invoices, lu en direct). Lecture seule ; les gestes passent par `pennylane-write.ts`.
  */
 import { and, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { contient } from "@/lib/db/contient";
+import { phraseOuMots } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
@@ -57,7 +57,7 @@ export async function listOperations(
     eq(R.establishmentId, establishmentId),
     eq(R.kind, "transaction"),
     opts.filter === "a_justifier" ? TO_JUSTIFY_SQL(R) : undefined,
-    q ? contient(R.label, `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`) : undefined,
+    q ? phraseOuMots(R.label, q) : undefined,
   );
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const [rows, [tot], [todo]] = await Promise.all([

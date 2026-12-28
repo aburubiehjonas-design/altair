@@ -1,4 +1,5 @@
 /** RH › À faire : salariés, contrats, absences et documents lus en base. */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -31,6 +32,13 @@ export async function baseData(
       )
       // Sans ordre, deux alertes de même gravité changeaient de place d'une ouverture à l'autre.
       .orderBy(schema.employees.lastName, schema.employees.firstName, schema.employees.id)
+      .then((l) =>
+        rangerParNom(
+          l,
+          (x) => x.lastName,
+          (x) => x.firstName,
+        ),
+      )
   ).filter((e) => during || !e.archivedAt);
   const allIds = all.map((e) => e.id);
   const allContracts = allIds.length

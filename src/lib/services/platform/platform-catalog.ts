@@ -15,6 +15,7 @@
  * - Import d'un fichier (exports produits / références / articles) : ajoute et met à jour ; « remplacer » supprime ce qui manque.
  * Chaque action est au journal d'audit de la plateforme ; chaque restaurant touché reçoit sa ligne d'audit.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -135,7 +136,7 @@ export async function listCatalogUnscoped(userId: string, dbx: DB = defaultDb) {
     .select()
     .from(T())
     .where(isNull(T().archivedAt))
-    .orderBy(asc(sql`lower(coalesce(${T().family}, 'zzz'))`), asc(sql`lower(${T().name})`));
+    .orderBy(asc(ordreNom(sql`coalesce(${T().family}, 'zzz')`)), asc(ordreNom(T().name)));
   const [subs] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.organizations)
