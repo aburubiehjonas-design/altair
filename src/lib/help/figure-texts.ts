@@ -176,6 +176,10 @@ const TEXTS: readonly [RegExp, string][] = [
   [/^couverts$/i, "Le nombre de personnes servies, comme noté dans votre caisse."],
   [/^remises/i, "Le total des réductions faites aux clients, TVA comprise."],
   [/^offerts/i, "Le prix, à la carte, de tout ce qui a été offert aux clients."],
+  [
+    /^montant remboursé ttc/i,
+    "Ce que la caisse a rendu aux clients, TVA comprise. Ce montant est déjà retiré de vos ventes.",
+  ],
   [/^taux de remise et d'offert/i, "Sur 100 € de carte, ce que vous avez offert ou réduit."],
   [
     /^chiffre d'affaires ttc|^ca ttc/i,

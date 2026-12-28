@@ -126,13 +126,28 @@ function chacunSesPages(http, { places, attente, abandon } = REGLES) {
     return true;
   };
 }
-module.exports = { stripInternalHeaders, INTERNAL_HEADERS, chacunSesPages };
+/**
+ * Arrêt sans attente inutile (vitesse, tour 89) : à chaque mise en ligne, les pages demandées attendent que l'ancienne version
+ * soit arrêtée et la nouvelle démarrée (relais « edge »). Le serveur finit les pages en cours, puis attendait encore que le
+ * relais lâche ses connexions gardées ouvertes : 10 s de plus, jusqu'à l'arrêt forcé par Docker. Pendant la fermeture, une
+ * connexion est coupée dès que sa réponse est partie ; une page en cours n'est jamais coupée.
+ */
+function arretSansAttente(http) {
+  const close = http.Server.prototype.close;
+  http.Server.prototype.close = function (...args) {
+    const veille = setInterval(() => this.closeIdleConnections(), 50);
+    this.once("close", () => clearInterval(veille));
+    return close.apply(this, args);
+  };
+}
+module.exports = { stripInternalHeaders, INTERNAL_HEADERS, chacunSesPages, arretSansAttente };
 
 if (require.main !== module) {
   // Chargé par un test : rien ne démarre.
 } else if (n === 1 || !cluster.isPrimary) {
   stripInternalHeaders(require("node:http"));
   chacunSesPages(require("node:http"));
+  arretSansAttente(require("node:http"));
   require(path.join(__dirname, "server.js"));
 } else {
   // Mémoire des objets de courte durée doublée (16 → 32 Mo, audit vitesse 360°, lot 7) : une page en crée beaucoup, le

@@ -1,6 +1,6 @@
 import { and, eq, lt, sql, lte, or, gte, asc, inArray, exists, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { moduleOuvert, organisationOuverte } from "@/lib/services/core/access";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   MAX_ATTEMPTS,
@@ -100,7 +100,7 @@ async function expireLatePosts(now: Date, dbx: DB) {
     .selectDistinct({ organizationId: P.organizationId, establishmentId: P.establishmentId })
     .from(P)
     .innerJoin(O, eq(O.id, P.organizationId))
-    .where(and(late, eq(O.isDemo, false), organisationOuverte(P.organizationId)));
+    .where(and(late, eq(O.isDemo, false), moduleOuvert(P.organizationId, "marketing")));
   let expired = 0;
   const suite = chacun("publications en retard");
   for (const e of places)
@@ -525,7 +525,7 @@ export async function runSocialPublisher(
     .from(P)
     .innerJoin(O, eq(O.id, P.organizationId))
     // Accès arrêté : personne ne pourrait voir, corriger ni arrêter ce qui part (C16-168).
-    .where(and(aEnvoyer, eq(O.isDemo, false), organisationOuverte(P.organizationId)))
+    .where(and(aEnvoyer, eq(O.isDemo, false), moduleOuvert(P.organizationId, "marketing")))
     .orderBy(asc(P.scheduledAt));
   const out: Passe["out"] = { published: 0, waiting: 0, failed: 0, expired: late.expired };
   const passe: Passe = { now, appUrl, dbx, fetcher, out };

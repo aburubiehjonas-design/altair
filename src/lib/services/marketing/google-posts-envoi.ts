@@ -1,5 +1,5 @@
 import { reviewLanguage } from "@/lib/reputation/reply-safety";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { moduleOuvert } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { eq, and, isNull, sql, asc, inArray, lte, lt } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -127,7 +127,7 @@ export async function publishDueGooglePosts(
     .where(
       and(
         eq(O.isDemo, false),
-        organisationOuverte(P.organizationId), // C16-168
+        moduleOuvert(P.organizationId, "marketing"), // C16-168
         sql`((${P.status} IN ('planifie', 'echec') AND ${P.nextAttemptAt} <= ${now} AND ${P.attempts} < ${MAX_ATTEMPTS})
       OR (${P.status} = 'publishing' AND ${P.updatedAt} < ${stale}))`,
       ),

@@ -5,11 +5,11 @@ export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0
 export const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 export const missing = <span className="whitespace-nowrap text-xs text-muted">Donnée manquante</span>;
 
-/** Part du CA d'un montant (« 31,2 % »), rien si l'un manque. */
+/** Part du CA d'un montant (« 31,2 % »), rien si l'un manque ou si les remboursements dépassent les ventes (C19-405). */
 export function share(amount: Figure, revenue: Figure) {
   if (amount.value === null || revenue.value === null) return null;
   const r = Money.of(revenue.value);
-  if (r.isZero()) return null;
+  if (!r.amount.gt(0)) return null;
   return `${Money.of(amount.value).amount.div(r.amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`;
 }
 
@@ -150,7 +150,7 @@ export function afterTaxCard(cur: MyMoney["years"][number], total: ProfitLine, p
     formula: `Bénéfice avant impôt − ${total.tax.formula.charAt(0).toLowerCase()}${total.tax.formula.slice(1)}`,
   };
   const sh =
-    value !== null && revenue?.value && !Money.of(revenue.value).isZero()
+    value !== null && revenue?.value && Money.of(revenue.value).amount.gt(0)
       ? {
           ...fig,
           key: "profit_after_tax_share",

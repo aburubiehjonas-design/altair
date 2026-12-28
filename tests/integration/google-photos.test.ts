@@ -54,7 +54,7 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Photos");
+  A = await makeTenant("Photos", "owner", ["haccp", "rh", "achats", "marketing"]);
   est = (
     await createEstablishment(A.ctx, {
       companyId: (await createCompany(A.ctx, { legalName: "Photos SAS" })).id,

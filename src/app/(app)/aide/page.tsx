@@ -7,12 +7,14 @@ import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
 import { foundText, ownGuide, searchHelp } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
+import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { EmergencyNotice } from "@/components/emergency-notice";
 import { HelpSearch } from "@/components/help/search-box";
 import { PageHeader } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
 import { AccueilAide } from "./aide-accueil";
-import { reponsesAide } from "./aide-reponses";
+import { ApresUrgence, reponsesAide } from "./aide-reponses";
 
 /** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
 export async function generateMetadata({
@@ -39,6 +41,7 @@ export default async function AidePage({
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
   const guides = await guidesOf(s);
   const hits = q ? searchHelp(q, guides) : null;
+  const danger = helpEmergency(q);
   const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
   const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
   const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
@@ -64,8 +67,15 @@ export default async function AidePage({
         </Link>
       )}
       <PageHeader title="Aide" />
-      <HelpSearch q={q} from={from} found={found} />
-      {hits ? (
+      <HelpSearch q={q} from={from} found={danger ? "Une consigne d'urgence, juste en dessous." : found} />
+      {danger && (
+        <div className="mb-6 max-w-3xl">
+          <EmergencyNotice e={danger} />
+        </div>
+      )}
+      {lifeAtRisk(danger) ? (
+        <ApresUrgence guides={guidesAfter(hits?.guides ?? [])} missing={hits?.missing ?? null} />
+      ) : hits ? (
         await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked })
       ) : (
         // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.

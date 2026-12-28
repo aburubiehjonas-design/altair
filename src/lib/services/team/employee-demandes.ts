@@ -124,7 +124,8 @@ export async function requestAbsence(
   const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
   if (end < v.startDate) throw new SpaceError("La fin précède le début.");
   const today = todayParis();
-  if (v.startDate < today) throw new SpaceError("La date de début est passée.");
+  if (v.startDate < today)
+    throw new SpaceError("La date de début est passée. Pour des jours déjà pris, voyez avec votre responsable.");
   // « 2072 » tapé pour « 2027 » : la demande partait, et restait en attente sans que personne ne la voie au planning.
   if (v.startDate > `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`)
     throw new SpaceError(`Le ${frDay(v.startDate)} est dans plus de deux ans : vérifiez l'année.`);
@@ -642,6 +643,8 @@ export async function decideAbsenceRequest(
       .from(schema.employees)
       .where(eq(schema.employees.id, r.r.employeeId));
     if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
+    // Sa propre demande : la réponse vient de lui (C16-313).
+    if (e?.userId === ctx.userId) return null;
     if (e?.userId && (await opensMySpace(tx, ctx.organizationId, r.r.employeeId))) {
       // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {

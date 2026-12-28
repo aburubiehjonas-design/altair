@@ -9,6 +9,7 @@ import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { decideAbsenceRequest, myAbsenceRequests, requestAbsence } from "@/lib/services/team/employee-demandes";
 import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { deleteEmployeeFile, uploadEmployeeFile, uploadMyFile } from "@/lib/services/team/employee-fichiers";
 import { addHourBankCorrection, setHourBank } from "@/lib/services/team/hour-bank";
 import { addLeaveAdjustment } from "@/lib/services/team/leave";
 import { saveNotice } from "@/lib/services/team/planning-notices";
@@ -155,6 +156,54 @@ describe("compteur corrigé à la main (tour 117)", () => {
     await addHourBankCorrection(A.ctx, { ...saisie, minutes: 90 });
     expect((await bells("heures_corrigees")).map((n) => n.userId)).toEqual([me.userId]);
     await setHourBank(A.ctx, est, false);
+  });
+});
+
+describe("document envoyé par le salarié, puis supprimé par le responsable (tour 118)", () => {
+  const pdf = (n: number) => new TextEncoder().encode(`%PDF-1.4\n% document ${n}\n%%EOF`);
+  const send = (n: number) =>
+    uploadMyFile(me, { category: "identite", title: "Titre de séjour", fileName: `t${n}.pdf`, bytes: pdf(n) });
+  const files = () =>
+    db
+      .select({ id: schema.employeeFiles.id })
+      .from(schema.employeeFiles)
+      .where(eq(schema.employeeFiles.employeeId, lina));
+
+  it("prévenu dans la cloche, sans le nom du document", async () => {
+    await db.delete(N);
+    await send(1);
+    for (const f of await files()) await deleteEmployeeFile(A.ctx, f.id);
+    const sent = await bells("document_supprime");
+    expect(sent.map((n) => [n.userId, n.href])).toEqual([[me.userId, "/mon-planning/documents"]]);
+    expect(`${sent[0]!.title} ${sent[0]!.body}`).not.toMatch(/séjour|identité/);
+  });
+
+  it("rien pour un document déposé par le responsable, ni pour un envoi ancien", async () => {
+    await db.delete(N);
+    const own = await uploadEmployeeFile(A.ctx, lina, {
+      category: "autre",
+      title: "Note",
+      fileName: "note.pdf",
+      bytes: pdf(2),
+    });
+    await deleteEmployeeFile(A.ctx, own);
+    await send(3);
+    const [old] = await files();
+    await db
+      .update(schema.employeeFiles)
+      .set({ createdAt: new Date(Date.now() - 40 * 86_400_000) })
+      .where(eq(schema.employeeFiles.id, old!.id));
+    await deleteEmployeeFile(A.ctx, old!.id);
+    expect(await bells("document_supprime")).toHaveLength(0);
+  });
+});
+
+describe("demande pour un jour déjà passé (tour 120)", () => {
+  it("refusée en disant à qui en parler", async () => {
+    const hier = addDays(today, -1);
+    await expect(
+      requestAbsence(me, { kind: "evenement_familial", part: "journee", startDate: hier, endDate: hier }),
+    ).rejects.toThrow(/déjà pris, voyez avec votre responsable/);
   });
 });
 

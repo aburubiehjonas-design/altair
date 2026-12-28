@@ -27,7 +27,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { employeesWithAccess } from "@/lib/services/team/employee-commun";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
+import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -1119,7 +1119,7 @@ export async function runPlanningSignatureAuto(
       and(
         eq(schema.organizations.isDemo, false),
         // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
-        organisationOuverte(E.organizationId),
+        moduleOuvert(E.organizationId, "rh"),
         isNotNull(E.planningSignatureAuto),
       ),
     );
