@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.16420.0 : aide, règles connues et questions courtes (tours 147 à 149)
 - [x] v0.15980.0 : aide, coups durs et numéros à appeler (audit 360°, chantier 17, tours 144 à 146).
 - [x] v0.15870.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).

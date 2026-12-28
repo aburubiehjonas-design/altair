@@ -995,6 +995,31 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 export const SALARIE_ANSWERS: readonly Answer[] = [
   // Tour 145 : les coups durs du salarié. Règles relues sur Service-Public, justice.fr et code.travail.gouv.fr (12/2026).
   {
+    // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
+    words: ["pointé deux fois", "pointé trop tard", "plus de batterie", "téléphone déchargé"],
+    when: (asked) => / oublie (?:de |d )?(?:pointer|badger|depointer|debadger|repointer)/.test(asked),
+    text: "Dites à votre responsable l'heure exacte de votre arrivée et de votre départ : il corrige votre journée. Plus de batterie ? Pointez sur la borne du restaurant. Vérifiez ensuite dans « Mes pointages ».",
+    guide: "prevenir-dun-retard",
+  },
+  {
+    words: ["géolocalisation", "localisation", "position refusée", "pas ma position", "trop loin du restaurant"],
+    text: "Allez dans les réglages de votre téléphone, puis Applications, et autorisez la position pour ALTAIR ou votre navigateur. Restez près de l'entrée et réessayez. Toujours rien ? Pointez sur la borne et prévenez votre responsable.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [
+      "page blanche",
+      "écran blanc",
+      "appli blanche",
+      "appli bug",
+      "appli bloquée",
+      "appli marche pas",
+      "application marche pas",
+      "ça bug",
+    ],
+    text: "Fermez l'application complètement, puis rouvrez-la. Vérifiez que vous avez du réseau. Toujours pareil ? Mettez-la à jour dans l'App Store ou Google Play. En attendant, pointez sur la borne et demandez vos horaires au restaurant.",
+  },
+  {
     // F2278 : 3 jours pour un parent, un conjoint, un frère ou une sœur.
     words: [],
     when: (asked) =>
