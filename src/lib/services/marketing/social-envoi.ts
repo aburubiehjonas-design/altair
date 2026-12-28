@@ -27,6 +27,8 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { socialByHand } from "@/lib/services/marketing/deja-annonce";
+import { ALREADY_TOLD, mentionsMoment } from "@/lib/social/deja-dit";
 import { liveBookingText } from "@/lib/services/reservations/booking-channels";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -192,9 +194,9 @@ async function relire(id: string, aEnvoyer: SQL | undefined, dbx: DB) {
   return p;
 }
 
-/** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216). */
+/** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée (C04-211, C04-216), une fête déjà annoncée par l'équipe (C04-369). */
 async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
-  const why = await noLongerTrue(
+  const changed = await noLongerTrue(
     {
       organizationId: p.organizationId,
       establishmentId: p.establishmentId,
@@ -206,6 +208,13 @@ async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
     },
     dbx,
   );
+  const told =
+    !changed && p.source === "saison" && p.sourceKey
+      ? (await socialByHand(p.organizationId, p.establishmentId, now, dbx)).some((x) =>
+          mentionsMoment(x.text, p.sourceKey!),
+        )
+      : false;
+  const why = changed ?? (told ? ALREADY_TOLD : null);
   if (!why) return false;
   await dbx.transaction(async (tx) => {
     const r = await tx
@@ -222,7 +231,7 @@ async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
       entityId: p.id,
       after: {
         status: "a_valider",
-        reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
+        reason: told ? "told" : why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
       },
     });
     await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {

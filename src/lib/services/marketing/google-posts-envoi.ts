@@ -19,6 +19,8 @@ import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
+import { newsByHand } from "@/lib/services/marketing/deja-annonce";
+import { ALREADY_TOLD, mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
 import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
 import {
   googleConfigured,
@@ -413,8 +415,8 @@ async function auteurDeLEnvoi(p: DuePost, st: Settings | null, now: Date, dbx: D
 /** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216). */
 async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolean> {
   if (p.approvedBy || !(p.sourceKey || p.photoMediaId)) return false;
-  const facts = p.facts as { day?: string; until?: string | null } | null;
-  const why = await noLongerTrue(
+  const facts = p.facts as { day?: string; until?: string | null; excerpt?: string } | null;
+  const changed = await noLongerTrue(
     {
       organizationId: p.organizationId,
       establishmentId: p.establishmentId,
@@ -426,6 +428,16 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
     },
     dbx,
   );
+  // Fête ou avis dont l'équipe a parlé elle-même depuis la préparation (C04-369).
+  const told =
+    !changed && (p.source === "saison" || p.source === "avis")
+      ? (await newsByHand(p.organizationId, p.establishmentId, now, dbx)).some((x) =>
+          p.source === "saison"
+            ? mentionsMoment(x.text, p.sourceKey ?? "")
+            : !!facts?.excerpt && quotesReview(x.text, facts.excerpt),
+        )
+      : false;
+  const why = changed ?? (told ? ALREADY_TOLD : null);
   if (!why) return false;
   await dbx.transaction(async (tx) => {
     const r = await tx
@@ -440,7 +452,7 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
       action: "google_post.unapproved",
       entityType: "google_post",
       entityId: p.id,
-      after: { reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
+      after: { reason: told ? "told" : why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
     });
     await alert(
       tx,
