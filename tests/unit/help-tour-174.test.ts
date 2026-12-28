@@ -91,10 +91,29 @@ describe("aide : questions neuves (tour 175)", () => {
   ])("salarié : « %s » → %s", (q, slug) => expect(salarie(q).guides[0]?.slug).toBe(slug));
   it("un vol n'ouvre pas la déclaration d'accident", () =>
     expect(searchHelp("on m'a piqué la tablette", gerant).guides[0]?.slug).toBe("deconnecter-un-appareil-perdu"));
-  it("un responsable injoignable n'est pas une personne inconsciente", () => {
-    expect(helpEmergency("mon chef ne me répond pas")).toBeNull();
-    expect(helpEmergency("mon chef ne répond pas au téléphone")).toBeNull();
-    expect(helpEmergency("mon chef ne répond plus")).not.toBeNull();
-    expect(helpEmergency("mon chef est par terre il ne répond pas")).not.toBeNull();
+  it.each([
+    "mon chef ne me répond pas",
+    "mon chef ne répond pas au téléphone",
+    "ma responsable ne répond pas à mes messages",
+  ])("« %s » : injoignable, sans consigne de secours", (q) => expect(helpEmergency(q)).toBeNull());
+  // CA17-10 : au moindre doute, la consigne de secours reste.
+  it.each([
+    "mon chef ne répond pas, il est par terre",
+    "le chef ne répond pas il est tombé dans l'escalier",
+    "mon responsable ne me répond pas il est inconscient",
+    "le livreur ne répond pas, il est allongé par terre",
+    "le patron ne répond pas quand on le secoue",
+    "le chef ne répond pas quand je lui parle il est par terre",
+    "mon chef ne me répond pas et il respire mal",
+    "mon chef ne répond plus",
+    "mon chef est par terre il ne répond pas",
+    "le chef ne répond pas",
+    "on m'a piqué mon sac et je saigne",
+    "on lui a piqué la caisse avec un couteau il saigne",
+  ])("« %s » garde les numéros de secours", (q) => expect(helpEmergency(q)?.numbers.length ?? 0).toBeGreaterThan(0));
+  it("la pause et le wifi du salarié", () => {
+    expect(salarie("ma pause n'est pas comptée").missing ?? "").not.toContain("20 minutes");
+    expect(salarie("le wifi ne marche pas").missing ?? "").not.toContain("mot de passe");
+    expect(knownRule("coupure à la main")?.titre).not.toBe("Coupures à temps partiel");
   });
 });

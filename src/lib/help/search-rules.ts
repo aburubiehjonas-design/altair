@@ -70,9 +70,19 @@ const SMALL = new RegExp(
   ` ${oneOf("petit, petite, léger, légère, bénin, bénigne, registre, trousse, pansement, pansements, égratignure, sans arrêt, sans gravité, pas grave, noter, écrire, imprimer")} `,
 );
 
-/** « On m'a piqué la tablette » : un vol, et non une piqûre (tour 174). */
-export const stolen =
-  / pique (?:\w+ ){0,2}(?:tablette|telephone|portable|ordinateur|ordi|ipad|caisse|argent|recette|pourboire|sac|portefeuille|veste|manteau|velo|scooter|cle|carte|bouteille|vin|materiel|affaire|idee)s? /;
+/**
+ * Les deux seules tournures qui retirent la consigne de secours. Elles décrivent la phrase ENTIÈRE : « mon chef ne me répond
+ * pas, il est par terre » ou « on m'a piqué mon sac et je saigne » gardent la consigne, comme tout mot inconnu (CA17-10).
+ */
+const HELLO =
+  "(?:(?:bonjour|salut|bonsoir|aide|et|mais|si|que|quoi|faire|depuis|ce|cette|hier|matin|midi|soir|nuit) )*";
+/** « On m'a piqué la tablette » : un vol, et non une piqûre. */
+export const stolen = new RegExp(
+  `^ ${HELLO}(?:on|quelqu un|il|elle|un client|un salarie|un employe) (?:(?:m|me|nou|nous|lui|leur) )?a pique (?:\\w+ ){0,2}(?:tablette|telephone|portable|ordinateur|ordi|ipad|caisse|argent|recette|pourboire|sac|portefeuille|veste|manteau|velo|scooter|cle|carte|bouteille|materiel|affaire)s? ${HELLO}(?:(?:au|du|dans|le|la|l|restaurant|cuisine|salle|bar|vestiaire|reserve|bureau) )*$`,
+);
+/** « Mon chef ne me répond pas » : au téléphone ou par message. « Le chef ne répond pas », tout court, reste une urgence. */
+export const unreachable =
+  /^ (?:bonjour )?(?:mon|ma|le|la|notre) (?:chef|cheffe|responsable|patron|patronne|manager|directeur|directrice|fournisseur|livreur|comptable|reparateur|depanneur|plombier) (?:ne |n )?(?:(?:me|nou|nous|m) repond (?:pas|jamais?)(?: (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp))?|repond (?:pas|jamais?) (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp)) $/;
 
 /** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
 export function someoneHurt(asked: string): "petit" | "oui" | null {

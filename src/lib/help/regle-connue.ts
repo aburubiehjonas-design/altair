@@ -227,7 +227,7 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
 const A_COTE: Readonly<Record<string, RegExp>> = {
   "Un avis injuste ou faux": mots("reponses?|pdf|fichier|document"),
   "Coupures à temps partiel": mots(
-    "internet|wifi|reseau|courant|electricite|gants?|brulures?|badges?|pointages?|jeter|jete|risques?|midi et soir",
+    "internet|wifi|reseau|courant|electricite|gants?|brulures?|badges?|pointages?|jeter|jete|risques?|midi et soir|main|doigt|couteau",
   ),
   "La caisse ou son imprimante est en panne": mots("etiquettes?"),
   "Corriger une erreur de caisse": mots("factures?|reparation|fichier|import"),
