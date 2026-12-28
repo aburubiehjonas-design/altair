@@ -27,6 +27,7 @@ import { syncOutcome, nextSyncAfter } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "@/lib/services/finance/pennylane-prices";
 import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-factures";
 import { writeAudit } from "@/lib/services/core/audit";
+import { lectureTropAncienne, reclasserAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { autreSocieteJusqua, rattacherBiens } from "@/lib/services/finance/pennylane-societe";
 import { connexionTenue } from "@/lib/services/core/sync-journal";
 import { booksMonthsToRead, lastMonths, readBooksRevenue, BOOKS_RECENT_MONTHS } from "@/lib/pennylane/trial-balance";
@@ -251,12 +252,18 @@ async function runPennylaneSyncLocked(
     // Configuration relue au moment d'écrire : un diagnostic ou une écriture a pu la compléter pendant la lecture.
     const fresh = await connexionTenue(tx, c);
     if (!fresh) return false;
+    const facturesLues = !!result.supplier_invoice && !result.supplier_invoice.error;
+    const avant = cfg0.supplierReadAt ? new Date(cfg0.supplierReadAt) : c.lastSyncAt;
+    // Payées pendant la coupure, elles passeraient toutes pour des paiements du jour (C07-220).
+    if (facturesLues && avant && lectureTropAncienne(avant, finished))
+      await reclasserAvisPaiement(tx, c.organizationId, establishmentId);
     await tx
       .update(schema.integrationConnections)
       .set({
         publicConfig: {
           ...(fresh.publicConfig as PennylaneConfig),
           lastSync: kept,
+          ...(facturesLues ? { supplierReadAt: finished.toISOString() } : {}),
           ...(lineSync ? { lastLineSync: lineSync } : {}),
           ...(categorySync ? { lastCategorySync: categorySync } : {}),
           ...(fileSync ? { lastFileSync: fileSync } : {}),

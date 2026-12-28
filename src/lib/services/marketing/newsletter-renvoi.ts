@@ -150,7 +150,7 @@ export async function resendCampaign(
       );
     await tx
       .update(o)
-      .set({ status: "en_attente", attempts: 0, nextAttemptAt: null, lastError: null })
+      .set({ status: "en_attente", attempts: 0, nextAttemptAt: now, lastError: null })
       .where(
         and(
           eq(o.organizationId, ctx.organizationId),
