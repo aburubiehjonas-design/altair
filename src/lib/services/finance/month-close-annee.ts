@@ -1,6 +1,7 @@
 /** Fin de mois : jours des extras dans le trimestre et heures au-delà de 35 h depuis le 1er janvier. */
 
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { morceaux } from "@/lib/cache/morceaux";
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -25,24 +26,29 @@ const KEPT_YEAR = new LectureGardee<readonly YearDay[]>((v) => v.length);
  * mois (audit vitesse 360°, C10-018) : elle ne l'est plus que si un service, un pointage ou une absence a changé.
  */
 async function yearDays(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
-  const load = () => yearDaysUncached(ctx, ids, from, to, dbx);
-  if (dbx !== defaultDb) return load();
+  if (dbx !== defaultDb) return yearDaysUncached(ctx, ids, from, to, dbx);
+  // Une ligne par journée : le passé et le mois en cours se gardent à part (vitesse, tour 93).
+  return (await Promise.all(morceaux({ from, to }).map((p) => yearDaysKept(ctx, ids, p.from, p.to)))).flat();
+}
+
+async function yearDaysKept(ctx: AccessContext, ids: string[], from: string, to: string) {
   const E = schema.employees,
     K = schema.employeeContracts,
-    org = ctx.organizationId;
+    org = ctx.organizationId,
+    jours = { from, to };
   return KEPT_YEAR.lire(
     `${org}|${[...ids].sort().join(",")}|${from}|${to}`,
     () =>
-      empreinteDe(dbx, [
-        { suivie: "shifts", org, scopes: ids },
-        { suivie: "clock_events", org, scopes: ids },
+      empreinteDe(defaultDb, [
+        { suivie: "shifts", org, scopes: ids, jours },
+        { suivie: "clock_events", org, scopes: ids, jours },
         // Une absence écarte le service du jour (`expectedShift`).
-        { suivie: "planning_absences", org, scopes: ids },
+        { suivie: "planning_absences", org, scopes: ids, jours },
         // Un départ aussi : sortie des effectifs et fin du dernier contrat (C02-179).
         { table: E, where: and(eq(E.organizationId, org), inArray(E.id, ids)) },
         { table: K, where: and(eq(K.organizationId, org), inArray(K.employeeId, ids)) },
       ]),
-    load,
+    () => yearDaysUncached(ctx, ids, from, to, defaultDb),
   );
 }
 

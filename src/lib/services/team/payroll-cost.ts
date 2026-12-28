@@ -5,6 +5,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { debutDuCourant, morceaux } from "@/lib/cache/morceaux";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { cache } from "react";
@@ -89,8 +90,51 @@ export async function payrollCostInputs(
 
 const payrollCostInputsMemo = cache(
   (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    payrollCostInputsKept(ctx, ests ? ests.split(",") : [], { from, to }),
+    payrollCostInputsByParts(ctx, ests ? ests.split(",") : [], { from, to }),
 );
+
+/**
+ * Passé et semaines en cours gardés à part (vitesse, tour 93) : chaque pointage faisait relire les heures de toute l'année.
+ * La coupure tombe un lundi : heures supplémentaires, semaines entières et priorité entre établissements ne regardent jamais
+ * plus loin que la semaine, donc chaque morceau se calcule seul et l'estimation est la même.
+ */
+async function payrollCostInputsByParts(ctx: AccessContext, establishmentIds: string[], period: Period) {
+  const parts = await Promise.all(
+    morceaux(period, mondayOf(debutDuCourant())).map((p) => payrollCostInputsKept(ctx, establishmentIds, p)),
+  );
+  return parts.reduce(joinPayrollInputs);
+}
+
+/** Deux périodes qui se suivent, mises bout à bout. Les paramètres de la seconde contiennent ceux de la première. */
+export function joinPayrollInputs(a: PayrollCostInputs, b: PayrollCostInputs): PayrollCostInputs {
+  const notes = new Map(a.notes.map((n) => [n.establishmentId, n]));
+  for (const n of b.notes) {
+    const x = notes.get(n.establishmentId);
+    notes.set(
+      n.establishmentId,
+      x
+        ? {
+            establishmentId: n.establishmentId,
+            draftMinutes: x.draftMinutes + n.draftMinutes,
+            pendingClock: x.pendingClock + n.pendingClock,
+            supersededMinutes: (x.supersededMinutes ?? 0) + (n.supersededMinutes ?? 0),
+            unvaluedMeals: (x.unvaluedMeals ?? 0) + (n.unvaluedMeals ?? 0),
+          }
+        : n,
+    );
+  }
+  return {
+    days: [...a.days, ...b.days],
+    versions: b.versions,
+    notes: [...notes.values()],
+    employeeNames: { ...a.employeeNames, ...b.employeeNames },
+    bonuses: [...a.bonuses, ...b.bonuses],
+    contextDays: [...a.contextDays, ...b.contextDays],
+    leaveDays: [...a.leaveDays, ...b.leaveDays],
+    siblingDays: [...a.siblingDays, ...b.siblingDays],
+    companyOf: { ...a.companyOf, ...b.companyOf },
+  };
+}
 
 const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length);
 
