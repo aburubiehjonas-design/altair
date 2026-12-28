@@ -100,3 +100,15 @@ it("contrôle URSSAF : ce qui manque à chacun est écrit, pas seulement en info
   expect(t).toContain("Ali : Déclarée, accusé à ranger");
   expect(liste([equipe[0]!])).not.toContain("Ce qui manque à chacun");
 });
+
+it("contrôle URSSAF : au-delà de quinze noms, la suite se replie et aucun ne se perd (C02-275)", () => {
+  const html = (n: number) => {
+    const rows = Array.from({ length: n }, (_, i) => salarie(`e${i}`, `Nom${i}x`, "manquant", "Aucune DPAE"));
+    return renderToStaticMarkup(<AFaire groups={groupes(PACK_PIECES, packGaps(rows))} href={() => "/equipe"} />);
+  };
+  expect(html(15)).not.toContain("data-gap-more");
+  const [avant, repli] = html(50).split("data-gap-more");
+  expect(avant!.match(/Nom\d+x/g)).toHaveLength(12);
+  expect(repli!.match(/Nom\d+x/g)).toHaveLength(38);
+  expect(repli).toContain("Voir les 38 autres");
+});
