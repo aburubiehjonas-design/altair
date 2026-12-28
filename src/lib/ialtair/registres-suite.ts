@@ -29,6 +29,9 @@ const A_LA_DATE: Partial<Record<Registre, string>> = {
   plats: "les controles de plats",
   listes: "les checklists de",
   analyses: "les analyses du labo de",
+  bilan: "le bilan haccp de",
+  temoins: "les plats temoins de",
+  oublis: "quels jours on a oublie les releves",
 };
 const GESTE: Partial<Record<Registre, string>> = {
   ecarts: "comment traiter un ecart",

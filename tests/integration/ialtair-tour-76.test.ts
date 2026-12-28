@@ -267,7 +267,7 @@ describe("chaque question reçoit sa réponse, sa règle ou sa limite", () => {
     ["Je peux refuser un client ?", "Refuser un client"],
     ["Un inspecteur peut fermer mon restaurant ?", "Après un contrôle d'hygiène"],
     ["La formation hygiène est obligatoire ?", "La formation à l'hygiène"],
-    ["Qui a une formation HACCP ?", "Formations de l'équipe"],
+    ["Qui a une formation HACCP ?", "Formation à l'hygiène"],
     ["Est-ce que je peux baisser un salaire ?", "Changer le salaire ou les horaires d'un salarié"],
   ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
   it("le prix payé la dernière fois : ce produit", async () => {

@@ -261,6 +261,35 @@ export async function decongelations(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Les plats témoins d'hier » : ceux qui sont étiquetés, sur 7 jours sans date écrite (C01-433). */
+export async function temoins(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -6), to: d.today };
+  const jours = Math.round((d.now.getTime() - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 2;
+  const xs = (
+    await chacun(d, (id) => listKitchenLabels(d.ctx, id, { kind: "temoin", days: Math.max(2, jours) }, d.now))
+  ).flatMap(({ s, r }) =>
+    r
+      .filter((x) => !x.cancelledAt && serviceDay(x.producedAt) >= p.from && serviceDay(x.producedAt) <= p.to)
+      .map((x) => ({ s, x })),
+  );
+  return blocChiffres("haccp", d, null, {
+    titre: "Plats témoins",
+    texte: xs.length
+      ? `${pluriel(xs.length, "plat témoin étiqueté", "plats témoins étiquetés")} : ${periodeTexte(p)}.`
+      : `Aucun plat témoin n'est étiqueté : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › étiquettes"],
+    ...lignesDe(
+      xs.map(({ s, x }) => [avecSite(d, s.name, x.productLabel), frDate(x.producedAt), jour(x.dlc)]),
+      ["Plat", "Servi le", "À garder jusqu'au"],
+      "plats",
+    ),
+    aSavoir: ["Les plats témoins sont obligatoires en restauration collective seulement.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/etiquettes", "Voir les étiquettes")],
+  });
+}
+
 /** « Combien d'étiquettes imprimées aujourd'hui ? » : celles de l'étiqueteuse, sur la date demandée. */
 export async function etiquettes(d: Demande): Promise<Bloc> {
   const p = d.periode?.entiere ?? { from: serviceDay(d.now), to: serviceDay(d.now) };

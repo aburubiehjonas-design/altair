@@ -7,6 +7,7 @@ import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { hygieneTrainingState } from "@/lib/haccp/personnel";
 import { formatTemperature } from "@/lib/haccp/rules";
+import { dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { periodeTexte } from "@/lib/ialtair/periode";
 import { correspond } from "@/lib/ialtair/precision";
 import type { Nomme } from "@/lib/ialtair/registres-nommes";
@@ -41,10 +42,12 @@ async function refroidi(d: Demande, nom: string): Promise<Bloc | null> {
   );
   const x = xs[0];
   if (!x) return null;
+  const mis = (y: typeof x) =>
+    y.row.endAt ? dureeMinutes(minutesEntamees(y.row.startAt, y.row.endAt)) : "Donnée manquante";
   const etat =
     x.row.status === "en_cours"
       ? `refroidissement encore en cours, commencé le ${quand(x.row.startAt)}`
-      : `refroidissement ${x.row.conform ? "conforme" : "non conforme"}, commencé le ${quand(x.row.startAt)}`;
+      : `refroidissement ${x.row.conform ? "conforme" : "non conforme"}, commencé le ${quand(x.row.startAt)}${x.row.endAt ? `, terminé en ${mis(x)}` : ""}`;
   return blocChiffres("haccp", d, null, {
     titre: "Refroidissement",
     texte: `${avecSite(d, x.establishmentName, x.row.productLabel)} : ${etat}.`,
@@ -55,9 +58,10 @@ async function refroidi(d: Demande, nom: string): Promise<Bloc | null> {
       xs.map((y) => [
         avecSite(d, y.establishmentName, y.row.productLabel),
         quand(y.row.startAt),
+        y.row.status === "en_cours" ? "—" : mis(y),
         y.row.status === "en_cours" ? "En cours" : y.row.conform ? "Conforme" : "Non conforme",
       ]),
-      ["Produit", "Début", "État"],
+      ["Produit", "Début", "Durée", "État"],
       "refroidissements",
     ),
     aSavoir: nonLus(d),
@@ -177,8 +181,12 @@ async function contrat(d: Demande, de: "labo" | "nuisibles"): Promise<Bloc> {
               : r.contractExpired
                 ? `contrat terminé depuis le ${jour(c.endsOn)}`
                 : `contrat jusqu'au ${jour(c.endsOn)}`;
+            const numero =
+              "certibiocideNumber" in c && /certibiocide/.test(d.texte)
+                ? `, certibiocide ${c.certibiocideNumber ?? "non noté"}`
+                : "";
             const contact = c.contactPhone ? formatPhone(c.contactPhone) : c.contactEmail;
-            return `${avecSite(d, s.name, c.providerName)} : ${fin}${contact ? `, contact ${contact}` : ", contact non noté"}.`;
+            return `${avecSite(d, s.name, c.providerName)}${numero} : ${fin}${contact ? `, contact ${contact}` : ", contact non noté"}.`;
           })
           .join(" ")
       : `Aucun contrat ${quoi} n'est enregistré dans ALTAIR.`,

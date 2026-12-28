@@ -23,7 +23,12 @@ export type Registre =
   | "listes"
   | "decongelations"
   | "etiquettes"
-  | "plats";
+  | "plats"
+  | "malades"
+  | "bilan"
+  | "oublis"
+  | "temoins"
+  | "huiles";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
@@ -89,6 +94,69 @@ const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
  * liste. Elles passent avant les autres.
  */
 const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
+  {
+    // « Fais-moi le bilan HACCP du mois » donnait les ventes, « combien de contrôles aujourd'hui » aussi (C01-428).
+    id: "bilan",
+    dit: /(?<= |^)(?:bilan|resume|point|recap\w*|synthese|compte rendu) (?:de l |du |de |d |sur l )?(?:haccp|hygiene)(?= |$)|^(?:on a (?:fait|note) )?combien de controles(?: haccp| d hygiene)?(?: (?:a t on|on a|avons nous|ont ete))?(?: (?:faits?|notes?))?(?: haccp| en hygiene)? (?:aujourd hui|hier|ce matin|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier)$/,
+    sauf: mot("comment|exemple|modele|imprimer|envoyer|urssaf|caisse"),
+  },
+  {
+    // « Quels jours on a oublié les relevés ? » ne donnait que ce qui reste aujourd'hui (C01-432).
+    id: "oublis",
+    dit: /^(?=.*(?<= )(?:releves?|controles?|nettoyages?|temperatures?|listes?|haccp|hygiene)(?= |$))quels? jours? (?:\w+ ){0,5}(?:oublie\w*|manque\w*|rate\w*|saute\w*|pas (?:ete )?(?:faits?|releves?|notes?))(?= |$)|^(?:est ce qu )?(?:on a|a t on|avons nous|nous avons) (?:oublie|rate|saute|manque) (?:des |les |combien de )(?:releves?|controles?|nettoyages?|temperatures?)(?: \w+)* (?:hier|semaine|mois|derniere?|jours?)$/,
+    sauf: mot("comment|que faire|pointages?|pointer|caisses?|repos|conges?|shifts?|livraisons?"),
+  },
+  {
+    // « Des malades signalés ? » donnait les arrêts de travail (C01-427).
+    id: "malades",
+    dit: /^(?:(?:est ce qu )?(?:il )?(?:y a t il|y a|on a|a t on|quels?|quelles?|combien de) )?(?:eu )?(?:des |de |d |les )?(?:clients? )?(?:malades|suspicions? d intoxications?|intoxications?(?: alimentaires?)?|tiac) (?:\w+ ){0,2}(?:signalee?s|notee?s|ouvertes?|en cours|declaree?s)$/,
+  },
+  {
+    // « Le dernier écart, c'était quoi ? » donnait les anomalies de ventes (C01-427).
+    id: "ecarts",
+    dit: /^(?:(?:c est quoi|c etait quoi|quel est|quel etait|montre(?: moi)?) )?(?:le |l )?dernier ecart(?: (?:c etait quoi|c est quoi|note|haccp|d hygiene|ouvert))?$/,
+  },
+  {
+    id: "refusees",
+    dit: /^(?:quels? |les )ecarts? (?:\w+ ){0,4}(?:livraisons?|receptions?|fournisseurs?)$|^(?:quels? fournisseurs?|qui) (?:\w+ ){0,4}(?:refus|non conformites?)$/,
+    sauf: mot("prix|factures?|commandes?|stocks?"),
+  },
+  {
+    // « Les plats témoins d'hier » donnait la règle de la restauration collective, jamais le registre (C01-433).
+    id: "temoins",
+    dit: /^(?:quels? |les |mes |combien de )plats? temoins? (?:\w+ )*(?:aujourd hui|hier|ce matin|ce midi|semaine|mois|derniere?s?|gardes?|etiquetes?|notes?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    sauf: mot("comment|faut|dois|doit|jeter|obligatoires?|combien de temps|pourquoi"),
+  },
+  {
+    id: "huiles",
+    dit: /^(?:(?:quel est|c est quoi|donne moi) )?(?:le )?taux (?:de |des |en )?composes polaires(?: (?:de l huile|de la friteuse|aujourd hui))?$/,
+  },
+  {
+    id: "listes",
+    dit: /^(?:est ce que )?(?:la |les |ma )?listes? (?:d |de )?(?:ouverture|fermeture) (?:\w+ ){0,4}(?:faites?|remplies?|finies?|cochees?)(?: \w+){0,2}$|^qui a (?:fait|rempli|coche) (?:la |ma )?listes? (?:d |de )?(?:ouverture|fermeture)(?: \w+){0,2}$/,
+  },
+  {
+    id: "thermometres",
+    dit: /^(?:quand|la derniere fois) (?:\w+ ){0,4}(?:verifie|etalonne|controle) (?:la |le |les |mes |ma |mon )?(?:sondes?|thermometres?)$/,
+  },
+  {
+    id: "analyses",
+    dit: /^(?:la |les |est ce que la )?dernieres? analyses? (?:\w+ ){0,2}(?:conformes?|bonnes?|mauvaises?)$/,
+  },
+  {
+    id: "pret",
+    dit: /^qu est ce qu\w* (?:l |un |les )?(?:inspecteurs?|inspectrices?|controleurs?) (?:\w+ ){0,3}(?:demander|regarder|controler|verifier|voir)$/,
+    sauf: mot("urssaf|travail|fiscal|impots?"),
+  },
+  {
+    id: "entames",
+    dit: /^(?:quels? (?:produits?|trucs?|preparations?)|quoi) (?:\w+ ){0,2}jeter en premier$/,
+  },
+  {
+    // « Qui a relevé les températures ce matin ? » répondait « rien ne reste à faire » (C01-429).
+    id: "releves",
+    dit: /^qui a (?:releve|pris|note|fait) (?:les |des )?(?:releves?(?: de temperatures?)?|temperatures?)(?: (?:ce matin|aujourd hui|hier|ce soir|ce midi))?$/,
+  },
   {
     id: "entames",
     dit: /^(?:quels? (?:produits?|trucs?|preparations?)|qu est ce qu(?:e|i| on| il)?|quoi) (?:est ce que )?(?:(?:je|on|nous|il) )?(?:dois|doit|devons|faut|a) (?:\w+ )?jeter(?: (?:aujourd hui|ce soir|demain|maintenant|ce matin))?$|^quoi jeter(?: (?:aujourd hui|ce soir|maintenant))?$|^(?:qu est ce qui|quoi|ce qui) (?:va )?(?:perimer?|expirer?)(?: (?:aujourd hui|demain|bientot|ce soir))?$|^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a |j ai |reste t il )(?:des |du |un )?(?:trucs?|produits?|choses?|preparations?) (?:perimee?s?|a jeter|depassee?s?)(?: (?:dans|au|en|aujourd hui|ce soir)(?: \w+){0,4})?$/,
@@ -166,7 +234,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     // « Qui est formé à l'hygiène ? » donnait le bilan des contrôles du jour (C01-406).
     id: "personnel",
     dit: mot(
-      "(?:qui|quels? (?:salaries?|employes?)|combien (?:\\w+ ){0,3}) ?(?:\\w+ ){0,4}formee?s? (?:a l |en |au |aux )?(?:regles d )?(?:hygiene|haccp)|(?:formations?|attestations?) (?:\\w+ ){0,3}(?:hygiene|haccp) (?:\\w+ ){0,5}(?:a jour|faite?s?|a renouveler|a refaire|perimee?s?|expiree?s?|manqu\\w+)|(?:qui|quels? (?:salaries?|employes?)) (?:\\w+ ){0,4}sign\\w+ (?:les |ses )?(?:regles|consignes) d hygiene",
+      "(?:qui|quels? (?:salaries?|employes?)|combien (?:\\w+ ){0,3}) ?(?:\\w+ ){0,4}formee?s? (?:a l |en |au |aux )?(?:regles d )?(?:hygiene|haccp)|(?:formations?|attestations?) (?:\\w+ ){0,3}(?:hygiene|haccp) (?:\\w+ ){0,5}(?:a jour|faite?s?|a renouveler|a refaire|perimee?s?|expiree?s?|manqu\\w+)|(?:qui|quels? (?:salaries?|employes?)) (?:\\w+ ){0,4}sign\\w+ (?:les |ses )?(?:regles|consignes) d hygiene|(?:qui|quels? (?:salaries?|employes?)) (?:a|ont) (?:la |une |sa |leur |fait |suivi )*(?:formations?|attestations?) (?:a l |d |en )?(?:hygiene|haccp)|expire\\w* (?:\\w+ ){0,2}(?:formations?|attestations?) (?:a l |d |en )?(?:hygiene|haccp)",
     ),
     sauf: mot(
       "comment|combien coute|prix|cout|obligatoires?|oblige\\w*|doit|doivent|faut|pourquoi|peut|combien de temps",
@@ -213,8 +281,11 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
 
 /** « Où est le lot L-T33 ? » : le numéro tel qu'il est écrit, ou `null`. « Le lot L-T33 est rappelé » reste une consigne. */
 export function lotCherche(ecrit: string, texte: string): string | null {
+  // « Le lot L-T33 ? » : le numéro seul suffit (C01-433).
+  const seul = /^(?:et )?(?:(?:le|du|mon) )?lot (?:n |numero )?(?:[a-z0-9]+ ?){1,5}$/.test(texte);
   if (
-    !mot("ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine").test(texte) ||
+    (!seul &&
+      !mot("ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine").test(texte)) ||
     mot("rappelee?s?|que faire|comment|jeter").test(texte)
   )
     return null;

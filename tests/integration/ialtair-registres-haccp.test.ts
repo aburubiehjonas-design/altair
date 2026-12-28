@@ -118,6 +118,46 @@ describe("registres remplis", () => {
     await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name: "Plan de travail", frequency: "jour", method: null });
   });
 
+  // Questions de cuisine qui recevaient les ventes, les absences ou une règle générale (C01-427 à C01-434).
+  it.each([
+    ["Des malades signalés ?", "1 suspicion notée"],
+    ["Le dernier écart c'était quoi ?", "constaté le 23/12/2026 10:00. Il reste à traiter."],
+    ["Quel fournisseur a le plus de refus ?", "Le plus souvent : Marée (1 fois)."],
+    ["Quels écarts à cause des livraisons ?", "1 livraison refusée"],
+    ["Fais-moi le bilan HACCP du mois", "6 contrôles enregistrés, 2 écarts."],
+    ["On a fait combien de contrôles aujourd'hui ?", "1 contrôle enregistré, 1 écart."],
+    ["Quels frigos n'ont pas été relevés ce matin ?", "Aucun appareil n'est suivi"],
+    ["Qui a contrôlé la livraison de Marée ?", "La dernière : Marée, le 24/12/2026 08:00, refusée."],
+    ["Quels produits périment demain ?", "aucun pour demain."],
+    ["Quel produit jeter en premier ?", "1 produit à jeter"],
+    ["Qui a la formation hygiène ?", "Aucun salarié n'est enregistré"],
+    ["Quand expire l'attestation hygiène de Paul ?", "Aucun salarié n'est enregistré"],
+    ["Quels jours on a oublié les relevés ?", "Aucun contrôle n'était attendu"],
+    ["La liste d'ouverture est faite ?", "Aucune liste de contrôle"],
+    ["Quand j'ai vérifié la sonde ?", "Aucun thermomètre"],
+    ["La dernière analyse était conforme ?", "Aucun contrat ni prélèvement"],
+    ["Le lot L-T33 ?", "Aucun registre ne porte le lot"],
+    ["Quel est le taux de composés polaires ?", "Aucune friteuse"],
+    ["Quel est le numéro de certibiocide ?", "Aucun contrat contre les nuisibles"],
+    ["Les plats témoins d'hier ?", "Aucun plat témoin n'est étiqueté"],
+  ])("%s", async (q, attendu) => {
+    const b = await dire(q);
+    expect(b.sujet).toBe("haccp");
+    expect(b.texte).toContain(attendu);
+  });
+  it("« qui » : le registre, et où lire le nom", async () => {
+    expect((await dire("Qui a contrôlé la livraison de Marée ?")).aSavoir).toContain(
+      "Le nom de la personne est dans l'historique, pas ici.",
+    );
+  });
+  it("les conseils restent des conseils", async () => {
+    for (const q of [
+      "J'ai oublié un relevé hier, je fais comment ?",
+      "Je peux jeter les plats témoins de quel jour ?",
+      "Un client a été malade ?",
+    ])
+      expect((await dire(q)).sujet).toBe("definition");
+  });
   it("un lot rappelé par le fournisseur est dit en premier, sans la suspicion de malades", async () => {
     const b = await dire("Quels lots sont rappelés ?");
     expect(b.texte).toMatch(/^1 rappel signalé par votre équipe est encore ouvert : ne servez pas ces produits\./);
@@ -441,7 +481,10 @@ describe("registres remplis", () => {
         endsOn,
         visitsPerYear: "4",
       });
-      await saveContract(A.ctx, null, contratFictif("Anti Fictif", "0102030405", "2027-01-31") as never);
+      await saveContract(A.ctx, null, {
+        ...contratFictif("Anti Fictif", "0102030405", "2027-01-31"),
+        certibiocideNumber: "CB-1234",
+      } as never);
       await saveLabContract(A.ctx, null, contratFictif("Labo Fictif", "0102030406", "2027-02-28") as never);
     });
 
@@ -451,6 +494,33 @@ describe("registres remplis", () => {
       expect(b.tableau!.lignes).toEqual([["Huile changée", expect.any(String), "10/12/2026", "22/12/2026"]]);
       expect((await dire("Quel est l'écart le plus ancien ?")).texte).toContain("Le plus ancien date du 23/12/2026");
       expect((await dire("Combien d'écarts ce mois-ci ?")).titre).toBe("Écarts notés");
+    });
+    it("la durée d'un refroidissement, le certibiocide, les dates de la semaine (C01-430, 433, 434)", async () => {
+      await db.insert(schema.productTemperatures).values({
+        ...org(),
+        productLabel: "Velouté",
+        kind: "refroidissement",
+        conform: true,
+        startAt: new Date("2026-12-23T13:00:00Z"),
+        endAt: new Date("2026-12-23T14:35:00Z"),
+        startTemp: "70.0",
+        endTemp: "8.0",
+        status: "termine",
+        recordedBy: A.userId,
+      });
+      await db.insert(schema.traceLabels).values({
+        ...org(),
+        productLabel: "Coulis",
+        usage: "ouverture",
+        dlc: "2026-12-27",
+        takenAt: new Date("2026-12-23T10:00:00Z"),
+        recordedBy: A.userId,
+      });
+      expect((await dire("Combien de temps a mis le velouté à refroidir ?")).texte).toContain("terminé en 1 h 35");
+      expect((await dire("Quel est le numéro de certibiocide ?")).texte).toContain("certibiocide CB-1234");
+      const b = await dire("Quels produits périment cette semaine ?");
+      expect(b.texte).toContain("1 produit de plus jusqu'au 27/12/2026");
+      expect(b.tableau!.lignes.at(-1)).toEqual(["Coulis", "27/12/2026", "Plus tard"]);
     });
     it("ce qui reste à relever, et non la valeur du stock (C01-413)", async () => {
       const b = await dire("Qu'est-ce qui reste à relever ?");

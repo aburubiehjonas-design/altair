@@ -4,7 +4,7 @@
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
  */
-import { and, asc, between, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, between, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
@@ -70,6 +70,38 @@ export async function expiredWatchStart(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   return debutRappel(dbx, establishmentId, parisDay(now));
+}
+
+/** Les dates limites après demain, jusqu'à `until` compris : « quels produits périment cette semaine ? » (C01-430). */
+export async function openedProductsLater(
+  ctx: AccessContext,
+  establishmentId: string,
+  until: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const T = schema.traceLabels;
+  return dbx
+    .select({
+      id: T.id,
+      productLabel: T.productLabel,
+      productionName: T.productionName,
+      dlc: sql<string>`${T.dlc}::text`,
+    })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        eq(T.establishmentId, establishmentId),
+        isNull(T.cancelledAt),
+        inArray(T.usage, ["ouverture", "production", "decongelation"]),
+        gt(T.dlc, nextDay(parisDay(now))),
+        lte(T.dlc, until),
+      ),
+    )
+    .orderBy(asc(T.dlc), asc(T.productLabel));
 }
 
 /**
