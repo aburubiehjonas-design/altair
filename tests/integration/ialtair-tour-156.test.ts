@@ -68,6 +68,8 @@ describe("IA.LTAIR, tour 157", () => {
       "combien de couverts par jour pour etre rentable",
     );
     expect(relireApresUneRegle("je perds combien par an", "je veux fermer le lundi")).toBe("ca des lundis cette annee");
+    // Un loyer qui monte n'est pas un salaire.
+    expect(relireApresUneRegle("par an", "mon loyer augmente de 200 euros")).toBe("200 x 12");
     const vin = (quand: string) =>
       relireSuite("et par rapport a l an dernier", {
         sujets: ["ca"],

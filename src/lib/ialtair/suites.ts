@@ -3608,10 +3608,9 @@ const APRES_UNE_REGLE: readonly {
 }[] = [
   // Tour 157.
   {
-    mots: seule("(?:pour )?(?:a |un jeune de |un apprenti de )?(\\d{2}) ans"),
+    mots: seule("(?:pour )?(?:a |un jeune de |un apprenti de )?(1[4-7]) ans"),
     dite: /(?=.*(?<= |^)(?:apprentie?s?|mineure?s?|\d{2} ans)(?= |$)).*(?<= |^)(?:heures?|\d+ ?h|soir|nuit|minuit)(?= |$)/,
-    question: (m) =>
-      Number(m[1]) < 18 ? `travail d un mineur de ${m[1]} ans le soir` : "les heures de nuit payees combien",
+    question: (m) => `travail d un mineur de ${m[1]} ans le soir`,
   },
   {
     mots: seule("(?:c etait |c est |ca tombait |ca tombe )?quel jour(?: de la semaine)?(?: c etait| c est)?"),
@@ -3622,8 +3621,17 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:ca |cela )?(?:me |nous |m |ca )?(?:coute|couterait|revient|fait|ferait)?(?: a)? ?combien (?:par an|sur un an|a l annee|sur l annee)|(?:et )?(?:par an|sur un an|a l annee)",
     ),
-    dite: /(?=.*(?<= |^)(?:augment\w*|hausse)(?= |$)).*(?<= )(\d+) (?:euros?|€)/,
+    // Une hausse de salaire, et non celle d'un loyer ou d'une facture.
+    dite: /^(?!.*(?<= |^)(?:loyer|factures?|electricite|gaz|eau|prix|fournisseurs?|assurances?|abonnements?)(?= |$))(?=.*(?<= |^)(?:augment\w*|hausse)(?= |$)).*(?<= )(\d+) (?:euros?|€)/,
     question: (_m, d) => `combien coute une augmentation de ${/(\d+) (?:euros?|€)/.exec(d)![1]} euros par an`,
+  },
+  // « Mon loyer augmente de 200 euros », puis « par an ? » : douze fois ce montant.
+  {
+    mots: seule(
+      "(?:ca |cela )?(?:me |nous |ca )?(?:coute|couterait|fait|ferait) ?combien (?:par an|sur un an|a l annee|sur l annee)|(?:et )?(?:par an|sur un an|a l annee)",
+    ),
+    dite: /(?<= |^)(?:loyer|abonnements?|assurances?) (?:\w+ ){0,4}(?:augment\w*|monte\w*|hausse) (?:\w+ ){0,3}(\d+) (?:euros?|€)(?! par an)/,
+    question: (_m, d) => `${/(\d+) (?:euros?|€)/.exec(d)![1]} x 12`,
   },
   {
     mots: seule(
@@ -3634,7 +3642,7 @@ const APRES_UNE_REGLE: readonly {
   },
   {
     mots: seule(
-      "(?:ca |je |on )?(?:vais |va )?(?:perds?|perdre|perdrais|couterait|coute|ferait perdre)(?: de)? ?(?:combien|quoi)(?: (?:par an|sur un an|a l annee))?|combien (?:je |on |ca me )?(?:perds?|perdrais|coute|couterait)(?: (?:par an|sur un an|a l annee))?",
+      "(?:ca |je |on )?(?:vais |va )?(?:perds?|perdre|perdrais|couterait|coute|ferait perdre)(?: de)? ?(?:combien|quoi) (?:par an|sur un an|a l annee)|combien (?:je |on |ca me )?(?:perds?|perdrais|coute|couterait) (?:par an|sur un an|a l annee)",
     ),
     dite: /(?=.*(?<= |^)(?:fermer|ferme|fermeture)(?= |$)).*(?<= )(?:le |les |tous les )?(lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?= |$)/,
     question: (_m, d) => `ca des ${/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.exec(d)![1]}s cette annee`,
@@ -6405,7 +6413,7 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:ca |cela )?(?:me |nous )?(?:fait|coute) combien (?:par an|a l annee|sur (?:un |l )an(?:nee)?)|(?:et )?(?:par an|sur l annee)",
     ),
-    dite: /(?<= |^)augmente\w* (?:\w+ ){0,3}(?:de )?\d+ euros?(?= |$)/,
+    dite: /(?<!(?<= |^)(?:loyer|factures?|electricite|gaz|prix|fournisseurs?|assurances?|abonnements?) (?:\w+ ){0,2})(?<= |^)augmente\w* (?:\w+ ){0,3}(?:de )?\d+ euros?(?= |$)/,
     question: (_, d) =>
       `combien coute une augmentation de ${/(\d+) euros?/.exec(d)?.[1] ?? ""} euros brut par mois sur un an`,
   },
