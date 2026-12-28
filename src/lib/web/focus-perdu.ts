@@ -30,30 +30,40 @@ export function reperer(bouton: HTMLElement): (dernier: boolean) => HTMLElement 
   };
 }
 
+const FENETRE = "dialog, [role='dialog'], [role='alertdialog']";
+
 /**
  * Au clavier (C11-192) : un bouton qui disparaît ou se grise après Entrée laissait le curseur nulle part ; il fallait repartir
  * du haut de la page, et un lecteur d'écran perdait l'endroit. Rien ne bouge si la page a placé le curseur elle-même.
+ * « Confirmer » dans une fenêtre : une fois celle-ci fermée, l'endroit à retrouver est celui du bouton qui l'a ouverte.
  */
 export function ecouterFocusPerdu(): () => void {
   let reprises: ReturnType<typeof setTimeout>[] = [];
+  let dansLaPage: { bouton: HTMLElement; retrouver: ReturnType<typeof reperer> } | null = null;
   const oublier = () => {
     reprises.forEach(clearTimeout);
     reprises = [];
   };
   const clic = (e: MouseEvent) => {
+    if (!e.isTrusted || !(e.target instanceof Element)) return;
     oublier();
-    // `detail` vaut 0 quand le clic vient du clavier : à la souris et au doigt, rien ne change.
-    if (e.detail !== 0 || !e.isTrusted || !(e.target instanceof Element)) return;
     const bouton = e.target.closest("button");
-    if (!bouton || document.activeElement !== bouton) return;
-    const retrouver = reperer(bouton);
+    if (!bouton) return;
+    const ici = { bouton, retrouver: reperer(bouton) };
+    const fenetre = bouton.closest(FENETRE);
+    if (!fenetre) dansLaPage = ici;
+    // `detail` vaut 0 quand le clic vient du clavier : à la souris et au doigt, rien ne change.
+    if (e.detail !== 0 || document.activeElement !== bouton) return;
+    const origine = dansLaPage ?? ici;
     const adresse = location.href;
     reprises = REPRISES_MS.map((ms, i) =>
       setTimeout(() => {
+        const suivi = fenetre?.isConnected && fenetre.checkVisibility() ? ici : origine;
         const actif = document.activeElement;
-        if (location.href !== adresse || (actif && actif !== document.body && actif !== bouton)) return oublier();
-        if (actif === bouton && libre(bouton)) return;
-        retrouver(i === REPRISES_MS.length - 1)?.focus({ preventScroll: true });
+        const tenu = actif && actif !== document.body && actif !== bouton && actif !== suivi.bouton;
+        if (location.href !== adresse || tenu) return oublier();
+        if (actif === suivi.bouton && libre(suivi.bouton)) return;
+        suivi.retrouver(i === REPRISES_MS.length - 1)?.focus({ preventScroll: true });
       }, ms),
     );
   };
