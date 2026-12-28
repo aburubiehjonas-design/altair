@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import type { HelpGuide } from "./types";
 
 type Area = HelpGuide["area"];
@@ -64,7 +65,7 @@ const THEMES: Partial<Record<Area, readonly { title: string; pages?: RegExp }[]>
     { title: "Les documents et les contrôles" },
   ],
   reglages: [
-    { title: "Mes restaurants et l'abonnement", pages: /^\/administration\b/ },
+    { title: offerShown() ? "Mes restaurants et l'abonnement" : "Mes restaurants", pages: /^\/administration\b/ },
     { title: "Les alertes et les e-mails", pages: /^\/(notifications|equipe\/emails)\b/ },
     { title: "Mon compte", pages: /^\/profil\b/ },
     { title: "Les appareils et les applications" },
