@@ -9,6 +9,12 @@
 
 **28/12/2026 (v0.3041.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
 
+**28/12/2026 (v0.3071.0)** : aide : photo d'une actualité, commentaires mis de côté, congés familiaux (audit 360°, tours 138 à 140).
+
+**28/12/2026 (v0.15560.0)** : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
+
+
+**27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
 **27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.
 
