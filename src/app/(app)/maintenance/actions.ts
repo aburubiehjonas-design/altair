@@ -214,10 +214,11 @@ export async function decideQuoteAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   return run("maintenance.approve", async (ctx) => {
     const decision = str(f, "decision");
-    await decideQuote(ctx, { id: str(f, "id"), decision, note: str(f, "note") });
-    return decision === "valide"
+    const { invoiceArrives } = await decideQuote(ctx, { id: str(f, "id"), decision, note: str(f, "note") });
+    if (decision !== "valide") return "Devis refusé.";
+    return invoiceArrives
       ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane."
-      : "Devis refusé.";
+      : "Devis validé. Déposez la facture sur cette page quand vous la recevez.";
   });
 }
 export async function releaseQuoteAction(_p: FormState, f: FormData): Promise<FormState> {

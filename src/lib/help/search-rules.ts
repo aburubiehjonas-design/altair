@@ -160,3 +160,9 @@ export const customerHurt = (asked: string): boolean =>
   / (?:un|une|le|la|mon|ma|notre) client\w* (?:\w+ ){0,3}(?:gliss\w*|tombe|chut\w*|bless\w*|brule|coupe|cogne) /.test(
     asked,
   ) && !/ (?:malade|note|avi|commande|contrat|salarie|serveur\w*|cuisinier\w*) /.test(asked);
+
+/** « Un client a fait un malaise », « quelqu'un s'étouffe » : le 15 d'abord, pas un formulaire. */
+export const someoneInDanger = (asked: string): boolean =>
+  / (?:client\w*|convive|quelqu un|(?:une )?personne|(?:un )?enfant|bebe) (?:\w+ ){0,3}(?:malaise|evanoui\w*|inconscient\w*|perdu connaissance|etouffe\w*|convuls\w*|infarctus|crise (?:cardiaque|d epilepsie|de convulsion)|respire (?:plu|pa|mal)s?) /.test(
+    asked,
+  );

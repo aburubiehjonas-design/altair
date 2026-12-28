@@ -207,9 +207,9 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   ],
   "/mon-planning/compte": [
     "changer-mon-mot-de-passe",
+    "changer-mon-identifiant",
     "changer-ma-photo-de-profil",
     "me-deconnecter",
-    "telecharger-mes-donnees",
     "supprimer-mon-compte",
   ],
   "/mon-planning/compte/appareils": ["deconnecter-mon-telephone-perdu", "me-deconnecter", "changer-mon-mot-de-passe"],

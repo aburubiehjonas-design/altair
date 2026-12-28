@@ -29,11 +29,14 @@ export default async function CorrectivePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const status = sp.vue === "closes" ? "closes" : "ouvertes";
+  const oldest = status === "ouvertes" && sp.tri === "anciens";
   const canRecord = hasPermission(s.ctx, "haccp.record");
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const counts = est ? await correctiveCounts(s.ctx, est.id) : { ouvertes: 0, closes: 0 };
   const { page, pages, debut } = pageDemandee(sp.p, counts[status], PAGE_SIZE);
-  const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status, limit: PAGE_SIZE, offset: debut }) : [];
+  const rows = est
+    ? await listCorrectiveActions(s.ctx, [est.id], { status, oldest, limit: PAGE_SIZE, offset: debut })
+    : [];
   const falseGaps =
     est && canManage && status === "ouvertes" ? new Set(await falseReadingGaps(s.ctx, est.id)) : new Set<string>();
   const broken =
@@ -86,6 +89,14 @@ export default async function CorrectivePage({
               label={(n) => `${pluriel(n, "écart")} à traiter`}
               href={(id) => `/haccp/actions-correctives?e=${id}`}
             />
+            {status === "ouvertes" && pages > 1 && (
+              <Link
+                href={`/haccp/actions-correctives?e=${est.id}${oldest ? "" : "&tri=anciens"}#registre`}
+                className="inline-block text-sm text-accent hover:underline"
+              >
+                {oldest ? "Voir les plus récents d'abord" : "Voir les plus anciens d'abord"}
+              </Link>
+            )}
             {falseGaps.size > 0 && <FalseGaps estId={est.id} count={falseGaps.size} />}
             {!rows.length ? (
               <EmptyState title={status === "closes" ? "Aucune action close" : "Aucun écart à traiter"}>
@@ -114,6 +125,7 @@ export default async function CorrectivePage({
                 `/haccp/actions-correctives?${new URLSearchParams({
                   e: est.id,
                   ...(status === "closes" ? { vue: "closes" } : {}),
+                  ...(oldest ? { tri: "anciens" } : {}),
                   ...(n > 1 ? { p: String(n) } : {}),
                 })}#registre`
               }

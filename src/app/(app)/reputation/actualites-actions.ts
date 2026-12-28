@@ -124,7 +124,7 @@ export async function createGooglePostAction(_p: FormState, f: FormData): Promis
   const s = await requirePage("reviews.manage");
   let id: string;
   try {
-    id = await createGooglePost(s.ctx, str(f, "establishmentId"), content(f));
+    id = await createGooglePost(s.ctx, str(f, "establishmentId"), { ...content(f), photoId: str(f, "mediaIds") });
   } catch (e) {
     return fail(e);
   }
