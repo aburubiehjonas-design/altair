@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 124 à 129 (v0.15820.0) : gestes simultanés, accès retiré par un restaurant, bouton hors de sa carte (C14-272 à C14-274).
 - [x] Audit 360°, chantier 04 Marketing, tours 105 à 107 (v0.3038.0) : auteur des publications automatiques, mots interdits à la validation, résumé du mois et compte bloqué (C04-361 à C04-364, CA04-14).
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.3047.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
 - [x] Audit 360°, chantier 08, tours 124 à 126 (v0.3049.0) : ventes de « ce week-end » le lundi, fautes sur les mots courts (C08-280, C08-281).
