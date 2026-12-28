@@ -188,3 +188,26 @@ describe("sondes muettes", () => {
     expect(row!.readAt).not.toBeNull();
   });
 });
+
+describe("sonde débranchée (appli HACCP, tour 185)", () => {
+  it("85 puis −127 °C : rien au registre, personne n'est réveillé, puis la sonde est dite muette", async () => {
+    await send(0, "3.4375");
+    for (const [min, t] of [
+      [10, "85"],
+      [20, "-127"],
+      [30, "85.0000"],
+    ] as const)
+      await expect(send(min, t)).rejects.toThrow(/débranchée|hors limites/);
+    expect(await alerts()).toHaveLength(0);
+    const [s] = await db
+      .select({ id: schema.temperatureSensors.id, vue: schema.temperatureSensors.lastSeenAt })
+      .from(schema.temperatureSensors)
+      .where(sql`${schema.temperatureSensors.archivedAt} is null`);
+    expect(s!.vue?.toISOString()).toBe(at(0).toISOString());
+    const R = schema.temperatureReadings;
+    const lus = await db.select({ t: R.temperature }).from(R).where(eq(R.sensorId, s!.id));
+    expect(lus.map((r) => Number(r.t))).toEqual([3.4]);
+    await runHaccpAutomation(at(200));
+    expect(await alerts("sonde_muette")).toHaveLength(1);
+  });
+});
