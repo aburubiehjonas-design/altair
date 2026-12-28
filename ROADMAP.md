@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.19560)** : aide, longues questions dictées et personnes perdues mieux guidées (tours 176 à 178).
+**28/12/2026 (v0.3248)** : aide, longues questions dictées et personnes perdues mieux guidées (tours 176 à 178).
 
 **28/12/2026 (v0.19530)** : aide, une centaine de réponses à côté corrigées après relecture de 5 328 questions (tours 173 à 175).
 
