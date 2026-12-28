@@ -25,7 +25,7 @@ import { computeShiftCostStrip } from "@/lib/finance/shift-cost";
 /**
  * Tout ce qu'un écran de chiffres dit : valeur, statut, fiabilité, formule, sources, pièces, avertissements. Les textes de
  * `textes/chiffres-*.txt` ont été relus et leurs montants refaits à la main (en commentaire ici). Un changement voulu : relancer
- * ce fichier avec « -u », puis relire la différence. Données fictives (tour 166).
+ * ce fichier avec « --update » (après son nom), puis relire la différence. Données fictives (tour 166).
  */
 const estChiffre = (v: unknown): v is Figure =>
   typeof v === "object" && v !== null && "formula" in v && "reliability" in v && "value" in v;
@@ -513,7 +513,9 @@ describe("ventes", () => {
     ]);
     const court = texte(r)
       .split("\n")
-      .filter((l) => !/^ *(= |- (source|pièce) )/.test(l));
+      .filter((l) => !/^ *(= |- (source|pièce) )/.test(l))
+      // Le nom de la page à ouvrir peut changer : il n'est pas figé ici.
+      .map((l) => l.replace(/ \(page « [^»]* »\)\.$/, "."));
     await expect(court.join("\n")).toMatchFileSnapshot(fichier("ventes"));
   });
   it("rythme par serveur : heures validées, planning, salarié sous deux noms, nom inconnu", async () => {
