@@ -81,17 +81,29 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["On a jeté combien de kilos cette semaine ?", "qu est ce qu on a jete cette semaine"],
     ["Montre les photos d'étiquettes d'hier", "les etiquettes faites hier"],
     ["Quand est-ce qu'il faut refaire le PMS ?", "le pms est a jour"],
+    ["Quand refaire le PMS ?", "le pms est a jour"],
     ["Le PMS est à refaire quand ?", "le pms est a jour"],
     ["Qu'est-ce qui est en cours de décongélation ?", "quels produits decongelent"],
-  ])("tours 119 à 125 (C01-458 à C01-495) : %s", (q, attendu) => {
+    ["Qui a fait la plonge hier ?", "qui a nettoye la plonge hier"],
+    ["Quels plats refroidissent trop lentement ?", "quels refroidissements ont ete rates"],
+    ["Le contrôle de l'hygiène c'est quand ?", "quand passe l inspecteur de l hygiene"],
+    ["Combien de lots de saumon ?", "quels lots de saumon a t on recus"],
+    ["On a fait la réception ce matin ?", "combien de receptions controlees ce matin"],
+    ["Les produits à consommer demain", "quels produits expirent demain"],
+    ["Quelle température pour la soupe au service ?", "a quelle temperature servir un plat chaud"],
+    ["Les huiles usagées sont collectées quand ?", "que faire des huiles usagees"],
+    ["Est-ce que j'ai le droit de resservir le pain ?", "on peut resservir le pain des tables"],
+  ])("tours 119 à 128 (C01-458 à C01-503) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();
   });
-  it.each(["Des rappels à faire aux clients ?", "Combien de personnes ce soir ?", "Le contrôle Urssaf c'est quand ?"])(
-    "ne touche pas : %s",
-    (q) => expect(clair(q)).toBeNull(),
-  );
+  it.each([
+    "Des rappels à faire aux clients ?",
+    "Combien de lots de saumon rappelés ?",
+    "Combien de personnes ce soir ?",
+    "Le contrôle Urssaf c'est quand ?",
+  ])("ne touche pas : %s", (q) => expect(clair(q)).toBeNull());
   it.each(["aujourd'hui", "ce matin", "ce midi", "ce soir", "hier"])(
     "combien de relevés %s : les températures, jamais les tâches du jour (C01-449)",
     (jour) => {

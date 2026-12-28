@@ -17,7 +17,7 @@ import { correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/correc
 import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { reopenRunningLate, settleRunningLate, underTargetInTime } from "@/lib/services/haccp/haccp-suivis-retard";
-import { parseTemperature } from "@/lib/haccp/rules";
+import { formatTemperature, parseTemperature } from "@/lib/haccp/rules";
 import {
   COOLING_LIMIT,
   COOLING_METHODS,
@@ -273,6 +273,12 @@ export async function startCooling(ctx: AccessContext, input: z.input<typeof coo
       );
     if (!m) throw new HaccpError("Méthode introuvable ou archivée.", { code: "introuvable" });
   }
+  const cible = m?.targetTemp ?? COOLING_LIMIT.targetTemp;
+  // C01-498 : « 7 » tapé pour « 70 » ouvrait un refroidissement déjà fini, conforme en 0 minute au registre.
+  if (toDecimal(t).lt(toDecimal(cible)))
+    throw new HaccpError(
+      `${formatTemperature(t)} au départ : le plat est déjà sous ${formatTemperature(cible)}, il n'y a rien à refroidir. Vérifiez la température tapée.`,
+    );
   const kind = m?.method ?? d.method ?? null;
   const qty = parseKg(d.quantityKg);
   return dbx.transaction(async (tx) => {
@@ -290,7 +296,7 @@ export async function startCooling(ctx: AccessContext, input: z.input<typeof coo
         coolingMethodName: m?.name ?? (kind ? coolingMethodLabel(kind) : null),
         quantityKg: qty,
         container: d.container ?? m?.container ?? null,
-        targetTemp: m?.targetTemp ?? COOLING_LIMIT.targetTemp,
+        targetTemp: cible,
         maxMinutes: m?.maxMinutes ?? COOLING_LIMIT.maxMinutes,
         comment: d.comment,
         recordedBy: ctx.userId,

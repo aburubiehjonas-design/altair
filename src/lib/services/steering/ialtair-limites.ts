@@ -1006,6 +1006,22 @@ export const LIMITES: readonly {
     lien: { href: "/achats/receptions", label: "Voir les réceptions" },
   },
   {
+    // Donnait le meilleur jour de vente (C01-504).
+    mots: /^(?:quel(?:s)? jours? |quand )(?:est ce qu |de la semaine )?(?:on a|a t on|j ai|il y a|y a t il|avons nous)(?: eu)? le plus (?:d |de )(?:ecarts?|non conformites?)(?: .*)?$/,
+    titre: "Écarts par jour",
+    texte:
+      "Je ne classe pas vos jours par nombre d'écarts. Je sais les compter sur une période et donner le dernier : demandez « Combien d'écarts ce mois-ci ? » ou « Quel est le dernier écart ? ».",
+    lien: { href: "/haccp/actions-correctives", label: "Voir les écarts" },
+  },
+  {
+    // Donnait le chiffre d'affaires (C01-502).
+    mots: /^(?:qu est ce qu |quoi |quels? (?:plats?|produits?|lots?) )?(?:on a|a t on|j ai|ai je|nous avons|est ce qu on a|ont ete|a ete) (?:deja )?(?:congelee?s?|surgelee?s?)(?: quoi)?(?: (?:hier|aujourd hui|ce matin|cette semaine|ce mois(?: ci)?))?$|^(?:les |mes |la liste des )?(?:congelations?|produits? congelee?s?)$|^ou (?:est |sont )?(?:notee?s?|on note) ce qu on (?:congele|a congele)$/,
+    titre: "Produits congelés sur place",
+    texte:
+      "ALTAIR n'a pas de registre de congélation : je ne peux pas dire ce que vous avez congelé. Écrivez sur l'emballage le produit, la date de congélation et la date limite. Les décongélations, elles, se notent dans HACCP.",
+    lien: { href: "/haccp/decongelation", label: "Voir les décongélations" },
+  },
+  {
     // Donnait les avis des clients (C01-444).
     mots: /^(?:quels sont |c est quoi |montre moi )?(?:mes |les |nos )?(?:points? critiques?|ccp)(?: (?:haccp|en cuisine|a maitriser|de la cuisine))?$/,
     titre: "Points critiques HACCP",
