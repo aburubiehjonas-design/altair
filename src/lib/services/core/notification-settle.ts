@@ -481,6 +481,15 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'out'
         and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
   },
+  {
+    // Heure de départ dite par le salarié (tour 125) : départ ajouté ce jour-là, ou plus aucune arrivée à compléter.
+    kinds: ["depart_indique"],
+    open: sql`select 1 from ${schema.clockEvents} x where x.organization_id = ${N}.organization_id and x.status <> 'annule'
+      and x.kind = 'in' and ${HREF} = '/pointeuse?e=' || x.establishment_id || '&d=' || x.day || '&s=' || x.employee_id
+      and not exists (select 1 from ${schema.clockEvents} o where o.organization_id = x.organization_id
+        and o.employee_id = x.employee_id and o.establishment_id = x.establishment_id and o.day = x.day and o.kind = 'out'
+        and o.status <> 'annule' and o.created_at >= ${N}.created_at)`,
+  },
 ];
 
 /**
