@@ -25,6 +25,16 @@ describe("offre payante masquée", () => {
     for (const q of ["combien coûte altair", "abonnement altair", "altair est gratuit ou payant", "ma facture altair"])
       expect(missingAnswer(q), q).toMatch(/ne facture rien aujourd'hui/);
   });
+  it("notifications et aide des réglages : aucun titre ne parle d'un abonnement à ALTAIR (C07-196)", async () => {
+    const catalog = await import("@/lib/notify/catalog");
+    const text = JSON.stringify(catalog);
+    expect(text).toContain("Tests et messages d'ALTAIR");
+    expect(text).not.toMatch(/votre abonnement|s'abonne\b/);
+    const { themesOf } = await import("@/lib/help/themes");
+    const { HELP_GUIDES } = await import("@/lib/help");
+    const titles = themesOf("reglages", HELP_GUIDES).map((t) => t.title);
+    expect(titles).toContain("Mes restaurants");
+  });
   it("chaque page d'abonnement est fermée, même par son adresse", () => {
     const pages = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

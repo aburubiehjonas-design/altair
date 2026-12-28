@@ -1,5 +1,5 @@
 /** Abonnement de bout en bout : signature, factures, fichier de la banque, refus, virement, fermeture, reprise, arrêt. */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, isNull, inArray, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
@@ -905,6 +905,12 @@ describe("engagement d'un an", () => {
     await expect(assertNoSubscription(db, m.org.id, (x) => new Error(x), [m.id], at("2027-04-06"))).rejects.toThrow(
       /court jusqu'au/,
     );
+    // Offre masquée : la page Abonnement n'existe plus pour demander l'arrêt, la suppression n'y renvoie donc pas (C07-196).
+    vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "");
+    await expect(
+      assertNoSubscription(db, m.org.id, (x) => new Error(x), [m.id], at("2027-04-06")),
+    ).resolves.toBeUndefined();
+    vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "1");
     await expect(
       requestAccountClosure(
         m.ctx,

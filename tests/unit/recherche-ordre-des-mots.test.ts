@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { longListShown } from "@/components/ui/long-list";
+import { longListFound } from "@/components/ui/long-list";
+import { searchKey } from "@/lib/search/pages";
 
 describe("recherche : les mots dans n'importe quel ordre (C11-163)", () => {
   it("une longue liste trouve « Dupont Marie », avec un espace de trop", () => {
-    const noms = ["Marie Dupont", "Marie Martin", "Paul Dupont"];
+    const noms = ["Marie Dupont", "Marie Martin", "Paul Dupont"].map(searchKey);
     for (const q of ["Dupont Marie", "marie  dupont", " MARIE DUPONT ", "marie\u00a0dupont"])
-      expect([...longListShown(noms, q, false)], q).toEqual([0]);
+      expect(longListFound(noms, q), q).toEqual([0]);
   });
 
   it("aucun écran ne compare la phrase entière : `trouveMots`, pas `trouve`", () => {
