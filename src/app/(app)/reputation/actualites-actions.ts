@@ -15,6 +15,7 @@ import {
   updateGooglePost,
   type GooglePostContent,
 } from "@/lib/services/marketing/google-posts";
+import { correctOnGoogle } from "@/lib/services/marketing/google-posts-en-ligne";
 import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
 import { saveGooglePostSettings, setGooglePostAutopublish } from "@/lib/services/marketing/google-posts-reglages";
 import type { FormState } from "@/components/ui/action-form";
@@ -201,6 +202,18 @@ export async function regenerateGooglePostAction(_p: FormState, f: FormData): Pr
           ? "Nouveau texte proposé par l'IA."
           : "Autre texte proposé par ALTAIR.",
     );
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Texte d'une actualité déjà sur Google. */
+export async function correctOnGoogleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  try {
+    const changed = await correctOnGoogle(s.ctx, str(f, "id"), str(f, "summary"), str(f, "vue"));
+    return done(changed ? "Texte corrigé sur Google." : "Rien à changer : c'est déjà le texte en ligne.");
   } catch (e) {
     return fail(e);
   }

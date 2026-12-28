@@ -215,7 +215,7 @@ Accès aux Business Profile APIs accordé par Google le 10/12/2026 (projet ALTAI
 
 Relevé le 2026-11-30 **sans relecture depuis le conteneur** (réseau vers developers.google.com bloqué) : structure connue de la référence v4, aucun appel réel, accès API non accordé (K-221, K-230). Pages à relire au premier appel :
 
-- Ressource et méthodes : https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts (`create` : `POST /v4/{parent=accounts/*/locations/*}/localPosts` ; `list` : `GET …/localPosts?pageSize≤100&pageToken=` ; `get` / `delete` : `{name=accounts/*/locations/*/localPosts/*}` ; `patch` non utilisé en v1 ; `reportInsights` non utilisé).
+- Ressource et méthodes : https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts (`create` : `POST /v4/{parent=accounts/*/locations/*}/localPosts` ; `list` : `GET …/localPosts?pageSize≤100&pageToken=` ; `get` / `delete` : `{name=accounts/*/locations/*/localPosts/*}` ; `patch` : `PATCH …/{name}?updateMask=summary`, texte d'une actualité en ligne corrigé par une personne, documentation relue le 28/12/2026, jamais appelé en vrai ; `reportInsights` non utilisé).
 - Contenu : https://developers.google.com/my-business/content/posts-data (`summary` 1 500 caractères au plus, `topicType` STANDARD / EVENT / OFFER, `callToAction` {actionType, url} sans url pour CALL, `event.schedule`, `offer`, `media` [{mediaFormat PHOTO, sourceUrl}], retour `name`, `state`, `searchUrl`).
 - Prérequis d'accès : https://developers.google.com/my-business/content/prereqs.
 

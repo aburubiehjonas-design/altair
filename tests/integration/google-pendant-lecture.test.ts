@@ -21,6 +21,8 @@ import {
   syncGoogleReviews,
 } from "@/lib/services/marketing/google-business";
 import { accessToken } from "@/lib/services/marketing/google-connection";
+import { correctOnGoogle } from "@/lib/services/marketing/google-posts-en-ligne";
+import { versionTexte } from "@/lib/marketing/version-vue";
 import { approveGooglePost, removeFromGoogle } from "@/lib/services/marketing/google-posts";
 import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
 import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
@@ -500,6 +502,52 @@ describe("actualités Google", () => {
     const p = await draft({ status: "publie", googleName: `${L10}/localPosts/p1`, publishedAt: T0 });
     await removeFromGoogle(A.ctx, p.id, T0, db, fake);
     expect((await db.select().from(G).where(eq(G.id, p.id)))[0]!.status).toBe("retire");
+  });
+
+  it("texte corrigé en ligne : envoyé à Google, relu ensuite, jamais par-dessus la correction d'un collègue", async () => {
+    const p = await draft({
+      status: "publie",
+      googleName: `${L10}/localPosts/p2`,
+      googleState: "LIVE",
+      publishedAt: T0,
+    });
+    const sent: { method: string; url: string; body?: string }[] = [];
+    const ok: GoogleFetcher = async (url, init) => {
+      if (init.method !== "PATCH") return fake(url, init);
+      sent.push({ method: init.method, url, body: init.body });
+      return {
+        status: 200,
+        headers: { get: () => null } as never,
+        text: async () => JSON.stringify({ name: p.googleName, state: "PROCESSING" }),
+      };
+    };
+    const vue = versionTexte(p.summary);
+    const read = async () => (await db.select().from(G).where(eq(G.id, p.id)))[0]!;
+    expect(await correctOnGoogle(A.ctx, p.id, p.summary, vue, T0, db, ok)).toBe(false);
+    await expect(correctOnGoogle(A.ctx, p.id, "Court", vue, T0, db, ok)).rejects.toThrow(/trop court/);
+    expect(sent).toHaveLength(0);
+    expect(await correctOnGoogle(A.ctx, p.id, "La fondue est à 24 € ce soir.", vue, T0, db, ok)).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(await read()).toMatchObject({
+      status: "publie",
+      googleState: "PROCESSING",
+      summary: "La fondue est à 24 € ce soir.",
+    });
+    await expect(correctOnGoogle(A.ctx, p.id, "Un autre texte encore.", vue, T0, db, ok)).rejects.toThrow(
+      /quelqu'un d'autre/,
+    );
+    const gone: GoogleFetcher = async (url, init) =>
+      init.method === "PATCH"
+        ? { status: 404, headers: { get: () => null } as never, text: async () => "{}" }
+        : fake(url, init);
+    await expect(correctOnGoogle(A.ctx, p.id, "Un autre texte encore.", "", T0, db, gone)).rejects.toThrow(
+      /n'est plus sur Google/,
+    );
+    expect((await read()).summary).toBe("La fondue est à 24 € ce soir.");
+    const waiting = await draft();
+    await expect(correctOnGoogle(A.ctx, waiting.id, "Un autre texte encore.", "", T0, db, ok)).rejects.toThrow(
+      /Seule une/,
+    );
   });
 
   it("heure automatique hors de 8 h à 22 h refusée (l'actualité expirerait sans partir)", async () => {
