@@ -400,7 +400,7 @@ export function calculDemande(
   if (/^(?:meilleures|pires) fins de semaine(?= |$)/.test(texte))
     return { genre: "semaines", mesure: "ca", weekEnds: true };
   // « Quelle sera ma plus mauvaise semaine ? » : l'avenir, que ce compte des semaines passées ne donne pas.
-  if (SEMAINES.test(texte) && !/(?<= |^)(?:sera|seront|a venir|tva)(?= |$)/.test(texte)) {
+  if (SEMAINES.test(texte) && !/(?<= |^)(?:sera|seront|a venir|tva|depenses?|loyer)(?= |$)/.test(texte)) {
     // « Combien de beurre je consomme par semaine » ne parle pas des ventes.
     if (!autre && !/(?<= |^)(?:consomm\w*|utilis\w*|kilos?|litres?)(?= |$)/.test(texte))
       return { genre: "semaines", mesure: "ca" };

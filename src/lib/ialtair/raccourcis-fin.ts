@@ -13,6 +13,11 @@ export const raccourcisEvolutions = (texte: string): string =>
       /^(?:mon |le |notre )?(resultat|benefice) apres (?:l )?impots? (?=(?:par|chaque) mois(?= |$)|mois par mois(?= |$))/,
       "$1 net ",
     )
+    // « Bénéfice par semaine », « marge par semaine » : le tableau des semaines, et non la semaine en cours (C19-443).
+    .replace(
+      /^(?:mes |les |mon |ma |la |le )?(benefice|resultat|marge|masse salariale|charges|frais) (?:par semaine|semaine par semaine|chaque semaine)(?= |$)/,
+      "$1 en moyenne par semaine",
+    )
     // « Résultat net », « bénéfice net » : après l'impôt. Celui du comptable garde sa réponse (C19-437).
     .replace(
       /^(?:quel est |c est quoi )?(?:mon |le |notre )?(?:resultat|benefice) net(?= |$)(?! (?:comptable|(?:par|chaque) mois|mois par mois|par rapport|du (?:comptable|bilan|pre bilan)|de mon comptable|d apres|selon|chez|pour le|pour mon|d impots?|avant|apres))/,
