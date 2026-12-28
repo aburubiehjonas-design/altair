@@ -1,4 +1,5 @@
 import { ruleTitle } from "@/lib/help/regle-connue";
+import { enToutesLettres } from "@/lib/help/sms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -120,8 +121,8 @@ export default async function SearchPage({
     </span>
   );
   const missing = family ? null : french ? motFrancais(french) : missingAnswer(q);
-  const emergency = family ? null : emergencyFor(words);
-  const rule = family || missing || emergency ? null : ruleTitle(french ?? q);
+  const emergency = family ? null : emergencyFor(enToutesLettres(words));
+  const rule = family || missing || emergency ? null : ruleTitle(french ?? enToutesLettres(q));
   const ruleLink = rule && (
     <p className="mb-3">
       <Link

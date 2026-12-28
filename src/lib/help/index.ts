@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { enToutesLettres } from "@/lib/help/sms";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
@@ -358,6 +359,8 @@ function wordScore(x: string, d: Indexed, typing = true, known = false): number 
 export type HelpHits = {
   guides: HelpGuide[];
   terms: GlossaryTerm[];
+  /** « C'est quoi un avoir ? » : le sens du mot est la réponse, il passe avant les guides. */
+  defined?: boolean;
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
   /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
@@ -1554,7 +1557,14 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "voir-mon-planning",
   },
   {
-    words: ["demande est refusée", "demande refusée", "refusé ma demande", "acompte est refusé", "acompte refusé"],
+    words: [
+      "demande est refusée",
+      "demande est refusé",
+      "demande refusée",
+      "refusé ma demande",
+      "acompte est refusé",
+      "acompte refusé",
+    ],
     unless: ["congé", "congés", "vacances"],
     text: "Votre responsable a dit non. S'il a écrit pourquoi, sa réponse est sous la demande. Parlez-lui, puis envoyez une autre demande : une autre date, ou un autre montant.",
   },
@@ -1840,11 +1850,12 @@ const SURE = 0.5;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(
-  raw: string,
+  written: string,
   guides: readonly HelpGuide[],
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
+  const raw = enToutesLettres(written);
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
   const all = searchKey(raw)
     .replace(WHEN, " ")
@@ -1950,7 +1961,7 @@ export function searchHelp(
     (heard ? 0.04 * Math.max(-10, Math.min(8, loudest - heard.off)) : 0) +
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
   const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
-  const meaning = defined.length ? { ...NOTHING, terms } : null;
+  const meaning = defined.length ? { ...NOTHING, terms, defined: true } : null;
   if (!exact && (!heard || off < OFF_MAYBE)) return meaning ?? { ...NOTHING, offTopic: true };
   const ranked = guides
     .map((g, i) => ({
@@ -2018,6 +2029,7 @@ export function searchHelp(
     guides: list,
     sure: sure(list),
     terms,
+    defined: defined.length > 0,
     missing: null,
     unknown,
   };
@@ -2069,7 +2081,7 @@ const guidesFound = (all: number, sure: number): string => {
 };
 
 export const foundText = (hits: HelpHits): string =>
-  hits.missing
+  hits.missing || (hits.defined && hits.guides.length)
     ? "Une réponse trouvée."
     : hits.guides.length
       ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)
