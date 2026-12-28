@@ -220,6 +220,54 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
     },
   },
 ];
+/**
+ * Règles d'IA.LTAIR qui répondent à côté dans l'aide : « la table ne vient plus » n'est pas un salarié absent. Relevé en
+ * rejouant toutes les phrases des guides (tour 174). La règle est tue quand la question porte un de ces mots.
+ */
+const A_COTE: Readonly<Record<string, RegExp>> = {
+  "Un avis injuste ou faux": mots("reponses?|pdf|fichier|document"),
+  "Coupures à temps partiel": mots(
+    "internet|wifi|reseau|courant|electricite|gants?|brulures?|badges?|pointages?|jeter|jete|risques?|midi et soir",
+  ),
+  "La caisse ou son imprimante est en panne": mots("etiquettes?"),
+  "Corriger une erreur de caisse": mots("factures?|reparation|fichier|import"),
+  "Repos entre deux journées": mots(
+    "transformer|compensateur|recuperer|rendre|sonner|alertes?|notifications?|week end|qui est|qui a|puis de",
+  ),
+  "Repos de la semaine": mots("derange\\w*|sonner|a la place|recuperer|rendre|demande|son jour|heures"),
+  "Des salaires pas encore payés": mots("se connecter|connexion|acces"),
+  "Se servir des produits d'entretien": mots("ai ce produit|informations|radio|rappel\\w*"),
+  "Une carte Vitale perdue": /^(?!.*(?:perdu|vole|egare|retrouve))/,
+  "Un salarié qui ne travaille pas pendant le service": mots("horaires?|sign\\w*|voir|planning|point\\w*"),
+  "Garder et motiver son équipe": mots("dettes?|retenir (?:sur|une|la)|a retenir|objectif"),
+  "Un geste de métier à apprendre": mots("pointer|badger|appli|application|tablette"),
+  "Plus de gaz en cuisine": mots("paie|payer|factures?|siphons?|qu avant|pas de gaz|cher"),
+  "Il manque de la vaisselle": mots("papier|produits? vaisselle|liquide vaisselle|serviettes?"),
+  "Un vol au restaurant": mots("fournisseur|grossiste|livreur"),
+  "Un produit est fini": mots("telephone|manque des (?:cartons|bouteilles|colis)"),
+  "Une clôture de caisse oubliée": mots("vois pas|trouve pas"),
+  "Un salarié absent sans nouvelles": mots("tables?|clients?|reservations?|groupe"),
+  "Refuser une réservation": mots("bloquer|carnet|papier|limiter|nombre|en ligne"),
+  "Un produit en trop": mots("notifications?|alertes?|messages?|mails?|onglets?"),
+  "Un départ à la retraite": mots("feter|fete|repas|pot"),
+  "Remplir un service calme": mots("chinois\\w*|xiaohongshu"),
+  "Quoi publier": mots("marchent|marche|vues"),
+  "Un client part sans payer": mots("m a pas paye|relanc\\w*|factures?"),
+  "Un client ne paie pas sa facture": mots("pas recu"),
+  "Un document de comptabilité": mots("fec|grand livre"),
+  "Vérifier extincteurs, gaz et électricité": mots("mauvaise date|erreur|trompee?"),
+  "Un client mécontent": mots("mails?|messages|newsletters?|en ligne|google"),
+  "Un ancien salarié vous réclame de l'argent": mots("dossier|donnees|papiers|documents"),
+  "Une mise en demeure reçue": mots("salaire|employee?|salariee?"),
+  "Embaucher un apprenti": mots("augmenter|salaire|paye|payer"),
+  "Corriger un inventaire": mots("commence|en cours"),
+  "Titre de travail": mots("range|rangee|trouver"),
+  "Une petite blessure": mots("registre"),
+  "Le retour d'un congé maternité": mots("parental"),
+  Pause: mots("oublie\\w*|pointer|badger"),
+};
+/** Règles vraies, mais la question demande un geste (« mon comptable veut voir mes chiffres ») : le guide passe avant. */
+const GESTE_AVANT = new Set(["Qui voit vos chiffres", "Changer de comptable"]);
 const enPlus = (asked: string) =>
   EN_PLUS.find((r) => r.si.test(asked) && (!r.et || r.et.test(asked)) && !r.sauf?.test(asked))?.dit ?? null;
 
@@ -245,6 +293,7 @@ export function knownRule(q: string): KnownRule | null {
     enPlus(asked) ??
     regleDuTravail(asked);
   const texte = rule && sansInvite(rule.texte);
-  if (!rule || !texte || PARLE.test(texte)) return null;
-  return { titre: rule.titre, texte, source: rule.source, after: GESTE.test(asked) || CHEZ_SOI.test(asked) };
+  if (!rule || !texte || PARLE.test(texte) || A_COTE[rule.titre]?.test(asked)) return null;
+  const after = GESTE.test(asked) || CHEZ_SOI.test(asked) || GESTE_AVANT.has(rule.titre);
+  return { titre: rule.titre, texte, source: rule.source, after };
 }

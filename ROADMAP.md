@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.19530)** : aide, une centaine de réponses à côté corrigées après relecture de 5 328 questions (tours 173 à 175).
+
 **28/12/2026 (v0.18990.0)** : aide : 3 guides et une quinzaine de réponses du quotidien (audit 360°, tours 170 à 172).
 **28/12/2026 (v0.3219.0)** : Marketing, tours 141 à 143 : le service de midi passé n'est plus compté à confirmer, à venir ni à prévenir (C04-396 à C04-400).
 
