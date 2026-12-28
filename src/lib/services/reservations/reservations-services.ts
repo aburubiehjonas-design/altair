@@ -1,3 +1,4 @@
+import { JOUR_TROP_LOIN, jourTropLoin } from "@/lib/format/date-lointaine";
 import { and, eq, asc, sql, gte, lte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -276,6 +277,7 @@ export async function closeDays(
     to = isoDate.parse(input.to || input.from);
   if (from < today) throw new ReservationError("Choisissez une date à venir.");
   if (to < from) throw new ReservationError("La fin de la période est avant son début.");
+  if (jourTropLoin(from, new Date(`${today}T12:00:00Z`))) throw new ReservationError(JOUR_TROP_LOIN);
   if (to > addDays(from, MAX_CLOSED_DAYS - 1))
     throw new ReservationError(`Une période de ${MAX_CLOSED_DAYS} jours au plus.`);
   const serviceId = input.serviceId || null;

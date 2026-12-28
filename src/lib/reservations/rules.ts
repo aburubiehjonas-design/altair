@@ -173,7 +173,7 @@ export function normalizePhone(raw: string | null | undefined): string | null {
  */
 export function phoneProblem(raw: string): string | null {
   const p = normalizePhone(raw);
-  if (!p) return "Numéro de téléphone mal écrit (ex. 06 12 34 56 78).";
+  if (!p) return "Numéro de téléphone mal écrit ou incomplet (ex. 06 12 34 56 78).";
   const n = p.replace(/\D/g, "").length;
   if (p.startsWith("+") ? n > 15 : n > 13) return "Écrivez un seul numéro de téléphone.";
   if (p.startsWith("+33") ? n !== 11 : p.startsWith("+") && n < 8)

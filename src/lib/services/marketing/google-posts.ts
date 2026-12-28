@@ -15,6 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
+import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -283,6 +284,7 @@ export async function createGooglePost(
   const content = await checkContent(ctx, establishmentId, input, dbx);
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
+  if (publicationTropLoin(at, now)) throw new GooglePostError(PUBLICATION_TROP_LOIN);
   notAfterEvent(content, at);
   const photo = input.photoId ? await chosenPhoto(ctx.organizationId, establishmentId, input.photoId, dbx) : null;
   return dbx.transaction(async (tx) => {
@@ -410,6 +412,8 @@ export async function updateGooglePost(
     throw new GooglePostError("Cette actualité n'est plus modifiable.");
   const content = await checkContent(ctx, before.establishmentId, input, dbx);
   const at = parseLocalDateTime(input.scheduledFor);
+  if (at.getTime() !== before.scheduledFor.getTime() && publicationTropLoin(at, now))
+    throw new GooglePostError(PUBLICATION_TROP_LOIN);
   if (at.getTime() !== before.scheduledFor.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new GooglePostError("La date de publication est passée.");
   const photoMediaId = input.photoId === undefined ? before.photoMediaId : input.photoId || null;

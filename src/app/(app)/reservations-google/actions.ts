@@ -1,4 +1,5 @@
 "use server";
+import { JOUR_TROP_LOIN, jourTropLoin } from "@/lib/format/date-lointaine";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -35,7 +36,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { champsInchanges, fusionner } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
-import { phoneProblem, type ReservationSource } from "@/lib/reservations/rules";
+import { parisInstant, phoneProblem, type ReservationSource } from "@/lib/reservations/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATH = "/reservations-google";
@@ -288,6 +289,7 @@ function bookingFields(f: FormData) {
     phone = str(f, "phone").trim(),
     email = str(f, "email").trim();
   if (day < todayParis()) throw new ReservationError("Choisissez aujourd'hui ou une date à venir.");
+  if (jourTropLoin(day, new Date()) && !champsInchanges(f).has("day")) throw new ReservationError(JOUR_TROP_LOIN);
   // Un ancien numéro mal noté n'empêche pas de changer l'heure ou le nombre de personnes.
   const souci = phone && !champsInchanges(f).has("phone") ? phoneProblem(phone) : null;
   if (souci) throw new ReservationError(souci);
@@ -314,6 +316,9 @@ export async function addBookingAction(_p: FormState, f: FormData): Promise<Form
     let r, asked;
     try {
       const d = bookingFields(f);
+      // Client déjà venu, noté après coup : lui confirmer une heure passée n'aurait pas de sens (après minuit : service du soir).
+      const passee = d.day === todayParis() && d.time >= "05:00" && parisInstant(d.day, d.time) < new Date();
+      d.sendEmail &&= !passee;
       asked = d.sendEmail;
       if (!d.force) await refuseClosedDay(s.ctx, str(f, "establishmentId"), todayParis(), d.day);
       r = await createReservation(s.ctx, {

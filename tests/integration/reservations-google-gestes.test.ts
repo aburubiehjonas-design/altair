@@ -101,6 +101,18 @@ it("réservation déplacée par un collègue : corriger le téléphone ne la rem
   expect(await read(id)).toMatchObject({ time: "20:30", covers: 4, phone: "+33612345678" });
 });
 
+it("chiffre oublié ou année mal choisie : refusés, sans bloquer une ancienne réservation (tours 154 et 157)", async () => {
+  const lu = { day, time: "19:30", covers: "2", name: "Client Test", phone: "06 12 34 56 7", email: "", request: "" };
+  const id = await book("confirmee", "19:30");
+  const neuve = (change: Record<string, string>) =>
+    addBookingAction(idle, form({ establishmentId: est, source: "telephone", ...lu, phone: "", ...change }));
+  expect((await neuve({ phone: lu.phone })).message).toMatch(/à vérifier : 10 chiffres/);
+  expect((await neuve({ day: `2099${day.slice(4)}` })).message).toMatch(/vérifiez l'année/);
+  // Le numéro déjà mal noté n'a pas été touché : l'heure change quand même.
+  const edit = await editBookingAction(idle, form({ id, ...lu, time: "20:00", [CHAMPS_LUS]: champsLus(lu) }));
+  expect(edit).toMatchObject({ status: "success" });
+});
+
 it("l'allergie, les préférences et la récompense gagnée se lisent dans la liste, avec le droit de voir les clients (C04-298)", async () => {
   const c = await createCustomer(ctx, {
     lastName: "Durand",
