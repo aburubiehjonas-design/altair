@@ -3,6 +3,7 @@
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { pushTo } from "@/lib/cache/memo";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -200,7 +201,7 @@ export async function upcomingReservations(
           .map((x) => x.time)
       : [];
   const byDay = new Map<string, typeof read>();
-  for (const r of read) if (isCounted(r.status)) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r]);
+  for (const r of read) if (isCounted(r.status)) pushTo(byDay, r.day, r);
   const rows = read.map(({ customerId, startsAt, ...r }) => {
     const over = startsAt <= now;
     const known = (r.day >= today && customerId && guests.get(customerId)) || null;
