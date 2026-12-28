@@ -1,13 +1,24 @@
 "use client";
 import { useEffect } from "react";
+import { estFlottant } from "@/lib/web/volets-flottants";
 import { garderFenetreOuverte } from "@/lib/web/geste-hors-fenetre";
 
 const MARK = "fenetreOuverte";
 const CLOSE = '[data-dialog-close], [aria-label="Fermer"]';
 
+const flottant = (summary: HTMLElement) =>
+  summary.getClientRects().length > 0 &&
+  estFlottant(summary.parentElement as HTMLDetailsElement, (e) => getComputedStyle(e).position);
+
 /** Ce que « retour » doit fermer, la fenêtre du dessus d'abord : elle, et le geste qui la ferme. */
 function topWindow(): (() => void) | null {
   const native = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
+  // Menu du compte, choix d'une page en haut du téléphone, liste de choix ; petits volets flottants (C11-187).
+  const opener =
+    [...document.querySelectorAll<HTMLElement>('button[aria-haspopup][aria-expanded="true"]')]
+      .filter((x) => x.getClientRects().length)
+      .at(-1) ?? [...document.querySelectorAll<HTMLElement>("details[open] > summary")].filter(flottant).at(-1);
+  if (opener && (!native || native.contains(opener))) return () => opener.click();
   if (native)
     return () => {
       // Comme Échap : la fenêtre peut refuser ou faire son propre ménage.
@@ -15,13 +26,6 @@ function topWindow(): (() => void) | null {
     };
   const menu = document.querySelector<HTMLInputElement>("#nav-toggle:checked");
   if (menu) return () => menu.click();
-  // Menu du compte, « Actions » d'une fiche (C11-187).
-  const list = [...document.querySelectorAll<HTMLElement>('[role="menu"]')]
-    .filter((x) => x.getClientRects().length)
-    .at(-1);
-  const trigger = list?.closest("details[open]")?.querySelector<HTMLElement>("summary");
-  const opener = trigger ?? list?.parentElement?.querySelector<HTMLElement>('[aria-expanded="true"]');
-  if (opener) return () => opener.click();
   const made = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [data-back-closes]')]
     .filter((x) => x.getClientRects().length)
     .at(-1);
