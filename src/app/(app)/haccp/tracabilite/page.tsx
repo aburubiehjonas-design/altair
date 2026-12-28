@@ -13,7 +13,10 @@ import { PhoneMore } from "@/components/ui/phone-more";
 import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
+import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
+import { sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { CancelForm } from "../cancel-form";
+import { RemettreBouton, SortieBoutons } from "../sortie-boutons";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtLabelTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -46,12 +49,17 @@ export default async function TracePage({
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
   const completerId = typeof sp.completer === "string" ? sp.completer : null;
-  const [registre, choices] = est
+  const [registre, choices, rappel] = est
     ? await Promise.all([
         tracePage(s.ctx, est.id, period, { search: q || null, page: sp.p, size: PAGE_SIZE, completeId: completerId }),
         canRecord ? receptionChoices(s.ctx) : null,
+        expiredWatchStart(s.ctx, est.id),
       ])
-    : [null, null];
+    : [null, null, today];
+  const sorties = await sortiesNotees(
+    s.ctx,
+    (registre?.rows ?? []).map((t) => t.id),
+  );
   // H-08 (audit v0.429) : la rafale d'abord, la photo tout de suite ; le détail se complète plus tard.
   const mode = sp.mode === "detaillee" ? "detaillee" : "rafale";
   const { rows: shown = [], total = 0, pending = 0, page = 1, pages = 1, toComplete = null } = registre ?? {};
@@ -176,87 +184,101 @@ export default async function TracePage({
             ) : (
               <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border">
-                  {shown.map((t) => (
-                    <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "ligne-annulee" : ""}`}>
-                      <div className="min-w-0 flex-1 text-sm">
-                        <p className="font-medium">
-                          {t.productLabel}
-                          {t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}
-                        </p>
-                        <p className="text-xs text-muted">
-                          {[
-                            t.lotNumber && `Lot ${t.lotNumber}`,
-                            t.dlc && `DLC ${frDate(t.dlc)}`,
-                            t.supplierName,
-                            t.weight,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ") || "Lot et DLC : donnée manquante"}
-                        </p>
-                        <p className="mt-1 flex flex-wrap gap-1">
-                          <Badge>{traceUsageLabel(t.usage)}</Badge>
-                          {/* Comparée au jour de l'étiquette : un produit consommé depuis n'est pas signalé. */}
-                          {!t.cancelledAt && dateTapeePassee(t.dlc, todayParis(new Date(t.takenAt))) && (
-                            <Badge tone="danger">Date déjà passée ce jour-là</Badge>
-                          )}
-                          {t.productionName && (
-                            <Badge tone="accent" className="max-w-full !whitespace-normal">
-                              {t.productionName}
-                            </Badge>
-                          )}
-                          {(t.allergens ?? []).map((a) => (
-                            <Badge key={a} tone="warning">
-                              {allergenLabel(a)}
-                            </Badge>
-                          ))}
-                        </p>
-                        <p className="mt-1 text-xs text-muted">
-                          {fmtLabelTime(t.takenAt)} · {t.by}
-                          {t.comment && ` · ${t.comment}`}
-                        </p>
-                        {t.cancelledAt && (
-                          <p className="text-xs">
-                            <Badge>Annulé</Badge> {t.cancelReason}
+                  {shown.map((t) => {
+                    const sortie = t.cancelledAt ? null : sorties.get(t.id);
+                    const quoi = `${t.productLabel}, ${fmtLabelTime(t.takenAt)}`;
+                    // Encore suivi par ALTAIR : entamé, préparé ou décongelé, et pas périmé depuis des jours.
+                    const suivi = !t.cancelledAt && t.usage !== "reception" && !!t.dlc && t.dlc >= rappel;
+                    return (
+                      <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "ligne-annulee" : ""}`}>
+                        <div className="min-w-0 flex-1 text-sm">
+                          <p className="font-medium">
+                            {t.productLabel}
+                            {t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}
                           </p>
-                        )}
-                        {t.photoIds.length > 0 && (
-                          <TracePhotos
-                            id={t.id}
-                            photoIds={t.photoIds}
-                            label={t.productLabel}
-                            canEdit={canRecord && !t.cancelledAt}
-                          />
-                        )}
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-x-3 sm:flex-row-reverse sm:items-center">
-                        {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
-                          <Link
-                            href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
-                            aria-label={`Compléter la photo du ${fmtLabelTime(t.takenAt)}`}
-                            className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
-                          >
-                            Compléter
-                          </Link>
-                        )}
-                        {canManage && !t.cancelledAt && (
-                          <CancelForm
-                            id={t.id}
-                            action={cancelTraceAction}
-                            quoi={`${t.productLabel}, ${fmtLabelTime(t.takenAt)}`}
-                          />
-                        )}
-                        {/* Sans photo, le bouton « + Photo » se range à droite : la ligne perd un tiers de sa hauteur (C01-036). */}
-                        {!t.photoIds.length && (
-                          <TracePhotos
-                            id={t.id}
-                            photoIds={[]}
-                            label={t.productLabel}
-                            canEdit={canRecord && !t.cancelledAt}
-                          />
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                          <p className="text-xs text-muted">
+                            {[
+                              t.lotNumber && `Lot ${t.lotNumber}`,
+                              t.dlc && `DLC ${frDate(t.dlc)}`,
+                              t.supplierName,
+                              t.weight,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "Lot et DLC : donnée manquante"}
+                          </p>
+                          <p className="mt-1 flex flex-wrap gap-1">
+                            <Badge>{traceUsageLabel(t.usage)}</Badge>
+                            {/* Comparée au jour de l'étiquette : un produit consommé depuis n'est pas signalé. */}
+                            {!t.cancelledAt && dateTapeePassee(t.dlc, todayParis(new Date(t.takenAt))) && (
+                              <Badge tone="danger">Date déjà passée ce jour-là</Badge>
+                            )}
+                            {t.productionName && (
+                              <Badge tone="accent" className="max-w-full !whitespace-normal">
+                                {t.productionName}
+                              </Badge>
+                            )}
+                            {(t.allergens ?? []).map((a) => (
+                              <Badge key={a} tone="warning">
+                                {allergenLabel(a)}
+                              </Badge>
+                            ))}
+                          </p>
+                          <p className="mt-1 text-xs text-muted">
+                            {fmtLabelTime(t.takenAt)} · {t.by}
+                            {t.comment && ` · ${t.comment}`}
+                          </p>
+                          {sortie && (
+                            <p className="mt-1 text-xs text-muted" data-sortie-notee>
+                              <Badge>{sortie.kind === "jete" ? "Jeté" : "Fini"}</Badge> le {fmtLabelTime(sortie.at)} ·{" "}
+                              {sortie.by}
+                            </p>
+                          )}
+                          {t.cancelledAt && (
+                            <p className="text-xs">
+                              <Badge>Annulé</Badge> {t.cancelReason}
+                            </p>
+                          )}
+                          {canRecord && suivi && !sortie && (
+                            <div className="mt-2 flex">
+                              <SortieBoutons ids={[t.id]} quoi={quoi} />
+                            </div>
+                          )}
+                          {t.photoIds.length > 0 && (
+                            <TracePhotos
+                              id={t.id}
+                              photoIds={t.photoIds}
+                              label={t.productLabel}
+                              canEdit={canRecord && !t.cancelledAt}
+                            />
+                          )}
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-x-3 sm:flex-row-reverse sm:items-center">
+                          {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
+                            <Link
+                              href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
+                              aria-label={`Compléter la photo du ${fmtLabelTime(t.takenAt)}`}
+                              className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+                            >
+                              Compléter
+                            </Link>
+                          )}
+                          {canRecord && sortie && <RemettreBouton id={t.id} quoi={quoi} />}
+                          {canManage && !t.cancelledAt && (
+                            <CancelForm id={t.id} action={cancelTraceAction} quoi={quoi} />
+                          )}
+                          {/* Sans photo, le bouton « + Photo » se range à droite : la ligne perd un tiers de sa hauteur (C01-036). */}
+                          {!t.photoIds.length && (
+                            <TracePhotos
+                              id={t.id}
+                              photoIds={[]}
+                              label={t.productLabel}
+                              canEdit={canRecord && !t.cancelledAt}
+                            />
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </PhoneMore>
             )}

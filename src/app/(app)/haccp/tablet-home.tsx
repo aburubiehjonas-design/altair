@@ -143,7 +143,7 @@ export async function TabletHome({
       )}
       <ModuleTiles grid={grid} query={q} large hide={unusedTiles(grid, fryers.length)} late={lateModules(now.tasks)} />
       {/* C01-134 : la cuisine jette les produits périmés, et la tablette ne les montrait pas. */}
-      <OpenedCard opened={opened} query={q} />
+      <OpenedCard opened={opened} query={q} canRecord={hasPermission(ctx, "haccp.record")} />
       <MoreLinks items={more} large label="Plus" />
     </div>
   );

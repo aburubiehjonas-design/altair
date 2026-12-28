@@ -7,6 +7,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { shelfText } from "@/lib/haccp/kitchen-labels";
 import { etatDecongelation, urgentsDAbord, type EtatDecongelation } from "@/lib/haccp/etat-etiquette";
 import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
+import { sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
+import { RemettreBouton, SortieBoutons } from "../sortie-boutons";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
@@ -24,6 +26,8 @@ export const metadata: Metadata = { title: "Décongélation" };
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const ETAT: Record<EtatDecongelation, { t: string; tone: "danger" | "warning" | "neutral" | "success" } | null> = {
   annulee: null,
+  fini: { t: "Fini", tone: "neutral" },
+  jete: { t: "Jeté", tone: "neutral" },
   "a-jeter": { t: "Date dépassée : jeter", tone: "danger" },
   "dernier-jour": { t: "Dernier jour", tone: "warning" },
   demain: { t: "Demain dernier jour", tone: "neutral" },
@@ -51,17 +55,25 @@ export default async function ThawPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? lotDuCode(sp.q.trim()).slice(0, 60) : "";
   const today = todayParis();
-  const [registre, rappel] = est
+  const [etiquettes, rappel] = est
     ? await Promise.all([
         listKitchenLabels(s.ctx, est.id, { search: q || null, kind: "decongelation", days: q ? undefined : 90 }),
         expiredWatchStart(s.ctx, est.id),
       ])
     : [[], today];
+  const sorties = await sortiesNotees(
+    s.ctx,
+    etiquettes.map((r) => r.traceLabelId),
+  );
+  const registre = etiquettes.map((r) => ({
+    ...r,
+    sortie: (r.traceLabelId && sorties.get(r.traceLabelId)?.kind) || null,
+  }));
   const rows = q ? registre : urgentsDAbord(registre, today, rappel);
   const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
   const shown = rows.slice(debut, debut + PAGE_SIZE);
   const aJeter = rows.filter((r) => etatDecongelation(r, today, rappel) === "a-jeter").length;
-  const live = rows.filter((r) => !r.cancelledAt && r.dlc >= today);
+  const live = rows.filter((r) => !r.cancelledAt && !r.sortie && r.dlc >= today);
   const qs = est ? `?e=${est.id}` : "";
   return (
     <>
@@ -142,7 +154,8 @@ export default async function ThawPage({
               <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border" data-thaw-list>
                   {shown.map((r) => {
-                    const state = ETAT[etatDecongelation(r, today, rappel)];
+                    const etat = etatDecongelation(r, today, rappel);
+                    const state = ETAT[etat];
                     return (
                       <li
                         key={r.id}
@@ -171,6 +184,18 @@ export default async function ThawPage({
                         </div>
                         {!r.cancelledAt && (
                           <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-4">
+                            {canRecord && r.traceLabelId && (etat === "a-jeter" || etat === "dernier-jour") && (
+                              <SortieBoutons
+                                ids={[r.traceLabelId]}
+                                quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
+                              />
+                            )}
+                            {canRecord && r.traceLabelId && r.sortie && (
+                              <RemettreBouton
+                                id={r.traceLabelId}
+                                quoi={`${r.productLabel}, ${fmtLabelTime(r.producedAt)}`}
+                              />
+                            )}
                             <ReprintButton
                               ids={[r.id]}
                               copies={1}

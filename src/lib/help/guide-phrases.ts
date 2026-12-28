@@ -44,6 +44,8 @@ const PHRASES: Record<string, string> = {
     "annuler une demande de signature | j'ai envoyé le mauvais contrat à signer | annuler l'envoi du contrat | retirer un document envoyé en signature",
   "changer-un-horaire-type":
     "supprimer un modèle d'horaires | modifier un horaire type | changer le shift prédéfini | enlever un shift tout prêt",
+  "produit-fini-ou-jete":
+    "le pot de crème est fini | j'ai jeté la sauce périmée | enlever un produit entamé de la liste | la barquette ouverte est terminée | on a fini la mayonnaise ouverte | le produit entamé est déjà à la poubelle",
   "annuler-une-etiquette":
     "je me suis trompé d'étiquette | supprimer une étiquette | étiquette avec une mauvaise date | annuler une photo de traçabilité | mauvaise photo d'étiquette",
   "archiver-un-papier-du-restaurant":
