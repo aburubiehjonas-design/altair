@@ -83,12 +83,45 @@ export function alignOf(row: TextLine[], lines: TextLine[], page: { w: number; h
   return alignLines(all)[0]!.align ?? "g";
 }
 
+/** Textes éloignés repoussés l'un après l'autre par une même ligne, au plus. */
+const MOST_JOINED = 8;
+
+/** Même ligne d'écriture, à peu de chose près. */
+const level = (a: Box, b: Box) => b.y < a.y + a.h * 0.7 && b.y + b.h > a.y + a.h * 0.3;
+
+/** Premier texte à droite de la phrase que sa nouvelle fin (`end`, en fraction de la page) couvrirait. Règle pure. */
+export function covered<T extends Box>(row: T[], end: number, lines: T[]): T | null {
+  const last = row.at(-1)!;
+  const ahead = lines.filter((l) => !row.includes(l) && l.x >= last.x + last.w * 0.9 && l.x < end && level(last, l));
+  return ahead.reduce<T | null>((first, l) => (first && first.x <= l.x ? first : l), null);
+}
+
+/** Texte assez proche pour suivre la phrase ; plus loin, c'est une autre colonne, qui garde sa place. Règle pure. */
+export const isClose = (a: Box, b: Box, page: { w: number; h: number }) =>
+  (b.x - a.x - a.w) * page.w < 3 * Math.max(a.h, b.h) * page.h;
+
+/** Texte aligné sur un autre, juste au-dessus ou au-dessous : une colonne, que la ligne d'à côté ne pousse pas. Règle pure. */
+export function inColumn<T extends Box>(b: T, lines: T[], page: { w: number }): boolean {
+  const near = (u: number, v: number) => Math.abs(u - v) * page.w < 1.5;
+  return lines.some(
+    (l) =>
+      l !== b &&
+      Math.abs(l.y - b.y) > 0.5 * b.h &&
+      Math.abs(l.y - b.y) < 4 * b.h &&
+      (near(l.x, b.x) || near(l.x + l.w, b.x + b.w) || near(l.x + l.w / 2, b.x + b.w / 2)),
+  );
+}
+
 /** Morceau qui garde ses lettres et change seulement de place, de `dx` points vers la droite. */
-export type Push = Box & { p: number; dx: number };
+export type Push = Box & { p: number; dx: number; /** Correction qui le déplace. */ by: Rewrite };
+
+/** Nouvelle place d'un morceau réécrit, en points depuis le bord, et la correction qui a fait reposer sa phrase. */
+type Places = Map<Rewrite, { x: number; by: Rewrite }>;
 
 /**
  * Phrases dont un morceau change de largeur : nouvelle place des morceaux réécrits (`places`, en points depuis le bord) et
- * déplacement des autres. `widthOf` : largeur en points d'un morceau réécrit.
+ * déplacement des autres. `widthOf` : largeur en points d'un morceau réécrit. `crowded` : lignes devenues trop longues, qui
+ * touchent le texte suivant ou sortent du papier.
  */
 export async function sentences(
   dir: string,
@@ -98,46 +131,63 @@ export async function sentences(
   widthOf: (e: Rewrite) => Promise<number>,
   /** Police des mots en lettres dessinées, page par page : les mêmes morceaux que dans l'éditeur. */
   named: (n: number) => (words: Word[]) => Word[],
-): Promise<{ pushes: Push[]; places: Map<Rewrite, number> }> {
-  const pushes: Push[] = [];
-  const places = new Map<Rewrite, number>();
+): Promise<{ pushes: Push[]; places: Places; crowded: Rewrite[] }> {
+  const moved = new Map<TextLine, Push>();
+  const places: Places = new Map();
+  const crowded: Rewrite[] = [];
+  const widths = new Map<Rewrite, Promise<number>>();
+  const wideOf = (e: Rewrite) => widths.get(e) ?? widths.set(e, widthOf(e)).get(e)!;
   for (const n of new Set(edits.map((e) => e.p))) {
     const page = pageOf(n);
     const lines = await readTextLines(dir, path, n, named(n));
     const own = edits.filter((e) => e.p === n);
     const same = (a: Box, b: Box) => Math.abs(a.x - b.x) * page.w < 1 && Math.abs(a.y - b.y) * page.h < 1;
+    /** Phrase reposée : place et largeur de chaque morceau, `held` si elle a gardé son bord gauche pour ne rien couvrir. */
+    const lay = async (row: TextLine[], align: "g" | "c" | "d") => {
+      const parts = await Promise.all(
+        row.map(async (l) => {
+          const edit = own.find((o) => same(o, l));
+          const w = l.w * page.w;
+          return { l, edit, x: l.x * page.w, w, wide: edit?.v ? await wideOf(edit) : w };
+        }),
+      );
+      let at = flowed(parts, align);
+      // Un texte juste avant sur la même ligne (paragraphe justifié) : la phrase ne recule pas dessus.
+      const start = row[0]!;
+      const held = lines.some((l) => l.x < start.x && level(start, l) && (l.x + l.w) * page.w > at[0]! - 2);
+      if (held) at = flowed(parts, "g");
+      return { parts, at, held, end: at.at(-1)! + parts.at(-1)!.wide };
+    };
     for (const e of own) {
       // Morceau effacé : la suite reste où elle est, un blanc a pu être voulu.
       if (!e.v || places.has(e)) continue;
       // Les autres personnes sont servies entre deux corrections.
       await setImmediate();
-      const row = sentenceOf(e, lines, page);
-      if (row.length < 2) continue;
-      const parts = await Promise.all(
-        row.map(async (l) => {
-          const edit = own.find((o) => same(o, l));
-          const w = l.w * page.w;
-          return { l, edit, x: l.x * page.w, w, wide: edit?.v ? await widthOf(edit) : w };
-        }),
-      );
-      if (parts.every((b) => Math.abs(b.wide - b.w) < 0.5)) continue;
-      let at = flowed(parts, alignOf(row, lines, page));
-      // Un texte juste avant sur la même ligne (paragraphe justifié) : la phrase ne recule pas dessus.
-      const start = row[0]!;
-      const level = (l: Box) => l.y < start.y + start.h * 0.7 && l.y + l.h > start.y + start.h * 0.3;
-      const before = lines.filter((l) => l.x < start.x && level(l));
-      if (before.some((l) => (l.x + l.w) * page.w > at[0]! - 2)) at = flowed(parts, "g");
-      const end = at.at(-1)! + parts.at(-1)!.wide;
+      let row = sentenceOf(e, lines, page);
+      if (!row.length) continue;
+      const alone = row.length === 1;
+      let laid = await lay(row, alone ? e.a : alignOf(row, lines, page));
+      if (laid.parts.every((b) => Math.abs(b.wide - b.w) < 0.5)) continue;
+      // Un texte plus loin sur la ligne (« Salade    12 € ») que la nouvelle ligne couvrirait : il est repoussé avec elle.
+      let next = covered(row, laid.end / page.w, lines);
+      for (let turn = 0; next && turn < MOST_JOINED; turn++) {
+        if (!isClose(row.at(-1)!, next, page) || inColumn(next, lines, page)) break;
+        row = [...row, ...sentenceOf(next, lines, page).filter((l) => l.x >= next!.x)];
+        laid = await lay(row, alignOf(row, lines, page));
+        next = covered(row, laid.end / page.w, lines);
+      }
+      const { parts, at, held, end } = laid;
+      if (next || end > page.w + 0.5) crowded.push(e);
       // Phrase devenue plus longue que la page : reposée, sa fin sortirait du papier.
-      if (at[0]! < 0 || end > page.w) continue;
+      if (at[0]! < 0 || end > page.w || (row.length === 1 && !held)) continue;
       parts.forEach(({ l, edit, x }, i) => {
         const dx = at[i]! - x;
-        if (edit?.v) places.set(edit, at[i]!);
-        else if (!edit && Math.abs(dx) > 0.1) pushes.push({ p: n, dx, x: l.x, y: l.y, w: l.w, h: l.h });
+        if (edit?.v) places.set(edit, { x: at[i]!, by: e });
+        else if (!edit && Math.abs(dx) > 0.1) moved.set(l, { p: n, dx, by: e, x: l.x, y: l.y, w: l.w, h: l.h });
       });
     }
   }
-  return { pushes, places };
+  return { pushes: [...moved.values()], places, crowded };
 }
 
 /** De quoi écrire chaque ligne corrigée : police, taille, espacement et largeur en points sur une page de taille `shown`. */

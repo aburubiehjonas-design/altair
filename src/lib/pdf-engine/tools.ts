@@ -148,6 +148,7 @@ import {
   prepareFile,
   preparePdf,
   requirePdfPermission,
+  visibleCopy,
   type InputFile,
   type PreparedPdf,
 } from "./prepare";
@@ -729,7 +730,12 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
   const replaced = edits.filter((e) => e.t === "remplacer").length;
-  const { out, fontNotes, removed, tight, kept, before, under } = await applyEdits(dir, p, edits, inputs.slice(1));
+  const { out, fontNotes, removed, tight, kept, before, under, crowded } = await applyEdits(
+    dir,
+    p,
+    edits,
+    inputs.slice(1),
+  );
   const covered = replaced - removed.length;
   const gone = edits.filter((e) => e.t === "image-doc" && (e.d || e.i !== undefined)).length;
   const count = (t: string) => edits.filter((e) => e.t === t).length;
@@ -760,6 +766,15 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       label: "Ajouts visibles",
       status: "attention",
       detail: `${pluriel(under, "ajout passe", "ajouts passent")} en partie sous un champ, un tampon ou une note du document, toujours dessinés par-dessus la page. Déplacez l'ajout, ou couvrez l'élément entier avec « Masquer ».`,
+    });
+  if (crowded.length)
+    output.checks.push({
+      label: "Longueur des lignes",
+      status: "attention",
+      detail: `texte trop long pour sa place, il touche le texte suivant ou sort de la page : ${crowded
+        .slice(0, 5)
+        .map((e) => `« ${e.v.slice(0, 40)}${e.v.length > 40 ? "…" : ""} »`)
+        .join(", ")}. Raccourcissez-le.`,
     });
   if (tight.length)
     output.checks.push({
@@ -846,7 +861,8 @@ async function applyContentEdits(
   });
   // Réécriture : les images retirées ne restent pas dans le fichier.
   const path = await rewriteClean(dir, edited);
-  return { p: { ...p, path, viewPath: path }, tight, kept, before };
+  const viewPath = await visibleCopy(dir, 1, path, p.info.pages);
+  return { p: { ...p, path, viewPath }, tight, kept, before };
 }
 
 /** Texte des pages sans les réponses que l'on remplace, à comparer au résultat ; rien si aucun champ n'était déjà rempli. */
@@ -888,10 +904,10 @@ async function placesOf(
   replaced: Rewrite[],
 ): Promise<Awaited<ReturnType<typeof sentences>> & { drawn: Map<Rewrite, DrawnLook> }> {
   const drawn = new Map<Rewrite, DrawnLook>();
-  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map(), drawn };
+  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map(), crowded: [], drawn };
   // Document que l'éditeur n'ouvre pas : la suite le dira avec les bons mots.
   const doc = await openFile(dir, p.path).catch(logged("altair-pdf.phrases", null));
-  if (!doc) return { pushes: [], places: new Map(), drawn };
+  if (!doc) return { pushes: [], places: new Map(), crowded: [], drawn };
   // Taille écrite dans la page, tant que l'ancien texte y est encore.
   for (const n of new Set(replaced.map((e) => e.p))) {
     // Relire une page chargée prend du temps : le site répond aux autres entre deux pages.
@@ -905,7 +921,8 @@ async function placesOf(
     return shownSize(box, rot);
   };
   const widthOf = async (e: Rewrite) => (await measure(e, pageOf(e.p))).width;
-  const laid = await sentences(dir, p.path, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
+  // Page recadrée : les lignes se lisent sur la zone visible, comme dans l'éditeur.
+  const laid = await sentences(dir, p.viewPath, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
   return { ...laid, drawn };
 }
 
@@ -924,6 +941,8 @@ export async function applyEdits(
   removed: Extract<Edit, { t: "remplacer" }>[];
   tight: string[];
   kept: number;
+  /** Lignes réécrites trop longues pour leur place. */
+  crowded: Rewrite[];
   /** Ajouts passés sous un champ, un tampon ou une note de la page. */
   under: number;
   /** Texte des pages sans les anciennes réponses des champs remplis. */
@@ -933,12 +952,16 @@ export async function applyEdits(
   const { tight, kept } = content;
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
-  const { pushes, places, drawn } = await placesOf(dir, p, replaced);
+  const { pushes, places, crowded, drawn } = await placesOf(dir, p, replaced);
   const { path: cut, removed } = await removeLines(dir, p, replaced);
   // Une ligne seulement recouverte cacherait la suite de la phrase, si elle venait vers elle.
-  const free = pushes.filter((l) => l.dx > 0 || replaced.every((e) => e.p !== l.p || removed.has(e)));
+  const held = pushes.filter((l) => l.dx < 0 && replaced.some((e) => e.p === l.p && !removed.has(e))).map((l) => l.by);
+  const free = pushes.filter((l) => !held.includes(l.by));
   const { path, done: pushed } = await pushLines(dir, p, cut, free);
-  for (const e of replaced) if (pushes.some((l) => l.p === e.p) && !pushed.has(e.p)) places.delete(e);
+  // Phrase dont la suite n'a pas pu avancer : la ligne garde sa place, et le résultat dit qu'elle touche le texte suivant.
+  const stuck = new Set(pushes.filter((l) => !pushed.has(l)).map((l) => l.by));
+  for (const [e, { by }] of places) if (stuck.has(by)) places.delete(e);
+  for (const e of stuck) if (!crowded.includes(e)) crowded.push(e);
   p = { ...p, path };
   const covered = replaced.length - removed.size;
   // Fond exact des pages, sans aucun texte : posé sous chaque ligne qui n'a pas pu être retirée (du blanc seulement où la
@@ -1001,7 +1024,7 @@ export async function applyEdits(
         const shown = shownSize(box, rot);
         const { verdict, docFont, size, span, coded, line, kept, squeeze, width: newW } = await measure!(e, shown);
         const oldW = e.w * shown.w;
-        const place = places.get(e);
+        const place = places.get(e)?.x;
         const left = Math.min(
           Math.max(0, place !== undefined ? place / shown.w : e.x + alignShift(e.a, oldW, newW) / shown.w),
           Math.max(0, 1 - newW / shown.w),
@@ -1079,7 +1102,7 @@ export async function applyEdits(
   // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
   const done = removed.size ? await rewriteClean(dir, out) : out;
   await textIsThere(dir, done, edits);
-  return { out: done, fontNotes, removed: [...removed], tight, kept, before, under };
+  return { out: done, fontNotes, removed: [...removed], tight, kept, before, under, crowded };
 }
 
 /**

@@ -143,22 +143,32 @@ export async function removeLines<T extends Line>(
   return { path, removed };
 }
 
+/** Phrases d'une page reprises une à une, au plus, quand elles ne se poussent pas toutes ensemble. */
+const MOST_ROWS = 20;
+
 /**
  * Pousse la suite d'une phrase (tour 47). Page par page : les lettres doivent rester les mêmes et rien ne doit bouger hors des
- * lignes touchées, sinon la page est laissée comme elle était. `done` = numéros des pages où c'est fait.
+ * lignes touchées, sinon la page est laissée comme elle était. `by` : ce qui fait avancer le morceau ; `done` : morceaux poussés.
  */
-export async function pushLines(
+export async function pushLines<T extends Line & { dx: number; by: unknown }>(
   dir: string,
   p: PreparedPdf,
   from: string,
-  pushes: (Line & { dx: number })[],
-): Promise<{ path: string; done: Set<number> }> {
-  const done = new Set<number>();
+  pushes: T[],
+): Promise<{ path: string; done: Set<T> }> {
+  const done = new Set<T>();
   let path = from;
-  for (const n of new Set(pushes.map((l) => l.p))) {
-    const own = pushes.filter((l) => l.p === n);
+  const waiting = [...new Set(pushes.map((l) => l.p))].map((n) => pushes.filter((l) => l.p === n));
+  for (let own = waiting.shift(); own; own = waiting.shift()) {
+    const n = own[0]!.p;
     const before = await wordsOf(dir, path, n);
     if (!before) continue;
+    // Une phrase qui ne se laisse pas pousser n'empêche pas les autres de la page : elles sont reprises une à une.
+    const rows = [...new Set(own.map((l) => l.by))];
+    const apart = () => {
+      if (rows.length > 1 && rows.length <= MOST_ROWS)
+        waiting.push(...rows.map((by) => own!.filter((l) => l.by === by)));
+    };
     let shown = { w: 0, h: 0 };
     let all = false;
     const next = await withPdfLib(dir, { ...p, path }, (doc) => {
@@ -167,7 +177,10 @@ export async function pushLines(
       all = pushText(page, own).size === own.length;
     });
     const after = all ? await wordsOf(dir, next, n) : null;
-    if (!after) continue;
+    if (!after) {
+      apart();
+      continue;
+    }
     const letters = (l: Word[]) => [...l.map((w) => w.text).join("")].sort().join("");
     const others = (l: Word[]) =>
       l
@@ -175,9 +188,12 @@ export async function pushLines(
         .map((w) => `${w.text}|${Math.round(w.x0)}|${Math.round(w.y0)}`)
         .sort()
         .join(" ");
-    if (letters(before.words) !== letters(after.words) || others(before.words) !== others(after.words)) continue;
+    if (letters(before.words) !== letters(after.words) || others(before.words) !== others(after.words)) {
+      apart();
+      continue;
+    }
     path = next;
-    done.add(n);
+    for (const l of own) done.add(l);
   }
   return { path, done };
 }

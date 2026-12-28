@@ -29,6 +29,7 @@ import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
 import { openPdf } from "./open-pdf";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { joinedDrawnFonts } from "./drawn-font";
+import { fontOf } from "./font-names";
 import { plainXml } from "./parse";
 import { preparePdf, type InputFile } from "./prepare";
 import { streamBytes } from "./stream-bytes";
@@ -893,21 +894,34 @@ export function familyOf(name: string): string {
   return fam.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
 }
 
+/** Polices libres dont chaque lettre a la largeur de celle d'Office : la ligne garde son allure et sa longueur. */
+const TWINS: Record<string, string> = {
+  Calibri: "Carlito",
+  Cambria: "Caladea",
+  Arial: "Liberation Sans",
+  "Times New Roman": "Liberation Serif",
+  "Courier New": "Liberation Mono",
+};
+
 /** Police complète installée sur le serveur : même famille si possible, sinon la plus proche. */
 export async function fallbackFont(
   dir: string,
   f: Pick<DocFont, "name" | "serif" | "bold" | "italic">,
 ): Promise<{ file: string; label: string; sameFamily: boolean }> {
-  const family = familyOf(f.name);
+  const own = familyOf(f.name);
+  const twin = TWINS[fontOf(f.name).font];
   const style = f.bold && f.italic ? "Bold Italic" : f.bold ? "Bold" : f.italic ? "Italic" : "Regular";
-  const r = await runEngine("fc-match", ["-f", "%{family[0]}\t%{file}", `${family}:style=${style}`], {
-    cwd: dir,
-  }).catch(() => null);
-  if (r && r.code === 0) {
+  for (const family of twin && twin !== own ? [own, twin] : [own]) {
+    const r = await runEngine("fc-match", ["-f", "%{family[0]}\t%{file}", `${family}:style=${style}`], {
+      cwd: dir,
+    }).catch(() => null);
+    if (!r || r.code !== 0) continue;
     const [fam, file] = r.stdout.toString("utf8").split("\t");
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (fam && file && norm(fam) === norm(family) && /\.(ttf|otf)$/i.test(file) && existsSync(file))
-      return { file, label: `${fam} (installée sur le serveur)`, sameFamily: true };
+      return family === own
+        ? { file, label: `${fam} (installée sur le serveur)`, sameFamily: true }
+        : { file, label: fam, sameFamily: false };
   }
   const kind = f.serif ? "Serif" : "Sans";
   const suffix = f.bold && f.italic ? "BoldItalic" : f.bold ? "Bold" : f.italic ? "Italic" : "Regular";
