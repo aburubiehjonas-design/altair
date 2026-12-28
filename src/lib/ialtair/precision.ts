@@ -953,8 +953,12 @@ export const demandeNouveaux = (texte: string): boolean =>
 export interface MoisClasses {
   poste: "personnel" | "matiere" | "marge" | "charges" | "couverts" | "ticket";
   sujet: IntentionId;
-  sens: "haut" | "bas";
+  /** `moyenne` : « mes charges moyennes par mois », les mois finis et connus seulement (C19-421). */
+  sens: "haut" | "bas" | "moyenne";
 }
+/** « Salaire moyen par mois » au singulier est celui d'une personne ; « ticket moyen par mois » est déjà une moyenne. */
+const MOYENNE_PAR_MOIS =
+  /^(?!.*(?<= |^)(?:salaire|tickets?|paniers?|combien de mois|par (?:jour|semaine|personne|salariee?|employee?|tete|service|restaurant)|hors|sans|sauf|prevue?s?|previsions?|budget|objectifs?|taux|parts?|pourcentage|fixes?|variables?|nettes?|heures?|plats?|produits?)(?= |$))(?=.*(?<= |^)moyen(?:ne)?s?(?= |$)).*(?<= |^)(?:(?:par|chaque|tous les|au) mois|mensuel(?:le)?s?)(?= |$)/;
 const POSTES_DU_MOIS: readonly (readonly [RegExp, MoisClasses["poste"], IntentionId])[] = [
   [/(?<= |^)(?:tickets?|paniers?)(?= |$)/, "ticket", "couverts"],
   [/(?<= |^)(?:couverts?|clients?|monde)(?= |$)/, "couverts", "couverts"],
@@ -969,9 +973,15 @@ const POSTES_DU_MOIS: readonly (readonly [RegExp, MoisClasses["poste"], Intentio
 ];
 export function moisAClasser(texte: string): MoisClasses | null {
   const poste = POSTES_DU_MOIS.find(([mots]) => mots.test(texte));
-  if (!poste || /(?<= |^)combien de mois(?= |$)/.test(texte)) return null;
+  // « Coût moyen d'un salarié par mois » : une personne, et non toutes les charges.
+  if (
+    !poste ||
+    /(?<= |^)(?:combien de mois|(?:d )?une? (?:salariee?|employee?|serveu\w+|cuisinier\w*))(?= |$)/.test(texte)
+  )
+    return null;
   const [, nom, sujet] = poste;
   const depense = nom === "charges" || nom === "personnel" || nom === "matiere";
+  if (MOYENNE_PAR_MOIS.test(texte)) return { poste: nom, sujet, sens: "moyenne" };
   // « Mes charges mois par mois » : le même tableau. Les autres postes ont déjà le leur.
   if ((nom === "charges" || nom === "couverts") && /(?<= |^)(?:mois par mois|par mois|chaque mois)(?= |$)/.test(texte))
     return /(?<= |^)(?:combien|moyenne?s?|fixes?|variables?|hors|sans|sauf)(?= |$)/.test(texte)

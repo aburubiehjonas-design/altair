@@ -1,4 +1,5 @@
 /** Détail d'une commande : produits commandés et reçus, totaux et TVA. */
+import { packName } from "@/lib/purchasing/count-units";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
@@ -42,7 +43,9 @@ export function ProduitsCommandes({ v }: { v: OrderView }) {
               <td data-label="Commandé" className="num text-right">
                 <div className="min-w-0">
                   {unitCount(l.line.quantity, l.unit)}
-                  {l.line.packs && <p className="text-xs text-muted">{unitCount(l.line.packs, l.line.packLabel)}</p>}
+                  {l.line.packs && (
+                    <p className="text-xs text-muted">{unitCount(l.line.packs, packName(l.line.packLabel))}</p>
+                  )}
                 </div>
               </td>
               {/* Tour 18 (v0.887) : « 4,20 € / kg » sur une ligne (coupé en 3 sur iPad à côté d'un nom long). */}

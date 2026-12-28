@@ -144,6 +144,7 @@ export default async function ReceptionPage({
                         {receptionCategoryLabel(l.category) !== l.label && (
                           <p className="text-xs text-muted">{receptionCategoryLabel(l.category)}</p>
                         )}
+                        {l.note && <p className="text-xs text-muted">{l.note}</p>}
                       </td>
                       <td data-label="Température" className="num text-right">
                         {l.temperature ? formatTemperature(l.temperature) : "—"}

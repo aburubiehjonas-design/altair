@@ -1,5 +1,6 @@
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, myAdvances } from "@/lib/services/team/payroll-deductions";
+import { WaitingLine } from "@/components/team/my-space/waiting-line";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
@@ -113,6 +114,7 @@ export default async function MyAdvance() {
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <span className="font-semibold">{fmtAmount(a.amount)}</span> · {monthLabel(a.monthFrom)}
+                  {a.status === "demande" && <WaitingLine sentAt={a.createdAt} lastDay={monthBounds(a.monthFrom).to} />}
                   {a.decisionNote && <span className="block text-xs text-muted">{a.decisionNote}</span>}
                 </span>
                 <span className="flex items-center gap-2">

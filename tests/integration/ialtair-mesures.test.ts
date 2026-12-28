@@ -612,7 +612,7 @@ describe("questions de gérant (C15-240 à C15-247)", () => {
   it("le résultat moyen d'un mois, avant le plus faible", async () => {
     // Septembre : 9 000 - 7 180. Octobre : 9 300 - 7 180. Novembre : 11 700 - 7 210. En tout 8 430 € sur 3 mois.
     const b = await un("combien je gagne par mois");
-    expect(b.texte).toMatch(/^2 810,00 € par mois en moyenne, sur 3 mois\. /);
+    expect(b.texte).toMatch(/^2 810,00 € par mois en moyenne, sur 3 mois finis\. /);
     // « Quel mois » cherche un mois, et non une moyenne.
     expect((await un("quel mois j'ai perdu de l'argent")).texte).not.toContain("en moyenne");
   });

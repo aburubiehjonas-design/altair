@@ -279,7 +279,10 @@ export function trimestreOuSemestre({ today, futur, has, faire }: Lecture): Peri
     ["premier|1er|1ere|1", 1],
     ["deuxieme|second|seconde|2e|2eme|2nd|2", 2],
     ["troisieme|3e|3eme|3", 3],
-    ["quatrieme|4e|4eme|4", 4],
+    [
+      "quatrieme|4e|4eme|4|dernier(?= trimestre (?:de |d )?(?:l annee|l an dernier|l an passe|cette annee|20\\d\\d))",
+      4,
+    ],
   ];
   for (const [mots, n] of RANGS) {
     const t = has(`(?:${mots}) trimestre|trimestre ${n}|t${n}|q${n}`),

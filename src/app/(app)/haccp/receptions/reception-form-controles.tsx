@@ -82,6 +82,7 @@ function TemperatureCategorie({ f, c }: { f: Reception; c: ChampTemperature }) {
         id={`rc-t-${c.code}`}
         aria={c.label}
         invalid={hot}
+        max={c.max}
       />
       {illisible(temps[c.code]) ? (
         <p className="mt-2 text-sm font-semibold text-danger">
@@ -166,6 +167,7 @@ function ControleComplementaire({ f, e }: { f: Reception; e: Extra }) {
         id={`rc-x-${e.key}`}
         aria="Température du contrôle complémentaire"
         invalid={hot}
+        max={max}
       />
       {e.avecDate && (
         <label className="block text-sm font-semibold text-fg">

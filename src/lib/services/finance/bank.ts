@@ -125,6 +125,18 @@ export async function listAccounts(
     .orderBy(asc(a.createdAt));
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
+  // Dernier jour de chaque compte en une seule lecture. Cherché pour chaque opération, il coûtait 10 s par page au bout d'un an
+  // de relevés (vitesse, tour 96) ; en sous-requête, autant juste après un gros import, avant que la base se soit réorganisée.
+  const ranked = dbx
+    .select({
+      accountId: t.accountId,
+      amount: t.amount,
+      balanceAfter: t.balanceAfter,
+      dayRank: sql<number>`rank() over (partition by ${t.accountId} order by ${t.bookingDate} desc)`.as("day_rank"),
+    })
+    .from(t)
+    .where(inArray(t.accountId, ids))
+    .as("ranked");
   const [sums, imports, lastDay] = await Promise.all([
     dbx
       .select({
@@ -145,14 +157,9 @@ export async function listAccounts(
       .groupBy(schema.bankImports.accountId),
     // Opérations du dernier jour lu, pour le contrôle avec le solde du relevé.
     dbx
-      .select({ accountId: t.accountId, amount: t.amount, balanceAfter: t.balanceAfter })
-      .from(t)
-      .where(
-        and(
-          inArray(t.accountId, ids),
-          sql`${t.bookingDate} = (select max(d.booking_date) from ${t} d where d.account_id = ${t.accountId})`,
-        ),
-      ),
+      .select({ accountId: ranked.accountId, amount: ranked.amount, balanceAfter: ranked.balanceAfter })
+      .from(ranked)
+      .where(eq(ranked.dayRank, 1)),
   ]);
   return rows.map((r) => {
     const s = sums.find((x) => x.accountId === r.id);

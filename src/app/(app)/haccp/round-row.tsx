@@ -3,7 +3,7 @@ import { deNom } from "@/lib/format/lieu";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { temperatureTapee } from "@/lib/haccp/offline-queue";
-import { virguleOubliee } from "@/lib/haccp/virgule-oubliee";
+import { AideTemperature, plageNegative } from "@/components/haccp/aide-temperature";
 import { type RoundDraft } from "@/lib/haccp/round-draft";
 import { TemperatureInput, champSuivant, signedTemperature } from "@/components/haccp/temperature-input";
 
@@ -47,14 +47,13 @@ export function RoundRowCard({
 }) {
   // « Sonde connectée » d'office quand une sonde active est reliée ; « Manuel » reste toujours possible (sonde muette, contrôle croisé…).
   const [mode, setMode] = useState<Mode>(!draft && r.sensor && !r.sensor.silent ? "sonde" : "manuel");
-  const negative = r.max !== null && num(r.max) <= 0;
+  const negative = plageNegative(r.max);
   const [neg, setNeg] = useState(draft ? /^[-−]/.test(draft.t) : negative);
   const [digits, setDigits] = useState(draft ? draft.t.replace(/^[-−]/, "") : "");
   const value = signedTemperature(neg, digits);
   const t = value ? num(value) : NaN;
   const out =
     mode === "manuel" && !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
-  const virgule = out ? virguleOubliee(value, r.min, r.max) : null;
   const done = r.todayCount >= r.expected;
   // Relevés du jour déjà faits et conformes : la carte se replie, le reste à faire se voit d'un coup d'œil. Un relevé hors
   // plage reste ouvert (à contrôler de nouveau), une saisie en cours aussi. Les champs repliés restent dans le formulaire.
@@ -117,16 +116,7 @@ export function RoundRowCard({
         />
         <span className="w-8 text-lg text-muted">°C</span>
       </div>
-      {mode === "manuel" && negative && !neg && value !== "" && (
-        <p className="mt-2 text-sm font-medium text-warning" data-temp-sign-hint>
-          Température positive pour un froid négatif&nbsp;? Touchez ± pour la passer en «&nbsp;−&nbsp;».
-        </p>
-      )}
-      {virgule && (
-        <p className="mt-2 text-sm font-medium text-warning" data-temp-virgule>
-          {value}&nbsp;°C&nbsp;? Si l&apos;afficheur indique {virgule}, ajoutez la virgule.
-        </p>
-      )}
+      {mode === "manuel" && <AideTemperature value={value} min={r.min} max={r.max} />}
       {out && <OutOfRange r={r} draft={draft} />}
       {mode === "manuel" && <Comment r={r} draft={draft} folded={folded} />}
     </li>

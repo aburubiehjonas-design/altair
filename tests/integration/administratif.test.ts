@@ -32,6 +32,7 @@ import { saveMailSettings } from "@/lib/services/core/mail";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { DocError, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
+import { addLabDocuments, recordLabVisit } from "@/lib/services/haccp/lab-sampling";
 import { createEmployee } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -299,6 +300,43 @@ describe("dossier et accès du contrôleur", () => {
       });
     expect(Object.keys(await unzip((await out()).entries))[0]).toMatch(/J\.Paul\.webp$/);
     expect(await singleFile((await out()).entries)).toMatchObject({ mime: "image/webp" });
+  });
+
+  it("toutes les analyses de la période sont remises, pas seulement les quatre dernières (C01-394)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Analyses SAS" });
+    const place = (await createEstablishment(A.ctx, { companyId: co.id, name: "Analyses" })).id;
+    const now = new Date("2026-12-20T10:00:00Z");
+    await db.insert(schema.receptionControls).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: place,
+      supplierName: "Halles",
+      decision: "accepte",
+      conform: true,
+      receivedAt: new Date("2026-12-15T08:00:00Z"),
+      recordedBy: A.userId,
+    });
+    const jours = ["2026-12-10", "2026-11-10", "2026-10-10", "2026-09-10", "2026-08-10", "2026-07-10", "2026-02-10"];
+    for (const visitOn of jours) {
+      const v = await recordLabVisit(A.ctx, { establishmentId: place, visitOn }, now);
+      await addLabDocuments(A.ctx, "rapport", v.id, [{ bytes: realPdf, name: "rapport.pdf" }]);
+    }
+    const remises = async (from: string) =>
+      (
+        await adminDossier(A.ctx, {
+          establishmentId: place,
+          pieces: ["rel"],
+          period: { from, to: "2026-12" },
+          control: controlByCode("hygiene")!,
+          author: "D",
+          now,
+        })
+      ).files
+        .flatMap((f) => /analyses-(\d{4}-\d\d-\d\d)/.exec(f)?.[1] ?? [])
+        .sort()
+        .reverse();
+    expect(await remises("2026-07")).toEqual(jours.slice(0, 6));
+    // Période courte : les quatre dernières restent jointes.
+    expect(await remises("2026-12")).toEqual(jours.slice(0, 4));
   });
 
   it("chaque contrôle s'ouvre sans erreur", async () => {

@@ -281,16 +281,18 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   if (!registre && !article) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
+  // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
+  const jourHaccp = serviceDay(now);
   const d: Demande = {
     ctx,
     sites,
     ids: sites.map((s) => s.id),
     total: tousSites.length,
-    today,
+    today: jourHaccp,
     now,
     texte: e.ditBrut,
     ecrit: e.ditBrut,
-    periode: lirePeriode(e.ditBrut, today),
+    periode: lirePeriode(e.ditBrut, jourHaccp),
     contre: null,
     packs: [],
     isDemo: vue.isDemo,
@@ -299,7 +301,7 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     ecarts: async () => [await ecarts(d)],
     // Les dates du stock en plus, quand ce module suit des lots et que la personne peut le voir.
     entames: async () => {
-      const stock = sujetPermis(ctx, vue.view, "stock") === "oui" ? await datesLimites(d) : null;
+      const stock = sujetPermis(ctx, vue.view, "stock") === "oui" ? await datesLimites({ ...d, today }) : null;
       const ouverts = await entames(d);
       if (!stock?.tableau) return [ouverts];
       return ouverts.tableau ? [ouverts, stock] : [stock];

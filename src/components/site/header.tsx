@@ -1,7 +1,7 @@
 "use client";
 import { SiteLink as Link } from "@/components/site/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
@@ -78,7 +78,8 @@ export function SiteHeader({
     for (const item of nav.children) observer.observe(item);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
+  // Avant l'affichage, comme le tiroir : la page défile dès qu'il est retiré (un essai la trouvait parfois encore bloquée).
+  useLayoutEffect(() => {
     document.body.style.overflow = drawer ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";

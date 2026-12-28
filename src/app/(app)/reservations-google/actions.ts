@@ -12,7 +12,7 @@ import { refuseClosedDay } from "@/lib/services/reservations/reservations-fermet
 import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { siteBase } from "@/lib/reservations/self-cancel";
 import { siteBookingUrl } from "@/lib/services/reservations/booking-channels";
-import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
+import { placeGoogleButton, removeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import {
   closeDays,
@@ -111,6 +111,24 @@ export async function googleButtonAction(_p: FormState, f: FormData): Promise<Fo
       r.action === "ok"
         ? "Le bouton était déjà sur votre fiche Google."
         : "Bouton posé sur votre fiche Google. Google peut mettre quelques heures à l'afficher.",
+  };
+}
+
+export async function removeGoogleButtonAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  let removed;
+  try {
+    removed = await removeGoogleButton(s.ctx, str(f, "establishmentId"), publicOrigin(await headers()));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return {
+    status: "success",
+    message: removed
+      ? "Bouton retiré de votre fiche Google. Google peut mettre quelques heures à l'enlever."
+      : "Le bouton n'était déjà plus sur votre fiche Google.",
   };
 }
 

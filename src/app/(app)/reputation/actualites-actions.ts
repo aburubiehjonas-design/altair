@@ -136,7 +136,9 @@ export async function updateGooglePostAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await updateGooglePost(s.ctx, str(f, "id"), content(f), undefined, undefined, str(f, "vue"));
+    // Page ouverte avant le choix de la photo : le champ manque, la photo ne bouge pas.
+    const photo = f.has("photo") ? { photoId: str(f, "mediaIds") } : {};
+    await updateGooglePost(s.ctx, str(f, "id"), { ...content(f), ...photo }, undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }

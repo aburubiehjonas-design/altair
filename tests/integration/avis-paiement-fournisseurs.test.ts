@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { setModulePacks } from "@/lib/services/account/module-packs";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -128,6 +129,39 @@ describe("Avis de paiement aux fournisseurs", () => {
     await db.delete(schema.supplierPaymentNotices).where(eq(schema.supplierPaymentNotices.invoiceNumber, "MD-3"));
     await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.externalId, "jumeau"));
     await db.delete(schema.suppliers).where(eq(schema.suppliers.id, old!.id));
+  });
+
+  it("Finance masquée puis remise : ce qui a été payé entre-temps est rangé sans e-mail (C07-184)", async () => {
+    await setModulePacks(A.ctx, ["achats"]);
+    await db.insert(schema.pennylaneRecords).values({
+      ...base(),
+      externalId: "masque",
+      number: "MD-MASQUE",
+      thirdParty: "MAREE DURAND",
+      date: addDays(TODAY, -40),
+      amount: "55.00",
+      remaining: "0",
+      paymentStatus: "paid",
+    });
+    await setModulePacks(A.ctx, ["achats", "finance"]);
+    expect(await run()).toMatchObject({ emails: 0 });
+    const status = async (number: string) => (await paymentNoticeLog(A.ctx)).find((l) => l.number === number)?.status;
+    expect(await status("MD-MASQUE")).toBe("historique");
+    // Payée après le retour du module : le fournisseur est prévenu comme avant.
+    await db.insert(schema.pennylaneRecords).values({
+      ...base(),
+      externalId: "retour",
+      number: "MD-RETOUR",
+      thirdParty: "MAREE DURAND",
+      date: addDays(TODAY, -1),
+      amount: "56.00",
+      remaining: "0",
+      paymentStatus: "paid",
+    });
+    expect(await run()).toMatchObject({ emails: 1, invoices: 1 });
+    const m = (await outbox()).find((x) => x.text.includes("MD-RETOUR"))!;
+    expect(m.text).not.toContain("MD-MASQUE");
+    await db.delete(schema.emailOutbox).where(eq(schema.emailOutbox.id, m.id));
   });
 
   it("paiement vu en pleine nuit : l'e-mail au fournisseur attend 7 h (audit notifications, tour 22)", async () => {

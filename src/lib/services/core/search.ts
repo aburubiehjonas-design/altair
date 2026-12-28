@@ -13,6 +13,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dayGroup, periodGroup } from "@/lib/search/days";
 import { namedPart, separateWords } from "@/lib/search/phrase";
 import { gestionFamilies } from "@/lib/services/core/search-gestion";
+import { suiviFamilies } from "@/lib/services/core/search-suivi";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { logged } from "@/lib/fallback";
 import {
@@ -125,7 +126,7 @@ async function searchOnce(
   chercherHaccp(r);
 
   const more = { ctx, q, montant, ests, today, dbx };
-  for (const f of [...moreFamilies(more), ...gestionFamilies(more)])
+  for (const f of [...moreFamilies(more), ...gestionFamilies(more), ...suiviFamilies(more)])
     chercher(f.key, async (max) => ({ key: f.key, label: f.label, items: await f.run(max) }));
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.
