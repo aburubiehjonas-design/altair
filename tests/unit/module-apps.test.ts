@@ -76,7 +76,7 @@ describe("Retour à la page demandée après connexion", () => {
       "/a b",
       null,
       42,
-      `/${"a".repeat(250)}`,
+      `/${"a".repeat(650)}`,
     ]) {
       expect(safeReturnPath(bad), String(bad)).toBeNull();
     }

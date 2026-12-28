@@ -5,7 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { correctiveCounts, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { gapEquipment } from "@/lib/services/compliance/maintenance-gaps";
 import { congesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
-import { pannesDeSonde } from "@/lib/services/haccp/haccp-pannes-sonde";
+import { dureesDesEcarts } from "@/lib/services/haccp/haccp-pannes-sonde";
 import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { Ailleurs } from "@/components/ui/ailleurs";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -39,7 +39,7 @@ export default async function CorrectivePage({
   const rows = est
     ? await listCorrectiveActions(s.ctx, [est.id], { status, oldest, limit: PAGE_SIZE, offset: debut })
     : [];
-  const pannes = await pannesDeSonde(
+  const pannes = await dureesDesEcarts(
     s.ctx,
     rows.map((r) => r.action),
   );

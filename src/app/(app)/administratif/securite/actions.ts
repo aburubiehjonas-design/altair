@@ -44,6 +44,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { todayParis } from "@/lib/web/scope";
+import { dueAlready } from "@/lib/format/echeance-loin";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Ctx = Awaited<ReturnType<typeof requirePage>>["ctx"];
@@ -95,8 +96,9 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
   const establishmentId = str(f, "establishmentId");
   return run(
     f,
-    ({ count, already }: { count: number; already: string[] }) =>
+    ({ count, already, due }: { count: number; already: string[]; due: string }) =>
       (count > 1 ? `${count} ${drill ? "exercices" : "contrôles"} ajoutés au registre.` : "Ajouté au registre.") +
+      due +
       twins(already, "Si c'est le même passage"),
     async (ctx) => {
       const rows = await addControlVisit(
@@ -109,6 +111,10 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
       );
       return {
         count: rows.length,
+        due: dueAlready(
+          rows.map((r) => r.nextDueOn),
+          todayParis(),
+        ),
         already: await alreadyThatDay(ctx, rows).catch(logged<string[]>("registre, doublon du jour", [])),
       };
     },
@@ -169,8 +175,9 @@ export async function addTrainingAction(_p: FormState, f: FormData): Promise<For
   const establishmentId = str(f, "establishmentId");
   return run(
     f,
-    ({ count, already }: { count: number; already: string[] }) =>
+    ({ count, already, due }: { count: number; already: string[]; due: string }) =>
       (count > 1 ? `Formation notée pour ${count} salariés.` : "Formation notée.") +
+      due +
       twins(already, "Si c'est la même formation"),
     async (ctx) => {
       const rows = await addSafetySession(
@@ -184,6 +191,10 @@ export async function addTrainingAction(_p: FormState, f: FormData): Promise<For
       );
       return {
         count: rows.length,
+        due: dueAlready(
+          rows.map((r) => r.validUntil),
+          todayParis(),
+        ),
         already: await alreadyTrained(ctx, establishmentId, rows).catch(
           logged<string[]>("formation, doublon du jour", []),
         ),
@@ -254,11 +265,14 @@ export async function correctEntryAction(_p: FormState, f: FormData): Promise<Fo
   // La date corrigée peut tomber sur un passage déjà noté : prévenir, comme à l'ajout (C06-301).
   return run(
     f,
-    (already: string[]) =>
-      "Ligne corrigée. L'ancienne reste au registre, annulée." + twins(already, "Si c'est le même passage"),
+    ({ already, due }: { already: string[]; due: string }) =>
+      "Ligne corrigée. L'ancienne reste au registre, annulée." + due + twins(already, "Si c'est le même passage"),
     async (ctx) => {
       const row = await correctRegisterEntry(ctx, str(f, "id"), entryOf(f), todayParis());
-      return alreadyThatDay(ctx, [row]).catch(logged<string[]>("registre corrigé, doublon du jour", []));
+      return {
+        due: dueAlready([row.nextDueOn], todayParis()),
+        already: await alreadyThatDay(ctx, [row]).catch(logged<string[]>("registre corrigé, doublon du jour", [])),
+      };
     },
   );
 }

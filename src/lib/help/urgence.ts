@@ -5,6 +5,7 @@
  */
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { searchKey } from "@/lib/search/pages";
+import { enToutesLettres } from "./sms";
 import { someoneHurt } from "./search-rules";
 import type { HelpGuide } from "./types";
 
@@ -27,6 +28,12 @@ const AFTERWARDS: readonly string[] = [
 ];
 
 export function helpEmergency(q: string): Emergency | null {
+  // « jsui coupé », « ya le feu » : une urgence s'écrit vite et mal (tour 168).
+  const spelled = enToutesLettres(q);
+  return consigne(q) ?? (spelled === q ? null : consigne(spelled));
+}
+
+function consigne(q: string): Emergency | null {
   const asked = ` ${searchKey(q)} `;
   if (PAPER.test(asked)) return null;
   // « Mon commis s'est brûlé la main », « un malaise » : la consigne générale, qui dit quand appeler.

@@ -250,7 +250,8 @@ export function salesBreakdowns(
           return f ? { key: normalizeLabelKey(f), label: f } : null;
         },
         {
-          formula: "règle produit, sinon règle catégorie (Ventes › Réglages), appliquée à la lecture",
+          formula:
+            "règle produit, sinon règle catégorie (Réglages › Modules, « Familles et services »), appliquée à la lecture",
           missing: "Aucune vente ne correspond à une famille configurée : Donnée manquante.",
           unknownLabel: UNCLASSIFIED,
         },

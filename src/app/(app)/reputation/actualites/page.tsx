@@ -248,6 +248,7 @@ export default async function GooglePostsPage({
   const problems = queue.filter(isStoppedGooglePost);
   // Échec passager : ALTAIR réessaie seul, rien à corriger.
   const retrying = queue.filter((p) => p.status === "echec" && p.nextAttemptAt);
+  const waiting = queue.filter((p) => p.status === "planifie");
   // Rien de prévu alors que le rythme est choisi : l'écran redemandait de le choisir, sans dire que les sources n'ont rien donné.
   const rhythm =
     posts.length === 0 && scope.establishmentIds.length === 1
@@ -320,6 +321,18 @@ export default async function GooglePostsPage({
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {problems.map((p) => (
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} shut={shut} />
+            ))}
+          </div>
+        </Card>
+      )}
+      {waiting.length > 0 && (
+        <Card id="en-attente" className="mb-4 scroll-mt-20" data-gpost-waiting>
+          <CardTitle hint="Leur heure est passée : sans départ dans les 24 h, elles sont abandonnées.">
+            En attente d&apos;envoi ({many(waiting.length, "prochaines")})
+          </CardTitle>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {waiting.map((p) => (
               <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} shut={shut} />
             ))}
           </div>

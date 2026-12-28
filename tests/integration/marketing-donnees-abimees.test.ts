@@ -10,6 +10,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { DomainError } from "@/lib/errors";
 import { ZodError } from "zod";
+import { postHold } from "@/lib/services/marketing/social-envoi";
 import * as gpBase from "@/lib/services/marketing/google-posts";
 import * as gpBrouillons from "@/lib/services/marketing/google-posts-brouillons";
 import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
@@ -93,6 +94,7 @@ const FICHES: Record<string, Geste> = {
   saveXhsStats: (c, i) => xhs.saveXhsStats(c, i, { views: "1" }),
   readXhsPhoto: (c, i) => xhs.readXhsPhoto(c, i, 0),
   getPost: (c, i) => so.getPost(c, i),
+  postHold: (c, i) => postHold(c, i),
   updatePost: (c, i) => so.updatePost(c, i, post, NOW),
   approvePost: (c, i) => so.approvePost(c, i),
   cancelPost: (c, i) => so.cancelPost(c, i),

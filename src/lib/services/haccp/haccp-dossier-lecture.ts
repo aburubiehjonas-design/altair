@@ -19,7 +19,7 @@ import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listThermometerChecks } from "@/lib/services/haccp/haccp-thermometers";
 import { listHaccpImports, listImportedRecords } from "@/lib/services/haccp/haccp-import";
-import { pannesDeSonde } from "@/lib/services/haccp/haccp-pannes-sonde";
+import { dureesDesEcarts } from "@/lib/services/haccp/haccp-pannes-sonde";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
@@ -149,7 +149,7 @@ export async function readDossier(
     throw new DossierTooLargeError(
       `Trop d'actions correctives sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
-  const pannes = await pannesDeSonde(
+  const pannes = await dureesDesEcarts(
     ctx,
     corrective.map((c) => c.action),
     dbx,

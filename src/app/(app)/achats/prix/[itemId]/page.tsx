@@ -48,9 +48,11 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
         description="Chaque point est un prix payé : livraison reçue, facture saisie ou facture Pennylane (avoirs exclus)."
         actions={
           <div className="flex items-center gap-3">
-            <Link href={`/stocks/produits/${itemId}`} className={buttonClass("secondary", "sm")}>
-              Fiche produit
-            </Link>
+            {hasPermission(s.ctx, "stock.view") && (
+              <Link href={`/stocks/produits/${itemId}`} className={buttonClass("secondary", "sm")}>
+                Fiche produit
+              </Link>
+            )}
             <Link href="/achats/prix" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Tous les articles
             </Link>

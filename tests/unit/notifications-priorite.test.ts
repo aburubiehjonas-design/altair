@@ -87,6 +87,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(at("2026-12-23T06:00:00Z")).toBeNull();
     expect(at("2026-12-22T21:59:00Z")).toBeNull();
     expect(at("2026-12-23T01:10:00Z", "temperature_hors_plage")).toBeNull();
+    expect(at("2026-12-23T01:10:00Z", "temperature_revenue")).toBeNull();
   });
   it("compte ou IBAN changé : prévenu tout de suite, même en pleine nuit (C13-065)", () => {
     for (const kind of [
@@ -326,13 +327,20 @@ describe("lien d'un e-mail pour une personne de plusieurs sociétés", () => {
     expect(returnTarget(alone.split("/").at(-1)!)).toEqual({ to: "/planning?d=2026-12-24", notice });
     expect(pageReturnPath("/planning", "")).toBe("/planning");
     expect(pageReturnPath("/planning", "?_rsc=abc")).toBe("/planning");
-    expect(pageReturnPath("/planning", `?x=${"a".repeat(200)}`)).toBe("/planning");
+    expect(pageReturnPath("/planning", `?x=${"a".repeat(600)}`)).toBe("/planning");
     expect(returnTarget(pageReturnPath("/planning", "?d=2026-12-24&_rsc=a").split("/").at(-1)!).to).toBe(
       "/planning?d=2026-12-24",
     );
+    // Société et alerte tiennent ensemble ; restaurant, jour et salarié aussi (C16-362).
+    expect(returnTarget(companyReturnPath(org, to, notice)!.split("/").at(-1)!)).toEqual({ to, notice });
+    const long = `/pointeuse?e=${org}&d=2026-12-03&s=${notice}`;
+    const full = companyReturnPath(org, long, notice)!;
+    expect(safeReturnPath(full)).toBe(full);
+    expect(returnTarget(full.split("/").at(-1)!)).toEqual({ to: long, notice });
     // Plus la place pour l'alerte : la page et ses paramètres passent d'abord.
-    expect(companyReturnPath(org, to, notice)).toBe(back);
-    expect(companyReturnPath(org, `/x?${"a".repeat(200)}`)).toBeNull();
+    const plein = `/x?${"a".repeat(360)}`;
+    expect(companyReturnPath(org, plein, notice)).toBe(companyReturnPath(org, plein));
+    expect(companyReturnPath(org, `/x?${"a".repeat(600)}`)).toBeNull();
     expect(returnTarget(Buffer.from("//evil.test").toString("base64url")).to).toBe("/notifications");
   });
 });

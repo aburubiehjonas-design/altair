@@ -218,7 +218,7 @@ describe("calculs", () => {
       ["combien d argent est sorti la semaine derniere", "argent sorti la semaine derniere"],
       ["combien il me reste a depenser en achats ce mois ci", "budget achats ce mois ci"],
       ["factures en retard de transgourmet", "factures a payer chez transgourmet"],
-      ["factures en retard de novembre", "factures en retard de novembre"],
+      ["factures en retard de novembre", "factures impayees de novembre"],
       ["il reste combien samedi", "resultat samedi"],
       ["il reste combien de tomates", "il reste combien de tomates"],
       ["pannes en cours", "materiel en panne"],

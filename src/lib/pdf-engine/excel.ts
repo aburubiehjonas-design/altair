@@ -49,7 +49,7 @@ import {
   type NumberStyle,
   type PlacedWord,
 } from "./tables";
-import { dotted } from "./parse";
+import { bareText } from "./parse";
 
 type Habits = { order: DateOrder; style: NumberStyle };
 const toCell = (text: string, { order, style }: Habits): BookCell | null => {
@@ -138,7 +138,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const pages: PlacedWord[][] = await pageByPage(bbox.stdout.toString("utf8"), (page) =>
     parseBbox(page).map((x) =>
       wholeWords(readablePlaces(x.words), p.seenText[read++] ?? "")
-        .map((w) => ({ ...w, text: dotted(w.text).trim() }))
+        .map((w) => ({ ...w, text: bareText(w.text).trim() }))
         .filter((w) => w.text),
     ),
   );

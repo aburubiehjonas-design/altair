@@ -1,5 +1,5 @@
 /**
- * Règles de sécurité de la salle et des travaux dites par IA.LTAIR (audit 360°, chantier 06, tour 146, C06-349 à C06-352) :
+ * Règles de sécurité de la salle et des travaux dites par IA.LTAIR (audit 360°, chantier 06, tours 146 et 148, C06-349 à C06-356) :
  * bougies, flambage, sapin, sol qui glisse, escabeau, toit, entreprise extérieure, permis de feu, travaux, commission. Avant, ces
  * questions donnaient les stocks, les avis clients, le planning ou rien. Sources relues le 28/12/2026.
  */
@@ -17,6 +17,82 @@ const GHR = {
 };
 
 export const REGLES_SALLE: readonly RegleDite[] = [
+  {
+    si: [mots("fausses? (?:alarmes?|alertes?)|alarmes? (?:\\w+ ){0,3}(?:pour rien|toute seule|sans raison)")],
+    sauf: mots(`${CHIFFRE}|vol|intrusion|bombe`),
+    dit: {
+      titre: "Une fausse alarme incendie",
+      texte:
+        "Traitez-la comme une vraie tant que vous n'avez pas vérifié : tout le monde sort, et une personne regarde l'endroit indiqué par le boîtier, sans entrer s'il y a de la fumée ou de la chaleur. Un doute : appelez le 18 ou le 112. S'il n'y a rien, réarmez l'alarme, puis faites revenir les clients. Ne la laissez jamais coupée. Si cela recommence, appelez la société qui l'entretient, et notez-le dans le registre.",
+      page: REGISTRE,
+      certitude: "partielle",
+    },
+  },
+  // « On peut bloquer la porte coupe-feu ouverte ? » donnait le dépannage d'un rideau (C06-355).
+  {
+    si: [mots("portes? (?:coupe feu|pare flammes?)")],
+    sauf: mots(CHIFFRE),
+    dit: {
+      titre: "Une porte coupe-feu",
+      texte:
+        "Ne la calez jamais ouverte et ne posez rien devant : elle arrête le feu et la fumée le temps de faire sortir tout le monde. S'il faut qu'elle reste ouverte pendant le service, faites poser un système qui la referme tout seul quand l'alarme sonne. Si elle est cassée ou ne se ferme plus, faites-la réparer sans attendre et notez-le dans le registre.",
+      page: REGISTRE,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("qui (?:peut|doit|est ce qui|va|fait|s occupe)|par qui|quelle? (?:societe|entreprise|organisme|personne)"),
+      mots("electricite|electriques?"),
+      mots("control\\w*|verifi\\w*"),
+    ],
+    sauf: mots(CHIFFRE),
+    dit: {
+      titre: "Qui vérifie l'électricité",
+      texte:
+        "Un organisme accrédité, ou une personne qualifiée qui appartient à l'entreprise. Dans un restaurant, c'est presque toujours un organisme de contrôle. Demandez le rapport écrit, déposez-le dans ALTAIR et faites corriger ce qu'il signale. Source : Code du travail, article R4226-17, repris par l'INRS.",
+      source: {
+        label: "INRS, la prévention du risque électrique (ED 6187)",
+        url: "https://www.inrs.fr/dam/inrs/CataloguePapier/ED/TI-ED-6187.pdf",
+      },
+      page: DOCUMENTS,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("secouristes?|sst|secourisme"),
+      mots("quand|refaire|renouvel\\w*|recycl\\w*|rappel|perimee?s?|expire\\w*|tous les combien|mise a jour"),
+    ],
+    sauf: mots(CHIFFRE),
+    dit: {
+      titre: "Refaire la formation de secouriste",
+      texte:
+        "Avant 24 mois : le certificat ne vaut plus après. Le rappel dure 7 heures et le prolonge de 24 mois. Notez chaque formation dans le registre de sécurité, avec sa date : ALTAIR vous prévient avant la fin. Source : INRS.",
+      source: {
+        label: "INRS, devenir sauveteur secouriste du travail",
+        url: "https://www.inrs.fr/dam/formation/SST-003-devenir-SST.pdf",
+      },
+      page: { href: "/administratif/securite#formations", label: "Voir les formations à la sécurité" },
+    },
+  },
+  {
+    si: [
+      mots("refuse\\w*|ne veut pas|veut pas"),
+      mots("hopital|urgences|pompiers|samu|ambulance|medecin|soins?|se faire soigner"),
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|employee?s?|plongeu\\w+|commis|chef|apprentie?s?|clients?|clientes?|blessee?s?|il|elle",
+      ),
+    ],
+    sauf: mots("arret|visite medicale|medecine du travail|certificat|payer|rembours\\w*"),
+    dit: {
+      titre: "Une personne blessée refuse les soins",
+      texte:
+        "Appelez quand même le 15 : le médecin parle à la personne et décide avec elle. Restez à côté d'elle et rappelez si elle devient confuse, pâle, ou si la douleur augmente. Ne la laissez pas conduire ni finir son service. Notez l'heure, son refus et les témoins. Si c'est un salarié, l'accident se déclare quand même.",
+      page: REGISTRE,
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots(

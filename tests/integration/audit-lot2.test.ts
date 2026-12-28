@@ -4,6 +4,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listAuditLog, rowHistory } from "@/lib/services/compliance/audit-journal";
 import { checkOneChain, lastChainCheck, runAuditChainChecks } from "@/lib/services/core/audit-chain";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { writeAudit } from "@/lib/services/core/audit";
+import { endContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 2 Base de données (v0.462, ADR-289) : historique d'une fiche et contrôle de la chaîne chaque nuit. Données fictives. */
@@ -29,6 +33,65 @@ describe("historique d'une fiche", () => {
     expect(await rowHistory(B.ctx, "supplier", sup.id)).toMatchObject({ events: 0, first: null });
     expect(await rowHistory({ ...A.ctx, role: "staff" }, "supplier", sup.id)).toBeNull();
     expect(await rowHistory(A.ctx, "supplier", "pas-un-uuid")).toBeNull();
+  });
+
+  it("salarié : ses contrats sont dans son historique ; télécharger n'est pas modifier (C02-297)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Société fictive" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Resto" })).id;
+    const add = (firstName: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const [iris, noe] = [(await add("Iris")).id, (await add("Noé")).id];
+    const log = (action: string) =>
+      db.transaction((tx) =>
+        writeAudit(tx, {
+          organizationId: A.org.id,
+          userId: A.userId,
+          action,
+          entityType: "employee",
+          entityId: iris,
+          establishmentId: est,
+        }),
+      );
+    await log("file.download");
+    const vu = (await rowHistory(A.ctx, "employee", iris))!;
+    expect(vu.last!.action).not.toBe("file.download");
+    const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, iris));
+    await endContract(A.ctx, c!.id, { endDate: "2026-11-30", endReason: "demission" });
+    const actions = async (id: string) =>
+      (await listAuditLog(A.ctx, { entityType: "employee", entityId: id })).rows.map((r) => r.action);
+    expect(await actions(iris)).toContain("contract.end");
+    expect(await actions(noe)).not.toContain("contract.end");
+    await log("file.download");
+    expect((await rowHistory(A.ctx, "employee", iris))!).toMatchObject({
+      events: (await actions(iris)).length,
+      last: { action: "contract.end" },
+    });
+    // Contrat supprimé : sa trace reste dans l'historique de la personne.
+    await db.transaction((tx) =>
+      writeAudit(tx, {
+        organizationId: A.org.id,
+        userId: A.userId,
+        action: "contract.delete",
+        entityType: "employee_contract",
+        entityId: crypto.randomUUID(),
+        establishmentId: est,
+        before: { employeeId: noe },
+      }),
+    );
+    expect(await actions(noe)).toContain("contract.delete");
+    expect(await actions(iris)).not.toContain("contract.delete");
   });
 });
 

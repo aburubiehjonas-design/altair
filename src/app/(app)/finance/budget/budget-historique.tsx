@@ -87,7 +87,7 @@ export function BudgetHistoryCard({
             {preview.base.revenueFrom === "historique" && (
               <span className="block" data-budget-base-history>
                 Sans vente enregistrée sur ce mois de base : chiffre d'affaires et couverts tirés de l'historique
-                mensuel importé des exports Cashpad (Ventes › Historique mensuel).
+                mensuel importé des exports Cashpad (page « Historique mensuel »).
               </span>
             )}
           </p>

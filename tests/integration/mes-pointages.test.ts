@@ -7,6 +7,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { createShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { myClockDays } from "@/lib/services/team/my-clock-days";
 import { tellMissingBreakEnd, tellMissingOut, toldOutsOfDay } from "@/lib/services/team/tell-missing-out";
@@ -161,6 +163,45 @@ describe("mes pointages du mois", () => {
     expect(await jour()).toMatchObject({ missingBreakEnd: false, toldBreakEnd: null, minutes: 450, issues: [] });
     await settleSolvedAlerts();
     expect(await ouvertes()).toEqual([]);
+  });
+
+  it("heures validées autres que les pointages : dites au salarié, et plus rien à lui demander (tour 136)", async () => {
+    const JOUR = "2026-12-02",
+      now = at("2026-12-11", "12:00");
+    const shift = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: noe,
+      date: JOUR,
+      startTime: "10:00",
+      endTime: "18:00",
+      breakMinutes: 0,
+    });
+    await pointer(noe, JOUR, "in", at(JOUR, "10:00"));
+    const jour = async () => (await myClockDays(ctx, "2026-12", now)).find((d) => d.day === JOUR)!;
+    expect(await jour()).toMatchObject({ missingOut: true, validated: null });
+    await tellMissingOut(ctx, { establishmentId: est, day: JOUR, time: "17:30" }, now);
+    const alertes = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "depart_indique"))).filter(
+        (n) => !n.readAt,
+      );
+    await settleSolvedAlerts();
+    expect(await alertes()).toHaveLength(1);
+    // Départ oublié, heures saisies par le responsable : plus de demande au salarié, ni d'alerte.
+    await validateShift(A.ctx, shift.id, {
+      actualStart: "10:00",
+      actualEnd: "17:00",
+      actualBreakMinutes: 30,
+      meals: 0,
+    });
+    expect(await jour()).toMatchObject({ missingOut: false, validated: { minutes: 390, hours: ["10:00 – 17:00"] } });
+    expect(punchNotes(await jour())).toEqual(["Pause : 0h30", "Validé par votre responsable : 10h00 – 17h00"]);
+    await settleSolvedAlerts();
+    expect(await alertes()).toEqual([]);
+    // Même durée que les pointages : rien de plus à dire.
+    await pointer(noe, JOUR, "break_start", at(JOUR, "12:00"));
+    await pointer(noe, JOUR, "break_end", at(JOUR, "12:30"));
+    await pointer(noe, JOUR, "out", at(JOUR, "17:00"));
+    expect(await jour()).toMatchObject({ minutes: 390, validated: null });
   });
 
   it("pointage fait sans réseau : dit « à valider » tant que le responsable ne l'a pas accepté", async () => {

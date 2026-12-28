@@ -96,10 +96,12 @@ describe("un passage, plusieurs équipements (C06-187)", () => {
       { kind: "preventive", nextDueOn: "2027-03-21" },
       { kind: "preventive", nextDueOn: null },
     ];
-    expect(visitMessage([with_])).toContain("le 21/03/2027");
+    expect(visitMessage([with_], "2026-12-21")).toContain("le 21/03/2027");
     expect(visitMessage([without])).toContain("Aucun prochain entretien prévu");
     expect(visitMessage([{ kind: "curative", nextDueOn: null }])).toBe("Intervention enregistrée.");
-    expect(visitMessage([with_, without, without])).toMatch(/3 équipements\. Aucun prochain entretien prévu pour 2/);
-    expect(visitMessage([with_, with_])).toBe("Passage noté pour 2 équipements.");
+    expect(visitMessage([with_, without, without], "2026-12-21")).toMatch(
+      /3 équipements\. Aucun prochain entretien prévu pour 2/,
+    );
+    expect(visitMessage([with_, with_], "2026-12-21")).toBe("Passage noté pour 2 équipements.");
   });
 });

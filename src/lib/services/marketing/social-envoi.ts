@@ -1,7 +1,7 @@
 import { and, eq, lt, sql, lte, or, gte, asc, inArray, exists, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { moduleOuvert, organisationOuverte } from "@/lib/services/core/access";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   MAX_ATTEMPTS,
   RETRY_WAIT_MIN,
@@ -26,7 +26,7 @@ import {
 } from "@/lib/social/meta";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
-import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { HELD_FOR, noLongerTrue } from "@/lib/services/marketing/post-facts";
 import { socialByHand } from "@/lib/services/marketing/deja-annonce";
 import { ALREADY_TOLD, mentionsMoment } from "@/lib/social/deja-dit";
 import { liveBookingText } from "@/lib/services/reservations/booking-channels";
@@ -45,9 +45,9 @@ import {
   IC,
   META_PROVIDER,
 } from "@/lib/services/marketing/social-commun";
-import { inchangee } from "@/lib/services/marketing/social";
+import { getPost, inchangee } from "@/lib/services/marketing/social";
 import { confirmMetaRevoked } from "@/lib/services/marketing/social-acces";
-import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { activeConnection, surAutrePage } from "@/lib/services/marketing/social-connexion";
 
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
 
@@ -231,7 +231,7 @@ async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
       entityId: p.id,
       after: {
         status: "a_valider",
-        reason: told ? "told" : why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
+        reason: told ? "told" : (HELD_FOR[why] ?? "calendar"),
       },
     });
     await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {
@@ -394,6 +394,23 @@ const heureDeParution = (p: Publication, external: Publication["external"], now:
   return parus.length ? (p.publishedAt ?? now) : null;
 };
 
+const ARRET = "Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure.";
+/** Partie de personne : l'arrêt d'urgence des automatisations la retient, comme les actualités Google. */
+const deMachine = (p: Pick<Publication, "source" | "approvedBy">) => p.source !== "manuel" && !p.approvedBy;
+
+/** Ce qui retient cette publication, avec les mots à afficher ; null si rien : « Nouvel essai programmé » taisait l'attente. */
+export async function postHold(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<string | null> {
+  const { establishmentId } = await getPost(ctx, id, dbx);
+  const [p] = await dbx
+    .select({ source: P.source, approvedBy: P.approvedBy })
+    .from(P)
+    .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  if (p && deMachine(p) && (await automationState(ctx.organizationId, dbx)).paused) return ARRET;
+  if (!(await activeConnection(ctx.organizationId, establishmentId, dbx)))
+    return "Instagram et Facebook ne sont pas reliés : reliez-les (Réglages › Connexions) pour qu'elle parte.";
+  return null;
+}
+
 /** Une publication dont l'heure est passée : retenue, en attente, ou envoyée puis notée. */
 async function publier(id: string, aEnvoyer: SQL | undefined, passe: Passe) {
   const { now, appUrl, dbx, fetcher, out } = passe;
@@ -404,10 +421,8 @@ async function publier(id: string, aEnvoyer: SQL | undefined, passe: Passe) {
     if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(planifiee(p));
     out.waiting++;
   };
-  const deLaMachine = p.source !== "manuel" && !p.approvedBy;
-  // Partie de personne : l'arrêt d'urgence des automatisations la retient, comme les actualités Google.
-  if (deLaMachine && (await automationState(p.organizationId, dbx)).paused)
-    return wait("Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure.");
+  const deLaMachine = deMachine(p);
+  if (deLaMachine && (await automationState(p.organizationId, dbx)).paused) return wait(ARRET);
   if (!conn) return wait(AWAITING_ACCESS);
   if (deLaMachine && !Object.keys(p.external ?? {}).length && (await retenue(p, passe))) {
     out.waiting++;
@@ -565,6 +580,7 @@ export async function refreshSocialStats(
       kind: P.kind,
       external: P.external,
       stats: P.stats,
+      publishedAt: P.publishedAt,
     })
     .from(P)
     .where(
@@ -593,14 +609,20 @@ export async function refreshSocialStats(
     .orderBy(sql`${P.statsAt} ASC NULLS FIRST`, asc(P.id))
     .limit(50);
   let n = 0;
+  const ailleurs = new Map<string, Awaited<ReturnType<typeof surAutrePage>>>();
   for (const r of rows) {
     const conn = await activeConnection(r.organizationId, r.establishmentId, dbx);
     if (!conn) continue;
+    const key = `${r.establishmentId}:${conn.pageId}`;
+    const autre = ailleurs.get(key) ?? (await surAutrePage(r.organizationId, r.establishmentId, conn.pageId, dbx));
+    ailleurs.set(key, autre);
     const stats = { ...r.stats };
     // Seule la marque est écrite : un nouvel essai sur l'autre réseau peut remplir `external` pendant cette lecture.
     let external: SQL = sql`${P.external}`;
     for (const [net, ext] of Object.entries(r.external)) {
       if ((net !== "instagram" && net !== "facebook") || ext.parAltair) continue;
+      // Page changée depuis : illisible avec cet accès, donc ni chiffres neufs ni « retirée » (tour 184).
+      if (autre(net, ext.id, r.publishedAt)) continue;
       try {
         stats[net] =
           net === "instagram"

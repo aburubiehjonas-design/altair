@@ -31,6 +31,7 @@ const A_LA_DATE: Partial<Record<Registre, string>> = {
   analyses: "les analyses du labo de",
   bilan: "le bilan haccp de",
   temoins: "les plats temoins de",
+  sortis: "qu est ce qu on a jete",
 };
 const GESTE: Partial<Record<Registre, string>> = {
   ecarts: "comment traiter un ecart",
@@ -92,6 +93,9 @@ function suiteSansRegistre(texte: string, avant: string): string | null {
       return "quand changer l huile de friteuse";
     return null;
   }
+  // Après la liste des produits rappelés : la consigne du rappel, jamais les tâches du jour (C01-455).
+  if (/(?<= |^)rappel(?:s|ee?s?)?(?= |$)/.test(avant))
+    return QUE_FAIRE.test(texte) ? "que faire d un lot rappele" : null;
   if (/(?<= |^)(?:deratis\w*|nuisibles?)(?= |$)/.test(avant)) {
     if (/^(?:et )?(?:(?:c est quoi|quel est) )?(?:son|leur|le) (?:telephone|numero|contact)$/.test(texte))
       return "le contrat nuisibles se termine quand";
@@ -131,6 +135,7 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined,
     }
     if (registre === "refroidissements")
       return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
+    if (registre === "sortis" && /(?<= )finie?s?(?= |$)/.test(avant)) return `les produits finis ${date}`;
     const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
     if (moment) return `les checklists ${moment} de ${date}`;
     // « Quels écarts restent à traiter ? » n'a pas de date ; « les écarts du mois » en a une.
@@ -270,7 +275,8 @@ export function suiteDuSite(texte: string, avant: string | null | undefined, nom
   const site = noms.find((n) => n === dit) ?? (cites.length === 1 ? cites[0]! : null);
   if (!site) return null;
   const sujet = sansSite(avant, noms);
-  const seul = /(?<= |^)(?:deratis\w*|nuisibles?|huiles?|friteuses?)(?= |$)/.test(sujet);
+  const seul =
+    /(?<= |^)(?:deratis\w*|nuisibles?|huiles?|friteuses?|(?:lots?|produits?) (?:\w+ )?rappelee?s?)(?= |$)/.test(sujet);
   if (!seul && !registreDemande(sujet) && !nommeDansRegistre(sujet) && !produitEtiquete(sujet)) return null;
   return `${sujet} a ${site}`;
 }

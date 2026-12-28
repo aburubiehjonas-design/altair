@@ -561,4 +561,107 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(of(back)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60 + 35, limit: 46 * 60 }]);
     expect(of(long)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60, limit: 46 * 60 }]);
   });
+
+  it("deux sociétés du groupe : les 48 h s'additionnent, les heures supplémentaires non (C02-295)", async () => {
+    const co2 = await createCompany(A.ctx, { legalName: "Deuxième SAS" });
+    const autre = (await createEstablishment(A.ctx, { companyId: co2.id, name: "Café Paie" })).id;
+    const nora = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Nora",
+        birthName: "Prêtée",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveuse",
+          weeklyHours: "39",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    const shift = (establishmentId: string, date: string, startTime: string, endTime: string) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId,
+      employeeId: nora,
+      team: "Salle",
+      date,
+      startTime,
+      endTime,
+      breakMinutes: 0,
+      validatedAt: new Date(`${date}T22:00:00Z`),
+      createdBy: A.ctx.userId,
+    });
+    // 45 h ici, 6 h le samedi dans le café de l'autre société : 51 h dans la semaine.
+    await db
+      .insert(schema.shifts)
+      .values([
+        ...["05", "06", "07", "08", "09"].map((d) => shift(est, `2026-10-${d}`, "10:00", "19:00")),
+        shift(autre, "2026-10-10", "10:00", "16:00"),
+      ]);
+    const semaine = { kind: "semaine", date: "2026-10-05", minutes: 51 * 60, limit: 48 * 60 };
+    const row = async (ctx: typeof A.ctx, e: string) =>
+      (await payrollMonth(ctx, e, "2026-10")).rows.find((r) => r.employee.id === nora)!;
+    // Les heures et les majorations de chaque société restent les siennes.
+    expect(await row(A.ctx, est)).toMatchObject({
+      workedMin: 45 * 60,
+      elsewhereMin: 0,
+      legalOvers: [semaine],
+      legalAcross: true,
+    });
+    expect(await row(A.ctx, autre)).toMatchObject({ workedMin: 6 * 60, elsewhereMin: 0, legalOvers: [semaine] });
+    expect((await row(A.ctx, est)).split).toMatchObject((await row({ ...A.ctx, establishmentIds: [est] }, est)).split);
+    // Un compte limité à ce restaurant n'apprend rien des heures faites ailleurs.
+    expect(await row({ ...A.ctx, establishmentIds: [est] }, est)).toMatchObject({ legalOvers: [], legalAcross: false });
+    const detail = (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "durees-legales")?.detail;
+    expect(detail).toContain("Nora Prêtée (tous restaurants compris) : 51h la semaine du 05/10");
+    const week = await fullWeek(A.ctx, est, "2026-10-05", db);
+    expect(week.alerts.filter((a) => a.employeeId === nora).map((a) => a.message)).toContain(
+      "51h planifiées (tous restaurants compris) : 48 h maximum par semaine",
+    );
+    // Écart de la semaine : le contrat entier contre toutes ses heures, dans chaque restaurant (C02-296).
+    const ligne = async (e: string) =>
+      (await fullWeek(A.ctx, e, "2026-10-05", db)).rows.find((r) => r.employee.id === nora);
+    expect(await ligne(est)).toMatchObject({ minutes: 45 * 60, elsewhereMinutes: 6 * 60, diffMinutes: 12 * 60 });
+    // Compte limité à ce restaurant : l'écart reste juste, les heures de l'autre ne sont pas détaillées.
+    const vuIci = (await fullWeek({ ...A.ctx, establishmentIds: [est] }, est, "2026-10-05", db)).rows;
+    expect(vuIci.find((r) => r.employee.id === nora)).toMatchObject({ elsewhereMinutes: null, diffMinutes: 12 * 60 });
+    expect(await ligne(autre)).toMatchObject({ minutes: 6 * 60, elsewhereMinutes: 45 * 60, diffMinutes: 12 * 60 });
+  });
+
+  it("deux services faits qui se chevauchent : signalés, les heures ne changent pas (C02-299)", async () => {
+    const add = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Double",
+          contract: {
+            kind: "cdi",
+            startDate: "2026-01-01",
+            position: "Serveuse",
+            weeklyHours: "35",
+            hourlyRateGross: "13",
+          },
+        })
+      ).id;
+    const [lea, zoe] = [await add("Léa"), await add("Zoé")];
+    const service = async (employeeId: string, startTime: string, endTime: string, actualEnd = endTime) => {
+      const s = await createShift(A.ctx, { establishmentId: est, employeeId, date: "2026-10-13", startTime, endTime });
+      await validateShift(A.ctx, s.id, { actualStart: startTime, actualEnd });
+    };
+    // Le midi de Léa est corrigé à 18 h 30 alors que son soir commence à 18 h.
+    await service(lea, "10:00", "15:00", "18:30");
+    await service(lea, "18:00", "22:00");
+    await service(zoe, "10:00", "15:00", "18:00");
+    await service(zoe, "18:00", "22:00");
+    const { rows } = await payrollMonth(A.ctx, est, "2026-10");
+    const of = (id: string) => rows.find((r) => r.employee.id === id)!;
+    expect(of(lea)).toMatchObject({ workedMin: 12.5 * 60, doubledDays: [{ date: "2026-10-13", minutes: 30 }] });
+    expect(of(zoe).doubledDays).toEqual([]);
+    const check = (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "heures-double");
+    expect(check).toMatchObject({ severity: "rouge", href: `/pointeuse/emargement?e=${est}&d=2026-10-13` });
+    expect(check!.detail).toMatch(/^Léa Double : 0h30 le 13\/10\. Deux services/);
+  });
 });

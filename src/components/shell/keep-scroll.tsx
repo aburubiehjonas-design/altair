@@ -1,11 +1,13 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { pagesTouchees, versDebutDeListe } from "@/lib/web/debut-de-liste";
 
 /**
  * Garde la position de lecture quand on reste sur la même page (demande du porteur, 05/12/2026 : « quand je clique
  * quelque part je remonte en haut du site ») : semaine suivante du planning, filtres, onglets en « ?… ». Next.js remonte
  * en haut à chaque navigation ; ici, si seule l'adresse après le « ? » change, on revient où l'on était au moment du clic.
+ * « Suivant » d'une liste découpée en pages ouvre la page suivante sur sa première ligne (C11-186).
  * Une nouvelle page (autre chemin) s'ouvre toujours en haut. Les filtres en formulaire « GET » rechargent la page :
  * la position est alors notée juste avant l'envoi (sessionStorage, 15 s) et reprise au chargement.
  */
@@ -18,7 +20,7 @@ const okOf = (query: string) => {
 export function KeepScroll() {
   const path = usePathname();
   const query = useSearchParams().toString();
-  const at = useRef({ path, query, y: 0 });
+  const at = useRef({ path, query, y: 0, pages: null as string | null });
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { path: string; y: number; t: number } | null;
@@ -46,10 +48,15 @@ export function KeepScroll() {
     const save = () => {
       at.current.y = window.scrollY;
     };
+    const clic = (e: Event) => {
+      at.current.pages = pagesTouchees(e.target);
+    };
+    document.addEventListener("click", clic, true);
     for (const ev of ["pointerdown", "keydown", "submit", "change"])
       document.addEventListener(ev, save, { capture: true, passive: true });
     return () => {
       document.removeEventListener("submit", onSubmit);
+      document.removeEventListener("click", clic, true);
       for (const ev of ["pointerdown", "keydown", "submit", "change"])
         document.removeEventListener(ev, save, { capture: true });
     };
@@ -60,12 +67,15 @@ export function KeepScroll() {
     const answered =
       !!document.querySelector("[data-answer-on-top]") && okOf(query) !== null && okOf(query) !== okOf(prev.query);
     if (prev.path === path && prev.query !== query && prev.y > 0 && !window.location.hash && !answered) {
-      const y = prev.y;
+      const { y, pages } = prev;
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior })),
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+          if (pages) versDebutDeListe(pages);
+        }),
       );
     }
-    at.current = { path, query, y: prev.y };
+    at.current = { path, query, y: prev.y, pages: null };
   }, [path, query]);
   return null;
 }

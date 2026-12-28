@@ -2,7 +2,7 @@
  * Marketing › Réservations Google (v0.447) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -226,6 +226,7 @@ export async function upcomingReservations(
       phone: R.phone,
       email: R.email,
       reason: R.cancelReason,
+      startsAt: R.startsAt,
     })
     .from(R)
     .where(
@@ -249,12 +250,16 @@ export async function upcomingReservations(
   return {
     days: [...days.values()].filter((d) => d.day <= lastDay),
     later: [...days.values()].filter((d) => d.day > lastDay),
-    cancelled: cancelled.map(({ email, ...r }) => ({ ...r, told: mailReady && !!email })),
+    cancelled: cancelled.map(({ email, startsAt, ...r }) => {
+      const over = startsAt <= now;
+      return { ...r, over, told: mailReady && !!email && !over };
+    }),
     /** Venues déjà notées de ces 7 jours, les plus récentes d'abord : un appui à côté se corrige (tour 142). */
     recorded: rows.filter((r) => r.day < today && (r.status === "arrivee" || r.status === "no_show")).reverse(),
     toRecord: rows.filter((r) => r.day < today && (r.status === "confirmee" || r.status === "en_attente")),
     fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
-    pending: future.filter((r) => r.status === "en_attente").length,
+    // Le midi est passé : cette demande ne se confirme plus, elle se note ou se classe (C04-396).
+    pending: future.filter((r) => r.status === "en_attente" && !r.over).length,
   };
 }
 
@@ -268,6 +273,7 @@ export async function waitingCustomers(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ): Promise<{ bookings: number; firstDay: string | null; requests: { id: string }[] }> {
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!hasPermission(ctx, "reservations.view")) return { bookings: 0, firstDay: null, requests: [] };
@@ -284,6 +290,8 @@ export async function waitingCustomers(
             eq(R.status, "en_attente"),
             isNull(R.cancelledAt),
             gte(R.day, today),
+            // Le midi est passé : ce client n'attend plus de réponse (C04-395).
+            gt(R.startsAt, now),
           ),
         )
     : [];

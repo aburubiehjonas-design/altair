@@ -1269,7 +1269,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "Une pause ? Touchez « Début de pause », puis « Fin de pause » quand vous reprenez : sinon tout ce temps compte en pause.",
       "En partant, signez à nouveau, puis touchez « Départ ». Vos pointages du jour s'affichent dessous.",
     ],
-    tip: "Départ oublié hier ? Touchez « Arrivée », puis dites votre heure d'hier dans « Mes heures ». La page ne s'ouvre pas ? Pointez sur la borne.",
+    tip: "Départ ou reprise oubliés ? Dites l'heure dans « Mes heures ». La page ne s'ouvre pas ? Pointez sur la borne.",
     href: "/mon-planning/pointer",
     open: "Pointer",
     needs: ["self.view"],

@@ -3,6 +3,7 @@
  * Jours au format AAAA-MM-JJ (jour de Paris), heures « HH:MM ».
  */
 import { toDecimal } from "@/lib/finance";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 
 export type TaskFrequency = "once" | "daily" | "weekly" | "monthly";
 export const TASK_FREQUENCIES: readonly { code: TaskFrequency; label: string }[] = [
@@ -115,7 +116,7 @@ export function addMonths(iso: string, months: number): string {
  * Un contrôle noté pour 2028 ne cache donc pas un entretien prévu dans deux mois. Une date déjà honorée ne compte plus :
  * un entretien ou un contrôle a été fait ce jour-là ou après. Un entretien ou un contrôle sans date choisie suit la
  * périodicité actuelle de la fiche (une réparation ne remplace pas un entretien) ; sans aucun passage, elle s'applique
- * depuis la mise en service.
+ * depuis la mise en service. Une date enregistrée avec une année mal tapée laisse aussi la place à la périodicité (C06-353).
  */
 export function nextServiceOn(
   /** Interventions non annulées, la plus récente d'abord. */
@@ -127,7 +128,9 @@ export function nextServiceOn(
   const every = sheet.serviceEveryMonths;
   for (const { code } of INTERVENTION_KINDS) {
     const last = done.find((x) => x.kind === code);
-    const due = last?.nextDueOn ?? (last && every && code !== "curative" ? addMonths(last.performedOn, every) : null);
+    const usual = last && every && code !== "curative" ? addMonths(last.performedOn, every) : null;
+    const far = !!last && !!usual && !!yearTooFar(last.performedOn, last.nextDueOn);
+    const due = (far ? null : last?.nextDueOn) ?? usual;
     if (due && !(lastService && lastService >= due)) dates.push(due);
   }
   if (!lastService && every && sheet.installedOn) dates.push(addMonths(sheet.installedOn, every));

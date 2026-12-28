@@ -464,6 +464,8 @@ const UNIT_ALIASES: Record<string, string> = {
   cse: "caisse",
   pack: "pack",
   packs: "pack",
+  pk: "pack",
+  bot: "botte",
   sac: "sac",
   sacs: "sac",
   seau: "seau",

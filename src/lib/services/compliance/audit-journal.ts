@@ -103,6 +103,26 @@ function moduleCondition(m: JournalModule): SQL {
   return mod ? sql`${A.action} ~ ${PREFIX_RE(mod.prefixes)}` : sql`false`;
 }
 
+/**
+ * Historique d'un salarié : sa fiche et ses contrats, y compris un contrat supprimé depuis. Le salaire changé ou la fin du
+ * contrat n'y étaient pas (C02-297).
+ */
+function employeeEntries(ctx: AccessContext, employeeId: string): SQL {
+  const A = schema.auditLog,
+    K = schema.employeeContracts;
+  const contracts = defaultDb
+    .select({ id: sql<string>`${K.id}::text` })
+    .from(K)
+    .where(and(eq(K.organizationId, ctx.organizationId), eq(K.employeeId, employeeId)));
+  return or(
+    and(eq(A.entityType, "employee"), eq(A.entityId, employeeId)),
+    and(
+      eq(A.entityType, "employee_contract"),
+      or(inArray(A.entityId, contracts), sql`${A.before} ->> 'employeeId' = ${employeeId}`),
+    ),
+  )!;
+}
+
 function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
   const A = schema.auditLog;
   const c: SQL[] = [eq(A.organizationId, ctx.organizationId)];
@@ -117,8 +137,12 @@ function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
   if (f.to && DAY.test(f.to))
     c.push(lt(A.createdAt, sql`((${f.to}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`));
   if (f.userId) c.push(eq(A.userId, f.userId));
-  if (f.entityType) c.push(eq(A.entityType, f.entityType));
-  if (f.entityId && UUID.test(f.entityId)) c.push(eq(A.entityId, f.entityId));
+  const entityId = f.entityId && UUID.test(f.entityId) ? f.entityId : null;
+  if (f.entityType === "employee" && entityId) c.push(employeeEntries(ctx, entityId));
+  else {
+    if (f.entityType) c.push(eq(A.entityType, f.entityType));
+    if (entityId) c.push(eq(A.entityId, entityId));
+  }
   if (f.module) c.push(moduleCondition(f.module));
   if (f.action)
     c.push(or(eq(A.action, f.action), sql`${A.action} LIKE ${`${f.action.replace(/[%_\\]/g, "\\$&")}.%`}`)!);
@@ -515,12 +539,14 @@ export async function rowHistory(
   if (!hasPermission(ctx, "audit.view") || !TOKEN.test(entityType) || !UUID.test(entityId)) return null;
   const A = schema.auditLog;
   const where = and(...conditions(ctx, { entityType, entityId }));
+  // Ouvrir ou télécharger un document n'est pas modifier la fiche : compté dans l'historique, jamais dans « modifié par ».
+  const changes = sql`${A.action} !~ '[._](view|view_page|read|download|export|exported|export_employee|export_customer)$'`;
   const pick = (order: "asc" | "desc") =>
     dbx
       .select({ at: A.createdAt, action: A.action, userId: A.userId, who: schema.users.displayName, source: A.source })
       .from(A)
       .leftJoin(schema.users, eq(schema.users.id, A.userId))
-      .where(where)
+      .where(order === "asc" ? where : and(where, changes))
       .orderBy(
         order === "asc" ? asc(A.createdAt) : desc(A.createdAt),
         order === "asc" ? asc(A.chainSeq) : desc(A.chainSeq),

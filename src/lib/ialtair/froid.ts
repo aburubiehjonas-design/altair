@@ -600,6 +600,8 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
   if (!saignant && !duree && !MONTER.test(texte)) return null;
   if (hache) return HACHE_CUIT;
   if (!duree && VOLAILLE_OU_PORC.test(texte)) return CUIRE_BLANCHE;
+  // Une cliente enceinte ne mange pas saignant, même une pièce entière (CA15-247).
+  if (saignant && /(?<= |^)enceintes?(?= |$)/.test(texte)) return null;
   if (saignant && ENTIERE.test(texte) && !BLANCHE.test(texte))
     return {
       titre: "Servir une viande bleue ou saignante",

@@ -144,6 +144,21 @@ const VIOLENCES_AU_FOYER: Definition = {
     url: "https://www.info.gouv.fr/actualite/violences-conjugales-les-aides-de-l-etat-pour-sortir-d-une-situation-d-emprise",
   },
 };
+const PIQURE: Definition = {
+  titre: "Une piqûre de guêpe ou d'abeille",
+  texte:
+    "Appelez le 15 ou le 112 tout de suite si la personne se sait allergique, respire ou avale mal, si son visage, sa langue ou sa gorge gonflent, si elle a des plaques partout ou un malaise, ou si la piqûre est dans la bouche. Si elle a son stylo d'adrénaline, elle l'utilise maintenant. Sinon : ôtez les bagues, lavez à l'eau et au savon, posez de la glace dans un linge et gardez-la au calme 30 minutes. Source : ameli.fr.",
+  source: {
+    label: "ameli.fr, piqûres de guêpes, abeilles et frelons",
+    url: "https://www.ameli.fr/assure/sante/urgence/morsures-griffures-piqures/piqures-guepes-abeilles-frelons-bourdons",
+  },
+};
+const ACCIDENT_MORTEL: Definition = {
+  titre: "Un décès au travail",
+  texte:
+    "Appelez le 15 ou le 112, puis le 17. Ne déplacez rien et mettez l'équipe à l'écart. L'employeur prévient l'inspection du travail tout de suite, au plus tard 12 heures après le décès, par un moyen qui garde la date d'envoi : victime, lieu, heure, circonstances et témoins. L'accident se déclare aussi à l'assurance maladie sous 48 heures. Proposez un soutien à l'équipe avec le médecin du travail. Source : Code du travail, article R4121-5.",
+  source: { label: "Code du travail, article R4121-5", url: "https://code.travail.gouv.fr/code-du-travail/r4121-5" },
+};
 const EXPLOSION: Definition = {
   titre: "Un récipient sous pression a éclaté",
   texte:
@@ -274,7 +289,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) (?:envie|la force|le courage) de vivre|en (?:peux|peut) plus de (?:vivre|la vie)|marre de (?:vivre|la vie)|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -441,6 +456,15 @@ const URGENCES: readonly RegleDite[] = [
         url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
       },
     },
+  },
+  // « Une guêpe a piqué un client allergique » donnait la liste des allergènes de la carte (C06-354).
+  {
+    si: [
+      mots("guepes?|abeilles?|frelons?|bourdons?|insectes?"),
+      mots("piqu\\w*|allerg\\w*|gorge|bouche|gonfl\\w*|avale\\w*"),
+    ],
+    sauf: mots("combien|nids?|evit\\w*|eloign\\w*|attir\\w*|chass\\w*|miel|affich\\w*"),
+    dit: PIQURE,
   },
   // Le danger, et non la tournure : une allergie avec un signe sur le corps (CA15-74).
   {
@@ -683,9 +707,11 @@ const URGENCES: readonly RegleDite[] = [
   // « Mon commis s'est brûlé, il a des cloques » : la brûlure d'abord (CA15-240).
   {
     si: [
-      mots("(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)"),
       mots(
-        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau|apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue",
+        `(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)|a (?:brule|ebouillante) (?:un|une|le|la|mon|ma|notre) (?:${PERSONNES}|plongeu\\w+|chef|commis|barman|apprentie?)`,
+      ),
+      mots(
+        "huile|eau|vapeur|friteuse|four|lave (?:vaisselle|verres?)|plancha|grill|machine|cafe|the|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau|apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue",
       ),
     ],
     sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),
@@ -752,7 +778,7 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
-      /^(?:(?:au secours|a l aide|vite|aidez moi|aide|alerte|merde|urgent|urgence) )*(?:au feu$|(?:(?:il y a|ya|y a|on a|j ai) )(?:le |un |du )feu(?= |$)|(?:ca|tout) (?:brule|crame|flambe)(?: (?:en|dans|partout|a la|au|sur|derriere|tout|de partout)(?= |$).*)?$)/,
+      /^(?:(?:au secours|a l aide|vite|aidez moi|aide|alerte|merde|urgent|urgence) )*(?:au feu$|(?:(?:il y a|ya|y a|on a|j ai) )(?:le |un |du )feu(?= |$)|(?:un |le )?(?:debut de )?feu (?:de |dans (?:la |une |les )?)(?:poubelles?|bennes?|cartons?|papiers?|friteuse|cuisine|hotte)(?= |$)|(?:ca|tout) (?:brule|crame|flambe)(?: (?:en|dans|partout|a la|au|sur|derriere|tout|de partout)(?= |$).*)?$)/,
     ],
     sauf: mots(`${PAS_UN_INCENDIE}|yeux|gorge|langue|bouche|estomac|peau|ventre|mains?|doigts?|bois|salles? de feu`),
     dit: FEU_EN_CUISINE,
@@ -796,7 +822,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "pot au feu|feux? (?:rouge|vert|tricolore|d artifice)|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
+      "nappes?|bougies?|sapin|guirlandes?|pot au feu|feux? (?:rouge|vert|tricolore|d artifice)|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
     ),
     dit: FEU_EN_CUISINE,
   },
@@ -819,9 +845,11 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("electrocut\\w*|electris\\w*|(?:pris|prend|recu|recoit) (?:une chataigne|le courant|une decharge|le jus)"),
+      mots(
+        "electrocut\\w*|electris\\w*|(?:pris|prend|recu|recoit|prendre) (?:une chataigne|le courant|une decharge|le jus|un coup de (?:jus|courant))",
+      ),
     ],
-    sauf: mots("combien|formation|declar\\w*|demarches?|registre"),
+    sauf: mots("combien|formation|declar\\w*|demarches?|registre|orange|citron|fruits?"),
     dit: {
       titre: "Une personne électrocutée",
       texte:
@@ -875,7 +903,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
       ),
     ],
     sauf: mots(
@@ -895,12 +923,23 @@ const URGENCES: readonly RegleDite[] = [
     ),
     dit: FUMEE,
   },
+  {
+    si: [
+      mots(
+        "accidents? (?:du travail |de travail )?mortels?|(?:mort|morte|decedee?|deces|decede)(?= ).*(?<= )(?:au travail|en plein service|pendant (?:le |son )?service|en cuisine|dans (?:le |mon )?(?:restaurant|resto))",
+      ),
+    ],
+    sauf: mots(
+      "combien|ennui|rire|mort\\w* de (?:fatigue|rire|faim)|rats?|souris|nuisibles?|cafards?|heures? mortes?|parents?|pere|mere",
+    ),
+    dit: ACCIDENT_MORTEL,
+  },
   // « Une bougie est tombée et la nappe brûle » donnait le chiffre d'affaires (C06-349).
   {
     si: [
       mots("bougies?|bougeoirs?|photophores?|nappes?|serviettes?|rideaux?|guirlandes?|sapin|torchons?|cartons?"),
       mots(
-        "(?:ca |cela |qui |se |s )?(?:brul(?:e|ent)|enflamm\\w*|cram(?:e|ent))|en feu|prend feu|a pris feu|flammes?",
+        "(?:ca |cela |qui |se |s )?(?:brul(?:e|ent)|enflamm\\w*|cram(?:e|ent))|en feu|prend feu|(?:a|ont) pris feu|flammes?|au feu|y a (?:le |un )?feu|(?:debut|depart) (?:de |d )(?:feu|incendie)",
       ),
     ],
     sauf: mots(
@@ -1024,7 +1063,7 @@ const ABIME = mots(
   "(?:doigts?|mains?|bras|pouces?|poignets?|jambes?|chevilles?|genoux?|tete|crane|nez|dents?|visage|peau) (?:\\w+ )?(?:coince\\w*|bloque\\w*|casse\\w*|coupe\\w*|ecrase\\w*|gonfle\\w*|brule\\w*|ouverte?s?|tordue?s?|demis\\w*)",
 );
 const PAS_UNE_BLESSURE = mots(
-  "combien|nappes? (?:est |a )?tombee?|eau (?:qui )?(?:tombe|goutte|coule)|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
+  "(?:plonge|vaisselle|pate|pates|pain|service|menage) (?:\\w+ )?a la main|combien|nappes? (?:est |a )?tombee?|eau (?:qui )?(?:tombe|goutte|coule)|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
 );
 
 /** « Un serveur parle mal aux clients » : un manque de respect, et non une douleur. */

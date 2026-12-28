@@ -50,5 +50,34 @@ export function daysLabel(days: readonly string[]) {
     .join(", ");
 }
 
+/** Au-delà, l'alerte serait coupée sur l'écran verrouillé : les jours seuls. */
+const HOURS_MAX_DAYS = 3;
+const ONLY_HOURS = /^\d{2}:\d{2} – \d{2}:\d{2}(, \d{2}:\d{2} – \d{2}:\d{2})*$/;
+const hoursOnly = (text: string) => {
+  const t = text.replace(/ \(pause \d+ min\)/g, "");
+  return ONLY_HOURS.test(t) ? t : null;
+};
+
+/** « Premier service : lun. 28/12 (11:00 – 15:00). » dans l'alerte de planning publié, à partir d'aujourd'hui (tour 138). */
+export function firstShiftLabel(lines: readonly NoticeLine[], today: string) {
+  const first = lines.find((l) => l.date >= today && hoursOnly(l.text));
+  return first ? `Premier service : ${daysLabel([first.date])} (${hoursOnly(first.text)}).` : "";
+}
+
+/**
+ * « mar. 15/12 (11:00 – 15:00), jeu. 17/12 (rien de prévu) » : les nouveaux horaires se lisent sans ouvrir l'appli (appli Planning,
+ * tour 137). Le motif d'une absence n'est jamais écrit : l'alerte s'affiche sur l'écran verrouillé.
+ */
+export function changesLabel(days: readonly string[], lines: readonly NoticeLine[]) {
+  if (days.length > HOURS_MAX_DAYS) return daysLabel(days);
+  return days
+    .map((d) => {
+      const line = lines.find((l) => l.date === d);
+      const now = line ? hoursOnly(line.text) : "rien de prévu";
+      return `${daysLabel([d])}${now ? ` (${now})` : ""}`;
+    })
+    .join(", ");
+}
+
 /** Délai sans nouvelle modification avant d'alerter : une série de changements = une seule alerte. */
 export const NOTICE_QUIET_MINUTES = 10;

@@ -4,8 +4,8 @@ import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
+import { pageCommander } from "@/lib/auth/droits-des-pages";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
@@ -90,7 +90,7 @@ export default async function OrdersPage({
     listed.map((r) => r.order),
   );
   const orders = listed;
-  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const commander = pageCommander(s.ctx);
   const today = parisDay(new Date());
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const count: Record<string, number> = {
@@ -125,8 +125,8 @@ export default async function OrdersPage({
                 Commandes groupées
               </LienIci>
             )}
-            {canManage && (
-              <LienIci href="/achats/catalogue" className={buttonClass("primary", "sm") + " h-10"}>
+            {commander && (
+              <LienIci href={commander} className={buttonClass("primary", "sm") + " h-10"}>
                 <Plus className="h-4 w-4" /> Nouvelle commande
               </LienIci>
             )}
@@ -181,8 +181,8 @@ export default async function OrdersPage({
         <EmptyState
           title={q ? "Aucune commande ne correspond" : status === "bon" ? "Aucun bon en photo" : "Aucune commande"}
           action={
-            canManage ? (
-              <LienIci href="/achats/catalogue" className={buttonClass("secondary", "sm")}>
+            commander ? (
+              <LienIci href={commander} className={buttonClass("secondary", "sm")}>
                 Commander
               </LienIci>
             ) : undefined

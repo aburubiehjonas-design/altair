@@ -72,6 +72,19 @@ describe("planning", () => {
     ).toMatch(/Congé payé/);
   });
 
+  it("repos la nuit du changement d'heure : le temps réellement écoulé (C02-298)", () => {
+    const rest = (sat: string, sun: string, end = "23:00") =>
+      checkEmployeeWeek("e", "Salle", mondayOf(sat), [sh(sat, "17:00", end), sh(sun, "10:00", "15:00")], [])
+        .map((x) => x.message)
+        .filter((m) => m.startsWith("Repos de"));
+    // Fin mars : 23 h à 10 h ne font que 10 h.
+    expect(rest("2026-03-28", "2026-03-29")).toEqual(["Repos de 10h avant le 29/03 : 11 h minimum"]);
+    // Fin octobre : 23 h 30 à 10 h font 11 h 30, pas d'alerte ; la semaine d'après, 10 h 30.
+    expect(rest("2026-10-24", "2026-10-25", "23:30")).toEqual([]);
+    expect(rest("2026-10-31", "2026-11-01", "23:30")).toEqual(["Repos de 10h30 avant le 01/11 : 11 h minimum"]);
+    expect(rest("2026-03-21", "2026-03-22")).toEqual([]);
+  });
+
   it("taux horaire et coût brut sans flottant", () => {
     expect(hourlyRate({ hourlyRateGross: "12.5", monthlyGross: null, weeklyHours: "39" })!.toString()).toBe("12.5");
     expect(

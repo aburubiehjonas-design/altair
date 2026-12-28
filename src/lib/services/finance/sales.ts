@@ -376,7 +376,28 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   await assertReadableVolume(ctx, establishmentIds, period, dbx);
-  return lireDirect(dbx, SALE_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
+  return readSales(ctx, establishmentIds, period, dbx);
+}
+const readSales = (ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) =>
+  lireDirect(dbx, SALE_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
+
+/**
+ * Ventes et paiements d'une période, lus ensemble une fois le volume accepté (C10-139) : une période trop longue était refusée
+ * après avoir lu 88 000 paiements pour rien, à chaque ouverture.
+ */
+export async function listSalesAndPayments(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [[], []];
+  await assertReadableVolume(ctx, establishmentIds, period, dbx);
+  return Promise.all([
+    readSales(ctx, establishmentIds, period, dbx),
+    listSalePayments(ctx, establishmentIds, period, dbx),
+  ]);
 }
 
 /** Les mêmes lignes, avec les seules colonnes que lisent les tableaux de l'analyse des ventes (vitesse, tour 101). */

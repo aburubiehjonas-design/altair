@@ -115,6 +115,7 @@ export async function safetyRegister(
         last: null,
         state: "never" as const,
         days: null,
+        corrected: false,
         kind: "controle" as const,
       })),
   ].map((l) => ({
@@ -293,14 +294,16 @@ export async function registerOverdue(
       (x) => x.kind === kind && (kind !== "controle" || (isSafetyTopic(x.topic) && !retired.includes(x.topic))),
     );
     const reworks = openReworks(mine);
-    return latestByTopic(mine, [], today).flatMap((l) => {
+    return latestByTopic(kind, mine, [], today).flatMap((l) => {
       const rework = reworks.get(l.key);
       const last = l.last!;
       // Un rapport déposé est déjà rappelé par sa pièce (Documents), sauf si la date vient d'une saisie et pas du rapport.
+      // Année mal tapée sur le rapport : Documents le croit valable, seul le registre peut encore prévenir (C06-353).
       const mineToRemind =
-        last.source === "saisie"
+        l.corrected ||
+        (last.source === "saisie"
           ? within === undefined || !last.followed
-          : !last.documentExpires && last.nextDueOn !== proposedNextDue(kind, last.topic, last.performedOn);
+          : !last.documentExpires && last.nextDueOn !== proposedNextDue(kind, last.topic, last.performedOn));
       const late = l.state === "expired" && mineToRemind;
       const soon = !late && !rework && within !== undefined && mineToRemind && l.days !== null && l.days <= within;
       if (!late && !rework && !soon) return [];
@@ -710,10 +713,17 @@ async function readAccident(
   dbx: DB,
   /** Salarié déjà sur la ligne corrigée : il a pu changer d'établissement depuis l'accident (C06-110). */
   known: string | null = null,
+  /** Date déjà sur la ligne corrigée. */
+  knownDay: string | null = null,
 ) {
   const d = accidentSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   if (d.occurredOn > today) throw new SafetyError("La date de l'accident ne peut pas être dans le futur.");
+  // « 2016 » pour « 2026 » : à peine noté, l'accident était proposé à l'effacement définitif (C06-359).
+  if (d.occurredOn < accidentsKeptFrom(today) && d.occurredOn !== knownDay)
+    throw new SafetyError(
+      `Vérifiez l'année : le ${fr(d.occurredOn)} a plus de 5 ans, un accident aussi ancien ne se garde plus au registre.`,
+    );
   if (d.occurredOn === todayParis(now) && d.occurredTime > parisTime(now))
     throw new SafetyError("L'heure de l'accident n'est pas encore passée.");
   // Le nom écrit était remplacé sans rien dire par celui du salarié choisi (C06-074).
@@ -742,6 +752,14 @@ async function readAccident(
 const lockAccidents = (establishmentId: string, tx: Tx) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accidents:${establishmentId}`}, 0))`);
 
+async function lastRecordNo(establishmentId: string, dbx: DB | Tx): Promise<number> {
+  const [last] = await dbx
+    .select({ n: sql<number>`coalesce(max(${A.recordNo}), 0)::int` })
+    .from(A)
+    .where(eq(A.establishmentId, establishmentId));
+  return last?.n ?? 0;
+}
+
 /** Un numéro par restaurant, sans trou ni doublon même si deux personnes enregistrent en même temps. */
 async function insertAccident(
   ctx: AccessContext,
@@ -750,13 +768,14 @@ async function insertAccident(
   corrects?: number,
 ) {
   await lockAccidents(d.establishmentId, tx);
-  const [last] = await tx
-    .select({ n: sql<number>`coalesce(max(${A.recordNo}), 0)::int` })
-    .from(A)
-    .where(eq(A.establishmentId, d.establishmentId));
   const [row] = await tx
     .insert(A)
-    .values({ ...d, organizationId: ctx.organizationId, recordNo: (last?.n ?? 0) + 1, createdBy: ctx.userId })
+    .values({
+      ...d,
+      organizationId: ctx.organizationId,
+      recordNo: (await lastRecordNo(d.establishmentId, tx)) + 1,
+      createdBy: ctx.userId,
+    })
     .returning();
   // Aucun récit ni nom dans le journal : ce sont des données de santé.
   await writeAudit(tx, {
@@ -858,6 +877,7 @@ export async function correctAccident(
     now,
     dbx,
     old.employeeId,
+    old.occurredOn,
   );
   if (ACCIDENT_FIELDS.every((k) => (d[k] ?? null) === (old[k] ?? null)) && d.employeeId === old.employeeId)
     throw new SafetyError("Rien n'a changé : modifiez au moins un champ.");
@@ -1134,9 +1154,9 @@ export async function accidentsPdf(
     { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
     { kind: "para", size: 8, text: ACCIDENT_NOTE },
   ];
-  if (!rows.length) blocks.push({ kind: "para", text: "Aucun accident enregistré." });
-  // La suite des numéros n'a pas de trou : ceux qui manquent ont été effacés après leur conservation.
-  const gone = rows.length ? rows.at(-1)!.recordNo - rows.length : 0;
+  if (!rows.length) blocks.push({ kind: "para", text: "Aucun accident à montrer." });
+  // La suite des numéros n'a pas de trou : ceux qui manquent ont été effacés après leur conservation, parfois tous (C06-361).
+  const gone = (await lastRecordNo(establishmentId, dbx)) - rows.length;
   if (gone > 0)
     blocks.push({ kind: "para", size: 8, text: `Effacés après 5 ans de conservation : ${pluriel(gone, "accident")}.` });
   for (const a of rows) {

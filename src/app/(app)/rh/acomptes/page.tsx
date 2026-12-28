@@ -232,7 +232,7 @@ export default async function RhAdvancesPage({
       <p className="mt-3 text-xs text-muted">
         Le salarié reçoit la réponse, puis la date du versement, dans Mon espace ; les acomptes acceptés partent dans
         l&apos;export du mois pour le comptable. « Attestation » : reçu PDF du versement, à remettre au salarié. Les
-        saisies sur salaire restent dans Pointeuse › Paie.
+        saisies sur salaire restent dans Pointeuse › Détail de la paie.
       </p>
     </RhShell>
   );

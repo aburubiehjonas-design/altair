@@ -28,6 +28,7 @@ export type Registre =
   | "bilan"
   | "oublis"
   | "temoins"
+  | "sortis"
   | "huiles";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
@@ -93,6 +94,8 @@ const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
  * Tournures de cuisine, entières (tour 135) : « quels produits je dois jeter » a un mot de conseil, mais demande bien une
  * liste. Elles passent avant les autres.
  */
+const DATE =
+  "(?: (?:aujourd hui|hier|cette semaine|ce mois(?: ci)?|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))?";
 const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Fais-moi le bilan HACCP du mois » donnait les ventes, « combien de contrôles aujourd'hui » aussi (C01-428).
@@ -101,6 +104,26 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     sauf: mot(
       "comment|exemple|modele|imprimer|envoyer|urssaf|caisse|du lundi|recoi\\w*|recevoir|mails?|notifications?|(?:des|re)?activer|arreter|supprimer",
     ),
+  },
+  {
+    // « Qu'est-ce qu'on a jeté hier ? » ne lisait que les pertes du stock, jamais les produits notés « Jeté » en cuisine (C01-456).
+    id: "sortis",
+    dit: new RegExp(
+      `^(?:qu est ce qu(?: on|e j|e l equipe)? a(?:i)? jete|quels? produits? (?:a|ont|sont|on a) (?:ete )?(?:jetee?s?|notes? (?:jetes?|finis?)|finis?)|(?:combien de|les) (?:produits?|preparations?|etiquettes?) (?:on a |ont ete |notee?s? )?(?:jetee?s?|finie?s?))(?: en cuisine)?${DATE}$`,
+    ),
+  },
+  {
+    // « Notre taux de conformité ? » n'était pas compris, « combien de contrôles non conformes » donnait les documents (C01-453).
+    id: "bilan",
+    dit: new RegExp(
+      `^(?:(?:quel est|c est quoi|donne moi) )?(?:notre |mon |le )?taux de (?:non )?conformites?(?: (?:en |d )?(?:haccp|hygiene))?${DATE}$|^combien de controles (?:haccp |d hygiene )?(?:non |pas )conformes?${DATE}$|^(?:est ce qu )?(?:on est|on fait|sommes nous|c est) (?:mieux|pire|moins bien) (?:que le mois dernier |que la semaine derniere )?en (?:hygiene|haccp)(?: que (?:le mois dernier|la semaine derniere))?$`,
+    ),
+  },
+  {
+    // « Quels sont les écarts les plus fréquents ? », « combien d'écarts par mois ? » : les ventes ou leurs anomalies (C01-454).
+    id: "ecarts",
+    dit: /^(?:quels? (?:sont )?(?:les |est l |est le )?|combien d |les |l )(?:types? d )?(?:ecarts?|problemes? d hygiene|non conformites?)(?: (?:haccp|d hygiene))? (?:\w+ ){0,3}(?:(?:les |le )?plus (?:frequente?s?|souvent|courante?s?)|par mois|chaque mois)$/,
+    sauf: mot("caisses?|prix|stocks?|ventes?|factures?|budgets?|heures?"),
   },
   {
     // « Quels jours on a oublié les relevés ? » ne donnait que ce qui reste aujourd'hui (C01-432).

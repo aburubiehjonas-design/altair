@@ -43,7 +43,8 @@ vi.mock("@/lib/auth/session", () => ({
 
 const { publishNowAction, saveReplyRulesAction } = await import("@/app/(app)/reputation/google-actions");
 const { default: ConnectionsPage } = await import("@/app/(app)/administration/connexions/page");
-const { saveGooglePostSettingsAction } = await import("@/app/(app)/reputation/actualites-actions");
+const { publishGooglePostNowAction, saveGooglePostSettingsAction } =
+  await import("@/app/(app)/reputation/actualites-actions");
 
 const IC = schema.integrationConnections,
   A = schema.reviewAutopublish,
@@ -365,6 +366,32 @@ describe("réponse retenue pour toute l'organisation (tour 169)", () => {
         .insert(ST)
         .values({ organizationId: ctx.organizationId, paused })
         .onConflictDoUpdate({ target: ST.organizationId, set: { paused } });
+    // Les actualités disent la même vérité : « prévue dans 15 minutes » seulement quand rien ne la retient.
+    const jour = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const actu = await createGooglePost(ctx, est, {
+      topicType: "STANDARD",
+      summary: "Terrasse ouverte",
+      scheduledFor: `${jour}T12:00`,
+    });
+    const publier = async () => (await publishGooglePostNowAction(IDLE, form({ id: actu }))).message;
+    expect(await publier()).toMatch(/^Publication prévue : dans 15 minutes/);
+    await stop(true);
+    expect(await publier()).toMatch(/^Publication prévue, en attente\. Arrêt d'urgence/);
+    // Heure passée depuis deux heures : Aujourd'hui dit qu'elle attend et pourquoi ; ni la nuit, ni si rien ne la retient.
+    const midi = new Date("2026-12-22T11:00:00Z");
+    const heure = new Date("2026-12-22T09:00:00Z");
+    const G = schema.googlePosts;
+    await db.update(G).set({ scheduledFor: heure, nextAttemptAt: heure }).where(eq(G.id, actu));
+    const attente = async (at: Date) =>
+      (await marketingToday(ctx, est, "2026-12-22", at)).alerts.find((a) => /en attente d'envoi/.test(a.text));
+    expect(await attente(midi)).toMatchObject({
+      text: expect.stringMatching(/^1 actualité Google .*abandonnée 24 h après.*Arrêt d'urgence/),
+      href: `/reputation/actualites/${actu}`,
+    });
+    expect(await attente(new Date("2026-12-22T09:10:00Z"))).toBeUndefined();
+    expect(await attente(new Date("2026-12-22T22:30:00Z"))).toBeUndefined();
+    await stop(false);
+    expect(await attente(midi)).toBeUndefined();
     await stop(true);
     expect(await advance()).toMatch(/^Réponse enregistrée\. Arrêt d'urgence/);
     expect(await today()).toMatch(/Arrêt d'urgence actif/);

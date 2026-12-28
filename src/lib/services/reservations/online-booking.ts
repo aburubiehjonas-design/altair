@@ -34,7 +34,7 @@ import { createReservation } from "@/lib/services/reservations/reservations";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { notify } from "@/lib/services/core/feedback";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach, rangLately } from "@/lib/services/core/notification-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sousLimite } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -629,6 +629,11 @@ async function enregistrerReservation(
       // Le message lui-même reste dans la réservation : il peut parler de santé (C04-316).
       body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}${d.request ? " · Message du client à lire" : ""}`,
       href: reservationNoticeHref(p.e.id, d.day),
+      // Confirmée d'office, pour un autre jour et sans message : rien à faire, une sonnerie par heure suffit (C16-358).
+      bellOnly:
+        status === "confirmee" && d.day > todayParis(now) && !d.request
+          ? await rangLately(tx, p.s.organizationId, ids, { kind: "reservation_en_ligne", establishmentId: p.e.id })
+          : [],
     });
     // Accords du client et accusé de réception avec la réservation (C16-218) : après une coupure, le client qui recommençait
     // retrouvait sa réservation, la page annonçait un e-mail, et rien n'était parti.

@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { clearNotifications, listNotifications, markNotificationsRead } from "@/lib/services/core/feedback";
+import {
+  clearNotifications,
+  deleteNotifications,
+  listNotifications,
+  markNotificationsRead,
+} from "@/lib/services/core/feedback";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -64,5 +69,43 @@ describe("Notifications « Tout supprimer »", () => {
     expect(await unread()).toEqual(["Pas encore vue"]);
     const waiting = await db.select().from(D).where(eq(D.status, "en_attente"));
     expect(waiting.map((d) => d.title)).toEqual(["Pas encore vue"]);
+  });
+
+  it("des lignes supprimées en première page : « Suivant » ne saute aucune alerte (C16-359)", async () => {
+    await clearNotifications(B.ctx);
+    const t = Date.now();
+    await db.insert(schema.notifications).values(
+      Array.from({ length: 70 }, (_, i) => ({
+        organizationId: B.org.id,
+        userId: B.userId,
+        kind: "test",
+        title: `Alerte ${i + 1}`,
+        createdAt: new Date(t - i * 1000),
+      })),
+    );
+    const read = async (page: number, less = 0) => {
+      const l = await listNotifications(B.ctx, { page, less });
+      return { ...l, titles: l.items.map((n) => n.title) };
+    };
+    const one = await read(1);
+    expect(one).toMatchObject({ pages: 3, less: 0 });
+    await deleteNotifications(
+      B.ctx,
+      one.items.slice(0, 5).map((n) => n.id),
+    );
+    const two = await read(2, 5);
+    expect(two.titles[0]).toBe("Alerte 31");
+    expect(two.titles).toHaveLength(30);
+    expect(two).toMatchObject({ page: 2, pages: 3, less: 5 });
+    // Deux de plus en deuxième page : la dernière page garde la suite entière.
+    await deleteNotifications(
+      B.ctx,
+      two.items.slice(0, 2).map((n) => n.id),
+    );
+    const three = await read(3, 7);
+    expect(three.titles).toEqual(Array.from({ length: 10 }, (_, i) => `Alerte ${61 + i}`));
+    // Adresse retouchée à la main : jamais une page vide ni une erreur.
+    for (const less of [-3, Number.NaN, 5000, 2.7]) expect((await read(2, less)).titles.length).toBeGreaterThan(0);
+    expect((await read(1, 5000)).titles[0]).toBe("Alerte 6");
   });
 });

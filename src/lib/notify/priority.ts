@@ -33,6 +33,7 @@ const DISCRET = new Set([
 const NOT_URGENT = new Set([
   "formation_hygiene",
   "thermometre_a_verifier",
+  "temperature_revenue",
   "sonde_muette",
   "suivi_a_terminer",
   "import_a_reprendre",
@@ -76,6 +77,8 @@ export const NIGHT_PREF = "nuit";
 /** Notifications qui sonnent aussi la nuit : urgence réelle, sécurité du compte, ou heure choisie par la personne. */
 export const NIGHT_OK = new Set([
   "temperature_hors_plage",
+  // Réveillé par l'alerte, le responsable part au restaurant : il doit savoir que le froid est revenu.
+  "temperature_revenue",
   "temperature_produit_non_conforme",
   "refroidissement_non_conforme",
   "rappel_fournisseur",

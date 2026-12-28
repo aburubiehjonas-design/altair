@@ -6,7 +6,7 @@ import { direPremiers, direRang } from "@/lib/ialtair/rang";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { lirePeriode } from "@/lib/ialtair/periode";
-import { demandeHeuresSup, paiementDemande, paiementsMoisParMois } from "@/lib/ialtair/precision";
+import { demandeTicketParJour, demandeHeuresSup, paiementDemande, paiementsMoisParMois } from "@/lib/ialtair/precision";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { phraseDuCalcul } from "@/lib/ialtair/calculs";
 import { SUR_UNE_PERSONNE, precise, SANS_SUITE } from "@/lib/services/steering/ialtair-sujets";
@@ -97,6 +97,12 @@ export function conclure(
           (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
           // « CA par mois », « ventes par canal », puis « et l'an dernier ? » : le même tableau (C19-442).
           (!garde && gardes.includes("ventes_detail")) ||
+          // « Quel jour j'ai le meilleur ticket moyen ? », puis « et en novembre ? » : encore chaque jour (C19-449).
+          (!garde && gardes.includes("couverts") && demandeTicketParJour(l.texte)) ||
+          // « Charges par couvert », puis « et en octobre ? » : encore par couvert (C19-450).
+          (!garde &&
+            gardes.some((x) => x === "charges" || x === "resultat" || x === "marge") &&
+            /(?<= |^)par (?:couvert|client)s?(?= |$)/.test(l.texte)) ||
           (!garde && gardes.includes("couverts") && /(?<= |^)(?:par mois|mois par mois)(?= |$)/.test(l.texte)) ||
           // « Et les espèces ? », puis « et en octobre ? » : encore les espèces.
           (gardes.includes("paiements") && (paiementDemande(l.texte) !== null || paiementsMoisParMois(l.texte))) ||

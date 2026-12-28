@@ -2,8 +2,8 @@ import { listAmount } from "@/lib/purchasing/unpriced-note";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import { LienIci } from "@/components/ui/lien-ici";
+import { pageCommander } from "@/lib/auth/droits-des-pages";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
 import { STALE_DAYS, receptionsByDate, type ReceptionState } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { Money } from "@/lib/finance";
@@ -39,8 +39,8 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
-  // « Commander » lit aussi le stock : pas de bouton vers un refus (C08-081), ni pour un compte en lecture seule (tour 130).
-  const canOrder = hasPermission(s.ctx, "purchases.manage") && hasPermission(s.ctx, "stock.view");
+  // Jamais un bouton vers un refus (C08-081), ni pour un compte en lecture seule (tour 130).
+  const commander = pageCommander(s.ctx);
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const [{ today, days: allDays, stale }, logos] = await Promise.all([
@@ -69,7 +69,7 @@ export default async function ReceptionsPage({
   };
   return (
     <>
-      <ModuleHeader title="Réceptions" addHref={canOrder ? "/achats/catalogue" : undefined} addLabel="Commander">
+      <ModuleHeader title="Réceptions" addHref={commander ?? undefined} addLabel="Commander">
         {scope.establishments.length > 1 ? (
           <AutoForm className="flex items-center gap-2" label="Établissement">
             {etat && <input type="hidden" name="etat" value={etat} />}
@@ -122,8 +122,8 @@ export default async function ReceptionsPage({
         <EmptyState
           title={etat ? "Rien dans cet onglet" : "Aucune livraison attendue"}
           action={
-            canOrder && (
-              <LienIci href="/achats/catalogue" className={buttonClass("primary", "sm")}>
+            commander && (
+              <LienIci href={commander} className={buttonClass("primary", "sm")}>
                 Commander
               </LienIci>
             )

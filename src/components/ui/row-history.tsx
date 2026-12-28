@@ -39,7 +39,7 @@ export async function RowHistory({
       ) : (
         <>Création antérieure au journal</>
       )}
-      {h.last && h.events > 1 && (
+      {h.last && h.last.at.getTime() !== h.first?.at.getTime() && (
         <>
           {" "}
           · modifié par <span className="font-medium text-muted">{h.last.who}</span> le {day(h.last.at)}

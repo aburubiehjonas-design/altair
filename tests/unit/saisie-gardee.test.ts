@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cles, DUREE_SAISIE_MS, lireSaisie, ressemblance } from "@/lib/web/saisie-gardee";
+import { autreChoix, cles, DUREE_SAISIE_MS, lireSaisie, ressemblance } from "@/lib/web/saisie-gardee";
 
 const t = (name: string, type = "text") => ({ name, type });
 
@@ -23,5 +23,18 @@ describe("saisie gardée quand la session expire", () => {
     expect(ressemblance(cdd.slice(0, 3), cdd)).toBe(0.75);
     expect(ressemblance([t("q", "search")], cdd)).toBe(0);
     expect(ressemblance([], [])).toBe(0);
+  });
+  it("reconnaît le formulaire rouvert sur un autre choix, qui n'a pas les mêmes champs (C11-184)", () => {
+    const v = (name: string, value = "", type = "text") => ({ name, type, value });
+    const commun = (choix: string) => [v("topicType", choix, "select-one"), v("summary"), v("day", "", "date")];
+    const ouvert = [...commun("STANDARD"), v("ctaType"), v("ctaUrl")];
+    const offre = [...commun("OFFER"), v("title"), v("start"), v("end"), v("coupon"), v("url"), v("terms")];
+    expect(ressemblance(ouvert, offre)).toBeLessThan(0.6);
+    expect(autreChoix(ouvert, offre)).toBe(true);
+    // Même choix : les champs en plus ne viennent pas de lui, c'est un autre formulaire.
+    expect(autreChoix([...commun("OFFER"), v("ctaType"), v("ctaUrl")], offre)).toBe(false);
+    expect(autreChoix(ouvert.slice(0, 2), offre)).toBe(false);
+    expect(autreChoix([...ouvert, v("autre")], offre)).toBe(false);
+    expect(autreChoix([], [])).toBe(false);
   });
 });

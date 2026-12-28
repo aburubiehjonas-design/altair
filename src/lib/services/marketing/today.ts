@@ -31,7 +31,8 @@ import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-ancie
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { renewalText } from "@/lib/social/renouvellement";
 import { parisDay } from "@/lib/social/rules";
-import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
+import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostQueue, isStoppedGooglePost, waitingGooglePosts } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
@@ -191,15 +192,15 @@ async function bookingAlerts(
       href: `/reservations-google?e=${establishmentId}`,
     });
   if (!hasPermission(ctx, "reservations.manage")) return out;
-  const { count, firstDay } = await bookingsWhileClosed(ctx, establishmentId, today, dbx);
+  const { count, firstDay } = await bookingsWhileClosed(ctx, establishmentId, today, dbx, now);
   if (firstDay)
     out.push({
       tone: "danger",
       text: `${pluriel(count, "réservation")} un jour de fermeture, ${count > 1 ? "la première " : ""}le ${frDay(firstDay)} : ${count > 1 ? "prévenez ces clients" : "prévenez le client"}.`,
       href: reservationNoticeHref(establishmentId, firstDay),
     });
-  const groupDays = (await listGroupBookings(ctx, establishmentId, today, dbx)).items
-    .flatMap((i) => (i.state === "annulee" ? [] : [i.day]))
+  const groupDays = (await listGroupBookings(ctx, establishmentId, today, dbx, now)).items
+    .flatMap((i) => (i.state === "annulee" || i.over ? [] : [i.day]))
     .sort();
   const shut = await closedAmong(ctx, establishmentId, today, groupDays, dbx);
   const lost = groupDays.filter((d) => shut.has(d));
@@ -293,13 +294,13 @@ async function nextPosts(ctx: AccessContext, establishmentId: string, today: str
   return { shown, more: rest.length, moreOn };
 }
 
-async function nextGroups(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
-  const g = await listGroupBookings(ctx, establishmentId, today, dbx);
+async function nextGroups(ctx: AccessContext, establishmentId: string, today: string, dbx: DB, now: Date) {
+  const g = await listGroupBookings(ctx, establishmentId, today, dbx, now);
   return {
     toValidate: g.stats.toValidate,
     gone: g.items.filter((i) => i.goneSince).map((i) => i.id),
     next: g.items
-      .filter((i) => i.state !== "annulee")
+      .filter((i) => i.state !== "annulee" && !i.over)
       .slice(0, 3)
       .map((i) => ({
         id: i.id,
@@ -326,10 +327,11 @@ async function reservationAlerts(
   today: string,
   toValidate: number | null,
   gone: readonly string[],
+  now: Date,
   dbx: DB,
 ): Promise<TodayAlert[]> {
   const alerts: TodayAlert[] = [];
-  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx);
+  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx, now);
   if (waiting.firstDay)
     alerts.push({
       tone: waiting.firstDay === today ? "danger" : "warning",
@@ -361,7 +363,7 @@ async function reservationAlerts(
   // Page fermée ou coupée : plus rien n'est réservable, le dire contredirait l'alerte « Page de réservation coupée » (C04-352).
   const open = toValidate !== null && !!(await openBookingToken(ctx.organizationId, establishmentId, dbx));
   // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
-  const taken = open ? (await groupShortfalls(ctx, establishmentId, today, dbx)).filter((r) => r.people > 0) : [];
+  const taken = open ? (await groupShortfalls(ctx, establishmentId, today, dbx, now)).filter((r) => r.people > 0) : [];
   if (taken.length)
     alerts.push({
       tone: "warning",
@@ -499,6 +501,18 @@ async function newsAlerts(ctx: AccessContext, establishmentId: string, now: Date
           ? `/reputation/actualites/${stuckPosts[0]!.id}`
           : `/reputation/actualites?e=${establishmentId}#en-echec`,
     });
+  // Heure passée et toujours pas partie : elle expire un jour après, il reste ce temps pour lever ce qui la retient.
+  const waiting = await waitingGooglePosts(ctx, establishmentId, now, dbx);
+  const ready = waiting.length ? publishReadiness(await accessState(ctx.organizationId, establishmentId, dbx)) : null;
+  if (ready && !ready.ready && ready.code !== "demo")
+    alerts.push({
+      tone: "danger",
+      text: `${pluriel(waiting.length, "actualité")} Google en attente d'envoi, abandonnée${waiting.length > 1 ? "s" : ""} 24 h après l'heure prévue. ${ready.text}`,
+      href:
+        waiting.length === 1
+          ? `/reputation/actualites/${waiting[0]!.id}`
+          : `/reputation/actualites?e=${establishmentId}#en-attente`,
+    });
 
   return alerts;
 }
@@ -580,7 +594,7 @@ export async function marketingToday(
   const viewsPrev = insights ? insights.prev28.views : null;
 
   const posts = social ? await nextPosts(ctx, est.id, today, now, dbx) : { shown: [], more: 0, moreOn: [] };
-  const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
+  const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx, now) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
   // D'où viennent les réservations (v0.636, estimation) : 30 derniers jours, droit Réservations.
@@ -588,10 +602,12 @@ export async function marketingToday(
 
   // Groupes du Club (v0.684.0, Jonas 20/12 : « besoin du module Groupe dans marketing ») : à valider sous 48 h et les
   // trois prochains, droit Réservations.
-  const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx) : null;
+  const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx, now) : null;
 
   const alerts: TodayAlert[] = [];
-  alerts.push(...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], dbx)));
+  alerts.push(
+    ...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], now, dbx)),
+  );
   if (hasPermission(ctx, "reservations.view")) alerts.push(...(await bookingAlerts(ctx, est.id, today, now, dbx)));
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk)

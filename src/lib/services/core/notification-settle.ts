@@ -33,6 +33,7 @@ const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t
 /** Alertes HACCP qui ouvrent un écart au registre : réglées quand plus aucun écart de cette origine n'est ouvert. */
 const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveSource[]])[] = [
   ["temperature_hors_plage", "releve_hors_plage", "sonde_hors_plage"],
+  ["temperature_revenue", "sonde_hors_plage"],
   ["sonde_muette", "sonde_muette"],
   ["huile_non_conforme", "huile"],
   ["temperature_produit_non_conforme", "temperature_produit"],
@@ -56,13 +57,15 @@ const missedShift = (whose: SQL) => sql`exists (select 1 from ${schema.shifts}
       and c.at >= ((${schema.shifts.date} + ${schema.shifts.startTime}::time) at time zone 'Europe/Paris') - interval '2 hours')
     and ${schema.shifts.missedClockAlertAt} between ${N}.created_at - interval '30 minutes' and ${N}.created_at + interval '30 minutes')`;
 
-/** `after` pointé ce jour-là, et `missing` toujours pas ajouté depuis l'alerte. */
+/** `after` pointé ce jour-là, et `missing` toujours pas ajouté depuis l'alerte, ni les heures validées à la main (tour 136). */
 function toldStillMissing(after: "in" | "break_start", missing: "out" | "break_end") {
   return sql`select 1 from ${schema.clockEvents} x where x.organization_id = ${N}.organization_id and x.status <> 'annule'
       and x.kind = ${after} and ${HREF} = '/pointeuse?e=' || x.establishment_id || '&d=' || x.day || '&s=' || x.employee_id
       and not exists (select 1 from ${schema.clockEvents} o where o.organization_id = x.organization_id
         and o.employee_id = x.employee_id and o.establishment_id = x.establishment_id and o.day = x.day and o.kind = ${missing}
-        and o.status <> 'annule' and o.created_at >= ${N}.created_at)`;
+        and o.status <> 'annule' and o.created_at >= ${N}.created_at)
+      and not exists (select 1 from ${schema.shifts} s where s.organization_id = x.organization_id and s.employee_id = x.employee_id
+        and s.establishment_id = x.establishment_id and s.date = x.day and s.validated_at >= ${N}.created_at)`;
 }
 
 const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
@@ -353,7 +356,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
         >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
       and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
-        select 1 from ${schema.reservations} x where x.status = 'en_attente' and ${sameScope(sql`x`)}
+        select 1 from ${schema.reservations} x where x.status = 'en_attente' and x.starts_at > now() and ${sameScope(sql`x`)}
           and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
   },
   {

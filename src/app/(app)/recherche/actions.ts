@@ -16,6 +16,7 @@ import { searchPages } from "@/lib/search/pages";
 import { avecOutilsPdf } from "@/lib/search/outils-pdf";
 import { helpGroup, missingAnswer } from "@/lib/help";
 import { ruleTitle } from "@/lib/help/regle-connue";
+import { enToutesLettres } from "@/lib/help/sms";
 import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { guidesOf } from "@/lib/help/access";
@@ -78,13 +79,13 @@ export async function quickSearchAction(raw: string): Promise<{
           ),
         ).catch(logged("recherche-proposition", null));
   const answer = french ? motFrancais(french) : missingAnswer(q);
-  const emergency = emergencyFor(words);
+  const emergency = emergencyFor(enToutesLettres(words));
   return {
     groups: open,
     incomplete,
     suggestion,
     answer,
-    rule: answer || emergency ? null : ruleTitle(words),
+    rule: answer || emergency ? null : ruleTitle(enToutesLettres(words)),
     ask: isQuestion(q) && peutDemander(ctx),
     emergency,
   };
