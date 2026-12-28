@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { deNom } from "@/lib/format/lieu";
 import { monthName } from "@/lib/team/transport";
 import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
@@ -294,7 +295,7 @@ const advanceMail = pointerMail(
 /** Demande reçue par la direction (C16-342) : sans boîte ni téléphone relié, elle attendait dans la cloche. */
 export const advanceAskedMail = (e: { firstName: string; lastName: string }) =>
   pointerMail(
-    `Demande d'acompte de ${e.firstName} ${e.lastName}`,
+    `Demande d'acompte ${deNom(`${e.firstName} ${e.lastName}`)}`,
     `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'acompte. Le montant est dans ALTAIR.`,
   );
 

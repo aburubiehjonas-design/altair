@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
@@ -372,7 +373,7 @@ const settleAbsence = (
   });
 export const absenceAskedMail = (e: { firstName: string; lastName: string }) =>
   pointerMail(
-    `Demande d'absence de ${e.firstName} ${e.lastName}`,
+    `Demande d'absence ${deNom(`${e.firstName} ${e.lastName}`)}`,
     `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'absence.`,
   );
 export const absenceTitle = (e: { firstName: string; lastName: string }) =>
