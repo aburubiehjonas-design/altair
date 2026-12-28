@@ -76,7 +76,9 @@ export async function repondre(
   const clair = enClair(normaliser(brut), brut.includes("?"));
   if (clair) return repondre(ctx, clair, vue, avant, now);
   // « Et jeudi ? » après « quelles réceptions hier ? » : le même registre HACCP, à l'autre date.
-  const registre = avant?.refus ? null : suiteDuRegistre(normaliser(brut), avant?.derniere ?? avant?.question);
+  const registre = avant?.refus
+    ? null
+    : suiteDuRegistre(normaliser(brut), avant?.derniere ?? avant?.question, avant?.sujets.includes("haccp"));
   if (registre) {
     // L'établissement nommé juste avant reste celui de la suite : sinon la réponse mêlait tous les restaurants (C01-447).
     const garde =
