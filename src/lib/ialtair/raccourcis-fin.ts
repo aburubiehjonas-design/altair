@@ -19,10 +19,13 @@ export const raccourcisEvolutions = (texte: string): string =>
     )
     // « Commissions moyennes par mois » : cette charge, et non les couverts ni le résultat (C19-433).
     .replace(
-      /^(?:charges de |mes |les )?commissions (?:moyennes |en moyenne )?par mois(?: en moyenne)?$/,
+      /^(?:charges de |mes |les )?commissions (?:(?:de )?(?:cartes?|cb|carte bancaire|bancaires?) )?(?:moyennes |en moyenne )?par mois(?: en moyenne)?$/,
       "frais bancaires moyens par mois",
     )
-    .replace(/^(?:charges de |mes |les )?commissions mois par mois$/, "frais bancaires mois par mois")
+    .replace(
+      /^(?:charges de |mes |les )?commissions (?:(?:de )?(?:cartes?|cb|carte bancaire|bancaires?) )?mois par mois$/,
+      "frais bancaires mois par mois",
+    )
     // « Coût du personnel par heure travaillée » (C19-434).
     .replace(
       /^(?:quel est le |le |mon )?cout (?:moyen )?(?:du personnel|de l equipe|salarial|des salaries) (?:par heure|de l heure|a l heure|par heure travaillee)(?= |$)(?: travaillee(?= |$))?/,
