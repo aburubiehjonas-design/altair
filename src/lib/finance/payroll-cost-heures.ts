@@ -30,7 +30,21 @@ export function preparer(input: PayrollEstimateInput) {
   const computedAt = input.now ?? new Date().toISOString();
   const base = { period, lastSyncAt: null, computedAt, isDemo: input.isDemo, validation: "not_validated" as const };
   const inWindow = (d: string) => d >= period.from && d <= period.to;
-  const days = input.days.filter((d) => inWindow(d.date) && d.minutes > 0);
+  // PERF (audit performance 19/12/2026, lot 1) : seuls les jours à 6 jours ou moins de la période peuvent appartenir à
+  // une semaine dont le dernier jour travaillé tombe dans la période ; les autres semaines sont écartées plus bas de toute
+  // façon. Même résultat, sans recalculer toute l'année pour chacun des 12 mois du Bénéfice et du Pré-bilan.
+  const poolFrom = addDays(period.from, -6),
+    poolTo = addDays(period.to, 6);
+  const near = (d: PayrollDayInput) => d.minutes > 0 && d.date >= poolFrom && d.date <= poolTo;
+  // C10-129 : les journées (30 000 par an pour six restaurants) sont lues une fois et rangées par établissement, au lieu
+  // d'être relues en entier pour chacun d'eux.
+  const pool = input.days.filter(near);
+  const days = pool.filter((d) => inWindow(d.date));
+  const daysOf = new Map<string, PayrollDayInput[]>();
+  for (const d of days) pushTo(daysOf, d.establishmentId, d);
+  for (const d of input.contextDays ?? []) if (near(d)) pool.push(d);
+  const poolOf = new Map<string, PayrollDayInput[]>();
+  for (const d of pool) pushTo(poolOf, d.establishmentId, d);
   const overlap = detectPayrollOverlap(input.payrollCharges, days, period, payrollInjectable(days, input.versions));
   const ests = [...new Set([...input.establishmentIds, ...days.map((d) => d.establishmentId)])];
   const window = eachDay(period);
@@ -45,20 +59,27 @@ export function preparer(input: PayrollEstimateInput) {
 
   // Heures faites ailleurs, par salarié et par semaine. Un planning non pointé dans un autre établissement ne déplace pas le
   // seuil (même règle que la feuille de paie) : la somme des établissements reste égale au groupe.
-  // PERF (audit performance 19/12/2026, lot 1) : seuls les jours à 6 jours ou moins de la période peuvent appartenir à
-  // une semaine dont le dernier jour travaillé tombe dans la période ; les autres semaines sont écartées plus bas de toute
-  // façon. Même résultat, sans recalculer toute l'année pour chacun des 12 mois du Bénéfice et du Pré-bilan.
-  const poolFrom = addDays(period.from, -6),
-    poolTo = addDays(period.to, 6);
+  // Seuls les salariés vus dans plusieurs établissements ont des heures « ailleurs ».
   const realByWeek = new Map<string, Map<string, PayrollDayInput>>();
-  if (input.companyOf)
-    for (const d of [...input.days, ...(input.contextDays ?? []), ...(input.siblingDays ?? [])]) {
-      if (d.minutes <= 0 || d.method === "planning" || d.date < poolFrom || d.date > poolTo) continue;
+  if (input.companyOf) {
+    const real = [...pool, ...(input.siblingDays ?? []).filter(near)].filter((d) => d.method !== "planning");
+    const placeOf = new Map<string, string>();
+    const mobile = new Set<string>();
+    for (const d of real) {
+      const place = placeOf.get(d.employeeId);
+      if (place === undefined) placeOf.set(d.employeeId, d.establishmentId);
+      else if (place !== d.establishmentId) mobile.add(d.employeeId);
+    }
+    // Un salarié vu ici au seul planning et pointé ailleurs a aussi des heures « ailleurs ».
+    for (const d of pool) if (d.method === "planning" && placeOf.has(d.employeeId)) mobile.add(d.employeeId);
+    for (const d of real) {
+      if (!mobile.has(d.employeeId)) continue;
       const k = `${d.employeeId}|${mondayKey(d.date)}`;
       const g = realByWeek.get(k) ?? new Map<string, PayrollDayInput>();
       g.set(`${d.establishmentId}|${d.date}`, d);
       realByWeek.set(k, g);
     }
+  }
   return {
     input,
     period,
@@ -66,14 +87,14 @@ export function preparer(input: PayrollEstimateInput) {
     base,
     inWindow,
     days,
+    daysOf,
+    poolOf,
     overlap,
     ests,
     window,
     expenses,
     detail,
     leaveByWeek,
-    poolFrom,
-    poolTo,
     realByWeek,
   };
 }
@@ -81,9 +102,9 @@ export type Contexte = ReturnType<typeof preparer>;
 
 /** Jours comptés d'un établissement, hors jours remplacés par une charge saisie. */
 export function etablissement(c: Contexte, est: string) {
-  const { days, overlap, input } = c;
+  const { daysOf, overlap, input } = c;
   const replaced = overlap.replacedDays.get(est) ?? new Set<string>();
-  const counted = days.filter((d) => d.establishmentId === est && !replaced.has(d.date));
+  const counted = (daysOf.get(est) ?? []).filter((d) => !replaced.has(d.date));
   const note = input.notes.find((n) => n.establishmentId === est);
   return { est, replaced, counted, note };
 }
@@ -149,20 +170,15 @@ export type Heures = ReturnType<typeof chiffrerHeures>;
 
 /** Journées de chaque salarié par semaine entière, pour situer les heures supplémentaires. */
 function parSemaine(c: Contexte, e: Etablissement) {
-  const { poolFrom, poolTo, input } = c;
-  const { est } = e;
   /** Journées de chaque salarié dans cet établissement, par semaine (lundi → dimanche), jours hors période compris. */
   const weeks = new Map<string, PayrollDayInput[]>();
-  const seen = new Set<string>();
-  for (const d of [...input.days, ...(input.contextDays ?? [])]) {
-    if (d.establishmentId !== est || d.minutes <= 0 || d.date < poolFrom || d.date > poolTo) continue;
-    const id = `${d.employeeId}|${d.date}|${d.method}|${d.minutes}`;
-    if (seen.has(id)) continue;
-    seen.add(id);
+  for (const d of c.poolOf.get(e.est) ?? []) {
     const wk = `${d.employeeId}|${mondayKey(d.date)}`;
     const w = weeks.get(wk);
-    if (w) w.push(d);
-    else weeks.set(wk, [d]);
+    if (w) {
+      // La même journée peut être à la fois dans la période et dans son contexte : comptée une fois.
+      if (!w.some((x) => x.date === d.date && x.method === d.method && x.minutes === d.minutes)) w.push(d);
+    } else weeks.set(wk, [d]);
   }
   return weeks;
 }
@@ -202,8 +218,8 @@ export function ajouterMajorations(c: Contexte, e: Etablissement, h: Heures) {
       const from = start.get(d.date)!,
         all = total.get(d.date)!;
       const split = subSplits(splitWeek(from + all, d.contractWeeklyMinutes), splitWeek(from, d.contractWeeklyMinutes));
+      if (!split.comp10 && !split.comp25 && !split.ot10 && !split.ot20 && !split.ot50) continue;
       const pct = splitPremiumPct(split);
-      if (pct.isZero()) continue;
       // Même jour dans deux établissements : la majoration du jour est partagée au prorata des minutes.
       overtime = addSplits(overtime, shareOfSplit(split, d.minutes, all));
       if (d.rate === null) continue;
