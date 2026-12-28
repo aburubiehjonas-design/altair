@@ -24,6 +24,12 @@ describe("liens vers une page réservée", () => {
     expect(lienOuvrable({ role: "viewer", permissions: new Set() }, "/pointeuse/emargement?e=1")).toBeNull();
     expect(lienOuvrable("accountant", "/pointeuse/borne?e=1")).toBeNull();
   });
+  it("une personne de la salle n'a aucun lien vers le registre, les documents ou l'équipe (C06-323)", () => {
+    for (const page of ["/administratif/securite#accidents", "/administratif/documents?e=1", "/rh/duerp", "/equipe"])
+      expect(lienOuvrable("staff", page), page).toBeNull();
+    expect(lienOuvrable("staff", "/administratif/pannes")).toBe("/administratif/pannes");
+    expect(lienOuvrable("staff", "https://www.inrs.fr/")).toBe("https://www.inrs.fr/");
+  });
   it("comptes limités à un seul module : aucun lien vers les avis, l'équipe ou le stock (C08-081)", () => {
     const seul = (code: "marketing" | "finance") => ({
       role: "module" as const,
