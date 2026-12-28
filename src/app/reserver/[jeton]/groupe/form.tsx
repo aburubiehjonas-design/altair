@@ -120,7 +120,6 @@ export function GroupRequest({
         <textarea
           id="gr-msg"
           name="message"
-          maxLength={2000}
           rows={4}
           placeholder="Horaire, budget par personne, menu, besoins particuliers…"
           className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm"

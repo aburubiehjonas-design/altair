@@ -212,7 +212,7 @@ export const exceptionSchema = z
       .refine((v) => v === null || isUuid(v), "Service invalide"),
     closed: z.boolean(),
     serviceCapacity: optInt(1, 5000, "Couverts : 1 à 5 000"),
-    note: optText(200),
+    note: optText(200, "Motif de fermeture"),
   })
   .refine((v) => v.closed || (v.serviceId && v.serviceCapacity), {
     message: "Pour changer la capacité, choisissez le service et le nombre de couverts.",
