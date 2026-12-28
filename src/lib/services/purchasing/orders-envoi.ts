@@ -1,3 +1,4 @@
+import { packName } from "@/lib/purchasing/count-units";
 import { unitCount } from "@/lib/format/quantite";
 import { aLieu } from "@/lib/format/lieu";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
@@ -224,7 +225,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
         name: l.name,
         ref: l.supplierRef,
         quantity: packs ? l.line.packs! : l.line.quantity,
-        packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${unitCount(l.line.packSize!, l.unit)}` : null,
+        packaging: packs ? `${packName(l.line.packLabel) ?? "Colis"} de ${unitCount(l.line.packSize!, l.unit)}` : null,
         billedQuantity: l.line.quantity,
         billedUnit: l.unit,
         unitPriceHt: l.line.unitPriceHt,

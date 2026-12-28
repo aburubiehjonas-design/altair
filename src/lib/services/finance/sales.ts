@@ -3,6 +3,7 @@ import { morceaux } from "@/lib/cache/morceaux";
 import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { lireDirect } from "@/lib/db/lecture-directe";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { parEtapes } from "@/lib/imports/par-etapes";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
@@ -378,10 +379,7 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
       `La période choisie compte plus de ${SALES_DETAIL_MAX_LINES.toLocaleString("fr-FR")} lignes de vente : c'est trop pour le détail ligne à ligne. Réduisez la période ou le nombre d'établissements.`,
     );
   }
-  return dbx
-    .select(SALE_COLUMNS)
-    .from(schema.salesEntries)
-    .where(salesWhere(ctx, establishmentIds, period));
+  return lireDirect(dbx, SALE_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
 }
 
 /**
@@ -700,17 +698,18 @@ export async function listSalePayments(
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   const P = schema.salesPayments;
-  return dbx
-    .select()
-    .from(P)
-    .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        inArray(P.establishmentId, establishmentIds),
-        gte(P.businessDate, period.from),
-        lte(P.businessDate, period.to),
-      ),
-    );
+  const { id, establishmentId, batchId, businessDate, ticketRef, method, amountTtc, dataStatus } = P;
+  return lireDirect(
+    dbx,
+    { id, establishmentId, batchId, businessDate, ticketRef, method, amountTtc, dataStatus },
+    P,
+    and(
+      eq(P.organizationId, ctx.organizationId),
+      inArray(P.establishmentId, establishmentIds),
+      gte(P.businessDate, period.from),
+      lte(P.businessDate, period.to),
+    ),
+  );
 }
 
 export class SalesError extends DomainError {}

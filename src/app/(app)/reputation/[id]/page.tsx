@@ -10,7 +10,7 @@ import { ReviewError, getReview } from "@/lib/services/marketing/reputation";
 import { canPublishReply, publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { PageHeader } from "@/components/ui/primitives";
 import { frDay } from "../ui";
-import { cancelledReplyText } from "@/lib/reputation/reponse-annulee";
+import { REMOVED_BY_PERSON, cancelledReplyText } from "@/lib/reputation/reponse-annulee";
 import { requestNow } from "@/lib/request-now";
 import { AvisRecu } from "./avis";
 import { Repondre } from "./repondre";
@@ -57,14 +57,26 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <div className="min-w-0 space-y-6">
           <AvisRecu g={g} sent={sent} pub={pub} moi={s.ctx.userId} />
           {r.repliedAt && r.replyText && (
-            <ReponseDonnee r={{ ...r, repliedAt: r.repliedAt, replyText: r.replyText }} pub={pub} />
+            <ReponseDonnee
+              r={{ ...r, repliedAt: r.repliedAt, replyText: r.replyText }}
+              pub={pub}
+              removable={canPublish && online && !editable && pub?.status !== "publishing"}
+            />
           )}
           {editable && pub && (
             <ReponsePrevue r={r} pub={pub} manage={manage} rejected={rejected} stopped={stopped} leaving={leaving} />
           )}
         </div>
         {manage && !ready && (
-          <Repondre g={g} sent={sent} canPublish={canPublish} cancelled={cancelled} online={online} removed={removed} />
+          <Repondre
+            g={g}
+            sent={sent}
+            canPublish={canPublish}
+            cancelled={cancelled}
+            withdrawn={pub?.lastError === REMOVED_BY_PERSON}
+            online={online}
+            removed={removed}
+          />
         )}
         {/* Au téléphone : l'avis, puis la réponse, puis le suivi interne. */}
         {manage && (

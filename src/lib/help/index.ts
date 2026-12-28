@@ -407,6 +407,31 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "noter-une-depense-a-venir",
   },
   {
+    words: [
+      "message à l'équipe",
+      "message à toute l'équipe",
+      "message pour l'équipe",
+      "mot pour l'équipe",
+      "mot à l'équipe",
+      "écrire à l'équipe",
+      "écrire à toute l'équipe",
+    ],
+    text: "ALTAIR n'a pas de messagerie d'équipe. Votre équipe est prévenue toute seule quand vous publiez le planning ou envoyez un papier à signer. Pour le reste, dites-le de vive voix ou affichez-le.",
+  },
+  {
+    words: [
+      "oublié son sac",
+      "oublié son manteau",
+      "oublié ses clés",
+      "oublié son téléphone",
+      "oublié son parapluie",
+      "objet trouvé",
+      "objets trouvés",
+    ],
+    text: "ALTAIR n'a pas de liste d'objets trouvés. Gardez l'objet en lieu sûr, notez la date et la table, et cherchez le numéro du client dans ses réservations.",
+    guide: "changer-ou-annuler-une-reservation",
+  },
+  {
     words: ["pourboire"],
     unless: ["prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
@@ -697,6 +722,45 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
+    words: [
+      "payé en retard",
+      "payée en retard",
+      "pas encore payé",
+      "pas encore payée",
+      "pas été payé",
+      "pas été payée",
+      "salaire en retard",
+      "salaire est en retard",
+      "paie en retard",
+      "paie est en retard",
+      "pas reçu mon salaire",
+      "pas reçu ma paie",
+      "pas eu mon salaire",
+      "pas eu ma paie",
+      "pas touché mon salaire",
+      "salaire pas arrivé",
+      "salaire n'est pas arrivé",
+      "salaire n'est pas tombé",
+      "paie n'est pas arrivée",
+      "paie n'est pas tombée",
+      "attends mon salaire",
+      "attends toujours mon salaire",
+      "attends toujours ma paie",
+      "m'a pas payé",
+      "salaire pas reçu",
+      "pas reçu mon virement",
+      "virement pas arrivé",
+    ],
+    unless: ["heure", "heures", "congé", "congés", "repos", "acompte"],
+    text: "ALTAIR ne verse pas les salaires. Demandez à votre responsable la date du virement. Vous pouvez aussi demander un acompte. Toujours rien ? L'inspection du travail peut vous renseigner.",
+    guide: "demander-un-acompte",
+  },
+  {
+    words: ["en grève", "faire grève", "la grève"],
+    unless: ["métro", "train", "bus", "transport", "rer", "sncf", "ratp"],
+    text: "Une grève ne se déclare pas dans ALTAIR. Prévenez votre responsable de vive voix ou par écrit.",
+  },
+  {
     // Tour 98 : la durée vient de `sessionTtlMs` (services/core/auth.ts) : quelques heures dans un navigateur, 30 à 90 jours dans l'application.
     words: [
       "me reconnecter",
@@ -719,6 +783,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "changer mes horaires",
       "changer de service",
       "changer mon service",
+      "changer de jour avec",
+      "changer nos jours",
     ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
@@ -753,6 +819,23 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
   },
   {
+    // Tour 139 : durées lues dans `team/absence-rules.ts` et `team/leave-caps.ts` (Service-Public).
+    words: ["je me marie", "mon mariage", "je me pacse", "mon pacs"],
+    unless: ["nom"],
+    text: "La loi donne 4 jours payés pour votre mariage ou votre Pacs. Ils ne sont pas retirés de vos congés. Faites la demande dans Absences.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["enfant malade", "enfant est malade", "fils est malade", "fille est malade", "bébé est malade"],
+    text: "Prévenez votre responsable tout de suite. La loi donne 3 jours par an, en général non payés, avec un certificat du médecin : 5 jours si l'enfant a moins d'un an.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["je suis enceinte", "suis enceinte", "ma grossesse"],
+    text: "Parlez-en à votre responsable quand vous êtes prête, et envoyez-lui le certificat du médecin. Vous pouvez aller aux examens obligatoires sans perdre de salaire, et la loi vous protège contre le licenciement.",
+    guide: "envoyer-un-papier-a-mon-responsable",
+  },
+  {
     words: ["mutuelle", "visite médicale", "médecine du travail"],
     text: "Demandez à votre responsable. Vos papiers arrivent ensuite dans vos documents.",
   },
@@ -764,16 +847,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
   },
   {
-    words: [
-      "payé quand",
-      "quand je suis payé",
-      "date de paie",
-      "salaire pas reçu",
-      "pas été payé",
-      "pas reçu mon virement",
-      "pas reçu mon salaire",
-      "virement pas arrivé",
-    ],
+    words: ["payé quand", "quand je suis payé", "date de paie"],
     text: "ALTAIR ne verse pas les salaires. Demandez la date du virement à votre responsable.",
   },
   {
@@ -869,7 +943,13 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "ALTAIR ne verse pas les salaires. Jusqu'à 1 500 € par mois, vous pouvez demander à être payé en espèces ; au-dessus, c'est un virement ou un chèque. Parlez-en à votre responsable.",
   },
   {
-    words: ["solde de tout compte"],
+    words: [
+      "solde de tout compte",
+      "papiers de départ",
+      "papiers de fin de contrat",
+      "je quitte le resto",
+      "fin de mon contrat je reçois quoi",
+    ],
     text: "Votre employeur vous remet le solde de tout compte à la fin du contrat, avec le certificat de travail et l'attestation France Travail. Il ne se demande pas dans ALTAIR : parlez-en à votre responsable.",
   },
   {

@@ -212,6 +212,8 @@ function riskChanges(unit: string, before: readonly ReviewRisk[], after: readonl
   const label = (r: ReviewRisk) => `${unit} : ${r.situation}`;
   const same = (a: ReviewRisk, b: ReviewRisk) => CHANGED.every(([, read]) => read(a) === read(b));
   const key = (r: ReviewRisk) => (x: ReviewRisk) => x.hazard === r.hazard && x.situation === r.situation;
+  const touched = (was: ReviewRisk, r: ReviewRisk) =>
+    CHANGED.filter(([, read]) => read(was) !== read(r)).map(([name]) => name);
   const old = [...before];
   const out: DuerpChange[] = [];
   const left = after.filter((r) => !take(old, (x) => key(r)(x) && same(x, r)));
@@ -221,16 +223,24 @@ function riskChanges(unit: string, before: readonly ReviewRisk[], after: readonl
       out.push({
         kind: "modification",
         what: label(r),
-        points: CHANGED.filter(([, read]) => read(was) !== read(r)).map(([name]) => name),
+        points: touched(was, r),
       });
     return !was;
   });
   for (const r of unknown) {
+    // Même situation, rangée sous un autre danger : ni un retrait ni un ajout (C06-304).
+    const moved = take(old, (x) => x.situation === r.situation);
     const alike = (x: ReviewRisk) => x.hazard === r.hazard;
-    const was = unknown.filter(alike).length === 1 && old.filter(alike).length === 1 ? take(old, alike) : null;
+    const was =
+      moved ?? (unknown.filter(alike).length === 1 && old.filter(alike).length === 1 ? take(old, alike) : null);
     out.push(
       was
-        ? { kind: "modification", what: label(r), points: ["situation réécrite"] }
+        ? {
+            kind: "modification",
+            what: label(r),
+            // L'évaluation ou l'action changée en même temps n'était pas dite (C06-303).
+            points: [moved ? "type de danger" : "situation réécrite", ...touched(was, r)],
+          }
         : { kind: "ajout", what: label(r), points: [] },
     );
   }

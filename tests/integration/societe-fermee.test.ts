@@ -62,7 +62,7 @@ const works = (p: Promise<unknown>) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Fermee");
+  A = await makeTenant("Fermee", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Fermée SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
 });

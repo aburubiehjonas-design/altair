@@ -1,4 +1,4 @@
-import { deLieu } from "@/lib/format/lieu";
+import { aLieu, deLieu } from "@/lib/format/lieu";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
@@ -10,6 +10,7 @@ import { requirePage } from "@/lib/auth/session";
 import { getTransfer } from "@/lib/services/purchasing/stock-transfers";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { TransferDates } from "./dates";
 import { CancelTransferForm } from "../transfer-form";
 import { logged } from "@/lib/fallback";
 
@@ -58,6 +59,7 @@ export default async function TransferPage({
           </Alert>
         </div>
       )}
+      <TransferDates ctx={s.ctx} transfer={t} to={tr.toEstablishmentId} place={aLieu(t.toName)} />
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardTitle action={tr.cancelledAt ? <Badge>Annulé</Badge> : <Badge tone="success">Fait</Badge>}>

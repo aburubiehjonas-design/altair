@@ -251,3 +251,16 @@ describe("une personne prise ou écrasée (CA15-230)", () => {
   it("garde le midi et le soir d'un jour précis", async () =>
     expect((await dire("ticket moyen le midi contre le soir le samedi en novembre")).titre).toMatch(/soir/));
 });
+
+describe("réponses gardées après la reprise de main", () => {
+  it.each([
+    [["combien de personnel pour samedi"], /Proposition de planning/],
+    [["CA vacances de février"], /Chiffre d'affaires/],
+    [["mon assurance est payée ce mois-ci ?"], /^Charges|^Assurance/],
+    [["combien il reste à la fin du mois"], /Résultat/],
+    [["Je prévois quel CA en mars à la brasserie ?", "ce sera mieux que cette année ?"], /Prévision/],
+    [["Un verre est cassé, tout est par terre"], /^(?!Une personne)/],
+    [["Un client casse tout"], /Une personne violente/],
+    [["Il casse tout dans la salle"], /Une personne violente/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});

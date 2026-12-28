@@ -1,4 +1,5 @@
 /** Produit : messages de retour et proposition de compter en litres ou en kilos. */
+import { packName } from "@/lib/purchasing/count-units";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { D, formatQuantity } from "@/lib/finance";
@@ -28,7 +29,7 @@ export function Avis({
         <div className="mb-4" data-content-unit-done>
           <Alert
             tone="success"
-            title={`Compté en ${item.unit} : 1 ${item.packLabel ?? "colis"} = ${unitCount(item.packSize ?? "1", item.unit)}.`}
+            title={`Compté en ${item.unit} : 1 ${packName(item.packLabel) ?? "colis"} = ${unitCount(item.packSize ?? "1", item.unit)}.`}
           >
             Le prix, les seuils de stock, les fiches techniques et les commandes en cours sont convertis. Recomptez ce
             produit au prochain inventaire : son dernier comptage était dans l&apos;ancienne unité.

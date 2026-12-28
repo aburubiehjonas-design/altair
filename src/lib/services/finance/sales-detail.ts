@@ -162,7 +162,7 @@ export async function listTickets(
   const withServerDetail = hasPermission(ctx, "team.view");
   const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
   const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T =>
-    withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
+    withServerDetail ? { ...t } : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
   await auTourSuivant();
   return {
     ...res,
@@ -206,6 +206,8 @@ export async function getTicket(
     .from(B)
     .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.id, t.batchIds)));
   const withServerDetail = hasPermission(ctx, "team.view");
-  const ticket = withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
+  const ticket = withServerDetail
+    ? { ...t }
+    : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
   return { ticket, batches, withServerDetail, isDemo: org?.isDemo ?? false };
 }

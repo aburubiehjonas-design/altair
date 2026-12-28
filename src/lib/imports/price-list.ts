@@ -441,6 +441,8 @@ function classify(header: string): { col: Col; score: number } | null {
     if (/\bttc\b/.test(h)) score -= 3;
     if (/\b(nouveau|new|actuel)\b/.test(h)) score += 2;
     if (/\b(ancien|old|precedent)\b/.test(h)) score -= 2;
+    // « Prix total » dépend de la quantité, « Prix N-1 » est celui de l'an passé (C03-376).
+    if (/\b(total|montant)\b|\bn 1\b/.test(h)) score -= 3;
     // Le prix payé, jamais le prix public ni le prix de vente conseillé quand les deux sont dans le fichier (audit 24/12).
     if (/\b(net|nets|remise|achat|pa|facture)\b/.test(h)) score += 2;
     if (/\b(public|publics|conseille|vente|pvc|brut|catalogue)\b/.test(h)) score -= 4;
@@ -586,15 +588,38 @@ export function dotThousands(column: readonly string[], pieces = false): (raw: s
 export const isTotalRow = (r: Pick<PriceListRow, "ref" | "name">) =>
   !r.ref && /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? ""));
 
-const yearOf = (header: string) => Number(/\b20\d{2}\b/.exec(header)?.[0] ?? 0);
+const MONTHS = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(" ");
+/**
+ * Période dite par un titre de prix, comparable entre deux colonnes : « Tarif 2027 », « Prix décembre », « Prix 01/12/2026 »
+ * (C03-300, C03-376). « Prix décembre | Prix janvier » sans année : janvier suit décembre.
+ */
+function periodOf(header: string): { year: number; month: number; day: number } {
+  // Sans année, « 01/12 » seulement : « Prix 5-10 colis » est un palier de quantité, « 1/2 colis » une moitié.
+  const day =
+    /(?<!\d)(\d{1,2})[ /.-](\d{1,2})[ /.-]((?:20)?\d{2})(?!\d)/.exec(header) ??
+    /(?<!\d)(\d{2})\/(\d{2})(?!\d)/.exec(header);
+  if (day && Number(day[2]) <= 12)
+    return { year: day[3] ? 2000 + (Number(day[3]) % 100) : 0, month: Number(day[2]), day: Number(day[1]) };
+  const h = normalizeLabel(header);
+  const month = MONTHS.findIndex((m) => h.split(" ").some((w) => w.length > 2 && m.startsWith(w))) + 1;
+  return { year: Number(/\b20\d{2}\b/.exec(h)?.[0] ?? 0), month, day: 0 };
+}
+export function isNewer(header: string, than: string): boolean {
+  const a = periodOf(header),
+    b = periodOf(than);
+  if (a.year !== b.year) return a.year > b.year;
+  if (a.month === b.month) return a.day > b.day;
+  if (!a.month || !b.month) return a.month > b.month;
+  return a.year ? a.month > b.month : (a.month - b.month + 12) % 12 < 6;
+}
 type Found = Partial<Record<Col, { idx: number; score: number }>>;
 function findColumns(cells: string[]): Found {
   const found: Found = {};
   cells.forEach((c, idx) => {
     const k = classify(c);
     const kept = k && found[k.col];
-    // « Tarif 2025 | Tarif 2026 » : à égalité, l'année la plus récente (C03-300) ; la première, donc l'ancienne, était lue.
-    const newer = kept && k.col === "price" && k.score === kept.score && yearOf(c) > yearOf(cells[kept.idx]!);
+    // « Tarif 2025 | Tarif 2026 » : à égalité, la période la plus récente (C03-300, C03-376) ; la première, donc l'ancienne, était lue.
+    const newer = kept && k.col === "price" && k.score === kept.score && isNewer(c, cells[kept.idx]!);
     if (k && (!kept || k.score > kept.score || newer)) found[k.col] = { idx, score: k.score };
   });
   return found;

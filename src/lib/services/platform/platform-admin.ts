@@ -32,6 +32,7 @@ import { accesGoogleDe, retirerAccesGoogle } from "@/lib/services/account/google
 import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { hasPgCode } from "@/lib/errors";
@@ -668,6 +669,14 @@ async function cancelClientDeletionUnscoped(
       before: { requestedAt: org.closureRequestedAt.toISOString(), byClient },
       ip: meta.ip,
     });
+    // Les propriétaires avaient reçu « vos données seront effacées le… » (C16-310). Compte suspendu : rien ne part.
+    if (byClient && !org.suspendedAt)
+      await noticeOwners(tx, org.id, {
+        kind: "fermeture_annulee",
+        title: "Fermeture du compte annulée",
+        body: `L'équipe ALTAIR l'a annulée : « ${org.name} » reste ouvert, rien n'est effacé. Si ce n'était pas voulu, demandez à nouveau la fermeture dans Mon compte › Fermer le compte du restaurant.`,
+        href: "/administration/fermer",
+      });
     return { cancelled: true, suspended: !!org.suspendedAt };
   });
 }

@@ -13,7 +13,7 @@ import { serviceDayIs } from "@/lib/db/service-day";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission, memberSubject } from "@/lib/auth/permissions";
 import { pathRemoved } from "@/lib/modules/removed";
-import { viewOf, moduleVisible } from "@/lib/modules/packs";
+import { viewOf, moduleVisible, pathHidden } from "@/lib/modules/packs";
 import { type Channel, resolveEnabled, categoryOf, type TemplateVars, CHANNEL_CODES } from "@/lib/notify/catalog";
 import { cutText } from "@/lib/format/couper";
 import { untilMorning, NIGHT_PREF, LEAVE_PREF, BODY_MAX } from "@/lib/notify/priority";
@@ -232,8 +232,6 @@ export async function dispatchNotification(
     }
   }
   const place = await placeOf(dbx, organizationId, n);
-  // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
-  const href = place.href && !pathRemoved(place.href.split(/[?#]/)[0]!) ? place.href : null;
   const body = cutText([place.name, n.body].filter(Boolean).join(" · "), BODY_MAX);
   const [org] = await dbx
     .select({
@@ -243,6 +241,9 @@ export async function dispatchNotification(
     })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId));
+  // Page retirée d'ALTAIR ou d'un module masqué : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
+  const path = place.href?.split(/[?#]/)[0];
+  const href = path && !pathRemoved(path) && !(org && pathHidden(path, viewOf(org))) ? place.href : null;
   // Module fermé par le restaurant : plus aucune notification de ce sujet (il n'est plus dans « Mes notifications », la
   // personne ne pouvait donc pas la couper, et son lien ramenait à l'accueil).
   // Sauf les réservations : un client peut annuler une table déjà prise après la fermeture du module.

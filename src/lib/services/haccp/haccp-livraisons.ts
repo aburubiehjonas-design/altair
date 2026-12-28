@@ -125,7 +125,8 @@ export const receptionSchema = z.object({
         note: optText(300),
       }),
     )
-    .max(100, "100 contrôles au maximum")
+    // Autant que de lignes dans une commande : au-delà de 100, le registre refusait toute la livraison (C01-396).
+    .max(300, "300 contrôles au maximum")
     .default([]),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;

@@ -4,7 +4,8 @@ import { getGoogleButton } from "@/lib/services/marketing/google-booking-button"
 import { BOOKING_TARGETS } from "@/lib/reservations/channels";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge } from "@/components/ui/primitives";
-import { googleButtonAction } from "./actions";
+import { small } from "./commun";
+import { googleButtonAction, removeGoogleButtonAction } from "./actions";
 
 /** Lu en direct chez Google : à placer dans un `Suspense`. */
 export async function GoogleButtonState({
@@ -40,7 +41,8 @@ export async function GoogleButtonState({
           {button.placed && !button.leadsTo ? (
             <div className="mb-3">
               <Alert tone="warning" title="Bouton posé, mais page de réservation fermée">
-                Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page (étape 1).
+                Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page (étape 1)
+                {canPlace ? " ou retirez le bouton" : ""}.
               </Alert>
             </div>
           ) : button.placed ? (
@@ -90,6 +92,16 @@ export async function GoogleButtonState({
             ) : (
               <p className="text-sm text-warning">Ouvrez d&apos;abord votre page de réservation (étape 1).</p>
             ))}
+          {canPlace && button.placed && (
+            <ActionForm
+              action={removeGoogleButtonAction}
+              hidden={{ establishmentId: establishmentId }}
+              submit="Retirer le bouton de Google"
+              buttonClass={small}
+              pending="Envoi à Google…"
+              confirm="Retirer le bouton « Réserver » de votre fiche Google ? Les clients ne pourront plus réserver depuis Google par ALTAIR. Vous pourrez le remettre ici."
+            />
+          )}
         </>
       )}
     </>

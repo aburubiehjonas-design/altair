@@ -207,7 +207,10 @@ export function periodeEnCours({ today, has, faire, jour }: Lecture): PeriodeLue
   if (has(`mois (?:${PASSE})`)) return faire("mois", monthOf(addDaysIso(monthOf(today).from, -1)), "le mois dernier");
   if (has("mois (?:prochain|suivant|qui vient)"))
     return faire("mois", monthOf(addDaysIso(monthOf(today).to, 1)), "le mois prochain");
-  if (has(`trimestre (?:${PASSE})`))
+  // « Le dernier trimestre » : celui qui est fini ; « le dernier trimestre de 2026 » a déjà été lu par son rang (C19-417).
+  if (
+    has(`trimestre (?:${PASSE})|(?:le |du |au |ce )?dernier trimestre(?! (?:de |d )?(?:l annee|cette annee|20\\d\\d))`)
+  )
     return faire("plage", trimestre(addDaysIso(trimestre(today).from, -1)), "le trimestre dernier");
   // « Le trimestre prochain », « l'année prochaine » : ceux qui viennent, et non ceux en cours (C15-890).
   if (has("trimestre (?:prochain|suivant|qui vient)"))

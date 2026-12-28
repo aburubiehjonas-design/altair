@@ -18,7 +18,7 @@ import {
 import { Badge, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { creditTone } from "../ui";
 import { AnswerOnTop } from "@/components/ui/answer-on-top";
-import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
+import { HaccpReceptionAlert, RecalledReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import { day } from "./demande-commun";
 import { MessagesDemande, NonFacture } from "./demande-messages";
 import { PhotosDemande } from "./demande-photos";
@@ -75,6 +75,7 @@ export default async function CreditRequestPage({
           </div>
         }
       />
+      <RecalledReceptionAlert ctx={s.ctx} orderId={r.purchaseOrderId} />
       {haccp === "erreur" && <HaccpReceptionAlert />}
       <AnswerOnTop answer={ok} />
       {notBilled && <NonFacture notBilled={notBilled} remainingHt={remainingHt} />}

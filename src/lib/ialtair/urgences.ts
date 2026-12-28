@@ -113,6 +113,11 @@ const ECRASEE: Definition = {
     "Appelez tout de suite le 18 ou le 112, en haut-parleur. Dites ce qui l'écrase, quelle partie du corps est prise et depuis combien de temps, et demandez s'il faut la dégager : ne tirez pas sur elle. Si l'objet est tombé sur elle sans la coincer, ne la relevez pas et signalez un choc à la tête. Écartez les autres et empêchez l'objet de bouger ou de tomber encore. Restez avec elle, parlez-lui et ne lui donnez ni à boire ni à manger. Si elle ne répond plus ou respire mal, redites-le aussitôt aux secours. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
   certitude: "partielle",
 };
+const VIOLENTE: Definition = {
+  titre: "Une personne violente",
+  texte:
+    "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
+};
 
 const URGENCES: readonly RegleDite[] = [
   // « Un client a eu un accident dans la salle » donnait les couverts (C06-267).
@@ -382,7 +387,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?|marges?|prix|tresorerie|impots?|credits?",
+      "combien|sauces?|a l etouffee|etouffee (?:de|d|aux?)|charges?|chiffres?|loyer|dettes?|marges?|prix|tresorerie|impots?|credits?",
     ),
     dit: {
       titre: "Une personne s'étouffe",
@@ -455,7 +460,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
+        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|attaque cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
       ),
     ],
     sauf: mots("combien|a l heure|(?:le |chaque )matins?|tous les"),
@@ -628,13 +633,21 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "(?:salariee?s?|serveu\\w+|cuisini\\w+|chef|commis|barman|plongeu\\w+) (?:a |ont )?insulte\\w* (?:un |une |des |les |mon |mes |le |la )(?:clients?|clientes?|tables?)|menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
+      "(?:salariee?s?|serveu\\w+|cuisini\\w+|chef|commis|barman|plongeu\\w+) (?:a |ont )?insulte\\w* (?:un |une |des |les |mon |mes |le |la )(?:clients?|clientes?|tables?)|menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser|tape\\w* (?:un|une|la|le|les|des|mes|mon|ma) (?:mauvaise? )?(?:commandes?|notes?|additions?|codes?|bons?|tickets?|plats?|prix|factures?|nom|date)|tape\\w* (?:du poing )?sur (?:la|une|sa) table",
     ),
-    dit: {
-      titre: "Une personne violente",
-      texte:
-        "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
-    },
+    dit: VIOLENTE,
+  },
+  // « On nous braque », « un homme avec un couteau » : ni départ de salarié, ni perte de stock (CA17-05).
+  {
+    si: [
+      mots(
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|a ete|plongeu\\w{1,3}|commis|serveu\\w{1,3}|cuisini\\w{1,3}|salariee?|apprentie?|stagiaire) )(?:casse|cassent) tout(?! le temps)(?= |$)(?! est)|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+      ),
+    ],
+    sauf: mots(
+      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|vient de se faire cambriol\\w*|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)",
+    ),
+    dit: VIOLENTE,
   },
   {
     si: [

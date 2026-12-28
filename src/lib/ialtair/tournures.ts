@@ -2290,6 +2290,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:c est quoi|c est combien|quelle est|quoi comme) (?:une |la )?(?:bonne|normale|vraie) marge(?: brute)?$/,
     "quelle marge brute viser",
   ],
+  // « Mon assurance est payée ? » : ce qu'elle coûte, et non le document à renouveler.
+  [
+    /^(?:est ce que )?(?:mon |l |notre )assurance (?:est|a ete) (?:bien |deja )?payee((?: (?:ce|cette|le|en|du) .+)?)$/,
+    (m) => `charges d assurance${m[1] ?? ""}`,
+  ],
   // « Il y a eu une coupure cette nuit » : le courant, et non une coupure d'horaires (CA15-229).
   [
     /^(?:(?:il y a|on a) (?:eu )?|j ai eu )(?:une )?(?:grosse |petite |longue )?coupure (?:cette nuit|hier soir|hier|ce matin|dans la nuit|pendant la nuit|dans le quartier|dans la rue)$/,
