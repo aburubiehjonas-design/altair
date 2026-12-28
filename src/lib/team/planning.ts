@@ -166,6 +166,28 @@ export const ABSENT_ALL_DAY_KINDS: ReadonlySet<string> = new Set(
       ].includes(c),
   ),
 );
+/**
+ * Jours posés en une fois. 62 au plus, contre une année tapée de travers ; un an pour les motifs qui durent : un congé maternité
+ * (16 semaines) ou un long arrêt se posait en plusieurs fois (C02-279).
+ */
+export const maxAbsenceDays = (kind: string): number =>
+  [
+    "maladie",
+    "maladie_pro",
+    "accident_travail",
+    "accident_trajet",
+    "conge_maternite",
+    "conge_adoption",
+    "conge_parental",
+    "conge_naissance_supp",
+    "presence_parentale",
+    "proche_aidant",
+    "sans_solde",
+    "temps_partiel_therapeutique",
+    "chomage_partiel",
+  ].includes(kind)
+    ? 366
+    : 62;
 /** Une demande acceptée remplace un repos hebdomadaire ou une indisponibilité, jamais une autre absence déjà posée (C02-074). */
 export const blocksLeave = (existing: string, requested: string): boolean =>
   ![requested, "repos_hebdo", "indisponibilite"].includes(existing);

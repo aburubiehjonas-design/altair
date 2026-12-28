@@ -457,6 +457,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
         .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
         .from(P)
         .where(and(during, inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))])))
+        .orderBy(asc(P.date), desc(P.part))
     : [];
   const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
     withVisibleKinds(

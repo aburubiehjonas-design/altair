@@ -31,6 +31,7 @@ import {
   ShiftChangedError,
 } from "@/lib/services/team/planning";
 import { setWeekBudget, unvalidateShift, validateDay, validateShift } from "@/lib/services/team/planning-validation";
+import { removeAbsenceUntil } from "@/lib/services/team/planning-absence-suite";
 import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
 import { restoreShifts } from "@/lib/services/team/planning-retablir";
 import { addDays, mondayOf } from "@/lib/team/planning";
@@ -136,7 +137,9 @@ export async function removeAbsenceAction(_p: ActionState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
-    await removeAbsence(s.ctx, str(f, "id"));
+    const until = str(f, "until");
+    if (until) await removeAbsenceUntil(s.ctx, str(f, "id"), until);
+    else await removeAbsence(s.ctx, str(f, "id"));
   } catch (e) {
     return toError(e);
   }
