@@ -160,3 +160,45 @@ describe("suite des règles de sécurité (C06-313 à C06-316)", () => {
     expect(controlesDemandes(normaliser("Quelles sont les échéances de sécurité alimentaire ?"))).toBeNull();
   });
 });
+
+describe("santé au travail, locaux et évacuation (C06-318 à C06-321)", () => {
+  it.each([
+    ["Droit de retrait", "Le droit de retrait"],
+    ["Danger grave et imminent", "Le droit de retrait"],
+    ["Visite médicale après accident", "La reprise après un arrêt"],
+    ["Reprise après accident du travail", "La reprise après un arrêt"],
+    ["Port de charge maximum", "Porter des charges"],
+    ["Troubles musculosquelettiques", "Porter des charges"],
+    ["Travailleur isolé", "Une personne seule au travail"],
+    ["Salarié seul en cuisine le soir", "Une personne seule au travail"],
+    ["Bruit en cuisine", "Le bruit au travail"],
+    ["Entretien climatisation obligatoire", "Entretenir la chaudière et la climatisation"],
+    ["Quand faire l'entretien de la chaudière ?", "Entretenir la chaudière et la climatisation"],
+    ["Détecteur de fumée obligatoire restaurant", "Détecteur, couverture anti-feu, extinction automatique"],
+    ["Bloc secours ne s'allume plus", "Un éclairage de secours en panne"],
+    ["Avis défavorable de la commission que faire", "Un avis défavorable de la commission de sécurité"],
+    ["Que faire en cas d'évacuation ?", "Évacuer le restaurant"],
+    ["Plan d'évacuation obligatoire ?", "Évacuer le restaurant"],
+    ["Qui sont les responsables incendie ?", "Les consignes d'incendie et leurs responsables"],
+    ["Numéro médecin du travail", "Joindre le médecin du travail"],
+    ["Risques chimiques cuisine", "Se servir des produits d'entretien"],
+    ["Ramonage combien de fois", "Nettoyage de la hotte et des conduits"],
+    ["Combien de personnes peuvent entrer dans mon restaurant ?", "Combien de personnes dans le restaurant"],
+  ])("%s", (q, attendu) => expect(titre(q)).toBe(attendu));
+
+  it.each([
+    "Qui est seul en cuisine demain ?",
+    "Un seul salarié en salle ce soir",
+    "Mon stagiaire peut-il travailler seul ?",
+    "Charges du mois",
+    "Les charges de personnel sont lourdes",
+    "Combien de personnes ont mangé hier ?",
+    "Combien de clients peuvent réserver demain soir ?",
+    "Qui revient après son arrêt ?",
+    "Prochain entretien de la clim",
+    "La clim est en panne",
+    "Le voisin se plaint du bruit",
+    "La hotte fait du bruit",
+    "Commission Uber",
+  ])("laisse sa réponse à : %s", (q) => expect(titre(q)).toBeNull());
+});

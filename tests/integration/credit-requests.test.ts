@@ -24,6 +24,9 @@ import {
 } from "@/lib/services/finance/credit-requests";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, other: string, lait: string, oeufs: string, po: string;

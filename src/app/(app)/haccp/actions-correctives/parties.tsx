@@ -7,11 +7,13 @@ import { Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives
 import {
   closeCorrectiveActionAction,
   closeFalseGapsAction,
+  closeForgottenLeaveAction,
   decideCorrectiveActionAction,
   reportCorrectiveActionAction,
 } from "../auto-actions";
 import { IMMEDIATE_ACTIONS, immediateActionLabel, proposalValidated, splitSteps } from "@/lib/haccp/corrective-text";
 import { insecable } from "@/lib/format/espaces";
+import type { CongesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
@@ -33,6 +35,38 @@ export function FalseGaps({ estId, count }: { estId: string; count: number }) {
       />
     </Card>
   );
+}
+
+const jour = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/** Retour de congés jamais notés : un seul geste au lieu de deux écarts à clore par jour de fermeture. */
+export function ForgottenLeave({ estId, periods }: { estId: string; periods: CongesOublies[] }) {
+  return periods.map((p) => {
+    const quand = p.from === p.to ? `le ${jour(p.from)}` : `du ${jour(p.from)} au ${jour(p.to)}`;
+    return (
+      <Card key={p.from} data-forgotten-leave>
+        <CardTitle>{p.noted ? `Fermé ${quand}` : `Fermé ${quand} ?`}</CardTitle>
+        <p className="mb-3 text-sm text-muted">
+          {p.noted ? "La fermeture est notée. " : ""}
+          Aucun relevé, pointage ni vente {p.from === p.to ? "ce jour-là" : "ces jours-là"}, et{" "}
+          {pluriel(p.gaps, "écart ouvert", "écarts ouverts")}. Rien n&apos;est effacé : ils restent au registre, clos à
+          votre nom.
+        </p>
+        <ActionForm
+          action={closeForgottenLeaveAction}
+          hidden={{ establishmentId: estId, from: p.from, to: p.to }}
+          submit={p.noted ? (p.gaps > 1 ? "Clore ces écarts" : "Clore cet écart") : "Oui, on était fermé"}
+          quoi={quand}
+          confirm={{
+            title: `Confirmer : restaurant fermé ${quand} ?`,
+            message: "Si vous étiez ouvert, ne confirmez pas : dites plutôt pourquoi rien n'a été noté.",
+            confirmLabel: "On était fermé",
+            danger: false,
+          }}
+        />
+      </Card>
+    );
+  });
 }
 
 /** Un écart : ce qui a été constaté, puis l'action menée, proposée, ou à écrire. */

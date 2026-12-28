@@ -7,6 +7,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { answerLang, ownGuide, type HelpGuide, type HelpHits } from "@/lib/help";
 import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import type { KnownRule } from "@/lib/help/regle-connue";
 import { HURT_GUIDES } from "@/lib/help/search-rules";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
@@ -29,10 +30,11 @@ type Trouve = {
   away: Awaited<ReturnType<typeof elsewhereGuide>>;
   own: ReturnType<typeof ownGuide>;
   locked: Awaited<ReturnType<typeof lockedGuide>>;
+  rule: KnownRule | null;
 };
 
 /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
-export async function reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked }: Trouve) {
+export async function reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule }: Trouve) {
   // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const pages =
@@ -43,10 +45,11 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
         ).filter((p) => !app || storeAppAllows(app, p.href))
       : [];
   const chooses = other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
-  const maybe = other || away || own || locked ? [] : (hits.maybe ?? []);
+  const maybe = other || away || own || locked || rule ? [] : (hits.maybe ?? []);
   // « Un salarié s'est brûlé » sur un compte sans ce droit : « Changer son mot de passe » n'aide personne.
   const hurt = !!locked && HURT_GUIDES.some((x) => x === locked.slug);
   const none =
+    !rule &&
     !maybe.length &&
     !other &&
     !away &&
@@ -59,6 +62,7 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
   return (
     <div className="max-w-3xl space-y-6" data-help-results>
       <GesteAilleurs other={other} chooses={chooses} away={away} locked={locked} own={own} missing={hits.missing} />
+      {rule && !rule.after && <RegleConnue rule={rule} />}
       {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
       {!away && !hurt && hits.guides.length > 0 && (
         <Card>
@@ -74,6 +78,7 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
           )}
         </Card>
       )}
+      {rule?.after && <RegleConnue rule={rule} />}
       {maybe.length > 0 && (
         <Card data-help-maybe>
           <CardTitle hint="L'un de ces guides peut vous aider.">{`Rien de sûr pour «\u00a0${q}\u00a0»`}</CardTitle>
@@ -121,6 +126,27 @@ export function ApresUrgence({ guides, missing }: { guides: readonly HelpGuide[]
         Voir toute l&apos;aide
       </Link>
     </div>
+  );
+}
+
+/** La règle du métier demandée (« je peux recongeler ? »), celle d'IA.LTAIR, avec sa source. */
+function RegleConnue({ rule }: { rule: KnownRule }) {
+  return (
+    <Card data-help-rule>
+      <CardTitle>{rule.titre}</CardTitle>
+      <p className="text-body text-fg">{rule.texte}</p>
+      <CallNumbers text={rule.texte} />
+      {rule.source && (
+        <a
+          href={rule.source.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-2 sm:min-h-8"
+        >
+          {rule.source.label}
+        </a>
+      )}
+    </Card>
   );
 }
 

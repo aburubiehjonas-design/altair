@@ -19,7 +19,7 @@ const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
 const REGLE = lire(
   "obligatoires?|oblige\\w*|faut|doit|dois|c est quoi|qu est ce|definition|comment|pourquoi|quand|tous les|cout\\w*|prix|tarifs?|ou (?:est|trouver|se trouve)|imprim\\w*|telecharg\\w*",
 );
-const DUERP = lire("duerp|document unique");
+const DUERP = lire("duerp|documents? uniques?");
 const ETAT = lire(
   "a jour|ou en est|ou en sont|en retard|perimee?|publiee?|a relire|a refaire|a publier|etat|derniere (?:version|mise a jour)|actions?|risques? (?:\\w+ ){0,2}(?:a evaluer|eleves?)",
 );

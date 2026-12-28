@@ -12,6 +12,9 @@ import { DpaeError, attachDpaeReceipt, declareDpae, dpaeOverview } from "@/lib/s
 import { listEmployeeFiles } from "@/lib/services/team/employee-fichiers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Données fictives uniquement. Rien n'est envoyé à l'URSSAF.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

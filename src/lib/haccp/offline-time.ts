@@ -76,6 +76,15 @@ export function lateEntryText(declaredAt: Date | string, receivedAt: Date | stri
   return `saisi en retard : reçu le ${fmt(receivedAt)} (${delay(m)} après l'heure indiquée)`;
 }
 
+/**
+ * Début du texte d'une alerte dont la mesure date de plus d'une heure (tablette restée sans réseau, C16-325) : « Mesuré le … ».
+ * Sans cela, un frigo hors plage à midi et reçu le soir se lisait comme une panne du moment. Null si la mesure vient d'être faite.
+ */
+export function lateAlertNote(declaredAt: Date | string, receivedAt: Date | string): string | null {
+  if (lateMinutes(declaredAt, receivedAt) <= LATE_ALERT_MINUTES) return null;
+  return `Mesuré le ${fmt(declaredAt)}, reçu le ${fmt(receivedAt)}`;
+}
+
 /** Mention des registres et de leurs exports : « saisi hors ligne » et retard de réception, ou null si tout est à l'heure (C01-364). */
 export const entryNote = (declaredAt: Date | string, receivedAt: Date | string, offline = false): string | null =>
   [offline && "saisi hors ligne", lateEntryText(declaredAt, receivedAt)].filter(Boolean).join(", ") || null;

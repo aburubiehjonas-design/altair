@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { produitEtiquete, registreDemande } from "@/lib/ialtair/registres";
+import { lotCherche, produitEtiquete, registreDemande } from "@/lib/ialtair/registres";
 import { normaliser } from "@/lib/ialtair/texte";
 
 const lu = (q: string) => registreDemande(normaliser(q));
@@ -34,6 +34,17 @@ describe("IA.LTAIR : questions sur un registre HACCP (tour 132)", () => {
     ["Qu'est-ce qui décongèle ?", "decongelations"],
     ["Décongélations en cours", "decongelations"],
     ["Combien d'étiquettes imprimées aujourd'hui ?", "etiquettes"],
+    // C01-405 à 407.
+    ["Résultats des analyses de novembre", "analyses"],
+    ["Qui est formé à l'hygiène ?", "personnel"],
+    ["La formation hygiène de l'équipe est à jour ?", "personnel"],
+    ["Qui n'a pas signé les règles d'hygiène ?", "personnel"],
+    ["Les sondes marchent ?", "sondes"],
+    ["Suis-je prêt pour un contrôle sanitaire ?", "pret"],
+    ["Quel est mon score HACCP ?", "pret"],
+    ["Le PMS est validé ?", "pms"],
+    ["Mon plan de maîtrise sanitaire est à jour ?", "pms"],
+    ["Quel thermomètre est faux ?", "thermometres"],
   ])("%s", (q, attendu) => expect(lu(q)).toBe(attendu));
 
   it.each([
@@ -52,6 +63,14 @@ describe("IA.LTAIR : questions sur un registre HACCP (tour 132)", () => {
     "Comment noter une réception ?",
     "La réception d'un colis",
     "Résultat des analyses de ventes",
+    "Résultat des analyses de ventes de novembre",
+    "La formation hygiène est obligatoire ?",
+    "Qui doit être formé à l'hygiène ?",
+    "Combien coûte une formation hygiène ?",
+    "La sonde ne marche plus",
+    "Est-ce que je dois avoir un PMS ?",
+    "Suis-je prêt pour un contrôle Urssaf ?",
+    "C'est quoi une visite blanche ?",
     "Analyse de la marge",
     "Que doit contenir une checklist d'ouverture ? comment faire",
     "Les étiquettes allergènes sont obligatoires ?",
@@ -69,5 +88,18 @@ describe("IA.LTAIR : l'étiquette d'un produit nommé (tour 135)", () => {
   it.each(["La date limite de la TVA", "Quand est ouvert le contrat ?", "Quelle température pour la crème ?"])(
     "pas une étiquette : %s",
     (q) => expect(produitEtiquete(normaliser(q))).toBeNull(),
+  );
+});
+
+describe("IA.LTAIR : un numéro de lot cherché (C01-411)", () => {
+  const cherche = (q: string) => lotCherche(q, normaliser(q));
+  it.each([
+    ["Où est le lot L-T33 ?", "L-T33"],
+    ["Retrouve le lot n° 24B/118", "24B/118"],
+    ["traçabilité du lot 123", "123"],
+  ])("%s", (q, attendu) => expect(cherche(q)).toBe(attendu));
+  it.each(["Le lot L-T33 est rappelé, que faire ?", "Où sont mes lots ?", "Comment tracer un lot ?"])(
+    "pas une recherche : %s",
+    (q) => expect(cherche(q)).toBeNull(),
   );
 });

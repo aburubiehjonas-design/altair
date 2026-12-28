@@ -13,6 +13,10 @@ export type Registre =
   | "releves"
   | "receptions"
   | "analyses"
+  | "personnel"
+  | "sondes"
+  | "pret"
+  | "pms"
   | "thermometres"
   | "listes"
   | "decongelations"
@@ -105,14 +109,50 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     id: "analyses",
     dit: mot(
-      "(?:prochaine?s?|derniere?s?|resultats? (?:\\w+ ){0,3}) ?(?:analyses?|prelevements?)$|(?:analyses?|prelevements?) (?:\\w+ ){0,2}(?:labo\\w*|microbio\\w*)|(?:passages?|visites?) (?:du |de )?labo\\w*",
+      "(?:prochaine?s?|derniere?s?|resultats? (?:\\w+ ){0,3}) ?(?:analyses?|prelevements?)$|(?:analyses?|prelevements?) (?:\\w+ ){0,2}(?:labo\\w*|microbio\\w*)|(?:passages?|visites?) (?:du |de )?labo\\w*|resultats? (?:des |d |de l |de la )?(?:analyses?|prelevements?) (?:de |d |du |en )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|cette annee|l annee derniere|ce mois|mois dernier)",
     ),
     sauf: mot("comment|combien coute|prix|pourquoi|obligatoires?|banque|urssaf|impots?|combien de temps"),
   },
   {
+    // « Suis-je prêt pour un contrôle ? » ne donnait que les contrôles restants du jour (C01-410).
+    id: "pret",
+    dit: mot(
+      "prete?s? (?:pour|en cas d|si) (?:\\w+ ){0,3}(?:controles?|inspections?|inspecteurs?|inspectrices?)|(?:score|niveau) (?:en |d )?(?:haccp|hygiene)|visite blanche",
+    ),
+    sauf: mot(
+      "comment|c est quoi|qu est ce qu\\w*|urssaf|fiscal\\w*|impots?|travail|caisse|google|clients?|alim confiance|alimconfiance|pourquoi|faire une visite|que faire",
+    ),
+  },
+  {
+    // « Le PMS est validé ? » ouvrait le guide de l'aide le plus proche (C01-409).
+    id: "pms",
+    dit: mot(
+      "(?:pms|plan de maitrise sanitaire) (?:\\w+ ){0,3}(?:validee?|a jour|complet|fini|terminee?|signee?|pret|a (?:revoir|valider|completer))",
+    ),
+    sauf: mot("comment|obligatoires?|doit|dois|faut|c est quoi|pourquoi|contenir|quand|si|qui"),
+  },
+  {
+    // « Qui est formé à l'hygiène ? » donnait le bilan des contrôles du jour (C01-406).
+    id: "personnel",
+    dit: mot(
+      "(?:qui|quels? (?:salaries?|employes?)|combien (?:\\w+ ){0,3}) ?(?:\\w+ ){0,4}formee?s? (?:a l |en |au |aux )?(?:regles d )?(?:hygiene|haccp)|(?:formations?|attestations?) (?:\\w+ ){0,3}(?:hygiene|haccp) (?:\\w+ ){0,5}(?:a jour|faite?s?|a renouveler|a refaire|perimee?s?|expiree?s?|manqu\\w+)|(?:qui|quels? (?:salaries?|employes?)) (?:\\w+ ){0,4}sign\\w+ (?:les |ses )?(?:regles|consignes) d hygiene",
+    ),
+    sauf: mot(
+      "comment|combien coute|prix|cout|obligatoires?|oblige\\w*|doit|doivent|faut|pourquoi|peut|combien de temps",
+    ),
+  },
+  {
+    // « Les sondes marchent ? » cherchait un plat « sondes » dans les ventes (C01-407).
+    id: "sondes",
+    dit: mot(
+      "sondes? (?:\\w+ ){0,3}(?:marchent?|fonctionnent?|connectee?s?|muettes?|silencieuses?|repondent?|transmettent?|emettent|envoient)",
+    ),
+    sauf: mot("comment|pourquoi|que faire|acheter|prix|brancher|installer|obligatoires?|ne|n|plus|pas|si|quand"),
+  },
+  {
     id: "thermometres",
     dit: mot(
-      "thermometres? (?:\\w+ ){0,4}(?:etalonnee?s?|verifiee?s?|a verifier|a jour|fiables?|justes?)|(?:quand|quels?|les) (?:\\w+ ){0,3}verifi\\w+ (?:\\w+ ){0,2}thermometres?",
+      "thermometres? (?:\\w+ ){0,4}(?:etalonnee?s?|verifiee?s?|a verifier|a jour|fiables?|justes?)|(?:quand|quels?|les) (?:\\w+ ){0,3}verifi\\w+ (?:\\w+ ){0,2}thermometres?|quels? thermometres? (?:\\w+ ){0,3}(?:faux|non fiables?|pas fiables?)",
     ),
     sauf: mot("comment|pourquoi|frequence|combien|obligatoires?"),
   },
@@ -139,6 +179,16 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     ),
   },
 ];
+
+/** « Où est le lot L-T33 ? » : le numéro tel qu'il est écrit, ou `null`. « Le lot L-T33 est rappelé » reste une consigne. */
+export function lotCherche(ecrit: string, texte: string): string | null {
+  if (
+    !mot("ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine").test(texte) ||
+    mot("rappelee?s?|que faire|comment|jeter").test(texte)
+  )
+    return null;
+  return /(?:^|\s)lots?\s+(?:n°\s*|n\s+|num[ée]ro\s+)?([a-z0-9][a-z0-9./-]*\d[a-z0-9./-]*)/i.exec(ecrit)?.[1] ?? null;
+}
 
 /** « C'est quand la DLC de la crème ? », « la crème a été ouverte quand » : le produit nommé, ou `null`. */
 export function produitEtiquete(texte: string): { nom: string; quoi: "date" | "ouvert" | "lot" } | null {

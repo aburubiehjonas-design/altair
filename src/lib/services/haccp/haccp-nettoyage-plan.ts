@@ -12,6 +12,7 @@ import {
   eveningPassDue,
   checklistDue,
 } from "@/lib/haccp/rules";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
@@ -191,6 +192,13 @@ export async function archiveCleaning(
     const before = await loadZone(ctx, id, dbx);
     // C01-402 : déjà fait par un collègue. Une seconde date de retrait empêchait la zone de revenir avec ses postes.
     if (!!before.archivedAt === archived) return;
+    if (!archived)
+      await refuserHomonyme(
+        ctx,
+        { quoi: "zone", establishmentId: before.establishmentId, name: before.name },
+        dbx,
+        true,
+      );
     await dbx.transaction(async (tx) => {
       const [row] = await tx
         .update(schema.cleaningZones)
@@ -227,6 +235,7 @@ export async function archiveCleaning(
   if (!before) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
   await loadZone(ctx, before.zoneId, dbx);
   if (!!before.archivedAt === archived) return;
+  if (!archived) await refuserHomonyme(ctx, { quoi: "poste", ...before }, dbx, true);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.cleaningTasks)

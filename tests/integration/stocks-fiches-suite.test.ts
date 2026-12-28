@@ -43,6 +43,9 @@ import { listAlerts } from "@/lib/services/core/alerts";
 import { matches } from "@/lib/automations/rules";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Données fictives uniquement.
 const TODAY = "2026-11-29";

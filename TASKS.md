@@ -2,13 +2,18 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
+- [x] v0.3107.0 : audit 360° chantier 11, tours 122 à 124 : bouton retour à jour après une création (C11-165), plan sanitaire validé qui le reste (C11-166), retour d'un élément HACCP sans doublon (C11-167).
 - [x] Audit 360°, chantier 04 Marketing, tours 114 à 116 (v0.3093.0) : congés notés hors des réservations, dates changées sur Xiaohongshu (C04-371, C04-372).
+- [x] v0.3108.0 (audit 360°, chantier 20, tour 90) : AltairPDF, « PDF en Word » garde le décor d'un menu ou d'une photo derrière le texte ; les PDF dont le texte copié sort en signes sans sens sont lus dans l'image par Word, PowerPoint, Excel et « Lire le texte » ; mots peu lisibles d'un scan gardés (CA20-222 à 225)
 - [x] v0.3097.0 (audit 360°, chantier 20, tours 87 à 89) : AltairPDF, dans Word : texte vertical gardé, police d'Office la plus proche avec son gras, largeur des textes du PDF, illustrations et titres d'un scan cherchable ; « PDF en PowerPoint » : espaces et ordre des phrases retrouvés, mots qui ne se chevauchent plus (CA20-218 à 221)
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).
 - [x] v0.3082.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 - [x] v0.3089.0 : audit 360° chantier 11, tours 120 et 121 : recherches par mots dans n'importe quel ordre (C11-163), listes rangées avec les accents (C11-164).
 - [x] v0.3090.0 : Achats, tours 95 à 99 de l'audit 360° (C03-378 à C03-387)
 - [x] v0.3099.0 : aide, coups durs et numéros à appeler (audit 360°, chantier 17, tours 144 à 146).
+- [x] v0.3110.0 : aide, règles connues et questions courtes (tours 147 à 149)
+- [x] v0.15980.0 : aide, coups durs et numéros à appeler (audit 360°, chantier 17, tours 144 à 146).
 - [x] v0.15870.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 130 à 135 (v0.3100.0) : heures de la veille d'une suspension reprises à la réouverture (C14-275), changements des autres chantiers relus.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
@@ -26,6 +31,7 @@
 - [x] v0.3058.0 : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
 - [x] v0.15300.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
+- [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
 - [x] Audit 360°, chantier 06 Sécurité, tours 129 à 131 (v0.3083.0) : mot redit sur une panne noté, doublon de formation signalé, réponses d'IA.LTAIR sur les échéances et les règles de sécurité.
 - [x] Audit 360°, chantier 06 Sécurité, tours 126 à 128 (v0.3068.0) : HT mal lu écarté, changements du document unique tous dits, risque jamais remis en double, réponses d'IA.LTAIR sur les réparations et les risques.
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.15500.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
@@ -939,8 +945,9 @@
 - [x] v0.3061.0 : Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
 - [x] v0.3075.0 : Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
 - [x] v0.3079.0 : Audit 360°, chantier 16, notifications, tours 172 à 174 : avis repris par un collègue, salarié qui change de restaurant avec ses demandes en attente, résumé marketing repris (C16-314 à C16-316).
-- [ ] Audit 360°, chantier 16, notifications, tours 175 à 177 : date d'effacement exacte dans le préavis, dates à la place de « hier » et « aujourd'hui », transfert vers une autre société annoncé (C16-317 à C16-319).
+- [x] v0.3091.0 : Audit 360°, chantier 16, notifications, tours 175 à 177 : date d'effacement exacte dans le préavis, dates à la place de « hier » et « aujourd'hui », transfert vers une autre société annoncé (C16-317 à C16-319).
 - [ ] Audit 360°, chantier 16, notifications, tours 178 à 180 : deux restaurants du même nom, restaurant ou salarié renommé, plus rien à suivre (C16-320 à C16-323).
+- [ ] Audit 360°, chantier 16, notifications, tours 181 à 183 : envois au même instant, tablette sans réseau (C16-324 à C16-326).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).

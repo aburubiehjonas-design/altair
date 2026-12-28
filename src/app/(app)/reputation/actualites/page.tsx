@@ -91,7 +91,13 @@ function PostCard({
           </Badge>
         )}
       </div>
-      {closed && (
+      {/* Retenue avant l'envoi, mot interdit, alcool : dit à côté de « Valider », pas seulement une fois ouverte (C04-374). */}
+      {p.status === "brouillon" && p.lastError && (
+        <p className="mt-1 text-xs font-medium text-warning" data-gpost-reason>
+          {p.lastError}
+        </p>
+      )}
+      {closed && !(p.status === "brouillon" && p.lastError) && (
         <p className="mt-1 text-xs font-medium text-warning" data-gpost-shut>
           {CLOSED_THAT_DAY}
         </p>
