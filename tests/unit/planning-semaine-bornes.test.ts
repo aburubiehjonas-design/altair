@@ -72,7 +72,11 @@ describe("repos", () => {
     expect(textes([s("07", "17:00", "22:00"), s("08", "08:59", "14:00")], { regime: "dirigeant" })).toEqual([]);
   });
   it("services collés : ni chevauchement ni repos ; une minute commune : chevauchement", () => {
-    expect(textes([s("08", "09:00", "12:00"), s("08", "12:00", "15:00")])).toEqual([]);
+    expect(textes([s("08", "09:00", "12:00"), s("08", "12:00", "14:59")])).toEqual([]);
+    // Deux services collés font un seul travail d'affilée : la pause est due dès 6 h.
+    expect(textes([s("08", "09:00", "12:00"), s("08", "12:00", "15:00")])).toEqual([
+      "Shift de 6h le 08/12 : pause de 20 min dès 6 h (C. trav. L3121-16)",
+    ]);
     expect(textes([s("08", "09:00", "12:00"), s("08", "11:59", "15:00")])).toEqual([
       "Deux shifts se chevauchent le 08/12",
     ]);

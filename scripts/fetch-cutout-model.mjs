@@ -11,8 +11,9 @@ const file = path.join(dir, "u2netp.onnx");
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 if (existsSync(file) && sha(readFileSync(file)) === SHA) process.exit(0);
 mkdirSync(dir, { recursive: true });
+// Le serveur refuse parfois (403) quand beaucoup de contrôles tournent ensemble : on insiste un peu plus d'une minute.
 let last;
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 6; i++) {
   try {
     const r = await fetch(URL, { redirect: "follow" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -24,7 +25,7 @@ for (let i = 0; i < 3; i++) {
     process.exit(0);
   } catch (e) {
     last = e;
-    await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+    await new Promise((r) => setTimeout(r, 5000 * (i + 1)));
   }
 }
 console.error("Téléchargement du modèle de détourage impossible :", last);

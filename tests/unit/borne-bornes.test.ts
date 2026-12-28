@@ -68,6 +68,7 @@ describe("pointages gardés sur la tablette", () => {
       ...carte(),
       status: "en_cours",
       missed: null,
+      forgottenIn: null,
       next: ["break_start", "out"],
       breakSince: null,
       clocked: { in: "11:00", out: null, breakMinutes: 20 },
