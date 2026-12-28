@@ -370,26 +370,41 @@ export async function listReadings(
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const r = schema.temperatureReadings;
-  return (
-    dbx
-      .select({
-        reading: r,
-        equipmentName: schema.equipment.name,
-        equipmentKind: schema.equipment.kind,
-        establishmentName: schema.establishments.name,
-        by: readingAuthor,
-      })
-      .from(r)
-      .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
-      .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
-      .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
-      .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
-      .where(readingsWhere(ctx, establishmentIds, period, opts))
-      // L'identifiant départage deux relevés de la même seconde : sinon une ligne pouvait paraître sur deux pages.
-      .orderBy(desc(r.readAt), asc(schema.equipment.position), asc(r.id))
-      .limit(opts.limit ?? 5000)
-      .offset(opts.offset ?? 0)
-  );
+  // L'identifiant départage deux relevés de la même seconde : sinon une ligne pouvait paraître sur deux pages.
+  const ordre = [desc(r.readAt), asc(schema.equipment.position), asc(r.id)] as const;
+  // Une page de la liste : ses lignes d'abord, leurs noms ensuite. Le nom de l'auteur était cherché, et son accès contrôlé,
+  // pour chaque relevé du mois, afin d'en montrer 100 (C10-146).
+  const page =
+    opts.limit === undefined
+      ? readingsWhere(ctx, establishmentIds, period, opts)
+      : inArray(
+          r.id,
+          dbx
+            .select({ id: r.id })
+            .from(r)
+            .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
+            .where(readingsWhere(ctx, establishmentIds, period, opts))
+            .orderBy(...ordre)
+            .limit(opts.limit)
+            .offset(opts.offset ?? 0),
+        );
+  return dbx
+    .select({
+      reading: r,
+      equipmentName: schema.equipment.name,
+      equipmentKind: schema.equipment.kind,
+      establishmentName: schema.establishments.name,
+      by: readingAuthor,
+    })
+    .from(r)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+    .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
+    .where(page)
+    .orderBy(...ordre)
+    .limit(opts.limit ?? 5000)
+    .offset(opts.limit === undefined ? (opts.offset ?? 0) : 0);
 }
 
 /**
