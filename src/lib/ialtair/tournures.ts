@@ -2410,6 +2410,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?!.*(?<= |^)(?:temperatures?|stocks?|allergenes?|combien)(?= |$))(?=.*(?<= |^)(?:notifications?|alertes?)(?= |$))(?=.*(?<= |^)(?:trop|couper?|desactiver|arreter|stop|enlever|moins|supprimer|plus recevoir|reduire)(?= |$)).+$/,
     "comment choisir mes notifications",
   ],
+  // « J'ai trop de stock de vin » : comment l'écouler, et non l'inventaire. Le produit reste dit pour la suite.
+  [
+    /^(?:j ai|on a|il y a) (?:beaucoup )?trop de stocks?( (?:de |d )(?!quoi|quels?|quelles?)[a-z ]+)$/,
+    (m) => `j ai trop de stock${m[1]} a ecouler comment faire`,
+  ],
   // Tour 150. « Je peux m'offrir un four à 4 000 € ? » : la banque, une fois cette somme partie.
   [
     /^(?:est ce que )?(?:je peux |on peut |j ai |on a )(?:me |m |se |s |nous )?(?:offrir|payer|permettre|les moyens d acheter|les moyens de payer|de quoi acheter|de quoi payer) (un|une|des) (?!.*(?:salariee?|serveu|cuisini|commis|plongeu|extra|apprenti|personne|employe|barman|chef))((?:[a-z]+ ){1,4})(?:a |de |pour )?(\d+) ?(?:€|euros?)$/,

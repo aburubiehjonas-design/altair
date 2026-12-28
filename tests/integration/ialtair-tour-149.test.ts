@@ -170,6 +170,7 @@ describe("tour 150", () => {
     [["Un salarié a cassé le mixeur"], /Casse ou perte/],
     [["Est-ce que je peux me payer un salarié en plus à 1800 euros ?"], /Ventes pour financer/],
     [["Un salarié a cassé un verre", "je lui fais payer ?"], /Casse ou perte/],
+    [["J'ai trop de stock de vin"], /Écouler un stock/],
     [["J'ai une amende à payer"], /amende/],
     [["Je veux recruter un cuisinier", "à combien je le paie ?"], /Quel salaire proposer/],
     [["Le congélateur a dégivré cette nuit", "la viande est encore froide"], /Que jeter/],
