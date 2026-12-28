@@ -30,6 +30,9 @@ import { listPosts, schedulePost } from "@/lib/services/marketing/social";
 import { saveSocialSettings } from "@/lib/services/marketing/social-reglages";
 import { addDaysIso, parisDay, parisInstant } from "@/lib/social/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // v0.164 : tuile Activité, pertes de préparation, photo du plat et médiathèque. Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

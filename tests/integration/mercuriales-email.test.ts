@@ -467,7 +467,7 @@ describe("Mercuriales reçues par e-mail", () => {
         },
       ],
     });
-    const le = new Date("2027-01-10T09:00:00Z");
+    const le = new Date(Date.now() + 14 * 86_400_000); // deux semaines plus tard : l'adresse n'est plus « inondée »
     const rows = (messageId: string) =>
       db
         .select({ messageId: M.messageId, status: M.status, error: M.error, fileName: M.fileName, content: M.content })

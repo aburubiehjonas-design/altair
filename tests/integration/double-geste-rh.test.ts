@@ -13,6 +13,9 @@ import { addCoverage } from "@/lib/services/team/employee-file";
 import { requestAbsence } from "@/lib/services/team/employee-demandes";
 import { createShift, duplicateWeek, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Double appui, ou nouvel essai après une coupure alors que le premier envoi était passé : une seule ligne. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>;

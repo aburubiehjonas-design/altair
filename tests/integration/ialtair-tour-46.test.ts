@@ -10,6 +10,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 const NOW = new Date("2026-12-24T11:00:00Z");
 const vue: Vue = {
