@@ -8,13 +8,14 @@ import { and, asc, between, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
-import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { addDaysIso } from "@/lib/haccp/kitchen-labels";
+import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const nextDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-export type OpenedStatus = "depassee" | "aujourdhui" | "demain";
+export type OpenedStatus = "depassee" | "aujourdhui" | "demain" | "fermeture";
 export type OpenedProduct = {
   id: string;
   productLabel: string;
@@ -26,8 +27,8 @@ export type OpenedProduct = {
   status: OpenedStatus;
 };
 
-/** Fermeture la plus longue remontée (congés compris). */
-const CLOSED_LOOKBACK_DAYS = 30;
+/** Fermeture la plus longue suivie, avant comme après : 92 jours, le maximum d'une fermeture notée (`addClosure`). */
+const CLOSED_DAYS_MAX = 92;
 
 /** Statut d'une DLC secondaire par rapport au jour (AAAA-MM-JJ). */
 export function openedStatus(dlc: string, today: string): OpenedStatus | null {
@@ -37,12 +38,26 @@ export function openedStatus(dlc: string, today: string): OpenedStatus | null {
   return null;
 }
 
+/** Premier jour ouvert en partant de `day` vers le passé (-1) ou l'avenir (1). Le plus souvent, c'est `day` lui-même. */
+async function premierOuvert(dbx: DB, establishmentId: string, day: string, sens: -1 | 1) {
+  if (await openOnDay(dbx, establishmentId, day)) return day;
+  const days = Array.from({ length: CLOSED_DAYS_MAX }, (_, i) => addDaysIso(day, sens * (i + 1)));
+  const open = await openDaysOf(dbx, [establishmentId], days);
+  return days.find((d) => open.has(`${establishmentId}|${d}`)) ?? days.at(-1)!;
+}
+
 /** Premier jour encore rappelé : la veille, ou le dernier jour ouvert s'il est plus ancien (C01-006). */
-async function debutRappel(dbx: DB, establishmentId: string, today: string) {
-  let from = previousDay(today);
-  for (let i = 0; i < CLOSED_LOOKBACK_DAYS && !(await openOnDay(dbx, establishmentId, from)); i++)
-    from = previousDay(from);
-  return from;
+const debutRappel = (dbx: DB, establishmentId: string, today: string) =>
+  premierOuvert(dbx, establishmentId, previousDay(today), -1);
+
+/**
+ * Dernier jour annoncé : demain ; si le restaurant ferme demain, jusqu'à la veille de la réouverture (appli HACCP, tour 165).
+ * Une sauce valable jusqu'au milieu des congés n'était signalée qu'au retour, périmée.
+ */
+async function finRappel(dbx: DB, establishmentId: string, today: string) {
+  const demain = nextDay(today);
+  const reprise = await premierOuvert(dbx, establishmentId, demain, 1);
+  return reprise === demain ? demain : previousDay(reprise);
 }
 
 /** Le même jour pour le registre de décongélation : un produit dépassé avant lui n'est plus « à jeter » (C01-274). */
@@ -58,7 +73,7 @@ export async function expiredWatchStart(
 }
 
 /**
- * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui ou de demain, étiquette non annulée, quel
+ * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, quel
  * que soit son âge : une sauce ouverte il y a deux mois et valable deux mois est aussi à jeter (C01-109). Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
  * qui a expiré le premier jour fermé est encore signalé (C01-006), alors qu'il disparaissait sans avoir été vu.
  */
@@ -71,7 +86,10 @@ export async function openedProductsWatch(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = parisDay(now);
-  const from = await debutRappel(dbx, establishmentId, today);
+  const [from, to] = await Promise.all([
+    debutRappel(dbx, establishmentId, today),
+    finRappel(dbx, establishmentId, today),
+  ]);
   const T = schema.traceLabels;
   const rows = await dbx
     .select({
@@ -90,12 +108,12 @@ export async function openedProductsWatch(
         eq(T.establishmentId, establishmentId),
         isNull(T.cancelledAt),
         inArray(T.usage, ["ouverture", "production", "decongelation"]),
-        between(T.dlc, from, nextDay(today)),
+        between(T.dlc, from, to),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));
   return rows.flatMap((r) => {
-    const status = r.dlc ? openedStatus(r.dlc, today) : null;
+    const status = r.dlc ? (openedStatus(r.dlc, today) ?? "fermeture") : null;
     return status
       ? [
           {

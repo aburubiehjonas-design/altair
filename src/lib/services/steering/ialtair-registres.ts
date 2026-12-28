@@ -104,11 +104,12 @@ async function entames(d: Demande): Promise<Bloc> {
     await Promise.all(lus(d).map(async (s) => (await openedProductsWatch(d.ctx, s.id, d.now)).map((x) => ({ s, x }))))
   ).flat();
   const n = (etat: string) => xs.filter(({ x }) => x.status === etat).length;
-  const [depasses, ceJour, demain] = [n("depassee"), n("aujourdhui"), n("demain")];
+  const [depasses, ceJour, demain, fermeture] = [n("depassee"), n("aujourdhui"), n("demain"), n("fermeture")];
   const parts = [
     ...(depasses ? [`${pluriel(depasses, "produit")} à jeter, date dépassée`] : []),
     ...(ceJour ? [`${pluriel(ceJour, "produit")} à utiliser aujourd'hui au plus tard`] : []),
     ...(demain ? [`${pluriel(demain, "produit")} pour demain`] : []),
+    ...(fermeture ? [`${pluriel(fermeture, "produit")} pendant la fermeture`] : []),
   ];
   return blocChiffres("haccp", d, null, {
     titre: "Produits entamés et préparations",
@@ -122,7 +123,9 @@ async function entames(d: Demande): Promise<Bloc> {
       xs.map(({ s, x }) => [
         avecSite(d, s.name, x.productionName ?? x.productLabel),
         jour(x.dlc),
-        x.status === "depassee" ? "À jeter" : x.status === "aujourdhui" ? "Dernier jour" : "Demain",
+        { depassee: "À jeter", aujourdhui: "Dernier jour", demain: "Demain", fermeture: "Pendant la fermeture" }[
+          x.status
+        ],
       ]),
       ["Produit", "Date limite", "État"],
       "produits",

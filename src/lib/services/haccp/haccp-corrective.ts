@@ -698,9 +698,12 @@ async function openByPlanning(dbx: DB, unset: { est: string; day: string }[], ou
     );
   const onDay = new Set(planned.map((p) => `${p.est}|${p.day}`)),
     inWeek = new Set(planned.map((p) => `${p.est}|${weekOf(p.day)}`));
+  // Une lecture par établissement pour tous ses jours hors planning, et non une par jour.
+  const libres = new Map<string, string[]>();
   for (const { est, day } of unset)
-    if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`) || (await activityOnDay(dbx, est, day)))
-      out.add(`${est}|${day}`);
+    if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`)) out.add(`${est}|${day}`);
+    else libres.set(est, [...(libres.get(est) ?? []), day]);
+  for (const [est, jours] of libres) for (const day of await joursTravailles(dbx, est, jours)) out.add(`${est}|${day}`);
 }
 
 /** Une privatisation ferme les réservations un jour ou deux, cuisine ouverte ; à partir de trois jours de suite, ce sont des congés. */
