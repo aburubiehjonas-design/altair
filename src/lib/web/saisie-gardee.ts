@@ -75,6 +75,8 @@ export type Saisie = {
   prenom?: string | null;
   /** Un fichier était choisi : le navigateur ne permet pas de le remettre, le message le dit. */
   fichier?: boolean;
+  /** Champs secrets qui étaient remplis (n° de sécurité sociale, IBAN) : leur nom seul, jamais ce qui était tapé. */
+  aRetaper?: string[];
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
   tapeLe?: number;
   /** Ce qui était enregistré quand la personne a commencé : empreinte (`version-vue.ts`) ou champs lus (`saisie-fusion.ts`). */
@@ -85,7 +87,7 @@ export type Saisie = {
   fenetre?: string;
 };
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre">;
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre" | "aRetaper">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
@@ -117,6 +119,17 @@ function champsDe(form: HTMLFormElement): Element[] {
       !e.matches(SECRET),
   );
 }
+
+/** Vidé sans un mot, un IBAN manquait à la fiche enregistrée ensuite (C11-183). Un mot de passe vide se voit, il est exigé. */
+function secretsRemplis(form: HTMLFormElement): string[] {
+  return Array.from(form.elements)
+    .filter((e): e is HTMLInputElement => e instanceof HTMLInputElement && e.type !== "password" && !!e.value)
+    .filter((e) => e.matches(SECRET))
+    .flatMap((e) => e.labels?.[0]?.textContent?.replace("*", "").trim() || []);
+}
+/** Suite du message « Votre saisie est revenue ». */
+export const rappelSecrets = (s: { aRetaper?: string[] }) =>
+  s.aRetaper?.length ? ` Par sécurité, à retaper : ${s.aRetaper.join(", ")}.` : "";
 
 /** Fiche visée par le formulaire (champs cachés « …id ») : la saisie d'une fiche ne va jamais dans une autre. */
 function idsDe(form: HTMLFormElement): string {
@@ -173,7 +186,9 @@ function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
   const debut = debutDe(form);
   const fenetre = form.closest?.("dialog")?.getAttribute("aria-label");
+  const aRetaper = secretsRemplis(form);
   return {
+    ...(aRetaper.length ? { aRetaper } : {}),
     ...(fenetre ? { fenetre } : {}),
     ...(Object.keys(debut).length ? { debut } : {}),
     ...ouverture(form),
