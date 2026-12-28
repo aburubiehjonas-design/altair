@@ -33,18 +33,24 @@ import {
 } from "@/lib/services/marketing/google-posts-commun";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 
+const JOUR = "Jour de la semaine invalide.";
+const PAR_SEMAINE = "Entre 1 et 7 par semaine.";
+const PREPARATION = "Préparation : entre 12 et 168 heures avant.";
+const NOTE_MIN = "Note minimale : 4 ou 5.";
 export const settingsSchema = z
   .object({
     enabled: bool,
     scheduleMode: z.enum(["weekdays", "per_week"], { message: "Rythme invalide." }),
-    weekdays: z.array(z.coerce.number().int().min(1).max(7)).transform((a) => [...new Set(a)].sort()),
-    perWeek: z.coerce.number().int().min(1, "Entre 1 et 7 par semaine.").max(7, "Entre 1 et 7 par semaine."),
+    weekdays: z
+      .array(z.coerce.number(JOUR).int(JOUR).min(1, JOUR).max(7, JOUR))
+      .transform((a) => [...new Set(a)].sort()),
+    perWeek: z.coerce.number(PAR_SEMAINE).int(PAR_SEMAINE).min(1, PAR_SEMAINE).max(7, PAR_SEMAINE),
     postTime: hhmm,
     leadHours: z.coerce
-      .number()
+      .number(PREPARATION)
       .int("Préparation : nombre d'heures sans virgule.")
-      .min(12, "Préparation : entre 12 et 168 heures avant.")
-      .max(168, "Préparation : entre 12 et 168 heures avant."),
+      .min(12, PREPARATION)
+      .max(168, PREPARATION),
     srcMenu: bool,
     srcEvents: bool,
     srcHours: bool,
@@ -52,7 +58,7 @@ export const settingsSchema = z
     srcSeasonal: bool,
     srcReviews: bool,
     srcPhotos: bool,
-    reviewMinRating: z.coerce.number().int().min(4, "Note minimale : 4 ou 5.").max(5, "Note minimale : 4 ou 5."),
+    reviewMinRating: z.coerce.number(NOTE_MIN).int(NOTE_MIN).min(4, NOTE_MIN).max(5, NOTE_MIN),
     defaultCtaType: z
       .string()
       .optional()
@@ -62,10 +68,11 @@ export const settingsSchema = z
     defaultCtaUrl: z
       .string()
       .trim()
+      .max(2000, "Adresse du bouton trop longue : 2 000 caractères au plus.")
       .optional()
       .nullable()
       .transform((v) => v || null),
-    language: z.enum(["fr", "en"]).default("fr"),
+    language: z.enum(["fr", "en"], { message: "Langue invalide." }).default("fr"),
   })
   // « Appeler » compose le téléphone de la fiche : l'adresse laissée dans le champ (lien « Réserver » proposé) ne compte pas.
   .transform((v) => (v.defaultCtaType === "CALL" ? { ...v, defaultCtaUrl: null } : v))

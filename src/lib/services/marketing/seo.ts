@@ -54,7 +54,7 @@ const url = z
 const list = (max: number, each: number, label: string) =>
   z
     .string()
-    .max(2000)
+    .max(2000, `${label} : 2 000 caractères au plus en tout.`)
     .transform((v) => [
       ...new Set(
         v
@@ -73,11 +73,11 @@ export const seoProfileSchema = z.object({
   priceRange: z
     .string()
     .refine((v) => v === "" || (PRICE_RANGES as readonly string[]).includes(v), "Gamme de prix invalide"),
-  phone: z.string().trim().max(30),
+  phone: z.string().trim().max(30, "Un seul numéro de téléphone dans cette case (ex. 06 12 34 56 78)."),
   email: z
     .string()
     .trim()
-    .max(200)
+    .max(200, "Adresse e-mail trop longue : 200 caractères au plus.")
     .refine(
       (v) => v === "" || z.string().email().safeParse(v).success,
       "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",

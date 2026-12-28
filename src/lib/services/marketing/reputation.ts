@@ -82,7 +82,7 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const httpsUrl = z
   .string()
   .trim()
-  .max(500)
+  .max(500, "Lien trop long : 500 caractères au plus.")
   .optional()
   .nullable()
   .or(z.literal(""))
@@ -105,14 +105,14 @@ export const reviewSchema = z.object({
   author: z
     .string()
     .trim()
-    .max(120)
+    .max(120, "Nom du client trop long : 120 caractères au plus.")
     .optional()
     .nullable()
     .transform((v) => v || null),
   text: z
     .string()
     .trim()
-    .max(5000)
+    .max(5000, "Avis trop long : 5 000 caractères au plus.")
     .optional()
     .nullable()
     .transform((v) => v || null),
@@ -1055,7 +1055,7 @@ export async function saveSettings(
       signature: z
         .string()
         .trim()
-        .max(200)
+        .max(200, "Signature trop longue : 200 caractères au plus.")
         .optional()
         .nullable()
         .transform((x) => x || null),
