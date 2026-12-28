@@ -1,5 +1,7 @@
 /** Ventes détaillées : tickets reconstitués, recherche et tri (FIN-SALES-006). */
+import { compareNoms } from "@/lib/format/ordre";
 import { D, toDecimal } from "./decimal";
+import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
 import { type DataStatus, weakestStatus } from "./data-status";
 import { serviceMinutes, type ServicePeriod } from "./service-periods";
@@ -80,8 +82,40 @@ const timeRank = (t: string | null | undefined, missing: number) => (t ? service
 
 const sumOpt = (vals: (string | null | undefined)[]): string | null => {
   const present = vals.filter((v): v is string => v !== null && v !== undefined);
-  return present.length ? Money.sum(present.map((v) => Money.of(v))).toFixed() : null;
+  return present.length ? sumOf(present).toFixed() : null;
 };
+const sumOf = (vals: readonly string[]): Money => {
+  const sum = new ExactSum();
+  for (const v of vals) sum.add(v);
+  return sum.toMoney();
+};
+
+/** Lignes d'un ticket prêtes à afficher. */
+const ticketLines = (
+  sorted: readonly DetailLineInput[],
+  periods?: ReadonlyMap<string, readonly ServicePeriod[]>,
+): TicketLine[] =>
+  sorted.map((x) => ({
+    id: x.id,
+    lineRef: x.lineRef ?? null,
+    soldTime: x.soldTime ? x.soldTime.slice(0, 5) : null,
+    product: x.product ?? null,
+    productCode: x.productCode ?? null,
+    category: x.category ?? null,
+    quantity: x.quantity ?? null,
+    amountHt: Money.of(x.amountHt).toFixed(),
+    vatRate: x.vatRate,
+    vatAmount: Money.of(x.vatAmount).toFixed(),
+    amountTtc: Money.of(x.amountTtc).toFixed(),
+    discountTtc: x.discountTtc ? Money.of(x.discountTtc).toFixed() : null,
+    compTtc: x.compTtc ? Money.of(x.compTtc).toFixed() : null,
+    serverName: x.serverName ?? null,
+    tableLabel: x.tableLabel ?? null,
+    channel: x.channel ?? null,
+    service: lineService(x, periods),
+    status: x.status,
+    batchId: x.batchId,
+  }));
 
 /**
  * Regroupe les lignes par ticket (établissement, date, numéro). Les lignes de paiement du format v2 sont rattachées à
@@ -112,12 +146,12 @@ export function buildTickets(
     const sorted = [...ls].sort(
       (a, b) =>
         timeRank(a.soldTime, Infinity) - timeRank(b.soldTime, Infinity) ||
-        (a.lineRef ?? "").localeCompare(b.lineRef ?? "", "fr", { numeric: true }),
+        compareNoms(a.lineRef ?? "", b.lineRef ?? ""),
     );
     const first = sorted[0]!;
-    const ht = Money.sum(ls.map((x) => Money.of(x.amountHt)));
-    const ttc = Money.sum(ls.map((x) => Money.of(x.amountTtc)));
-    const vat = Money.sum(ls.map((x) => Money.of(x.vatAmount)));
+    const ht = sumOf(ls.map((x) => x.amountHt));
+    const ttc = sumOf(ls.map((x) => x.amountTtc));
+    const vat = sumOf(ls.map((x) => x.vatAmount));
     const servers = [
       ...new Map(
         ls.filter((x) => x.serverName?.trim()).map((x) => [normalizeLabelKey(x.serverName!), x.serverName!.trim()]),
@@ -126,7 +160,7 @@ export function buildTickets(
     const covered = ls.filter((x) => x.covers !== null && x.covers !== undefined);
     const qtyAll = ls.every((x) => x.quantity);
     const p = pays.get(key) ?? [];
-    const paid = p.length ? Money.sum(p.map((x) => Money.of(x.amountTtc))) : null;
+    const paid = p.length ? sumOf(p.map((x) => x.amountTtc)) : null;
     const gap = paid ? paid.sub(ttc) : null;
     const discount = sumOpt(ls.map((x) => x.discountTtc));
     const comp = sumOpt(ls.map((x) => x.compTtc));
@@ -134,7 +168,9 @@ export function buildTickets(
     const flags: TicketFlag[] = [];
     if (
       ls.some(
-        (x) => Money.of(x.amountTtc).isNegative() || (x.quantity && toDecimal(x.quantity, "quantité").isNegative()),
+        (x) =>
+          (x.amountTtc.includes("-") && Money.of(x.amountTtc).isNegative()) ||
+          (x.quantity?.includes("-") && toDecimal(x.quantity, "quantité").isNegative()),
       )
     )
       flags.push("refund");
@@ -146,6 +182,7 @@ export function buildTickets(
     if (v !== 2) flags.push("v1");
     const firstWith = <K extends keyof DetailLineInput>(k: K) =>
       sorted.find((x) => x[k] !== null && x[k] !== undefined && String(x[k]).trim() !== "")?.[k] ?? null;
+    let lignes: TicketLine[] | undefined;
     out.push({
       key,
       establishmentId: first.establishmentId,
@@ -170,34 +207,17 @@ export function buildTickets(
       formatVersion: v,
       status: weakestStatus(ls.map((x) => x.status)),
       batchIds: [...new Set(ls.map((x) => x.batchId))],
-      lines: sorted.map((x) => ({
-        id: x.id,
-        lineRef: x.lineRef ?? null,
-        soldTime: x.soldTime ? x.soldTime.slice(0, 5) : null,
-        product: x.product ?? null,
-        productCode: x.productCode ?? null,
-        category: x.category ?? null,
-        quantity: x.quantity ?? null,
-        amountHt: Money.of(x.amountHt).toFixed(),
-        vatRate: x.vatRate,
-        vatAmount: Money.of(x.vatAmount).toFixed(),
-        amountTtc: Money.of(x.amountTtc).toFixed(),
-        discountTtc: x.discountTtc ? Money.of(x.discountTtc).toFixed() : null,
-        compTtc: x.compTtc ? Money.of(x.compTtc).toFixed() : null,
-        serverName: x.serverName ?? null,
-        tableLabel: x.tableLabel ?? null,
-        channel: x.channel ?? null,
-        service: lineService(x, periods),
-        status: x.status,
-        batchId: x.batchId,
-      })),
+      // Écrites à la demande : une page affiche 50 tickets, la période en compte des milliers (vitesse, tour 96).
+      get lines() {
+        return (lignes ??= ticketLines(sorted, periods));
+      },
     });
   }
   return out.sort(
     (a, b) =>
       b.businessDate.localeCompare(a.businessDate) ||
       timeRank(b.time, -1) - timeRank(a.time, -1) ||
-      b.ticketRef.localeCompare(a.ticketRef, "fr", { numeric: true }),
+      compareNoms(b.ticketRef, a.ticketRef),
   );
 }
 
