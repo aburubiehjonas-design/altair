@@ -7,7 +7,7 @@ import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
-import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
+import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
@@ -16,6 +16,7 @@ import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+import { todayParis } from "@/lib/web/scope";
 
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
@@ -65,6 +66,31 @@ const RESULTAT: Record<string, string> = {
 /** « Résultat de la dernière analyse », « la prochaine analyse » : le registre du laboratoire. */
 export async function analyses(d: Demande): Promise<Bloc> {
   const vus = await chacun(d, (id) => labOverview(d.ctx, id, d.now));
+  // « Les analyses de novembre » : celles de ces dates, au lieu de la seule dernière (C01-405).
+  const p = /(?<= |^)prochaine?s?(?= |$)/.test(d.texte) ? undefined : d.periode?.entiere;
+  if (p) {
+    const xs = vus.flatMap(({ s, r }) =>
+      r.visits.filter((v) => !v.cancelledAt && v.visitOn >= p.from && v.visitOn <= p.to).map((v) => ({ s, v })),
+    );
+    const n = (resultat: string) => xs.filter(({ v }) => v.result === resultat).length;
+    const [mauvaises, attendues] = [n("non_conforme"), n("en_attente")];
+    return blocChiffres("haccp", d, null, {
+      titre: "Analyses du laboratoire",
+      texte: xs.length
+        ? `${pluriel(xs.length, "prélèvement noté", "prélèvements notés")} : ${periodeTexte(p)}${mauvaises ? `, dont ${mauvaises} non ${mauvaises > 1 ? "conformes" : "conforme"}` : ""}${attendues ? `, ${pluriel(attendues, "résultat")} encore attendu${attendues > 1 ? "s" : ""}` : ""}.`
+        : `Aucun prélèvement de laboratoire n'est noté : ${periodeTexte(p)}.`,
+      chiffres: [],
+      certitude: xs.length ? "sure" : "absente",
+      sources: ["HACCP › laboratoire"],
+      ...lignesDe(
+        xs.map(({ s, v }) => [avecSite(d, s.name, jour(v.visitOn)), RESULTAT[v.result] ?? v.result]),
+        ["Prélèvement du", "Résultat"],
+        "prélèvements",
+      ),
+      aSavoir: nonLus(d),
+      liens: [lienSite(d, "/haccp/laboratoire", "Voir les analyses")],
+    });
+  }
   const connus = vus.filter(({ r }) => r.contract || r.visits.some((v) => !v.cancelledAt));
   return blocChiffres("haccp", d, null, {
     titre: "Analyses du laboratoire",
@@ -127,12 +153,52 @@ export async function thermometres(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « La checklist d'hier a été faite ? » : les passages notés à cette date, et les listes restées sans passage (C01-404). */
+async function listesPassees(d: Demande, p: { from: string; to: string }): Promise<Bloc> {
+  const mot = MOMENT.exec(d.texte)?.[1];
+  const vise = (nom: string) => !mot || nom.toLowerCase().includes(mot);
+  const faites = (
+    await listChecklistRuns(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+    )
+  ).filter((x) => !x.run.cancelledAt && vise(x.run.templateName));
+  const vues = new Set(faites.map((x) => x.run.templateId));
+  const sans = (await chacun(d, (id) => listChecklistTemplates(d.ctx, id, { now: d.now }))).flatMap(({ s, r }) =>
+    r
+      .filter((x) => vise(x.template.name) && !vues.has(x.template.id) && serviceDay(x.template.createdAt) <= p.to)
+      .map((x) => avecSite(d, s.name, x.template.name)),
+  );
+  return blocChiffres("haccp", d, null, {
+    titre: "Listes de contrôle",
+    texte: `${faites.length ? pluriel(faites.length, "liste remplie", "listes remplies") : "Aucune liste remplie"} : ${periodeTexte(p)}.${sans.length ? ` Sans aucun passage noté : ${sans.slice(0, 5).join(", ")}${sans.length > 5 ? ` et ${pluriel(sans.length - 5, "autre")}` : ""}.` : ""}`,
+    chiffres: [],
+    certitude: faites.length || sans.length ? "sure" : "absente",
+    sources: ["HACCP › listes de contrôle"],
+    ...lignesDe(
+      faites.map(({ run: r, establishmentName }) => [
+        avecSite(d, establishmentName, r.templateName),
+        quand(r.doneAt),
+        r.noCount ? `${pluriel(r.noCount, "point")} non ${r.noCount > 1 ? "conformes" : "conforme"}` : "Conforme",
+      ]),
+      ["Liste", "Remplie le", "Résultat"],
+      "listes",
+    ),
+    aSavoir: ["Un jour de fermeture, aucune liste n'est attendue.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/historique?m=checklists", "Voir l'historique")],
+  });
+}
+
+const MOMENT = /(?<= |^)(ouverture|fermeture)(?= |$)/;
 /** « La checklist d'ouverture est faite ? » : les listes de contrôle, faites ou non aujourd'hui. */
 export async function listes(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere;
+  if (p && p.from <= d.today && !(p.from === d.today && p.to === d.today)) return listesPassees(d, p);
   const toutes = (await chacun(d, (id) => listChecklistTemplates(d.ctx, id, { now: d.now }))).flatMap(({ s, r }) =>
     r.map((x) => ({ s, ...x })),
   );
-  const mot = /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(d.texte)?.[1];
+  const mot = MOMENT.exec(d.texte)?.[1];
   const visees = mot ? toutes.filter((x) => x.template.name.toLowerCase().includes(mot)) : toutes;
   const xs = visees.length ? visees : toutes;
   const faites = xs.filter((x) => x.doneToday > 0).length;
@@ -167,9 +233,10 @@ export async function listes(d: Demande): Promise<Bloc> {
 
 /** « Décongélations en cours » : les étiquettes de décongélation encore valables. */
 export async function decongelations(d: Demande): Promise<Bloc> {
-  const jourHaccp = serviceDay(d.now);
+  // Date limite d'une étiquette : le vrai jour du calendrier, comme sur la page, même avant 4 h du matin (C01-408).
+  const today = todayParis(d.now);
   const xs = (await chacun(d, (id) => listKitchenLabels(d.ctx, id, { kind: "decongelation", days: 30 }, d.now)))
-    .flatMap(({ s, r }) => r.filter((x) => !x.cancelledAt && x.dlc >= jourHaccp).map((x) => ({ s, x })))
+    .flatMap(({ s, r }) => r.filter((x) => !x.cancelledAt && x.dlc >= today).map((x) => ({ s, x })))
     .sort((a, b) => a.x.dlc.localeCompare(b.x.dlc));
   return blocChiffres("haccp", d, null, {
     titre: "Décongélations en cours",
@@ -184,7 +251,7 @@ export async function decongelations(d: Demande): Promise<Bloc> {
         avecSite(d, s.name, x.productLabel),
         quand(x.producedAt),
         jour(x.dlc),
-        x.dlc === jourHaccp ? "Dernier jour" : "En cours",
+        x.dlc === today ? "Dernier jour" : "En cours",
       ]),
       ["Produit", "Sorti le", "À utiliser avant", "État"],
       "produits",

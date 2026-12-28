@@ -1,4 +1,5 @@
 /** IA.LTAIR répond d'après les registres de l'appli HACCP (tour 132). */
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -6,8 +7,14 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { addHygieneProof } from "@/lib/services/haccp/haccp-personnel";
+import { createSensor } from "@/lib/services/haccp/haccp-sensors";
+import { printKitchenLabel } from "@/lib/services/haccp/kitchen-labels";
 import { exemples, indiceQuestion } from "@/lib/services/steering/ialtair-exemples";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
+import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const vue: Vue = {
@@ -291,6 +298,116 @@ describe("registres remplis", () => {
       expect((await cuisine("C'est quand la DLC du lait annulé ?")).texte).toContain(
         "Aucune étiquette des 90 derniers jours",
       );
+    });
+  });
+  describe("dates, analyses, personnel et sondes (C01-404 à 408)", () => {
+    beforeAll(async () => {
+      const { ouverture, fermeture } = {
+        ouverture: await saveChecklistTemplate(A.ctx, null, liste("Ouverture bar")),
+        fermeture: await saveChecklistTemplate(A.ctx, null, liste("Fermeture cuisine")),
+      };
+      await db
+        .update(schema.checklistTemplates)
+        .set({ createdAt: new Date("2026-12-01T08:00:00Z") })
+        .where(inArray(schema.checklistTemplates.id, [ouverture.id, fermeture.id]));
+      await db.insert(schema.checklistRuns).values({
+        ...org(),
+        templateId: ouverture.id,
+        templateName: "Ouverture bar",
+        answers: [{ label: "Plan propre", answer: "oui", comment: null }],
+        yesCount: 1,
+        noCount: 0,
+        naCount: 0,
+        doneAt: new Date("2026-12-23T08:00:00Z"),
+        recordedBy: A.userId,
+      });
+      const salarie = (firstName: string) =>
+        createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName, birthName: "Fictif" });
+      const l = await salarie("Lina");
+      await salarie("Marc");
+      await addHygieneProof(A.ctx, { establishmentId: est, employeeId: l.id, doneOn: "2025-03-10" }, null);
+      const frigo = await saveEquipment(A.ctx, null, {
+        establishmentId: est,
+        name: "Frigo essai",
+        kind: "refrigerateur",
+        tempMin: "0",
+        tempMax: "4",
+      } as never);
+      const { sensor } = await createSensor(A.ctx, { equipmentId: frigo.id, name: "Sonde essai" });
+      await db
+        .update(schema.temperatureSensors)
+        .set({ createdAt: new Date("2026-12-01T08:00:00Z"), lastSeenAt: new Date("2026-12-20T08:00:00Z") })
+        .where(eq(schema.temperatureSensors.id, sensor.id));
+      await db.insert(schema.labVisits).values([
+        { ...org(), visitOn: "2026-11-12", result: "non_conforme", recordedBy: A.userId },
+        { ...org(), visitOn: "2026-12-15", result: "conforme", recordedBy: A.userId },
+      ]);
+    });
+    const liste = (name: string) => ({ establishmentId: est, name, items: ["Plan propre"] });
+
+    it("la liste d'hier, et non celle d'aujourd'hui", async () => {
+      const b = await dire("La checklist d'hier a été faite ?");
+      expect(b.texte).toContain("1 liste remplie");
+      expect(b.texte).toContain("Fermeture cuisine");
+      expect(b.tableau!.lignes).toEqual([["Ouverture bar", expect.stringContaining("23/12/2026"), "Conforme"]]);
+      expect((await dire("La checklist de fermeture d'hier a été faite ?")).texte).toMatch(/^Aucune liste remplie/);
+    });
+    it("les analyses du mois demandé", async () => {
+      const b = await dire("Résultats des analyses de novembre");
+      expect(b.texte).toContain("1 prélèvement noté");
+      expect(b.tableau!.lignes).toEqual([["12/11/2026", "Non conforme"]]);
+      expect((await dire("Résultat de la dernière analyse labo")).texte).toContain("15/12/2026, conforme");
+    });
+    it("qui est formé, et qui n'a pas signé", async () => {
+      const b = await dire("Qui est formé à l'hygiène ?");
+      expect(b.texte).toContain("1 personne formée à l'hygiène sur 2.");
+      expect(b.tableau!.lignes).toEqual([["Lina Fictif", "10/03/2025", "Attestation manquante", "À jour"]]);
+      const s = await dire("Qui n'a pas signé les règles d'hygiène ?");
+      expect(s.tableau!.lignes.map((x) => x[0])).toEqual(["Lina Fictif", "Marc Fictif"]);
+    });
+    it("une sonde muette, au lieu des ventes d'un plat « sondes »", async () => {
+      const b = await dire("Les sondes marchent ?");
+      expect(b.sujet).toBe("haccp");
+      expect(b.texte).toBe("1 sonde n'envoie plus de mesure, sur 1.");
+    });
+    it("prêt pour un contrôle : la visite blanche, pas les seules tâches du jour (C01-410)", async () => {
+      const b = await dire("Suis-je prêt pour un contrôle sanitaire ?");
+      expect(b.titre).toBe("Prêt pour un contrôle");
+      expect(b.texte).toMatch(/^À corriger d'urgence\. \d+ points à reprendre/);
+      expect(b.liens![0]!.href).toContain("/haccp/visite-blanche");
+    });
+    it("le plan de maîtrise sanitaire : validé ou non, et ce qui manque (C01-409)", async () => {
+      const b = await dire("Le PMS est validé ?");
+      expect(b.texte).toMatch(/^Pas encore validé ; \d+ parties? à compléter\.$/);
+      expect(b.tableau!.lignes.length).toBeGreaterThan(0);
+    });
+    it("un lot est cherché dans les registres (C01-411)", async () => {
+      await db.insert(schema.traceLabels).values({
+        ...org(),
+        productLabel: "Mozzarella",
+        usage: "reception",
+        lotNumber: "MZ-7741",
+        dlc: "2026-12-30",
+        takenAt: new Date("2026-12-23T09:00:00Z"),
+        recordedBy: A.userId,
+      });
+      const b = await dire("Où est le lot MZ-7741 ?");
+      expect(b.tableau!.lignes).toEqual([
+        ["Mozzarella", "MZ-7741", "Étiquette", "Le 23/12/2026, à utiliser avant le 30/12/2026"],
+      ]);
+      expect(b.liens![0]!.href).toBe("/haccp/tracabilite/lot?q=MZ-7741");
+      expect((await dire("Où est le lot ZZ-9999 ?")).texte).toContain("Aucun registre ne porte le lot « ZZ-9999 »");
+    });
+    it("après minuit, un décongelé de la veille n'est plus valable, comme sur la page", async () => {
+      await printKitchenLabel(
+        A.ctx,
+        { establishmentId: est, kind: "decongelation", productLabel: "Crevettes", days: "1" } as never,
+        new Date("2026-12-22T10:00:00Z"),
+      );
+      const a = async (at: string) =>
+        (await repondre(A.ctx, "Quelles décongélations sont en cours ?", vue, null, new Date(at))).blocs[0]!.texte;
+      expect(await a("2026-12-23T20:00:00Z")).toContain("1 produit décongelé");
+      expect(await a("2026-12-24T00:30:00Z")).toContain("Aucune décongélation");
     });
   });
   it("rien d'un autre restaurant", async () => {
