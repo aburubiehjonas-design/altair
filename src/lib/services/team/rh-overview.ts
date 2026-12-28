@@ -155,25 +155,31 @@ export async function rhWatch(
     if (moved.entries.length) entries++;
     if (moved.exits.length) exits++;
   };
-  for (const id of new Set(gone.map((c) => c.employeeId))) {
-    count(gone.filter((c) => c.employeeId === id));
+  /**
+   * Absentéisme : jours sous contrat de travail du 1er du mois à aujourd'hui, et demi-journées d'arrêt de ces mêmes jours
+   * (maladie, AT, trajet, maladie pro ; C12-192). Ni stagiaire ni dirigeant non salarié, comme les « salariés en contrat ».
+   */
+  const countSick = (own: readonly Contract[], posted: readonly SickRow[]) => {
+    const jobs = own.filter((c) => isEmployment(c.kind));
+    const under = (d: string) => jobs.some((c) => isActiveOn(c, d));
+    for (let d = monthStart; d <= today; d = addDays(d, 1)) if (under(d)) contractDays++;
+    for (const a of posted)
+      if (a.employeeId === own[0]?.employeeId && a.date >= monthStart && a.date <= today && under(a.date))
+        if (SICKNESS_KINDS.has(a.kind)) absentHalf += a.part === "journee" ? 2 : 1;
+  };
+  // Partis ce mois-ci : leurs jours d'arrêt et leurs jours sous contrat comptent toujours dans le mois (C02-283).
+  const goneIds = [...new Set(gone.map((c) => c.employeeId))];
+  const goneSick = await monthAbsences(ctx, goneIds, monthStart, today, dbx);
+  for (const id of goneIds) {
+    const own = gone.filter((c) => c.employeeId === id);
+    count(own);
+    countSick(own, goneSick);
   }
   for (const e of emps) {
     const own = contracts.filter((c) => c.employeeId === e.id);
     const cur = currentOf(own, today);
     count(own);
-    // Absentéisme : jours sous contrat du 1er du mois à aujourd'hui, demi-journées d'arrêt de ces mêmes jours (C12-192) (maladie, AT, trajet, maladie pro).
-    for (let d = monthStart; d <= today; d = addDays(d, 1)) if (own.some((c) => isActiveOn(c, d))) contractDays++;
-    absentHalf += absences
-      .filter(
-        (a) =>
-          a.employeeId === e.id &&
-          a.date >= monthStart &&
-          a.date <= today &&
-          SICKNESS_KINDS.has(a.kind) &&
-          own.some((c) => isActiveOn(c, a.date)),
-      )
-      .reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
+    countSick(own, absences);
     if (!cur) continue;
     list.push(presentEmployee(e, own, cur, facts));
   }
@@ -204,6 +210,20 @@ export async function rhWatch(
       plannedWeekMinutes: weekShifts.reduce((n, s) => n + workedMinutes(s), 0),
     },
   };
+}
+
+type SickRow = { employeeId: string; date: string; kind: string; part: string };
+
+/** Absences posées entre deux dates pour ces salariés. */
+async function monthAbsences(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB): Promise<SickRow[]> {
+  const A = schema.planningAbsences;
+  if (!ids.length) return [];
+  return dbx
+    .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+    .from(A)
+    .where(
+      and(eq(A.organizationId, ctx.organizationId), inArray(A.employeeId, ids), gte(A.date, from), lte(A.date, to)),
+    );
 }
 
 export interface CpMonthLine {
