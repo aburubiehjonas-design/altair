@@ -94,7 +94,26 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Quelle température pour la soupe au service ?", "a quelle temperature servir un plat chaud"],
     ["Les huiles usagées sont collectées quand ?", "que faire des huiles usagees"],
     ["Est-ce que j'ai le droit de resservir le pain ?", "on peut resservir le pain des tables"],
-  ])("tours 119 à 128 (C01-458 à C01-503) : %s", (q, attendu) => {
+    ["On a refroidi combien de plats cette semaine ?", "les refroidissements cette semaine"],
+    ["Combien de plats on a refroidis hier ?", "les refroidissements hier"],
+    ["La cellule marche bien ?", "les refroidissements"],
+    ["Est-ce qu'on a des nuisibles en ce moment ?", "les nuisibles"],
+    ["Le dossier pour le contrôleur il est où ?", "ou est le dossier haccp"],
+    ["Combien de non-conformités à la livraison ?", "quelles livraisons ont ete refusees"],
+    ["Montre les écarts fermés cette semaine", "les ecarts clos cette semaine"],
+    ["La crème ouverte est encore bonne ?", "combien de produits ouverts"],
+    ["On est contrôlé demain, qu'est-ce qui manque ?", "on est pret pour un controle"],
+    ["Quelles tâches de nettoyage pour ce soir ?", "quels nettoyages restent a faire"],
+    ["Qui est de nettoyage ce soir ?", "quels nettoyages restent a faire"],
+    ["Quand a-t-on contrôlé les livraisons la dernière fois ?", "les dernieres receptions"],
+    ["Le poisson de ce matin était frais ?", "les dernieres receptions de poisson"],
+    ["Quels plats on a contrôlés à midi ?", "les controles de plats d aujourd hui"],
+    ["Il me faut l'historique des températures de novembre", "les releves de temperature de novembre"],
+    ["Quelle est la température la plus haute du frigo ce mois-ci ?", "temperature frigo ce mois ci"],
+    ["Quel lot de steak haché j'ai utilisé hier ?", "quels lots de steak hache a t on recus"],
+    ["La friteuse a été dégraissée quand ?", "quand la friteuse a ete nettoyee"],
+    ["Quelle action corrective pour un frigo à 8 degrés ?", "mon frigo est a 8 degres"],
+  ])("tours 119 à 130 (C01-458 à C01-507) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();
