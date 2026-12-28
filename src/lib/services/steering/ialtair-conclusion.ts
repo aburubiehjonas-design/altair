@@ -6,7 +6,7 @@ import { direPremiers, direRang } from "@/lib/ialtair/rang";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { lirePeriode } from "@/lib/ialtair/periode";
-import { demandeHeuresSup, paiementDemande } from "@/lib/ialtair/precision";
+import { demandeHeuresSup, paiementDemande, paiementsMoisParMois } from "@/lib/ialtair/precision";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { phraseDuCalcul } from "@/lib/ialtair/calculs";
 import { SUR_UNE_PERSONNE, precise, SANS_SUITE } from "@/lib/services/steering/ialtair-sujets";
@@ -99,7 +99,7 @@ export function conclure(
           (!garde && gardes.includes("ventes_detail")) ||
           (!garde && gardes.includes("couverts") && /(?<= |^)(?:par mois|mois par mois)(?= |$)/.test(l.texte)) ||
           // « Et les espèces ? », puis « et en octobre ? » : encore les espèces.
-          (gardes.includes("paiements") && paiementDemande(l.texte) !== null) ||
+          (gardes.includes("paiements") && (paiementDemande(l.texte) !== null || paiementsMoisParMois(l.texte))) ||
           // « Mes charges fixes », puis « et en octobre ? » : encore les charges fixes (C19-286).
           (!garde && gardes.includes("charges") && /(?<= |^)(?:fixes?|variables?)(?= |$)/.test(l.texte)) ||
           // « Résultat net en novembre », puis « et en octobre ? » : encore après l'impôt (C19-437).

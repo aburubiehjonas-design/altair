@@ -1053,7 +1053,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Combien de cafés par jour en moyenne ? » : ces ventes-là, et non les couverts.
   [
-    /^combien (?:de |d )(?!(?:couverts?|clients?|personnes?|heures?|tables?|reservations?|salaries?|serveu|temps|jours?|tickets?|factures?|repas|livraisons?|commandes?|ventes?|monde|gens|euros?))([a-z]{3,}(?: [a-z]{3,})?) (?:par jour en moyenne|en moyenne par jour)$/,
+    /^combien (?:de |d )(?!(?:couverts?|clients?|personnes?|heures?|tables?|reservations?|salaries?|serveu|temps|jours?|tickets?|factures?|repas|livraisons?|commandes?|ventes?|monde|gens|euros?|(?:especes|liquide|cash|cartes?|cb|cheques?|titres?|virements?)(?= )))([a-z]{3,}(?: [a-z]{3,})?) (?:par jour en moyenne|en moyenne par jour)$/,
     (m) => `combien je vends de ${m[1]} par jour`,
   ],
   // « Combien d'invendus cette semaine ? » : ce qui a été perdu, et non un produit de ce nom.
@@ -1967,7 +1967,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « CA par jour de la semaine en octobre » : chaque jour, du lundi au dimanche.
   [
-    /^(?:(?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) )(?:moyen(?:ne)?s? )?(?:par|de chaque|pour chaque|selon le) jour de (?:la )?semaine(.*)$/,
+    /^(?:(?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) )(?:moyen(?:ne)?s? )?(?:par|de chaque|pour chaque|selon le) jour de (?:la )?semaine(?! (?:derniere|passee)(?= |$))(.*)$/,
     (m) => `quel est mon meilleur jour de la semaine${m[1]}`,
   ],
   // « Le samedi soir je fais combien ? » : les ventes de ce jour, service par service.
