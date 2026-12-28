@@ -58,10 +58,18 @@ const hoursOnly = (text: string) => {
   return ONLY_HOURS.test(t) ? t : null;
 };
 
-/** « Premier service : lun. 28/12 (11:00 – 15:00). » dans l'alerte de planning publié, à partir d'aujourd'hui (tour 138). */
-export function firstShiftLabel(lines: readonly NoticeLine[], today: string) {
-  const first = lines.find((l) => l.date >= today && hoursOnly(l.text));
-  return first ? `Premier service : ${daysLabel([first.date])} (${hoursOnly(first.text)}).` : "";
+/**
+ * « Premier service : lun. 28/12 (11:00 – 15:00). » dans l'alerte de planning publié, à partir d'aujourd'hui (tour 138). Publié en
+ * cours de journée, un service déjà commencé n'est plus le premier à venir (C16-364) : `time` est l'heure de Paris, « 14:05 ».
+ */
+export function firstShiftLabel(lines: readonly NoticeLine[], today: string, time = "00:00") {
+  for (const l of lines) {
+    if (l.date < today) continue;
+    const slots = hoursOnly(l.text)?.split(", ");
+    const next = l.date > today ? slots : slots?.filter((x) => x.slice(0, 5) > time);
+    if (next?.length) return `Premier service : ${daysLabel([l.date])} (${next.join(", ")}).`;
+  }
+  return "";
 }
 
 /**

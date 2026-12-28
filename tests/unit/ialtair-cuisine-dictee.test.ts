@@ -40,6 +40,37 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     "il reste quoi en stock",
     "combien de clients hier",
   ])("ne touche pas : %s", (q) => expect(clair(q)).toBeNull());
+  it.each([
+    ["Quels rappels sont en cours ?", "quels lots sont rappeles"],
+    ["Combien de rappels ce mois-ci ?", "quels lots sont rappeles"],
+    ["Des rappels à Café Démo ?", "quels lots sont rappeles a cafe demo"],
+    ["Le contrôle officiel c'était quand ?", "quel est notre niveau alim confiance"],
+    ["Est-ce que les pièges ont été vérifiés ?", "les nuisibles"],
+    ["Combien de personnes sont formées ?", "qui est forme a l hygiene"],
+    ["Combien de contrôles il reste ?", "que reste t il a faire en haccp aujourd hui"],
+    ["Le HACCP d'hier est complet ?", "on a oublie des controles hier"],
+    ["Qu'est-ce qui n'a pas été fait hier ?", "on a oublie des controles hier"],
+    ["À quelle heure on a fait les relevés hier ?", "les releves de temperature de hier"],
+    ["Combien de fois la hotte a été nettoyée ce mois-ci ?", "quand la hotte a ete nettoyee"],
+    ["Quel jour on nettoie les frigos ?", "nettoyage des frigos a quelle frequence"],
+    ["Qu'est-ce que je dois nettoyer ce soir ?", "quels nettoyages restent a faire"],
+    ["Quelle zone est en retard ?", "quels nettoyages restent a faire"],
+    ["Le nettoyage de la semaine dernière est complet ?", "on a oublie des nettoyages la semaine derniere"],
+    ["La sonde du congélateur marche ?", "les sondes marchent"],
+    ["Quelle est la pile de la sonde ?", "les sondes marchent"],
+    ["Il y a des alertes froid ?", "quel frigo a eu le plus de releves hors limites"],
+    ["Combien de relevés non conformes ce mois-ci ?", "quel frigo a eu le plus de releves hors limites ce mois ci"],
+    ["Qui a fermé l'écart ?", "les ecarts clos"],
+    ["Quand on a clos les écarts hier ?", "les ecarts clos hier"],
+  ])("tours 119 et 120 (C01-458 à C01-471) : %s", (q, attendu) => {
+    expect(clair(q)).toBe(attendu);
+    // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
+    expect(enClair(attendu, true)).toBeNull();
+  });
+  it.each(["Des rappels à faire aux clients ?", "Combien de personnes ce soir ?", "Le contrôle Urssaf c'est quand ?"])(
+    "ne touche pas : %s",
+    (q) => expect(clair(q)).toBeNull(),
+  );
   it.each(["aujourd'hui", "ce matin", "ce midi", "ce soir", "hier"])(
     "combien de relevés %s : les températures, jamais les tâches du jour (C01-449)",
     (jour) => {

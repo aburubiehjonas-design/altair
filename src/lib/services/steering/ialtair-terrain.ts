@@ -7,9 +7,10 @@ import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { accord, pluriel } from "@/lib/format/pluriel";
+import { controlsIn } from "@/lib/haccp/now";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
-import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { JOURS_FR, lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import {
   avisDemandes,
@@ -889,7 +890,64 @@ function heureDemandee(texte: string): { debut: boolean; heure: string } | null 
   return { debut: !!m[1], heure: `${String(Number(m[2]) % 24).padStart(2, "0")}:${m[3] ?? "00"}` };
 }
 
+/** « Quel jour j'ai le plus de personnes au travail ? » : la moyenne du planning, sur les quatre dernières semaines finies. */
+async function personnesParJour(d: Demande, moins: boolean): Promise<Bloc> {
+  const lundi = addDaysIso(d.today, -rangJour(d.today));
+  const period = { from: addDaysIso(lundi, -28), to: addDaysIso(lundi, -1) };
+  const p: PeriodeLue = {
+    nature: "plage",
+    period,
+    entiere: period,
+    enCours: false,
+    dit: "les 4 dernières semaines finies",
+    parDefaut: false,
+  };
+  const comptes = await Promise.all(
+    Array.from({ length: 28 }, async (_, i) => {
+      const rows = await whoWorks(d.ctx, d.ids, addDaysIso(period.from, i));
+      return new Set(rows.flatMap((r) => (r.s.employeeId && !r.s.noShow ? [r.s.employeeId] : []))).size;
+    }),
+  );
+  const tous = JOURS_FR.map((nom, rang) => {
+    const total = comptes.filter((_, i) => i % 7 === rang).reduce((n, x) => n + x, 0);
+    return { nom, moyenne: toDecimal(String(total)).div(4) };
+  });
+  // Un jour sans aucun horaire est fermé ou pas encore noté : il ne gagne pas « le moins de monde ».
+  const sans = tous.filter((x) => x.moyenne.isZero());
+  const jours = tous
+    .filter((x) => !x.moyenne.isZero())
+    .sort((a, b) => (moins ? a.moyenne.comparedTo(b.moyenne) : b.moyenne.comparedTo(a.moyenne)));
+  const dit = (x: (typeof jours)[number]) => nb(x.moyenne.toDecimalPlaces(1).toString());
+  const vide = !jours.length;
+  const premiers = jours.filter((x) => x.moyenne.eq(jours[0]!.moyenne));
+  return blocChiffres("equipe_jour", d, p, {
+    titre: "Personnes au travail par jour de la semaine",
+    texte: vide
+      ? "Aucun horaire dans le planning de ces quatre semaines : je ne peux pas comparer les jours."
+      : premiers.length === jours.length && jours.length > 1
+        ? `Tous les jours travaillés se valent : ${dit(jours[0]!)} personnes en moyenne.`
+        : `Vous avez le ${moins ? "moins" : "plus"} de personnes le ${premiers.map((x) => x.nom).join(", le ")} : ${dit(jours[0]!)} en moyenne au planning.`,
+    points: sans.length && !vide ? [`Aucun horaire au planning le ${sans.map((x) => x.nom).join(", le ")}.`] : [],
+    chiffres: [],
+    certitude: vide ? "absente" : "sure",
+    sources: ["Planning"],
+    ...(vide
+      ? {}
+      : {
+          tableau: {
+            colonnes: ["Jour", "Personnes en moyenne"],
+            nombres: [1],
+            lignes: jours.map((x) => [x.nom, dit(x)]),
+          },
+        }),
+    aSavoir: ["Compté : chaque personne du planning une fois par jour, sauf celles notées comme non venues."],
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+}
+
 export const equipeJour: Reponseur = async (d) => {
+  const extremeJour = /(?<= |^)quel jour en (grand|petit) nombre(?= |$)/.exec(d.texte);
+  if (extremeJour) return personnesParJour(d, extremeJour[1] === "petit");
   const p = periodeDe(d, "equipe_jour");
   const n = nbJours(p.entiere);
   if (d.periode && n > 1 && n <= 14 && !lieuDemande(d.texte)) return equipeParJour(d, p);
@@ -1215,14 +1273,17 @@ export const haccp: Reponseur = async (d) => {
     releves &&
     !taches.length &&
     !(await Promise.all(ouverts.map(({ s }) => todayRound(d.ctx, s.id, d.now)))).some((x) => x.length);
-  const retard = taches.filter(({ t }) => t.state === "en_retard").length;
+  // Une tournée de 8 frigos compte 8 contrôles, comme sur l'accueil et le HACCP du jour : la réponse disait « 18 contrôles »
+  // pour 18 tâches, quand la page en annonçait 10 rien qu'en retard (C01-474).
+  const enTout = controlsIn(taches.map((x) => x.t));
+  const retard = controlsIn(taches.flatMap(({ t }) => (t.state === "en_retard" ? [t] : [])));
   const faits = releves ? 0 : tous.reduce((n, x) => n + x.r.doneToday, 0);
   return blocChiffres("haccp", d, null, {
     titre: releves ? "Relevés de température aujourd'hui" : "HACCP aujourd'hui",
     texte: !ouverts.length
       ? "Établissement fermé aujourd'hui : rien à faire en HACCP."
       : taches.length
-        ? `${releves ? pluriel(taches.length, "relevé de température", "relevés de température") : pluriel(taches.length, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
+        ? `${releves ? pluriel(enTout, "relevé de température", "relevés de température") : pluriel(enTout, "contrôle")} encore à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
         : sansAppareil
           ? "Aucun appareil n'est suivi en température dans ALTAIR."
           : releves
@@ -1230,7 +1291,12 @@ export const haccp: Reponseur = async (d) => {
             : faits
               ? "Tous les contrôles prévus jusqu'ici sont faits."
               : "Aucun contrôle n'est prévu pour le moment.",
-    points: faits ? [`${pluriel(faits, "contrôle fait", "contrôles faits")} aujourd'hui.`] : [],
+    points: [
+      ...(enTout > taches.length
+        ? [`Regroupés en ${pluriel(taches.length, "tâche")}, comme dans « HACCP du jour ».`]
+        : []),
+      ...(faits ? [`${pluriel(faits, "contrôle fait", "contrôles faits")} aujourd'hui.`] : []),
+    ],
     chiffres: [],
     certitude: "sure",
     sources: ["HACCP › contrôles du jour"],
@@ -1245,7 +1311,7 @@ export const haccp: Reponseur = async (d) => {
                 t.dueBy ?? "—",
                 t.state === "en_retard" ? "En retard" : "À faire",
               ]),
-            ...reste(taches.length, "contrôles"),
+            ...reste(taches.length, "tâches"),
           },
         }
       : {}),

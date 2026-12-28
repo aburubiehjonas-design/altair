@@ -31,7 +31,7 @@ const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
 const nonLus = (d: Demande) =>
   d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
 const le = (at: Date) => `le ${nomJour(todayParis(at))} ${frDate(at)} à ${fmtTime(at)}`;
-const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
+const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",").replace("-", "−")} °C`;
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
 const objet = (phrase: string) => {

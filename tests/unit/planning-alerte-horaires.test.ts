@@ -35,6 +35,9 @@ describe("alerte « planning modifié » : les nouveaux horaires se lisent sans 
     expect(firstShiftLabel(lines, "2026-12-20")).toBe("Premier service : mar. 29/12 (11:00 – 15:00, 18:30 – 23:00).");
     expect(firstShiftLabel(lines, "2026-12-30")).toBe("Premier service : ven. 01/01 (10:00 – 14:00).");
     expect(firstShiftLabel(lines, "2027-01-02")).toBe("");
+    // Publié en cours de journée (C16-364) : jamais un service déjà commencé.
+    expect(firstShiftLabel(lines, "2026-12-29", "14:05")).toMatch(/^Premier service : mar\. 29\/12 \(18:30 – /);
+    expect(firstShiftLabel(lines, "2026-12-29", "20:00")).toBe("Premier service : ven. 01/01 (10:00 – 14:00).");
   });
   it("plus de trois jours : les jours seuls", () => {
     expect(changesLabel(["2026-12-28", "2026-12-29", "2026-12-30", "2027-01-01"], lines)).toBe(

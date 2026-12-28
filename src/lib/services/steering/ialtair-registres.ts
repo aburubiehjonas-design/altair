@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur un registre HACCP précis (tour 132) : les mêmes lectures que les pages de l'appli. */
+import { correspond } from "@/lib/ialtair/precision";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { correctiveSourceLabel, type CorrectiveSource } from "@/lib/haccp/automation";
@@ -29,7 +30,7 @@ import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
 import type { Cloture, Echange } from "@/lib/services/steering/ialtair-echange";
 import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { huiles, temperatures } from "@/lib/services/steering/ialtair-hygiene";
-import { haccp, haccpBilan, haccpOublis } from "@/lib/services/steering/ialtair-terrain";
+import { haccp, haccpBilan, haccpOublis, livraisons } from "@/lib/services/steering/ialtair-terrain";
 
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
@@ -374,17 +375,37 @@ async function refroidissements(d: Demande): Promise<Bloc> {
   });
 }
 
+/** Ces mots suivent « refusée » sans nommer un fournisseur. */
+const PAS_UN_FOURNISSEUR =
+  /^(?:(?:et|ou|a|au|aux|en|par|pour|sur|dans|avec|cause|depuis|moi|nous|on|j|y|il|ce|cette|la|le|les|temperatures?|livraisons?|receptions?|produits?|semaine|mois|jours?|matin|midi|soir|recemment|dernierement|recent\w*|dernier\w*) ?)+/;
+
 /** « Quelles livraisons ont été refusées ? » : les réceptions refusées ou non conformes, sur 30 jours sans date écrite. */
 async function refusees(d: Demande): Promise<Bloc> {
   // « 30 derniers jours » s'arrête hier : la livraison refusée ce matin compte aussi.
   const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -30), to: d.today };
-  const toutes = (
+  const notees = (
     await listReceptionControls(
       d.ctx,
       lus(d).map((s) => s.id),
       p,
     )
   ).filter((x) => !x.control.cancelledAt);
+  // « Les livraisons refusées de Marée » donnait celles de tous les fournisseurs, sans le dire (C01-467).
+  const cite = /(?<= )(?:refusee?s?|conformes?|refus|chez) (?:de chez |chez |de la |de l |du |des |de |d )?([a-z].*)$/
+    .exec(d.texte)?.[1]
+    ?.replace(
+      / (?:hier|avant hier|aujourd hui|ce matin|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier)$/,
+      "",
+    );
+  const nom = cite && !PAS_UN_FOURNISSEUR.test(cite) && !lirePeriode(cite, d.today) ? cite : null;
+  const duNom = nom ? notees.filter((x) => correspond(x.control.supplierName, nom)) : [];
+  const toutes = duNom.length ? duNom : notees;
+  const dabord =
+    !nom || !notees.length
+      ? ""
+      : duNom.length
+        ? `${duNom[0]!.control.supplierName} : `
+        : `Aucune réception de « ${nom} » n'est notée. Tous fournisseurs confondus : `;
   const xs = toutes.filter((x) => x.control.decision === "refuse" || !x.control.conform);
   const refus = xs.filter((x) => x.control.decision === "refuse").length;
   const detail = new Map((await receptionLinesFor(xs)).map((x) => [x.control.id, x.lines]));
@@ -401,7 +422,7 @@ async function refusees(d: Demande): Promise<Bloc> {
   const plus = Math.max(0, ...parFournisseur.values());
   const pires = [...parFournisseur].filter(([, n]) => n === plus).map(([f]) => f);
   const classement =
-    plus && /(?<= |^)(?:le plus|fournisseurs?|qui)(?= |$)/.test(d.texte)
+    plus && !duNom.length && /(?<= |^)(?:le plus|fournisseurs?|qui)(?= |$)/.test(d.texte)
       ? ` Le plus souvent : ${pires.slice(0, 3).join(", ")}${pires.length > 3 ? ` et ${pluriel(pires.length - 3, "autre")}` : ""} (${plus} fois).`
       : "";
   return blocChiffres("haccp", d, null, {
@@ -409,8 +430,8 @@ async function refusees(d: Demande): Promise<Bloc> {
     texte: !toutes.length
       ? `Aucune réception n'est notée dans HACCP : ${periodeTexte(p)}.`
       : !xs.length
-        ? `Aucune livraison refusée ni non conforme sur ${pluriel(toutes.length, "réception notée", "réceptions notées")} : ${periodeTexte(p)}.`
-        : `${refus ? pluriel(refus, "livraison refusée", "livraisons refusées") : "Aucune livraison refusée"}${enPartie.length ? `, ${pluriel(enPartie.length, "autre avec un produit refusé", "autres avec un produit refusé")}` : ""}${acceptees ? `, ${pluriel(acceptees, "autre acceptée malgré un problème", "autres acceptées malgré un problème")}` : ""} : ${periodeTexte(p)}.${classement}`,
+        ? `${dabord}${dabord ? "aucune" : "Aucune"} livraison refusée ni non conforme sur ${pluriel(toutes.length, "réception notée", "réceptions notées")} : ${periodeTexte(p)}.`
+        : `${dabord}${refus ? pluriel(refus, "livraison refusée", "livraisons refusées") : `${dabord ? "aucune" : "Aucune"} livraison refusée`}${enPartie.length ? `, ${pluriel(enPartie.length, "autre avec un produit refusé", "autres avec un produit refusé")}` : ""}${acceptees ? `, ${pluriel(acceptees, "autre acceptée malgré un problème", "autres acceptées malgré un problème")}` : ""} : ${periodeTexte(p)}.${classement}`,
     chiffres: [],
     certitude: toutes.length ? "sure" : "absente",
     sources: ["HACCP › réceptions"],
@@ -515,8 +536,7 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   // Une question sur quelqu'un ne lit ici que sa formation et sa signature.
   const personne = nom?.quoi === "formation" || nom?.quoi === "signature";
   if (e.personnes?.cites.length && !personne) return null;
-  const lu = registreDemande(dit) ?? (ALERTES.test(dit) && ferme("anomalies") ? ("ecarts" as const) : null);
-  const registre = lu === "receptions" && !ferme("livraisons") ? null : lu;
+  const registre = registreDemande(dit) ?? (ALERTES.test(dit) && ferme("anomalies") ? ("ecarts" as const) : null);
   const article = registre || numero ? null : produitEtiquete(dit);
   if (!registre && !article && !numero && !nom) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
@@ -584,7 +604,15 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     refusees: async () => [await refusees(d)],
     nettoyage: async () => [await nettoyage(d)],
     nettoyes: async () => [await suivis.nettoyes(d)],
-    receptions: async () => [await suivis.receptions(d)],
+    receptions: async () => {
+      const controlees = await suivis.receptions(d);
+      if (ferme("livraisons")) return [controlees];
+      // Les commandes réceptionnées en plus, pour qui les voit. Sans contrôle noté, la question reste aux Achats (C01-465).
+      if (controlees.certitude === "absente")
+        return /(?<= )(?:controle|note|verifie)e?s?(?= |$)|^qui a /.test(d.texte) ? [controlees] : [];
+      const commandes = await livraisons({ ...d, today, texte: `livraisons recues ${d.texte}` });
+      return commandes.tableau ? [controlees, commandes] : [controlees];
+    },
     analyses: async () => [await suivis.analyses(d)],
     pret: async () => [await controle.pret(d)],
     pms: async () => [await controle.pms(d)],
@@ -611,15 +639,13 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     : ((nom ? await nommes.nomme(d, nom) : null) ??
       (article ? await suivis.produit(d, article.nom, article.quoi) : null));
   if (!fiche && (!registre || e.personnes?.cites.length)) return null;
-  return c.fin(
-    (fiche || !registre ? [fiche!] : await REPONSES[registre]()).map(signe),
-    ["Que reste-t-il à faire en HACCP aujourd'hui ?"],
-    {
-      sujets: ["haccp"],
-      periode: null,
-      precision: null,
-      question: e.ditBrut,
-      etablissement: site.id,
-    },
-  );
+  const blocs = fiche || !registre ? [fiche!] : await REPONSES[registre]();
+  if (!blocs.length) return null;
+  return c.fin(blocs.map(signe), ["Que reste-t-il à faire en HACCP aujourd'hui ?"], {
+    sujets: ["haccp"],
+    periode: null,
+    precision: null,
+    question: e.ditBrut,
+    etablissement: site.id,
+  });
 }

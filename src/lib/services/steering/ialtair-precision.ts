@@ -436,9 +436,24 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
   const classe =
     par === "article" &&
     /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche|(?:^| )(?:top|meilleure?s?) /.test(d.texte);
+  // « Mes ventes de desserts ont baissé ? » quand la caisse les vend à 0 € : le nombre vendu se compare, lui (tour 140).
+  const nombreAvant =
+    quantite &&
+    par === "article" &&
+    /(?<= |^)(?:baiss\w*|augment\w*|progress\w*|diminu\w*|recul\w*|mont(?:e|ent)|en (?:hausse|baisse))(?= |$)/.test(
+      normaliser(d.ecrit),
+    ) &&
+    somme(ici.lignes, "amountHt").isZero() &&
+    avant.lignes.length &&
+    avant.lignes.every((x) => x.quantity !== null)
+      ? avant.lignes.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
+      : null;
+  const enNombre = nombreAvant
+    ? ` En nombre : ${quantite!.eq(nombreAvant) ? "autant" : `${nombreFr(quantite!.minus(nombreAvant).abs())} de ${quantite!.gt(nombreAvant) ? "plus" : "moins"}`} que la période d'avant (${nombreFr(nombreAvant)} vendus, ${periodeTexte(c.avant)}).`
+    : "";
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
-    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${classe && rangs.length === 1 ? ` Je ne trouve qu'un produit dans « ${mot} » : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
+    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${enNombre}${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${classe && rangs.length === 1 ? ` Je ne trouve qu'un produit dans « ${mot} » : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
     points: [
       ...(partEcrite ? [`C'est ${partEcrite} du CA HT de la période (${formatEUR(total)}).`] : []),
       ...(e && !d.contre ? [`Ventes ${e}.`] : []),
