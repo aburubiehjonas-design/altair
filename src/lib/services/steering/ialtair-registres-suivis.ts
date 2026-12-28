@@ -12,6 +12,7 @@ import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lec
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
+import { sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
@@ -235,8 +236,16 @@ export async function listes(d: Demande): Promise<Bloc> {
 export async function decongelations(d: Demande): Promise<Bloc> {
   // Date limite d'une étiquette : le vrai jour du calendrier, comme sur la page, même avant 4 h du matin (C01-408).
   const today = todayParis(d.now);
-  const xs = (await chacun(d, (id) => listKitchenLabels(d.ctx, id, { kind: "decongelation", days: 30 }, d.now)))
-    .flatMap(({ s, r }) => r.filter((x) => !x.cancelledAt && x.dlc >= today).map((x) => ({ s, x })))
+  const lues = (
+    await chacun(d, (id) => listKitchenLabels(d.ctx, id, { kind: "decongelation", days: 30 }, d.now))
+  ).flatMap(({ s, r }) => r.filter((x) => !x.cancelledAt && x.dlc >= today).map((x) => ({ s, x })));
+  // Noté fini ou jeté : il n'est plus au frigo (appli HACCP, tour 167).
+  const sorties = await sortiesNotees(
+    d.ctx,
+    lues.map(({ x }) => x.traceLabelId),
+  );
+  const xs = lues
+    .filter(({ x }) => !x.traceLabelId || !sorties.has(x.traceLabelId))
     .sort((a, b) => a.x.dlc.localeCompare(b.x.dlc));
   return blocChiffres("haccp", d, null, {
     titre: "Décongélations en cours",

@@ -467,6 +467,8 @@ const EXACT: Record<string, string> = {
   "account.device_disconnected": "Appareil déconnecté",
   "account.device_forgotten": "Appareil oublié",
   "account.photo_saved": "Photo de profil enregistrée",
+  "trace.outcome": "Produit noté fini ou jeté",
+  "trace.outcome_remove": "Produit remis dans la liste à vérifier",
   "account.photo_removed": "Photo de profil retirée",
   "account.renamed": "Nom affiché changé",
   "account.data_exported": "Données du compte téléchargées",

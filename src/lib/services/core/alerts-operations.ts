@@ -2,6 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { nonConformLink } from "@/lib/haccp/non-conform";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { nonConformesATraiter } from "@/lib/services/haccp/haccp-a-traiter";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
@@ -25,16 +26,21 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
   // Établissements traités 4 à la fois (TEC-005), l'ordre des alertes est conservé.
   const perEst = await mapLimit(dbx, await haccpDashboard(ctx, establishmentIds, new Date(), dbx), 4, async (h) => {
     const out: AlertItem[] = [];
+    // Une seule alerte pour tous les registres (C01-439), et seulement ce qui reste à traiter : une non-conformité dont l'action
+    // corrective est close n'alerte plus (tour 169).
+    const nc = nonConformLink(
+      await nonConformesATraiter(ctx, h.establishmentId, new Date(), dbx),
+      h.establishmentId,
+      today,
+    );
     const r = await routineStats(ctx, h.establishmentId, new Date(), dbx);
     const t = await traceStats(ctx, h.establishmentId, new Date(), dbx);
-    // Une seule alerte, même nombre que l'accueil et la vue de groupe : une huile seule annonçait « 1 liste de contrôle » (C01-439).
-    const nc = nonConformLink({ ...h.nonConform, ...r.nonConform, ...t.nonConform }, h.establishmentId, today);
     if (nc)
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${pluriel(nc.total, "non-conformité")} HACCP`,
-        detail: `Sur les 7 derniers jours : ${nc.hint}.`,
+        title: `${h.name} : ${pluriel(nc.total, "non-conformité")} HACCP à traiter`,
+        detail: `Sur les 7 derniers jours, pas encore clos : ${nc.hint}.`,
         href: nc.href,
         date: null,
       });

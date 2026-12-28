@@ -29,6 +29,7 @@ import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
+import { sortiesNotees, texteSortie } from "@/lib/services/haccp/haccp-sorties";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { HISTORY_SUIVIS, isHistorySuivi, suiviHistory } from "@/lib/services/haccp/haccp-history-suivis";
@@ -280,23 +281,33 @@ async function ownHistory(
     case "tracabilite": {
       // La liste des étiquettes cherche déjà dans le produit, le lot, la marque, le fournisseur et la préparation.
       const list = await listTraces(ctx, establishmentIds, period, { search: q, limit: max }, dbx);
-      return list.map((t) => ({
-        id: t.id,
-        at: t.takenAt,
-        hasTime: !jourSeul(t.takenAt),
-        establishmentName: t.establishmentName,
-        item: t.productionName ? `${t.productLabel} → ${t.productionName}` : t.productLabel,
-        detail: [traceUsageLabel(t.usage), t.lotNumber ? `lot ${t.lotNumber}` : null, t.brand, t.supplierName]
+      const sorties = await sortiesNotees(
+        ctx,
+        list.map((t) => t.id),
+        dbx,
+      );
+      return list.map((t) => {
+        const detail = [traceUsageLabel(t.usage), t.lotNumber ? `lot ${t.lotNumber}` : null, t.brand, t.supplierName]
           .filter(Boolean)
-          .join(" · "),
-        value: t.dlc ? `DLC ${t.dlc.split("-").reverse().join("/")}` : "",
-        conform: null,
-        action: null,
-        comment: t.comment,
-        by: t.by,
-        cancelledAt: t.cancelledAt,
-        cancelReason: t.cancelReason,
-      }));
+          .join(" · ");
+        const sortie = t.cancelledAt ? null : texteSortie(sorties.get(t.id));
+        return {
+          id: t.id,
+          at: t.takenAt,
+          hasTime: !jourSeul(t.takenAt),
+          establishmentName: t.establishmentName,
+          item: t.productionName ? `${t.productLabel} → ${t.productionName}` : t.productLabel,
+          detail,
+          ...(sortie ? { shownDetail: `${detail} · ${sortie}` } : {}),
+          value: t.dlc ? `DLC ${t.dlc.split("-").reverse().join("/")}` : "",
+          conform: null,
+          action: null,
+          comment: t.comment,
+          by: t.by,
+          cancelledAt: t.cancelledAt,
+          cancelReason: t.cancelReason,
+        };
+      });
     }
     case "receptions":
       rows = (await receptionLinesFor(await listReceptionControls(ctx, establishmentIds, period, dbx, max), dbx)).map(

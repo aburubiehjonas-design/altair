@@ -312,6 +312,8 @@ export const ORG_KEYS: readonly (readonly [string, string, string])[] = [
   ["product_temperature_points", "product_temperature_id", "product_temperatures"],
   ["kitchen_labels", "trace_label_id", "trace_labels"],
   ["trace_label_photos", "trace_label_id", "trace_labels"],
+  ["trace_label_outcomes", "establishment_id", "establishments"],
+  ["trace_label_outcomes", "trace_label_id", "trace_labels"],
   ["maintenance_interventions", "issue_id", "maintenance_issues"],
   ["maintenance_invoices", "issue_id", "maintenance_issues"],
   ["maintenance_quotes", "issue_id", "maintenance_issues"],

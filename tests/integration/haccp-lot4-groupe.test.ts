@@ -119,7 +119,10 @@ describe("HX-20 : vue de groupe HACCP", () => {
       (a) => a.title.includes("non conform") || a.title.includes("non-conform"),
     );
     expect(alertes.map((a) => [a.title, a.detail])).toEqual([
-      ["D – Huile et riz : 2 non-conformités HACCP", "Sur les 7 derniers jours : Huiles 1 · Refroidissements 1."],
+      [
+        "D – Huile et riz : 2 non-conformités HACCP à traiter",
+        "Sur les 7 derniers jours, pas encore clos : Huiles 1 · Refroidissements 1.",
+      ],
     ]);
   });
   it("un accès limité à un établissement ne voit que lui", async () => {

@@ -4,7 +4,7 @@
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
  */
-import { and, asc, between, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, between, eq, gt, inArray, isNull, lte, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
@@ -29,6 +29,18 @@ export type OpenedProduct = {
 
 /** Étiquettes dont la date se surveille : entamé, préparé ou décongelé ici. */
 const USAGES_SUIVIS = ["ouverture", "production", "decongelation"] as const;
+
+/** Étiquette pas encore notée « Fini » ni « Jeté » (tour 167) : plus rien à vérifier ni à utiliser une fois notée. */
+function nonSorti(dbx: DB) {
+  const T = schema.traceLabels,
+    O = schema.traceLabelOutcomes;
+  return notExists(
+    dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(eq(O.traceLabelId, T.id), isNull(O.removedAt))),
+  );
+}
 
 /** Fermeture la plus longue suivie, avant comme après : 92 jours, le maximum d'une fermeture notée (`addClosure`). */
 const CLOSED_DAYS_MAX = 92;
@@ -99,16 +111,17 @@ export async function openedProductsLater(
         eq(T.organizationId, ctx.organizationId),
         eq(T.establishmentId, establishmentId),
         isNull(T.cancelledAt),
-        inArray(T.usage, ["ouverture", "production", "decongelation"]),
+        inArray(T.usage, [...USAGES_SUIVIS]),
         gt(T.dlc, nextDay(parisDay(now))),
         lte(T.dlc, until),
+        nonSorti(dbx),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));
 }
 
 /**
- * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, quel
+ * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, produit ni fini ni jeté, quel
  * que soit son âge : une sauce ouverte il y a deux mois et valable deux mois est aussi à jeter (C01-109). Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
  * qui a expiré le premier jour fermé est encore signalé (C01-006), alors qu'il disparaissait sans avoir été vu.
  */
@@ -144,6 +157,7 @@ export async function openedProductsWatch(
         isNull(T.cancelledAt),
         inArray(T.usage, [...USAGES_SUIVIS]),
         between(T.dlc, from, to),
+        nonSorti(dbx),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));
@@ -195,6 +209,7 @@ export async function lostToClosure(
         isNull(T.cancelledAt),
         inArray(T.usage, [...USAGES_SUIVIS]),
         between(T.dlc, tomorrow, addDaysIso(today, CLOSED_DAYS_MAX)),
+        nonSorti(dbx),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));

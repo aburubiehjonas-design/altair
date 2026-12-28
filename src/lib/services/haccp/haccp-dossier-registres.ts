@@ -21,6 +21,7 @@ import { decisionLabel, savedLineProblems } from "@/lib/services/haccp/haccp-liv
 import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
 import { sortCurve } from "@/lib/haccp/cooling";
 import { t, cancelled, ok, join, asc, fr, none } from "@/lib/services/haccp/haccp-dossier-commun";
+import { texteSortie } from "@/lib/services/haccp/haccp-sorties";
 import { type DossierRows } from "@/lib/services/haccp/haccp-dossier-lecture";
 
 export const correctiveBlocks = ({ corrective }: DossierRows, period: Period): Block[] => [
@@ -337,7 +338,7 @@ export const checklistBlocks = ({ checklists }: DossierRows): Block[] => [
     : [none("listes de contrôle")]),
 ];
 
-export const traceBlocks = ({ traces }: DossierRows): Block[] => [
+export const traceBlocks = ({ traces, sorties }: DossierRows): Block[] => [
   { kind: "heading", text: "Traçabilité des étiquettes" },
   ...(traces.length
     ? [
@@ -355,7 +356,12 @@ export const traceBlocks = ({ traces }: DossierRows): Block[] => [
             fmtLabelTime(x.takenAt),
             join(x.productLabel, x.brand, x.supplierName, x.weight) + cancelled(x),
             join(x.lotNumber ? `lot ${x.lotNumber}` : null, x.dlc ? `DLC ${fr(x.dlc)}` : null) || "-",
-            join(traceUsageLabel(x.usage), x.productionName, x.hasPhoto ? "photo" : null),
+            join(
+              traceUsageLabel(x.usage),
+              x.productionName,
+              x.hasPhoto ? "photo" : null,
+              x.cancelledAt ? null : texteSortie(sorties.get(x.id)),
+            ),
             (x.allergens ?? []).map(allergenLabel).join(", ") || "-",
             x.by,
           ]),

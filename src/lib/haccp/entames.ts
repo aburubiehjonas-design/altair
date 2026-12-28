@@ -16,6 +16,8 @@ export type EntameGroupe<S extends string> = {
   status: S;
   /** Nombre d'étiquettes réunies. */
   nombre: number;
+  /** Toutes les étiquettes réunies : « Fini » ou « Jeté » les solde ensemble (tour 167). */
+  ids: string[];
   /** Numéros de lot différents, dans l'ordre reçu. */
   lots: string[];
 };
@@ -36,9 +38,11 @@ export function regrouperEntames<S extends string>(list: readonly (Etiquette & {
       dlc: o.dlc,
       status: o.status,
       nombre: 0,
+      ids: [],
       lots: [],
     };
     g.nombre += 1;
+    g.ids.push(o.id);
     if (o.lotNumber && !g.lots.includes(o.lotNumber)) g.lots.push(o.lotNumber);
     groupes.set(cle, g);
   }

@@ -2269,6 +2269,13 @@
       "when": 1798368606138,
       "tag": "0326_controle_plat_annulable",
       "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1798439918819,
+      "tag": "0327_produit_fini_ou_jete",
+      "breakpoints": true
     }
   ]
 }

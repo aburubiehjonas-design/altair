@@ -17,6 +17,7 @@ import { contient, contientMots } from "@/lib/db/contient";
 import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { sortiesNotees, type SortieNotee } from "@/lib/services/haccp/haccp-sorties";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 
@@ -70,6 +71,7 @@ const RL = schema.receptionControlLines,
   K = schema.kitchenLabels;
 const kitchenCols = {
   id: K.id,
+  traceLabelId: K.traceLabelId,
   establishmentId: K.establishmentId,
   kind: K.kind,
   productLabel: K.productLabel,
@@ -326,6 +328,7 @@ export async function searchLot(
       labels: [],
       lots: [],
       preparations: [],
+      sorties: new Map<string, SortieNotee>(),
       sites: [] as string[],
       incomplete: false,
     };
@@ -355,8 +358,14 @@ export async function searchLot(
   if (sources.length)
     for (const { ingredients, ...k } of cut(await lirePreparationsLiees(r, sources)))
       if (!directIds.has(k.id)) preparations.push(lien(ingredients, k, sources));
+  // Tour 168 : en rappel, dire tout de suite ce qui n'est plus au frigo.
+  const sorties = await sortiesNotees(
+    ctx,
+    [...labels.map((x) => x.id), ...preparations.map((x) => x.traceLabelId)],
+    dbx,
+  );
   const sites = [
     ...new Set([...receptions, ...labels, ...lots, ...preparations].map((x) => x.establishmentName).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b, "fr"));
-  return { query: q, receptions, labels, lots, preparations, sites, incomplete };
+  return { query: q, receptions, labels, lots, preparations, sorties, sites, incomplete };
 }
