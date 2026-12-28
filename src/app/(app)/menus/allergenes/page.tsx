@@ -170,7 +170,7 @@ export default async function AllergenMatrixPage({
                   target="_blank"
                   data-page-publique
                   rel="noopener noreferrer"
-                  className="break-all font-medium text-accent hover:underline"
+                  className="block break-all font-medium text-accent hover:underline"
                 >
                   {url}
                 </a>
@@ -184,7 +184,7 @@ export default async function AllergenMatrixPage({
                   >
                     <Printer className="h-4 w-4" aria-hidden /> Affichette à imprimer
                   </a>
-                  <CopyButton text={url} label="Copier l'adresse" />
+                  <CopyButton text={url} label="Copier l'adresse" haut />
                 </div>
                 <p className="text-xs text-muted">L&apos;affichette montre ce QR en grand, à poser en salle.</p>
               </div>

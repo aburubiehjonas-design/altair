@@ -66,7 +66,7 @@ const CreditRow = memo(function CreditRow({ r }: { r: CreditView }) {
       </td>
       {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
       <td className="case-large" title={r.supplier} data-label="Fournisseur">
-        <span className="line-clamp-2 min-w-32 break-words">{r.supplier}</span>
+        <span className="line-clamp-2 min-w-24 break-words">{r.supplier}</span>
       </td>
       <td className="case-large whitespace-nowrap text-muted md:empty:before:content-['—']" data-label="Commande">
         {r.order}
