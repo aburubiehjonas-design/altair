@@ -69,6 +69,7 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "corriger-des-heures-comptees-deux-fois": "/pointeuse/emargement",
   "changer-un-produit": "/stocks/produits/[id]",
   "changer-une-fiche-de-poste": "/administratif/postes/[id]",
   "changer-une-liste-de-controle": "/haccp/checklists/modeles",

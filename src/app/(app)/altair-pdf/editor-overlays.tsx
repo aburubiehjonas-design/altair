@@ -42,10 +42,11 @@ export function Grab({
   children?: ReactNode;
 }) {
   const [live, setLive] = useState<ItemBox | null>(null);
-  const start = useRef<{ x: number; y: number; w: number; h: number; size: boolean } | null>(null);
+  const start = useRef<{ x: number; y: number; w: number; h: number; size: boolean; to?: ItemBox } | null>(null);
   const b = live ?? box;
   const down = (e: RPointerEvent, size: boolean) => {
     e.stopPropagation();
+    if (e.button !== 0) return;
     onSelect();
     if (pinned && !selected) return;
     const page = (e.currentTarget as HTMLElement).closest("[data-pdf-page]")!.getBoundingClientRect();
@@ -56,16 +57,21 @@ export function Grab({
     const s = start.current;
     if (!s) return;
     e.stopPropagation();
+    // Bouton lâché sans que la page le sache (clic droit, hors de la fenêtre) : le geste est fini (C11-190).
+    if (!e.buttons) return up(e);
     const [dx, dy] = [(e.clientX - s.x) / s.w, (e.clientY - s.y) / s.h];
     // Un doigt qui tremble n'est pas un déplacement.
-    if (!live && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 4) return;
-    setLive(s.size ? sizeBox(box, dx, dy, ratio) : moveBox(box, dx, dy));
+    if (!s.to && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 4) return;
+    s.to = s.size ? sizeBox(box, dx, dy, ratio) : moveBox(box, dx, dy);
+    setLive(s.to);
   };
   const up = (e: RPointerEvent) => {
-    if (!start.current) return;
+    const s = start.current;
+    if (!s) return;
     e.stopPropagation();
     start.current = null;
-    if (live) onChange(live);
+    // Pas `live` : un geste vif finit avant que l'écran ait suivi (C11-191).
+    if (s.to) onChange(s.to);
     setLive(null);
   };
   const drag = { onPointerMove: move, onPointerUp: up, onPointerCancel: up };

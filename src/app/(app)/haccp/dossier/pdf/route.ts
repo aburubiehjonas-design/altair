@@ -8,6 +8,7 @@ import { dossierPeriodError } from "@/lib/services/haccp/haccp-dossier";
 import { sealedHaccpDossier } from "@/lib/services/haccp/haccp-seal";
 import { todayParis } from "@/lib/web/scope";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { decouperPeriode } from "@/lib/haccp/decoupe-periode";
 
 const isDate = (v: string | null): v is string =>
   !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
@@ -17,6 +18,7 @@ const isDate = (v: string | null): v is string =>
  * connu (jamais un texte libre dans l'adresse) et les dates saisies ; un appel direct garde le texte et son statut.
  */
 export type DossierRefus = "etablissement" | "periode" | "longue" | "trop" | "introuvable";
+const jour = (iso: string) => iso.split("-").reverse().join("/");
 function refuse(req: Request, code: DossierRefus, text: string, status: number) {
   const nav =
     req.headers.get("sec-fetch-mode") === "navigate" || (req.headers.get("accept") ?? "").includes("text/html");
@@ -32,7 +34,12 @@ function refuse(req: Request, code: DossierRefus, text: string, status: number) 
       headers: { Location: `/haccp/dossier?${back}`, "Cache-Control": "no-store" },
     });
   }
-  return new Response(text, {
+  // Hors du formulaire (application des stores) : pas de boutons, le premier morceau à demander est dans la phrase.
+  const sp = new URL(req.url).searchParams;
+  const [a] =
+    code === "trop" || code === "longue" ? decouperPeriode({ from: sp.get("from")!, to: sp.get("to")! }, code) : [];
+  const exemple = a ? ` Par exemple, d'abord du ${jour(a.from)} au ${jour(a.to)}.` : "";
+  return new Response(`${text}${exemple}`, {
     status,
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });

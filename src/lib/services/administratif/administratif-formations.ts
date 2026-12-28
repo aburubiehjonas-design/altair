@@ -342,7 +342,7 @@ export async function updateSafetyTraining(
   input: Omit<z.input<typeof schemaIn>, "establishmentId" | "employeeId">,
   today: string,
   dbx: DB = defaultDb,
-): Promise<string> {
+): Promise<{ establishmentId: string; validUntil: string | null }> {
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Formation introuvable.");
   const d = schemaIn.omit({ establishmentId: true, employeeId: true }).parse(input);
@@ -396,7 +396,7 @@ export async function updateSafetyTraining(
       before,
       after: next,
     });
-    return establishmentId;
+    return { establishmentId, validUntil };
   });
 }
 
