@@ -34,6 +34,7 @@ import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";
 import { versionActualite } from "@/lib/marketing/version-vue";
+import { HAND_SOURCES, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { estInfo, gatherCommonFacts, closedDays, menuDrinks } from "@/lib/services/marketing/post-facts";
 import {
   getPostRow,
@@ -156,13 +157,30 @@ async function gatherFacts(
   dbx: DB,
   used: ReadonlySet<string>,
 ): Promise<PostFacts[]> {
-  const out = await gatherCommonFacts(ctx, st, slotDay, now, dbx, used);
+  // Publié ou programmé par l'équipe elle-même : ni la même fête, ni le même avis, ni le même plat juste après (C04-365).
+  const byHand = await dbx
+    .select({ summary: P.summary, at: P.scheduledFor })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, st.organizationId),
+        eq(P.establishmentId, st.establishmentId),
+        inArray(P.source, [...HAND_SOURCES]),
+        inArray(P.status, ["publie", "publishing", "planifie"]),
+        gte(P.scheduledFor, parisInstant(addDaysIso(slotDay, -30), "00:00")),
+      ),
+    );
+  const told = byHand.map((p) => p.summary);
+  const lately = byHand.filter((p) => addDaysIso(parisDay(p.at), 14) > slotDay).map((p) => p.summary);
+  const out = (await gatherCommonFacts(ctx, st, slotDay, now, dbx, used)).filter((f) => !toldByHand(told, f));
   const org = st.organizationId,
     est = st.establishmentId;
   // Une photo invite à venir : pas un jour de fermeture (C04-211).
   if (st.srcPhotos && !(await closedDays(org, est, slotDay, slotDay, dbx)).length) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
-    for (const ph of await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 })) {
+    const queue = await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 });
+    const again = (ph: { title: string | null }) => tellsPhoto(lately, photoSubject(ph.title));
+    for (const ph of [...queue.filter((x) => !again(x)), ...queue.filter(again)]) {
       // Proposition écartée par une personne : la photo suivante est proposée.
       if (used.has(`photo|${ph.id}`)) continue;
       // Photo illisible ou trop petite pour Google : ignorée.
