@@ -142,6 +142,7 @@ export const postCols = {
   offerUrl: P.offerUrl,
   offerTerms: P.offerTerms,
   visualId: P.visualId,
+  photoMediaId: P.photoMediaId,
   hasImage: sql<boolean>`${P.image} IS NOT NULL`,
   publicToken: P.publicToken,
   scheduledFor: P.scheduledFor,

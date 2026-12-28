@@ -4,7 +4,7 @@
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
@@ -34,6 +34,7 @@ import { cancelScheduledReply, editScheduledReply, publishNow } from "@/lib/serv
 import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { scheduleAutoReplies } from "@/lib/services/marketing/avis-auto-programmation";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -999,6 +1000,45 @@ describe("publication automatique", () => {
     const r = await runGoogleReviews(at("2026-12-11T09:30:00Z"), db, fake);
     expect(r).toMatchObject({ orgs: 1, published: 1 }); // l'organisation de démonstration connectée n'est jamais parcourue
     expect(await pubOf(a.reviewId)).toMatchObject({ status: "published" });
+  });
+
+  it("un avis client, une seule alerte ; plusieurs réponses retenues dans la même lecture, une seule aussi (C16-299)", async () => {
+    const N = schema.notifications;
+    const bell = async (since: Date) =>
+      (
+        await db
+          .select({ title: N.title, href: N.href, readAt: N.readAt })
+          .from(N)
+          .where(and(eq(N.userId, A.userId), eq(N.kind, "avis_alerte"), gt(N.createdAt, since)))
+      ).map((n) => ({ title: n.title, href: n.href, read: !!n.readAt }));
+    let start = new Date();
+    const un = gReview(LOC10, 1, at("2026-12-11T09:40:00Z"));
+    await runGoogleReviews(at("2026-12-11T09:55:00Z"), db, fake);
+    // Réponse retenue : son alerte répétait celle de l'avis, vers la même page.
+    expect((await pubOf(un.reviewId))!.status).toBe("blocked");
+    expect(await bell(start)).toEqual([
+      { title: "Avis 1 ★ reçu : Le Bistrot", href: `/reputation/${(await reviewByExt(un.reviewId)).id}`, read: false },
+    ]);
+
+    process.env.ALTAIR_REVIEW_ALERTS = "0";
+    try {
+      start = new Date();
+      for (const m of [5, 6, 7]) gReview(LOC10, 1, at(`2026-12-11T10:0${m}:00Z`));
+      await runGoogleReviews(at("2026-12-11T10:12:00Z"), db, fake);
+      const list = { title: "3 avis à relire : Le Bistrot", href: `/reputation?e=${est1}&f=a_repondre` };
+      expect(await bell(start)).toEqual([{ ...list, read: false }]);
+      await settleSolvedAlerts();
+      expect(await bell(start)).toEqual([{ ...list, read: false }]);
+      // Plus aucune réponse retenue : l'alerte se règle seule.
+      const P = schema.reviewPublications;
+      const held = (await db.select({ id: P.id }).from(P).where(eq(P.status, "blocked"))).map((p) => p.id);
+      await db.update(P).set({ status: "cancelled" }).where(inArray(P.id, held));
+      await settleSolvedAlerts();
+      expect(await bell(start)).toEqual([{ ...list, read: true }]);
+      await db.update(P).set({ status: "blocked" }).where(inArray(P.id, held));
+    } finally {
+      process.env.ALTAIR_REVIEW_ALERTS = "1";
+    }
   });
 
   it("planificateur : accès arrêté, aucun avis lu ni réponse publiée ; un avis reçu entre-temps prévient à la réouverture (C16-165)", async () => {

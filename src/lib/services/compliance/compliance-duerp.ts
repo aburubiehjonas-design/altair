@@ -257,7 +257,7 @@ export async function duerpChangedSince(
  * au plus après la fin du précédent) n'est pas un nouvel accident. Le jour même de la publication, il compte s'il a été noté
  * après elle (C06-150). Une date seulement : ni la personne ni les détails.
  */
-async function accidentSince(
+export async function accidentSince(
   organizationId: string,
   establishmentId: string,
   published: Date,
@@ -524,12 +524,17 @@ async function loadUnit(ctx: AccessContext, id: string, dbx: DB) {
   return u;
 }
 
+/**
+ * Risque à modifier, verrouillé comme son unité : une action marquée « Terminée » pendant que quelqu'un enregistrait le même
+ * risque effaçait ce qu'il venait d'écrire dans les mesures existantes (C06-292).
+ */
 async function loadRisk(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new PermissionDeniedError("establishment");
   const [r] = await dbx
     .select()
     .from(R)
-    .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
+    .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)))
+    .for("no key update");
   if (!r) throw new ComplianceError("Risque introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.archivedAt) throw new ComplianceError("Risque supprimé.");

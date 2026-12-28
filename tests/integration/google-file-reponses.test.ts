@@ -229,4 +229,21 @@ describe("file d'envoi des réponses", () => {
     await db.update(P).set({ status: "failed", nextAttemptAt: null }).where(eq(P.establishmentId, linked));
     expect(await oldReviewsState(A.ctx, linked)).toMatchObject({ unanswered: 2, pending: 0 });
   });
+
+  it("en ligne chez Google mais non enregistrée au dernier essai : pas d'échec annoncé, les suivantes partent (C12-311)", async () => {
+    const [une] = await queue(linked, 1, min(-5));
+    const [deux] = await queue(linked, 1, T0);
+    await db.update(P).set({ attempts: 4 }).where(eq(P.reviewId, une!));
+    let envois = 0;
+    // PostgreSQL refuse le caractère nul : l'enregistrement échoue après l'envoi réussi.
+    const f: GoogleFetcher = async (url, init) =>
+      init.method === "PUT" && ++envois === 1 ? res(200, { reviewReplyState: "\u0000" }) : fake(url, init);
+    expect(await publishDueReplies(A.ctx.organizationId, T0, db, f)).toMatchObject({ published: 1, failed: 1 });
+    const de = async (id: string) => (await db.select().from(P).where(eq(P.reviewId, id)))[0];
+    expect(await de(une!)).toMatchObject({ status: "publishing", lastError: null });
+    expect(await de(deux!)).toMatchObject({ status: "published" });
+    expect(
+      await db.$count(schema.notifications, like(schema.notifications.title, "Échec de publication d'une réponse%")),
+    ).toBe(0);
+  });
 });

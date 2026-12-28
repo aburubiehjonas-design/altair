@@ -3,9 +3,11 @@ import { COUNT_UNITS } from "./count-units";
 const CONTENT = "(?:cl|ml|cc|litres?|lt|l|kg|gr|g)";
 /** Ce qui suit un nombre sans en faire un colis : contenance, dimension, durée, degré, pourcentage. */
 const NOT_A_COUNT = `(?![\\d.]|\\s?(?:${CONTENT}|cm|mm|m|mois|ans?|jours?|heures?|h)\\b|\\s?[%°])`;
-const BEFORE = new RegExp(`(?:^|[^\\d.])(\\d{1,3})\\s?[x×*]\\s?\\d+(?:\\.\\d+)?\\s?${CONTENT}\\b`);
+const BEFORE = new RegExp(
+  `(?:^|[^\\d.])(?:(\\d{1,2})\\s?[x×*]\\s?)?(\\d{1,3})\\s?[x×*]\\s?\\d+(?:\\.\\d+)?\\s?${CONTENT}\\b`,
+);
 const SIZES = /(^|[^\d.])\d+(?:\.\d+)?(\s?)[x×*]\2\d+(?:\.\d+)?(?:\2[x×*]\2\d+(?:\.\d+)?)?(?![\d.])/g;
-const AFTER = new RegExp(`(?:^|[\\s\\d)]|\\d\\s?${CONTENT})[x×]\\s?(\\d{1,3})${NOT_A_COUNT}`);
+const AFTER = new RegExp(`(?:^|[\\s\\d()]|\\d\\s?${CONTENT})[x×]\\s?(\\d{1,3})${NOT_A_COUNT}`);
 const BOXES =
   "cartons?|caisses?|colis|packs?|lots?|bo[iî]tes?|sachets?|paquets?|barquettes?|plateaux?|plaques?|filets?|poches?|sacs?|seaux?|[ée]tuis?|fardeaux?|palettes?|bottes?|bacs?|cagettes?|conditionnement|vendus?";
 const OF = new RegExp(`(?:(?:^|[\\s(])(?:${BOXES})\\s+de|(?:^|\\s)par)\\s+(\\d{1,3})${NOT_A_COUNT}`);
@@ -21,7 +23,9 @@ export function packCountFromName(...names: (string | null | undefined)[]): numb
     const s = raw.toLowerCase().replace(/,/g, ".");
     // « 6x33cl », « 12 x 1 l » : le nombre AVANT le x, suivi d'une contenance.
     const before = BEFORE.exec(s);
-    if (before && Number(before[1]) > 1) return Number(before[1]);
+    // « 2x12x25g » : deux couches de douze, 24 et non 12 (C03-371).
+    const inside = before ? Number(before[1] ?? 1) * Number(before[2]) : 0;
+    if (inside > 1) return inside;
     // « Serviette 40x40 », « film 45 x 300 m » : des dimensions, jamais un colis (audit 360°, C03-116).
     const rest = s.replace(SIZES, "$1 ");
     // « 50clx20 », « x 30 », « colis x24 » : le nombre APRÈS le x. Le x d'un mot (« inox 18 ») ne compte pas.

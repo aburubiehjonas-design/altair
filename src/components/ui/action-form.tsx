@@ -1,5 +1,6 @@
 "use client";
 import { ChampsLus } from "@/components/ui/champs-lus";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 import { copyText } from "@/components/ui/copy-text";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
@@ -80,7 +81,7 @@ export function ActionForm({
         </button>
       )}
       <div aria-live="polite" ref={live}>
-        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+        {s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />}
         {s.link && <CopyLink url={s.link} label={s.linkLabel ?? undefined} />}
       </div>
     </form>

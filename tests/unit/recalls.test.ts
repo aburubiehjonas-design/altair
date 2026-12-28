@@ -124,3 +124,22 @@ describe("RappelConso : pourquoi ce rappel vous concerne (C01-362)", () => {
     expect(recallWhy(why)).toBe(why);
   });
 });
+
+describe("RappelConso : code du carton et code de l'unité (C01-384)", () => {
+  const unite = "3760001234565",
+    carton = "13760001234562";
+  const fiche = (code: string) => parseRecall({ ...raw, id: 9, identification_produits: [`${code}$L2401$$$`] })!;
+  const produit = (barcode: string, lot?: string) => [
+    { kind: "produit" as const, id: "p", name: "Comté", barcode, lot },
+  ];
+  it("se reconnaissent dans les deux sens, et la raison le dit", () => {
+    const m = matchRecall(fiche(unite), produit(carton));
+    expect(m?.strength).toBe("probable");
+    expect(m?.reasons[0]).toMatch(/carton ou de l'unité 13760001234562/);
+    expect(matchRecall(fiche(carton), produit(unite, "L2401"))?.strength).toBe("certain");
+  });
+  it("un autre produit ou un poids variable (9) ne se confondent pas", () => {
+    expect(matchRecall(fiche(unite), produit("13017620422000"))).toBeNull();
+    expect(matchRecall(fiche(unite), produit("93760001234568"))).toBeNull();
+  });
+});
