@@ -397,7 +397,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     // « Combien les commissions m'ont coûté ce mois-ci » : ces charges-là, et non le total des charges (C19-346).
     .replace(
-      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
+      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |de l an|de 20|du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
       "charges de commissions$1",
     )
     // « À quelle date je couvre mes charges », « à partir de quand je gagne de l'argent dans le mois » : le jour du seuil (C19-347).
