@@ -18,7 +18,7 @@ import {
   saveService,
 } from "@/lib/services/reservations/reservations-services";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
-import { getGoogleButton, placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
+import { getGoogleButton, placeGoogleButton, removeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { getWhatsapp, saveContactPhone } from "@/lib/services/marketing/whatsapp";
 import { anonymizeCustomer } from "@/lib/services/reservations/customers";
@@ -72,6 +72,11 @@ const fake: GoogleFetcher = async (url, init) => {
       const l = { ...b, name: "locations/10/placeActionLinks/altair", providerType: "MERCHANT", isEditable: true };
       links = [...links, l];
       return res(200, l);
+    }
+    if (init.method === "DELETE") {
+      const seen = links.some((l) => u.pathname === `/v1/${l.name}`);
+      links = links.filter((l) => u.pathname !== `/v1/${l.name}`);
+      return seen ? res(200, {}) : res(404, {});
     }
     if (u.pathname === "/v1/locations/10/placeActionLinks/altair" && init.method === "PATCH") {
       const b = JSON.parse(init.body!) as Record<string, unknown>;
@@ -257,6 +262,26 @@ describe("bouton « Réserver » de la fiche Google", () => {
       await target("altair", null);
       await online(true);
     }
+  });
+
+  it("retirer le bouton : seul le lien d'ALTAIR part, un second appui le dit, et il se remet (tour 131)", async () => {
+    const retire = (ctx = A.ctx) => removeGoogleButton(ctx, est, ORIGIN, db, fake, T0);
+    await expect(retire({ ...A.ctx, role: "chef" })).rejects.toThrow();
+    await expect(retire(B.ctx)).rejects.toThrow();
+    expect(gCalls.filter((c) => c.startsWith("DELETE"))).toEqual([]);
+    const kept = links;
+    links = links.map((l) => (l.uri === "https://plateforme.example/resa" ? l : { ...l, isEditable: false }));
+    await expect(retire()).rejects.toThrow(/dans votre fiche Google/);
+    links = kept;
+    expect(await retire()).toBe(true);
+    expect(gCalls.filter((c) => c.startsWith("DELETE"))).toEqual(["DELETE /v1/locations/10/placeActionLinks/altair"]);
+    expect(links.map((l) => l.uri)).toEqual(["https://plateforme.example/resa"]);
+    expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).toMatchObject({ placed: false, placedAt: null });
+    expect(await retire()).toBe(false);
+    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).action).toBe("create");
+    // Retiré chez Google pendant l'appui : c'est fait, sans erreur.
+    const gone: GoogleFetcher = async (url, init) => (init.method === "DELETE" ? res(404, {}) : fake(url, init));
+    expect(await removeGoogleButton(A.ctx, est, ORIGIN, db, gone, T0)).toBe(true);
   });
 });
 

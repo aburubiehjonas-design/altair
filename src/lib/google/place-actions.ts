@@ -7,6 +7,7 @@
  * - création : POST …/v1/{parent=locations/*}/placeActionLinks, corps PlaceActionLink { uri, placeActionType, isPreferred }
  * - modification : PATCH …/v1/{placeActionLink.name}?updateMask=uri,isPreferred,isDisabled (champs modifiables : uri, placeActionType,
  *   isPreferred, isDisabled) ; un seul lien par (uri, type, établissement), sinon ALREADY_EXISTS.
+ * - retrait : DELETE …/v1/{placeActionLink.name}, corps vide (relu le 27/12/2026).
  * providerType MERCHANT = lien du restaurant, AGGREGATOR_3P = plateforme (TheFork, partenaire « Réserver avec Google ») ;
  * isEditable dit si le lien peut être modifié par le client de l'API. Un seul lien « préféré » par type.
  * Droit OAuth business.manage (déjà demandé par la connexion Google d'ALTAIR) ; l'API doit être activée dans le projet Google.
@@ -117,6 +118,21 @@ export async function updateBookingLink(
   const m = mapBookingLink(o);
   if (!m) throw new GoogleError("Réponse inattendue de Google après la modification du lien.");
   return m;
+}
+
+/** Retire un lien de la fiche. Déjà retiré chez Google (404) : c'est fait. */
+export async function deleteBookingLink(
+  token: string,
+  linkName: string,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<void> {
+  if (!isPlaceActionLinkName(linkName)) throw new GoogleError("Lien Google invalide.");
+  try {
+    await call(token, "DELETE", `${GBP_PLACE_ACTIONS}/${linkName}`, f);
+  } catch (e) {
+    if (e instanceof GoogleError && e.status === 404) return;
+    explain(e);
+  }
 }
 
 /** Ce qu'il faut faire pour que la fiche mène à `ours` : rien, modifier un lien du restaurant, en créer un, ou le réactiver chez Google. */

@@ -26,6 +26,7 @@ import * as re from "@/lib/services/marketing/reputation";
 import * as au from "@/lib/services/marketing/avis-auto-actions";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import * as me from "@/lib/services/marketing/media";
+import * as bo from "@/lib/services/marketing/google-booking-button";
 import * as lp from "@/lib/services/marketing/google-listing-photos";
 import * as mf from "@/lib/services/marketing/marketing-files";
 import * as rc from "@/lib/services/marketing/review-card";
@@ -122,6 +123,7 @@ const LIEUX: Record<string, Geste> = {
   getGooglePostSettings: (c, e) => gp.getGooglePostSettings(c, e),
   googlePostPhotos: (c, e) => gp.googlePostPhotos(c, e),
   googlePhotoLibrary: (c, e) => gp.googlePhotoLibrary(c, e),
+  removeGoogleButton: (c, e) => bo.removeGoogleButton(c, e, "https://altair.test"),
   linkXhsAccount: (c, e) => xhs.linkXhsAccount(c, { establishmentId: e, name: "Bistrot", profile: "" }),
   unlinkXhsAccount: (c, e) => xhs.unlinkXhsAccount(c, e),
   listXhsPosts: (c, e) => xhs.listXhsPosts(c, e),
