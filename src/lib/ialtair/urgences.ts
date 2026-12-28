@@ -144,6 +144,21 @@ const VIOLENCES_AU_FOYER: Definition = {
     url: "https://www.info.gouv.fr/actualite/violences-conjugales-les-aides-de-l-etat-pour-sortir-d-une-situation-d-emprise",
   },
 };
+const PIQURE: Definition = {
+  titre: "Une piqûre de guêpe ou d'abeille",
+  texte:
+    "Appelez le 15 ou le 112 tout de suite si la personne se sait allergique, respire ou avale mal, si son visage, sa langue ou sa gorge gonflent, si elle a des plaques partout ou un malaise, ou si la piqûre est dans la bouche. Si elle a son stylo d'adrénaline, elle l'utilise maintenant. Sinon : ôtez les bagues, lavez à l'eau et au savon, posez de la glace dans un linge et gardez-la au calme 30 minutes. Source : ameli.fr.",
+  source: {
+    label: "ameli.fr, piqûres de guêpes, abeilles et frelons",
+    url: "https://www.ameli.fr/assure/sante/urgence/morsures-griffures-piqures/piqures-guepes-abeilles-frelons-bourdons",
+  },
+};
+const ACCIDENT_MORTEL: Definition = {
+  titre: "Un décès au travail",
+  texte:
+    "Appelez le 15 ou le 112, puis le 17. Ne déplacez rien et mettez l'équipe à l'écart. L'employeur prévient l'inspection du travail tout de suite, au plus tard 12 heures après le décès, par un moyen qui garde la date d'envoi : victime, lieu, heure, circonstances et témoins. L'accident se déclare aussi à l'assurance maladie sous 48 heures. Proposez un soutien à l'équipe avec le médecin du travail. Source : Code du travail, article R4121-5.",
+  source: { label: "Code du travail, article R4121-5", url: "https://code.travail.gouv.fr/code-du-travail/r4121-5" },
+};
 const EXPLOSION: Definition = {
   titre: "Un récipient sous pression a éclaté",
   texte:
@@ -432,6 +447,15 @@ const URGENCES: readonly RegleDite[] = [
       },
     },
   },
+  // « Une guêpe a piqué un client allergique » donnait la liste des allergènes de la carte (C06-354).
+  {
+    si: [
+      mots("guepes?|abeilles?|frelons?|bourdons?|insectes?"),
+      mots("piqu\\w*|allerg\\w*|gorge|bouche|gonfl\\w*|avale\\w*"),
+    ],
+    sauf: mots("combien|nids?|evit\\w*|eloign\\w*|attir\\w*|chass\\w*|miel|affich\\w*"),
+    dit: PIQURE,
+  },
   // Le danger, et non la tournure : une allergie avec un signe sur le corps (CA15-74).
   {
     si: [
@@ -654,9 +678,11 @@ const URGENCES: readonly RegleDite[] = [
   // « Mon commis s'est brûlé, il a des cloques » : la brûlure d'abord (CA15-240).
   {
     si: [
-      mots("(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)"),
       mots(
-        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau",
+        `(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)|a (?:brule|ebouillante) (?:un|une|le|la|mon|ma|notre) (?:${PERSONNES}|plongeu\\w+|chef|commis|barman|apprentie?)`,
+      ),
+      mots(
+        "huile|eau|vapeur|friteuse|four|lave (?:vaisselle|verres?)|plancha|grill|machine|cafe|the|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau",
       ),
     ],
     sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),
@@ -790,9 +816,11 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("electrocut\\w*|electris\\w*|(?:pris|prend|recu|recoit) (?:une chataigne|le courant|une decharge|le jus)"),
+      mots(
+        "electrocut\\w*|electris\\w*|(?:pris|prend|recu|recoit|prendre) (?:une chataigne|le courant|une decharge|le jus|un coup de (?:jus|courant))",
+      ),
     ],
-    sauf: mots("combien|formation|declar\\w*|demarches?|registre"),
+    sauf: mots("combien|formation|declar\\w*|demarches?|registre|orange|citron|fruits?"),
     dit: {
       titre: "Une personne électrocutée",
       texte:
@@ -865,6 +893,17 @@ const URGENCES: readonly RegleDite[] = [
       "combien|clients?|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipe|quelqu un|qui fume|terrasse|saumon|cigarettes?|fumee?s? (?:maison|a froid)|respir\\w*|inhal\\w*|intoxiqu\\w*|jambon|recettes?",
     ),
     dit: FUMEE,
+  },
+  {
+    si: [
+      mots(
+        "accidents? (?:du travail |de travail )?mortels?|(?:mort|morte|decedee?|deces|decede)(?= ).*(?<= )(?:au travail|en plein service|pendant (?:le |son )?service|en cuisine|dans (?:le |mon )?(?:restaurant|resto))",
+      ),
+    ],
+    sauf: mots(
+      "combien|ennui|rire|mort\\w* de (?:fatigue|rire|faim)|rats?|souris|nuisibles?|cafards?|heures? mortes?|parents?|pere|mere",
+    ),
+    dit: ACCIDENT_MORTEL,
   },
   // « Une bougie est tombée et la nappe brûle » donnait le chiffre d'affaires (C06-349).
   {

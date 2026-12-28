@@ -987,7 +987,10 @@ export async function listRegister(
       : kind === "controle"
         ? TOPICS.controle.filter((t) => t.months && t.checklistCode).map((t) => t.code)
         : [];
-  return { entries, latest: kind === "epi" || kind === "vigilance" ? [] : latestByTopic(active, expected, today) };
+  return {
+    entries,
+    latest: kind === "epi" || kind === "vigilance" ? [] : latestByTopic(kind, active, expected, today),
+  };
 }
 
 /**
