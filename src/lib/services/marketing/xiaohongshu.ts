@@ -414,15 +414,24 @@ async function freshPhoto(org: string, est: string, dbx: DB) {
   return (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).find((q) => !q.lastUse && !dropped.has(q.id)) ?? null;
 }
 
-/** Les jours choisis passent sans rien préparer : toutes les photos ont servi, et rien ne le disait (C04-358). */
-export async function xhsOutOfPhotos(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+/**
+ * Ce qui est coché ne prépare plus rien, faute de photo : toutes ont servi pour les jours choisis (C04-358), ou il n'y en a
+ * aucune, et les fermetures, menus et reprises d'Instagram se taisent aussi. Rien ne le disait.
+ */
+export async function xhsPhotosManquantes(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<"aucune" | "epuisees" | null> {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const [f] = await dbx
-    .select({ on: F.autoPhotos })
+    .select({ photos: F.autoPhotos, closures: F.autoClosures, menus: F.autoMenus, instagram: F.autoInstagram })
     .from(F)
     .where(and(eq(F.organizationId, ctx.organizationId), eq(F.establishmentId, e.id), isNotNull(F.accountKey)));
-  return !!f?.on && !(await freshPhoto(ctx.organizationId, e.id, dbx));
+  if (!f || !(f.photos || f.closures || f.menus || f.instagram)) return null;
+  if (!(await photoQueue(ctx.organizationId, e.id, 1, dbx)).length) return "aucune";
+  return f.photos && !(await freshPhoto(ctx.organizationId, e.id, dbx)) ? "epuisees" : null;
 }
 
 /* ──────────────── Publications ──────────────── */

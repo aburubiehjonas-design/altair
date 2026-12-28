@@ -155,7 +155,7 @@ async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date,
   if (noPhoto)
     out.push({
       tone: "warning",
-      text: "Xiaohongshu : toutes vos photos ont servi, plus rien ne se prépare. Ajoutez-en.",
+      text: `Xiaohongshu : ${noPhoto === "aucune" ? "aucune photo dans Mes photos, rien ne se prépare" : "toutes vos photos ont servi, plus rien ne se prépare"}. Ajoutez-en.`,
       href: `/instagram/photos?e=${establishmentId}`,
     });
   return out;
