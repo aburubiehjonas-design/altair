@@ -96,18 +96,39 @@ export const ventesEnRetard = (d: Demande, p: PeriodeLue) =>
       })
     : [];
 
+/** « Bilan de l'année », les tout premiers jours de janvier : l'année qui vient de finir, et non deux jours sans vente (C19-418). */
+const anneeFinie = (d: Demande): PeriodeLue | null =>
+  d.periode?.nature === "annee" &&
+  d.periode.enCours &&
+  d.today.slice(5) < "01-08" &&
+  /(?<= |^)(?:de|dans|sur|par|toute) l annee(?= |$)(?! en cours| 20\d\d| prochaine)/.test(d.texte) &&
+  !/(?<= |^)(?:cette annee|debut|depuis|objectifs?|budgets?|previsions?|prevus?|prevoir)(?= |$)/.test(d.texte)
+    ? lirePeriode("l an dernier", d.today)
+    : null;
+
 /**
  * La période du sujet. Quand elle va jusqu'à hier, elle s'arrête au dernier jour de ventes reçu : le matin, avant l'import de
  * la veille, trois jours de ventes comparés à quatre annonçaient une baisse qui n'existait pas.
  */
 export const periodeDe = (d: Demande, sujet: IntentionId): PeriodeLue => {
   const p =
+    anneeFinie(d) ??
     d.periode ??
     (PAR_AN.test(d.texte) ? lirePeriode("les 12 derniers mois", d.today) : null) ??
     periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
   const au = dernierRecu(d);
   const jusquaHier = p.enCours || p.period.to === addDaysIso(d.today, -1);
-  if (!jusquaHier || p.nature === "jour" || !SUIVENT_LES_VENTES.has(sujet) || au < p.period.from || au >= p.period.to)
+  // Un mois ou une année qui vient de finir, sans ses derniers jours de ventes : la comparaison garde la même durée. Les charges,
+  // elles, courent jusqu'au bout : seules les ventes s'arrêtent là (C19-419).
+  const viensDeFinir =
+    (sujet === "ca" || sujet === "couverts") && p.period.to < d.today && au >= addDaysIso(d.today, -31);
+  if (
+    !(jusquaHier || viensDeFinir) ||
+    p.nature === "jour" ||
+    !SUIVENT_LES_VENTES.has(sujet) ||
+    au < p.period.from ||
+    au >= p.period.to
+  )
     return p;
   return { ...p, period: { from: p.period.from, to: au }, arret: nbJours({ from: au, to: p.period.to }) - 1 };
 };

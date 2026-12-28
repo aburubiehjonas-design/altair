@@ -246,6 +246,11 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^combien (?:il |ca )?(?:me |nous )?(?:reste|je garde|je touche|je gagne)(?: t il)?(?: vraiment)? (?:sur |avec |d )?(?:une |les |mes |chaque )(?:commandes?|livraisons?)(?: (?:sur |de |en |par )?(?:uber eats|uber|deliveroo|just eat|livraison))?$/,
       "combien uber eats me prend par commande",
     )
+    // « Je dépense combien en moyenne ? » : toutes les charges d'un mois moyen, et non les couverts (C19-421).
+    .replace(
+      /^(?:combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons)|(?:je |on |nous )(?:depense|depensons) combien)(?: d argent)?(?: (?:par|chaque) mois)? en moyenne(?: (?:par|chaque) mois)?$/,
+      "mes charges moyennes par mois",
+    )
     // « CA moyen par service » : le midi et le soir, et non les couverts (C19-394).
     .replace(
       /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) moyen par service(?= |$)/,
@@ -397,7 +402,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     // « Combien les commissions m'ont coûté ce mois-ci » : ces charges-là, et non le total des charges (C19-346).
     .replace(
-      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
+      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |de l an|de 20|du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
       "charges de commissions$1",
     )
     // « À quelle date je couvre mes charges », « à partir de quand je gagne de l'argent dans le mois » : le jour du seuil (C19-347).
