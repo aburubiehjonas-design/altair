@@ -16,7 +16,6 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 import { type CorrectiveSource } from "@/lib/haccp/automation";
 import { lateAlertNote } from "@/lib/haccp/offline-time";
 import { HaccpError } from "@/lib/haccp/errors";
-import { openFromSettings } from "@/lib/haccp/opening";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type Tx, openCorrectiveActionTx, CA, isUuid } from "@/lib/services/haccp/haccp-corrective-commun";
@@ -545,11 +544,3 @@ export async function openGaps(
     .where(and(eq(CA.organizationId, ctx.organizationId), inArray(CA.establishmentId, allowed), isNull(CA.closedAt)))
     .orderBy(desc(CA.detectedAt), desc(CA.id));
 }
-
-/* ──────────────── Détection automatique (planificateur) ──────────────── */
-
-/**
- * Ouvert ou fermé d'après les réglages HACCP (H-06, audit v0.429), sans lire le planning : true / false, ou null si rien
- * n'est réglé (le planning décide). Jours : 0 = lundi … 6 = dimanche, comme le planning ALTAIR.
- */
-export { openFromSettings };
