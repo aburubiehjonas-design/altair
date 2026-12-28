@@ -84,7 +84,17 @@ export default async function HaccpGroupPage() {
                           : `${x.readings.done}/${x.readings.expected}`}
                     </td>
                     <td data-label="Non conformes (7 j)" className="text-sm">
-                      {x.nonConform7d}
+                      {x.nonConform ? (
+                        <Link
+                          href={x.nonConform.href}
+                          className="inline-flex min-h-11 flex-col justify-center font-semibold hover:underline"
+                        >
+                          {x.nonConform7d}
+                          <span className="text-xs font-normal text-muted">{x.nonConform.hint}</span>
+                        </Link>
+                      ) : (
+                        "0"
+                      )}
                     </td>
                   </tr>
                 ))}
