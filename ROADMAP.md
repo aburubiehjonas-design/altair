@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15980.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
+**28/12/2026 (v0.3099.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
 
 **28/12/2026 (v0.15870.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 
