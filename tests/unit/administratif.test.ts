@@ -516,6 +516,16 @@ describe("lecture d'un document déposé", () => {
         "2026-06-15",
         "2027-06-15",
       ],
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite   Prochaine visite\n\n08/04/2026   08/04/2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite\n\nProchaine visite\n\n08/04/2026\n\n08/04/2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
       // Une seule date pour deux intitulés : à la personne de dire laquelle.
       ["RAPPORT EXTINCTEURS\nDate de la visite\nProchaine visite\n08/04/2026", null, null],
       // Dates déjà annoncées sur leur ligne : lues comme avant.

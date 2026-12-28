@@ -345,7 +345,8 @@ const COLUMN = new RegExp(
 const ANY_DATE = new RegExp(String.raw`(?<![\w/.-])${DATE}`, "g");
 const ONLY_DATE = new RegExp(String.raw`^(?:le )?${DATE}\.?$`);
 function columnsPaired(text: string): string {
-  const lines = text.split(/\r?\n/),
+  // Une ligne vide sépare souvent l'intitulé de sa valeur.
+  const lines = text.split(/\r?\n/).filter((l) => l.trim()),
     plainLines = lines.map((l) => (l.length > 300 ? "" : legible(l).trim()));
   const datesOf = (l: string) => [...l.matchAll(ANY_DATE)].map((m) => m[0]);
   const labelsOf = (l: string) => (/\d{2}/.test(l) || l.length > 160 ? [] : [...l.matchAll(COLUMN)].map((m) => m[0]));
