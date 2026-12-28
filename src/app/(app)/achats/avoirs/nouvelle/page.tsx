@@ -99,7 +99,7 @@ export default async function NewCreditRequestPage({
         title="Nouvelle demande d'avoir"
         description="Listez ce que le fournisseur doit vous rembourser. Erreur de prix : indiquez le prix mercuriale et le prix du BL, la différence est calculée. Vous l'enverrez ensuite au fournisseur d'un clic."
         actions={
-          <LienIci href="/achats/avoirs" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats/avoirs" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Demandes d&apos;avoir
           </LienIci>
         }

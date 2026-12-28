@@ -205,7 +205,7 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
     "aperitifs",
   ],
   [
-    "entree|terrine|foie gras|carpaccio|burrata|ceviche|tataki|oeuf mayo|veloute|rillettes|escargot|gravlax|tartare de saumon|tartare de thon|bouchee|feuillete|quiche|tarte salee|gratinee",
+    "entree|terrine|foie gras|carpaccio|burrata|ceviche|tataki|oeuf mayo|veloute|rillettes|escargot|gravlax|tartare de saumon|tartare de thon|bouchee|feuillete|quiche|tarte salee|gratinee|oeufs? (?:durs? )?mayonnaise|oeufs? mimosa|oeufs? cocotte|tarte (?:fine )?(?:aux?|a la|a l) (?:poireau|legume|tomate|oignon|epinard|courgette|asperge|champignon|chevre|thon|saumon|fromage(?! blanc)|maroilles?|moutarde)|cake (?:sale|aux? (?:olive|jambon|legume|chorizo))",
     "entrees",
   ],
   [
