@@ -75,6 +75,8 @@ export type Saisie = {
   prenom?: string | null;
   /** Un fichier était choisi : le navigateur ne permet pas de le remettre, le message le dit. */
   fichier?: boolean;
+  /** Ce que ce formulaire traite, quand la page en a plusieurs pareils (« code=secours »). */
+  cible?: string;
   /** Champs secrets qui étaient remplis (n° de sécurité sociale, IBAN) : leur nom seul, jamais ce qui était tapé. */
   aRetaper?: string[];
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
@@ -87,7 +89,10 @@ export type Saisie = {
   fenetre?: string;
 };
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre" | "aRetaper">;
+type Formulaire = Pick<
+  Saisie,
+  "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre" | "aRetaper" | "cible"
+>;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
@@ -139,6 +144,18 @@ function idsDe(form: HTMLFormElement): string {
     .sort()
     .join("&");
 }
+
+/**
+ * Vingt affiches obligatoires sur la page, toutes « Enregistrer » pour le même restaurant : seul leur code les distingue
+ * (C11-185). Noms choisis un à un : jamais un jeton ni une date d'ouverture.
+ */
+const CIBLES = /^(code|target|kind|type|topic|famille|team|scope|day|jour|date|week|month|periode)$/;
+const cibleDe = (form: HTMLFormElement) =>
+  Array.from(form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'))
+    .filter((e) => CIBLES.test(e.name))
+    .map((e) => `${e.name}=${e.value}`)
+    .sort()
+    .join("&");
 
 /** Empreinte jointe au formulaire (24 signes) ; les autres champs « vue » du logiciel sont des noms d'écran. */
 const estEmpreinte = (v: string) => /^[0-9a-f]{24}$/.test(v);
@@ -194,7 +211,9 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
   const debut = debutDe(form);
   const fenetre = form.closest?.("dialog")?.getAttribute("aria-label");
   const aRetaper = secretsRemplis(form);
+  const cible = cibleDe(form);
   return {
+    ...(cible ? { cible } : {}),
     ...(aRetaper.length ? { aRetaper } : {}),
     ...(fenetre ? { fenetre } : {}),
     ...(Object.keys(debut).length ? { debut } : {}),
@@ -257,7 +276,11 @@ export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormEl
   const trouves = exacts.length
     ? exacts
     : possibles.filter((f) => vise(f) && autreChoix(champsDe(f).map(champDe), saisie.champs));
-  if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
+  if (trouves.length > 1) {
+    const memes = trouves.filter((f) => cibleDe(f) === (saisie.cible ?? ""));
+    return memes.length === 1 ? memes[0]! : null;
+  }
+  if (trouves.length) return trouves[0]!;
   // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
   const appuis = saisie.appuis ?? [];
   if (!appuis.length) return null;
