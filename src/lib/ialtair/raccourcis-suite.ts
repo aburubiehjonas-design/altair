@@ -246,6 +246,11 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^combien (?:il |ca )?(?:me |nous )?(?:reste|je garde|je touche|je gagne)(?: t il)?(?: vraiment)? (?:sur |avec |d )?(?:une |les |mes |chaque )(?:commandes?|livraisons?)(?: (?:sur |de |en |par )?(?:uber eats|uber|deliveroo|just eat|livraison))?$/,
       "combien uber eats me prend par commande",
     )
+    // « Je dépense combien en moyenne ? » : toutes les charges d'un mois moyen, et non les couverts (C19-421).
+    .replace(
+      /^(?:combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons)|(?:je |on |nous )(?:depense|depensons) combien)(?: d argent)?(?: (?:par|chaque) mois)? en moyenne(?: (?:par|chaque) mois)?$/,
+      "mes charges moyennes par mois",
+    )
     // « CA moyen par service » : le midi et le soir, et non les couverts (C19-394).
     .replace(
       /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) moyen par service(?= |$)/,
