@@ -438,6 +438,54 @@ function toldToForge(asked: string): boolean {
   );
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  // Tour 188 : des questions courtes ou inattendues, qui donnaient un guide voisin.
+  {
+    words: [],
+    when: (asked) =>
+      / caisse (?:ne |n )?(?:\w+ )?(?:tombe pas?|est pas?|pas?) (?:\w+ )?(?:juste|bonne|exacte) | (?:ecart|erreur|trou|manque) (?:\w+ ){0,4}caisse /.test(
+        asked,
+      ),
+    unless: ["panne", "relier", "c'est quoi", "veut dire", "sert"],
+    text: "Recomptez à deux. Puis cherchez dans votre logiciel de caisse un ticket annulé, un remboursement, ou une carte tapée en espèces. ALTAIR ne compte pas la caisse et ne change jamais ses ventes. Notez l'écart, la date et qui était là.",
+    guide: "importer-les-ventes",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:tablette|ecran|page|appli|application|altair) (?:\w+ ){0,4}(?:blanc|blanche|noir|noire|fige|figee|gele|gelee) /.test(
+        asked,
+      ),
+    unless: ["frigo", "congélateur", "marche", "visite", "liste", "supprimer", "retirer", "pdf"],
+    text: "Fermez l'application complètement, puis rouvrez-la. Rien ne change ? Vérifiez le Wi-Fi, puis éteignez et rallumez l'appareil. Ce que vous avez déjà enregistré n'est pas perdu. En attendant, notez vos relevés sur papier, avec l'heure.",
+    guide: "comprendre-un-message-derreur",
+    gerant: true,
+  },
+  {
+    words: ["revient en arrière", "revenir en arrière", "retour en arrière"],
+    text: "Vous vouliez changer de page ? Touchez la flèche de retour, ou le menu. Vous avez enregistré une erreur ? Chaque page a son geste : tapez ici ce que vous avez fait, par exemple « annuler un relevé » ou « supprimer une commande ».",
+    guide: "retrouver-un-texte-non-enregistre",
+    gerant: true,
+  },
+  {
+    words: ["changement d'heure", "changement d'heures d'hiver", "heure d'hiver", "passage à l'heure"],
+    unless: ["google", "horaire"],
+    text: "Vous n'avez rien à régler. La nuit du changement d'heure, ALTAIR compte les heures vraiment travaillées : une de plus en octobre, une de moins en mars. C'est pareil au planning, à la pointeuse et en paie.",
+    guide: "reporter-les-heures-pointees",
+    gerant: true,
+  },
+  {
+    words: [
+      "férié compte dans les congé",
+      "férié dans les congé",
+      "férié pendant les congé",
+      "férié pendant ses congé",
+    ],
+    when: (asked) =>
+      / feries? /.test(asked) && / conges? /.test(asked) && / (?:compte|decompte|retire|enleve|tombe)\w* /.test(asked),
+    text: "Un jour férié où le restaurant est fermé n'est pas retiré du solde de congés. S'il est ouvert ce jour-là, le jour compte. ALTAIR fait le calcul : la demande acceptée montre les jours vraiment retirés.",
+    guide: "voir-les-soldes-de-conges",
+  },
   // Tour 186 : les questions de l'équipe, posées par le gérant.
   {
     words: [],
@@ -1644,6 +1692,113 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  // Tour 188 : pointage et petits soucis de tous les jours.
+  {
+    words: [
+      "code de porte",
+      "code de la porte",
+      "code de l'alarme",
+      "code du cadenas",
+      "oublié mon badge",
+      "oublié mes clés",
+      "perdu mes clés",
+    ],
+    text: "Demandez à votre responsable : ALTAIR ne connaît ni les portes ni les clés. Pour pointer, pas besoin de badge : prenez la borne du restaurant ou votre téléphone. Des clés perdues ? Dites-le tout de suite, même si c'est gênant.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:chambre froide|frigo|congelateur|armoire froide) (?:\w+ ){0,2}(?:sonne|bip|bipe|alarme|clignote) | alarme (?:\w+ ){0,3}(?:frigo|chambre froide|congelateur) /.test(
+        asked,
+      ),
+    text: "Regardez d'abord si la porte est bien fermée, puis lisez la température. Elle est trop haute ? Prévenez votre responsable tout de suite, gardez la porte fermée et notez l'heure. Ne coupez pas l'alarme sans le dire.",
+  },
+  {
+    words: [
+      "plat est tombé",
+      "plateau est tombé",
+      "assiette est tombée",
+      "fait tomber un plat",
+      "fait tomber le plateau",
+      "fait tomber mon plateau",
+    ],
+    unless: ["quelqu'un", "blessé"],
+    text: "Ce qui est tombé se jette, même ramassé tout de suite. Écartez les clients, ramassez les morceaux avec une pelle et essuyez : quelqu'un pourrait glisser. Lavez-vous les mains, puis dites en cuisine qu'il faut refaire.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / quelle (?:date|dlc) (?:\w+ ){0,4}(?:sur|pour) (?:la |le |les |l |un |une |ma |mon )?(?:etiquette|sauce|viande|poisson|plat|legume|creme|soupe|preparation|bac|boite|poulet|dessert)s? /.test(
+        asked,
+      ) ||
+      / (?:quelle|combien de temp) (?:\w+ ){0,5}(?:garde|garder|conserve|conserver) (?:la|le|les|une|un) (?:sauce|viande|poisson|plat|legume|creme|soupe|preparation)s? /.test(
+        asked,
+      ),
+    unless: ["contrat", "congé", "papier", "facture", "fumer"],
+    text: "Sur l'étiquette : le jour où vous l'avez préparé ou ouvert, puis la date limite fixée par votre restaurant. La tablette la calcule quand vous choisissez le produit. Vous ne la connaissez pas ? Demandez avant de ranger, ne devinez jamais.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:laver|lave|nettoyer|nettoie|demonter|utiliser) (?:\w+ ){0,3}(?:trancheur|trancheuse|mandoline|hachoir|mixeur|robot|coupe legume|eplucheuse|petrin) /.test(
+        asked,
+      ),
+    text: "Débranchez la machine avant tout, et mettez la lame à zéro. Portez les gants anti-coupure, démontez, lavez, rincez, désinfectez, laissez sécher. Jamais montré comment faire ? Demandez avant de toucher. Vous avez moins de 18 ans ? N'y touchez pas.",
+  },
+  {
+    words: ["changer de poste", "passer en salle", "passer en cuisine", "devenir chef", "évoluer dans le restaurant"],
+    text: "Parlez-en à votre responsable à un moment calme : dites le poste qui vous plaît et ce que vous savez déjà faire. Un changement de poste, d'heures ou de salaire s'écrit dans un avenant, que vous lisez avant de signer.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["partir plus tôt", "partir avant la fin", "finir plus tôt"],
+    text: "Demandez à votre responsable avant de partir, et attendez son accord. Pointez à l'heure où vous partez vraiment. Vous ne vous sentez pas bien ? Dites-le tout de suite, sans attendre la fin du service.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["plus de batterie", "téléphone déchargé", "téléphone est mort", "téléphone éteint"],
+    text: "Pointez sur la borne du restaurant s'il y en a une. Sinon, dites tout de suite votre heure d'arrivée à votre responsable : il peut la saisir. Un message écrit garde une trace.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["pointé deux fois", "badgé deux fois", "pointé en double", "double pointage"],
+    text: "Regardez « Mes heures », sous le jour. Une heure est en trop ou fausse ? Dites à votre responsable l'heure exacte d'arrivée et de départ : lui seul peut corriger un pointage.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:pointe|badge|pointer|badger) (?:\w+ ){0,2}(?:a la place d|pour (?:un|une|mon|ma) (?:autre |collegue)|au nom d) ?/.test(
+        asked,
+      ) && / (?:j ai|je|on) /.test(asked),
+    unless: ["demande", "oblige", "force"],
+    text: "Dites-le à votre responsable maintenant : il peut corriger les deux pointages. C'était pour rendre service ? Ne le faites plus : chacun pointe pour soi, c'est ce qui fait la paie, et l'erreur peut vous être reprochée.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["pas de smartphone", "pas de téléphone", "pas de portable", "vieux téléphone", "téléphone à touches"],
+    text: "Pas besoin d'un smartphone. Pointez sur la borne du restaurant. Pour le planning et vos papiers, ouvrez Mon espace sur un ordinateur, chez vous ou chez un proche, ou demandez à votre responsable d'imprimer le planning.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: [
+      "trompé de code",
+      "mauvais code",
+      "code marche pas",
+      "code ne marche pas",
+      "code est faux",
+      "oublié mon code",
+    ],
+    unless: ["signer", "signature", "banque", "client", "porte", "alarme", "promo", "cadenas"],
+    text: "Un code reçu par e-mail : reprenez le dernier message, les codes d'avant ne marchent plus. Votre mot de passe : sur la page de connexion, touchez « Mot de passe oublié ». Autre chose ? Demandez à votre responsable.",
+    guide: "signer-avec-un-code-recu-par-e-mail",
+  },
+  {
+    words: ["pris mon jour", "pris mon repos", "pris mon samedi", "pris mes vacances", "pris ma place"],
+    text: "Seul votre responsable change le planning. Expliquez-lui pourquoi ce jour compte pour vous. Pour la prochaine fois, faites votre demande tôt, dans « Absences ».",
+    guide: "demander-une-absence",
+  },
   {
     // « La viande est encore bonne ? » : le nez et le goût ne disent rien, la date et le froid décident.
     words: [],
@@ -1713,8 +1868,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:il n y a|y a|on n a|on a|j ai) plu (?:de |d )/.test(asked) &&
-      / (?:pain|gants?|savon|papier|sel|lait|eau|glacon|serviette|verre|assiette|couvert|produit|sac|cafe|sucre|torchon|charlotte)s? /.test(
+      / (?:il n y a|y a|on n a|on a|j ai) (?:plu (?:de |d )|(?:fini|termine) (?:le |la |les |l ))/.test(asked) &&
+      / (?:huile|farine|beurre|creme|riz|film|barquette|pain|gants?|savon|papier|sel|lait|eau|glacon|serviette|verre|assiette|couvert|produit|sac|cafe|sucre|torchon|charlotte)s? /.test(
         asked,
       ),
     unless: ["eau chaude"],
@@ -2168,9 +2323,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   // Tour 145 : les coups durs du salarié. Règles relues sur Service-Public, justice.fr et code.travail.gouv.fr (12/2026).
   {
     // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
-    words: ["pointé deux fois", "pointé trop tard", "plus de batterie", "téléphone déchargé"],
+    words: ["pointé trop tard"],
     when: (asked) => / oublie (?:de |d )?(?:pointer|badger|depointer|debadger|repointer)/.test(asked),
-    text: "Départ oublié ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de départ » : votre responsable l'ajoute. Pour une arrivée, dites-lui l'heure exacte. Plus de batterie ? Pointez sur la borne du restaurant.",
+    text: "Départ oublié ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de départ » : votre responsable l'ajoute. Pour une arrivée, dites-lui l'heure exacte.",
     guide: "prevenir-dun-retard",
   },
   {
@@ -2276,6 +2431,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [
       "ma fiche de paie est fausse",
+      "bulletin est faux",
+      "erreur sur mon bulletin",
       "erreur sur ma paie",
       "erreur sur ma fiche de paie",
       "paie est fausse",
@@ -2409,7 +2566,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "pendant mes jours de repos",
     ],
     when: (asked) =>
-      / (?:venir|appelle|appele|travailler|deranger|message|repondre|rappelle) /.test(asked) &&
+      / (?:venir|vienne|revienne|revenir|appelle|appele|travailler|deranger|message|repondre|rappelle) /.test(asked) &&
       / (?:repo|vacance|conge) /.test(asked),
     unless: ["demander", "poser", "combien", "reste", "fiche", "notification", "notifications"],
     text: "Votre repos et vos congés sont à vous : vous n'êtes pas obligé de répondre ni de venir. Vous acceptez ? Demandez que l'heure soit ajoutée au planning avant, pour être payé. Cela arrive souvent ? Parlez-en à votre responsable.",
@@ -2449,6 +2606,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "repas gratuit",
       "manger au travail",
       "manger gratuit",
+      "manger gratuitement",
       "manger au restaurant",
       "payer mon repas",
     ],
