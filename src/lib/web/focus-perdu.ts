@@ -15,7 +15,7 @@ export function reperer(bouton: HTMLElement): (dernier: boolean) => HTMLElement 
   const blocs: { bloc: Element; rang: number }[] = [];
   for (let bloc = bouton.parentElement; bloc && bloc !== document.body; bloc = bloc.parentElement) {
     blocs.push({ bloc, rang: touchables(bloc).indexOf(bouton) });
-    if (bloc.matches("main, dialog")) break;
+    if (bloc.matches("main")) break;
   }
   return (dernier) => {
     if (libre(bouton)) return bouton;
