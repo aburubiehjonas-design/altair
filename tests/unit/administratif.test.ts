@@ -544,6 +544,42 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toMatchObject({ issuedOn, expiresOn });
   });
 
+  it("heure après la date, mois seul après une échéance annoncée, fin d'essai (C05-176)", () => {
+    const assur = "ATTESTATION D'ASSURANCE\nmultirisque\n",
+      ext = "COMPTE RENDU EXTINCTEURS\nVérifié le 10/02/2027\n",
+      cdi = "CONTRAT DE TRAVAIL\nFait à Paris, le 01/12/2026\n";
+    const cases: [string, string | null, string | null][] = [
+      [`${assur}Valable du 28/12/2026 0h au 27/12/2027 minuit`, null, "2027-12-27"],
+      [`${assur}Période de validité : du 28/12/2026 à 00h00 au 27/12/2027 à 24h00`, null, "2027-12-27"],
+      [`${assur}Garanties du 28 décembre 2026 à zéro heure au 27 décembre 2027 à minuit`, null, "2027-12-27"],
+      [`${assur}Valable jusqu'à fin juin 2027`, null, "2027-06-30"],
+      [`${ext}Prochaine vérification : fév. 2028`, "2027-02-10", "2028-02-29"],
+      [`${ext}Prochaine vérification avant mars 2028`, "2027-02-10", "2028-02-29"],
+      [`${ext}Prochaine vérification avant fin mars 2028`, "2027-02-10", "2028-03-31"],
+      [`${ext}A revérifier le : jeudi 10 février 2028`, "2027-02-10", "2028-02-10"],
+      ["PERMIS D'EXPLOITATION\nDélivré le 18/05/2021\nFin de validité : 05/2031", "2021-05-18", "2031-05-31"],
+      ["PLAN DE MAITRISE SANITAIRE\nVersion 2 du 03/03/2026", "2026-03-03", null],
+      [`${cdi}Le contrat prendra fin le 28/02/2027`, "2026-12-01", "2027-02-28"],
+      [
+        "CONTRAT DE TRAVAIL\nIl est conclu du 15/12/2026 au 31/03/2027 inclus\nSigné le 01/12/2026",
+        "2026-12-01",
+        "2027-03-31",
+      ],
+      ["AVIS D'APTITUDE\nExamen médical d'aptitude du 14/04/2026 à 9h40", "2026-04-14", null],
+      ["Autorisation préalable\nd'installer une enseigne\nDécision du 09/03/2026", "2026-03-09", null],
+      // La fin de l'essai n'est pas celle du contrat.
+      [`${cdi}La période d'essai de 2 mois prendra fin le 02/02/2027.`, "2026-12-01", null],
+      [`${cdi}Période d'essai du 03/12/2026 au 02/02/2027`, "2026-12-01", null],
+      [`${cdi}L'essai se terminera le 16/12/2026.\nLe contrat se terminera le 31/05/2027.`, "2026-12-01", "2027-05-31"],
+      // La carte bancaire du client, un tarif, une périodicité : aucune échéance.
+      ["FACTURE N° 12\nDate de facture : 20/12/2026\nPayé par carte 4242 expire 05/2028", "2026-12-20", null],
+      [`${ext}A renouveler tous les ans\nTarif en janvier 2028`, "2027-02-10", null],
+    ];
+    for (const [text, issued, expires] of cases) {
+      const g = guessDocument(text, "scan.pdf");
+      expect([text, g.issuedOn, g.expiresOn]).toEqual([text, issued, expires]);
+    }
+  });
   it("dates en cases, mois abrégés, période sur deux lignes, année entière (C05-175)", () => {
     const cases: [string, string | null, string | null][] = [
       [
