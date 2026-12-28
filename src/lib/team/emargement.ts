@@ -131,6 +131,24 @@ export function missedShift(input: {
   return gone[0]?.startTime.slice(0, 5) ?? null;
 }
 
+/** Au-delà, un simple retard est peu probable : la personne travaille sans doute déjà (appli Planning, tour 133). */
+export const FORGOTTEN_IN_MINUTES = 60;
+/** Début (« 10:00 ») du service commencé depuis une heure ou plus sans arrivée pointée, sinon null. */
+export function forgottenArrival(input: {
+  shifts: PlannedShift[];
+  last: { kind: ClockKind; at: Date } | null;
+  now: Date;
+}): string | null {
+  const nowMin = instantMinutes(input.now);
+  // Le plus récent : en coupure, le service du soir compte plus que celui du midi.
+  const shift = [...input.shifts]
+    .sort((a, b) => shiftRange(b).start - shiftRange(a).start)
+    .find((s) => shiftRange(s).start + FORGOTTEN_IN_MINUTES <= nowMin);
+  if (!shift) return null;
+  const status = kioskStatus({ ...input, shifts: [shift] });
+  return status === "en_retard" || status === "absent" ? shift.startTime.slice(0, 5) : null;
+}
+
 /** Pause réelle la plus longue : une grande coupure dans un seul shift (14 h 30 à 19 h) dépasse les 4 h d'une pause prévue. */
 export const MAX_REAL_BREAK_MINUTES = 600;
 

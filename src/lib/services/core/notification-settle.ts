@@ -56,6 +56,15 @@ const missedShift = (whose: SQL) => sql`exists (select 1 from ${schema.shifts}
       and c.at >= ((${schema.shifts.date} + ${schema.shifts.startTime}::time) at time zone 'Europe/Paris') - interval '2 hours')
     and ${schema.shifts.missedClockAlertAt} between ${N}.created_at - interval '30 minutes' and ${N}.created_at + interval '30 minutes')`;
 
+/** `after` pointé ce jour-là, et `missing` toujours pas ajouté depuis l'alerte. */
+function toldStillMissing(after: "in" | "break_start", missing: "out" | "break_end") {
+  return sql`select 1 from ${schema.clockEvents} x where x.organization_id = ${N}.organization_id and x.status <> 'annule'
+      and x.kind = ${after} and ${HREF} = '/pointeuse?e=' || x.establishment_id || '&d=' || x.day || '&s=' || x.employee_id
+      and not exists (select 1 from ${schema.clockEvents} o where o.organization_id = x.organization_id
+        and o.employee_id = x.employee_id and o.establishment_id = x.establishment_id and o.day = x.day and o.kind = ${missing}
+        and o.status <> 'annule' and o.created_at >= ${N}.created_at)`;
+}
+
 const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   ...FROM_CORRECTIVE.map(([kind, ...sources]) => ({
     kinds: [kind],
@@ -503,15 +512,9 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'out'
         and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
   },
-  {
-    // Heure de départ dite par le salarié (tour 125) : départ ajouté ce jour-là, ou plus aucune arrivée à compléter.
-    kinds: ["depart_indique"],
-    open: sql`select 1 from ${schema.clockEvents} x where x.organization_id = ${N}.organization_id and x.status <> 'annule'
-      and x.kind = 'in' and ${HREF} = '/pointeuse?e=' || x.establishment_id || '&d=' || x.day || '&s=' || x.employee_id
-      and not exists (select 1 from ${schema.clockEvents} o where o.organization_id = x.organization_id
-        and o.employee_id = x.employee_id and o.establishment_id = x.establishment_id and o.day = x.day and o.kind = 'out'
-        and o.status <> 'annule' and o.created_at >= ${N}.created_at)`,
-  },
+  // Heure dite par le salarié (tours 125 et 135) : pointage ajouté ce jour-là, ou plus rien à compléter.
+  { kinds: ["depart_indique"], open: toldStillMissing("in", "out") },
+  { kinds: ["reprise_indiquee"], open: toldStillMissing("break_start", "break_end") },
 ];
 
 /**
