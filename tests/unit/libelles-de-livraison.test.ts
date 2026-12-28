@@ -20,6 +20,18 @@ describe("C03-389 : abréviations des grossistes", () => {
     ["Champignons de Paris", "CHAMP PARIS PIED COUPE"],
     ["Jambon blanc", "JBON BLANC DD"],
     ["Poulet blanc", "POULET BLANC LABEL ROUGE"],
+    ["Lait demi-écrémé", "LAIT 1/2 ECREME UHT"],
+    ["Lait demi-écrémé", "LAIT 1/2 ECR UHT 1L"],
+    ["Beurre demi-sel", "BEURRE 1/2 SEL 250G"],
+    ["Beurre 82%", "BEURRE DOUX 82,0%"],
+    ["Crème liquide 35 %", "CREME LIQUIDE 35,1% MG"],
+    ["Pain sans gluten", "PAIN S/GLUTEN"],
+    ["Ice tea sans sucres", "ICE TEA SS SUCRES"],
+    ["Bière sans alcool", "BIERE S/ALCOOL"],
+    ["Champagne brut", "CHAMP BRUT 75CL"],
+    ["Gin sans alcool", "GIN 0,0"],
+    ["Jus d'orange 100%", "JUS ORANGE 100% PUR JUS"],
+    ["Fromage blanc 0%", "FROMAGE BLANC 0,0% MG"],
   ])("%s = %s", (a, b) => expect(labelSimilarity(a, b)).toBeGreaterThanOrEqual(MATCH_THRESHOLD));
 });
 
@@ -30,6 +42,11 @@ describe("C03-390 : un produit remplacé n'est pas pris pour le bon", () => {
     ["Vin rouge maison", "VIN BLANC MAISON"],
     ["Chocolat noir 70 %", "CHOCOLAT NOIR 55%"],
     ["Filet de bœuf", "FAUX FILET BOEUF"],
+    ["Beurre doux", "BEURRE 1/2 SEL"],
+    ["Lait écrémé", "LAIT 1/2 ECREME"],
+    ["Lait entier", "LAIT 1/2 ECREME"],
+    ["Pain de mie", "PAIN MIE S/GLUTEN"],
+    ["Champignons de Paris", "CHAMP BRUT PARIS 75CL"],
     ["Beurre doux plaquette Bridel", "BEURRE DEMI SEL PLAQUETTE BRIDEL"],
   ] as const;
   it.each(pairs)("%s ≠ %s", (a, b) => {
