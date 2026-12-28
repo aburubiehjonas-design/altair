@@ -63,12 +63,13 @@ export function hygiene({
       );
 
   if (packs.includes("haccp") && can("haccp.view") && can("haccp.record"))
-    for (const e of ests)
-      jobs.push(
-        safe("haccp", "avant-fermeture", async () =>
-          fromClosureLoss(await lostToClosure(ctx, e.id, now), { id: e.id, name: where(e.name) }),
+    jobs.push(
+      safe("haccp", "avant-fermeture", async () =>
+        (await lostToClosure(ctx, ids, now)).flatMap((x) =>
+          fromClosureLoss(x, { id: x.establishmentId, name: whereId(x.establishmentId) }),
         ),
-      );
+      ),
+    );
 
   if (packs.includes("haccp") && can("haccp.manage"))
     for (const e of ests)

@@ -81,8 +81,7 @@ export function fromThermometers(
 }
 
 /** Dernier jour ouvert : ce qui se périmera pendant la fermeture s'utilise ou se jette avant ce soir (C08-300). */
-export function fromClosureLoss(loss: { names: readonly string[]; reopens: string } | null, place: Place): TodoTask[] {
-  if (!loss?.names.length) return [];
+export function fromClosureLoss(loss: { names: readonly string[]; reopens: string }, place: Place): TodoTask[] {
   const n = loss.names.length;
   return [
     line(
