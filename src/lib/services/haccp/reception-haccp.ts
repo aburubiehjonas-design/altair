@@ -28,6 +28,25 @@ export const VISUAL_PROBLEM = "Emballage ou étiquette non conforme, constaté �
 export const DATE_ACTION =
   "Date limite dépassée à la livraison : décision à compléter selon le PMS (refus, isolement ou acceptation motivée).";
 
+const REFUSED_NOTE = "Refusé à la livraison (quantité reçue : 0)";
+
+/**
+ * Produits non conformes reçus avec une quantité 0 : le refus est déjà déclaré, le registre l'écrit au lieu de demander une
+ * décision (C01-395). Null dès qu'un produit non conforme a été gardé. Rien de gardé sur toute la commande : livraison refusée.
+ */
+function refusedDecision(
+  bad: { label: string; refused: boolean }[],
+  nothingKept: boolean,
+): { decision: "accepte_reserve" | "refuse"; action: string } | null {
+  if (!bad.length || bad.some((b) => !b.refused)) return null;
+  const names = [...new Set(bad.map((b) => b.label))];
+  const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` et ${names.length - 5} autres` : "");
+  return {
+    decision: nothingKept ? "refuse" : "accepte_reserve",
+    action: `Produit non conforme refusé à la livraison, quantité reçue 0 : ${shown}.`,
+  };
+}
+
 export async function recordReceptionTemperatures(
   ctx: AccessContext,
   orderId: string,
@@ -58,11 +77,12 @@ export async function recordReceptionTemperatures(
     .where(and(eq(O.id, orderId), eq(O.organizationId, ctx.organizationId)));
   if (!o) return null;
   const lines = await dbx
-    .select({ id: L.id, itemId: L.itemId, name: I.name })
+    .select({ id: L.id, itemId: L.itemId, name: I.name, received: L.receivedQuantity })
     .from(L)
     .innerJoin(I, eq(I.id, L.itemId))
     .where(eq(L.orderId, orderId));
   const byId = new Map(lines.map((l) => [l.id, l]));
+  const refused = (l: { received: string | null }) => l.received !== null && !/[1-9]/.test(l.received);
   const measured = temps
     .filter((t) => byId.has(t.lineId))
     .map((t) => ({
@@ -75,6 +95,7 @@ export async function recordReceptionTemperatures(
       // Non vérifié : enregistré « sans problème constaté », et le commentaire dit que rien n'a été regardé.
       packagingOk: visual !== "ko",
       labelOk: visual !== "ko",
+      ...(refused(byId.get(t.lineId)!) ? { note: REFUSED_NOTE } : {}),
     }));
   // Sans seuil : la catégorie du produit réclamerait une température que personne n'a relevée.
   const traced = lots
@@ -118,16 +139,32 @@ export async function recordReceptionTemperatures(
     const note = opts.notes?.[l.id]?.trim();
     return note ? [`${l.name} (${note})`] : [];
   });
-  const problems = new Set(
-    measured.flatMap((r) => receptionLineCheck({ ...r, temperature: r.temperature.replace(",", ".") }, day).problems),
-  );
-  const action = problems.has("température trop élevée")
-    ? TEMPERATURE_ACTION
-    : visual === "ko"
-      ? VISUAL_ACTION
-      : problems.has("DLC dépassée")
-        ? DATE_ACTION
-        : null;
+  const checked = measured.map((r) => ({
+    label: r.label,
+    refused: "note" in r,
+    problems: receptionLineCheck({ ...r, temperature: r.temperature.replace(",", ".") }, day).problems,
+  }));
+  const problems = new Set(checked.flatMap((r) => r.problems));
+  const nothingKept = lines.every(refused);
+  // Emballage abîmé : déclaré pour toute la livraison, on ne sait pas de quel produit il s'agit s'il en reste un.
+  const refusal =
+    visual === "ko" && !nothingKept
+      ? null
+      : refusedDecision(
+          visual === "ko"
+            ? lines.map((l) => ({ label: l.name, refused: true }))
+            : checked.filter((r) => r.problems.length),
+          nothingKept,
+        );
+  const action = refusal
+    ? refusal.action
+    : problems.has("température trop élevée")
+      ? TEMPERATURE_ACTION
+      : visual === "ko"
+        ? VISUAL_ACTION
+        : problems.has("DLC dépassée")
+          ? DATE_ACTION
+          : null;
   return createReceptionControl(
     ctx,
     {
@@ -135,7 +172,7 @@ export async function recordReceptionTemperatures(
       supplierId: o.supplierId,
       purchaseOrderId: o.id,
       deliveryNote: o.deliveryNoteNumber,
-      decision: action ? "accepte_reserve" : "accepte",
+      decision: refusal?.decision ?? (action ? "accepte_reserve" : "accepte"),
       correctiveAction: action,
       ...(visual === "ko"
         ? { declaredConform: false, problem: [VISUAL_PROBLEM, ...noted].join(" ; ").slice(0, 1000) }

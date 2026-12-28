@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15600.0)** : HACCP, tours 100 à 103 : lot noté à la réception sans date limite gardé au registre, lot rappelé dit sur la commande, DDM passée sans faux écart, export filtré coupé qui le dit, date limite et lot qui suivent un transfert, analyses de toute la période au dossier.
+**28/12/2026 (v0.15600.0)** : HACCP, tours 100 à 104 : lot noté à la réception sans date limite gardé au registre, lot rappelé dit sur la commande, DDM passée sans faux écart, export filtré coupé qui le dit, date limite et lot qui suivent un transfert, analyses de toute la période au dossier, produit refusé noté comme tel.
 **27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.
 
