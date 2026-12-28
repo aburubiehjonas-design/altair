@@ -24,7 +24,7 @@ const vente = (date: string, amountHt: string, covers: number | null = null, est
   date,
   amountHt,
   covers,
-  status: "actual" as const,
+  status: "real_validated" as const,
 });
 const resa = (covers: number, date = VENDREDI) => ({ establishmentId: "e", date, covers, bookings: 2 });
 const prevoir = (plus: Partial<RevenueForecastInput>) =>
@@ -203,7 +203,7 @@ describe("seuil de rentabilité", () => {
     computeBreakEven({
       period: { from: "2026-06-01", to: "2026-06-30" },
       revenueHt,
-      revenueStatus: "actual",
+      revenueStatus: "real_validated",
       chargesByCategory: [...variables, ...(fixe ? [charge("rent", fixe)] : [])],
       lastSyncAt: null,
       isDemo: false,
@@ -259,7 +259,7 @@ describe("simulateur", () => {
         period: { from: "2026-06-01", to: "2026-06-30" },
         revenueHt: "10000",
         covers: 250,
-        revenueStatus: "actual",
+        revenueStatus: "real_validated",
         chargesByCategory: charges,
         lastSyncAt: null,
         isDemo: false,
