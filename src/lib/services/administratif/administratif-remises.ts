@@ -3,6 +3,7 @@
  * de vigilance des prestataires. Ces deux registres existaient en base mais n'avaient plus de page depuis le retrait des modules
  * masqués (v0.747). Les noms des salariés et des prestataires sont réservés à la gestion de la conformité.
  */
+import { packsOuverts } from "@/lib/services/account/module-packs";
 import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
@@ -14,7 +15,6 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
 import { addDays } from "@/lib/team/planning";
-import { viewOf } from "@/lib/modules/packs";
 import { departedEmployees } from "./administratif-formations";
 import { returnedGear } from "./administratif-rendus";
 import { openPacks } from "./administratif-annuaire";
@@ -113,9 +113,7 @@ export async function handoversDue(
   dbx: DB,
   within: number = REGISTER_REMINDER_DAYS,
 ) {
-  const O = schema.organizations;
-  const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, organizationId));
-  const purchases = viewOf(org ?? { modulePacks: null }).packs.includes("achats");
+  const purchases = (await packsOuverts(organizationId, dbx)).includes("achats");
   const here = eq(R.establishmentId, establishmentId);
   const rows = await dbx
     .select({
