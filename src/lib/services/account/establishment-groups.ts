@@ -10,6 +10,7 @@
  * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
@@ -276,6 +277,7 @@ async function notifyOwners(
         .from(schema.establishments)
         .where(inArray(schema.establishments.id, ests))
         .orderBy(asc(schema.establishments.name))
+        .then((l) => rangerParNom(l, (x) => x.name))
     ).map((r) => r.name);
     const owners = await tx
       .select({ name: schema.users.displayName, email: schema.users.email })
@@ -329,7 +331,11 @@ async function managersOf(tx: DB, groupId: string) {
 
 async function listGroupsUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<EstablishmentGroup[]> {
   await assertPlatformAdmin(adminUserId, dbx);
-  const groups = await dbx.select().from(schema.establishmentGroups).orderBy(asc(schema.establishmentGroups.name));
+  const groups = await dbx
+    .select()
+    .from(schema.establishmentGroups)
+    .orderBy(asc(schema.establishmentGroups.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   if (!groups.length) return [];
   const ids = groups.map((g) => g.id);
   const ests = await dbx
@@ -359,7 +365,8 @@ async function listGroupsUnscoped(adminUserId: string, dbx: DB = defaultDb): Pro
     .from(schema.establishmentGroupManagers)
     .innerJoin(schema.users, eq(schema.users.id, schema.establishmentGroupManagers.userId))
     .where(inArray(schema.establishmentGroupManagers.groupId, ids))
-    .orderBy(asc(schema.users.displayName));
+    .orderBy(asc(schema.users.displayName))
+    .then((l) => rangerParNom(l, (x) => x.displayName));
   // Accès propres au restaurant (non gérés par un groupe) : signalés, car le groupe ne les modifie pas.
   const own = mgrs.length
     ? await dbx
@@ -426,7 +433,8 @@ async function managedGroupNamesUnscoped(userId: string, dbx: DB = defaultDb): P
     .from(schema.establishmentGroupManagers)
     .innerJoin(schema.establishmentGroups, eq(schema.establishmentGroups.id, schema.establishmentGroupManagers.groupId))
     .where(eq(schema.establishmentGroupManagers.userId, userId))
-    .orderBy(asc(schema.establishmentGroups.name));
+    .orderBy(asc(schema.establishmentGroups.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   return rows.map((r) => r.name);
 }
 
@@ -625,7 +633,8 @@ async function notOpenedFor(tx: Tx, groupId: string, userId: string): Promise<st
         sql`not exists (select 1 from ${schema.membershipEstablishments} me where me.membership_id = ${M.id} and me.establishment_id = ${E.id})`,
       ),
     )
-    .orderBy(asc(E.name));
+    .orderBy(asc(E.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   return rows.map((r) => r.name);
 }
 

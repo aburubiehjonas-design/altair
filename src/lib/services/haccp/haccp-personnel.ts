@@ -117,7 +117,14 @@ export async function personnelBoard(
     .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team })
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)))
-    .orderBy(E.lastName, E.firstName);
+    .orderBy(E.lastName, E.firstName)
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
   const ids = staff.map((s) => s.id);
   const [trainings, signatures, arrivals] = ids.length
     ? await allFor(dbx, [

@@ -3,6 +3,7 @@
  * de vigilance des prestataires. Ces deux registres existaient en base mais n'avaient plus de page depuis le retrait des modules
  * masqués (v0.747). Les noms des salariés et des prestataires sont réservés à la gestion de la conformité.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -77,7 +78,8 @@ export async function supplierVigilance(
     .select({ id: S.id, name: S.name })
     .from(S)
     .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt), isNull(S.deletedAt)))
-    .orderBy(asc(S.name));
+    .orderBy(asc(S.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   if (!suppliers.length && !rows.length) return null;
   return {
     // Les montants d'achats restent dans les Achats : ici, seulement « au-dessus du seuil » ou non.

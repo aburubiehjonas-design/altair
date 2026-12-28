@@ -6,6 +6,7 @@
  * Droits : lecture haccp.view ; réglages et validation haccp.manage. Filtrage organization_id + requireEstablishment,
  * writeAudit pour chaque écriture. Aucune donnée salarié dans le plan (le nom du responsable est saisi par l'établissement).
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { allFor } from "@/lib/db/concurrency";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
@@ -110,7 +111,8 @@ async function loadInput(
           .select({ name: SU.name, siret: SU.siret, family: SU.family })
           .from(SU)
           .where(and(eq(SU.organizationId, ctx.organizationId), isNull(SU.archivedAt), isNull(SU.deletedAt)))
-          .orderBy(asc(SU.name)),
+          .orderBy(asc(SU.name))
+          .then((l) => rangerParNom(l, (x) => x.name)),
       () =>
         dbx
           .select(sansFichiers(PC))
@@ -162,7 +164,8 @@ async function loadInput(
               gte(RC.receivedAt, new Date(now.getTime() - 365 * 86_400_000)),
             ),
           )
-          .orderBy(asc(RC.supplierName)),
+          .orderBy(asc(RC.supplierName))
+          .then((l) => rangerParNom(l, (x) => x.name)),
     ]);
   const known = new Set(suppliers.map((s) => s.name.trim().toLowerCase()));
   const receptionSuppliers = [

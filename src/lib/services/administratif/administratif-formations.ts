@@ -4,6 +4,7 @@
  * (v0.747). Ce sont les formations du salarié (employee_trainings), comme celle à l'hygiène tenue dans HACCP. Les noms sont
  * réservés à la gestion de la conformité ; les rappels et le registre en PDF ne donnent que des nombres.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -293,7 +294,14 @@ export async function alreadyTrained(
       ),
     )
     .where(and(eq(T.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), inArray(T.id, ids)))
-    .orderBy(asc(E.firstName), asc(E.lastName));
+    .orderBy(asc(E.firstName), asc(E.lastName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.first,
+        (x) => x.last,
+      ),
+    );
   return rows.map((x) => `${x.first} ${x.last}`);
 }
 

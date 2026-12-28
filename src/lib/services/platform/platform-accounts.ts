@@ -8,6 +8,7 @@
  *   n'est jamais montré à l'administrateur.
  * - Refusé sur un compte d'administrateur ALTAIR. Chaque geste est écrit au journal du restaurant.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { uneLigne } from "@/lib/platform/texte";
 import { and, desc, eq, exists, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -152,7 +153,8 @@ export async function searchAccounts(
             isNull(o.deletedAt),
           ),
         )
-        .orderBy(o.name),
+        .orderBy(o.name)
+        .then((l) => rangerParNom(l, (x) => x.name)),
       accountLocks(users, dbx),
       dbx
         .select({ userId: S.userId, n: sql<number>`count(*)::int` })

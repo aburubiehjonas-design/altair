@@ -2,6 +2,7 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { isDuplicate } from "@/lib/errors";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
@@ -850,7 +851,7 @@ export async function listRecipes(
         opts.ids && inArray(schema.recipes.id, [...opts.ids]),
       ),
     )
-    .orderBy(asc(schema.recipes.course), asc(sql`lower(${schema.recipes.name})`));
+    .orderBy(asc(schema.recipes.course), asc(ordreNom(schema.recipes.name)));
   return costRecipes(ctx, rows, dbx);
 }
 

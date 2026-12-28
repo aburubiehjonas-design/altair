@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -56,7 +57,12 @@ export type AutoImportOutcome = ImportOk | ImportKo | NeedsMapping;
 export async function listImportProfiles(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   const P = schema.salesImportProfiles;
-  return dbx.select().from(P).where(eq(P.organizationId, ctx.organizationId)).orderBy(asc(P.name));
+  return dbx
+    .select()
+    .from(P)
+    .where(eq(P.organizationId, ctx.organizationId))
+    .orderBy(asc(P.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
 }
 
 async function findBySignature(ctx: AccessContext, signature: string, dbx: DB) {

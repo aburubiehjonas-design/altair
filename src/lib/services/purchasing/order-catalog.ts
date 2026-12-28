@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { ordreNom } from "@/lib/db/contient";
 import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
@@ -223,7 +224,7 @@ export async function orderingCatalog(
       .select()
       .from(S)
       .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt)))
-      .orderBy(asc(sql`lower(${S.name})`)),
+      .orderBy(asc(ordreNom(S.name))),
     stockLevels(ctx, establishmentId, { asOf: today }, dbx),
     dishesByItem(ctx, dbx),
     dbx

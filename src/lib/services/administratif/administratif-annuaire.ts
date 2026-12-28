@@ -3,6 +3,7 @@
  * fournisseurs viennent des Achats et la société de dératisation de l'HACCP, lus en direct ; les sociétés déjà citées dans la
  * maintenance ou les documents sont proposées, il ne manque alors que leur numéro.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parAffichage } from "@/lib/cache/par-affichage";
@@ -98,7 +99,8 @@ async function ownContacts(ctx: AccessContext, establishmentId: string, dbx: DB)
     .select(columns)
     .from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)))
-    .orderBy(asc(C.name));
+    .orderBy(asc(C.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
 }
 export type DirectoryContact = Awaited<ReturnType<typeof ownContacts>>[number];
 
@@ -159,6 +161,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
           .from(S)
           .where(and(eq(S.organizationId, org), isNull(S.archivedAt), isNull(S.deletedAt)))
           .orderBy(asc(S.name))
+          .then((l) => rangerParNom(l, (x) => x.name))
       : [],
     packs.includes("haccp") && hasPermission(ctx, "haccp.view")
       ? dbx

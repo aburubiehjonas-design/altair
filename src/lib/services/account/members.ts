@@ -4,6 +4,7 @@
  * Garde-fous : jamais sur soi-même ; le rôle Propriétaire ne se donne ni ne se retire ici ; un administrateur ne gère pas un autre administrateur.
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { createHash, randomBytes } from "node:crypto";
 import { closeInvites } from "@/lib/services/account/close-invites";
@@ -227,7 +228,14 @@ export async function accessAdmins(ctx: AccessContext, dbx: DB = defaultDb): Pro
         ne(u.id, ctx.userId),
       ),
     )
-    .orderBy(sql`${m.role} <> 'owner'`, asc(u.displayName));
+    .orderBy(sql`${m.role} <> 'owner'`, asc(u.displayName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => (x.role === "owner" ? "0" : "1"),
+        (x) => x.name,
+      ),
+    );
   return rows
     .filter((r) =>
       hasPermission(
@@ -263,7 +271,14 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
     .innerJoin(u, eq(u.id, m.userId))
     .where(eq(m.organizationId, ctx.organizationId))
     // Audit rôles RO-07 : le propriétaire en tête de liste, puis par nom.
-    .orderBy(sql`${m.role} <> 'owner'`, asc(u.displayName));
+    .orderBy(sql`${m.role} <> 'owner'`, asc(u.displayName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => (x.role === "owner" ? "0" : "1"),
+        (x) => x.name,
+      ),
+    );
   const ids = rows.map((r) => r.id);
   const scopes = ids.length
     ? await dbx
@@ -618,6 +633,7 @@ async function noticeAccess(
           .from(E)
           .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [...establishmentIds])))
           .orderBy(asc(E.name))
+          .then((l) => rangerParNom(l, (x) => x.name))
       ).map((e) => e.name)
     : [];
   const where = names.length

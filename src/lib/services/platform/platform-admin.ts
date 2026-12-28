@@ -20,12 +20,13 @@
  * - Programmée à J+30 (`deleteClient`, annulable) ou immédiate et sans retour (`deleteClientNow`).
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { cleanAssistanceReason, memeNom, uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { contient } from "@/lib/db/contient";
+import { ordreNom, contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
 import { accesGoogleDe, retirerAccesGoogle } from "@/lib/services/account/google-account";
@@ -148,7 +149,8 @@ async function getPlatformClientUnscoped(
       })
       .from(schema.establishments)
       .where(eq(schema.establishments.organizationId, org.id))
-      .orderBy(asc(schema.establishments.name)),
+      .orderBy(asc(schema.establishments.name))
+      .then((l) => rangerParNom(l, (x) => x.name)),
     dbx
       .select({
         userId: schema.users.id,
@@ -180,6 +182,7 @@ async function getPlatformClientUnscoped(
           ),
         )
         .orderBy(asc(g.name))
+        .then((l) => rangerParNom(l, (x) => x.name))
     : [];
   return {
     id: org.id,
@@ -402,7 +405,7 @@ async function listSwitchTargetsUnscoped(
           : undefined,
       ),
     )
-    .orderBy(sql`lower(${o.name})`, asc(o.id))
+    .orderBy(ordreNom(o.name), asc(o.id))
     .$dynamic();
   const orgs = await (input.limit ? query.limit(input.limit) : query);
   if (!orgs.length) return [];
@@ -412,7 +415,8 @@ async function listSwitchTargetsUnscoped(
       .select({ org: e.organizationId, name: e.name })
       .from(e)
       .where(inArray(e.organizationId, ids))
-      .orderBy(asc(e.name)),
+      .orderBy(asc(e.name))
+      .then((l) => rangerParNom(l, (x) => x.name)),
     dbx
       .selectDistinct({ org: m.organizationId })
       .from(m)

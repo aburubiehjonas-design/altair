@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { aLieu, deLieu } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
@@ -381,7 +382,8 @@ export async function getTransfer(ctx: AccessContext, id: string, dbx: DB = defa
         eq(schema.stockTransferLines.organizationId, ctx.organizationId),
       ),
     )
-    .orderBy(asc(schema.purchaseItems.name));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   const canCancel =
     !t.cancelledAt &&
     hasPermission(ctx, "stock.manage") &&
