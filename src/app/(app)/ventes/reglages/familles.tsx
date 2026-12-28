@@ -7,10 +7,23 @@ import { input, small } from "./styles";
 
 type Familles = Awaited<ReturnType<typeof listFamilies>>;
 
-export function CarteFamilles({ families, canFamilies }: { families: Familles["families"]; canFamilies: boolean }) {
+export function CarteFamilles({
+  families,
+  canFamilies,
+  several,
+}: {
+  families: Familles["families"];
+  canFamilies: boolean;
+  /** Plusieurs restaurants : la page montre celui choisi en haut, les familles valent pour tous (C07-200). */
+  several: boolean;
+}) {
   return (
     <Card>
-      <CardTitle hint="Elles rangent vos produits dans Résultat › Ventes par famille.">Familles</CardTitle>
+      <CardTitle
+        hint={`${several ? "Communes à tous vos restaurants. " : ""}Elles rangent vos produits dans Résultat › Ventes par famille.`}
+      >
+        Familles
+      </CardTitle>
       {families.length === 0 ? (
         <EmptyState title="Aucune famille">
           Sans famille, les ventes par famille restent «&nbsp;Donnée manquante&nbsp;».

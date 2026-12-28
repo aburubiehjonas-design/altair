@@ -14,11 +14,12 @@ export const REGLES_REGISTRE: readonly RegleDite[] = [
     // « J'ai mal noté la date du contrôle des frigos » : un relevé d'hygiène, et non une ligne du registre de sécurité.
     si: [
       mots(
-        "(?:mal|pas bien) (?:note|ecrit|mis|saisi|tape|rempli)|trompee? (?:de |d |dans |sur )|erreur (?:de|sur|dans)|mauvaise? (?:date|jour|heure)",
+        "(?:mal|pas bien) (?:note|ecrit|mis|saisi|tape|rempli)|trompee? (?:de|d|dans|sur)|erreur (?:de|sur|dans)|mauvaise? (?:date|jour|heure)",
       ),
       mots("date|jour|heure"),
       mots("frigos?|temperatures?|chambres? froides?|congelateurs?"),
     ],
+    sauf: mots("livr\\w*|commande\\w*|fournisseurs?|pannes?|pointe\\w*"),
     dit: {
       titre: "Corriger un relevé de température",
       texte:

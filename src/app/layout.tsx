@@ -7,6 +7,7 @@ import { cookies, headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { themeInitScript, vieillesTeintesScript } from "@/components/shell/theme-toggle";
 import { saisiePrecoceScript } from "@/lib/web/saisie-precoce";
+import { toucherPrecoceScript } from "@/lib/web/toucher-precoce";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { FileWeightGuard } from "@/components/ui/file-weight-guard";
@@ -85,6 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: toucherPrecoceScript }} />
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: grandTexteScript + hauteurEcranScript }} />
       </head>

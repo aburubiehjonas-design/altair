@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.3257 : aide, questions courtes et imprévus de la salle (tours 179 à 181, CA17-11 à CA17-13).
+- [x] v0.3264.0 : audit 360° chantier 11, tours 152 à 154 : actions puis leur contraire et v0.3241 comparée (rien), bouton touché pendant le chargement rejoué (C11-194).
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3233.0 : audit 360° chantier 11, tours 144 et 145 : « Retour » du téléphone ferme ce qui est ouvert (C11-187), gestes du planning (C11-188, C11-189), signature au doigt (C11-190, C11-191)
 - [x] v0.3235.0 : aide, 3 guides et réponses du quotidien (audit 360°, tours 170 à 172)
@@ -88,6 +89,7 @@
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
+- [x] v0.3263.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 165 à 167. Règles de sécurité d'IA.LTAIR resserrées pour laisser le stock, les horaires et les machines à leur sujet (C06-371), collègue blessé et dépanneur qui ne vient pas (C06-372).
 - [x] v0.3255.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 163 et 164. Questions de l'équipe à IA.LTAIR, dont une blessure qui donne d'abord les premiers gestes (C06-369), sécurité d'un seul restaurant ou comparaison (C06-370).
 - [x] v0.3246.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 159 à 162. Point sécurité donné par IA.LTAIR, sans jamais dire « rien à faire » à tort (C06-365, C06-368), une vingtaine de questions dites avec les mots de tous les jours (C06-366), numéro d'une société notée seulement dans l'annuaire, date mal notée d'un relevé et chaleur maximale en cuisine (C06-367).
 - [x] v0.3234.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 156 à 158. Prochaine date déjà passée signalée pour un équipement remis, une attestation et une formation corrigée (C06-362), dix questions d'IA.LTAIR sur le registre (C06-363), dernière société venue proposée quand le dépanneur n'a pas de numéro (C06-364).
@@ -576,6 +578,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 112 à 116 (v0.3168) : gestes réservés éteints pendant une assistance (C07-192) ; cases cochées visibles en contraste élevé (C07-193)
 - [x] Audit 360°, chantier 07, Réglages, tours 117 à 123 (v0.3209.0) : recherche rapide dans les longues listes (C07-194) ; module nommé en téléphone couché (C07-195) ; dernières mentions de l'abonnement masquées (C07-196)
 - [x] Audit 360°, chantier 07, Réglages, tours 124 à 128 (v0.3237.0) : jours fermés chaque semaine suivis au planning, aux commandes et aux prévisions (C07-197) ; IA.LTAIR dit où les lire (C07-198)
+- [x] Audit 360°, chantier 07, Réglages, tours 129 et 130 (v0.3265.0) : réglages d'un restaurant bien séparés, vérifiés en base ; ce qui vaut pour la société ou pour tous est dit (C07-199, C07-200)
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -1069,6 +1072,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 145 à 148 (v0.3262) : boutons du responsable nommés au lecteur d'écran.
 - [x] Chantier appli Planning, tours 142 à 144 (v0.3245) : la confirmation dit ce qui est retiré, heure d'envoi des documents.
 - [x] Chantier appli Planning, tours 139 à 141 (v0.3226) : étiquette « Modifié » lisible sur petit téléphone, rappel de l'agenda.
 - [x] Chantier appli Planning, tours 136 à 138 (v0.3211) : heures validées visibles par le salarié, alertes de planning avec les horaires.
