@@ -6,6 +6,10 @@ import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { Plus, Settings } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { db } from "@/lib/db/pool";
+import { closedDays } from "@/lib/services/marketing/post-facts";
+import { CLOSED_THAT_DAY } from "@/lib/services/marketing/social-insights";
+import { announcesClosure } from "@/lib/social/deja-dit";
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
@@ -35,17 +39,24 @@ function PostCard({
   manage,
   showEst,
   today,
+  shut,
   inDay = false,
 }: {
   p: Post;
   manage: boolean;
   showEst: boolean;
   today: string;
+  /** Jours de fermeture à venir (« établissement|jour »). */
+  shut: ReadonlySet<string>;
   /** Dans le calendrier : le jour est déjà le titre de la case. */
   inDay?: boolean;
 }) {
   const st = statusInfo(p.status);
-  const past = EDITABLE.includes(p.status as GooglePostStatus) ? alerteDatePassee(p.summary, p.day, today) : null;
+  const editable = EDITABLE.includes(p.status as GooglePostStatus);
+  const past = editable ? alerteDatePassee(p.summary, p.day, today) : null;
+  // Congé noté après la préparation : dit ici aussi, pas seulement une fois l'actualité ouverte (C04-370).
+  const closed =
+    editable && p.source !== "horaires" && shut.has(`${p.establishmentId}|${p.day}`) && !announcesClosure(p.summary);
   return (
     <div
       className="rounded-xl border border-border bg-surface p-3 shadow-xs"
@@ -80,6 +91,11 @@ function PostCard({
           </Badge>
         )}
       </div>
+      {closed && (
+        <p className="mt-1 text-xs font-medium text-warning" data-gpost-shut>
+          {CLOSED_THAT_DAY}
+        </p>
+      )}
       {past && (
         <p className="mt-1 text-xs font-medium text-warning" data-gpost-past>
           {past}
@@ -180,6 +196,14 @@ export default async function GooglePostsPage({
       })),
     ),
   ]);
+  // Jusqu'à la dernière actualité affichée : une actualité à valider peut être prévue au-delà des 14 jours.
+  const lastDay = queue.reduce((max, p) => (p.day > max ? p.day : max), days[13]!);
+  const closures = await Promise.all(
+    scope.establishmentIds.map(async (id) =>
+      (await closedDays(s.ctx.organizationId, id, today, lastDay, db)).map((d) => `${id}|${d}`),
+    ),
+  );
+  const shut = new Set(closures.flat());
   const showEst = scope.establishmentIds.length > 1;
   const blocking = groupBlocked(states);
   const published = (
@@ -246,7 +270,7 @@ export default async function GooglePostsPage({
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {toApprove.map((p) => (
-              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} shut={shut} />
             ))}
           </div>
         </Card>
@@ -258,7 +282,7 @@ export default async function GooglePostsPage({
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {problems.map((p) => (
-              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} shut={shut} />
             ))}
           </div>
         </Card>
@@ -270,7 +294,7 @@ export default async function GooglePostsPage({
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {retrying.map((p) => (
-              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} shut={shut} />
             ))}
           </div>
         </Card>
@@ -317,7 +341,7 @@ export default async function GooglePostsPage({
                     {posts
                       .filter((p) => p.day === d)
                       .map((p) => (
-                        <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} inDay />
+                        <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} shut={shut} inDay />
                       ))}
                   </div>
                 </section>

@@ -1,6 +1,7 @@
 /**
  * AltairPDF, « PDF en Word » : les mots d'une page, leur police, puis leurs paragraphes. Règles pures.
  */
+import { linkedWords } from "./page-links";
 import type { Raster } from "./page-raster";
 import type { PlacedWord } from "./rows";
 import type { Align, Para, Run } from "./docx";
@@ -95,6 +96,10 @@ function policesDe(page: WordPage, words: PlacedWord[], body: number): Styles {
     return best?.z.style ?? fallback;
   };
   const styles = new Map(words.map((w) => [w, styleAt(w)]));
+  if (page.links) {
+    const linked = linkedWords(page.links, words);
+    for (const w of words) styles.set(w, { ...styles.get(w)!, link: linked.get(w) });
+  }
   if (!page.scan) {
     for (const [w, mark] of page.marks ?? []) if (styles.has(w)) styles.set(w, { ...styles.get(w)!, mark });
     for (const w of words) {

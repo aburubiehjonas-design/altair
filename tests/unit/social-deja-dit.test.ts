@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { seasonalMoments } from "@/lib/google-posts/rules";
-import { mentionsMoment, quotesReview, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
+import { announcesClosure, mentionsMoment, quotesReview, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 
-const moment = (day: string, code: string) => seasonalMoments(day).find((m) => m.code.startsWith(code))!;
+const moment = (day: string, code: string) => seasonalMoments(day).find((m) => m.code.startsWith(code))!.code;
 
 describe("sujets déjà publiés à la main (C04-365, C04-366)", () => {
   it("reconnaît un moment de l'année, quelle que soit sa façon d'être écrit", () => {
@@ -33,4 +33,18 @@ describe("sujets déjà publiés à la main (C04-365, C04-366)", () => {
       false,
     );
   });
+});
+
+describe("un texte qui annonce une fermeture (C04-370)", () => {
+  it.each([
+    "Nous serons fermés lundi",
+    "Congés d'été",
+    "On ferme une semaine",
+    "Réouverture mardi",
+    "FERMÉ lundi",
+    "Fermeture annuelle",
+  ])("%s", (t) => expect(announcesClosure(t)).toBe(true));
+  it.each(["Poulet fermier rôti", "Œufs de la ferme", "Venez goûter la tarte"])("%s : non", (t) =>
+    expect(announcesClosure(t)).toBe(false),
+  );
 });

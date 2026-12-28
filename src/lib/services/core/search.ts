@@ -1,6 +1,6 @@
 /**
  * Recherche globale : un seul champ pour retrouver un client, un salarié, un fournisseur, un produit, une fiche technique,
- * une réservation, un devis, une demande commerciale, un document, un ticket de caisse, une facture ou une opération Pennylane,
+ * une réservation, une demande commerciale, un document, un ticket de caisse, une facture ou une opération Pennylane,
  * un prestataire, une panne, une fiche de poste, un avis, un groupe, une demande d'avoir, un transfert, une charge ou une
  * publication. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille ;

@@ -11,7 +11,7 @@
  */
 import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -25,7 +25,8 @@ import { settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
-import { HAND_SOURCES, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
+import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
+import { socialByHand } from "@/lib/services/marketing/deja-annonce";
 import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection } from "@/lib/services/marketing/social-connexion";
@@ -54,8 +55,6 @@ type Settings = typeof S.$inferSelect;
 export const LEAD_HOURS = 48;
 /** Photos essayées : dix fichiers illisibles en tête arrêtaient tout (C12-093). */
 const PHOTOS_ESSAYEES = 60;
-/** Jours relus pour savoir ce que l'équipe a déjà annoncé : la plus longue fenêtre d'un moment de l'année, et de la marge. */
-const HAND_DAYS = 30;
 /** Origines préparées par ALTAIR seul (ni la main d'une personne, ni une campagne du groupe). */
 const AUTO_SOURCES: readonly SocialSource[] = ["photo", "fermeture", "meilleures_ventes", "saison", "avis"];
 const SOURCE_KEYS = ["srcPhotos", "srcClosures", "srcBestSellers", "srcSeasonal", "srcReviews"] as const;
@@ -368,21 +367,8 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
   );
   const drinks = free.length ? await menuDrinks(st.organizationId, dbx) : [];
   // Publié ou programmé par l'équipe elle-même : la même fête ou le même avis ne repart pas tout seul (C04-365).
-  const byHand = await dbx
-    .select({ caption: P.caption, at: P.scheduledAt })
-    .from(P)
-    .where(
-      and(
-        here,
-        inArray(P.source, [...HAND_SOURCES]),
-        gte(P.scheduledAt, parisInstant(addDaysIso(today, -HAND_DAYS), "00:00")),
-        or(
-          inArray(P.status, ["publie", "partiel", "planifie"]),
-          and(eq(P.status, "a_valider"), gt(P.scheduledAt, now)),
-        ),
-      ),
-    );
-  const told = byHand.map((p) => p.caption);
+  const byHand = await socialByHand(st.organizationId, st.establishmentId, now, dbx);
+  const told = byHand.map((p) => p.text);
   for (const slot of free) {
     const day = parisDay(slot);
     const first = await nextPhoto(st, dbx);
@@ -390,8 +376,8 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     const rests = (at: Date | string | null) => !at || addDaysIso(parisDay(new Date(at)), st.repeatDays) <= day;
     // Le plat vient d'être publié à la main avec une autre photo : la photo suivante, s'il y en a une de reposée.
     const lately = byHand
-      .filter((p) => addDaysIso(parisDay(p.at), st.repeatDays) > day && addDaysIso(day, st.repeatDays) > parisDay(p.at))
-      .map((p) => p.caption);
+      .filter((p) => addDaysIso(p.day, st.repeatDays) > day && addDaysIso(day, st.repeatDays) > p.day)
+      .map((p) => p.text);
     const again = (title: string | null) => tellsPhoto(lately, photoSubject(title));
     const other = again(first.title) ? await nextPhoto(st, dbx, again) : null;
     const next = other && rests(other.lastTurn) ? other : first;
