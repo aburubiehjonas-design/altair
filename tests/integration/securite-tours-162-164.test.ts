@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 06, tour 162 : « Point sécurité » ne dit jamais « rien à faire » à tort. Données fictives. */
+/** Audit 360°, chantier 06, tours 162 à 164 : « Point sécurité » ne dit jamais « rien à faire » à tort, questions de l'équipe. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";
@@ -7,6 +7,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { reportIssue } from "@/lib/services/compliance/maintenance";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { securiteDite } from "@/lib/ialtair/securite-dites";
+import { regleSecurite } from "@/lib/ialtair/securite-regles";
+import { normaliser } from "@/lib/ialtair/texte";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
 import { createEmployee } from "@/lib/services/team/team";
 import { setAbsence } from "@/lib/services/team/planning";
@@ -82,5 +85,51 @@ describe("C06-368 : le point sécurité dit tout ce qui manque", () => {
     expect(b.dits).toMatch(/extincteurs, prévu le .* \(urgent\)/);
     expect(b.dits).not.toMatch(/Accident/);
     expect(b.aSavoir?.join(" ")).toMatch(/droit de gérer la conformité/);
+  });
+});
+
+describe("C06-369 : les questions de l'équipe", () => {
+  const demander = async (q: string) =>
+    (await repondre({ ...ctx, role: "staff" as Role } as AccessContext, q, VUE)).blocs[0]!;
+
+  it("une blessure donne les premiers gestes, et non la déclaration à faire", async () => {
+    expect((await demander("Je me suis coupé, je fais quoi ?")).titre).toBe("Une coupure");
+    expect((await demander("Je me suis brûlé la main, que faire ?")).titre).toBe("Une brûlure");
+    expect(securiteDite(normaliser("Comment déclarer un accident du travail ?"))).toBeNull();
+  });
+
+  it("équipements, risques du poste, panne à signaler et passage du dépanneur", async () => {
+    for (const q of ["Je veux des gants anti-coupure", "Mes chaussures sont usées", "J'ai reçu quels équipements ?"])
+      expect((await demander(q)).titre, q).toBe("Vos équipements de protection");
+    for (const q of ["Quels sont les risques de mon poste ?", "Où lire le document unique ?"])
+      expect((await demander(q)).titre, q).toBe("Les risques de votre poste");
+    expect(securiteDite(normaliser("Je peux signaler une panne ?"))).toBe("comment signaler une panne");
+    expect(securiteDite(normaliser("Quelqu'un vient réparer le four ?"))).toBe("passage prevu pour le four");
+  });
+
+  it("les questions voisines gardent leur réponse", () => {
+    for (const q of [
+      "Mes équipements en panne",
+      "Quels équipements sont en panne ?",
+      "Combien de paires de chaussures commander ?",
+      "Quels équipements ont besoin d'un entretien ?",
+    ])
+      expect(regleSecurite(normaliser(q))?.titre, q).not.toBe("Vos équipements de protection");
+  });
+});
+
+describe("C06-370 : la sécurité d'un seul restaurant, ou la comparaison", () => {
+  it("le nom du restaurant ne cache plus la question", async () => {
+    const co = await createCompany(ctx, { legalName: "Autre SAS" });
+    const cantine = (await createEstablishment(ctx, { companyId: co.id, name: "Cantine Fictive" })).id;
+    const hotte = { kind: "controle" as const, topic: "hotte", organism: "Hotte Fictive", result: "conforme" as const };
+    await addRegisterEntry(ctx, { ...hotte, establishmentId: cantine, performedOn: addDays(T, -500) }, T);
+    const r = await repondre(ctx, "La sécurité à Cantine Fictive ?", VUE);
+    expect(r.blocs[0]!.titre).toBe("Point sécurité");
+    expect(r.blocs[0]!.portee).toBe("Cantine Fictive");
+    const h = await repondre(ctx, "La hotte de Cantine Fictive date de quand ?", VUE);
+    expect(h.blocs[0]!.titre).toBe("Nettoyage de la hotte et des conduits");
+    const tous = await repondre(ctx, "Quel restaurant est le moins en règle ?", VUE);
+    expect(tous.blocs[0]!.points!.join(" ")).toMatch(/Bistrot Fictif : .*Cantine Fictive : /);
   });
 });

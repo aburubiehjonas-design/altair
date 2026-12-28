@@ -93,12 +93,21 @@ export async function repondre(
   const securite = suiteSecurite(normaliser(brut), avant?.derniere ?? avant?.question);
   if (securite) return repondre(ctx, securite, vue, avant, now);
   // « Et la sécurité, on en est où ? », « combien de risques on a ? » : les mots du registre, et l'établissement nommé (C06-365).
-  const dite = securiteDite(normaliser(brut));
-  if (dite) {
+  // « La sécurité à Cantine Fictive ? » : la phrase se lit aussi sans ce nom (C06-370).
+  const texteSite = normaliser(brut);
+  const seule = securiteDite(texteSite);
+  if (seule || /(?<= |^)(?:securite|hotte)(?= |$)/.test(texteSite)) {
     const lieu = (await listEstablishments(ctx))
       .map((r) => normaliser(r.e.name))
-      .find((n) => ` ${normaliser(brut)} `.includes(` ${n} `) && !dite.includes(n));
-    return repondre(ctx, lieu ? `${dite} a ${lieu}` : dite, vue, null, now);
+      .find((n) => n && ` ${texteSite} `.includes(` ${n} `) && !seule?.includes(n));
+    const sansLieu = lieu
+      ? ` ${texteSite} `
+          .replace(` ${lieu} `, " ")
+          .replace(/ (?:a|au|de|du|chez|pour) (?=(?:date|remonte) | $|$)/, " ")
+          .trim()
+      : null;
+    const dite = seule ?? (sansLieu ? securiteDite(sansLieu) : null);
+    if (dite) return repondre(ctx, lieu ? `${dite} a ${lieu}` : dite, vue, null, now);
   }
   // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
   const aExpliquer = calculNomme(normaliser(brut));
