@@ -28,6 +28,9 @@ import {
   lostText,
   whoIsOn,
   customerHurt,
+  dismisses,
+  hoursNotApproved,
+  restOverNight,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -536,15 +539,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     // F2839 : 5 jours ouvrables avant l'entretien ; F2234 : deux mois pour agir.
-    words: [
-      "renvoyer un salarié",
-      "renvoyer un employé",
-      "faute grave",
-      "faute lourde",
-      "mettre à pied",
-      "mise à pied",
-    ],
-    when: (asked) => / (?:licencier|licenciement|virer) /.test(asked),
+    words: ["faute grave", "faute lourde", "mettre à pied", "mise à pied"],
+    when: (asked) => / (?:licencier|licenciement|virer) /.test(asked) || dismisses(asked),
     unless: ["économique", "indemnité", "combien", "calculer"],
     text: "ALTAIR ne fait pas cette procédure. Il faut une lettre de convocation, 5 jours ouvrables, un entretien, puis 2 jours ouvrables avant d'écrire. Vous avez 2 mois après les faits pour agir. Voyez un avocat avant la première lettre.",
     guide: "enregistrer-un-depart",
@@ -1017,7 +1013,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     // Code du travail L3131-1, comme la réponse donnée au salarié.
     words: ["repos entre deux services", "repos entre deux journées"],
-    when: (asked) => / (?:fini|finis|termine) .*(?:\d|minuit).*(?:reprend|recommence|commence) .*\d/.test(asked),
+    when: restOverNight,
     unless: ["coupure", "pause"],
     text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante, et 12 heures à 16 ou 17 ans. Quelques cas permettent moins, avec du repos en plus ensuite. Le planning vous alerte quand c'est trop court.",
     guide: "verifier-les-durees-de-travail",
@@ -1163,14 +1159,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
-    words: [
-      "chef a pas validé",
-      "chef n'a pas validé",
-      "pas encore validé",
-      "heures pas validées",
-      "heures non validées",
-    ],
-    unless: ["congé", "absence", "vacances"],
+    words: ["heures pas validées", "heures non validées"],
+    when: hoursNotApproved,
     text: "Vos heures restent comptées en attendant : rien n'est perdu. Regardez dans « Mes heures » si elles sont justes, puis demandez à votre responsable de les valider. Seules les heures validées partent vers la paie.",
     guide: "voir-mes-heures",
   },
@@ -1186,9 +1176,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     // Tour 171. Code du travail L3131-1 : 11 heures de repos entre deux journées.
     words: [],
-    when: (asked) =>
-      / (?:fini|finis|termine|sor|ferme) .*(?:\d|minuit).*(?:reprend|recommence|commence|ouvre) .*\d/.test(asked) ||
-      / repos entre deux (?:service|jour|shift)/.test(asked),
+    when: (asked) => restOverNight(asked) || / repos entre deux (?:service|jour|shift)/.test(asked),
     unless: ["coupure", "pause"],
     text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante. Quelques cas permettent moins, avec du repos en plus ensuite. Montrez les deux horaires à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement.",
     guide: "voir-mon-planning",

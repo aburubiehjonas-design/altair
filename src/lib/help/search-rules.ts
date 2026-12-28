@@ -160,3 +160,32 @@ export const customerHurt = (asked: string): boolean =>
   / (?:un|une|le|la|mon|ma|notre) client\w* (?:\w+ ){0,3}(?:gliss\w*|tombe|chut\w*|bless\w*|brule|coupe|cogne) /.test(
     asked,
   ) && !/ (?:malade|note|avi|commande|contrat|salarie|serveur\w*|cuisinier\w*) /.test(asked);
+
+/**
+ * « Je finis à 23h et je reprends à 7h » : la nuit est courte. « Je finis à 15h et je reprends à 18h » est une coupure dans la
+ * même journée : les 11 heures de repos ne la concernent pas (contre-audit CA17-09).
+ */
+export function restOverNight(asked: string): boolean {
+  if (/ (?:coupure|pause|meme jour|meme journee|midi) /.test(asked)) return false;
+  const m =
+    / (?:fini|finis|termine|sor|ferme) (?:\w+ ){0,6}?(minuit|\d{1,2})\w* .*?(?:reprend|recommence|commence|ouvre) (?:\w+ ){0,6}?(minuit|\d{1,2})/.exec(
+      asked,
+    );
+  if (!m) return false;
+  const hour = (x: string) => (x === "minuit" ? 0 : Number(x));
+  const [end, start] = [hour(m[1]!), hour(m[2]!)];
+  return end < 6 || start < end || / (?:lendemain|demain) /.test(asked);
+}
+
+/** « Le chef n'a pas validé la commande » ou « mon repos » : seules les heures restent comptées (contre-audit CA17-09). */
+export const hoursNotApproved = (asked: string): boolean =>
+  / (?:heure|pointage|semaine|badgeage) /.test(asked) &&
+  !/ (?:repo|conge|demande|absence|planning|echange) /.test(asked) &&
+  / (?:pa|pas|plu|jamai|toujour|toujours) (?:\w+ )?(?:valide|validee|approuve|approuvee|accepte|acceptee) /.test(asked);
+
+/** « Je veux renvoyer mon serveur » : un licenciement. « Renvoyer chez lui » un malade, ou un contrat, non (CA17-09). */
+export const dismisses = (asked: string): boolean =>
+  / renvoyer (?:un|une|mon|ma|me|mes|ce|cet|cette|le|la|l) (?:salarie|serveu|cuisinier|cuisiniere|commi|plongeu|employe|apprenti|barman|barmaid|chef|second|extra|equipier|equipiere|runner)\w* /.test(
+    asked,
+  ) &&
+  !/ (?:chez|maison|malade|fievre|contrat|papier|document|planning|invitation|message|mail|lien|code) /.test(asked);
