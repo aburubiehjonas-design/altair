@@ -27,6 +27,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { todayParis } from "@/lib/services/team/employee-commun";
+import { createUser } from "@/lib/services/core/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -310,8 +311,13 @@ describe("planning retiré", () => {
     const week = addDays(NEXT, 42);
     await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, tom));
     await shift(week);
-    await setWeekPublished(A.ctx, est, week, true);
-    await setWeekPublished(A.ctx, est, week, false);
+    // Par un autre responsable : personne n'est prévenu de son propre geste (C16-312).
+    const colleague = {
+      ...A.ctx,
+      userId: await createUser({ email: "sam@exemple.test", displayName: "Sam", password: "MotDePasseTest-123" }),
+    };
+    await setWeekPublished(colleague, est, week, true);
+    await setWeekPublished(colleague, est, week, false);
     const rows = await db
       .select({ title: schema.notifications.title })
       .from(schema.notifications)

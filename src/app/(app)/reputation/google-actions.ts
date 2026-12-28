@@ -17,6 +17,7 @@ import {
   editScheduledReply,
   publishNow,
   publishReply,
+  removePublishedReply,
 } from "@/lib/services/marketing/avis-auto-actions";
 import { correctPublishedReplies, replyToOldReviews } from "@/lib/services/marketing/avis-auto-anciens";
 import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
@@ -126,6 +127,19 @@ export async function publishReplyAction(_p: FormState, f: FormData): Promise<Fo
   }
   refresh();
   return { status: "success", message: "Réponse en cours d'envoi : sur Google dans la minute, entre 8 h et 22 h." };
+}
+
+/** Retire de Google la réponse en ligne : l'avis redevient « à répondre ». */
+export async function removeReplyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  try {
+    await removePublishedReply(s.ctx, str(f, "id"), str(f, "shown"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Réponse retirée de Google. Votre texte reste sur cette page." };
 }
 
 /** Heure de fin annoncée, avec le jour quand l'envoi reprend le lendemain. */

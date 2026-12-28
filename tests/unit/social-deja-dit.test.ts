@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { seasonalMoments } from "@/lib/google-posts/rules";
+import { mentionsMoment, quotesReview, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
+
+const moment = (day: string, code: string) => seasonalMoments(day).find((m) => m.code.startsWith(code))!;
+
+describe("sujets déjà publiés à la main (C04-365, C04-366)", () => {
+  it("reconnaît un moment de l'année, quelle que soit sa façon d'être écrit", () => {
+    expect(mentionsMoment("Menu spécial St-Valentin, réservez !", moment("2027-02-10", "saint-valentin"))).toBe(true);
+    expect(mentionsMoment("Notre menu du Nouvel An est prêt", moment("2026-12-28", "nouvel-an"))).toBe(true);
+    expect(mentionsMoment("Pour la Chandeleur, on vous attend", moment("2027-01-30", "chandeleur"))).toBe(true);
+    expect(mentionsMoment("Fermé pour Pâques", moment("2027-03-25", "paques"))).toBe(true);
+    expect(mentionsMoment("Belle Saint-Valentin", moment("2027-01-30", "chandeleur"))).toBe(false);
+  });
+  it("« a été » n'est pas l'été", () => {
+    const ete = moment("2027-06-22", "ete");
+    expect(mentionsMoment("La terrasse a été refaite", ete)).toBe(false);
+    expect(mentionsMoment("La carte de l'été est là", ete)).toBe(true);
+  });
+  it("reconnaît un avis cité, coupé ou non, mais pas trois mots communs", () => {
+    const long = "Une très belle adresse, accueil chaleureux et assiettes généreuses du début à la fin.";
+    expect(quotesReview(`« ${long} »\nMerci !`, "Une très belle adresse, accueil chaleureux et assiettes…")).toBe(true);
+    expect(quotesReview("Une très belle adresse à découvrir", long)).toBe(false);
+    expect(quotesReview("Très bon", "Très bon")).toBe(false);
+  });
+  it("un plat se répète, une photo de la salle non", () => {
+    expect(tellsPhoto(["Notre crème brulée du jour"], "Crème brûlée")).toBe(true);
+    expect(tellsPhoto(["On ouvre la terrasse"], "Terrasse")).toBe(false);
+    expect(tellsPhoto(["Bonjour"], null)).toBe(false);
+  });
+  it("une fermeture s'annonce toujours", () => {
+    expect(toldByHand(["Fermé le 12 mai"], { source: "horaires", key: "k", day: "2027-05-12", closed: true })).toBe(
+      false,
+    );
+  });
+});

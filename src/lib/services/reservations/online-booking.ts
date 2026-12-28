@@ -15,7 +15,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, like, sql } from "drizzle-orm"
 import { z } from "zod";
 import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { moduleOuvert, organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, normalizePhone, parisInstant, toMinutes } from "@/lib/reservations/rules";
 import { fusionner } from "@/lib/web/saisie-fusion";
@@ -180,11 +180,12 @@ export async function saveOnlineSettings(
 async function loadPublic(token: string, dbx: DB) {
   if (!token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
   const t = schema.reservationSettings;
+  // Marketing masqué : la page se ferme, personne n'aurait plus d'écran pour suivre les tables prises (CA07-01).
   const [r] = await dbx
     .select({ s: t, e: schema.establishments })
     .from(t)
     .innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
-    .where(and(eq(t.onlineToken, token), organisationOuverte(t.organizationId)))
+    .where(and(eq(t.onlineToken, token), moduleOuvert(t.organizationId, "marketing")))
     .limit(1);
   if (!r || !r.s.onlineEnabled || !r.s.onlineBy) return null;
   // Le compte qui a ouvert la page doit toujours pouvoir prendre des réservations, sinon la page se ferme d'elle-même.
@@ -265,7 +266,7 @@ export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number>
       said: sql<boolean>`coalesce(${lastOf("reservation.page_cut")} > coalesce(${lastOf("reservation.page_back")}, '-infinity'), false)`,
     })
     .from(t)
-    .where(and(eq(t.onlineEnabled, true), isNotNull(t.onlineToken), organisationOuverte(t.organizationId)));
+    .where(and(eq(t.onlineEnabled, true), isNotNull(t.onlineToken), moduleOuvert(t.organizationId, "marketing")));
   let n = 0;
   for (const r of rows)
     try {

@@ -2,6 +2,7 @@
  * Ce que le fournisseur lit sur une commande (audit 360° Achats, tour 3) : quantités en toutes lettres, et commentaire sans
  * les notes qu'ALTAIR écrit pour la personne qui relit le brouillon (« à relire », « prix inconnu, à saisir »).
  */
+import { packName } from "@/lib/purchasing/count-units";
 import type { DecimalInput } from "@/lib/finance/decimal";
 import { unitCount } from "@/lib/format/quantite";
 
@@ -43,6 +44,6 @@ export function lineQuantityText(
   unit: string,
 ): string {
   return l.packs && l.packSize
-    ? `${unitCount(l.packs, l.packLabel ?? "colis")} de ${unitCount(l.packSize, unit)}`
+    ? `${unitCount(l.packs, packName(l.packLabel) ?? "colis")} de ${unitCount(l.packSize, unit)}`
     : unitCount(l.quantity, unit);
 }

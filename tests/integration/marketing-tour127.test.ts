@@ -8,12 +8,18 @@ import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { setMediaArchived, uploadMedia } from "@/lib/services/marketing/media";
-import { cancelGooglePost, createGooglePost, getGooglePost } from "@/lib/services/marketing/google-posts";
+import {
+  cancelGooglePost,
+  createGooglePost,
+  getGooglePost,
+  updateGooglePost,
+} from "@/lib/services/marketing/google-posts";
 import {
   googlePhotoLibrary,
   googlePostPhotos,
   readPublicGooglePostImage,
 } from "@/lib/services/marketing/google-posts-visuels";
+import { versionActualite } from "@/lib/marketing/version-vue";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date("2026-12-01T08:00:00Z");
@@ -75,6 +81,26 @@ describe("photo d'une actualité écrite à la main", () => {
     await cancelGooglePost(A.ctx, id, T);
     expect(await readPublicGooglePostImage(p.publicToken)).toBeNull();
     expect((await getGooglePost(A.ctx, id)).photoMediaId).toBe(burger);
+  });
+
+  it("la photo d'une actualité prévue se change et s'enlève ; un collègue qui l'a changée entre-temps n'est pas écrasé (tour 130)", async () => {
+    const id = await createGooglePost(A.ctx, est, text("Terrasse ouverte demain midi.", burger), T);
+    const read = () => getGooglePost(A.ctx, id);
+    const vue = versionActualite(await read());
+    const save = (photoId: string | undefined, v = "") =>
+      updateGooglePost(A.ctx, id, text("Terrasse ouverte demain midi.", photoId), T, undefined, v || undefined);
+    await save(undefined);
+    expect((await read()).photoMediaId).toBe(burger);
+    await expect(save(mini)).rejects.toThrow(/trop petite/);
+    expect((await read()).photoMediaId).toBe(burger);
+    await save("");
+    expect(await read()).toMatchObject({ photoMediaId: null, hasImage: false, status: "planifie" });
+    await expect(save(mini, vue)).rejects.toThrow(/modifié par quelqu'un d'autre/);
+    // Même enregistrement renvoyé après une coupure : déjà fait, sans erreur.
+    await save("", vue);
+    await save(burger, versionActualite(await read()));
+    expect(await read()).toMatchObject({ photoMediaId: burger, hasImage: true });
+    await cancelGooglePost(A.ctx, id, T);
   });
 
   it("sans photo : rien ne change ; photo trop petite, d'un autre restaurant ou retirée : refusée, rien d'enregistré", async () => {

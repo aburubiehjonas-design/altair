@@ -156,10 +156,11 @@ export function repetitionWarnings(
     const near = live
       .filter((p) => p.key === post.key && dist(p.day, post.day) < rules.repeatDays)
       .sort((a, b) => dist(a.day, post.day) - dist(b.day, post.day))[0];
-    if (near)
-      out.push(
-        `Même sujet publié à ${pluriel(Math.round(dist(near.day, post.day)), "jour")} d'écart (au moins ${rules.repeatDays} conseillés).`,
-      );
+    if (near) {
+      const jours = Math.round(dist(near.day, post.day));
+      const ecart = jours ? `à ${pluriel(jours, "jour")} d'écart` : "le même jour";
+      out.push(`Même sujet publié ${ecart} (au moins ${pluriel(rules.repeatDays, "jour")} d'écart conseillés).`);
+    }
   }
   return out;
 }

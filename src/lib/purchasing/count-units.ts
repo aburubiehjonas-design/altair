@@ -24,3 +24,10 @@ export function unitChangeWarning(from: string, to: string): string | null {
   if (from === to || canRelabelUnit(from, to)) return null;
   return `Les quantités et prix déjà enregistrés gardent leur nombre : 2 ${from} deviennent 2 ${to}. Vérifiez le stock et le prix après le changement.`;
 }
+
+/**
+ * Nom du colis sans son nombre : « Pack de 6 » (choix du catalogue, ou saisi sur la fiche) suivi du contenu s'écrivait
+ * « Pack de 6 de 6 bouteilles », jusque sur le bon envoyé au fournisseur (C03-372). Le contenu vient toujours de la taille.
+ */
+export const packName = (label: string | null | undefined): string | null =>
+  label?.replace(/\s+(?:de|x|×)\s*\d+$/i, "").trim() || null;

@@ -35,12 +35,12 @@ import {
   lettersDrawn,
   looseTables,
   markedWords,
-  pageItems,
   paperOf,
   parseStyles,
   type PlacedImage,
   type WordPage,
 } from "./word-layout";
+import { pageItems } from "./word-page";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const ZOOM = 3;

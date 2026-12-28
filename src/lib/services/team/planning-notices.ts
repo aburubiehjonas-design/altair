@@ -10,7 +10,7 @@
  */
 import { aLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, like, lte, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { employeesWithAccess } from "@/lib/services/team/employee-commun";
@@ -367,6 +367,31 @@ async function tellMissed(
 }
 
 /**
+ * Le responsable a changé lui-même ses horaires (C16-312) : depuis sa dernière version, personne d'autre n'a touché au planning
+ * dans la société. Au moindre doute (un collègue y est passé aussi), l'alerte part.
+ */
+async function changedAlone(tx: Tx, organizationId: string, userId: string | null, since: Date | null) {
+  if (!userId || !since) return false;
+  const L = schema.auditLog;
+  const by = await tx
+    .selectDistinct({ userId: L.userId })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, organizationId),
+        // Une minute de marge : un geste de collègue en cours pendant la publication compte.
+        gte(L.createdAt, new Date(since.getTime() - 60_000)),
+        or(
+          like(L.action, "shift.%"),
+          like(L.action, "absence.%"),
+          inArray(L.action, ["planning.duplicate", "planning.auto_apply", "absence_request.accept"]),
+        ),
+      ),
+    );
+  return by.length === 1 && by[0]!.userId === userId;
+}
+
+/**
  * Passe du planificateur : semaines publiées, pas terminées, modifiées depuis la publication et sans nouvelle modification
  * depuis 10 minutes. Une semaine publiée avant la v0.395 (aucune version gardée) sert d'abord de référence, sans alerte.
  */
@@ -450,6 +475,7 @@ export async function runPlanningNotices(
             lines: cur.lines,
             changedDays: news,
           });
+          if (await changedAlone(tx, w.organizationId, e.userId, prev?.notifiedAt ?? w.publishedAt)) continue;
           // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
           const mailed = await sendWeekNotice(tx, w.organizationId, e, {
             monday: w.weekStart,

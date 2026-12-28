@@ -48,24 +48,39 @@ const computeParts = (d: Date | number): ParisParts => {
   return { y: g("year"), m: g("month"), d: g("day"), h: Number(g("hour")), min: Number(g("minute")) };
 };
 /**
- * Audit vitesse du 23/12/2026 : l'heure de Paris de chaque quart d'heure est gardée en mémoire (un mois de pointages en
- * demandait des milliers à Intl). Le décalage de Paris est un multiple de 15 minutes depuis 1911 et ne change qu'à une
- * heure pile : à l'intérieur d'un quart d'heure, seule la minute avance. Avant 1911, calcul direct.
+ * Le décalage de Paris est gardé en mémoire pour chaque jour UTC, puis l'heure s'en déduit sans appeler Intl. La mémoire
+ * d'avant, par quart d'heure, ne tenait que 83 jours : trois ans de pointages la vidaient sans cesse. Un jour de
+ * changement d'heure (`null`), ou avant 1912 (décalage de 9 min 21 s), le calcul reste direct.
  */
-const QUARTER = 15 * 60_000;
+const DAY = 86_400_000;
 const SINCE_1912 = Date.UTC(1912, 0, 1);
-const quarters = new Map<number, ParisParts>();
+const offsets = new Map<number, number | null>();
+const offsetAt = (t: number) => {
+  const p = computeParts(t);
+  return Date.UTC(Number(p.y), Number(p.m) - 1, Number(p.d), p.h, p.min) - t;
+};
+const two = (n: number) => String(n).padStart(2, "0");
 const parts = (d: Date): ParisParts => {
   const t = d.getTime();
   if (!(t >= SINCE_1912)) return computeParts(d);
-  const start = Math.floor(t / QUARTER) * QUARTER;
-  let q = quarters.get(start);
-  if (!q) {
-    q = computeParts(start);
-    if (quarters.size >= 8000) quarters.clear();
-    quarters.set(start, q);
+  const day = Math.floor(t / DAY);
+  let offset = offsets.get(day);
+  if (offset === undefined) {
+    const start = offsetAt(day * DAY);
+    offset = start === offsetAt((day + 1) * DAY) ? start : null;
+    // Un jour tient en quelques octets : 20 000 jours font 54 ans.
+    if (offsets.size >= 20_000) offsets.clear();
+    offsets.set(day, offset);
   }
-  return { ...q, min: q.min + Math.floor((t - start) / 60_000) };
+  if (offset === null) return computeParts(d);
+  const local = new Date(t + offset);
+  return {
+    y: String(local.getUTCFullYear()),
+    m: two(local.getUTCMonth() + 1),
+    d: two(local.getUTCDate()),
+    h: local.getUTCHours(),
+    min: local.getUTCMinutes(),
+  };
 };
 
 /** Heure de Paris « HH:MM ». */

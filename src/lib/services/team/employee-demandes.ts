@@ -643,6 +643,8 @@ export async function decideAbsenceRequest(
       .from(schema.employees)
       .where(eq(schema.employees.id, r.r.employeeId));
     if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
+    // Sa propre demande : la réponse vient de lui (C16-313).
+    if (e?.userId === ctx.userId) return null;
     if (e?.userId && (await opensMySpace(tx, ctx.organizationId, r.r.employeeId))) {
       // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {

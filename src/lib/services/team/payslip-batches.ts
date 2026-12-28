@@ -379,7 +379,7 @@ export async function distributePayslipBatch(
         tx,
       );
       created.push(r.id);
-      if (e.userId && access.has(f.employeeId))
+      if (e.userId && e.userId !== ctx.userId && access.has(f.employeeId))
         await dispatchNotification(tx, ctx.organizationId, [e.userId], {
           category: "documents_rh",
           kind: "bulletin_disponible",

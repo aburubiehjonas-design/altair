@@ -2,7 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { tellLeaveRemoved } from "@/lib/services/team/alertes-salarie";
+import { tellLeaveRemoved, tellLeaveRestored } from "@/lib/services/team/alertes-salarie";
 import { logged } from "@/lib/fallback";
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { allFor } from "@/lib/db/concurrency";
@@ -402,10 +402,29 @@ export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defa
 /** Absence déjà posée un jour donné, gardée ou remplacée par une nouvelle. */
 export type PostedAbsence = { date: string; kind: string; part: string };
 type AbsencePart = "journee" | "matin" | "apres_midi";
+type AbsenceRow = Pick<typeof schema.planningAbsences.$inferSelect, "date" | "kind" | "part" | "note" | "createdBy">;
+
+/** L'autre moitié d'une absence d'une journée quand une demi-journée vient dessus : elle garde son motif (C02-277). */
+const otherHalf = (x: AbsenceRow, taken: string): AbsenceRow[] =>
+  x.part !== "journee" || taken === "journee"
+    ? []
+    : [
+        {
+          date: x.date,
+          kind: x.kind,
+          part: taken === "matin" ? "apres_midi" : "matin",
+          note: x.note,
+          createdBy: x.createdBy,
+        },
+      ];
+/** Ce qui a vraiment disparu : la moitié prise, pas toute la journée. */
+const replacedParts = (rows: PostedAbsence[], part: string): PostedAbsence[] =>
+  rows.map((x) => (x.part === "journee" ? { ...x, part } : x));
 
 /**
  * Pose un repos ou une absence sur une ou plusieurs journées (du `date` au `until` inclus). Une saisie directe remplace
- * l'existant sur ces jours (`replaced` dit ce qui a disparu). Avec `keepExisting` (demande acceptée, C02-074), un arrêt
+ * l'existant sur ces jours (`replaced` dit ce qui a disparu) ; une demi-journée ne remplace que sa moitié d'une absence
+ * d'un autre motif (malade l'après-midi d'un congé : le matin reste en congé, C02-277). Avec `keepExisting` (demande acceptée, C02-074), un arrêt
  * maladie, un férié ou toute autre absence déjà posée reste : la nouvelle ne prend que les jours et demi-journées libres.
  */
 export async function setAbsence(
@@ -435,14 +454,16 @@ export async function setAbsence(
     await unSeulGeste(tx, `absences:${e.id}`);
     const A = schema.planningAbsences;
     const existing = await tx
-      .select({ date: A.date, kind: A.kind, part: A.part })
+      .select({ date: A.date, kind: A.kind, part: A.part, note: A.note, createdBy: A.createdBy })
       .from(A)
       .where(and(eq(A.organizationId, ctx.organizationId), eq(A.employeeId, e.id), inArray(A.date, days)))
       .orderBy(asc(A.date));
     const strong = existing.filter(
       (x) => overlapsPart(x.part, part) && blocksLeave(x.kind, opts.keepExisting ?? input.kind),
     );
-    const kept = opts.keepExisting ? strong : [];
+    const plain = strong.map(({ date, kind, part }) => ({ date, kind, part }));
+    const kept = opts.keepExisting ? plain : [];
+    const otherHalves = opts.keepExisting ? [] : strong.flatMap((x) => otherHalf(x, part));
     const posted = days.flatMap((date) =>
       freeParts(
         part as AbsencePart,
@@ -473,6 +494,10 @@ export async function setAbsence(
         })),
       );
     }
+    if (otherHalves.length)
+      await tx
+        .insert(A)
+        .values(otherHalves.map((h) => ({ ...h, organizationId: ctx.organizationId, employeeId: e.id })));
     await markAbsenceChanged(tx, ctx, e.id, e.establishmentId, days);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -481,10 +506,13 @@ export async function setAbsence(
       entityType: "employee",
       entityId: e.id,
       // Ce qui a été remplacé reste lisible au journal (une saisie directe peut effacer un arrêt maladie).
-      before: existing.length ? { absences: existing } : undefined,
+      before: existing.length
+        ? { absences: existing.map(({ date, kind, part }) => ({ date, kind, part })) }
+        : undefined,
       after: { from, until, kind: input.kind, part, ...(kept.length ? { kept } : {}) },
     });
-    return { kept, replaced: opts.keepExisting ? [] : strong, posted: posted.length };
+    await tellLeaveRestored(tx, ctx, e.id, days);
+    return { kept, replaced: opts.keepExisting ? [] : replacedParts(plain, part), posted: posted.length };
   });
   // Congé payé posé sur un jour férié : compté comme un congé, le responsable en est averti (audit 360°, C02-011).
   return {
@@ -770,8 +798,16 @@ export async function moveAbsences(
           date: schema.planningAbsences.date,
           kind: schema.planningAbsences.kind,
           part: schema.planningAbsences.part,
+          note: schema.planningAbsences.note,
+          createdBy: schema.planningAbsences.createdBy,
         });
-      replaced.push(...gone);
+      const others = gone.filter((g) => blocksLeave(g.kind, m.old.kind)).flatMap((g) => otherHalf(g, m.old.part));
+      if (others.length)
+        await tx
+          .insert(schema.planningAbsences)
+          .values(others.map((h) => ({ ...h, organizationId: ctx.organizationId, employeeId })));
+      for (const { date, kind, part } of gone)
+        replaced.push(...(others.length ? replacedParts([{ date, kind, part }], m.old.part) : [{ date, kind, part }]));
     }
     await tx.insert(schema.planningAbsences).values(
       moves.map((m) => ({
@@ -806,6 +842,12 @@ export async function moveAbsences(
         from.a.employeeId,
         rows.map((r) => r.a.date),
       );
+    await tellLeaveRestored(
+      tx,
+      ctx,
+      employeeId,
+      moves.map((m) => m.date),
+    );
     return { moved: moves.length, replaced };
   });
 }
@@ -993,17 +1035,9 @@ export async function setWeekPublished(
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
     if (published)
-      ({ emailed, missed } = await notifyWeek(
-        tx,
-        ctx.organizationId,
-        establishmentId,
-        monday,
-        wasPublishedForTeam,
-        team,
-        teams,
-      ));
+      ({ emailed, missed } = await notifyWeek(tx, ctx, establishmentId, monday, wasPublishedForTeam, team, teams));
     else if (wasPublishedForTeam) {
-      ({ emailed, missed } = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team));
+      ({ emailed, missed } = await notifyWithdrawn(tx, ctx, establishmentId, monday, team));
       const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
       const out = week
         ? [
@@ -1143,7 +1177,7 @@ async function countMails<T extends { e: { firstName: string; lastName: string }
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
 async function notifyWithdrawn(
   tx: Tx,
-  organizationId: string,
+  { organizationId, userId: author }: AccessContext,
   establishmentId: string,
   monday: string,
   team: string | null = null,
@@ -1157,14 +1191,19 @@ async function notifyWithdrawn(
     // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
     ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
   ];
-  return countMails(concerned, ({ e, place: at }) =>
-    sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at }),
-  );
+  return countMails(concerned, async ({ e, place: at }) => {
+    // Celui qui retire son planning le sait déjà (C16-312) : « publié » non lu se règle, rien d'autre ne part.
+    if (e.userId === author) {
+      await replaceWeekNotice(tx, organizationId, e, { monday, place: at, days: [] });
+      return null;
+    }
+    return sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at });
+  });
 }
 
 async function notifyWeek(
   tx: Tx,
-  organizationId: string,
+  { organizationId, userId: author }: AccessContext,
   establishmentId: string,
   monday: string,
   already: boolean,
@@ -1202,6 +1241,8 @@ async function notifyWeek(
       lines: cur.lines,
       changedDays: news,
     });
+    // Responsable qui publie aussi ses propres horaires (C16-312) : il vient de le faire, ni sonnerie ni e-mail.
+    if (e.userId === author) return null;
     return sendWeekNotice(tx, organizationId, e, {
       monday,
       lines: cur.lines,

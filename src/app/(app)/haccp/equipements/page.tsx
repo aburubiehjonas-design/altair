@@ -1,3 +1,4 @@
+import { plageImpossible } from "@/lib/haccp/plage-equipement";
 import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import { FormPending } from "@/components/ui/form-pending";
 import { COLD_CONTENT_HINT } from "@/lib/haccp/rules";
@@ -205,6 +206,14 @@ export default async function EquipmentPage({
                                 {" "}
                                 · {pluriel(e.readingsPerDay, "relevé")} / jour
                               </span>
+                              {!e.archivedAt && plageImpossible(e.kind, e.tempMin, e.tempMax) && (
+                                <span
+                                  className="block whitespace-normal text-xs font-semibold text-danger"
+                                  data-plage-impossible
+                                >
+                                  À corriger : {plageImpossible(e.kind, e.tempMin, e.tempMax)}
+                                </span>
+                              )}
                             </>
                           ) : (
                             <span className="text-muted">non suivi</span>

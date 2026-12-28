@@ -36,8 +36,8 @@ const told = async () =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Fermetures");
-  B = await makeTenant("Voisin");
+  A = await makeTenant("Fermetures", "owner", ["haccp", "rh", "achats", "marketing"]);
+  B = await makeTenant("Voisin", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Fermetures SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 50 });
