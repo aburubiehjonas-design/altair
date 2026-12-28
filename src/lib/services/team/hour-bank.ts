@@ -26,7 +26,7 @@ import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDa
 import { gridStyle } from "@/lib/team/planning-month-grille";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireEstablishment, requireOwnEstablishment } from "@/lib/services/core/scope";
 import { tellCounterCorrected } from "@/lib/services/team/alertes-salarie";
 import { DomainError } from "@/lib/errors";
 
@@ -169,7 +169,7 @@ export async function myHourBank(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "self.view");
-  await requireEstablishment(ctx, me.establishmentId, dbx);
+  await requireOwnEstablishment(ctx, me, dbx);
   if (!(await hourBankEnabled(ctx, me.establishmentId, dbx))) return null;
   const [row] = await computeHourBank(ctx, me.establishmentId, asOf, { employeeId: me.id }, dbx);
   return row ?? null;

@@ -5,10 +5,23 @@ import { permissionsForModuleRoles } from "@/lib/auth/module-roles";
 import { lienOuvrable, PAGES_RESERVEES } from "@/lib/auth/lien-ouvrable";
 
 describe("liens vers une page réservée", () => {
-  it.each(PAGES_RESERVEES.map((r) => [r.page, r.droit] as const))("%s exige bien %s", (page, droit) => {
-    const f = join(process.cwd(), "src/app/(app)", page, "page.tsx");
-    expect(existsSync(f)).toBe(true);
-    expect(readFileSync(f, "utf8")).toContain(`requirePage("${droit}")`);
+  it.each(PAGES_RESERVEES.filter((r) => !r.ou).map((r) => [r.page, r.droit] as const))(
+    "%s exige bien %s",
+    (page, droit) => {
+      const f = join(process.cwd(), "src/app/(app)", page, "page.tsx");
+      expect(existsSync(f)).toBe(true);
+      expect(readFileSync(f, "utf8")).toContain(`requirePage("${droit}")`);
+    },
+  );
+  it("une page qui accepte deux droits les nomme tous les deux, et son lien suit (C06-333)", () => {
+    for (const r of PAGES_RESERVEES.filter((x) => x.ou)) {
+      const code = readFileSync(join(process.cwd(), "src/app/(app)", r.page, "page.tsx"), "utf8");
+      for (const droit of [r.droit, r.ou!]) expect(code, r.page).toContain(`hasPermission(s.ctx, "${droit}")`);
+    }
+    for (const role of ["owner", "rh", "chef", "viewer"] as const)
+      expect(lienOuvrable(role, "/administratif/affichage"), role).toBe("/administratif/affichage");
+    for (const role of ["staff", "cuisine", "purchasing"] as const)
+      expect(lienOuvrable(role, "/administratif/affichage"), role).toBeNull();
   });
   it("garde l'adresse quand le compte ouvre la page", () => {
     expect(lienOuvrable("owner", "/pointeuse/emargement?e=1&d=2026-12-24")).toBe(
