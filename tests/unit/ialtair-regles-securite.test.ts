@@ -111,6 +111,7 @@ describe("urgences et consignes de l'équipe (C06-279, C06-280)", () => {
 
 describe("suite des règles de sécurité (C06-313 à C06-316)", () => {
   it.each([
+    ["Que faire des réserves du rapport électrique ?", "Une réserve dans un rapport de contrôle"],
     ["Comment lever une réserve ?", "Une réserve dans un rapport de contrôle"],
     ["Qu'est-ce qu'une réserve dans un rapport ?", "Une réserve dans un rapport de contrôle"],
     ["Qui doit avoir la formation incendie ?", "La formation incendie"],
@@ -132,6 +133,10 @@ describe("suite des règles de sécurité (C06-313 à C06-316)", () => {
 
   it.each([
     "Y a-t-il des réserves à lever ?",
+    "Ma réserve est pleine, que faire ?",
+    "La réserve est sale, que faire ?",
+    "C'est quoi la réserve légale ?",
+    "Comment ranger la réserve ?",
     "Quelle formation incendie ont suivi les salariés ?",
     "Qui a la formation incendie ?",
     "Qui doit repasser la formation incendie ?",
