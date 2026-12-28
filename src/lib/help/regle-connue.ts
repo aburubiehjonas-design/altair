@@ -76,7 +76,7 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
     dit: {
       titre: "« Fait maison »",
       texte:
-        "Le plat est cuisiné chez vous, à partir de produits crus. Un produit surgelé cru est permis, un plat déjà préparé non. Pain, pâtes, fromage et charcuterie peuvent être achetés. Mettez le logo devant chaque plat concerné, seulement s'il l'est vraiment.",
+        "Le plat est cuisiné chez vous, à partir de produits crus. Un produit surgelé cru est permis, un plat déjà préparé non. Pain, pâtes, fromage et charcuterie peuvent être achetés, mais pas les terrines ni les pâtés. Mettez le logo devant chaque plat concerné, seulement s'il l'est vraiment.",
       source: {
         label: "Justice.fr, logo « fait maison »",
         url: "https://www.justice.fr/fiche/conditions-utilisation-logo-maison-restauration",
@@ -182,7 +182,7 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
     dit: {
       titre: "Qui fixe les dates de congés",
       texte:
-        "C'est vous, en écoutant l'équipe. Annoncez la période au moins 2 mois avant, puis les dates de chacun au moins 1 mois avant. Ensuite, elles ne changent plus. Vous pouvez refuser une date si le service en souffre, en proposant une autre.",
+        "C'est vous, en écoutant l'équipe. Annoncez la période au moins 2 mois avant, puis les dates de chacun au moins 1 mois avant. Ensuite, elles ne changent plus. Vous pouvez refuser une date si le service en souffre, mais pas un congé pour mariage, naissance ou décès.",
       source: {
         label: "Service-Public, refus de congés",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F12803?lang=fr",
