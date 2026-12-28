@@ -20,6 +20,7 @@ import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { receptionBlocks } from "@/lib/services/haccp/haccp-dossier-registres";
 import { addDays } from "@/lib/finance";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -249,7 +250,8 @@ it("C01-372 : l'export dit qu'un contrôle en remplace un autre, sans identifian
   const { GET } = await import("@/app/(app)/haccp/receptions/export/route");
   const a = await createReceptionControl(A.ctx, base({ goods: ["sec"], declaredConform: true, lines: [] }));
   await createReceptionControl(A.ctx, base({ ...fix(a.id), goods: ["sec"], declaredConform: true, lines: [] }));
-  const day = todayParis();
+  // L'export range par journée de service : entre minuit et la bascule, ce n'est pas encore la date du calendrier.
+  const day = serviceDay(new Date());
   const res = await GET(new Request(`http://localhost/haccp/receptions/export?p=perso&from=${day}&to=${day}&e=${est}`));
   const body = await res.text();
   const [head, ...lines] = body.split("\r\n");
