@@ -13,6 +13,7 @@ import { redMessage } from "@/lib/help/message-rouge";
 
 export type KnownRule = Pick<Definition, "titre" | "texte" | "source"> & {
   /** « Corriger un inventaire » : la question nomme un geste, le guide passe avant la règle. */ after: boolean;
+  /** Un message rouge recopié : les guides ne sont plus que des voisins. */ message?: boolean;
 };
 
 /** Réponse écrite pour une conversation (« Demandez-moi… », « Je ne peux pas le savoir ») : dans l'aide, personne ne parle. */
@@ -229,7 +230,7 @@ export function ruleTitle(q: string): string | null {
 export function knownRule(q: string): KnownRule | null {
   // Un message rouge recopié parle d'ALTAIR, jamais du restaurant (tour 164).
   const red = redMessage(q);
-  if (red) return { ...red, after: false };
+  if (red) return { ...red, after: false, message: true };
   const asked = normaliser(q).trim();
   // Une question sur ALTAIR lui-même (« installer ALTAIR sur mon iPhone ») est celle des guides.
   if (!asked || /(?:^| )altair(?: |$)/.test(asked)) return null;

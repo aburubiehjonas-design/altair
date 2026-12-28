@@ -8,6 +8,7 @@ import { safePagePath } from "@/lib/feedback/rules";
 import { foundText, ownGuide, searchHelp } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
 import { knownRule } from "@/lib/help/regle-connue";
+import { enToutesLettres } from "@/lib/help/sms";
 import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { EmergencyNotice } from "@/components/emergency-notice";
@@ -48,7 +49,7 @@ export default async function AidePage({
   const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
   const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
   // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
-  const rule = hits && !hits.missing && !danger ? knownRule(q) : null;
+  const rule = hits && !hits.missing && !danger ? knownRule(enToutesLettres(q)) : null;
   const found =
     (rule && !rule.after) || other || away || locked || (own && !hits?.guides.length)
       ? "Une réponse trouvée."
