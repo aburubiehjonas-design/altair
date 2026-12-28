@@ -495,6 +495,64 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
   });
 
+  it("les dates citées par un papier long ne passent pas avant les siennes (C05-166)", () => {
+    const cases: [string, string | null, string | null, string | null][] = [
+      [
+        "Bail commercial\nse terminant le 31 mars 2033\nDiagnostic amiante établi le 14/01/2020. Fait en deux exemplaires à Paris, le 15 mars 2024",
+        "bail",
+        "2024-03-15",
+        "2033-03-31",
+      ],
+      [
+        "Contrat de dératisation, bail signé le 15 mars 2024\nSigné à Lyon le 10 décembre 2026",
+        "nuis",
+        "2026-12-10",
+        null,
+      ],
+      [
+        "Contrat de travail de M. TEST, titre de séjour valable jusqu'au 10/10/2030\nengagé du 1er juin 2027 au 30 septembre 2027\nFait en double exemplaire à Paris, le 29 mai 2027",
+        "contrats",
+        "2027-05-29",
+        "2027-09-30",
+      ],
+      [
+        "Centre de formation, agrément valable jusqu'au 31/12/2030\nFormation à l'hygiène alimentaire\nFait à Paris, le 8 octobre 2026",
+        "hyg",
+        "2026-10-08",
+        null,
+      ],
+      [
+        "Terrasse\nLa présente autorisation est accordée du 1er mars 2027 au 30 novembre 2027",
+        "terr",
+        null,
+        "2027-11-30",
+      ],
+      [
+        "Entreprise certifiée, certificat valable jusqu'au 31/12/2028\nInstallations de gaz\nIntervention du 14/07/2027\nProchain contrôle : juillet 2028",
+        "gaz",
+        "2027-07-14",
+        "2028-07-31",
+      ],
+      [
+        "Récépissé de déclaration d'un débit de boissons\nBail commercial du 15 mars 2024\nExemple, le 21/03/2024",
+        "licence",
+        "2024-03-21",
+        null,
+      ],
+      ["Certificat de dégraissage\nCertificat valable jusqu'au 03/03/2028", "hotte", null, "2028-03-03"],
+      [
+        "Bail commercial. Le preneur fournit une assurance valable pour un an\nFait à Paris, le 15 mars 2024",
+        "bail",
+        "2024-03-15",
+        null,
+      ],
+    ];
+    for (const [text, piece, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
+    // Seul, un titre de séjour garde sa fin.
+    expect(guessDocument("Titre de séjour valable jusqu'au 09/04/2031", "scan.pdf").expiresOn).toBe("2031-04-09");
+  });
+
   it("la garantie du matériel n'est jamais la fin d'un contrôle annuel ni d'une facture (CA05-10)", () => {
     const control = "Vérification des extincteurs effectuée le 12/02/2027\n";
     for (const t of [
