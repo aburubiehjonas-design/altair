@@ -5,9 +5,10 @@ import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { pluriel } from "@/lib/format/pluriel";
+import { Sortie } from "./lot-sortie";
 import { fr, type LotTrouve } from "./lot-commun";
 
-export function Etiquettes({ labels }: Pick<LotTrouve, "labels">) {
+export function Etiquettes({ labels, sorties }: Pick<LotTrouve, "labels" | "sorties">) {
   if (!labels.length) return null;
   return (
     <Card id="lot-etiquettes" className="scroll-mt-24">
@@ -47,7 +48,10 @@ export function Etiquettes({ labels }: Pick<LotTrouve, "labels">) {
                   <td data-label="Lot">
                     <span className="font-mono text-xs">{x.lotNumber ?? "—"}</span>
                   </td>
-                  <td data-label="DLC">{fr(x.dlc)}</td>
+                  <td data-label="DLC">
+                    {fr(x.dlc)}
+                    <Sortie s={sorties.get(x.id)} />
+                  </td>
                   <td data-label="Usage" className="text-sm">
                     {traceUsageLabel(x.usage)}
                   </td>

@@ -5,9 +5,10 @@ import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
 import { thermoActionLabel } from "@/lib/haccp/thermometers";
 import { labResultLabel } from "@/lib/services/haccp/lab-sampling";
 import { t, cancelled, ok, join, asc, fr, none } from "@/lib/services/haccp/haccp-dossier-commun";
+import { texteSortie } from "@/lib/services/haccp/haccp-sorties";
 import { type DossierRows } from "@/lib/services/haccp/haccp-dossier-lecture";
 
-export const thawBlocks = ({ thaws }: DossierRows): Block[] => [
+export const thawBlocks = ({ thaws, sorties }: DossierRows): Block[] => [
   { kind: "heading", text: "Décongélation (au froid, 0 à +4 °C ; jamais recongelé)" },
   ...(thaws.length
     ? [
@@ -25,7 +26,10 @@ export const thawBlocks = ({ thaws }: DossierRows): Block[] => [
             fmtLabelTime(k.producedAt),
             join(k.productLabel, k.quantity, k.supplierLot ? `lot fournisseur ${k.supplierLot}` : null) + cancelled(k),
             k.lotNumber,
-            `${fr(k.dlc)} (${shelfText(k)})`,
+            join(
+              `${fr(k.dlc)} (${shelfText(k)})`,
+              k.cancelledAt ? null : texteSortie(sorties.get(k.traceLabelId ?? "")),
+            ),
             k.originalDlc ? `${k.originalDateKind === "ddm" ? "DDM" : "DLC"} ${fr(k.originalDlc)}` : "-",
             by,
           ]),

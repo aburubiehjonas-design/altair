@@ -1,4 +1,5 @@
 /** Appli HACCP, tour 167 : « Fini » ou « Jeté » d'un geste ; l'étiquette reste intacte, une erreur se reprend. */
+import { inflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -6,7 +7,10 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { noterSortie, retirerSortie, sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
+import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
+import { haccpHistory } from "@/lib/services/haccp/haccp-history";
+import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { noterSortie, retirerSortie, sortiesNotees, texteSortie } from "@/lib/services/haccp/haccp-sorties";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -30,6 +34,24 @@ const etiquette = async (productLabel: string, usage: "ouverture" | "reception" 
     )
   ).id;
 const aVerifier = async () => (await openedProductsWatch(A.ctx, est, now)).map((o) => o.productLabel);
+
+/** Chaînes d'un PDF ALTAIR : flux décompressés, hexadécimal décodé. */
+function texteDuPdf(bytes: Uint8Array) {
+  const flux = Buffer.from(bytes)
+    .toString("latin1")
+    .matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g);
+  let out = "";
+  for (const m of flux) {
+    let corps = "";
+    try {
+      corps = inflateSync(Buffer.from(m[1]!, "latin1")).toString("latin1");
+    } catch {
+      continue;
+    }
+    for (const h of corps.matchAll(/<([0-9A-Fa-f]+)> Tj/g)) out += Buffer.from(h[1]!, "hex").toString("latin1") + " ";
+  }
+  return out;
+}
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -106,5 +128,19 @@ describe("« Fini » ou « Jeté »", () => {
         recordedBy: B.userId,
       }),
     ).rejects.toThrow();
+  });
+
+  it("la sortie se lit à l'historique, dans la recherche d'un lot et au dossier remis au contrôleur (tour 168)", async () => {
+    const id = await etiquette("Tapenade");
+    await noterSortie(A.ctx, [id], "jete");
+    const p = { from: "2026-03-01", to: "2026-03-31" };
+    const ligne = (await haccpHistory(A.ctx, [est], "tracabilite", p)).find((r) => r.id === id);
+    expect(ligne?.shownDetail).toMatch(/· jeté le /);
+    // La recherche ne trouve pas « jeté » dans le nom du produit.
+    expect(ligne?.detail).not.toContain("jeté");
+    const lot = await searchLot(A.ctx, [est], "L1");
+    expect(lot.labels.some((x) => x.id === id)).toBe(true);
+    expect(texteSortie(lot.sorties.get(id))).toMatch(/^jeté le /);
+    expect(texteDuPdf((await haccpDossier(A.ctx, est, p, now)).bytes)).toContain("jeté");
   });
 });

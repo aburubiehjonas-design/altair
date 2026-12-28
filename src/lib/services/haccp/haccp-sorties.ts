@@ -6,6 +6,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { fmtLabelTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import type { Sortie } from "@/lib/haccp/etat-etiquette";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -126,3 +127,7 @@ export async function sortiesNotees(
     .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.traceLabelId, ids), isNull(O.removedAt)));
   return new Map(rows.map((r) => [r.id, { kind: r.kind as Sortie, at: r.at, by: r.by }]));
 }
+
+/** « jeté le 28/12/2026 09:12, Paul » : la même phrase au registre, au dossier remis au contrôleur et dans la recherche d'un lot. */
+export const texteSortie = (s: SortieNotee | null | undefined) =>
+  s ? `${s.kind === "jete" ? "jeté" : "fini"} le ${fmtLabelTime(s.at)}, ${s.by}` : null;
