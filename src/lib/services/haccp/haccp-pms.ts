@@ -111,8 +111,8 @@ async function loadInput(
           .select({ name: SU.name, siret: SU.siret, family: SU.family })
           .from(SU)
           .where(and(eq(SU.organizationId, ctx.organizationId), isNull(SU.archivedAt), isNull(SU.deletedAt)))
-          .orderBy(asc(SU.name))
-          .then((l) => rangerParNom(l, (x) => x.name)),
+          // Ordre de la base, à ne pas changer : il compte dans l'empreinte des plans déjà validés.
+          .orderBy(asc(SU.name)),
       () =>
         dbx
           .select(sansFichiers(PC))
