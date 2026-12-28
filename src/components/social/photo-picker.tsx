@@ -23,6 +23,9 @@ export function PhotoPicker({
   total,
   initial = [],
   asked = false,
+  optional = false,
+  canAdd = true,
+  limitNote = "les plus récentes jamais publiées, puis celles à reprendre",
 }: {
   photos: Photo[];
   multiple: boolean;
@@ -33,6 +36,12 @@ export function PhotoPicker({
   initial?: string[];
   /** La photo d'ouverture vient d'être demandée (« Publier » dans Mes photos). */
   asked?: boolean;
+  /** Une seule photo, facultative : la toucher de nouveau l'enlève. */
+  optional?: boolean;
+  /** Sans le droit d'ajouter une photo, on choisit parmi celles qui sont là. */
+  canAdd?: boolean;
+  /** Lesquelles sont proposées, quand la photothèque en compte davantage. */
+  limitNote?: string;
 }) {
   const [picked, setPicked] = useState<string[]>(initial);
   const [added, setAdded] = useState<string[]>([]);
@@ -85,14 +94,16 @@ export function PhotoPicker({
         .map((id) => (
           <input key={id} type="hidden" name="mediaIds" value={id} />
         ))}
-      <GooglePhotoUpload
-        establishmentId={establishmentId}
-        secondary={all.length > 0}
-        onAdded={(ids) => {
-          setAdded((cur) => [...new Set([...ids, ...cur])]);
-          setPicked((cur) => (multiple ? [...new Set([...cur, ...ids])].slice(0, max) : ids.slice(0, 1)));
-        }}
-      />
+      {canAdd && (
+        <GooglePhotoUpload
+          establishmentId={establishmentId}
+          secondary={all.length > 0}
+          onAdded={(ids) => {
+            setAdded((cur) => [...new Set([...ids, ...cur])]);
+            setPicked((cur) => (multiple ? [...new Set([...cur, ...ids])].slice(0, max) : ids.slice(0, 1)));
+          }}
+        />
+      )}
       {all.length === 0 && <p className="text-sm text-muted">Aucune photo pour l&apos;instant.</p>}
       {all.length > PAGE && (
         <Input
@@ -141,7 +152,9 @@ export function PhotoPicker({
                 onClick={(e) => {
                   // Texte commencé puis remis (GardeSaisie) : son ancienne photo ne remplace pas celle qu'on vient de demander.
                   if (asked && !multiple && !e.nativeEvent.isTrusted) return;
-                  toggle(p.id);
+                  // Brouillon repris : la photo est remise, jamais enlevée.
+                  if (optional && on && e.nativeEvent.isTrusted) setPicked([]);
+                  else toggle(p.id);
                 }}
                 className={`relative block min-w-0 rounded-lg border p-1 text-left disabled:opacity-50 ${on ? "border-accent ring-2 ring-accent" : "border-border hover:border-border-strong"}`}
               >
@@ -177,7 +190,7 @@ export function PhotoPicker({
       )}
       {!q.trim() && list.length <= shown && total > list.length && (
         <p className="text-xs text-muted" data-pick-limit>
-          {list.length} photos proposées sur {total} : les plus récentes jamais publiées, puis celles à reprendre.
+          {list.length} photos proposées sur {total} : {limitNote}.
         </p>
       )}
     </div>

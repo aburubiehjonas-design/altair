@@ -186,6 +186,7 @@ export const BODY_MAX = 2000;
 /**
  * Rappels que le planificateur envoie dans la même passe du matin, jamais pressés à dix minutes près (C16-120) : le téléphone
  * les attend dix minutes pour sonner une fois au lieu d'une fois par sujet et par restaurant. La cloche et l'e-mail n'attendent pas.
+ * De même pour ce qu'une passe automatique envoie une fois par commande, par salarié, par compte relié ou par restaurant (C16-300).
  */
 export const GROUPED: ReadonlySet<string> = new Set([
   "document_echeance",
@@ -197,6 +198,14 @@ export const GROUPED: ReadonlySet<string> = new Set([
   "entretien_a_suivre",
   "thermometre_a_verifier",
   "publicite_budget",
+  "commande_recurrente",
+  "livraison_du_jour",
+  "signature_expiree",
+  "google_post_a_valider",
+  "presence_a_corriger",
+  "connexion_coupee",
+  "lecture_incomplete",
+  "ventes_incompletes",
 ]);
 export const GROUP_WAIT_MS = 10 * 60_000;
 export const GROUP_OVER = 2;

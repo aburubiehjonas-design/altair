@@ -20,12 +20,15 @@ import {
   STRENGTH_RANK,
   strengthOfTitle,
   matchRecall,
+  memeProduit,
+  normalizeGtin,
   parseRecall,
   type RawRecall,
   type RecallMatch,
   type RecallProduct,
 } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
+import { lireGs1 } from "@/lib/stock/gs1";
 import { pluriel } from "@/lib/format/pluriel";
 import { lotPattern } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
@@ -434,8 +437,10 @@ export async function recallOverview(
   const where = [gte(RC.publishedAt, new Date(Date.now() - days * 86_400_000))];
   if (s) {
     const like = `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-    const digits = s.replace(/\D/g, "");
-    const lot = lotPattern(s);
+    // Étiquette d'un carton lue par une douchette : le produit et le lot sont dans le même code (C01-385).
+    const carton = lireGs1(s);
+    const gtin = normalizeGtin(carton ? carton.gtin : s);
+    const lot = lotPattern(carton ? (carton.lot ?? "") : s);
     where.push(
       or(
         contient(RC.label, like),
@@ -445,7 +450,11 @@ export async function recallOverview(
         contientMots([RC.label, RC.brand, RC.subcategory], s),
         // C01-229 : le n° de lot lu sur l'emballage.
         ...(lot ? [sql`EXISTS (SELECT 1 FROM unnest(${RC.lots}) AS l(v) WHERE l.v ~ ${lot})`] : []),
-        ...(digits.length >= 8 ? [sql`${digits.padStart(14, "0")} = ANY(${RC.gtins})`] : []),
+        ...(gtin
+          ? [
+              sql`EXISTS (SELECT 1 FROM unnest(${RC.gtins}) AS g(v) WHERE CASE WHEN g.v LIKE '9%' THEN g.v ELSE substr(g.v, 2, 12) END = ${memeProduit(gtin)})`,
+            ]
+          : []),
       )!,
     );
   }

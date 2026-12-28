@@ -12,7 +12,9 @@ const none: MarketingStopped = {
   google: null,
   ads: null,
   renewal: null,
-  xhs: { due: [], held: 0, toConfirm: [] },
+  refused: null,
+  auto: null,
+  xhs: { due: [], held: 0, toConfirm: [], noPhoto: false },
 };
 const read = (w: Partial<MarketingStopped>, name: string | null = null) =>
   fromMarketingStopped({ ...none, ...w }, TODAY, { id: "e1", name });
@@ -72,7 +74,7 @@ describe("accueil « À faire » : marketing arrêté ou ouvert à tort (C08-255
     const r = read({
       replies: true,
       posts: "arretees",
-      xhs: { due: [{ id: "x1" }], held: 2, toConfirm: [{ id: "x2" }, { id: "x3" }] },
+      xhs: { due: [{ id: "x1" }], held: 2, toConfirm: [{ id: "x2" }, { id: "x3" }], noPhoto: false },
     });
     expect(r.map((t) => [t.title, t.href])).toEqual([
       ["Réponses automatiques aux avis en pause", "/reputation/reponses?e=e1"],
@@ -81,5 +83,39 @@ describe("accueil « À faire » : marketing arrêté ou ouvert à tort (C08-255
       ["2 publications Xiaohongshu jamais validées à temps", "/xiaohongshu?e=e1"],
       ["2 publications Xiaohongshu à confirmer", "/xiaohongshu?e=e1"],
     ]);
+  });
+
+  it("publications automatiques qui ne partent plus, photos épuisées, autorisation Facebook refusée (C04-357 à C04-360)", () => {
+    const xhs = { due: [], held: 0, toConfirm: [], noPhoto: true };
+    expect(
+      read(
+        { refused: "publier sur Instagram", auto: { photos: false, href: "/instagram/automatique?e=e1" }, xhs },
+        "Café fictif",
+      ).map((t) => [t.title, t.level, t.detail, t.href]),
+    ).toEqual([
+      [
+        "Autorisation Facebook manquante",
+        "semaine",
+        "publier sur Instagram · Café fictif",
+        "/administration/connexions?e=e1#cx-meta",
+      ],
+      [
+        "Publications Instagram et Facebook : plus rien ne part seul",
+        "semaine",
+        "réglages à enregistrer de nouveau · Café fictif",
+        "/instagram/automatique?e=e1",
+      ],
+      [
+        "Xiaohongshu : toutes vos photos ont servi",
+        "semaine",
+        "plus rien ne se prépare · Café fictif",
+        "/instagram/photos?e=e1",
+      ],
+    ]);
+    expect(read({ auto: { photos: true, href: "/facebook/photos?e=e1" } })[0]).toMatchObject({
+      title: "Publications automatiques sans photo",
+      action: "Ajouter",
+      href: "/facebook/photos?e=e1",
+    });
   });
 });

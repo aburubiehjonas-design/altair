@@ -1,3 +1,4 @@
+import { DeuxColonnes } from "@/components/ui/deux-colonnes";
 import { deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,7 +11,6 @@ import {
   type CompanyDeletionPreview,
 } from "@/lib/services/account/company-deletion";
 import { isTransferBlocker } from "@/lib/services/account/establishment-deletion";
-import { cn } from "@/components/ui/cn";
 import { ponctuation } from "@/lib/format/ponctuation";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
@@ -71,7 +71,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
         title={ponctuation(`Supprimer la société « ${p.company.legalName} »`)}
         description="Suppression définitive : la société, ses établissements et toutes leurs données."
       />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <DeuxColonnes droiteDabord={blocked}>
         <Card data-deletion-preview>
           <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
           <DeletionGroups groups={p.groups.filter((g) => g.key !== "structure")}>
@@ -132,7 +132,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
           </p>
         </Card>
         {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
-        <div className={cn("space-y-6", blocked && "order-first xl:order-none")} data-deletion-steps>
+        <div className="space-y-6" data-deletion-steps>
           {!blocked && archive}
           <Card>
             <CardTitle>{blocked ? "Avant de supprimer" : "2. Confirmer la suppression"}</CardTitle>
@@ -169,7 +169,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
           </Card>
           {blocked && archive}
         </div>
-      </div>
+      </DeuxColonnes>
     </>
   );
 }

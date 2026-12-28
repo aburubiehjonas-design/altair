@@ -30,7 +30,7 @@ import {
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
-import { markGearReturned } from "@/lib/services/administratif/administratif-rendus";
+import { correctGear, markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import {
   addSafetySession,
   alreadyTrained,
@@ -143,7 +143,7 @@ export async function addGearAction(_p: FormState, f: FormData): Promise<FormSta
 export async function correctGearAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Équipement corrigé. L'ancienne ligne reste au registre, annulée.", (ctx) =>
-    correctRegisterEntry(ctx, str(f, "id"), gearOf(f), todayParis()),
+    correctGear(ctx, str(f, "id"), gearOf(f), todayParis()),
   );
 }
 
@@ -213,7 +213,16 @@ export async function cancelTrainingAction(_p: FormState, f: FormData): Promise<
 
 export async function restoreTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Formation remise au registre.", (ctx) => setSafetyTrainingCancelled(ctx, str(f, "id"), false));
+  const id = str(f, "id");
+  // Notée de nouveau entre-temps : remise, elle compterait deux fois (C06-289).
+  return run(
+    f,
+    (already: string[]) => "Formation remise au registre." + twins(already, "Si c'est la même formation"),
+    async (ctx) => {
+      const establishmentId = await setSafetyTrainingCancelled(ctx, id, false);
+      return alreadyTrained(ctx, establishmentId, [{ id }]).catch(logged<string[]>("formation remise, doublon", []));
+    },
+  );
 }
 
 export async function addVigilanceAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -250,15 +259,18 @@ export async function restoreEntryAction(_p: FormState, f: FormData): Promise<Fo
   return run(f, "Ligne remise au registre.", (ctx) => restoreRegisterEntry(ctx, str(f, "id")));
 }
 
+const samePlace = (already: readonly string[]) =>
+  already.length
+    ? ` Attention, il y en avait déjà un du même type ici : ${already.slice(0, 3).join(", ")}${already.length > 3 ? ` et ${already.length - 3} de plus` : ""}. Si c'est le même, retirez celui en trop.`
+    : "";
+
 export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(
     f,
     ({ count, already }: { count: number; already: string[] }) =>
       (count > 1 ? `${count} moyens de secours ajoutés, un par emplacement.` : "Moyen de secours ajouté.") +
-      (already.length
-        ? ` Attention, il y en avait déjà un du même type ici : ${already.slice(0, 3).join(", ")}${already.length > 3 ? ` et ${already.length - 3} de plus` : ""}. Si c'est le même, retirez celui en trop.`
-        : ""),
+      samePlace(already),
     async (ctx) => {
       const rows = await addSafetyDevices(
         ctx,
@@ -303,8 +315,21 @@ export async function archiveDeviceAction(_p: FormState, f: FormData): Promise<F
 
 export async function restoreDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Moyen de secours remis au registre.", (ctx) => restoreSafetyDevice(ctx, str(f, "id")));
+  return run(
+    f,
+    (already: string[]) => "Moyen de secours remis au registre." + samePlace(already),
+    async (ctx) => {
+      const row = await restoreSafetyDevice(ctx, str(f, "id"));
+      return alreadyPlaced(ctx, [row]).catch(logged<string[]>("moyen de secours remis, doublon", []));
+    },
+  );
 }
+
+/** Le même accident porte déjà un autre numéro : on le dit tout de suite. */
+const sameDay = (no: number | null) =>
+  no
+    ? ` Attention, le n° ${no} concerne déjà cette personne ce jour-là. Si c'est le même accident, annulez une des deux lignes.`
+    : "";
 
 const accidentOf = (f: FormData) => ({
   employeeId: str(f, "employeeId"),
@@ -323,11 +348,7 @@ export async function addAccidentAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   return run(
     f,
-    (same: number | null) =>
-      "Accident noté dans le registre." +
-      (same
-        ? ` Attention, le n° ${same} concerne déjà cette personne ce jour-là. Si c'est le même accident, annulez une des deux lignes.`
-        : ""),
+    (same: number | null) => "Accident noté dans le registre." + sameDay(same),
     async (ctx) => {
       const row = await addAccident(
         ctx,
@@ -353,7 +374,14 @@ export async function cancelAccidentAction(_p: FormState, f: FormData): Promise<
 
 export async function restoreAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Accident remis au registre.", (ctx) => restoreAccident(ctx, str(f, "id")));
+  return run(
+    f,
+    (same: number | null) => "Accident remis au registre." + sameDay(same),
+    async (ctx) =>
+      sameAccident(ctx, await restoreAccident(ctx, str(f, "id"))).catch(
+        logged<number | null>("accident remis, doublon du jour", null),
+      ),
+  );
 }
 
 export async function declareAccidentAction(_p: FormState, f: FormData): Promise<FormState> {

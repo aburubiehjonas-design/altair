@@ -117,7 +117,7 @@ export async function completeMyFileAction(_p: FormState, f: FormData): Promise<
       );
       kept = sent.filter((k) => !filled.includes(k)).length;
     },
-    "Merci : votre fiche est complétée, votre responsable va la vérifier.",
+    "Merci, c'est enregistré. Votre responsable va vérifier.",
     "/mon-planning/moi",
   );
   // Page ouverte depuis longtemps : le responsable a rempli une case entre-temps, sa valeur reste. On le dit.

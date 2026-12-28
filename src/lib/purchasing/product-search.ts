@@ -1,4 +1,5 @@
 import { RECHERCHE_MAX, sansAccent } from "@/lib/format/sans-accent";
+import { valeurDe } from "@/lib/format/dictionnaire";
 import { editDistance } from "@/lib/search/suggest";
 
 /**
@@ -11,11 +12,36 @@ const words = (s: string) =>
   sansAccent(s)
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);
+/** Un nombre et sa mesure : « 33cl » et « 33 cl » sont la même chose, des deux côtés (C03-370). */
+const splitMeasure = (s: string) => s.replace(/(\d)(?=(?:cl|ml|l|kg|gr?)(?![\p{L}\p{N}]))/giu, "$1 ");
+const SAINT: Record<string, string> = {
+  st: "saint",
+  saint: "st",
+  ste: "sainte",
+  sainte: "ste",
+  sts: "saints",
+  saints: "sts",
+};
+/**
+ * Mots d'un nom, avec les autres façons de les taper : « St Jacques » et « Saint-Jacques », « pdt » et « Pommes de terre »,
+ * « choufleur » et « Chou-fleur » (C03-370).
+ */
+function nameWords(raw: string): string[] {
+  const plain = sansAccent(splitMeasure(raw));
+  const ws = words(plain);
+  const more = ws.flatMap((w) => valeurDe(SAINT, w) ?? []);
+  if (ws.includes("pdt")) more.push("pomme", "de", "terre");
+  if (/\bpommes? (?:de )?terre\b/.test(plain)) more.push("pdt");
+  for (const m of plain.matchAll(/(?:^|[^a-z-])([a-z]{3,})-([a-z]{3,})(?![a-z-])/g)) more.push(`${m[1]}${m[2]}`);
+  return more.length ? [...ws, ...more] : ws;
+}
 /** Mots tapés, sans doublon, huit au plus comme les autres recherches (C13-213). */
 const terms = (query: string) =>
   [
     ...new Set(
-      words(query.trim().slice(0, RECHERCHE_MAX)).map((t) => (/^[a-z]{4,}[sx]$/.test(t) ? t.slice(0, -1) : t)),
+      words(splitMeasure(query.trim().slice(0, RECHERCHE_MAX))).map((t) =>
+        /^[a-z]{4,}[sx]$/.test(t) ? t.slice(0, -1) : t,
+      ),
     ),
   ].slice(0, 8);
 /** Le chinois et le japonais n'ont pas d'espace entre les mots : le morceau tapé peut être au milieu. */
@@ -26,7 +52,7 @@ const begins = (word: string, term: string) =>
 export function searchRank(name: string, extra: string | null | undefined, query: string): number | null {
   const typed = terms(query);
   if (!typed.length) return 0;
-  const ws = [...words(name), ...words(extra ?? "")];
+  const ws = [...nameWords(name), ...nameWords(extra ?? "")];
   if (!typed.every((t) => ws.some((w) => begins(w, t)))) return null;
   return sansAccent(name)
     .trimStart()
@@ -66,7 +92,7 @@ export function closeNames(names: readonly string[], query: string): Set<string>
   let best = Infinity;
   let close = new Set<string>();
   for (const name of new Set(names)) {
-    const ws = words(name);
+    const ws = nameWords(name);
     let total = 0;
     // Un mot tapé sans rien d'approchant écarte le nom : les suivants ne changeraient rien.
     for (let i = 0; i < typed.length && total < Infinity; i++)
