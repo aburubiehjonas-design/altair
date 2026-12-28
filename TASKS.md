@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.20900).
+- [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3257 : aide, questions courtes et imprévus de la salle (tours 179 à 181, CA17-11 à CA17-13).
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3233.0 : audit 360° chantier 11, tours 144 et 145 : « Retour » du téléphone ferme ce qui est ouvert (C11-187), gestes du planning (C11-188, C11-189), signature au doigt (C11-190, C11-191)

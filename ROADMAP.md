@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.20900)** : aide, réponses pour l'équipe en plein service et pour les jours difficiles du gérant (tours 182 à 184).
+**28/12/2026 (v0.3270)** : aide, réponses pour l'équipe en plein service et pour les jours difficiles du gérant (tours 182 à 184).
 
 **28/12/2026 (v0.3251.0)** : HACCP, tours 124 et 125 : IA.LTAIR donne le produit et la fréquence de chaque nettoyage, et compare les écarts mois par mois (C01-492 à C01-495).
 
