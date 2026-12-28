@@ -8,6 +8,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { monthlyWorkedHours } from "@/lib/services/team/employee-file";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { myMonthHours } from "@/lib/services/team/my-counters";
@@ -109,11 +110,14 @@ beforeAll(async () => {
       // Pas de services qui se chevauchent : un midi, un soir.
       const day = [...used].filter((x, _, l) => (x < 2 ? x === Math.min(...l) : x === Math.max(...l)));
       for (const x of day) {
+        // Un jour sur deux, le deuxième service se fait dans l'autre restaurant (C02-291).
+        const site = i >= 5 && x !== day[0] && n % 2 ? (at2.establishmentId === est ? est2 : est) : at2.establishmentId;
         const [startTime, endTime, breakMinutes] = SERVICES[x]!;
         const done = pick(3) === 0;
         const moved = done && pick(2) === 0;
         shifts.push({
           ...at2,
+          establishmentId: site,
           employeeId: id,
           date,
           startTime,
@@ -237,6 +241,8 @@ const sameEverywhere = async (moved: boolean) => {
     for (const [k, v] of days) paid.set(gridStyle(k).code, (paid.get(gridStyle(k).code) ?? 0) + Number(v));
     const total = [...rowCounts(sheet.cells)].filter(([k]) => k !== "R" && k !== "NV").sort();
     expect([e!.firstName, total]).toEqual([e!.firstName, [...paid].sort()]);
+    // Relevé d'heures de la fiche (et du document à signer).
+    const [sheetMonth] = await monthlyWorkedHours(A.ctx, id, { months: 1, today: "2026-06-30" });
     seen.push({
       who: e!.firstName,
       paie: text,
@@ -244,13 +250,22 @@ const sameEverywhere = async (moved: boolean) => {
       masse: fmtHours(cost.days.filter((d) => d.employeeId === id).reduce((t, d) => t + d.minutes, 0)),
       grille: grid.find((r) => r.name.includes(e!.firstName))?.hours,
       espace: fmtHours(mine.total),
+      releve: fmtHours(sheetMonth?.minutes ?? 0),
       bande: b.balance,
       cumul: cumul.get(id)?.minutes,
     });
   }
   expect(seen.some((s) => s.paie !== "0h")).toBe(true);
   if (process.env.VOIR) console.table(seen);
-  for (const s of seen) expect(s).toEqual({ ...s, masse: s.paie, grille: s.ici, espace: s.paie, cumul: s.bande });
+  // Masse salariale : un service seulement prévu cède aux heures faites ce jour-là dans l'autre restaurant, et elle le signale
+  // (FIN-PAYROLL-001). Les cinq premiers ne sont jamais prêtés : mêmes heures, sans rien ajouter.
+  const paid = pays.flatMap((p) => p.rows).reduce((t, r) => t + (emps.includes(r.employee.id) ? r.workedMin : 0), 0);
+  const superseded = cost.notes.reduce((t, n) => t + (n.supersededMinutes ?? 0), 0);
+  expect(cost.days.reduce((t, d) => t + d.minutes, 0) + superseded).toBe(paid);
+  for (const [i, s] of seen.entries()) {
+    const masse = i < 5 ? s.paie : s.masse;
+    expect(s).toEqual({ ...s, masse, grille: s.ici, espace: s.paie, releve: s.paie, cumul: s.bande });
+  }
 };
 
 const sameSheet = async () => {

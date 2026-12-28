@@ -193,6 +193,7 @@ export async function monthlyWorkedHours(
         at: schema.clockEvents.at,
         status: schema.clockEvents.status,
         day: schema.clockEvents.day,
+        establishmentId: schema.clockEvents.establishmentId,
       })
       .from(schema.clockEvents)
       .where(
