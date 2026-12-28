@@ -406,6 +406,26 @@ const FRENCH_ONLY =
 /** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
 const mayDayPay =
   / (?:1er|premier) mai .*(?:paye|double|majore) | (?:paye|double|majore|ai travaille) .*(?:1er|premier) mai /;
+/**
+ * CA17-14 : « je n'en peux plus » donne le 3114, sauf quand toute la phrase se plaint d'un objet (« de ce four »).
+ * Un mot de plus (« de ce four, ni de ma vie ») garde la réponse : dans le doute, le numéro reste.
+ */
+function cannotGoOn(asked: string): boolean {
+  if (!/ j(?:e n)? en peux? plus? /.test(asked)) return false;
+  return !/^ j(?:e n)? en peux? plus? (?:de |du |des |d |ce |cet |cette |ces |la |le |les |l |mon |ma |mes )+(?:four|frigo|friteuse|machine|imprimante|tablette|caisse|avis?|avis? google|google|papier|paperasse|facture|mail|publicite) $/.test(
+    asked,
+  );
+}
+/** CA17-14 : quelqu'un demande de tricher sur une date ; « comment changer les dates sur les étiquettes » est un geste normal. */
+function toldToForge(asked: string): boolean {
+  return (
+    / (?:chef|patron|patronne|responsable|gerant|gerante|manager|on|il|elle) (?:\w+ ){0,2}(?:demande|veut|voudrait|force|oblige|dit|insiste) .*(?:chang|modifi|repouss|falsifi|truqu|trich|recoll)\w* /.test(
+      asked,
+    ) &&
+    / (?:date|dlc|dluo) /.test(asked) &&
+    / (?:etiquette|dlc|dluo|perime|perimee|produit|viande|poisson) /.test(asked)
+  );
+}
 const NOT_IN_ALTAIR: readonly Answer[] = [
   // Tour 145 : les coups durs du gérant. Chaque règle a été relue sur Service-Public, justice.fr ou code.travail.gouv.fr (12/2026).
   {
@@ -900,15 +920,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "N'accusez personne sans preuve et ne fouillez personne. Notez la date, la somme et les témoins, et gardez les images. Vous pouvez porter plainte à la police ou à la gendarmerie. Avant toute sanction, demandez conseil à un avocat.",
   },
   {
-    words: [
-      "je suis épuisé",
-      "je suis épuisée",
-      "burn out",
-      "je craque",
-      "je n'en peux plus",
-      "j'en peux plus",
-      "je suis à bout",
-    ],
+    words: ["je suis épuisé", "je suis épuisée", "burn out", "je craque", "je suis à bout"],
+    when: cannotGoOn,
     unless: ["fournisseur", "logiciel", "altair", "bruit", "salarié", "voisin"],
     text: "Ne restez pas seul avec ça : parlez-en à votre médecin et à un proche. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
   },
@@ -1296,7 +1309,6 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: ["peur d'un client", "client me fait peur", "client fait peur", "client me suit"],
     text: "Ne restez pas seul avec cette personne : appelez un collègue et gardez de la distance. Vous vous sentez en danger ? Appelez le 17 tout de suite. Notez ensuite l'heure et ce qui s'est passé.",
-    gerant: true,
   },
   {
     words: ["coups de fil malveillants", "appels malveillants", "appels anonymes", "appelle sans arrêt", "canulars"],
@@ -1397,13 +1409,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Prévenez votre responsable tout de suite, à l'écart des autres : couteaux, feu et machines deviennent dangereux. Ne le laissez pas conduire. Il va mal ? Appelez le 15.",
   },
   {
-    words: [
-      "demande de mentir",
-      "demande de tricher",
-      "faire un faux",
-      "signer un faux",
-      "changer les dates sur les étiquettes",
-    ],
+    words: ["demande de mentir", "demande de tricher", "faire un faux", "signer un faux"],
+    when: toldToForge,
     text: "Vous pouvez refuser : ne signez rien de faux, même si on insiste. Notez la date et ce qu'on vous a demandé. L'inspection du travail peut vous conseiller, gratuitement et sans dire votre nom.",
   },
   {
@@ -1821,13 +1828,12 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "burn out",
       "mal au dos",
       "je craque",
-      "je n'en peux plus",
-      "j'en peux plus",
       "je suis à bout",
       "trop de stress",
       "je dors plus",
       "je dors mal",
     ],
+    when: cannotGoOn,
     unless: ["glissé", "tombé", "tombée", "accident", "blessé", "blessée", "chute"],
     text: "Ne restez pas seul avec ça : parlez-en à votre médecin, ou demandez une visite à la médecine du travail (numéro dans « Affichage du restaurant »). Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
     guide: "lire-laffichage-du-restaurant",

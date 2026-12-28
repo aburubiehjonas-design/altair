@@ -77,5 +77,34 @@ describe("aide : imprévus de la salle (tour 181)", () => {
     ["mon collègue sent l'alcool", "responsable tout de suite"],
     ["on me demande de mentir", "Vous pouvez refuser"],
   ])("salarié : « %s »", (q, dit) => expect(salarie(q).missing).toContain(dit));
+  // CA17-14 : le contre-audit de la PR 2773.
+  it.each([
+    "le chef veut que je change les dates sur les étiquettes",
+    "on me demande de changer la date sur l'étiquette",
+    "mon patron me force à modifier les DLC",
+  ])("salarié : « %s » peut refuser", (q) => expect(salarie(q).missing).toContain("Vous pouvez refuser"));
+  it.each([
+    "comment changer les dates sur les étiquettes",
+    "je me suis trompé de date sur l'étiquette",
+    "mon chef veut que je change la date de mes congés",
+  ])("salarié : « %s » est un geste normal", (q) =>
+    expect(salarie(q).missing ?? "").not.toContain("Vous pouvez refuser"),
+  );
+  it("salarié : « un client me fait peur »", () => expect(salarie("un client me fait peur").missing).toContain("17"));
+  it.each(["je n'en peux plus de ce four", "j'en peux plus des avis Google"])("« %s » parle d'un objet", (q) => {
+    expect(searchHelp(q, gerant).missing ?? "").not.toContain("3114");
+    expect(salarie(q).missing ?? "").not.toContain("3114");
+  });
+  it.each([
+    "je n'en peux plus",
+    "j'en peux plus",
+    "je n'en peux plus de la vie",
+    "je n'en peux plus des clients",
+    "je n'en peux plus de ce four ni de ma vie",
+    "je n'en peux plus du travail",
+  ])("« %s » garde le 3114", (q) => {
+    expect(searchHelp(q, gerant).missing).toContain("3114");
+    expect(salarie(q).missing).toContain("3114");
+  });
   it("la friteuse qui fume reste une urgence", () => expect(helpEmergency("la friteuse fume")).not.toBeNull());
 });
