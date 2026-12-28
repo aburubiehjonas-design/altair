@@ -4,6 +4,8 @@
 **28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
 **28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
+**28/12/2026 (v0.3162.0)** : aide : onze guides pour changer ce qui existe déjà et pour les PDF (audit 360°, tours 155 à 157).
+**28/12/2026 (v0.17800.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
 
 
 **28/12/2026 (v0.3155.0)** : Google, tours 99 à 101 : droits de chaque action essayés, deux personnes sur le même avis ou la même actualité, messages en français (C21-259 à C21-264).

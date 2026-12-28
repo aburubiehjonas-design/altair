@@ -1434,6 +1434,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
   },
   {
+    // C. trav. L3121-28 et L3123-10 : heures supplémentaires demandées par l'employeur, refus possible à temps partiel.
+    words: ["rester plus tard", "finir plus tard", "rester après mon service", "refuser des heures sup"],
+    unless: ["fini", "terminé", "oublié"],
+    text: "Votre employeur peut demander des heures en plus : elles se paient ou se récupèrent. À temps partiel, vous pouvez refuser si vous êtes prévenu moins de 3 jours avant. Un empêchement ? Dites-le tout de suite.",
+  },
+  {
+    // C. trav. L3132-12 et R3132-5 : les restaurants peuvent donner le repos un autre jour que le dimanche.
+    when: (asked) => / (?:refuser|oblige|obligee|droit) .*dimanche /.test(asked),
+    words: ["refuser le dimanche"],
+    unless: ["férié"],
+    text: "Un restaurant peut ouvrir le dimanche et donner le repos un autre jour. Regardez ce que dit votre contrat. Vous n'êtes pas libre ? Notez-le dans Disponibilités et parlez-en à votre responsable.",
+  },
+  {
     // Tour 139 : durées lues dans `team/absence-rules.ts` et `team/leave-caps.ts` (Service-Public).
     words: ["je me marie", "mon mariage", "je me pacse", "mon pacs"],
     unless: ["nom"],

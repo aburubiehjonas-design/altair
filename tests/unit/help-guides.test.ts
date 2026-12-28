@@ -69,6 +69,9 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "changer-un-produit": "/stocks/produits/[id]",
+  "changer-une-fiche-de-poste": "/administratif/postes/[id]",
+  "changer-une-liste-de-controle": "/haccp/checklists/modeles",
   "corriger-une-publication-facebook-en-ligne": "/reseaux-sociaux/[id]",
   "prendre-un-stagiaire": "/equipe/[id]",
   "ranger-une-operation-et-les-suivantes": "/banque/operations/[id]",
@@ -198,7 +201,13 @@ describe("aide : contenu exact", () => {
     };
     // Le bouton « Noter un passage » de l'en-tête ouvre lui-même le bloc ; l'accueil regroupe tous les modules ;
     // « Créer le fournisseur » se touche sur la page de création, sans bloc.
-    const known = new Set(["suivre-les-nuisibles", "personnaliser-laccueil", "ajouter-un-fournisseur"]);
+    // Le formulaire d'une méthode sert deux fois : dans le bloc pour l'ajouter, sous « Modifier » pour la changer.
+    const known = new Set([
+      "suivre-les-nuisibles",
+      "personnaliser-laccueil",
+      "ajouter-un-fournisseur",
+      "changer-une-methode-de-refroidissement",
+    ]);
     const missing = HELP_GUIDES.filter((g) => !known.has(g.slug)).flatMap((g) => {
       const files = new Set(pagesUnder(dirname(pageFile(g.href)!)).flatMap((f) => [f, ...load(f).imports]));
       const all = [...g.steps, g.tip ?? ""].flatMap(quotedLabels);
@@ -598,7 +607,7 @@ describe("aide : recherche comme on parle", () => {
     ["répondre automatiquement aux avis", "automatiser-les-reponses-aux-avis"],
     ["offre spéciale noël google", "publier-une-actualite-google"],
     ["newsletter", "envoyer-une-newsletter"],
-    ["signer un document pdf", "modifier-un-pdf"],
+    ["signer un document pdf", "signer-un-pdf"],
     ["les pompiers viennent", "tenir-le-registre-de-securite"],
     ["extincteur", "tenir-le-registre-de-securite"],
     ["oublier de relever les températures", "relever-les-temperatures"],
