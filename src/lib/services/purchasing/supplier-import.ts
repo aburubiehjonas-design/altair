@@ -7,7 +7,7 @@
 import { pushTo } from "@/lib/cache/memo";
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { D } from "@/lib/finance";
 import {
@@ -85,6 +85,11 @@ export async function previewCatalogue(
   dbx: DB = defaultDb,
 ): Promise<CataloguePreview> {
   assertPermission(ctx, "purchases.manage");
+  // Dit dès la lecture : l'aperçu se vérifiait ligne par ligne, puis l'import entier était refusé (CMD-383).
+  if (file.articles.length && !hasPermission(ctx, "stock.manage"))
+    throw new SupplierImportError(
+      "Ce fichier contient des articles et votre accès ne permet pas d'en créer. Déposez seulement la liste des fournisseurs, ou demandez à la personne qui gère les stocks.",
+    );
   const known = await existingByName(ctx, dbx);
   const perSupplier = new Map<string, number>();
   for (const a of file.articles) perSupplier.set(a.supplierKey, (perSupplier.get(a.supplierKey) ?? 0) + 1);

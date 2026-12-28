@@ -157,7 +157,7 @@ export const REGLES_QUOTIDIENNES: readonly RegleDite[] = [
       mots("bloque\\w*|coincee?s?|(?:ne |n )?(?:s ouvre|ferme|descend|monte|remonte)\\w* (?:pas|plus)"),
     ],
     sauf: mots(
-      `${CHIFFRE}|secours|issues?|sorties?|frigos?|chambres? froides?|congelateurs?|fours?|lave|personne|enferme\\w*`,
+      `${CHIFFRE}|secours|issues?|sorties?|frigos?|chambres? froides?|congelateurs?|fours?|lave|personne|enferme\\w*|doigts?|mains?|bras|pieds?|jambes?|tete|(?:s est|me suis|s etait) (?:\\w+ )?(?:coince|pince|bloque|ecrase)\\w*`,
     ),
     dit: {
       titre: "Un rideau ou une porte bloqués",

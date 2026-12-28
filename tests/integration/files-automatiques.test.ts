@@ -7,6 +7,7 @@ import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import {
   AWAITING_ACCESS,
   TOO_LATE,
+  postHold,
   refreshSocialStats,
   runSocialPublisher,
 } from "@/lib/services/marketing/social-envoi";
@@ -566,5 +567,27 @@ describe("images des publications dessinées par ALTAIR", () => {
     });
     expect(await generateAutoPosts(NOW)).toBeGreaterThan(0);
     for (const p of await db.select({ m: P.mediaIds }).from(P)) expect(p.m).toEqual([derniere!.id]);
+  });
+});
+
+describe("ce qui retient une publication", () => {
+  it("restaurant non relié et arrêt d'urgence : la raison est dite, une publication validée par une personne part", async () => {
+    const seme = async (t: typeof A, lieu: string, v: Partial<typeof P.$inferInsert> = {}) =>
+      (
+        await db
+          .insert(P)
+          .values(post(t, lieu, v))
+          .returning({ id: P.id })
+      )[0]!.id;
+    expect(await postHold(A.ctx, await seme(A, sansMeta))).toMatch(/ne sont pas reliés/);
+    const main = await seme(B, relie);
+    const auto = await seme(B, relie, { source: "saison" });
+    const validee = await seme(B, relie, { source: "saison", approvedBy: B.ctx.userId });
+    expect(await postHold(B.ctx, auto)).toBeNull();
+    await db.insert(schema.automationSettings).values({ organizationId: B.ctx.organizationId, paused: true });
+    expect(await postHold(B.ctx, auto)).toMatch(/^Arrêt d'urgence/);
+    expect(await postHold(B.ctx, main)).toBeNull();
+    expect(await postHold(B.ctx, validee)).toBeNull();
+    await expect(postHold(A.ctx, main)).rejects.toThrow();
   });
 });

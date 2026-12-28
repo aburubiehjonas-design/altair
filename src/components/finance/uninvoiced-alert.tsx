@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Alert } from "@/components/ui/primitives";
 import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 
@@ -13,9 +13,9 @@ export function UninvoicedAlert({ warnings }: { warnings: readonly string[] }) {
     <div className="mb-4" data-uninvoiced-deliveries>
       <Alert tone="warning" title="Livraison sans facture : le résultat est trop beau">
         {text}{" "}
-        <Link href="/achats/factures" className="font-semibold text-accent hover:underline">
+        <LienIci href="/finance/factures" className="font-semibold text-accent hover:underline">
           Ouvrir les factures
-        </Link>
+        </LienIci>
       </Alert>
     </div>
   );

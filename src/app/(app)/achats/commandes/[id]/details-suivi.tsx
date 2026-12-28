@@ -14,7 +14,7 @@ import { proposedDelivery } from "@/lib/purchasing/order-day";
 import type { OrderView } from "./view-data";
 
 export function SuiviCommande({ v }: { v: OrderView }) {
-  const { id, status, canManage } = v;
+  const { id, status, canManage, canCompose } = v;
   return (
     <Card>
       {(status === "sent" || status === "confirmed") && canManage && <Suivi v={v} />}
@@ -28,7 +28,12 @@ export function SuiviCommande({ v }: { v: OrderView }) {
       {!canManage && status !== "received" && status !== "cancelled" && (
         <p className="text-sm text-muted">Lecture seule.</p>
       )}
-      {canManage && (
+      {canManage && !canCompose && (
+        <p className="mt-3 text-sm text-muted">
+          Pour modifier un brouillon ou commander à nouveau, il faut aussi l&apos;accès « Voir les stocks ».
+        </p>
+      )}
+      {canCompose && (
         <div className="mt-6 space-y-2 border-t border-border pt-4">
           <CardTitle hint="Mêmes produits, derniers prix connus">Commander à nouveau</CardTitle>
           <ReorderForm id={id} today={todayParis()} defaultDate={proposedDelivery(v.supplier, new Date())} />

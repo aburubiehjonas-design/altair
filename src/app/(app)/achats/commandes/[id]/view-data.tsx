@@ -38,10 +38,12 @@ export async function loadOrderView(
   );
   const status = o.status as OrderStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  // Composer un bon lit aussi le stock (C08-226). Sans ce droit, le brouillon se lit : ouvert dans l'éditeur, ses produits ne
+  // s'affichaient pas et « Enregistrer » les effaçait (CMD-380).
+  const canCompose = canManage && hasPermission(s.ctx, "stock.view");
   let catalog: CatalogRow[] = [],
     others: OtherItem[] = [];
-  // Sans le droit de lire le stock, le brouillon s'ouvre quand même, sans la liste des produits à ajouter (C08-226).
-  if (status === "draft" && canManage && hasPermission(s.ctx, "stock.view")) {
+  if (status === "draft" && canCompose) {
     const cat = await orderCatalog(s.ctx, id);
     catalog = cat.map((c) => ({
       itemId: c.itemId,
@@ -119,6 +121,7 @@ export async function loadOrderView(
     vat,
     status,
     canManage,
+    canCompose,
     catalog,
     others,
     boxes,

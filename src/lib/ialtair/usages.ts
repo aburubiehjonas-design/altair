@@ -6,7 +6,7 @@ import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
-import { PERSONNE_MANQUE } from "./constats";
+import { ALIMENT, PERSONNE_MANQUE } from "./constats";
 import { mots, type RegleDite } from "./regles-dites";
 
 /** La dernière valeur connue d'un repas : elle change avec le SMIC. */
@@ -105,7 +105,84 @@ const APPRENTI: Definition = {
   page: { href: "/equipe", label: "Ouvrir l'équipe" },
 };
 
+const CLIENTE_ENCEINTE: Definition = {
+  titre: "Une cliente enceinte à table",
+  texte:
+    "Proposez des plats bien cuits, servis chauds. À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits comme dans une mayonnaise, une mousse ou un tiramisu faits maison, crudités mal lavées, et tout alcool, même dans une sauce ou un dessert. Dites-lui ce que contient le plat ; c'est elle qui choisit, avec l'avis de son médecin.",
+  source: {
+    label: "Santé.fr, aliments à éviter pendant la grossesse",
+    url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
+  },
+};
+
 const USAGES: readonly RegleDite[] = [
+  // Tour 139.
+  {
+    si: [
+      mots(
+        "cumul\\w* (?:\\w+ )?(?:emplois?|contrats?|travail)|(?:deux|plusieurs|deuxieme|second|autre) (?:emplois?|travail|boulots?|jobs?)|travaill\\w* (?:\\w+ )?(?:ailleurs|chez un autre|pour un autre)",
+      ),
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|employee?s?|chef|barman|plongeu\\w+|cumul\\w*|extra"),
+    ],
+    sauf: mots("combien|etablissement|planning|remplac\\w*|conges?|arret"),
+    dit: {
+      titre: "Un salarié qui a deux emplois",
+      texte:
+        "Oui, il en a le droit, sauf si son contrat contient une clause d'exclusivité valable ou s'il travaille pour un concurrent. Tous employeurs réunis, il ne doit pas dépasser 10 heures par jour en général et 48 heures par semaine. Demandez-lui une attestation écrite qui le confirme : s'il dépasse, vous devez lui demander d'arrêter. À temps partiel, vous ne pouvez presque jamais imposer l'exclusivité.",
+      source: {
+        label: "Code du travail numérique, cumul d'emplois",
+        url: "https://code.travail.gouv.fr/fiche-service-public/a-quelles-conditions-un-salarie-peut-il-cumuler-plusieurs-emplois",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("trop (?:de sel|salee?s?|epicee?s?|fades?)|pas assez (?:de sel|salee?s?|assaisonnee?s?)|fades"),
+      mots("plats?|cuisine|nourriture|assiettes?|recettes?|clients?|sel"),
+    ],
+    sauf: mots(
+      "(?:rattrap|recuper)\\w*|une? (?:sauce|soupe|plat|viande)|la (?:sauce|soupe|nourriture)|combien|rapporte\\w*",
+    ),
+    dit: {
+      titre: "Des plats trop salés ou trop fades",
+      texte:
+        "Goûtez le plat à l'aveugle avec le chef et une personne de salle, pour vérifier. Écrivez ensuite le sel en grammes sur la fiche technique, pesez-le au lieu de le mettre à la main, et salez en fin de cuisson. Regardez aussi les bouillons, fonds et sauces achetés, souvent déjà salés. Faites goûter une assiette avant chaque service, puis demandez l'avis des clients pendant une semaine.",
+      page: { href: "/menus", label: "Voir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 138.
+  {
+    si: [
+      mots("poubelles?|ordures|bennes?|bacs?"),
+      mots(
+        "(?:pas|jamais|plus) (?:ete )?(?:ramassee?s?|videe?s?|collectee?s?|passee?s?)|ramassage|camion|eboueurs?|debord\\w*",
+      ),
+    ],
+    sauf: mots("combien|livr\\w*|qui (?:a|doit)|graisses?|note\\w*|enregistr\\w*"),
+    dit: {
+      titre: "Les poubelles n'ont pas été ramassées",
+      texte:
+        "Vérifiez d'abord le jour de passage : il change souvent pendant les fêtes. Appelez ensuite la mairie ou la société qui collecte, et demandez une date. En attendant, fermez bien les sacs et les couvercles, gardez les bacs loin de la cuisine et de l'entrée, et lavez le sol autour : l'odeur attire les rats et les mouches. Ne laissez pas de sacs sur le trottoir hors des heures permises, vous risquez une amende.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("prepar\\w*|prevoi\\w*|organis\\w*|pret"),
+      mots("(?:gros|grand) service|complet|coup de feu|salle pleine|(?:grosse|grande) (?:journee|soiree)"),
+    ],
+    sauf: mots("combien|commander|bilan|dossier|menage|inventaire|planning|horaires?|qui travaille"),
+    dit: {
+      titre: "Préparer un service complet",
+      texte:
+        "La veille : comptez les couverts réservés, sortez les quantités des cinq plats les plus vendus et commandez ce qui manque. Avancez les sauces, les découpes et les desserts, avec une étiquette datée. Raccourcissez la carte si un poste risque de bloquer. Le jour même : un point de cinq minutes avec toute l'équipe, un poste par personne, les allergies notées sur les tables. Demandez-moi « Combien de réservations samedi ? » et « Qui travaille samedi ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 137.
   {
     si: [
@@ -4026,7 +4103,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats"),
+      mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats|cout de la nourriture"),
       mots("trop|baisser|reduire|diminuer|explose\\w*|ameliorer|eleve|haut"),
       mots("quoi|comment|que faire|baisser|reduire|diminuer|aide"),
     ],
@@ -6301,6 +6378,19 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Un tartare de thon pour une femme enceinte ? » : ce qu'elle mange, pas ses droits au travail (CA15-247).
+    si: [
+      mots("(?:femmes?|dames?|personnes?|clientes?|copine|epouse) (?:qui (?:est|sont) )?enceintes?|enceintes?"),
+      mots(
+        `${ALIMENT}|manger?|mangent|bois|boire|crue?s?|saignante?s?|tartares?|carpaccios?|sushis?|sashimis?|ceviches?|foie gras|rillettes|surimi|tarama|mayonnaise|mousse|tiramisu|vin|alcool|biere|cafe`,
+      ),
+    ],
+    sauf: mots(
+      "combien|salariee?s?|serveuse|employee?s?|cuisiniere|commis|apprentie|equipe|collegue|conge|planning|contrat|licenci\\w*|horaires?|port\\w*|soulev\\w*",
+    ),
+    dit: CLIENTE_ENCEINTE,
+  },
+  {
     si: [mots("enceintes?|grossesse")],
     sauf: mots("combien|clientes?|table|planning"),
     dit: {
@@ -8059,15 +8149,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [mots("enceintes?|grossesse")],
     sauf: mots("salariee?s?|serveuse|employee?s?|cuisiniere|conge|planning|travail\\w*|contrat|licenci\\w*|equipe"),
-    dit: {
-      titre: "Une cliente enceinte à table",
-      texte:
-        "Proposez des plats bien cuits, servis chauds. À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits comme dans une mayonnaise, une mousse ou un tiramisu faits maison, crudités mal lavées, et tout alcool, même dans une sauce ou un dessert. Dites-lui ce que contient le plat ; c'est elle qui choisit, avec l'avis de son médecin.",
-      source: {
-        label: "Santé.fr, aliments à éviter pendant la grossesse",
-        url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
-      },
-    },
+    dit: CLIENTE_ENCEINTE,
   },
   {
     si: [mots("pains?|baguettes?|brioches?|viennoiseries"), mots("rassis|dur|secs?|d hier|de la veille|reste|restes")],
@@ -8621,9 +8703,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|jambon|fromages?|restes?",
-      ),
+      mots(`${ALIMENT}|plats?|restes?`),
       mots(
         "(?:est|sont) (?:elles? |ils? )?(?:encore |toujours )?(?:bon(?:ne)?s?|mangeables?|consommables?|utilisables?)|encore (?:bon(?:ne)?s?|consommables?|utilisables?)",
       ),

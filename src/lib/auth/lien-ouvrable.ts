@@ -1,11 +1,12 @@
 import { droitManquant } from "@/lib/auth/droits-des-pages";
-import { hasPermission, type Permission, type PermissionSubject } from "@/lib/auth/permissions";
+import { canReadPayroll, hasPermission, type Permission, type PermissionSubject } from "@/lib/auth/permissions";
 
 /**
  * Liens vers une page réservée, montrés depuis une page ouverte à plus de monde (audit 360°, chantier 11) : le comptable, la
  * RH, le chef ou un compte en lecture seule tombaient sur « Accès refusé ». Chaque ligne donne le droit exigé par la page (le même
  * que son `requirePage`, un test le vérifie) et, s'il y en a une, la page de lecture équivalente. `ou` : second droit qui
- * suffit aussi, pour une page qui fait le contrôle elle-même.
+ * suffit aussi, pour une page qui fait le contrôle elle-même. Toute adresse citée par une réponse d'IA.LTAIR y figure (C11-182,
+ * un test l'impose).
  */
 export const PAGES_RESERVEES: readonly { page: string; droit: Permission; ou?: Permission; lecture?: string }[] = [
   { page: "/pointeuse/emargement", droit: "clock.manage", lecture: "/rh/presence" },
@@ -95,13 +96,63 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; ou?: P
   { page: "/reseaux-sociaux/idees", droit: "marketing.view" },
   { page: "/rh/acomptes", droit: "team.sensitive" },
   { page: "/ventes/tickets", droit: "sales.view" },
+  // Toutes les autres adresses citées par IA.LTAIR (C11-182).
+  { page: "/achats/budgets", droit: "purchases.view" },
+  { page: "/achats/catalogue", droit: "purchases.view" },
+  { page: "/achats/comparatif", droit: "purchases.view" },
+  { page: "/banque/import", droit: "bank.manage" },
+  { page: "/banque/mouvements", droit: "bank.view" },
+  { page: "/banque/pennylane", droit: "bank.view" },
+  { page: "/banque/previsions", droit: "bank.view" },
+  { page: "/equipe/emails", droit: "team.view" },
+  { page: "/finance/abonnements", droit: "finance.view" },
+  { page: "/finance/charges-fixes", droit: "finance.view" },
+  { page: "/finance/clotures", droit: "finance.view" },
+  { page: "/finance/commissions", droit: "finance.view" },
+  { page: "/finance/comptable/ecritures", droit: "accounting.view" },
+  { page: "/finance/comptable/exports", droit: "finance.view" },
+  { page: "/finance/factures/clients", droit: "finance.view" },
+  { page: "/finance/mon-argent", droit: "finance.view" },
+  { page: "/groupes", droit: "reservations.view" },
+  { page: "/haccp/actions-correctives", droit: "haccp.view" },
+  { page: "/haccp/checklists", droit: "haccp.view" },
+  { page: "/haccp/controle-officiel", droit: "haccp.view" },
+  { page: "/haccp/laboratoire", droit: "haccp.view" },
+  { page: "/haccp/sondes", droit: "haccp.view" },
+  { page: "/haccp/thermometres", droit: "haccp.view" },
+  { page: "/haccp/tracabilite", droit: "haccp.view" },
+  { page: "/haccp/tracabilite/lot", droit: "haccp.view" },
+  { page: "/haccp/visite-blanche", droit: "haccp.view" },
+  { page: "/menus/correspondances", droit: "recipes.view" },
+  { page: "/menus/repas-personnel", droit: "recipes.view" },
+  { page: "/referencement", droit: "marketing.view" },
+  { page: "/reseaux-sociaux/statistiques", droit: "marketing.view" },
+  { page: "/rh/conges", droit: "team.view" },
+  { page: "/rh/transports", droit: "team.view" },
+  { page: "/stocks/dates-limites", droit: "stock.view" },
+  { page: "/stocks/ecarts", droit: "stock.view" },
+  { page: "/stocks/inventaires", droit: "stock.view" },
+  { page: "/ventes/serveurs", droit: "sales.view" },
 ];
+
+/** Pages dont le contrôle ne tient pas en un `requirePage` : la règle qu'elles appliquent elles-mêmes (C11-182). */
+const REGLES_PROPRES: Record<string, (ctx: PermissionSubject) => boolean> = {
+  // Pour un restaurant, l'adresse mène à « Factures » de Finance (C11-181).
+  "/achats/factures": (ctx) => hasPermission(ctx, "finance.view"),
+  // Compte partagé d'une tablette de cuisine : pas d'espace personnel.
+  "/mon-planning": (ctx) => hasPermission(ctx, "self.view"),
+  "/reseaux-sociaux": (ctx) => hasPermission(ctx, "marketing.view"),
+  "/rh/fin-de-mois": canReadPayroll,
+};
 
 /** L'adresse à ouvrir pour ce compte : la même, sa version de lecture, ou null quand aucune page ne s'ouvrirait. */
 export function lienOuvrable(ctx: PermissionSubject, href: string): string | null {
   const chemin = href.split(/[?#]/)[0]!;
   const r = PAGES_RESERVEES.find((x) => x.page === chemin);
-  if (!r) return droitManquant(ctx, href) ? null : href;
+  if (!r) {
+    const regle = Object.hasOwn(REGLES_PROPRES, chemin) ? REGLES_PROPRES[chemin] : undefined;
+    return droitManquant(ctx, href) || (regle && !regle(ctx)) ? null : href;
+  }
   const permis = hasPermission(ctx, r.droit) || (!!r.ou && hasPermission(ctx, r.ou));
   if (permis && !droitManquant(ctx, href)) return href;
   return r.lecture ? lienOuvrable(ctx, r.lecture + href.slice(chemin.length)) : null;

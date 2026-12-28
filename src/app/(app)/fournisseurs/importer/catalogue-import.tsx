@@ -13,12 +13,12 @@ import { CatalogueDone, CatalogueDrop, CatalogueTable, CheckAll, FileChips, Repl
  * Import des fournisseurs et de leurs articles (v0.216) : déposer jusqu'à cinq fichiers (export des fournisseurs, des articles, planning fournisseurs v0.225,
  * ou des références et produits avec prix à l'unité de base, v0.225), relire l'aperçu, décocher au besoin, importer.
  */
-export function CatalogueImport() {
+export function CatalogueImport({ canReplace }: { canReplace: boolean }) {
   const [files, setFiles] = useState<File[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [state, setState] = useState<CatalogueState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
-  const [replace, setReplace] = useState(true);
+  const [replace, setReplace] = useState(canReplace);
   /** Import refusé ou coupé : dit sous l'aperçu, qui reste à l'écran avec ses choix (C12-274). */
   const [failure, setFailure] = useState<string | null>(null);
   /** Numéro de la lecture en cours : la réponse d'une lecture dépassée n'est pas affichée (C12-273). */
@@ -110,7 +110,15 @@ export function CatalogueImport() {
           </p>
           <CheckAll onCheck={(all) => setSkip(new Set(all ? [] : state.preview.suppliers.map((s) => s.key)))} />
           <CatalogueTable suppliers={state.preview.suppliers} skip={skip} onToggle={toggle} />
-          {state.preview.articles > 0 && <ReplaceOffers replace={replace} setReplace={setReplace} />}
+          {state.preview.articles > 0 &&
+            (canReplace ? (
+              <ReplaceOffers replace={replace} setReplace={setReplace} />
+            ) : (
+              <p className="text-xs text-muted" data-catalogue-replace-refused>
+                Les anciens prix absents de vos fichiers restent dans Commandes : les retirer touche tous les
+                restaurants, c&apos;est réservé à une personne qui les gère tous.
+              </p>
+            ))}
           <Button
             type="button"
             onClick={run}
@@ -120,7 +128,15 @@ export function CatalogueImport() {
             <CheckCircle2 className="h-4 w-4" />{" "}
             {importing
               ? "Import en cours…"
-              : `Importer ${pluriel(state.preview.suppliers.length - skip.size, "fournisseur et ses articles", "fournisseurs et leurs articles")}`}
+              : `Importer ${
+                  state.preview.articles > 0
+                    ? pluriel(
+                        state.preview.suppliers.length - skip.size,
+                        "fournisseur et ses articles",
+                        "fournisseurs et leurs articles",
+                      )
+                    : pluriel(state.preview.suppliers.length - skip.size, "fournisseur")
+                }`}
           </Button>
           {failure && <Alert tone="danger" title={failure} />}
         </div>

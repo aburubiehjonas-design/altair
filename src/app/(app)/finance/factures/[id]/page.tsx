@@ -20,7 +20,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   deposee: { ok: true, text: "Facture déposée dans Pennylane." },
   deposee_non_reliee: {
     ok: false,
-    text: "Facture déposée dans Pennylane, mais pas encore reliée au paiement : reliez-la depuis Banque › Opérations.",
+    text: "Facture déposée dans Pennylane, mais pas encore reliée au paiement : reliez-la depuis Finance › Trésorerie › Opérations.",
   },
   modifiee: { ok: true, text: "Facture modifiée dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },

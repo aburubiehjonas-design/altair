@@ -1,0 +1,641 @@
+===== Contrat à durée indéterminée =====
+[title] CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE
+[subtitle] CDI — Chef de rang — Temps plein 39 heures
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] ENTRE
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[para] Les cotisations de sécurité sociale sont versées à l'organisme suivant : URSSAF Île-de-France, sous le numéro 117000000000.
+[para] Ci-après « la Société » ou « l'Employeur »
+[heading] ET
+[heading] LE SALARIÉ
+[para] EXEMPLE Paul {"bold":true}
+[para] Adresse : 3 avenue Fictive 75000 Paris
+[para] Né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne
+[para] Numéro de sécurité sociale : en cours d'attribution
+[para] Ci-après « EXEMPLE Paul » ou « le Salarié »
+[para] Ci-après ensemble « les Parties »
+[title] IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT
+[heading] ARTICLE 1 — ENGAGEMENT
+[para] La Société engage aux termes du présent contrat de travail et sous réserve des résultats de la visite d'information et de prévention, EXEMPLE, qui s'est déclaré libre de tout engagement à l'égard notamment d'un précédent employeur, sous contrat à durée indéterminée en qualité de CHEF DE RANG à compter du 1er février 2026.
+[para] Le présent contrat est conclu et régi par les dispositions légales, règlementaires et par la Convention collective nationale des hôtels, cafés, restaurants du 30 avril 1997, et de ses avenants.
+[para] Une déclaration préalable d'embauche a été ou sera faite avant la prise de fonctions auprès de l'URSSAF compétente. En vertu du Règlement (UE) 2016/679 (RGPD) et de la loi n°78-17 du 6 janvier 1978, EXEMPLE est informé que les données nominatives sont enregistrées sur support informatique et communiquées à l'URSSAF auprès de laquelle il peut exercer son droit d'accès et de modification.
+[para] Toutefois cet engagement ne sera définitif qu'à l'issue d'une période d'essai.
+[para] La période d'essai sera d'une durée de 2 mois, renouvelable 1 fois pour 2 mois supplémentaires.
+[para] Pendant la période d'essai, il pourra être mis fin au contrat par volonté de l'une ou l'autre des parties, sans indemnité, en observant un préavis :
+[para] En cas de rupture à l'initiative de la Société, le Salarié est informé :
+[list]  {"items":["24 h en deçà de 8 jours de présence","48 h entre 8 jours et 1 mois de présence","2 semaines après 1 mois de présence","1 mois après 3 mois de présence"]}
+[para] En cas de rupture à l'initiative du Salarié :
+[list]  {"items":["24 h en deçà de 8 jours de présence","48 h dès lors que la présence est d'au moins 8 jours"]}
+[heading] ARTICLE 2 — FONCTIONS
+[para] EXEMPLE Paul est embauché en qualité de Chef de rang dans la catégorie niveau/échelon : niveau II, échelon 1.
+[para] Il a pour mission notamment de :
+[para] Développement commercial {"bold":true}
+[list]  {"items":["Accueillir le client et l'installer","Prendre une commande client","Proposer des produits additionnels","Maintenir une communication claire et professionnelle","Conseiller le client dans ses choix de boissons ou plats selon ses goûts","Renseigner le client sur la composition des produits, allergènes, provenance","Effectuer le service des plats à table","Procéder à l'encaissement","Gérer les situations d'urgence ou les plaintes des clients","Rendre compte de son action, de risques ou d'anomalies au responsable"]}
+[para] Suivi de la satisfaction client {"bold":true}
+[list]  {"items":["Garantir la satisfaction du client","Évaluer la satisfaction des clients et recueillir les retours","Saisir une commande sur informatique","Respecter des règles, des consignes, normes et procédures opérationnelles"]}
+[para] Production, construction, qualité, logistique {"bold":true}
+[list]  {"items":["Maintenir un environnement de travail sécurisé et organisé","Entretenir, nettoyer un espace, un lieu, un local","Réaliser la mise en place de la salle et de l'office","Respecter les règles de Qualité, Hygiène, Sécurité, Santé et Environnement (QHSSE) — Transition écologique"]}
+[para] Qualité, logistique {"bold":true}
+[list]  {"items":["Essuyer et ranger la vaisselle, la verrerie, les ustensiles de cuisine","Participer à un inventaire","Participer à la gestion des stocks de nourriture et de boissons","Réceptionner des produits, des matières premières, vérifier la conformité d'une livraison","Ranger des produits ou marchandises selon leurs dates de validité et les conditions de conservation","Préparer des boissons chaudes ou froides","Préparer, assembler des plats simples","Veiller à la présentation soignée des plats"]}
+[para] Cette liste de fonctions n'est pas limitative et EXEMPLE pourra être conduit à effectuer toute tâche relevant de sa qualification sans que cela puisse constituer une modification de son contrat de travail. Enfin, EXEMPLE pourra effectuer les tâches de nettoyage et de rangement liées à son poste et aux règles d'hygiène de l'établissement, sans que cela puisse constituer une modification de son contrat de travail.
+[heading] ARTICLE 3 — DURÉE DU TRAVAIL ET JOURS DE REPOS
+[para] La durée hebdomadaire de travail est fixée à 39 heures, soit 169 heures par mois, majorations pour heures supplémentaires incluses, conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997.
+[para] La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que le Salarié accepte.
+[para] EXEMPLE a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. EXEMPLE est tenu de les respecter.
+[para] Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires d'EXEMPLE pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce qu'EXEMPLE déclare accepter expressément.
+[para] EXEMPLE devra cependant en être avisé au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.
+[para] Il est rappelé qu'entrent dans le domaine de l'exceptionnel, les situations qui revêtent la nécessité d'une intervention rapide, non prévisible et qui ne peut être différée, telles que : les arrivées ou départs importants de clients non prévus, des retards ou des décalages dans les arrivées et départs, les conditions météorologiques, le surcroît d'activité pour pallier les absences imprévues du personnel.
+[para] Au-delà de la durée contractuelle fixée au présent article, EXEMPLE pourra être amené à effectuer des heures supplémentaires sans qu'il puisse s'y opposer. En revanche, il est expressément rappelé que seules les heures supplémentaires expressément sollicitées par l'Employeur, au-delà de la durée contractuelle, seront considérées comme telles et rémunérées comme telles, dans le respect des dispositions de la convention collective nationale des HCR.
+[para] EXEMPLE déclare sur l'honneur ne pas exercer une autre activité salariée dont la durée aurait pour effet un non-respect de la durée maximale du travail autorisée, selon les dispositions légales et conventionnelles en vigueur.
+[para] Un planning individuel est mis à la disposition d'EXEMPLE, sur lequel figure une bande d'heures permettant de contrôler les heures effectivement réalisées au cours de chaque semaine et de s'assurer du respect de la durée du travail fixée au présent article.
+[heading] ARTICLE 4 — RÉMUNÉRATION
+[para] En contrepartie de l'accomplissement de ses fonctions sur la base de 169 heures de travail moyen par mois (39 heures par semaine), le Salarié EXEMPLE percevra une rémunération calculée ainsi qu'il suit :
+[list]  {"items":["Salaire brut mensuel : 2 100,00 €","Avantage en nature ou indemnité de repas conformément aux dispositions légales et conventionnelles."]}
+[para] Ce salaire brut inclut les majorations applicables aux heures supplémentaires, conformément à la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997.
+[para] Cette rémunération lui sera versée à l'échéance de chaque mois.
+[heading] ARTICLE 5 — LIEU DE TRAVAIL
+[para] EXEMPLE exerce ses fonctions 1 rue de l'Exemple 75000 Paris.
+[para] D'une part, il est expressément entendu que le lieu de travail d'EXEMPLE pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit Paris dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.
+[para] D'autre part, EXEMPLE pourra être amené, avec son accord, à exercer ses fonctions au sein d'un autre établissement du Groupe auquel appartient la Société. Cette mise à disposition justifiée par des nécessités de service restera ponctuelle et n'entraînera pas de changement dans le lien de subordination existant entre EXEMPLE et l'Employeur. La Société s'engage à informer EXEMPLE de sa décision le plus rapidement possible.
+[heading] ARTICLE 6 — CONGÉS PAYÉS
+[para] Conformément à la législation en vigueur, EXEMPLE bénéficiera de 2,08 jours ouvrés de congés payés par mois de travail effectif soit 25 jours pour une période de travail calculée du 1er juin de l'année précédente au 31 mai de l'année en cours.
+[heading] ARTICLE 7 — ABSENCES
+[para] Dès le premier jour d'absence, EXEMPLE devra avertir la Société immédiatement en indiquant le motif et la durée prévisible de cette dernière.
+[para] EXEMPLE sera par ailleurs tenu de justifier de celle-ci en adressant (lettre recommandée, courriel) ou en faisant remettre un certificat médical à la Société au plus tard dans les 48 heures suivant le début de son absence.
+[heading] ARTICLE 8 — TENUE VESTIMENTAIRE
+[para] Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, EXEMPLE s'engage à porter, en toute circonstance, une tenue correcte et de bon aloi ou la tenue choisie par la direction, et à faire preuve d'une hygiène irréprochable.
+[heading] ARTICLE 9 — CAMÉRAS DE SURVEILLANCE
+[para] EXEMPLE est informé que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre le Salarié à des fins disciplinaires.
+[para] Pour tout renseignement, le Salarié s'adressera à Monsieur DUPONT Alex, auprès duquel il pourra également exercer son droit d'accès, conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.
+[heading] ARTICLE 10 — COMPORTEMENT SUR LE LIEU DE TRAVAIL
+[para] Il est rappelé à EXEMPLE qu'il sera amené à être en contact de la clientèle. Ses fonctions impliquent donc qu'il ait une parfaite maîtrise de lui-même et un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues.
+[para] C'est pourquoi EXEMPLE serait considéré comme fautif, s'il prenait son poste sous l'effet de l'alcool ou de stupéfiants, et s'il consommait de l'alcool ou des stupéfiants pendant ses heures de travail.
+[para] Le Salarié qui contreviendrait à cette règle serait susceptible de faire l'objet d'une procédure disciplinaire pouvant aller jusqu'au licenciement.
+[heading] ARTICLE 11 — LETTRE RECOMMANDÉE ÉLECTRONIQUE
+[para] Le Salarié déclare accepter l'envoi par voie électronique des courriers recommandés de la Société relatifs à la conclusion, l'exécution ou la rupture de son contrat de travail.
+[para] Le Salarié devra transmettre dans les meilleurs délais à son Employeur son adresse électronique personnelle à laquelle ces courriers pourront être envoyés. Il devra par la suite, en cas de changement ultérieur de son adresse électronique, en informer aussitôt son Employeur.
+[heading] ARTICLE 12 — TRAITEMENT DES DONNÉES PERSONNELLES
+[para] Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, dans le cadre de la gestion du personnel et aux fins du traitement de la paie, la Société est conduite à solliciter des données personnelles concernant EXEMPLE. Ces données font l'objet d'un traitement par la Société, représentée par Monsieur DUPONT Alex en sa qualité de co-gérant, considéré comme étant le responsable de ces traitements.
+[para] Ces données concernant EXEMPLE sont traitées sur le fondement de l'exécution du contrat de travail et des obligations légales de la Société (RGPD, art. 6.1 b et c), uniquement dans la mesure de ce qui est nécessaire à l'exécution du contrat de travail, à l'accomplissement par la Société des obligations qui lui incombent et dans la limite des délais de prescription applicables en matière sociale.
+[para] Outre les services de la Société habilités à les traiter en raison de leur rôle, les destinataires de ces données sont strictement limités à ce jour aux organismes et personnes suivants : URSSAF, caisse de retraite, organisme de prévoyance, service des impôts, service de médecine du travail compétents, France Travail.
+[para] EXEMPLE peut également, sous certaines conditions, bénéficier d'un droit à l'effacement des données personnelles transmises à l'employeur et d'un droit à la portabilité de ces données.
+[heading] ARTICLE 13 — OBLIGATIONS DU SALARIÉ
+[para] 13.1. Confidentialité {"bold":true}
+[para] EXEMPLE devra se considérer comme lié par une obligation de discrétion en ce qui concerne les informations et / ou documents confidentiels dont il pourrait avoir connaissance dans l'exercice de ses fonctions, tant au cours de son contrat qu'après la rupture de celui-ci.
+[para] 13.2. Loyauté {"bold":true}
+[para] EXEMPLE est lié par une obligation de loyauté envers la Société tant au cours de l'exécution de son contrat, qu'après la rupture de celui-ci.
+[para] Il s'engage ainsi, dans le respect de sa liberté d'expression, à ne pas tenir publiquement de propos injurieux, diffamatoires ou excessifs envers la Société ou une société du Groupe. Il s'engage, notamment, à ne pas publier de commentaires, avis ou remarques sur tout site internet qui pourraient porter atteinte à l'image de marque de la Société.
+[para] Tout manquement à cette obligation pourra donner lieu à une sanction disciplinaire, dans le respect de la procédure prévue par le Code du travail.
+[heading] ARTICLE 14 — RUPTURE DU CONTRAT DE TRAVAIL
+[para] En cas de licenciement, sauf faute grave ou lourde, l'employeur devra le notifier par écrit et respecter un préavis conforme aux dispositions de la convention collective nationale des HCR.
+[heading] ARTICLE 15 — RETRAITE & PRÉVOYANCE
+[para] La caisse de retraite dont dépendra EXEMPLE est Retraite Exemple.
+[para] EXEMPLE bénéficiera également d'un régime de prévoyance complémentaire auprès de Prévoyance Exemple.
+[heading] ARTICLE 16 — CHANGEMENT D'ADRESSE OU DE SITUATION PERSONNELLE
+[para] EXEMPLE devra notifier à la Société dans les meilleurs délais tout changement d'adresse ou dans sa situation personnelle.
+[heading] ARTICLE 17 — OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE
+[para] La Société utilise le logiciel ALTAIR, qui fait office de Système d'Information des Ressources Humaines (SIRH) et qui permet de centraliser l'ensemble des informations relatives à la relation de travail, notamment le planning, le décompte des heures, les demandes d'absence et les bulletins de paie.
+[para] En signant le présent contrat, EXEMPLE accepte expressément le recours à la signature électronique pour l'ensemble des documents relatifs à la conclusion, à l'exécution ou à la rupture de son contrat de travail.
+[para] EXEMPLE disposera d'un accès personnel à l'application ALTAIR, lui permettant notamment d'effectuer ses demandes de congés payés et autres demandes d'absence, ainsi que de consulter l'ensemble des documents qui lui sont destinés, en ce compris ses bulletins de paie.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Lu et approuvé »)","","Signature :"]}
+[para] En signant électroniquement le présent contrat, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent contrat vaut mention manuscrite « Lu et approuvé ». {"size":8}
+
+===== Contrat à temps partiel =====
+[title] CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE
+[subtitle] CDI — Commis de cuisine — Temps partiel 24,5 heures
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] ENTRE
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[para] Les cotisations de sécurité sociale sont versées à l'organisme suivant : URSSAF Île-de-France, sous le numéro 117000000000.
+[para] Ci-après « la Société » ou « l'Employeur »
+[heading] ET
+[heading] LE SALARIÉ
+[para] EXEMPLE Paul {"bold":true}
+[para] Adresse : 3 avenue Fictive 75000 Paris
+[para] Né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne
+[para] Numéro de sécurité sociale : en cours d'attribution
+[para] Ci-après « EXEMPLE Paul » ou « le Salarié »
+[para] Ci-après ensemble « les Parties »
+[title] IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT
+[heading] ARTICLE 1 — ENGAGEMENT
+[para] La Société engage aux termes du présent contrat de travail et sous réserve des résultats de la visite d'information et de prévention, EXEMPLE, qui s'est déclaré libre de tout engagement à l'égard notamment d'un précédent employeur, sous contrat à durée indéterminée en qualité de COMMIS DE CUISINE à compter du 1er juillet 2026.
+[para] Le présent contrat est conclu et régi par les dispositions légales, règlementaires et par la Convention collective nationale des hôtels, cafés, restaurants du 30 avril 1997, et de ses avenants.
+[para] Une déclaration préalable d'embauche a été ou sera faite avant la prise de fonctions auprès de l'URSSAF compétente. En vertu du Règlement (UE) 2016/679 (RGPD) et de la loi n°78-17 du 6 janvier 1978, EXEMPLE est informé que les données nominatives sont enregistrées sur support informatique et communiquées à l'URSSAF auprès de laquelle il peut exercer son droit d'accès et de modification.
+[para] Toutefois cet engagement ne sera définitif qu'à l'issue d'une période d'essai.
+[para] La période d'essai sera d'une durée de -91 jours, renouvelable 1 fois pour -91 jours supplémentaires.
+[para] Pendant la période d'essai, il pourra être mis fin au contrat par volonté de l'une ou l'autre des parties, sans indemnité, en observant un préavis :
+[para] En cas de rupture à l'initiative de la Société, le Salarié est informé :
+[list]  {"items":["24 h en deçà de 8 jours de présence","48 h entre 8 jours et 1 mois de présence","2 semaines après 1 mois de présence","1 mois après 3 mois de présence"]}
+[para] En cas de rupture à l'initiative du Salarié :
+[list]  {"items":["24 h en deçà de 8 jours de présence","48 h dès lors que la présence est d'au moins 8 jours"]}
+[heading] ARTICLE 2 — FONCTIONS
+[para] EXEMPLE Paul est embauché en qualité de Commis de cuisine dans la catégorie niveau/échelon : niveau II, échelon 1.
+[para] Il a pour mission notamment de :
+[para] Production culinaire {"bold":true}
+[list]  {"items":["Préparer les ingrédients (épluchage, découpe, taillage)","Assister les chefs de partie dans la préparation des plats","Dresser les plats simples selon les fiches techniques","Participer à la mise en place avant chaque service","Respecter les recettes et fiches techniques de l'établissement"]}
+[para] Hygiène et qualité {"bold":true}
+[list]  {"items":["Respecter les règles HACCP et d'hygiène alimentaire","Nettoyer et désinfecter son poste de travail","Entretenir le matériel de cuisine","Respecter la chaîne du froid et les dates limites de consommation"]}
+[para] Logistique {"bold":true}
+[list]  {"items":["Réceptionner et ranger les marchandises","Participer aux inventaires","Vérifier la conformité des livraisons","Participer à la gestion des stocks de son poste"]}
+[para] Organisation {"bold":true}
+[list]  {"items":["Signaler toute anomalie au chef de partie ou au chef de cuisine","Participer au rangement et au nettoyage en fin de service"]}
+[para] Cette liste de fonctions n'est pas limitative et EXEMPLE pourra être conduit à effectuer toute tâche relevant de sa qualification sans que cela puisse constituer une modification de son contrat de travail. Enfin, EXEMPLE pourra effectuer les tâches de nettoyage et de rangement liées à son poste et aux règles d'hygiène de l'établissement, sans que cela puisse constituer une modification de son contrat de travail.
+[heading] ARTICLE 3 — DURÉE DU TRAVAIL ET JOURS DE REPOS
+[para] Le présent contrat est conclu à temps partiel. La durée hebdomadaire de travail est fixée à 24,5 heures, soit 106,17 heures par mois. Elle est répartie entre les jours de la semaine comme suit : lundi à jeudi.
+[para] Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant EXEMPLE au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.
+[para] Des heures complémentaires pourront être demandées dans la limite d'un dixième de la durée prévue au contrat, avec les majorations légales.
+[para] La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que le Salarié accepte.
+[para] EXEMPLE a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. EXEMPLE est tenu de les respecter.
+[para] Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires d'EXEMPLE pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce qu'EXEMPLE déclare accepter expressément.
+[para] EXEMPLE devra cependant en être avisé au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.
+[para] Il est rappelé qu'entrent dans le domaine de l'exceptionnel, les situations qui revêtent la nécessité d'une intervention rapide, non prévisible et qui ne peut être différée, telles que : les arrivées ou départs importants de clients non prévus, des retards ou des décalages dans les arrivées et départs, les conditions météorologiques, le surcroît d'activité pour pallier les absences imprévues du personnel.
+[para] EXEMPLE déclare sur l'honneur ne pas exercer une autre activité salariée dont la durée aurait pour effet un non-respect de la durée maximale du travail autorisée, selon les dispositions légales et conventionnelles en vigueur.
+[para] Un planning individuel est mis à la disposition d'EXEMPLE, sur lequel figure une bande d'heures permettant de contrôler les heures effectivement réalisées au cours de chaque semaine et de s'assurer du respect de la durée du travail fixée au présent article.
+[heading] ARTICLE 4 — RÉMUNÉRATION
+[para] En contrepartie de l'accomplissement de ses fonctions sur la base de 106,17 heures de travail moyen par mois (24,5 heures par semaine), le Salarié EXEMPLE percevra une rémunération calculée ainsi qu'il suit :
+[list]  {"items":["Salaire brut mensuel : 1 433,30 € (taux horaire brut de 13,50 €)","Avantage en nature ou indemnité de repas conformément aux dispositions légales et conventionnelles."]}
+[para] Cette rémunération lui sera versée à l'échéance de chaque mois.
+[heading] ARTICLE 5 — LIEU DE TRAVAIL
+[para] EXEMPLE exerce ses fonctions 1 rue de l'Exemple 75000 Paris.
+[para] D'une part, il est expressément entendu que le lieu de travail d'EXEMPLE pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit la commune de Paris et les communes limitrophes dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.
+[para] D'autre part, EXEMPLE pourra être amené, avec son accord, à exercer ses fonctions au sein d'un autre établissement du Groupe auquel appartient la Société. Cette mise à disposition justifiée par des nécessités de service restera ponctuelle et n'entraînera pas de changement dans le lien de subordination existant entre EXEMPLE et l'Employeur. La Société s'engage à informer EXEMPLE de sa décision le plus rapidement possible.
+[heading] ARTICLE 6 — CONGÉS PAYÉS
+[para] Conformément à la législation en vigueur, EXEMPLE bénéficiera de 2,08 jours ouvrés de congés payés par mois de travail effectif soit 25 jours pour une période de travail calculée du 1er juin de l'année précédente au 31 mai de l'année en cours.
+[heading] ARTICLE 7 — ABSENCES
+[para] Dès le premier jour d'absence, EXEMPLE devra avertir la Société immédiatement en indiquant le motif et la durée prévisible de cette dernière.
+[para] EXEMPLE sera par ailleurs tenu de justifier de celle-ci en adressant (lettre recommandée, courriel) ou en faisant remettre un certificat médical à la Société au plus tard dans les 48 heures suivant le début de son absence.
+[heading] ARTICLE 8 — TENUE VESTIMENTAIRE
+[para] Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, EXEMPLE s'engage à porter, en toute circonstance, une tenue correcte et de bon aloi ou la tenue choisie par la direction, et à faire preuve d'une hygiène irréprochable.
+[heading] ARTICLE 9 — CAMÉRAS DE SURVEILLANCE
+[para] EXEMPLE est informé que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre le Salarié à des fins disciplinaires.
+[para] Pour tout renseignement, le Salarié s'adressera à Monsieur DUPONT Alex, auprès duquel il pourra également exercer son droit d'accès, conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.
+[heading] ARTICLE 10 — COMPORTEMENT SUR LE LIEU DE TRAVAIL
+[para] Il est rappelé à EXEMPLE qu'il sera amené à être en contact de la clientèle. Ses fonctions impliquent donc qu'il ait une parfaite maîtrise de lui-même et un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues.
+[para] C'est pourquoi EXEMPLE serait considéré comme fautif, s'il prenait son poste sous l'effet de l'alcool ou de stupéfiants, et s'il consommait de l'alcool ou des stupéfiants pendant ses heures de travail.
+[para] Le Salarié qui contreviendrait à cette règle serait susceptible de faire l'objet d'une procédure disciplinaire pouvant aller jusqu'au licenciement.
+[heading] ARTICLE 11 — LETTRE RECOMMANDÉE ÉLECTRONIQUE
+[para] Le Salarié déclare accepter l'envoi par voie électronique des courriers recommandés de la Société relatifs à la conclusion, l'exécution ou la rupture de son contrat de travail.
+[para] Le Salarié devra transmettre dans les meilleurs délais à son Employeur son adresse électronique personnelle à laquelle ces courriers pourront être envoyés. Il devra par la suite, en cas de changement ultérieur de son adresse électronique, en informer aussitôt son Employeur.
+[heading] ARTICLE 12 — TRAITEMENT DES DONNÉES PERSONNELLES
+[para] Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, dans le cadre de la gestion du personnel et aux fins du traitement de la paie, la Société est conduite à solliciter des données personnelles concernant EXEMPLE. Ces données font l'objet d'un traitement par la Société, représentée par Monsieur DUPONT Alex en sa qualité de co-gérant, considéré comme étant le responsable de ces traitements.
+[para] Ces données concernant EXEMPLE sont traitées sur le fondement de l'exécution du contrat de travail et des obligations légales de la Société (RGPD, art. 6.1 b et c), uniquement dans la mesure de ce qui est nécessaire à l'exécution du contrat de travail, à l'accomplissement par la Société des obligations qui lui incombent et dans la limite des délais de prescription applicables en matière sociale.
+[para] Outre les services de la Société habilités à les traiter en raison de leur rôle, les destinataires de ces données sont strictement limités à ce jour aux organismes et personnes suivants : URSSAF, caisse de retraite, organisme de prévoyance, service des impôts, service de médecine du travail compétents, France Travail.
+[para] EXEMPLE peut également, sous certaines conditions, bénéficier d'un droit à l'effacement des données personnelles transmises à l'employeur et d'un droit à la portabilité de ces données.
+[heading] ARTICLE 13 — OBLIGATIONS DU SALARIÉ
+[para] 13.1. Confidentialité {"bold":true}
+[para] EXEMPLE devra se considérer comme lié par une obligation de discrétion en ce qui concerne les informations et / ou documents confidentiels dont il pourrait avoir connaissance dans l'exercice de ses fonctions, tant au cours de son contrat qu'après la rupture de celui-ci.
+[para] 13.2. Loyauté {"bold":true}
+[para] EXEMPLE est lié par une obligation de loyauté envers la Société tant au cours de l'exécution de son contrat, qu'après la rupture de celui-ci.
+[para] Il s'engage ainsi, dans le respect de sa liberté d'expression, à ne pas tenir publiquement de propos injurieux, diffamatoires ou excessifs envers la Société ou une société du Groupe. Il s'engage, notamment, à ne pas publier de commentaires, avis ou remarques sur tout site internet qui pourraient porter atteinte à l'image de marque de la Société.
+[para] Tout manquement à cette obligation pourra donner lieu à une sanction disciplinaire, dans le respect de la procédure prévue par le Code du travail.
+[heading] ARTICLE 14 — RUPTURE DU CONTRAT DE TRAVAIL
+[para] En cas de licenciement, sauf faute grave ou lourde, l'employeur devra le notifier par écrit et respecter un préavis conforme aux dispositions de la convention collective nationale des HCR.
+[heading] ARTICLE 15 — RETRAITE & PRÉVOYANCE
+[para] La caisse de retraite dont dépendra EXEMPLE est Retraite Exemple.
+[para] EXEMPLE bénéficiera également d'un régime de prévoyance complémentaire auprès de Prévoyance Exemple.
+[heading] ARTICLE 16 — CHANGEMENT D'ADRESSE OU DE SITUATION PERSONNELLE
+[para] EXEMPLE devra notifier à la Société dans les meilleurs délais tout changement d'adresse ou dans sa situation personnelle.
+[heading] ARTICLE 17 — OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE
+[para] La Société utilise le logiciel ALTAIR, qui fait office de Système d'Information des Ressources Humaines (SIRH) et qui permet de centraliser l'ensemble des informations relatives à la relation de travail, notamment le planning, le décompte des heures, les demandes d'absence et les bulletins de paie.
+[para] En signant le présent contrat, EXEMPLE accepte expressément le recours à la signature électronique pour l'ensemble des documents relatifs à la conclusion, à l'exécution ou à la rupture de son contrat de travail.
+[para] EXEMPLE disposera d'un accès personnel à l'application ALTAIR, lui permettant notamment d'effectuer ses demandes de congés payés et autres demandes d'absence, ainsi que de consulter l'ensemble des documents qui lui sont destinés, en ce compris ses bulletins de paie.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Lu et approuvé »)","","Signature :"]}
+[para] En signant électroniquement le présent contrat, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent contrat vaut mention manuscrite « Lu et approuvé ». {"size":8}
+
+===== Contrat d'extra =====
+[title] CONTRAT DE TRAVAIL À DURÉE DÉTERMINÉE D'USAGE
+[subtitle] CDD d'usage — Extra — Chef de rang
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] ENTRE
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[para] Les cotisations de sécurité sociale sont versées à l'organisme suivant : URSSAF Île-de-France, sous le numéro 117000000000.
+[para] Ci-après « la Société » ou « l'Employeur »
+[heading] ET
+[heading] LE SALARIÉ
+[para] EXEMPLE Paul {"bold":true}
+[para] Adresse : 3 avenue Fictive 75000 Paris
+[para] Né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne
+[para] Numéro de sécurité sociale : en cours d'attribution
+[para] Ci-après « EXEMPLE Paul » ou « le Salarié »
+[para] Ci-après ensemble « les Parties »
+[title] IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT
+[heading] ARTICLE 1 — NATURE ET MOTIF DU CONTRAT
+[para] Le présent contrat est un contrat à durée déterminée d'usage (« extra »), conclu en application des articles L1242-2 3° et D1242-1 du Code du travail, qui autorisent le recours à ce type de contrat dans le secteur des hôtels, cafés et restaurants, en raison de la nature de l'activité exercée et du caractère par nature temporaire de cet emploi, pour lequel il est d'usage constant de ne pas recourir à un contrat à durée indéterminée.
+[para] Le présent contrat est conclu pour assurer le renfort ponctuel des équipes du Bistrot Exemple, pour la ou les vacation(s) déterminée(s) à l'article 3 ci-dessous.
+[para] Il est conclu et régi par les dispositions légales et réglementaires applicables, ainsi que par la Convention collective nationale des hôtels, cafés, restaurants (HCR) du 30 avril 1997 et de ses avenants.
+[para] Une déclaration préalable à l'embauche a été ou sera faite avant la prise de fonctions auprès de l'URSSAF compétente.
+[heading] ARTICLE 2 — FONCTION
+[para] EXEMPLE Paul est engagé en qualité de Chef de rang, niveau II, échelon 1.
+[para] Dans le cadre de ses fonctions, le Salarié aura notamment pour missions :
+[list]  {"items":["Assurer la mise en place de la salle avant le service (dressage des tables, vérification du matériel, propreté des espaces)","Accueillir la clientèle avec professionnalisme et courtoisie","Présenter la carte, les menus et conseiller les clients","Prendre les commandes et assurer leur transmission en cuisine","Effectuer le service des plats et des boissons selon les standards de l'établissement","Veiller au bon déroulement du service et à la satisfaction des clients","Réaliser les encaissements si nécessaire","Assurer le débarrassage et le redressage des tables","Maintenir la propreté et l'organisation de la salle pendant et après le service","Appliquer les règles d'hygiène et de sécurité en vigueur"]}
+[para] En qualité de Chef de rang, le Salarié pourra également être amené à :
+[list]  {"items":["Gérer un rang de manière autonome","Coordonner le travail des commis de salle","Assurer la liaison entre la cuisine et la salle","Garantir la qualité du service et le respect des standards de l'établissement"]}
+[para] Cette liste de fonctions n'est pas limitative et pourra être précisée en fonction du poste occupé, sans que cela puisse constituer une modification du présent contrat.
+[heading] ARTICLE 3 — DURÉE DU CONTRAT
+[para] Le présent contrat à durée déterminée d'usage est conclu pour la journée du 5 décembre 2026.
+[para] Les dates et horaires de travail seront communiqués au Salarié en fonction des nécessités de l'activité de l'établissement.
+[para] Conformément aux dispositions légales, le présent contrat cessera de plein droit à son terme, sans qu'il soit besoin d'un préavis ou d'une notification préalable, et sans qu'il puisse se poursuivre par tacite reconduction.
+[heading] ARTICLE 4 — TEMPS DE TRAVAIL
+[para] La durée de travail prévisionnelle de la vacation est fixée à 6,5 heures.
+[para] Toutefois, en fonction des nécessités de l'exploitation et de l'activité de l'établissement, cette durée pourra être prolongée avec l'accord d'EXEMPLE, dans le respect des dispositions légales et conventionnelles en vigueur, et notamment des durées maximales de travail.
+[para] Les horaires de travail seront communiqués au Salarié avant sa prise de poste. Seules les heures réellement effectuées, enregistrées dans le système de gestion du temps de l'entreprise, seront rémunérées.
+[heading] ARTICLE 5 — RÉMUNÉRATION
+[para] EXEMPLE percevra une rémunération calculée sur la base suivante :
+[list]  {"items":["Taux horaire brut : 13,50 €"]}
+[para] La rémunération sera établie sur la base des heures effectivement réalisées et enregistrées dans le système de gestion du temps de l'entreprise, et versée à l'issue de la vacation ou selon l'échéance de paie habituelle de l'établissement.
+[para] Conformément à l'article L3141-28 du Code du travail, le contrat étant par nature de courte durée, EXEMPLE percevra, en fin de contrat, une indemnité compensatrice de congés payés égale à 10 % de la rémunération brute totale perçue au titre du présent contrat.
+[heading] ARTICLE 6 — LIEU DE TRAVAIL
+[para] EXEMPLE exercera ses fonctions à l'adresse suivante : 1 rue de l'Exemple 75000 Paris.
+[heading] ARTICLE 7 — ÉGALITÉ DE TRAITEMENT
+[para] Conformément à l'article L1242-14 du Code du travail, EXEMPLE bénéficie, pendant la durée du présent contrat, des mêmes droits et avantages que les salariés en contrat à durée indéterminée de l'établissement, sous réserve des dispositions particulières propres aux contrats à durée déterminée.
+[heading] ARTICLE 8 — RETRAITE COMPLÉMENTAIRE ET PRÉVOYANCE
+[para] La caisse de retraite complémentaire dont dépendra EXEMPLE est Retraite Exemple. L'organisme de prévoyance est Prévoyance Exemple.
+[heading] ARTICLE 9 — DISPENSE DE MUTUELLE
+[para] Compte tenu de la durée du présent contrat, EXEMPLE est informé de son droit à bénéficier d'une dispense d'affiliation au régime collectif et obligatoire de complémentaire santé de l'entreprise, conformément aux dispositions légales en vigueur.
+[para] S'il souhaite en bénéficier, EXEMPLE en fait la demande écrite à la Société, en justifiant le cas échéant d'une couverture individuelle. À défaut de demande, il est affilié au régime de l'entreprise.
+[heading] ARTICLE 10 — CAMÉRAS DE SURVEILLANCE
+[para] EXEMPLE est informé que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre le Salarié à des fins disciplinaires, conformément au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.
+[heading] ARTICLE 11 — DISCIPLINE, TENUE ET CONFIDENTIALITÉ
+[para] Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, EXEMPLE s'engage à porter une tenue correcte et adaptée aux consignes de l'établissement et à faire preuve d'une hygiène irréprochable.
+[para] EXEMPLE s'engage à adopter un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues. Il serait considéré comme fautif s'il prenait son poste sous l'effet de l'alcool ou de stupéfiants, ou en consommait pendant ses heures de travail, ce qui pourrait justifier une sanction disciplinaire, pouvant aller jusqu'à la rupture du contrat.
+[para] EXEMPLE devra se considérer comme lié par une obligation de discrétion concernant les informations et/ou documents confidentiels dont il pourrait avoir connaissance dans l'exercice de ses fonctions, tant au cours du contrat qu'après son terme.
+[heading] ARTICLE 12 — TRAITEMENT DES DONNÉES PERSONNELLES
+[para] Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, la Société est conduite à solliciter des données personnelles concernant EXEMPLE, dans le cadre de la gestion du personnel et du traitement de la paie.
+[para] Ces données concernant EXEMPLE sont traitées sur le fondement de l'exécution du contrat de travail et des obligations légales de la Société (RGPD, art. 6.1 b et c), uniquement dans la mesure nécessaire à l'exécution du contrat et dans la limite des délais de prescription applicables en matière sociale. EXEMPLE peut, sous certaines conditions, exercer ses droits d'accès, de rectification, d'effacement et de portabilité de ces données auprès de Monsieur DUPONT Alex.
+[heading] ARTICLE 13 — OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE
+[para] La Société utilise le logiciel ALTAIR, qui fait office de Système d'Information des Ressources Humaines (SIRH) et qui permet de centraliser l'ensemble des informations relatives à la relation de travail, notamment le planning, le décompte des heures et les bulletins de paie.
+[para] En signant le présent contrat, EXEMPLE accepte expressément le recours à la signature électronique pour l'ensemble des documents relatifs à la conclusion, à l'exécution ou à la rupture de son contrat de travail, et disposera d'un accès personnel à l'application ALTAIR lui permettant de consulter les documents qui lui sont destinés, en ce compris ses bulletins de paie.
+[heading] ARTICLE 14 — FIN DU CONTRAT
+[para] Le contrat prendra fin automatiquement et de plein droit à la date prévue à l'article 3, sans formalité ni indemnité autre que, le cas échéant, l'indemnité compensatrice de congés payés prévue à l'article 5.
+[para] Conformément aux dispositions légales applicables aux contrats à durée déterminée d'usage, le présent contrat n'ouvre pas droit au versement de l'indemnité de fin de contrat (prime de précarité) prévue à l'article L1243-8 du Code du travail.
+[para] À l'issue du contrat, les Parties ne seront tenues par aucun engagement.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Lu et approuvé »)","","Signature :"]}
+[para] En signant électroniquement le présent contrat, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent contrat vaut mention manuscrite « Lu et approuvé ». {"size":8}
+
+===== Contrat à durée déterminée =====
+[title] Contrat de travail à durée déterminée
+[subtitle] Convention collective nationale des hôtels, cafés, restaurants (HCR) du 30 avril 1997 · IDCC 1979
+[heading] Entre les soussignés
+[para] La société Exemple Restauration (SAS), SIRET 98765432100011, code APE 5610A, cotisations versées à l'URSSAF Île-de-France, exploitant l'établissement Le Bistrot Exemple situé 1 rue de l'Exemple 75000 Paris, représentée par DUPONT Alex en qualité de co-gérant,
+[para] ci-après « l'Employeur », d'une part,
+[para] et
+[para] Monsieur Paul Exemple, né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne, demeurant 3 avenue Fictive 75000 Paris, titulaire du titre Carte de séjour n° X1 valable jusqu'au 12 mai 2028,
+[para] ci-après « le Salarié », d'autre part.
+[para] Il a été convenu ce qui suit.
+[heading] Article 1 · Engagement
+[para] Le Salarié est engagé à compter du 1er juillet 2026 en qualité de Commis de cuisine, niveau II, échelon 1, statut employé selon la grille de la convention collective HCR. La relation de travail est régie par le Code du travail et par cette convention collective, consultable sur le lieu de travail.
+[heading] Article 2 · Motif et durée
+[para] Le présent contrat est conclu pour le motif suivant (article L. 1242-2 du Code du travail) : remplacement d'un salarié absent, en remplacement de Camille Exemple.
+[para] Il prend effet le 1er juillet 2026 et prend fin le 31 décembre 2026. Il pourra être renouvelé dans les conditions prévues par la loi.
+[heading] Article 3 · Période d'essai
+[para] Le contrat ne deviendra définitif qu'à l'issue d'une période d'essai se terminant le 14 juillet 2026, pendant laquelle chaque partie peut y mettre fin en respectant le délai de prévenance prévu par les articles L. 1221-25 et L. 1221-26 du Code du travail.
+[heading] Article 4 · Lieu de travail
+[para] Le Salarié exercera ses fonctions à l'établissement Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris.
+[heading] Article 5 · Durée du travail
+[para] La durée hebdomadaire de travail est fixée à 24,5 heures, soit 106,17 heures par mois. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.
+[para] Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : lundi à jeudi. Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant le Salarié au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance. Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.
+[heading] Article 6 · Rémunération
+[para] Le Salarié percevra un taux horaire brut de 13,50 €, soit un salaire mensuel brut de 1 433,30 € pour 106,17 heures mensuelles.
+[para] À l'échéance du contrat, une indemnité de fin de contrat égale à 10 % de la rémunération brute totale sera versée, sauf dans les cas d'exclusion prévus par l'article L. 1243-10 du Code du travail.
+[para] Une indemnité compensatrice de congés payés égale à 10 % de la rémunération brute totale sera versée à la fin du contrat si les congés n'ont pas pu être pris.
+[para] Les repas pris dans l'établissement pendant le service constituent un avantage en nature, évalué selon le barème en vigueur et mentionné sur le bulletin de paie.
+[heading] Article 7 · Protection sociale
+[para] Le Salarié relève des régimes de protection sociale en vigueur dans l'entreprise (retraite complémentaire : Retraite Exemple ; prévoyance : Prévoyance Exemple ; complémentaire santé : Mutuelle Exemple). Service de prévention et de santé au travail : Santé Exemple.
+[heading] Article 8 · Obligations professionnelles
+[para] Le Salarié s'engage à respecter le règlement intérieur s'il existe, les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont il aurait connaissance dans l'exercice de ses fonctions.
+[heading] Article 9 · Fin du contrat
+[para] Le contrat prend fin à son terme. Il ne peut être rompu avant son échéance que dans les cas prévus par l'article L. 1243-1 du Code du travail.
+[para] Fait en deux exemplaires originaux, à Paris, le ____________________.
+[signatures]  {"left":["L'Employeur","DUPONT Alex","co-gérant"],"right":["Le Salarié","Paul Exemple","« Lu et approuvé »"]}
+
+===== Contrat simple =====
+[title] Contrat de travail à durée indéterminée
+[subtitle] Convention collective nationale des hôtels, cafés, restaurants (HCR) du 30 avril 1997 · IDCC 1979
+[heading] Entre les soussignés
+[para] La société Exemple Restauration (SAS), SIRET 98765432100011, code APE 5610A, cotisations versées à l'URSSAF Île-de-France, exploitant l'établissement Le Bistrot Exemple situé 1 rue de l'Exemple 75000 Paris, représentée par DUPONT Alex en qualité de co-gérant,
+[para] ci-après « l'Employeur », d'une part,
+[para] et
+[para] Monsieur Paul Exemple, né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne, demeurant 3 avenue Fictive 75000 Paris, titulaire du titre Carte de séjour n° X1 valable jusqu'au 12 mai 2028,
+[para] ci-après « le Salarié », d'autre part.
+[para] Il a été convenu ce qui suit.
+[heading] Article 1 · Engagement
+[para] Le Salarié est engagé à compter du 1er février 2026 en qualité de Chef de rang, niveau II, échelon 1, statut employé selon la grille de la convention collective HCR. La relation de travail est régie par le Code du travail et par cette convention collective, consultable sur le lieu de travail.
+[heading] Article 2 · Période d'essai
+[para] Le contrat ne deviendra définitif qu'à l'issue d'une période d'essai se terminant le 31 mars 2026, pendant laquelle chaque partie peut y mettre fin en respectant le délai de prévenance prévu par les articles L. 1221-25 et L. 1221-26 du Code du travail.
+[heading] Article 3 · Lieu de travail
+[para] Le Salarié exercera ses fonctions à l'établissement Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris.
+[heading] Article 4 · Durée du travail
+[para] La durée hebdomadaire de travail est fixée à 39 heures, soit 169 heures par mois. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.
+[para] Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.
+[heading] Article 5 · Rémunération
+[para] Le Salarié percevra un salaire mensuel brut de 2 100,00 € pour 169 heures mensuelles.
+[para] Les repas pris dans l'établissement pendant le service constituent un avantage en nature, évalué selon le barème en vigueur et mentionné sur le bulletin de paie.
+[heading] Article 6 · Congés payés
+[para] Le Salarié bénéficie des congés payés prévus par la loi, soit 2,5 jours ouvrables par mois de travail effectif, pris aux dates fixées en accord avec l'Employeur.
+[heading] Article 7 · Protection sociale
+[para] Le Salarié relève des régimes de protection sociale en vigueur dans l'entreprise (retraite complémentaire : Retraite Exemple ; prévoyance : Prévoyance Exemple ; complémentaire santé : Mutuelle Exemple). Service de prévention et de santé au travail : Santé Exemple.
+[heading] Article 8 · Obligations professionnelles
+[para] Le Salarié s'engage à respecter le règlement intérieur s'il existe, les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont il aurait connaissance dans l'exercice de ses fonctions.
+[heading] Article 9 · Fin du contrat
+[para] Le contrat peut être rompu par l'une ou l'autre des parties dans les conditions prévues par le Code du travail et la convention collective, notamment quant au préavis.
+[para] Fait en deux exemplaires originaux, à Paris, le ____________________.
+[signatures]  {"left":["L'Employeur","DUPONT Alex","co-gérant"],"right":["Le Salarié","Paul Exemple","« Lu et approuvé »"]}
+
+===== Avenant de durée =====
+[title] AVENANT AU CONTRAT DE TRAVAIL
+[subtitle] Modification de la durée du travail et de la rémunération
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] ENTRE
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[para] Les cotisations de sécurité sociale sont versées à l'organisme suivant : URSSAF Île-de-France, sous le numéro 117000000000.
+[para] Ci-après « la Société » ou « l'Employeur »
+[heading] ET
+[heading] LE SALARIÉ
+[para] EXEMPLE Paul {"bold":true}
+[para] Adresse : 3 avenue Fictive 75000 Paris
+[para] Né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne
+[para] Numéro de sécurité sociale : en cours d'attribution
+[para] Lié à la Société par un contrat de travail à durée indéterminée signé le 1er février 2026, actuellement au poste de Chef de rang, catégorie niveau/échelon niveau II, échelon 1.
+[para] Ci-après « EXEMPLE Paul » ou « le Salarié »
+[para] Ci-après ensemble « les Parties »
+[title] IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT
+[heading] ARTICLE 1 — RAPPEL DU CONTRAT INITIAL
+[para] Le Salarié est lié à la Société par un contrat de travail à durée indéterminée signé le 1er février 2026, toujours en vigueur à ce jour. Le présent avenant a pour objet de modifier la durée du travail et la rémunération du salarié, dans les conditions fixées ci-après. Sauf dispositions expressément modifiées par le présent avenant, l'intitulé de poste, la qualification, le lieu de travail et l'ensemble des autres clauses du contrat de travail initial et de ses avenants demeurent pleinement applicables.
+[heading] ARTICLE 2 — MODIFICATION DE LA DURÉE DU TRAVAIL
+[para] À compter du 1er juillet 2026, la durée du travail du salarié est modifiée comme suit :
+[list]  {"items":["Ancienne durée du travail : 169 heures par mois (39 heures par semaine)","Nouvelle durée du travail : 106,17 heures par mois (24,5 heures par semaine)"]}
+[para] La durée du travail est répartie entre les jours de la semaine comme suit : lundi à jeudi. Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant EXEMPLE au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.
+[para] Cette nouvelle durée du travail est fixée conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997, notamment en matière de majoration des heures supplémentaires.
+[heading] ARTICLE 3 — MODIFICATION DE LA RÉMUNÉRATION
+[para] La rémunération du salarié est modifiée comme suit à compter du 1er juillet 2026 :
+[list]  {"items":["Ancien salaire brut mensuel : 2 100,00 €","Nouveau salaire brut mensuel : 1 433,30 €"]}
+[para] Cette rémunération continuera de lui être versée à l'échéance de chaque mois.
+[heading] ARTICLE 4 — ACCORD EXPRÈS DU SALARIÉ
+[para] EXEMPLE accepte expressément les modifications portant sur sa durée du travail et sa rémunération. Le présent avenant est conclu d'un commun accord entre les Parties et entre en vigueur à la date mentionnée ci-dessus.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Lu et approuvé »)","","Signature :"]}
+[para] En signant électroniquement le présent avenant, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent avenant vaut mention manuscrite « Lu et approuvé ». {"size":8}
+
+===== Avenant de poste =====
+[title] CONTRAT DE TRAVAIL — AVENANT
+[subtitle] Régularisation de l'intitulé de poste
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] ENTRE
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[para] Ci-après « la Société » ou « l'Employeur »
+[heading] ET
+[heading] LE SALARIÉ
+[para] EXEMPLE Paul {"bold":true}
+[para] Adresse : 3 avenue Fictive 75000 Paris
+[para] Né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne
+[para] Employé depuis le 1er février 2026
+[para] Ci-après « EXEMPLE Paul » ou « le Salarié »
+[title] IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT
+[heading] ARTICLE 1 — OBJET
+[para] Le présent avenant a pour objet de régulariser, d'un commun accord entre les parties, l'intitulé de poste d'EXEMPLE Paul au sein du Bistrot Exemple.
+[para] Date d'effet du présent avenant : 1er juillet 2026
+[heading] ARTICLE 2 — SITUATION ACTUELLE
+[para] Jusqu'à la date d'effet du présent avenant, EXEMPLE portait l'intitulé de poste suivant :
+[list]  {"items":["Intitulé de poste actuel : Commis de cuisine"]}
+[para] Sa qualification et sa rémunération brute mensuelle, fixées par l'avenant du 1er juillet 2026, restent inchangées.
+[heading] ARTICLE 3 — NOUVELLE SITUATION
+[para] À compter de la date d'effet mentionnée à l'article 1, EXEMPLE portera le nouvel intitulé de poste suivant :
+[list]  {"items":["Nouvel intitulé de poste : Second de cuisine"]}
+[para] Cette modification est purement formelle : elle est sans incidence sur la qualification, la rémunération brute mensuelle et la durée du travail du salarié, qui restent celles fixées par l'avenant du 1er juillet 2026.
+[heading] ARTICLE 4 — MAINTIEN DES AUTRES DISPOSITIONS
+[para] Toutes les autres clauses du contrat de travail initial et de l'avenant du 1er juillet 2026, non modifiées par le présent avenant, demeurent applicables sans changement : qualification, rémunération, durée du travail, lieu de travail, congés payés, avantages en nature, mutuelle et prévoyance, ainsi que l'ensemble des dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997.
+[heading] ARTICLE 5 — ANCIENNETÉ
+[para] Le présent avenant n'a aucune incidence sur l'ancienneté d'EXEMPLE, qui demeure calculée depuis le 1er février 2026.
+[heading] ARTICLE 6 — ACCORD DES PARTIES
+[para] Le présent avenant est conclu d'un commun accord entre les parties, qui reconnaissent avoir été pleinement informées de ses conditions et de ses effets. Il est établi en deux exemplaires originaux, un pour chaque partie.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Lu et approuvé, bon pour accord »)","","Signature :"]}
+[para] En signant électroniquement le présent avenant, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent avenant vaut mention manuscrite « Lu et approuvé ». {"size":8}
+
+===== Avenant simple =====
+[title] Avenant n° 1 au contrat de travail
+[subtitle] Contrat CDI du 1er février 2026 · convention collective HCR (IDCC 1979)
+[heading] Entre les soussignés
+[para] La société Exemple Restauration (SAS), SIRET 98765432100011, code APE 5610A, cotisations versées à l'URSSAF Île-de-France, exploitant l'établissement Le Bistrot Exemple situé 1 rue de l'Exemple 75000 Paris, représentée par DUPONT Alex en qualité de co-gérant,
+[para] ci-après « l'Employeur », d'une part,
+[para] et
+[para] Monsieur Paul Exemple, né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne, demeurant 3 avenue Fictive 75000 Paris, titulaire du titre Carte de séjour n° X1 valable jusqu'au 12 mai 2028,
+[para] ci-après « le Salarié », d'autre part.
+[heading] Article 1 · Objet
+[para] D'un commun accord, les parties conviennent de modifier comme suit le contrat de travail, à compter du 1er juillet 2026 :
+[list]  {"items":["Emploi : Commis de cuisine (au lieu de Chef de rang).","Durée du travail : 24,5 heures par semaine, soit 106,17 heures par mois (au lieu de 39 heures).","La durée du travail est répartie entre les jours de la semaine comme suit : lundi à jeudi. Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant le salarié au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.","Rémunération : 13,50 € brut de l'heure, soit 1 433,30 € brut par mois (au lieu de 2 100,00 € brut par mois)."]}
+[heading] Article 2 · Autres dispositions
+[para] Toutes les autres clauses du contrat de travail et de ses avenants antérieurs demeurent inchangées.
+[para] Fait en deux exemplaires originaux, à Paris, le ____________________.
+[signatures]  {"left":["L'Employeur","DUPONT Alex","co-gérant"],"right":["Le Salarié","Paul Exemple","« Lu et approuvé »"]}
+
+===== Avertissement pour retards =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris {"size":9}
+[para] EXEMPLE Paul
+3 avenue Fictive 75000 Paris {"align":"right"}
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[space]  {"size":10}
+[para] Objet : Avertissement — Retards répétés {"bold":true}
+[space]  {"size":6}
+[para] EXEMPLE Paul,
+[para] Le présent courrier constitue un premier avertissement. {"bold":true}
+[para] Nous avons été amenés à constater que vous vous êtes présenté en retard à votre poste de travail à plusieurs reprises, et notamment le 20 novembre 2026 (x), sans justification valable portée à notre connaissance.
+[para] Nous vous rappelons que le respect des horaires de travail et des plannings communiqués via l'application ALTAIR constitue une obligation essentielle de votre contrat de travail.
+[para] Ce comportement perturbe l'organisation du service et n'est pas conforme à ce que nous sommes en droit d'attendre de votre part. Nous vous demandons de veiller, à l'avenir, à respecter scrupuleusement vos horaires de prise de poste.
+[para] Nous attirons votre attention sur le fait qu'en cas de renouvellement de ce type de manquement, nous serions contraints d'envisager une sanction plus sévère, pouvant aller jusqu'au licenciement.
+[para] Nous vous informons que vous disposez de la possibilité de nous faire connaître vos observations écrites sur les faits qui vous sont reprochés.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Les Ressources Humaines","Agissant par délégation de la Direction","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Reçu en main propre le … »)","","Signature :"]}
+
+===== Avertissement pour vol =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris {"size":9}
+[para] EXEMPLE Paul
+3 avenue Fictive 75000 Paris {"align":"right"}
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[space]  {"size":10}
+[para] Objet : Avertissement — Vol {"bold":true}
+[space]  {"size":6}
+[para] EXEMPLE Paul,
+[para] Le présent courrier constitue un deuxième avertissement. {"bold":true}
+[para] Nous avons été amenés à constater, le 20 novembre 2026, les faits suivants : x
+[para] Ces faits sont susceptibles de caractériser une appropriation non autorisée de biens appartenant à l'établissement, en violation de votre obligation de loyauté envers la Société.
+[para] De tels agissements sont particulièrement graves et ne sauraient être tolérés au sein de notre établissement.
+[para] Nous vous précisons que la Direction se réserve le droit d'engager, en cas de renouvellement ou de faits d'une gravité équivalente, une procédure disciplinaire pouvant aller jusqu'au licenciement, ainsi que toute action judiciaire utile à la sauvegarde de ses intérêts.
+[para] Nous vous informons que vous disposez de la possibilité de nous faire connaître vos observations écrites sur les faits qui vous sont reprochés.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Les Ressources Humaines","Agissant par délégation de la Direction","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Reçu en main propre le … »)","","Signature :"]}
+
+===== Autre avertissement =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris {"size":9}
+[para] EXEMPLE Paul
+3 avenue Fictive 75000 Paris {"align":"right"}
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[space]  {"size":10}
+[para] Objet : Avertissement {"bold":true}
+[space]  {"size":6}
+[para] EXEMPLE Paul,
+[para] Le présent courrier constitue un troisième avertissement. {"bold":true}
+[para] Nous avons été amenés à constater, le 20 novembre 2026, les faits suivants : x
+[para] Ce comportement n'est pas conforme à vos obligations contractuelles ni à ce que nous sommes en droit d'attendre de votre part. Nous vous demandons d'y remédier sans délai.
+[para] Nous attirons votre attention sur le fait qu'en cas de renouvellement, nous serions contraints d'envisager une sanction plus sévère, pouvant aller jusqu'au licenciement.
+[para] Nous vous informons que vous disposez de la possibilité de nous faire connaître vos observations écrites sur les faits qui vous sont reprochés.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Les Ressources Humaines","Agissant par délégation de la Direction","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention manuscrite « Reçu en main propre le … »)","","Signature :"]}
+
+===== Fin d'essai =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris {"size":9}
+[para] EXEMPLE Paul
+3 avenue Fictive 75000 Paris {"align":"right"}
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[space]  {"size":10}
+[para] Objet : Rupture de la période d'essai {"bold":true}
+[space]  {"size":6}
+[para] EXEMPLE Paul,
+[para] Vous avez été engagé au sein de notre société Le Bistrot Exemple suivant un contrat de travail à durée indéterminée en date du 1er février 2026, en qualité de Chef de rang.
+[para] Votre période d'essai, d'une durée de 2 mois, devait initialement prendre fin le 31 mars 2026.
+[para] Par la présente, nous vous informons de notre décision de mettre fin, de manière anticipée, à votre période d'essai.
+[para] Votre période d'essai prendra fin le 10 mars 2026 au soir. Le délai de prévenance de 1 mois prévu par l'article L1221-25 du Code du travail n'étant pas entièrement respecté, vous percevrez une indemnité compensatrice égale aux salaires et avantages que vous auriez perçus jusqu'au 28 décembre 2026, indemnité de congés payés comprise.
+[para] En conséquence, votre contrat de travail prendra fin à cette même date.
+[para] Nous vous remercions pour le travail accompli au sein de notre établissement et vous prions d'agréer, EXEMPLE Paul, l'expression de nos salutations distinguées.
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Les Ressources Humaines","Agissant par délégation de la Direction","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","","","Signature :"]}
+
+===== Essai renouvelé =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris {"size":9}
+[para] EXEMPLE Paul
+3 avenue Fictive 75000 Paris {"align":"right"}
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[space]  {"size":10}
+[para] Objet : Renouvellement de la période d'essai {"bold":true}
+[space]  {"size":6}
+[para] EXEMPLE Paul,
+[para] Conformément à l'article L1221-21 du Code du travail et sous réserve de votre accord exprès, votre période d'essai prévue dans le contrat de travail signé le 1er février 2026, arrivant à échéance le 31 mars 2026, est renouvelée pour une durée de 2 mois, conformément aux dispositions contractuelles et à la Convention collective nationale des Hôtels, Cafés, Restaurants (HCR).
+[para] Elle prendra fin le 31 mai 2026.
+[para] Nous vous rappelons que la période d'essai, renouvellement inclus, s'entend comme une période de travail effectif. En cas de suspension du contrat de travail (maladie, congés, etc.), celle-ci sera prolongée d'une durée équivalente.
+[para] Durant cette période, chacune des Parties pourra mettre fin au contrat de travail sans indemnité, sous réserve du respect du délai de prévenance applicable.
+[para] Nous vous remercions de bien vouloir nous retourner ce document signé avant le terme de la période d'essai initiale, précédé de la mention manuscrite « Lu et approuvé, bon pour accord ».
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Les Ressources Humaines","Agissant par délégation de la Direction","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(« Lu et approuvé, bon pour accord »)","","Signature :"]}
+
+===== Attestation de travail =====
+[title] ATTESTATION DE TRAVAIL
+[subtitle] Attestation de travail — Hors période d'essai
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[space]  {"size":8}
+[para] Je soussigné Monsieur DUPONT Alex, agissant en qualité de co-gérant de la Société Exemple Restauration, dont l'établissement Le Bistrot Exemple est situé 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321,
+[para] atteste par la présente qu'EXEMPLE Paul, né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne, est employé au sein de notre établissement depuis le 1er février 2026, en qualité de Chef de rang.
+[para] EXEMPLE Paul n'est pas en période d'essai.
+[para] La présente attestation est délivrée à l'intéressé pour faire valoir ce que de droit.
+[para] Fait à Paris le 28 novembre 2026 à 17h20
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature et cachet de l'employeur :"],"right":[]}
+
+===== Attestation simple =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris
+SIRET 98765432100011 {"size":9}
+[space]  {"size":30}
+[title] Attestation employeur
+[space]  {"size":18}
+[para] Je soussigné(e), DUPONT Alex, agissant en qualité de co-gérant de la société Exemple Restauration, atteste que Monsieur Paul Exemple, né le 12 mai 1990, a été employé par notre société du 1er février 2026 au 31 octobre 2026, en dernier lieu en qualité de Chef de rang.
+[para] La présente attestation est délivrée à la demande de l'intéressé(e) pour servir et valoir ce que de droit.
+[space]  {"size":18}
+[para] Fait à Paris, le 28 novembre 2026. {"align":"right"}
+[signatures]  {"left":[],"right":["DUPONT Alex","co-gérant","Signature et cachet"]}
+
+===== Certificat de travail =====
+[para] Exemple Restauration
+Le Bistrot Exemple
+1 rue de l'Exemple 75000 Paris
+SIRET 98765432100011 · APE 5610A {"size":9}
+[space]  {"size":30}
+[title] Certificat de travail
+[space]  {"size":18}
+[para] Je soussigné(e), DUPONT Alex, agissant en qualité de co-gérant de la société Exemple Restauration, certifie avoir employé Monsieur Paul Exemple, né le 12 mai 1990, du 1er février 2026 au 31 octobre 2026, en qualité de :
+[list]  {"items":["Chef de rang (niveau II, échelon 1) du 1er février 2026 au 31 octobre 2026"]}
+[para] L'intéressé(e) peut bénéficier du maintien à titre gratuit des garanties de complémentaire santé et de prévoyance (portabilité, article L. 911-8 du Code de la sécurité sociale), sous réserve d'être indemnisé(e) par l'assurance chômage.
+[para] Monsieur Paul Exemple nous quitte libre de tout engagement.
+[space]  {"size":18}
+[para] Fait à Paris, le 28 novembre 2026, pour servir et valoir ce que de droit. {"align":"right"}
+[signatures]  {"left":[],"right":["DUPONT Alex","co-gérant","Signature et cachet"]}
+
+===== Demande d'acompte =====
+[title] DEMANDE D'ACOMPTE SUR SALAIRE
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] LE SALARIÉ DEMANDEUR
+[para] EXEMPLE Paul {"bold":true}
+[para] Poste occupé : Chef de rang
+[para] Établissement : Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris
+[para] Je soussigné EXEMPLE Paul, présent au sein de la Société Exemple Restauration depuis le 1er février 2026, sollicite par la présente le versement d'un acompte sur mon salaire, dans les conditions précisées ci-dessous.
+[heading] MONTANT DE L'ACOMPTE DEMANDÉ
+[list]  {"items":["Montant demandé : 250,50 €","Soit en toutes lettres : deux-cent-cinquante euros et cinquante centimes","Au titre du mois de : décembre 2026"]}
+[para] Cet acompte, une fois versé, sera déduit de la prochaine échéance de paie du Salarié, conformément aux dispositions légales et conventionnelles applicables.
+[para] Un salarié mensualisé a droit, sur demande à partir de la seconde quinzaine du mois, à un acompte égal à la moitié de son salaire mensuel (article L3242-1 du Code du travail). Tout autre montant est soumis à l'accord de la Direction.
+[space]  {"size":12}
+[signatures]  {"left":["Le Salarié","EXEMPLE Paul","","Signature :"],"right":["Pour la Société (pour accord)","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","","Signature et cachet :"]}
+
+===== Solde de tout compte =====
+[title] REÇU POUR SOLDE DE TOUT COMPTE
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[heading] L'EMPLOYEUR
+[para] La Société Exemple Restauration,
+[para] Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris, immatriculée au RCS NANTERRE sous le numéro 987654321, représentée par Monsieur DUPONT Alex agissant en qualité de co-gérant et ayant tous pouvoirs à cet effet.
+[heading] LE SALARIÉ
+[para] EXEMPLE Paul {"bold":true}
+[para] Adresse : 3 avenue Fictive 75000 Paris
+[para] Né le 12 mai 1990 à Tunis (Tunisie), de nationalité tunisienne
+[para] Employé depuis le 1er février 2026
+[para] Ci-après « EXEMPLE Paul » ou « le Salarié »
+[space]  {"size":6}
+[para] Je soussigné EXEMPLE Paul, employé par la Société Exemple Restauration du 1er février 2026 au 31 octobre 2026 en qualité de Chef de rang, au titre d'un contrat de travail à durée indéterminée, reconnais avoir reçu de la Société, pour solde de tout compte, la somme de 2 410,25 € (deux-mille-quatre-cent-dix euros et vingt-cinq centimes), en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.
+[heading] DÉTAIL DES SOMMES VERSÉES (MONTANTS BRUTS DU DERNIER BULLETIN)
+[table]  {"columns":[{"label":"Nature","width":3},{"label":"Montant","width":1,"align":"right"}],"rows":[["Salaire et accessoires du dernier mois travaillé","2 100,00 €"],["Indemnité compensatrice de congés payés","310,25 €"],["Total","2 410,25 €"]],"size":9}
+[para] Le présent reçu est établi en double exemplaire, dont un est remis au salarié. Il peut être dénoncé dans les six mois qui suivent sa signature, délai au-delà duquel il devient libératoire pour l'employeur pour les sommes qui y sont mentionnées (article L1234-20 du Code du travail).
+[para] Le certificat de travail et l'attestation destinée à France Travail sont remis à l'intéressé avec le présent reçu (l'attestation France Travail est transmise par la déclaration sociale nominative du logiciel de paie).
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Monsieur DUPONT Alex","Agissant en qualité de co-gérant","et ayant tous pouvoirs à cet effet","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(précédé de la mention « Pour solde de tout compte »)","","Signature :"]}
+[para] En signant électroniquement le présent reçu, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent reçu vaut mention manuscrite « Lu et approuvé ». {"size":8}
+[para] Modèle ALTAIR à faire valider par un professionnel (expert-comptable ou conseil) avant usage. {"size":8}
+
+===== Relevé d'heures =====
+[title] RELEVÉ D'HEURES MENSUEL
+[subtitle] octobre 2026 · EXEMPLE Paul · Chef de rang
+[para] À Paris le 28 novembre 2026 à 17h20 {"align":"right"}
+[para] Exemple Restauration · Le Bistrot Exemple, 1 rue de l'Exemple 75000 Paris {"size":9}
+[heading] HEURES DU MOIS D'OCTOBRE 2026
+[para] Contrat : CDI
+[table]  {"columns":[{"label":"Jour","width":1.1},{"label":"Planifié","width":2.2},{"label":"Pointé","width":1.8},{"label":"Absence","width":1},{"label":"Retenu","width":0.9,"align":"right"},{"label":"Source","width":0.9}],"rows":[["lun. 12/10","-","-","CP","-",""]],"size":7.5}
+[heading] TOTAUX
+[table]  {"columns":[{"label":"Semaine","width":2},{"label":"Planifié","width":1,"align":"right"},{"label":"Retenu","width":1,"align":"right"}],"rows":[["du jeu. 01/10 au dim. 04/10","0 h 00","0 h 00"],["du lun. 05/10 au dim. 11/10","0 h 00","0 h 00"],["du lun. 12/10 au dim. 18/10","0 h 00","0 h 00"],["du lun. 19/10 au dim. 25/10","0 h 00","0 h 00"],["du lun. 26/10 au sam. 31/10","0 h 00","0 h 00"],["Total du mois","0 h 00","0 h 00"]],"size":8.5}
+[para] Écart retenu - planifié : 0 h 00. {"size":9}
+[para] Heures retenues : shift validé par le responsable, sinon pointage, sinon planning. Les semaines à cheval sur deux mois ne comptent ici que les jours du mois ; les heures complémentaires et supplémentaires sont détaillées dans la préparation de paie. Ce relevé n'est pas un bulletin de paie. {"size":8}
+[space]  {"size":12}
+[signatures]  {"left":["Pour la Société","Les Ressources Humaines","Agissant par délégation de la Direction","","Signature :"],"right":["Le Salarié","EXEMPLE Paul","(« Relevé conforme »)","","Signature :"]}
+[para] En signant électroniquement le présent relevé, EXEMPLE Paul accepte expressément le recours à la signature électronique ainsi que la transmission dématérialisée des documents contractuels. La signature électronique du présent relevé vaut mention manuscrite « Lu et approuvé ». {"size":8}

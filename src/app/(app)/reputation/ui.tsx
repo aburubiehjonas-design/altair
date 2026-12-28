@@ -1,4 +1,5 @@
 import { apercu } from "@/lib/format/apercu";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { Badge } from "@/components/ui/primitives";
 import { dateFr } from "@/lib/format/premier-du-mois";
 export const frDay = (iso: string) =>
@@ -35,6 +36,7 @@ export function GoogleReplyBadge({
         Refusée par Google
       </Badge>
     );
+  if (pub?.lastError === REVIEW_GONE) return <Badge tone="neutral">Avis supprimé de Google</Badge>;
   if (pub?.status === "published" && pub.googleReplyState === "DELETED")
     return <Badge tone="warning">Plus sur Google</Badge>;
   if (origin === "auto" || pub?.status === "published") return <Badge tone="success">Publiée sur Google</Badge>;

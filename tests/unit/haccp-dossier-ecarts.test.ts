@@ -17,6 +17,7 @@ const row = (over: Partial<typeof gap>, closedByName: string | null = null) => {
   const [, table] = correctiveBlocks(
     {
       corrective: [{ action: { ...gap, ...over }, closedByName, createdByName: null, proposedByName: "Léa" }],
+      pannes: new Map(),
     } as unknown as DossierRows,
     { from: "2026-12-01", to: "2026-12-31" } as never,
   );

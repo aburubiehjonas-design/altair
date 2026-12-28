@@ -542,6 +542,13 @@ export const demandeJoursDeCouverts = (texte: string): boolean =>
     ici(
       "quels? jours?|(?:meilleure?|pire|plus (?:gros|grosse|fort|forte|calme|faible)|mauvaise?) (?:jour|journee)|jours? de la semaine|(?<!les |des |en )jours? de semaine|(?:jour|journee) (?:ou|avec) .*(?:plus|moins)",
     ).test(texte));
+/** « Quel jour j'ai le meilleur ticket moyen ? », « ticket moyen par jour » : chaque jour au ticket, et non aux ventes (C19-449). */
+export const demandeTicketParJour = (texte: string): boolean =>
+  ici("(?:tickets?|paniers?) moyens?|depense moyenne (?:par |d un )?(?:client|couvert)").test(texte) &&
+  ici("quels? jours?|(?:par|chaque|selon le|du) jour|jours? de la semaine").test(texte) &&
+  !ici("services?|midis?|soirs?|heures?|plus de|moins de|au dessus|en dessous|objectif|pour (?:avoir|faire)").test(
+    texte,
+  );
 /** « Combien de couverts par jour » : une moyenne de couverts, sans les ventes de chaque jour de la semaine. */
 export const demandeCouvertsParJour = (texte: string): boolean =>
   DES_CLIENTS.test(texte) && !AUTRE_QUE_CLIENTS.test(texte) && ici("(?:par|chaque) jour(?:nee)?").test(texte);

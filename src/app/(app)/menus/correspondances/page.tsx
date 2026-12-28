@@ -1,6 +1,7 @@
 import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDays, type Period } from "@/lib/finance";
@@ -117,7 +118,13 @@ export default async function MappingsPage({
       ) : (
         <>
           {byName.length > 0 && <MemeNom byName={byName} canMap={canMap} selection={scope.selection} period={period} />}
-          <SansFiche unmapped={unmapped} showAmounts={sold.showAmounts} canMap={canMap} recipes={recipeOptions} />
+          <SansFiche
+            canCreate={!droitManquant(s.ctx, "/menus/nouvelle")}
+            unmapped={unmapped}
+            showAmounts={sold.showAmounts}
+            canMap={canMap}
+            recipes={recipeOptions}
+          />
         </>
       )}
 

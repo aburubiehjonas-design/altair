@@ -4,6 +4,7 @@
  */
 
 import { cutText } from "@/lib/format/couper";
+import { offerShown } from "@/lib/billing/switch";
 import type { Permission } from "@/lib/auth/permissions";
 import { offerShown } from "@/lib/billing/switch";
 

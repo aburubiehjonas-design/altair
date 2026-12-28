@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import {
   approveGooglePost,
@@ -18,7 +18,12 @@ import {
 } from "@/lib/services/marketing/google-posts";
 import { correctOnGoogle } from "@/lib/services/marketing/google-posts-en-ligne";
 import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
-import { saveGooglePostSettings, setGooglePostAutopublish } from "@/lib/services/marketing/google-posts-reglages";
+import {
+  accessState,
+  publishReadiness,
+  saveGooglePostSettings,
+  setGooglePostAutopublish,
+} from "@/lib/services/marketing/google-posts-reglages";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -134,8 +139,18 @@ export async function createGooglePostAction(_p: FormState, f: FormData): Promis
   redirect(`/reputation/actualites/${id}?ok=1`);
 }
 
-const SOON =
-  "son heure est passée, elle part dans les 15 minutes, entre 8 h et 22 h, dès que l'accès Google est actif.";
+const PASSAGE = "dans 15 minutes au plus, entre 8 h et 22 h";
+const SOON = `son heure est passée, elle part ${PASSAGE}.`;
+/** Message de départ, ou la vraie raison de l'attente : l'arrêt d'urgence et une fiche non choisie étaient tus. */
+async function depart(ctx: AccessContext, id: string, fait: string, part: string): Promise<FormState> {
+  let ready;
+  try {
+    ready = publishReadiness(await accessState(ctx.organizationId, (await getGooglePost(ctx, id)).establishmentId));
+  } catch (e) {
+    return fail(e);
+  }
+  return done(ready.ready ? `${fait} : ${part}` : `${fait}, en attente. ${ready.text}`);
+}
 
 export async function updateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -146,7 +161,8 @@ export async function updateGooglePostAction(_p: FormState, f: FormData): Promis
     await updateGooglePost(s.ctx, str(f, "id"), { ...content(f), ...photo }, undefined, undefined, str(f, "vue"));
     const p = await getGooglePost(s.ctx, str(f, "id"));
     // Refusée par Google puis corrigée : elle repart, tout de suite si son heure est passée (C04-379).
-    if (p.status === "planifie" && p.scheduledFor.getTime() < Date.now()) return done(`Actualité modifiée : ${SOON}`);
+    if (p.status === "planifie" && p.scheduledFor.getTime() < Date.now())
+      return await depart(s.ctx, p.id, "Actualité modifiée", SOON);
   } catch (e) {
     return fail(e);
   }
@@ -163,7 +179,7 @@ export async function approveGooglePostAction(_p: FormState, f: FormData): Promi
   } catch (e) {
     return fail(e);
   }
-  return done(`Actualité validée : ${late ? SOON : "elle partira à son heure dès que l'accès Google est actif."}`);
+  return depart(s.ctx, str(f, "id"), "Actualité validée", late ? SOON : "elle partira à son heure.");
 }
 
 export async function cancelGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -185,7 +201,7 @@ export async function retryGooglePostAction(_p: FormState, f: FormData): Promise
   } catch (e) {
     return fail(e);
   }
-  return done("Nouvel essai au prochain passage (dans 15 minutes au plus, entre 8 h et 22 h).");
+  return depart(s.ctx, str(f, "id"), "Nouvel essai prévu", `${PASSAGE}.`);
 }
 
 export async function publishGooglePostNowAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -196,7 +212,7 @@ export async function publishGooglePostNowAction(_p: FormState, f: FormData): Pr
   } catch (e) {
     return fail(e);
   }
-  return done("Publication au prochain passage (dans 15 minutes au plus, entre 8 h et 22 h).");
+  return depart(s.ctx, str(f, "id"), "Publication prévue", `${PASSAGE}.`);
 }
 
 export async function regenerateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1,8 +1,8 @@
 import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
-import { daysInPeriod, toDecimal, D, Money } from "@/lib/finance";
+import { daysInPeriod, formatEUR, toDecimal, D, Money } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode, type PeriodeLue, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
-import { cesJoursLa, demandeJoursDeCouverts, joursHabituels } from "@/lib/ialtair/precision";
+import { cesJoursLa, demandeJoursDeCouverts, demandeTicketParJour, joursHabituels } from "@/lib/ialtair/precision";
 import { majuscule } from "@/lib/ialtair/texte";
 import { type Bloc, valeur, evolution, type Chiffre, minuscule } from "@/lib/ialtair/reponse";
 import {
@@ -139,7 +139,69 @@ async function joursDeCouverts(d: Demande): Promise<Bloc | null> {
   });
 }
 
+/** « Quel jour j'ai le meilleur ticket moyen ? » : le ticket de chaque jour de la semaine, sur les tables assises (C19-449). */
+async function ticketsParJour(d: Demande): Promise<Bloc | null> {
+  const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?(?:la )?semaine(?! (?:derniere|passee))/g, "jour");
+  // « Quel jour de la semaine » : la semaine y nomme les jours, et non une période.
+  const dite = lirePeriode(texte, d.today) ?? (texte === d.texte ? d.periode : null);
+  const p = dite ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const v = await ventes(d, p.period);
+  const jours = [...v.assisParJour].filter(([, x]) => x.n > 0).sort(([a], [b]) => a.localeCompare(b));
+  if (jours.length < 2) return null;
+  // Moins de deux semaines : un jour de la semaine ne reposerait que sur une seule date.
+  const semaine = jours.length >= 14;
+  const parts = semaine
+    ? JOURS_FR.map((nom, i) => ({ nom, dates: jours.filter(([j]) => rangJour(j) === i) }))
+    : jours.map((x) => ({ nom: `${nomJour(x[0])} ${frDate(x[0])}`, dates: [x] }));
+  const lignes = parts.map(({ nom, dates }) => {
+    const n = dates.reduce((s, [, x]) => s + x.n, 0);
+    return {
+      nom,
+      jours: dates.length,
+      n,
+      ticket: n
+        ? Money.sum(dates.map(([, x]) => x.ttc))
+            .div(n)
+            .round()
+        : null,
+    };
+  });
+  const connus = lignes
+    .flatMap((x) => (x.ticket ? [{ ...x, ticket: x.ticket }] : []))
+    .sort((a, b) => b.ticket.compare(a.ticket));
+  const haut = connus[0],
+    bas = connus.at(-1);
+  if (!haut || !bas || haut === bas) return null;
+  const pire = /(?<= |^)(?:pire|moins|bas|basse|faibles?|mauvais)(?= |$)/.test(texte);
+  const dire = (x: typeof haut) => `le ${x.nom}, ${formatEUR(x.ticket)} TTC par couvert`;
+  const [un, deux] = pire ? [bas, haut] : [haut, bas];
+  const sans = v.parJour.size - jours.length;
+  return blocChiffres("couverts", d, p, {
+    titre: semaine ? "Ticket moyen par jour de la semaine" : "Ticket moyen, jour par jour",
+    texte: `Votre ticket moyen le plus ${pire ? "bas" : "haut"} : ${dire(un)}. Le plus ${pire ? "haut" : "bas"} : ${dire(deux)}.${absent(v.ticket) ? "" : ` En tout : ${valeur(v.ticket)}.`}`,
+    chiffres: [],
+    certitude: sans ? "partielle" : "sure",
+    sources: v.ca.sources,
+    aSavoir: [
+      ...(!dite ? ["Calculé sur les 8 dernières semaines entières."] : []),
+      ...(sans ? [`${pluriel(sans, "jour")} de vente sans couvert connu : non compté${sans > 1 ? "s" : ""}.`] : []),
+    ],
+    tableau: {
+      colonnes: ["Jour", "Ticket moyen TTC", semaine ? "Jours comptés" : "Couverts"],
+      nombres: [1, 2],
+      lignes: lignes.map((x) => [
+        majuscule(x.nom),
+        x.ticket ? formatEUR(x.ticket) : "Donnée manquante",
+        String(semaine ? x.jours : x.n),
+      ]),
+    },
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 export const couverts: Reponseur = async (d) => {
+  const auTicketDuJour = demandeTicketParJour(d.texte) ? await ticketsParJour(d) : null;
+  if (auTicketDuJour) return auTicketDuJour;
   const enCouverts = demandeJoursDeCouverts(d.texte) ? await joursDeCouverts(d) : null;
   if (enCouverts) return enCouverts;
   const sortes = deuxSortesDeJours(d.texte);

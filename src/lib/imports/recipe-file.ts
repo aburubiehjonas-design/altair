@@ -220,8 +220,20 @@ function lossOf(kept: string): string {
 }
 const RECIPE_TITLE = /^(designation|libelle|intitule|titre)s?$/;
 /** Lignes de total d'un tableur : ni une fiche, ni un ingrédient (« TOTAL » devenait un produit de la recette, C03-395). */
-const TOTAL_LINE =
-  /^(sous )?total( general| recette| fiche| plat)?( des?)?( matieres?| ingredients?)?( premieres?)?( ht| ttc)?$|^(cout|poids) (total|matieres?)( ht)?$/;
+const TOTAL_WORDS = new Set(
+  "total totaux sous general recette recettes fiche fiches plat plats portion portions matiere matieres premiere premieres ingredient ingredients produit produits cout couts poids prix montant quantite quantites qte brut brute bruts net nette nets cuit cru ht ttc de du des d la le les l par en kg g".split(
+    " ",
+  ),
+);
+function isTotalLine(label: string): boolean {
+  const words = normalizeLabel(label).split(" ").filter(Boolean);
+  // « Total Quiche surprise » garde un mot inconnu : c'est un nom. Sans « total », seuls « Coût matière » et « Poids net » en sont.
+  return (
+    words.length > 0 &&
+    words.every((w) => TOTAL_WORDS.has(w)) &&
+    (words.some((w) => /^tota(l|ux)$/.test(w)) || /^(cout|poids)$/.test(words[0]!))
+  );
+}
 /** Unité écrite dans le titre de la colonne : « Quantité (kg) », « Poids en g ». Deux unités (« kg/L ») : à préciser par ligne. */
 function headUnit(head: string): string {
   const units = new Set(head.split(" ").filter((w) => /^(kg|kilos?|g|gr|grammes?|l|litres?|dl|cl|ml)$/.test(w)));
@@ -281,7 +293,7 @@ export function extractRecipes(table: string[][]): {
     const name = cell(r, "recipe");
     const ingredient = cell(r, "ingredient");
     if (!name && !ingredient) continue;
-    if (TOTAL_LINE.test(normalizeLabel(ingredient || name))) continue;
+    if (isTotalLine(ingredient || name)) continue;
     if (name && (!cur || cleNom(name) !== cleNom(cur.name))) {
       const existing = recipes.find((x) => cleNom(x.name) === cleNom(name));
       cur = existing ?? {
