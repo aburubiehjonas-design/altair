@@ -41,10 +41,15 @@ export const raccourcisOraux = (texte: string): string =>
       /^combien (?:on |je |nous )?(?:fait|fais|faisons|vend|vends)(?: on)? par (?:serveuse|serveur|employe|salarie|personne en salle)$/,
       "ventes par serveur",
     )
-    // « La TVA de chaque trimestre » : la même question que « TVA par trimestre » (C19-477).
+    // « La TVA de chaque trimestre », « le CA de chaque mois » : la même question que « par trimestre » (C19-477, C19-483).
     .replace(
-      /^((?:la |les |le |ma |mes |mon )?(?:tva|couverts|tickets? moyens?)) (?:de |pour |a )?chaque (mois|trimestre|semestre)(?= |$)/,
+      /(?<= |^)(ca|chiffre d affaires|ventes?|marges?(?: brutes?)?|benefices?|resultats?|tva|couverts|tickets? moyens?|charges|depenses|achats|masse salariale) (?:de |pour |a )?chaque (jour|semaine|mois|trimestre|semestre)(?= |$)/,
       "$1 par $2",
+    )
+    // « Le CA de chaque restaurant » : un chiffre par adresse, et non un article nommé « chaque restaurant » (C19-482).
+    .replace(
+      /(?<= |^)(ca|chiffre d affaires|ventes?|marges?(?: brutes?)?|benefices?|resultats?|tva|couverts|tickets? moyens?|charges|depenses|achats|masse salariale|cout matiere) (?:de |pour |dans |a )?(?:chaque|chacun de (?:mes|nos)|chacun des|chacune de (?:mes|nos)|chacune des) (?:restaurant|etablissement|adresse|site)s?(?= |$)/,
+      "$1 par restaurant",
     )
     // « Le café vend combien par mois », l'adresse déjà lue ; « combien se vend le café », le produit.
     .replace(/^(?:(?:le|la|l) )?(?:vend|fait) combien par (mois|semaine|jour)$/, "ca moyen par $1")

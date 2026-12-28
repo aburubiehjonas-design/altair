@@ -183,7 +183,9 @@ function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[];
                 {x.nextDate ? fr(x.nextDate) : "Aucune"}
                 {x.endsOn && <span className="block text-xs text-muted">se termine le {fr(x.endsOn)}</span>}
                 {subscriptionDueSoon(x, today) && (
-                  <span className="block text-xs text-accent">dans moins de 7 jours</span>
+                  <span className="block text-xs text-accent">
+                    {x.nextDate === today ? "aujourd'hui" : "dans moins de 7 jours"}
+                  </span>
                 )}
               </td>
               <td className="space-y-1">

@@ -239,7 +239,11 @@ export async function duerpReview(
   return { accident, changes: v ? duerpChanges((v.snapshot as DuerpSnapshot).units, d.units) : null };
 }
 
-/** Une unité ou un risque ajouté, modifié ou retiré après la dernière version publiée ? */
+/**
+ * Une unité ou un risque ajouté, modifié ou retiré après la dernière version publiée, publiée à `at` ? Un geste annulé (risque
+ * supprimé puis remis, action notée faite puis reprise) ne change rien : l'accueil, la cloche et le dossier du contrôleur
+ * demandaient quand même de publier (C06-373). Le contenu n'est comparé que si une ligne a bougé.
+ */
 export async function duerpChangedSince(
   organizationId: string,
   establishmentId: string,
@@ -253,7 +257,29 @@ export async function duerpChangedSince(
       .where(and(eq(t.organizationId, organizationId), eq(t.establishmentId, establishmentId), gt(t.updatedAt, at)))
       .limit(1);
   const [units, risks] = await allFor(dbx, [() => after(U), () => after(R)]);
-  return units.length + risks.length > 0;
+  if (!units.length && !risks.length) return false;
+  const [[last], nowUnits, nowRisks] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ snapshot: V.snapshot })
+        .from(V)
+        .where(and(eq(V.organizationId, organizationId), eq(V.establishmentId, establishmentId)))
+        .orderBy(desc(V.versionNo))
+        .limit(1),
+    () =>
+      dbx
+        .select()
+        .from(U)
+        .where(and(eq(U.organizationId, organizationId), eq(U.establishmentId, establishmentId), isNull(U.archivedAt))),
+    () =>
+      dbx
+        .select()
+        .from(R)
+        .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId), isNull(R.archivedAt))),
+  ]);
+  if (!last) return true;
+  const current = nowUnits.map((u) => ({ ...u, risks: nowRisks.filter((r) => r.unitId === u.id) }));
+  return duerpChanges((last.snapshot as DuerpSnapshot).units, current).length > 0;
 }
 
 /**
@@ -335,7 +361,8 @@ export async function duerpReminders(
           lte(R.actionDue, sql`${today}::date + ${within}::int`),
         ),
       )
-      .orderBy(asc(R.actionDue)),
+      // Même échéance : toujours la même action nommée d'un affichage à l'autre.
+      .orderBy(asc(R.actionDue), asc(R.createdAt), asc(R.id)),
     // Lignes retirées comprises : retirer un risque est aussi un changement à publier.
     dbx
       .select({ kept: sql<number>`count(*) filter (where ${R.archivedAt} is null)::int`, touched: max(R.updatedAt) })
@@ -352,7 +379,13 @@ export async function duerpReminders(
   const accident = last ? await accidentSince(organizationId, establishmentId, last.at, today, dbx) : null;
   const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
-  const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
+  const draft = !left
+    ? null
+    : !last
+      ? ("jamais" as const)
+      : touched > last.at && !old && (await duerpChangedSince(organizationId, establishmentId, last.at, dbx))
+        ? ("modifie" as const)
+        : null;
   return {
     publishedOn,
     old,

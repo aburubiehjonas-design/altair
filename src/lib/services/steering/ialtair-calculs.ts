@@ -382,6 +382,54 @@ async function achatsParSemaine(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
+/** « Mes achats par mois » : les factures de chaque mois, douze au plus (C19-485). */
+async function achatsDesMois(d: Demande): Promise<Bloc> {
+  const demandee = d.periode && moisDe(d.periode.period).length > 1 ? d.periode : null;
+  // Le mois en cours compte aussi, jusqu'à aujourd'hui : c'est souvent celui des dernières factures.
+  const annee = { from: monthOf(addDaysIso(monthOf(d.today).from, -330)).from, to: d.today };
+  const p: PeriodeLue = demandee ?? {
+    nature: "plage",
+    period: annee,
+    entiere: annee,
+    enCours: true,
+    dit: "les 12 derniers mois",
+    parDefaut: true,
+  };
+  const mois = moisDe(p.period);
+  const xs = await Promise.all(
+    mois.slice(-MOIS_MAX).map(async (m) => ({ m, r: await purchasesSummary(d.ctx, d.ids, m) })),
+  );
+  const connus = xs.filter((x) => x.r.invoiceCount);
+  return blocChiffres("achats", d, p, {
+    titre: "Achats par mois",
+    texte: connus.length
+      ? `${formatEUR(Money.sum(connus.map((x) => x.r.totalHt)))} HT d'achats en factures, sur ${pluriel(connus.length, "mois avec des factures", "mois avec des factures")}.`
+      : "Aucune facture d'achat sur ces mois. Pour les achats saisis en charges, demandez « Coût matière par mois ».",
+    chiffres: [],
+    certitude: connus.length ? "sure" : "absente",
+    sources: ["Achats › factures fournisseurs"],
+    ...(connus.length
+      ? {
+          tableau: {
+            colonnes: ["Mois", "Achats HT"],
+            nombres: [1],
+            lignes: xs.map(({ m, r }) => [
+              `${majuscule(nomMois(m.from))}${m.to === monthOf(m.from).to ? "" : ` (jusqu'au ${frDate(m.to)})`}`,
+              r.invoiceCount ? formatEUR(r.totalHt) : "Aucune facture",
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(demandee ? [] : ["Pas de période de plusieurs mois dans votre question : j'ai pris les 12 derniers mois."]),
+      ...(/(?:tri|se)mestre/.test(d.texte) ? ["Je montre chaque mois : je ne regroupe pas les achats."] : []),
+      ...(mois.length > MOIS_MAX ? [`Je montre les ${MOIS_MAX} derniers mois de la période.`] : []),
+      "Seules les factures présentes dans Achats comptent, avoirs déduits.",
+    ],
+    liens: [{ href: "/achats/factures", label: "Voir les factures" }],
+  });
+}
+
 /** « Mon meilleur week-end de l'année » : le samedi et le dimanche ensemble, classés. */
 async function parWeekEnd(d: Demande): Promise<Bloc> {
   const p = d.periode && nbJours(d.periode.period) > 7 ? d.periode : lirePeriode("cette annee", d.today)!;
@@ -426,8 +474,9 @@ async function parWeekEnd(d: Demande): Promise<Bloc> {
 }
 
 /** « Le CA semaine par semaine » : du lundi au dimanche ; une semaine coupée est montrée, pas classée. */
-async function semaines(d: Demande, { mesure, weekEnds }: De<"semaines">): Promise<Bloc> {
+async function semaines(d: Demande, { mesure, weekEnds, parMois }: De<"semaines">): Promise<Bloc> {
   if (weekEnds) return parWeekEnd(d);
+  if (parMois) return achatsDesMois(d);
   const huit = { from: weekOf(addDaysIso(d.today, -56)).from, to: weekOf(addDaysIso(d.today, -7)).to };
   const p: PeriodeLue =
     d.periode && d.periode.nature !== "jour" && d.periode.nature !== "semaine"
