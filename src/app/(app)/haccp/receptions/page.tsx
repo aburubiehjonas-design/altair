@@ -4,19 +4,22 @@ import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
-import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
+import { countReceptionControls, listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Contrôles à réception" };
 
-const LIGNES_MAX = 2000;
+/** Une année de livraisons tenait sur une page de 2,3 Mo, et s'arrêtait à 2 000 lignes (C10-138). */
+const PAGE_SIZE = 50;
 
 export default async function ReceptionsPage({
   searchParams,
@@ -24,11 +27,13 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams, { today: serviceDay(new Date()) });
-  const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period, undefined, LIGNES_MAX + 1);
-  // Une ligne de plus que le plafond : la page dit quand elle ne montre pas tout (C12-113).
-  const coupee = rows.length > LIGNES_MAX;
-  if (coupee) rows.pop();
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
+  const total = await countReceptionControls(s.ctx, scope.establishmentIds, scope.period);
+  const { page, pages, debut } = pageDemandee(sp.p, total, PAGE_SIZE);
+  const rows = total
+    ? await listReceptionControls(s.ctx, scope.establishmentIds, scope.period, undefined, PAGE_SIZE, debut)
+    : [];
   const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to }).toString();
   const newHref = `/haccp/receptions/nouvelle${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
   return (
@@ -65,16 +70,6 @@ export default async function ReceptionsPage({
       {scope.error && (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />
-        </div>
-      )}
-      {coupee && (
-        <div className="mb-4">
-          <Alert
-            tone="warning"
-            title={`Seules les ${LIGNES_MAX.toLocaleString("fr-FR")} dernières réceptions sont affichées`}
-          >
-            Choisissez une période plus courte pour voir les autres, ou téléchargez l&apos;export CSV.
-          </Alert>
         </div>
       )}
       <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0! has-[>.border-dashed]:shadow-none">
@@ -155,6 +150,13 @@ export default async function ReceptionsPage({
           </PhoneMore>
         )}
       </Card>
+      <Pager
+        className="mt-4"
+        page={page}
+        pages={pages}
+        label="Pages des contrôles à réception"
+        href={(n) => `/haccp/receptions?${qs}${n > 1 ? `&p=${n}` : ""}`}
+      />
     </>
   );
 }

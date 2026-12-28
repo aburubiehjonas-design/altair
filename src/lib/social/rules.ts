@@ -180,19 +180,20 @@ export function semaineEnMots(monday: string): string {
   return `du ${debut.join(" ")} au ${a.join(" ")}`;
 }
 
+/** Gardés : recréé pour chaque publication, le format prenait le quart de la page Statistiques (C10-138). */
+const LONG_DAY = formatDiffere("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const LONG_DAY_YEAR = formatDiffere("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 /** « samedi 6 décembre », « vendredi 1er janvier » (avec l'année si elle diffère de celle de référence). */
 export function frLongDay(day: string, refDay?: string): string {
-  const d = new Date(`${day}T12:00:00Z`);
   const withYear = !refDay || refDay.slice(0, 4) !== day.slice(0, 4);
-  return d
-    .toLocaleDateString("fr-FR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      ...(withYear ? { year: "numeric" } : {}),
-      timeZone: "UTC",
-    })
-    .replace(/\s1(?=\s)/, " 1er");
+  return (withYear ? LONG_DAY_YEAR : LONG_DAY).format(new Date(`${day}T12:00:00Z`)).replace(/\s1(?=\s)/, " 1er");
 }
 
 /* ──────────────── Légendes ──────────────── */
