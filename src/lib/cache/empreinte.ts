@@ -11,6 +11,7 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db, schema, type DB } from "@/lib/db/pool";
+import { lireANeuf } from "@/lib/cache/lecture-neuve";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { currentTenant, withTenant } from "@/lib/db/tenant";
 
@@ -89,7 +90,7 @@ export class LectureGardee<V extends object> {
   }
 
   private async charger(key: string, print: string, at: number, load: () => Promise<V>): Promise<V> {
-    const value = figer(await load());
+    const value = figer(await lireANeuf(load));
     const ancienne = this.map.get(key);
     if (ancienne) this.place.retirer(ancienne);
     const lecture = { print, value, weight: this.poids(value) + 1, at };
@@ -270,7 +271,7 @@ export class LectureParPortee<V> {
       else stale.push(id);
     }
     if (!stale.length) return out;
-    const fresh = await load(stale);
+    const fresh = await lireANeuf(() => load(stale));
     if (this.map.size + stale.length > this.max) this.map.clear();
     for (const id of stale) {
       const value = figer(fresh.get(id)!);

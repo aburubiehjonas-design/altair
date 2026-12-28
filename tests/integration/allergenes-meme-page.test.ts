@@ -21,6 +21,8 @@ vi.mock("react", async (importOriginal) => ({
 }));
 const nouvellePage = () => page.lu.clear();
 
+import { LectureGardee } from "@/lib/cache/empreinte";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { db } from "@/lib/db/pool";
 import { allergenDishesUnchecked } from "@/lib/services/haccp/allergen-matrix";
 import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
@@ -44,4 +46,24 @@ it("une fiche changée pendant l'ouverture d'une page est vue par la page suivan
   await lus();
   nouvellePage();
   expect(await lus()).toEqual(["soja"]);
+});
+
+it("une lecture gardée ne reprend pas un réglage lu plus tôt par la page (CA10-14)", async () => {
+  let reglage = "ancien";
+  const lire = () => parAffichage(db, ["réglage d'essai"], async () => reglage);
+  const gardee = new LectureGardee<{ reglage: string }>(() => 1);
+  const calcul = () =>
+    gardee.lire(
+      "essai",
+      async () => reglage,
+      async () => ({ reglage: await lire() }),
+    );
+  nouvellePage();
+  expect(await lire()).toBe("ancien");
+  reglage = "nouveau";
+  // Dans la même page, le réglage déjà lu ne bouge pas ; ce qui reste pour les autres pages est à jour.
+  expect(await lire()).toBe("ancien");
+  expect((await calcul()).reglage).toBe("nouveau");
+  nouvellePage();
+  expect((await calcul()).reglage).toBe("nouveau");
 });
