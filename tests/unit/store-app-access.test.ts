@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storeAppsForAccess } from "@/lib/pwa/store-apps";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type Permission } from "@/lib/auth/permissions";
+import { premierePageAchats } from "@/lib/auth/droits-des-pages";
 import { purchasingTabs } from "@/components/shell/tab-bar";
 
 const codes = (can: (p: string) => boolean, employee: boolean) => storeAppsForAccess(can, employee).map((a) => a.code);
@@ -15,8 +16,22 @@ describe("storeAppsForAccess (AP2-07/AP2-09, v0.741)", () => {
     expect(codes((p) => p === "haccp.view", false)).toEqual(["haccp"]);
     expect(codes((p) => p === "clock.kiosk", false)).toEqual(["pointeuse"]);
     expect(codes((p) => p === "purchases.view", false)).toEqual(["commande"]);
+    // Barman : stock du bar en lecture. L'appli COMMANDE lui répondait « pas dans votre accès » (CMD-378).
+    expect(codes((p) => p === "stock.view", false)).toEqual(["commande"]);
     expect(codes((p) => p === "team.view", false)).toEqual(["planning"]);
     expect(codes(() => true, true)).toHaveLength(5);
+  });
+});
+
+describe("première page du module Achats (CMD-378)", () => {
+  const page = (...droits: Permission[]) => premierePageAchats({ role: "staff", permissions: new Set(droits) });
+  it("chacun arrive sur une page qu'il peut ouvrir", () => {
+    expect(page("purchases.view", "stock.view")).toBe("/achats/accueil");
+    expect(page("purchases.view")).toBe("/achats/commandes");
+    expect(page("stock.view")).toBe("/stocks/inventaires");
+    expect(page("recipes.view")).toBe("/menus");
+    // Aucun droit : l'accueil, qui explique le refus (jamais une boucle).
+    expect(page()).toBe("/achats/accueil");
   });
 });
 

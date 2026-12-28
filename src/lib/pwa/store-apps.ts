@@ -174,7 +174,8 @@ export function storeAppsForAccess(can: (permission: Permission) => boolean, emp
     haccp: can("haccp.view"),
     planning: can("team.view") || (employee && can("self.view")),
     pointeuse: can("clock.view") || can("clock.kiosk"),
-    commande: can("purchases.view"),
+    // Inventaires et fiches techniques sont aussi dans COMMANDE : un barman (stock seul) y a sa place (CMD-378).
+    commande: can("purchases.view") || can("stock.view") || can("recipes.view"),
     marketing: can("marketing.view"),
   };
   return STORE_APPS.filter((a) => allowed[a.code]);

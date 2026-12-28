@@ -25,7 +25,7 @@ export function Comptage({
             tone="warning"
             title={`${late.length} commande${late.length > 1 ? "s" : ""} pas encore réceptionnée${late.length > 1 ? "s" : ""}`}
           >
-            <LienIci href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">
+            <LienIci href="/achats/commandes?statut=a_recevoir" className="underline underline-offset-2">
               Réceptionner avant de compter
             </LienIci>
           </Alert>

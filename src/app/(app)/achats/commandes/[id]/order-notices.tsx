@@ -215,11 +215,16 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </Alert>
         </div>
       )}
-      {status === "draft" && canManage && manager && !data.customerRef && (
+      {status === "draft" && canManage && (manager || data.customerRefRequired) && !data.customerRef && (
         <div className="mb-4" data-order-no-customer-ref>
-          <Alert tone="info" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>
-            Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer », jamais le numéro
-            d&apos;un autre établissement. Ajoutez-le sur la{" "}
+          <Alert
+            tone={data.customerRefRequired ? "warning" : "info"}
+            title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}
+          >
+            {data.customerRefRequired
+              ? "La commande ne pourra pas partir sans lui : votre restaurant exige ce numéro."
+              : "Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer », jamais le numéro d'un autre établissement."}{" "}
+            Ajoutez-le sur la{" "}
             <Link href={`/fournisseurs/${supplier.id}`} className="text-accent underline">
               fiche du fournisseur
             </Link>

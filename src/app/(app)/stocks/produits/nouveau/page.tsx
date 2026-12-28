@@ -14,10 +14,14 @@ export const metadata: Metadata = { title: "Nouveau produit" };
 
 export default async function NewProductPage() {
   const s = await requirePage("stock.manage");
-  const [vocab, suppliers] = await Promise.all([
-    productVocabulary(s.ctx),
-    hasPermission(s.ctx, "purchases.view") ? listSuppliers(s.ctx) : [],
-  ]);
+  const canPurchases = hasPermission(s.ctx, "purchases.view");
+  // Sans droit sur les achats, « Mercuriales » est refusée : le retour mène aux inventaires (CMD-375).
+  const retour = isCentralPurchasing(s.user)
+    ? { href: "/stocks", label: "Stock" }
+    : canPurchases
+      ? { href: "/achats/mercuriales", label: "Mercuriales" }
+      : { href: "/stocks/inventaires", label: "Inventaires" };
+  const [vocab, suppliers] = await Promise.all([productVocabulary(s.ctx), canPurchases ? listSuppliers(s.ctx) : []]);
   return (
     <>
       <PageHeader
@@ -25,11 +29,8 @@ export default async function NewProductPage() {
         title="Nouveau produit"
         description="Un produit est ce que vous stockez, comptez et utilisez dans vos recettes. Les factures d'achat le reconnaissent par son nom et son unité."
         actions={
-          <Link
-            href={isCentralPurchasing(s.user) ? "/stocks" : "/achats/mercuriales"}
-            className="text-sm text-muted hover:text-fg max-sm:hidden"
-          >
-            ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
+          <Link href={retour.href} className="text-sm text-muted hover:text-fg max-sm:hidden">
+            ← {retour.label}
           </Link>
         }
       />
