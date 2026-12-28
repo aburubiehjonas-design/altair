@@ -765,7 +765,10 @@ export const LIMITES: readonly {
   {
     mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? (?:d ouverture|de fermeture)|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?<!qui a )(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
     titre: "Ouvert ou fermé",
-    texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
+    // C07-198 : l'heure d'ouverture n'est pas un réglage d'ALTAIR, les jours fermés si ; la réponse dit où les lire.
+    texte:
+      "Je ne donne pas vos heures d'ouverture. Vos jours fermés se règlent dans HACCP, page « Heures et jours ». Pour un jour précis, demandez « Est-ce qu'on ouvre lundi ? ».",
+    lien: { href: "/haccp/heures", label: "Ouvrir Heures et jours" },
   },
   {
     mots: /(?<= |^)(?:combien de|nombre de|faut il des|obligatoire\w* (?:\w+ ){0,2}) ?(?:toilettes?|wc|sanitaires)(?= |$)|(?<= |^)(?:toilettes?|wc) (?:\w+ ){0,3}(?:obligatoires?|clients?|handicapes?|pmr)(?= |$)/,

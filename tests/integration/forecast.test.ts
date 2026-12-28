@@ -142,6 +142,31 @@ describe("prévisions (FIN-FORECAST-001 à 003)", () => {
     await db.delete(schema.haccpDaySettings);
   });
 
+  it("C07-197 : « Jours fixes » fermé le vendredi : prévu fermé, sauf avec des clients attendus ou « On est ouvert »", async () => {
+    const at = async (date: string) => (await revenueForecast(A.ctx, [est], { from: date, to: date })).days[0]!.closed;
+    expect(await at("2026-12-11")).toBe(false);
+    await db
+      .insert(schema.haccpDaySettings)
+      .values({ organizationId: A.org.id, establishmentId: est, closedWeekdays: [4] });
+    expect(await at("2026-12-11")).toBe(true);
+    expect(await at("2026-12-10")).toBe(false);
+    // 40 couverts réservés le vendredi 4 : le restaurant ouvre ce jour-là.
+    expect(await at("2026-12-04")).toBe(false);
+    // Une fermeture notée reste seule à compter pour les congés (commande en pause, réservations encore ouvertes).
+    const december = { from: "2026-12-01", to: "2026-12-31" };
+    expect((await enteredClosures(A.ctx, [est], december)).map((c) => c.date)).toEqual(["2026-12-05"]);
+    expect((await enteredClosures(A.ctx, [est], december, db, true)).map((c) => c.date).sort()).toEqual([
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-11",
+      "2026-12-18",
+      "2026-12-25",
+    ]);
+    await db.update(schema.haccpDaySettings).set({ openDays: ["2026-12-11"] });
+    expect(await at("2026-12-11")).toBe(false);
+    await db.delete(schema.haccpDaySettings);
+  });
+
   it("droits, périmètre et isolation entre organisations", async () => {
     await expect(
       revenueForecast({ ...A.ctx, role: "chef" }, [est], { from: "2026-12-04", to: "2026-12-04" }),
