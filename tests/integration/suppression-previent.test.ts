@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/account/company-deletion";
 import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
+import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
 import { addDaysIso } from "@/lib/social/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -28,11 +29,11 @@ afterAll(async () => {
 });
 
 const place = async (name: string, companyId = co) => (await createEstablishment(A.ctx, { companyId, name })).id;
-const mail = async (kind: string, text: string, subject = "Objet") =>
+const mail = async (kind: string, text: string, toEmail = "destinataire@test.local") =>
   (
     await db
       .insert(O)
-      .values({ organizationId: A.org.id, kind, toEmail: "destinataire@test.local", subject, text })
+      .values({ organizationId: A.org.id, kind, toEmail, subject: "Objet", text })
       .returning({ id: O.id })
   )[0]!.id;
 const booking = (est: string, token: string, status = "confirmee") =>
@@ -50,6 +51,8 @@ const booking = (est: string, token: string, status = "confirmee") =>
     manageToken: token,
     createdBy: A.userId,
   });
+const hire = (est: string, email: string) =>
+  createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", email });
 const order = (est: string, status: string, mails: string[] = []) =>
   db.insert(schema.purchaseOrders).values({
     organizationId: A.org.id,
@@ -89,8 +92,14 @@ describe("restaurant supprimé", () => {
       otherOrder: await mail("commande_fournisseur", "Bon de commande"),
       booking: await mail("reservation_confirmation", "Gérer : https://altair.test/ma-reservation/jeton-quai."),
       otherBooking: await mail("reservation_confirmation", "Gérer : https://altair.test/ma-reservation/jeton-gare."),
+      planning: await mail("planning", "Vos horaires", "lina@test.local"),
+      // Salariée des deux restaurants : dans le doute, son planning part.
+      bothPlanning: await mail("planning", "Vos horaires", "deux@test.local"),
       cancelled: await mail("reservation_annulation", "Votre réservation est annulée."),
     };
+    await hire(gone, "lina@test.local");
+    await hire(gone, "deux@test.local");
+    await hire(kept, "deux@test.local");
     await order(gone, "sent", [mails.order]);
     await order(gone, "draft");
     await order(kept, "sent", [mails.otherOrder]);
@@ -104,9 +113,8 @@ describe("restaurant supprimé", () => {
     expect((await previewEstablishmentDeletion(A.ctx, gone)).notTold).toEqual({ bookings: 1, orders: 1 });
     await deleteEstablishment(A.ctx, { establishmentId: gone, confirmName: "Le Quai" });
 
-    expect(await state(mails.order)).toBe("echec");
-    expect(await state(mails.booking)).toBe("echec");
-    for (const id of [mails.otherOrder, mails.otherBooking, mails.cancelled])
+    for (const id of [mails.order, mails.booking, mails.planning]) expect(await state(id)).toBe("echec");
+    for (const id of [mails.otherOrder, mails.otherBooking, mails.bothPlanning, mails.cancelled])
       expect(await state(id)).toBe("en_attente");
     expect(await told(chef)).toEqual([
       "Restaurant supprimé : Le Quai / Vous n'y avez plus accès. Votre compte reste ouvert.",

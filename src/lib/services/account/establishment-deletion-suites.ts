@@ -89,9 +89,9 @@ export async function dropWaitingMails(tx: Tx, organizationId: string, ids: stri
           ),
           and(
             eq(O.kind, "planning"),
-            sql`exists (select 1 from ${schema.employees} e join ${schema.establishments} x on x.id = e.establishment_id
-              where ${here(sql`e.establishment_id`)} and lower(e.email) = lower(${O.toEmail})
-                and position(x.name in ${O.subject}) > 0)`,
+            // L'objet ne dit pas toujours quel restaurant : une adresse connue aussi ailleurs dans le compte garde son e-mail.
+            sql`(select bool_and(${here(sql`e.establishment_id`)}) from ${schema.employees} e
+              where e.organization_id = ${O.organizationId} and lower(e.email) = lower(${O.toEmail}))`,
           ),
         ),
       ),
