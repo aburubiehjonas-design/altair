@@ -772,6 +772,7 @@ const EXACT: Record<string, string> = {
   "accident.declare": "Accident avec arrêt noté comme déclaré",
   "accident.undeclare": "Accident avec arrêt remis à déclarer",
   "register.uncomplete": "Rapport remis comme avant une intervention annulée",
+  "establishment.site_answers": "Gaz et hotte : réponse donnée",
   "register.returned": "Équipement rendu par un salarié, noté ou annulé",
   "register.export": "Fiches de remise d'équipements imprimées",
   "accident.export": "Registre des accidents bénins imprimé",

@@ -84,7 +84,7 @@ export async function saveActivityAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("compliance.manage");
   try {
     // Page ouverte depuis longtemps : seules les réponses changées par la personne partent, celles d'un collègue restent.
-    const changed = ["kind", "terrace", "alcohol", "music", "cameras", "fryer"].filter(
+    const changed = ["kind", "terrace", "alcohol", "music", "cameras", "fryer", "hood", "gas"].filter(
       (k) => !f.has(`avant_${k}`) || str(f, k) !== str(f, `avant_${k}`),
     );
     await saveActivity(

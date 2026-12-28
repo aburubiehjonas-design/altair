@@ -209,7 +209,15 @@ describe("activité", () => {
     await saveActivity(A.ctx, est, answers);
     const b = await adminBoard(A.ctx, est);
     expect(b.establishment.kind).toBe("rapide");
-    expect(b.activity).toEqual({ terrace: false, alcohol: false, music: null, cameras: null, fryer: true });
+    expect(b.activity).toEqual({
+      terrace: false,
+      alcohol: false,
+      music: null,
+      cameras: null,
+      fryer: true,
+      hood: null,
+      gas: null,
+    });
     expect(b.pieces.filter((p) => p.state === "na").map((p) => p.code)).toEqual(
       expect.arrayContaining(["terr", "voirie", "licence", "permis"]),
     );
@@ -223,7 +231,15 @@ describe("activité", () => {
     await saveActivity(A.ctx, est, { music: "oui" });
     const b = await adminBoard(A.ctx, est);
     expect(b.establishment.kind).toBe("rapide");
-    expect(b.activity).toEqual({ terrace: true, alcohol: false, music: true, cameras: false, fryer: true });
+    expect(b.activity).toEqual({
+      terrace: true,
+      alcohol: false,
+      music: true,
+      cameras: false,
+      fryer: true,
+      hood: null,
+      gas: null,
+    });
     await saveActivity(A.ctx, est, { music: "" });
     expect((await adminBoard(A.ctx, est)).activity).toMatchObject({ terrace: true, music: null });
   });

@@ -727,6 +727,16 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
         },
       };
     });
+  // Date du rapport corrigée : l'organisme et la prochaine date notés à la main restent, le document ne les dit pas (C06-340).
+  const redated = ({ line, guessed }: (typeof wanted)[number], last: (typeof wanted)[number]["line"]) => {
+    const chosen = last.nextDueOn !== proposedNextDue("controle", last.topic, last.performedOn);
+    const kept = guessed.nextDueOn && chosen && last.nextDueOn && last.nextDueOn >= line.performedOn;
+    return {
+      ...line,
+      organism: guessed.organism ? last.organism : line.organism,
+      nextDueOn: kept ? last.nextDueOn : line.nextDueOn,
+    };
+  };
   const read = async (tx: Pick<DB, "select">) => {
     const rows = await tx
       .select({
@@ -737,6 +747,8 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
         organism: r.organism,
         performedOn: r.performedOn,
         nextDueOn: r.nextDueOn,
+        result: r.result,
+        observations: r.observations,
         cancelledAt: r.cancelledAt,
       })
       .from(r)
@@ -777,7 +789,7 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
       const renewed = !last || (w.version > last.version && line.performedOn > last.performedOn);
       return renewed
         ? { ...w, ref: `${w.documentId}#${w.version}#${line.performedOn}`, fix: null }
-        : { ...w, ref: null, fix: last };
+        : { ...w, line: redated(w, last), ref: null, fix: last };
     });
   };
   if (!(await read(dbx)).length) return 0;
@@ -787,13 +799,8 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
     let created = 0;
     const fixed: { id: string; before: string; after: string }[] = [];
     const joined: string[] = [];
-    for (const { documentId, line, ref, fix, guessed } of await read(tx)) {
-      if (fix) {
-        await tx.update(r).set(line).where(eq(r.id, fix.id));
-        fixed.push({ id: fix.id, before: fix.performedOn, after: line.performedOn });
-        continue;
-      }
-      const [typed] = (
+    const typedThatDay = async (line: { topic: string; title: string; performedOn: string }) =>
+      (
         await tx
           .select()
           .from(r)
@@ -810,7 +817,35 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
             ),
           )
           .orderBy(desc(r.createdAt))
-      ).filter((x) => topicKey(x) === topicKey(line));
+      ).find((x) => topicKey(x) === topicKey(line));
+    for (const { documentId, line, ref, fix, guessed } of await read(tx)) {
+      const typed = await typedThatDay(line);
+      if (fix) {
+        await tx.update(r).set(line).where(eq(r.id, fix.id));
+        fixed.push({ id: fix.id, before: fix.performedOn, after: line.performedOn });
+        // La date corrigée est celle d'un passage déjà noté à la main : une seule ligne, comme au dépôt (C06-341).
+        if (typed && !fix.result && fix.performedOn !== line.performedOn) {
+          await tx
+            .update(r)
+            .set({
+              organism: guessed.organism ? (typed.organism ?? line.organism) : line.organism,
+              nextDueOn: guessed.nextDueOn ? typed.nextDueOn : line.nextDueOn,
+              result: typed.result,
+              observations: [fix.observations, typed.observations].filter(Boolean).join("\n") || null,
+            })
+            .where(eq(r.id, fix.id));
+          await tx
+            .update(r)
+            .set({
+              cancelledAt: new Date(),
+              cancelledBy: ctx.userId,
+              cancelReason: "Réuni avec le rapport du même jour",
+            })
+            .where(eq(r.id, typed.id));
+          joined.push(typed.id);
+        }
+        continue;
+      }
       if (typed) {
         await tx
           .update(r)

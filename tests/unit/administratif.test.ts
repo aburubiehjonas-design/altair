@@ -79,7 +79,7 @@ describe("catalogue Administratif", () => {
     expect(cleanPieces(["kbis,bail", "kbis", "<script>", "doc:x"])).toEqual(["kbis", "bail"]);
   });
   it("une réponse inconnue ne masque rien ; « non » masque", () => {
-    const a = { terrace: false, alcohol: null, music: true, cameras: null, fryer: null };
+    const a = { terrace: false, alcohol: null, music: true, cameras: null, fryer: null, hood: null, gas: null };
     expect(concerned("terrace", a)).toBe(false);
     expect(concerned("alcohol", a)).toBe(true);
     expect(concerned(undefined, a)).toBe(true);
