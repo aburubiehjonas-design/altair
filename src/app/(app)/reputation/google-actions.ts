@@ -2,7 +2,7 @@
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { type AccessContext, PermissionDeniedError } from "@/lib/auth/permissions";
 import { GoogleError, setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
 import { saveAutopublish } from "@/lib/services/marketing/review-autopublish";
@@ -18,6 +18,7 @@ import {
   publishNow,
   publishReply,
   removePublishedReply,
+  replyHold,
 } from "@/lib/services/marketing/avis-auto-actions";
 import { correctPublishedReplies, replyToOldReviews } from "@/lib/services/marketing/avis-auto-anciens";
 import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
@@ -37,6 +38,11 @@ function fail(e: unknown): FormState {
     return { status: "error", message: e.message };
   console.error("[google]", e instanceof Error ? e.name : "erreur");
   return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
+}
+/** Réponse bien enregistrée, mais retenue (arrêt d'urgence, connexion coupée) : la raison remplace l'heure de départ promise. */
+async function parti(ctx: AccessContext, message: string, enregistre = "Réponse enregistrée."): Promise<FormState> {
+  const hold = await replyHold(ctx);
+  return { status: "success", message: hold ? `${enregistre} ${hold.text}` : message };
 }
 const refresh = () => revalidatePath("/reputation", "layout");
 
@@ -83,7 +89,7 @@ export async function editScheduledAction(_p: FormState, f: FormData): Promise<F
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Réponse enregistrée : elle part à l'heure indiquée, entre 8 h et 22 h." };
+  return parti(s.ctx, "Réponse enregistrée : elle part à l'heure indiquée, entre 8 h et 22 h.");
 }
 
 export async function cancelScheduledAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -110,10 +116,7 @@ export async function publishNowAction(_p: FormState, f: FormData): Promise<Form
     return fail(e);
   }
   refresh();
-  return {
-    status: "success",
-    message: "Publication dans la minute, entre 8 h et 22 h.",
-  };
+  return parti(s.ctx, "Publication dans la minute, entre 8 h et 22 h.");
 }
 
 /** « Publier sur Google » : la réponse relue par une personne part sur la fiche (K-224). Envoi public, confirmé à l'écran. */
@@ -126,7 +129,7 @@ export async function publishReplyAction(_p: FormState, f: FormData): Promise<Fo
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Réponse en cours d'envoi : sur Google dans la minute, entre 8 h et 22 h." };
+  return parti(s.ctx, "Réponse en cours d'envoi : sur Google dans la minute, entre 8 h et 22 h.");
 }
 
 /** Retire de Google la réponse en ligne : l'avis redevient « à répondre ». */
@@ -200,12 +203,12 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
     refresh();
   }
   const negative = NEVER_AUTO_LEVELS.filter((k) => !enabled.includes(k)).sort();
-  return {
-    status: "success",
-    message: enabled.length
-      ? `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${enabled.join(", ")} ★. Les avis ${negative.length ? `${negative.join(" et ")} ★, ` : ""}sensibles vous attendent. Un client étranger reçoit sa réponse dans sa langue.`
-      : "Réponses enregistrées. Rien n'est publié tout seul.",
-  };
+  if (!enabled.length) return { status: "success", message: "Réponses enregistrées. Rien n'est publié tout seul." };
+  return parti(
+    s.ctx,
+    `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${enabled.join(", ")} ★. Les avis ${negative.length ? `${negative.join(" et ")} ★, ` : ""}sensibles vous attendent. Un client étranger reçoit sa réponse dans sa langue.`,
+    "Réponses enregistrées.",
+  );
 }
 
 /** « Répondre à tous les anciens avis » (v0.329) : depuis la v0.611.4, après l'aperçu /reputation/anciens-avis. */
@@ -216,10 +219,12 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
     const r = await replyToOldReviews(s.ctx, str(f, "establishmentId"));
     refresh();
     const plural = r.scheduled > 1 ? "s" : "";
-    return {
-      status: "success",
-      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}${r.remaining ? ` Il reste ${pluriel(r.remaining, "ancien avis", "anciens avis")} : relisez-les ci-dessous, puis recommencez.` : ""}`,
-    };
+    const suite = `${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}${r.remaining ? ` Il reste ${pluriel(r.remaining, "ancien avis", "anciens avis")} : relisez-les ci-dessous, puis recommencez.` : ""}`;
+    return parti(
+      s.ctx,
+      `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).${suite}`,
+      `${pluriel(r.scheduled, "réponse enregistrée", "réponses enregistrées")}.${suite}`,
+    );
   } catch (e) {
     return fail(e);
   }
@@ -233,10 +238,11 @@ export async function correctPublishedRepliesAction(_p: FormState, f: FormData):
     const r = await correctPublishedReplies(s.ctx, str(f, "establishmentId"));
     refresh();
     revalidatePath("/reputation/reponses");
-    return {
-      status: "success",
-      message: `${pluriel(r.scheduled, "réponse corrigée")} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).`,
-    };
+    return parti(
+      s.ctx,
+      `${pluriel(r.scheduled, "réponse corrigée")} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).`,
+      `${pluriel(r.scheduled, "réponse corrigée")}.`,
+    );
   } catch (e) {
     return fail(e);
   }

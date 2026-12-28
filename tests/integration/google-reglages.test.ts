@@ -9,6 +9,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { LEVEL_KEYS } from "@/lib/services/marketing/avis-auto-commun";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { replyHold } from "@/lib/services/marketing/avis-auto-actions";
+import { marketingToday } from "@/lib/services/marketing/today";
 import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import { createGooglePost } from "@/lib/services/marketing/google-posts";
 import {
@@ -39,7 +41,7 @@ vi.mock("@/lib/auth/session", () => ({
   }),
 }));
 
-const { saveReplyRulesAction } = await import("@/app/(app)/reputation/google-actions");
+const { publishNowAction, saveReplyRulesAction } = await import("@/app/(app)/reputation/google-actions");
 const { default: ConnectionsPage } = await import("@/app/(app)/administration/connexions/page");
 const { saveGooglePostSettingsAction } = await import("@/app/(app)/reputation/actualites-actions");
 
@@ -314,5 +316,64 @@ describe("préparation automatique qui ne donne rien (tour 166)", () => {
     expect(await day()).toEqual({ enabled: true, day: null });
     const other = await makeTenant("Autre");
     await expect(googlePostNothingToTell(other.ctx, e, T)).rejects.toThrow();
+  });
+});
+
+describe("réponse retenue pour toute l'organisation (tour 169)", () => {
+  it("arrêt d'urgence ou connexion coupée : dit à la place de « dans la minute », et dans Aujourd'hui", async () => {
+    const V = schema.reviews,
+      P = schema.reviewPublications,
+      ST = schema.automationSettings;
+    const [v] = await db
+      .insert(V)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: est,
+        source: "google",
+        createdBy: ctx.userId,
+        reviewedOn: "2026-12-01",
+        rating: 5,
+        fingerprint: "google:retenue",
+        externalId: "retenue",
+        externalName: "accounts/1/locations/10/reviews/retenue",
+      })
+      .returning({ id: V.id });
+    await db.insert(P).values({
+      organizationId: ctx.organizationId,
+      establishmentId: est,
+      reviewId: v!.id,
+      rating: 5,
+      text: "Merci beaucoup !",
+      status: "scheduled",
+      scheduledFor: new Date(Date.now() + 3_600_000),
+      nextAttemptAt: new Date(Date.now() + 3_600_000),
+    });
+    const advance = async () => (await publishNowAction(IDLE, form({ id: v!.id }))).message;
+    const today = async () => (await marketingToday(ctx, est, "2026-12-01")).alerts.map((a) => a.text).join(" | ");
+    const google = (status: "connected" | "error") =>
+      db
+        .update(IC)
+        .set({ status })
+        .where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER)));
+    await google("connected");
+    expect(await replyHold(ctx)).toBeNull();
+    expect(await advance()).toMatch(/dans la minute/);
+    expect(await today()).not.toMatch(/Arrêt d'urgence/);
+
+    const stop = (paused: boolean) =>
+      db
+        .insert(ST)
+        .values({ organizationId: ctx.organizationId, paused })
+        .onConflictDoUpdate({ target: ST.organizationId, set: { paused } });
+    await stop(true);
+    expect(await advance()).toMatch(/^Réponse enregistrée\. Arrêt d'urgence/);
+    expect(await today()).toMatch(/Arrêt d'urgence actif/);
+    await stop(false);
+
+    await google("error");
+    expect(await advance()).toMatch(/^Réponse enregistrée\. Connexion Google coupée/);
+    await google("connected");
+    const other = await makeTenant("Jamais relié");
+    expect(await replyHold(other.ctx)).toBeNull();
   });
 });
