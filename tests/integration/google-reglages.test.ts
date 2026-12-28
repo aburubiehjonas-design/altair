@@ -377,6 +377,22 @@ describe("réponse retenue pour toute l'organisation (tour 169)", () => {
     expect(await publier()).toMatch(/^Publication prévue : dans 15 minutes/);
     await stop(true);
     expect(await publier()).toMatch(/^Publication prévue, en attente\. Arrêt d'urgence/);
+    // Heure passée depuis deux heures : Aujourd'hui dit qu'elle attend et pourquoi ; ni la nuit, ni si rien ne la retient.
+    const midi = new Date("2026-12-22T11:00:00Z");
+    const heure = new Date("2026-12-22T09:00:00Z");
+    const G = schema.googlePosts;
+    await db.update(G).set({ scheduledFor: heure, nextAttemptAt: heure }).where(eq(G.id, actu));
+    const attente = async (at: Date) =>
+      (await marketingToday(ctx, est, "2026-12-22", at)).alerts.find((a) => /en attente d'envoi/.test(a.text));
+    expect(await attente(midi)).toMatchObject({
+      text: expect.stringMatching(/^1 actualité Google .*abandonnée 24 h après.*Arrêt d'urgence/),
+      href: `/reputation/actualites/${actu}`,
+    });
+    expect(await attente(new Date("2026-12-22T09:10:00Z"))).toBeUndefined();
+    expect(await attente(new Date("2026-12-22T22:30:00Z"))).toBeUndefined();
+    await stop(false);
+    expect(await attente(midi)).toBeUndefined();
+    await stop(true);
     expect(await advance()).toMatch(/^Réponse enregistrée\. Arrêt d'urgence/);
     expect(await today()).toMatch(/Arrêt d'urgence actif/);
     await stop(false);

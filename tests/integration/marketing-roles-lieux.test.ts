@@ -58,6 +58,7 @@ const LECTURES: Record<string, Geste> = {
   getPost: (c) => so.getPost(c, ids.post),
   getReview: (c) => re.getReview(c, ids.avis),
   readMedia: (c) => me.readMedia(c, ids.photo),
+  waitingGooglePosts: (c) => gp.waitingGooglePosts(c, ids.lieu, NOW),
   postHold: (c) => postHold(c, ids.post),
   readMediaThumb: (c) => me.readMediaThumb(c, ids.photo),
   readMarketingFile: (c) => mf.readMarketingFile(c, ids.fichier),

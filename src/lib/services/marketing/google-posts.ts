@@ -16,7 +16,7 @@
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
 import { jourTropLoin, PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
-import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
+import { eq, and, inArray, isNotNull, isNull, gte, lt, lte, asc, desc, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -136,6 +136,38 @@ export async function googlePostQueue(ctx: AccessContext, establishmentIds: stri
     read(or(eq(P.status, "bloque"), and(eq(P.status, "echec"), isNull(P.nextAttemptAt))), desc(P.scheduledFor)),
   ]);
   return parts.flat().map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
+}
+
+/** Deux passages du planificateur : avant, l'actualité est seulement sur le point de partir. */
+const WAITING_AFTER_MS = 30 * 60_000;
+
+/**
+ * Actualités dont l'heure est passée et qui attendent (compte à relier, fiche à choisir, arrêt d'urgence) : elles expirent un jour
+ * après, et rien ne le disait avant l'alerte « non publiée à temps » (tour 176 de l'appli MARKETING). La nuit, rien n'attend.
+ */
+export async function waitingGooglePosts(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ id: string }[]> {
+  assertPermission(ctx, "reviews.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const since = new Date(now.getTime() - WAITING_AFTER_MS);
+  if (!inPublishHours(now) || !inPublishHours(since)) return [];
+  return dbx
+    .select({ id: P.id })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, e.id),
+        inArray(P.status, ["planifie", "echec"]),
+        lte(P.nextAttemptAt, since),
+      ),
+    )
+    .orderBy(asc(P.scheduledFor))
+    .limit(QUEUE_MAX);
 }
 
 /** Actualités listées de chaque côté du calendrier. */

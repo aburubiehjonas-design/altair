@@ -31,7 +31,8 @@ import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-ancie
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { renewalText } from "@/lib/social/renouvellement";
 import { parisDay } from "@/lib/social/rules";
-import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
+import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostQueue, isStoppedGooglePost, waitingGooglePosts } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
@@ -498,6 +499,18 @@ async function newsAlerts(ctx: AccessContext, establishmentId: string, now: Date
         stuckPosts.length === 1
           ? `/reputation/actualites/${stuckPosts[0]!.id}`
           : `/reputation/actualites?e=${establishmentId}#en-echec`,
+    });
+  // Heure passée et toujours pas partie : elle expire un jour après, il reste ce temps pour lever ce qui la retient.
+  const waiting = await waitingGooglePosts(ctx, establishmentId, now, dbx);
+  const ready = waiting.length ? publishReadiness(await accessState(ctx.organizationId, establishmentId, dbx)) : null;
+  if (ready && !ready.ready && ready.code !== "demo")
+    alerts.push({
+      tone: "danger",
+      text: `${pluriel(waiting.length, "actualité")} Google en attente d'envoi, abandonnée${waiting.length > 1 ? "s" : ""} 24 h après l'heure prévue. ${ready.text}`,
+      href:
+        waiting.length === 1
+          ? `/reputation/actualites/${waiting[0]!.id}`
+          : `/reputation/actualites?e=${establishmentId}`,
     });
 
   return alerts;
