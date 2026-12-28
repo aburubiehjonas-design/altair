@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.19600.0)** : HACCP, tours 121 à 123 : IA.LTAIR donne la durée d'une panne de froid et répond aux incidents de cuisine dits simplement (C01-476 à C01-491).
+
 **28/12/2026 (v0.3229.0)** : Marketing, tours 144 à 146 : une copie annulée se recopie, une actualité Google écartée se remet (C04-401 à C04-404).
 
 **28/12/2026 (v0.3219.0)** : Marketing, tours 141 à 143 : le service de midi passé n'est plus compté à confirmer, à venir ni à prévenir (C04-396 à C04-400).

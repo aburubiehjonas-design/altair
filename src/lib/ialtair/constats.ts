@@ -73,6 +73,13 @@ const CONGES_ET_MALADIE: Definition = {
   certitude: "partielle",
 };
 
+const TIEDE: Definition = {
+  titre: "Un plat resté trop longtemps tiède",
+  texte:
+    "Jetez-le. Entre 4 et 63 °C, les microbes se multiplient vite, et réchauffer ne suffit pas : certains laissent des toxines que la cuisson ne détruit pas. Un plat chaud attend à 63 °C ou plus ; sinon il se refroidit vite, de 63 à 10 °C en moins de deux heures, puis va au froid. Notez la perte et cherchez pourquoi le plat est resté là.",
+  page: { href: "/stocks/pertes", label: "Noter la perte" },
+};
+
 const CONSTATS: readonly RegleDite[] = [
   // Ce que la personne annonce passe avant le solde, le planning ou le stock noté (CA15-96).
   {
@@ -510,6 +517,72 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   {
+    // « Je me suis trompé de température », « j'ai noté 40 au lieu de 4 » : rien ne disait d'annuler le relevé (C01-489).
+    si: [
+      mots(
+        "trompee?s? (?:de |dans |sur |en )(?:\\w+ ){0,3}(?:temperatures?|releves?)|erreur (?:de |dans |sur )(?:\\w+ ){0,2}(?:temperatures?|releves?)|(?:temperatures?|releves?) (?:\\w+ ){0,3}(?:est|sont|etait) (?:fausse?s?|faux|mauvaise?s?|pas (?:la bonne|bonnes?|justes?))|(?:note|tape|mis|ecrit|saisi) (?:- ?)?\\d{1,3} (?:degres? )?(?:au lieu de|a la place de) (?:- ?)?\\d{1,3}(?: degres?)?",
+      ),
+    ],
+    sauf: mots(
+      "combien|qui|quels?|quelles?|livraisons?|receptions?|thermometres?|sondes?|euros?|couverts?|commandes?|commande|prix|factures?|inventaire|stocks?|heures?|bancaires?|compte|tva|caisse|kilos?|kg|cartons?",
+    ),
+    dit: {
+      titre: "Corriger un relevé faux",
+      texte:
+        "Un relevé ne se modifie pas. Dans l'historique des températures, touchez « Annuler » à côté du relevé faux et écrivez le motif, par exemple une erreur de frappe. Notez ensuite la bonne température dans les relevés du jour. Le relevé faux reste visible, marqué « Annulé » : c'est ce qu'un contrôleur attend. Si vous ne voyez pas « Annuler », demandez au responsable.",
+      page: { href: "/haccp/temperatures", label: "Voir les relevés" },
+    },
+  },
+  {
+    // « Le poisson est arrivé sans glace » donnait les livraisons attendues (C01-490).
+    si: [
+      mots("poissons?|saumon|thon|cabillaud|crevettes?"),
+      mots("(?:sans|pas de|plus de|aucune) glace|glace (?:a |est )?(?:toute )?fondue?"),
+      mots("arrivee?s?|livree?s?|livreur|livraison|recue?s?|recu"),
+    ],
+    sauf: mots("combien|quels?|quelles?"),
+    dit: {
+      titre: "Du poisson livré sans glace",
+      texte:
+        "Mesurez-le avant de signer : 2 °C au plus pour le poisson et les crevettes. Plus chaud, refusez-le et écrivez-le sur le bon. Si la température est bonne, regardez aussi l'odeur et l'aspect, rangez-le tout de suite au froid et notez la réception.",
+      page: { href: "/haccp/receptions", label: "Contrôler la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    // « Je peux resservir le pain des tables ? » donnait le réglage des durées de conservation (C01-491).
+    si: [
+      mots("resserv\\w*|reutilis\\w*|remettre|reprendre|reservir"),
+      mots("pain|baguettes?|corbeilles?|beurre|sauces?|condiments?"),
+      mots("(?:des|de la|d une|sur la|sur les|autres?|d autres) tables?|clients?|deja servie?s?|corbeilles?"),
+    ],
+    sauf: mots("combien|commande\\w*|livre\\w*"),
+    dit: {
+      titre: "Resservir ce qui revient d'une table",
+      texte:
+        "Non : ce qui a été posé sur une table se jette, même si personne ne semble y avoir touché. Un client a pu le toucher, tousser dessus ou y laisser un allergène. Pour jeter moins, servez de petites corbeilles et proposez d'en remettre. Le pain resté en cuisine, lui, peut servir en croûtons ou en pain perdu.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    // « Le vide est percé sur le sous-vide » : l'air est entré, la date longue ne vaut plus (C01-487).
+    si: [
+      mots("sous vide|opercules?|barquettes?"),
+      mots(
+        "percee?s?|trouee?s?|dechiree?s?|fendue?s?|decollee?s?|abimee?s?|plus (?:de |le )vide|pris l air|(?:de l )?air dedans",
+      ),
+    ],
+    sauf: mots("combien|gonfle\\w*|bombe\\w*|machine|etiquettes?"),
+    dit: {
+      titre: "Un emballage percé",
+      texte:
+        "La date de l'emballage ne vaut plus : elle suppose qu'il est resté fermé. À la livraison, refusez-le ou écrivez la réserve sur le bon, avec une photo. Si vous ne savez pas depuis quand il est percé, s'il n'était pas au froid ou s'il sent mauvais, jetez-le. Si vous venez de le percer, mettez le produit dans une boîte propre au froid, notez la date d'ouverture et utilisez-le dans le délai prévu par votre plan de maîtrise sanitaire.",
+      page: { href: "/haccp/receptions", label: "Voir les réceptions" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [
       mots("conserves?|bocal|bocaux|boites?|sous vide|sachets?|poches?|barquettes?|opercules?|pots?"),
       mots("gonfle\\w*|bombe\\w*|deforme\\w*|cabosse\\w*|rouille\\w*|fuit|fuient"),
@@ -834,6 +907,18 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   {
+    // « J'ai oublié de refroidir la soupe hier soir » : elle a passé la nuit tiède (C01-488).
+    si: [
+      mots(`${PLAT}|${ALIMENT}`),
+      mots(
+        "oublie\\w* de (?:la |le |les )?(?:refroidir|mettre (?:\\w+ ){1,3}(?:au (?:frigo|froid|frais)|en cellule))|(?:pas|jamais) (?:ete )?(?:refroidie?s?|mise?s? (?:au (?:frigo|froid|frais)|en cellule))",
+      ),
+      mots("hier|nuit|ce matin|soir|depuis"),
+    ],
+    sauf: mots("combien|qui|quels?|quelles?"),
+    dit: TIEDE,
+  },
+  {
     // Entre le froid et 63 °C, pendant des heures. Un plat tenu à 63 °C ou plus, ou au froid, n'est pas concerné.
     si: [
       mots(PLAT),
@@ -845,12 +930,7 @@ const CONSTATS: readonly RegleDite[] = [
     sauf: mots(
       "frigos?|congel\\w*|chambre froide|vitrine|au froid|au frais|mijote\\w*|au four|(?:6[3-9]|[7-9]\\d|1\\d\\d) ?(?:°c?|degres?)|a (?:moins \\d+|- ?\\d+|[0-4]) ?(?:°c?|degres?)",
     ),
-    dit: {
-      titre: "Un plat resté trop longtemps tiède",
-      texte:
-        "Jetez-le. Entre 4 et 63 °C, les microbes se multiplient vite, et réchauffer ne suffit pas : certains laissent des toxines que la cuisson ne détruit pas. Un plat chaud attend à 63 °C ou plus ; sinon il se refroidit vite, de 63 à 10 °C en moins de deux heures, puis va au froid. Notez la perte et cherchez pourquoi le plat est resté là.",
-      page: { href: "/stocks/pertes", label: "Noter la perte" },
-    },
+    dit: TIEDE,
   },
   {
     si: [
@@ -877,12 +957,12 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
-      mots(ALIMENT),
+      mots(`${ALIMENT}|(?:manque|perdu).* (?:sur|du) (?:un |le |mon )?bac|etiquette .* bac`),
       mots(
-        "sans (?:etiquettes?|date|dlc|dluo|numero de lot|origine|tracabilite|bon de livraison)|(?:pas|plus) (?:d etiquettes?|de (?:date|dlc|numero de lot|tracabilite))|etiquettes? (?:illisibles?|arrachee?s?|effacee?s?|dechiree?s?|manquantes?)",
+        "sans (?:etiquettes?|date|dlc|dluo|numero de lot|origine|tracabilite|bon de livraison)|(?:pas|plus) (?:d etiquettes?|de (?:date|dlc|numero de lot|tracabilite))|(?:manque|perdu) (?:l |une |son |sa )?(?:etiquettes?|dlc|date)|etiquettes? (?:(?:est |s est |sont |se sont )?(?:illisibles?|arrachee?s?|effacee?s?|dechiree?s?|decollee?s?|partie?s?|tombee?s?)|manquantes?)",
       ),
     ],
-    sauf: mots("imprimer|imprimante|creer|faire une etiquette"),
+    sauf: mots("imprimer|imprimante|creer|faire une etiquette|combien"),
     dit: {
       titre: "Un produit sans étiquette",
       texte:
@@ -914,7 +994,7 @@ const CONSTATS: readonly RegleDite[] = [
     si: [
       mots("thermometres?|sondes?"),
       mots(
-        "cassee?s?|en panne|(?:marche|fonctionne|repond|s allume)(?:nt)? (?:pas|plus)|perdue?s?|hs|introuvable|faux|fausse|plus de piles?|dereglee?s?",
+        "cassee?s?|en panne|(?:marche|fonctionne|repond|s allume)(?:nt)? (?:pas|plus)|perdue?s?|hs|introuvable|faux|fausse|plus de piles?|dereglee?s?|(?:n ai|n a|n avons|y a) plus de (?:sondes?|thermometres?)",
       ),
     ],
     sauf: mots("combien|connect\\w*|relier"),

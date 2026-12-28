@@ -107,4 +107,8 @@ describe("IA.LTAIR : un numéro de lot cherché (C01-411)", () => {
     expect(lotCherche(q, normaliser(q))).toBe("L-T33");
     expect(registreDemande(normaliser("Quel fournisseur a le plus de refus ce mois-ci ?"))).toBe("refusees");
   });
+  it("les étiquettes à identifier ou sans lot (C01-478)", () => {
+    for (const q of ["Combien d'étiquettes à identifier ?", "Quelles étiquettes n'ont pas de lot ?"])
+      expect(registreDemande(normaliser(q)), q).toBe("a_identifier");
+  });
 });
