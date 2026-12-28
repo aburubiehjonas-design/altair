@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.18950.0 : aide, réponses aux « pourquoi ? » (tours 161 à 163).
 - [x] v0.18700.0 : aide, exports, QCM, rôles, gratuité (tours 158 à 160)
 - [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3182.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
 - [x] Audit 360°, chantier 04 Marketing, tours 129 à 131 (v0.3161.0) : publications et réponses retirées (C04-383 à C04-386).

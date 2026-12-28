@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.18950.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
 **28/12/2026 (v0.18700.0)** : aide : six guides et réponses franches sur la gratuité (audit 360°, tours 158 à 160).
 **28/12/2026 (v0.3182.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3161.0)** : Marketing, tours 129 à 131 : une publication ou une réponse retirée des réseaux ou de Google n'est plus comptée comme en ligne.
