@@ -1,3 +1,5 @@
+import { isPeriod, seasonalMoments } from "@/lib/google-posts/rules";
+import { mentionsMoment } from "@/lib/social/deja-dit";
 import { addDaysIso } from "@/lib/social/rules";
 
 /**
@@ -76,8 +78,35 @@ export function datePassee(text: string, day: string): string | null {
   return past;
 }
 
+/** Fêtes que le calendrier d'ALTAIR n'annonce pas de lui-même, ou qui durent : jour après lequel l'annonce n'a plus de sens. */
+const FEASTS = [
+  { label: "Noël", last: "12-25", words: /(^|[^\p{L}])noël(?!\p{L})/iu },
+  { label: "les fêtes de fin d'année", last: "12-31", words: /(fêtes|repas) de fin d['’]année/iu },
+];
+/**
+ * Fête annoncée dans un texte prévu avant elle, mais validé ou relancé après (C04-394). « Merci pour cette Saint-Valentin »,
+ * prévu le lendemain, n'est pas visé. La galette des rois se mange tout le mois de janvier : seule l'Épiphanie est datée.
+ */
+function fetePassee(text: string, day: string, today: string): string | null {
+  const said = text.normalize("NFC");
+  const own = FEASTS.find(({ last, words }) => {
+    const at = `${day.slice(0, 4)}-${last}`;
+    return day <= at && at < today && words.test(said);
+  });
+  if (own) return own.label;
+  const m = seasonalMoments(day).find(
+    (x) =>
+      x.day < today &&
+      !isPeriod(x.code) &&
+      mentionsMoment(x.code.startsWith("epiphanie-") ? said.replace(/galettes? des rois/giu, " ") : said, x.code),
+  );
+  return m?.label ?? null;
+}
+
 /** La phrase affichée. Un créneau déjà dépassé ne peut plus paraître qu'aujourd'hui. */
 export function alerteDatePassee(text: string, day: string, today: string): string | null {
   const past = datePassee(text, day < today ? today : day);
-  return past && `Le texte parle du ${past}, déjà passé le jour de la parution.`;
+  if (past) return `Le texte parle du ${past}, déjà passé le jour de la parution.`;
+  const over = fetePassee(text, day, today);
+  return over && `Le texte annonce ${over} : la date est passée.`;
 }

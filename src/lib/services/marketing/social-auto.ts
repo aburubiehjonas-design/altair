@@ -28,6 +28,7 @@ import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy"
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { encoreVisible, socialByHand } from "@/lib/services/marketing/deja-annonce";
 import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
+import { stillToApprove } from "@/lib/services/marketing/social-suivi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection } from "@/lib/services/marketing/social-connexion";
 import { marketingManagers } from "@/lib/services/marketing/social-envoi";
@@ -300,7 +301,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
             and(
               eq(P.organizationId, st.organizationId),
               eq(P.establishmentId, st.establishmentId),
-              eq(P.status, "a_valider"),
+              stillToApprove(now),
             ),
           );
           if (!n) return;

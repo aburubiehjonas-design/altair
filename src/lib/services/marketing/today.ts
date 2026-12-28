@@ -326,10 +326,11 @@ async function reservationAlerts(
   today: string,
   toValidate: number | null,
   gone: readonly string[],
+  now: Date,
   dbx: DB,
 ): Promise<TodayAlert[]> {
   const alerts: TodayAlert[] = [];
-  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx);
+  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx, now);
   if (waiting.firstDay)
     alerts.push({
       tone: waiting.firstDay === today ? "danger" : "warning",
@@ -580,7 +581,7 @@ export async function marketingToday(
   const viewsPrev = insights ? insights.prev28.views : null;
 
   const posts = social ? await nextPosts(ctx, est.id, today, now, dbx) : { shown: [], more: 0, moreOn: [] };
-  const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
+  const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx, now) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
   // D'où viennent les réservations (v0.636, estimation) : 30 derniers jours, droit Réservations.
@@ -591,7 +592,9 @@ export async function marketingToday(
   const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx) : null;
 
   const alerts: TodayAlert[] = [];
-  alerts.push(...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], dbx)));
+  alerts.push(
+    ...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], now, dbx)),
+  );
   if (hasPermission(ctx, "reservations.view")) alerts.push(...(await bookingAlerts(ctx, est.id, today, now, dbx)));
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk)

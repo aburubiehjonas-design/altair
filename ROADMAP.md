@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.18950.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
 **28/12/2026 (v0.3182.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3190.0)** : Marketing, tours 135 à 137 : l'accueil et la page Avis ne réclament que les avis qui attendent une personne, avis supprimés de Google compris.
 **28/12/2026 (v0.3190.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
