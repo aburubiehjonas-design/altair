@@ -22,6 +22,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
 import { comptesActifs, organisationOuverte } from "@/lib/services/core/access";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
+import { forwardLostPush } from "@/lib/services/core/telephone-perdu";
 import { type Tx, appUrlFallback, D, S, O, N } from "@/lib/services/core/notification-commun";
 
 /* ──────────────── Push : clés, envoi, file ──────────────── */
@@ -217,7 +218,13 @@ export async function deliverOnePush(
         ...(out.gone ? { target: s.label } : {}),
       })
       .where(eq(D.id, d.id));
-    if (out.gone) await dbx.delete(S).where(eq(S.id, s.id));
+    if (out.gone) {
+      await dbx.delete(S).where(eq(S.id, s.id));
+      // L'échec est déjà écrit : une erreur ici ne relance pas l'envoi.
+      await forwardLostPush(d, s.label, dbx, now)
+        .then((queued) => queued && scheduleMailFlush(d.organizationId))
+        .catch((e) => console.error("[notifications push] dernier téléphone perdu", e));
+    }
     return "echec";
   }
   await dbx

@@ -24,6 +24,7 @@ import { opensMySpace } from "@/lib/services/team/planning-notices";
 import { activeMailConfig, enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
+import { deNom } from "@/lib/format/lieu";
 import { absenceRequestMail, absenceDecisionMail, keptDaysText, pointerMail } from "@/lib/mail/messages";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { contractEndedBefore } from "@/lib/team/hr";
@@ -372,7 +373,7 @@ const settleAbsence = (
   });
 export const absenceAskedMail = (e: { firstName: string; lastName: string }) =>
   pointerMail(
-    `Demande d'absence de ${e.firstName} ${e.lastName}`,
+    `Demande d'absence ${deNom(`${e.firstName} ${e.lastName}`)}`,
     `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'absence.`,
   );
 export const absenceTitle = (e: { firstName: string; lastName: string }) =>

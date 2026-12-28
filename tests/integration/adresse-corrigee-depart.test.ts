@@ -4,6 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { removeMember } from "@/lib/services/account/members";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { endContract } from "@/lib/services/team/team-contrats";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
@@ -261,5 +263,47 @@ describe("salarié qui part", () => {
     expect(await runEmployeeExits(addDays(TODAY, 2))).toBeGreaterThan(0);
     expect(await db.$count(schema.memberships, eq(schema.memberships.userId, e.userId))).toBe(0);
     expect(await told(e.userId)).toHaveLength(1);
+  });
+
+  it("accès retiré à la main : il sait où demander ses fiches de paie, sans motif (C16-346)", async () => {
+    const mine = () =>
+      db
+        .select({ text: O.text })
+        .from(O)
+        .where(and(eq(O.toEmail, `essai${n}@test.local`), eq(O.kind, "fin_acces")));
+    const a = await person({ file: true, account: true });
+    await revokeEmployeeAccess(A.ctx, a.id);
+    expect((await mine()).map((m) => m.text)).toEqual([expect.stringContaining("Votre accès à ALTAIR est fermé")]);
+    expect((await mine())[0]!.text).not.toContain("contrat");
+    // Depuis « Équipe et accès » aussi ; sans document, rien.
+    const b = await person({ file: true, account: true });
+    const [m] = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, b.userId));
+    await removeMember(A.ctx, m!.id);
+    expect(await mine()).toHaveLength(1);
+    const c = await person({ account: true });
+    await revokeEmployeeAccess(A.ctx, c.id);
+    expect(await mine()).toEqual([]);
+  });
+
+  it("restaurant sans boîte : l'e-mail ne propose pas de répondre à ALTAIR (C16-347)", async () => {
+    const C = schema.integrationConnections;
+    const T = await makeTenant("Exploitant");
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
+    await db
+      .update(C)
+      .set({ organizationId: T.org.id })
+      .where(and(eq(C.organizationId, A.org.id), eq(C.provider, "gmail")));
+    await db
+      .insert(schema.platformSettings)
+      .values({ id: 1, mailOrganizationId: T.org.id })
+      .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
+    const e = await person({ file: true, account: true });
+    await revokeEmployeeAccess(A.ctx, e.id);
+    const [m] = await db
+      .select()
+      .from(O)
+      .where(eq(O.toEmail, `essai${n}@test.local`));
+    expect(m!.text).toContain("demandez-les à votre responsable");
+    expect(m!.text).not.toContain("répondez");
   });
 });

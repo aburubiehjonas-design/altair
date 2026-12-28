@@ -42,6 +42,7 @@ export const MAIL_KIND_LABEL: Record<string, string> = {
   signature_refus: "Signature refusée",
   signature_relance: "Relance de signature",
   suspension: "Compte suspendu",
+  telephone_perdu: "Téléphone injoignable",
   test: "Test",
 };
 
