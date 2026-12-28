@@ -102,13 +102,20 @@ export async function issuesTakenBy(
   ctx: AccessContext,
   issues: readonly { id: string; status: string }[],
   dbx: DB = defaultDb,
-): Promise<Map<string, { by: string; at: Date }>> {
+): Promise<Map<string, { by: string; at: Date; gone: boolean }>> {
   assertPermission(ctx, "maintenance.view");
   const ids = issues.filter((i) => i.status === "en_cours").map((i) => i.id);
   if (!ids.length) return new Map();
-  const G = schema.auditLog;
+  const G = schema.auditLog,
+    M = schema.memberships;
   const rows = await dbx
-    .selectDistinctOn([G.entityId], { id: G.entityId, by: schema.users.displayName, at: G.createdAt })
+    .selectDistinctOn([G.entityId], {
+      id: G.entityId,
+      by: schema.users.displayName,
+      at: G.createdAt,
+      // Accès retiré depuis : personne ne suit plus cette panne, il faut le dire (C06-382).
+      gone: sql<boolean>`not exists (select 1 from ${M} where ${and(eq(M.userId, G.userId), eq(M.organizationId, G.organizationId))})`,
+    })
     .from(G)
     .innerJoin(schema.users, eq(schema.users.id, G.userId))
     .where(
@@ -120,7 +127,7 @@ export async function issuesTakenBy(
       ),
     )
     .orderBy(G.entityId, desc(G.createdAt), desc(G.id));
-  return new Map(rows.map((r) => [r.id!, { by: r.by, at: r.at }]));
+  return new Map(rows.map((r) => [r.id!, { by: r.by, at: r.at, gone: r.gone }]));
 }
 
 export async function readIssuePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
