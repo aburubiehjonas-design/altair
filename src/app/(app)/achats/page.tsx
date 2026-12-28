@@ -152,7 +152,9 @@ export default async function PurchasesPage({
               Les factures datées de ces jours s&apos;ajoutent ici. Essayez une période plus longue.
             </EmptyState>
           ) : (
-            <table className={tableClass}>
+            <table
+              className={`${tableClass} max-sm:table! max-sm:[&_td]:min-w-0! max-sm:[&_td]:px-1.5! max-sm:[&_th]:px-1.5!`}
+            >
               <thead>
                 <tr>
                   <th>Fournisseur</th>

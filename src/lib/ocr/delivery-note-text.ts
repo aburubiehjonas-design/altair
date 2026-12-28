@@ -107,7 +107,16 @@ const TAKEN_BACK = /\s-\d[\d.,]*\s(?:.*\s)?-\d[\d\s.]*,\d{2}\s?€?$/;
 const NUM_UNIT =
   /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?:\s?([a-zA-Zéèêûô]{1,10})\b|(\s?%))?(?![\d])/g;
 const SKIP =
-  /^(?:remise|ristourne|rabais)\b|\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|port(?! salut)|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
+  /^(?:remise|ristourne|rabais)\b|\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|(?:frais|participation|forfait)(?: de| du| au)? (?:transport|livraison)|eco[- ]?(?:participation|contribution)|bon de livraison|port(?! salut)|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
+/** « MANQUANT : basilic 3 bottes », « Basilic 3 bottes RUPTURE » : annoncé sur le bon, mais pas livré (C03-403). */
+const ABSENT_FIRST =
+  /^(?:manquants?|rupture(?: de stock)?|non[- ]livr[ée]e?s?|indisponibles?)(?![a-zà-ÿ])[ \t:–-]{0,6}/i;
+const ABSENT_LAST = /[ \t(*–-](?:manquants?|rupture(?: de stock)?|non[- ]livr[ée]e?s?|indisponibles?)[ \t).*]{0,4}$/i;
+/** Ligne sans la mention « manquant », ou null si elle n'en porte pas. */
+function withoutAbsence(line: string): string | null {
+  const kept = line.replace(ABSENT_FIRST, "").replace(ABSENT_LAST, "");
+  return kept === line ? null : kept.trim();
+}
 const HEADER = /\b(designation|libelle|article)\b.*\b(qte|quantite|qty)\b/;
 
 function toDec(raw: string): D | null {
@@ -184,6 +193,11 @@ function readProductLine(
   if (raw.length > MAX_LINE) return null;
   // Deux espaces ou plus séparent deux colonnes : gardés sous forme de tabulation. Réunis en un seul espace, « 2   128,00 »
   // (deux fûts à 128 €) devenait 2 128 fûts (C03-151).
+  const absent = withoutAbsence(raw.trim());
+  if (absent !== null) {
+    const named = readProductLine(absent, cols, left);
+    return named && { ...named, line: { ...named.line, quantity: "0", unitPriceHt: null, lineHt: null } };
+  }
   const line = raw
     .replace(/[|¦]/g, "  ")
     .replace(/\s{2,}|\t/g, "\t")
@@ -248,6 +262,23 @@ function readProductLine(
         },
       };
     }
+  }
+  // Bon écrit simplement, sans prix : « 4 KG CITRON », « 3 cartons de coca 33cl », « 12 salades » (C03-404). Sans mot d'unité, ou
+  // avec un nom qui peut être une adresse, la ligne n'est gardée que si la commande contient ce produit (`deduced`).
+  const simple = /^(\d{1,3}(?:[.,]\d{1,3})?)\s*([A-Za-zÀ-ÿ]{1,12})\b\.?(?:\s+(.*))?$/.exec(rest);
+  const count = simple && toDec(simple[1]!);
+  if (simple && count?.gt(0) && !(hasCents(simple[1]!) && !isUnitWord(normalizeLabel(simple[2]!)))) {
+    const u = isUnitWord(normalizeLabel(simple[2]!)) ? simple[2]! : null;
+    const name = cleanLabel(u ? (simple[3] ?? "").replace(/^(?:de |d['’])/i, "") : `${simple[2]!} ${simple[3] ?? ""}`);
+    // Un autre nombre qui compte (« 5 kg sucre 2 sacs », un prix, une colonne) : lu plus bas, comme avant.
+    const other = [...name.matchAll(NUM_UNIT)].some(
+      (m) => !m[3] && (isMoney(m[1]!) || !m[2] || !MEASURE_WORDS.has(normalizeLabel(m[2]))),
+    );
+    if (!other && !(simple[3] ?? "").includes("\t") && /[a-zà-ÿ]{3}/i.test(name))
+      return {
+        deduced: u === null,
+        line: { label: name, reference, quantity: count.toString(), unit: u, unitPriceHt: null, lineHt: null },
+      };
   }
   // Nombres de la ligne (« 82% », « 35 % » font partie du nom), chacun avec l'unité écrite juste après (« 5 kg », « 90L », « 3 fûts »).
   type Num = {
