@@ -18,8 +18,9 @@ export function MotsDuTableau({ mots, lexique = true }: { mots: Record<string, s
             </div>
           ))}
         </dl>
+        {/* L'aide ne s'ouvre pas sur un appareil partagé : le lien ramenait à l'accueil du module (CMD-381). */}
         {lexique && (
-          <p className="mt-3 text-sm">
+          <p className="mt-3 text-sm [[data-tablet]_&]:hidden">
             <Link href="/aide/lexique" className="inline-flex min-h-11 items-center text-accent hover:underline">
               Voir tous les mots du lexique
             </Link>
