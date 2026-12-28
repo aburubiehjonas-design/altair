@@ -27,7 +27,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { replaceEmailByAltair } from "@/lib/services/account/account";
 import { resendVerificationByAltair } from "@/lib/services/account/signup";
-import { requestPasswordReset } from "@/lib/services/account/password-reset";
+import { RESET_MAX_PER_HOUR, requestPasswordReset } from "@/lib/services/account/password-reset";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -219,6 +219,7 @@ async function helpTarget(dbx: DB, userId: string) {
       email: u.email,
       username: u.username,
       disabledAt: u.disabledAt,
+      lastLoginAt: u.lastLoginAt,
       platformAdmin: u.platformAdmin,
       unconfirmed: u.emailVerificationPending,
       organizationId: m.organizationId,
@@ -331,17 +332,49 @@ export async function correctAccountEmail(
   });
 }
 
-/** Envoie à la personne le lien « nouveau mot de passe » (valable 1 heure). Renvoie la boîte à relever, ou sent = false. */
+/** Pourquoi aucun lien n'est parti : l'écran dit quoi faire au lieu de lister des causes possibles (C14-283). */
+export type LienNonParti = "suspendu" | "jamais" | "limite" | "boite";
+
+async function pourquoiAucunLien(t: { id: string; lastLoginAt: Date | null }, dbx: DB): Promise<LienNonParti> {
+  const [ouvert] = await dbx
+    .select({ id: schema.organizations.id })
+    .from(schema.memberships)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+    .where(
+      and(
+        eq(schema.memberships.userId, t.id),
+        isNull(schema.organizations.deletedAt),
+        isNull(schema.organizations.suspendedAt),
+      ),
+    )
+    .limit(1);
+  if (!ouvert) return "suspendu";
+  const [recent] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.accountInvites)
+    .where(
+      and(
+        eq(schema.accountInvites.userId, t.id),
+        eq(schema.accountInvites.purpose, "reset"),
+        gt(schema.accountInvites.createdAt, new Date(Date.now() - 3_600_000)),
+      ),
+    );
+  if ((recent?.n ?? 0) >= RESET_MAX_PER_HOUR) return "limite";
+  return t.lastLoginAt ? "boite" : "jamais";
+}
+
+/** Envoie à la personne le lien « nouveau mot de passe » (valable 1 heure). Renvoie la boîte à relever, ou pourquoi rien n'est parti. */
 export async function sendAccountResetLink(
   adminUserId: string,
   userId: string,
   meta: Meta = { ip: null },
   dbx: DB = defaultDb,
-): Promise<{ sent: boolean; mailOrganizationId?: string }> {
+): Promise<{ sent: true; mailOrganizationId?: string } | { sent: false; pourquoi: LienNonParti }> {
   await assertPlatformAdmin(adminUserId, dbx);
   return withoutTenant(async () => {
     const t = await helpTarget(dbx, userId);
-    const r = await requestPasswordReset(t.email, { ip: meta.ip, userAgent: meta.userAgent ?? null }, dbx);
+    // Sans l'adresse IP de l'administrateur : bloquée par d'autres (il appelle depuis un restaurant), elle arrêtait l'envoi.
+    const r = await requestPasswordReset(t.email, { ip: null, userAgent: meta.userAgent ?? null }, dbx);
     await writeAudit(dbx, {
       organizationId: t.organizationId,
       userId: adminUserId,
@@ -351,7 +384,9 @@ export async function sendAccountResetLink(
       after: { emailed: r.sent },
       ip: meta.ip,
     });
-    return r.sent ? { sent: true, mailOrganizationId: r.organizationId } : { sent: false };
+    return r.sent
+      ? { sent: true, mailOrganizationId: r.organizationId }
+      : { sent: false, pourquoi: await pourquoiAucunLien(t, dbx) };
   });
 }
 
