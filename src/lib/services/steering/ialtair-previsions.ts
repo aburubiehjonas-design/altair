@@ -238,7 +238,16 @@ export const seuil: Reponseur = async (d) => {
 /** « Est-ce que je serai dans le rouge en février ? » : les ventes prévues face au seuil du dernier mois fini. */
 export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
   const p = d.periode;
-  if (!p || !aVenir(d, p) || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  if (!p || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  // « Combien je vais gagner en janvier ? », le 4 janvier, sans aucune vente reçue : le mois entier est à prévoir (C19-488).
+  const vierge =
+    p.enCours &&
+    (p.nature === "mois" || p.nature === "annee") &&
+    /(?<= |^)(?:gagner(?:ai|a|ons)|(?:vais|va|allons) gagner|(?:serai|sera|serons|(?:vais|va|allons) etre) (?:\w+ ){0,3}(?:rouge|vert|perte|benefices?|rentables?))(?= |$)/.test(
+      d.texte,
+    ) &&
+    absent((await ventes(d, p.period)).ca);
+  if (!vierge && !aVenir(d, p)) return null;
   const titre = "Résultat d'une période à venir";
   const liens = [lienSite(d, "/finance/previsions", "Voir les prévisions")];
   const dernier = moisFini(d);
