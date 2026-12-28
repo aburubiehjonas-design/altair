@@ -99,7 +99,7 @@ describe("compte bientôt fermé", () => {
     expect((await publicGroupPage(token, T0))!.lastDay).toBe("2027-01-12");
     expect(await publicTimes(token, "2027-01-20", 2, T0)).toEqual([]);
     expect((await publicTimes(token, "2027-01-08", 2, T0)).length).toBeGreaterThan(0);
-    const group = { contactName: "Mme Test", phone: "06 11 22 33 44", eventKind: "groupe", guests: 30 };
+    const group = { contactName: "Mme Test", phone: "06 11 22 33 44", eventKind: "groupe" as const, guests: 30 };
     await expect(publicGroupRequest(token, { ...group, eventDate: "2027-02-01" }, META, T0)).rejects.toThrow(
       "Pour cette date, appelez le restaurant.",
     );
