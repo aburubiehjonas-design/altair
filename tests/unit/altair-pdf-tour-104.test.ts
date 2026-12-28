@@ -21,11 +21,16 @@ describe("réponse plus longue que son cadre", () => {
     const { doc, size } = await form(true);
     await fillFields(doc, [{ n: "nom", v: "Élodie Martin-Dupont" }]);
     expect(size()).toBeLessThan(8);
+    // Rouvert plus tard avec une réponse courte : la taille de l'auteur revient.
+    const again = await PDFDocument.load(await doc.save({ updateFieldAppearances: false }));
+    await fillFields(again, [{ n: "nom", v: "Élo" }]);
+    const da = again.getForm().getTextField("nom").acroField.getDefaultAppearance();
+    expect(Number(/([\d.]+) Tf/.exec(da ?? "")?.[1])).toBe(11);
   });
   it("réponse courte, ou formulaire ordinaire : le réglage de l'auteur est gardé", async () => {
     const short = await form(true);
     await fillFields(short.doc, [{ n: "nom", v: "Élo" }]);
-    expect(short.size()).toBeGreaterThan(9);
+    expect(short.size()).toBe(11);
     const plain = await form(false);
     await fillFields(plain.doc, [{ n: "nom", v: "Élodie Martin-Dupont" }]);
     expect(plain.size()).toBe(11);
