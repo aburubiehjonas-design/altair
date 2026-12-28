@@ -5,6 +5,7 @@
  * état « coché » (`on`), et la valeur du champ est l'état choisi.
  */
 import {
+  PDFBool,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
@@ -289,6 +290,8 @@ function* fillParts(doc: PDFDocument, values: { n: string; v: string }[], own?: 
   const font = own ?? doc.getForm().getDefaultFont();
   const pen = memoPen((t) => font.widthOfTextAtSize(t, 1), font.heightAtSize(1) * 1.2);
   const tight = new Set<string>();
+  // Formulaire qui demande aux lecteurs de redessiner ses réponses : ils ignorent notre aspect et suivent le réglage du champ.
+  const redrawn = doc.getForm().acroForm.dict.lookup(PDFName.of("NeedAppearances")) === PDFBool.True;
   let work = 0;
   /** Écrit l'aspect du champ, à la taille qui tient dans tous ses cadres. */
   const draw = function* (f: PDFTextField | Choices, text: string): Morceaux<void> {
@@ -314,7 +317,10 @@ function* fillParts(doc: PDFDocument, values: { n: string; v: string }[], own?: 
         const set = [f.acroField, ...widgets].reduce((n, h) => Math.max(n, sizeOf(h.getDefaultAppearance())), 0);
         const fit = yield* fitText(text, multiline, textRooms(widgets), set, pen);
         if (!fit.fits && f instanceof PDFTextField) tight.add(labelOf(f));
-        restore = withSize(f, f instanceof PDFOptionList ? Math.min(12, fit.size) : fit.size);
+        const size = f instanceof PDFOptionList ? Math.min(12, fit.size) : fit.size;
+        const back = withSize(f, size);
+        // Réponse plus grande que son cadre : la taille qui tient reste écrite, sinon elle s'y verrait coupée.
+        restore = redrawn && size < set ? null : back;
         // pdf-lib lit la valeur pour la dessiner : lignes coupées le temps du dessin seulement.
         if (multiline) f.acroField.dict.set(V, PDFHexString.fromText(fit.text));
       }
