@@ -1,0 +1,38 @@
+name: Essais dans le futur
+
+# Un essai qui attend une date écrite en toutes lettres devient rouge le jour où elle passe et bloque toutes les mises en
+# ligne (C12-317). Chaque lundi, toute la suite est rejouée avec l'horloge avancée de 45 jours : on a six semaines pour
+# corriger. Ce contrôle ne bloque aucune mise en ligne et n'utilise que des données fictives.
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      jours:
+        description: Nombre de jours d'avance
+        default: "45"
+
+permissions:
+  contents: read
+
+jobs:
+  futur:
+    name: horloge avancée
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ALTAIR_ENV: test
+      JOURS: ${{ inputs.jours || '45' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/fetch-cutout-model.mjs
+      # PostgreSQL 16 est déjà sur la machine de GitHub ; le script crée sa propre base jetable.
+      - run: sudo apt-get update && sudo apt-get install -y faketime postgresql-16
+      - run: scripts/essais-dans-le-futur.sh "$JOURS"

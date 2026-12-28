@@ -2,8 +2,8 @@
 
 **28/12/2026 (v0.16480.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
 
-**28/12/2026 (v0.16420.0)** : aide : la règle répond avant les guides, treize règles ajoutées, questions très courtes du salarié (audit 360°, tours 147 à 149).
-
+**28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
+**28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
 **28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
 **28/12/2026 (v0.3095.0)** : HACCP, tours 105 à 107 : motif d'une livraison refusée dit partout, note du produit au dossier et à l'export, poste supprimé plus compté non fait, document jamais rangé dans un contrat remplacé (C01-399 à C01-403).
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
@@ -11,6 +11,9 @@
 **28/12/2026 (v0.3090.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).
 
 **28/12/2026 (v0.3099.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
+**28/12/2026 (v0.3110.0)** : aide : la règle répond avant les guides, treize règles ajoutées, questions très courtes du salarié (audit 360°, tours 147 à 149).
+
+**28/12/2026 (v0.15980.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
 
 **28/12/2026 (v0.15870.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 
@@ -334,6 +337,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3047.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 123 à 125. Une seule fiche pour les locaux (C06-296, C06-297), alerte de panne juste après une correction (C06-298), quantité vide sur la feuille signée (C06-299), doublon signalé à la correction (C06-301).
 - v0.3068.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 126 à 128. HT mal lu écarté quand le TTC est corrigé (C06-302), changements du document unique tous dits (C06-303, C06-304), risque jamais remis en double (C06-305), réponses d'IA.LTAIR sur les réparations et les risques (C06-306 à C06-310).
 - v0.3083.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 129 à 131. Mot redit sur une panne enfin noté (C06-311), doublon signalé en corrigeant une formation (C06-312), réponses d'IA.LTAIR sur les échéances et les règles de sécurité (C06-313 à C06-316).
+- v0.3106.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 132 à 134. Passage de dépanneur manqué dit comme tel (C06-317), réponses d'IA.LTAIR sur la santé au travail, l'évacuation et la commission de sécurité (C06-318 à C06-322).
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
 - v0.2784.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).

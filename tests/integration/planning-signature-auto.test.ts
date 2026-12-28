@@ -11,9 +11,11 @@ import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import {
   duePeriodStart,
+  monthSignatures,
   runPlanningSignatureAuto,
   setSignatureAuto,
   signatureAutoSetting,
+  weekContentHash,
   weekSignatures,
 } from "@/lib/services/team/planning-signatures";
 import { parisDate } from "@/lib/team/clock";
@@ -203,5 +205,37 @@ describe("export du mois : colonnes d'absences fixes à droite", () => {
     await transferEmployee(A.ctx, lina, { targetEstablishmentId: other, date: today });
     expect((await weekSignatures(A.ctx, est, mondayOf(past))).has(lina)).toBe(true);
     expect((await weekSignatures(A.ctx, other, mondayOf(past))).has(lina)).toBe(false);
+  });
+
+  it("C02-282 : un congé resté posé après le départ n'est pas à signer, et le mois signé reste signé", async () => {
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Partie",
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-09-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    for (const date of ["2026-10-06", "2026-10-20"])
+      await setAbsence(A.ctx, { employeeId: id, date, kind: "conge_paye" });
+    const state = async () => (await monthSignatures(A.ctx, [id], "2026-10")).get(id);
+    await db.insert(schema.planningSignatures).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: id,
+      userId: A.ctx.userId,
+      period: "semaine",
+      weekStart: "2026-10-05",
+      periodEnd: "2026-10-11",
+      contentHash: weekContentHash([], [{ date: "2026-10-06", kind: "conge_paye", part: "journee" }]),
+      signaturePng: Buffer.from([1]),
+    });
+    expect(await state()).toMatchObject({ status: "partiel", weeksSigned: 1, weeksTotal: 2 });
+    // Départ le 10 octobre : le congé du 20 est resté au planning.
+    const C = schema.employeeContracts;
+    await db.update(C).set({ endDate: "2026-10-10", endReason: "demission" }).where(eq(C.employeeId, id));
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, id));
+    expect(await state()).toMatchObject({ status: "signe", weeksSigned: 1, weeksTotal: 1 });
+    expect((await weekSignatures(A.ctx, est, "2026-10-05")).has(id)).toBe(true);
+    expect((await weekSignatures(A.ctx, est, "2026-10-19")).has(id)).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { refusedPointsText } from "@/lib/haccp/automation";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { type Period } from "@/lib/finance";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -194,6 +195,13 @@ export async function archiveChecklistTemplate(ctx: AccessContext, id: string, a
   assertPermission(ctx, "haccp.manage");
   const before = await loadTemplate(ctx, id, dbx);
   if (!!before.archivedAt === archived) return;
+  if (!archived)
+    await refuserHomonyme(
+      ctx,
+      { quoi: "liste", establishmentId: before.establishmentId, name: before.name },
+      dbx,
+      true,
+    );
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.checklistTemplates)

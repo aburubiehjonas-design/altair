@@ -24,6 +24,8 @@ const A_LA_DATE: Partial<Record<Registre, string>> = {
   etiquettes: "les etiquettes faites",
   releves: "les releves",
   plats: "les controles de plats",
+  listes: "les checklists de",
+  analyses: "les analyses du labo de",
 };
 const GESTE: Partial<Record<Registre, string>> = {
   ecarts: "comment traiter un ecart",
@@ -48,6 +50,8 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined)
   if (date) {
     if (registre === "refroidissements")
       return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
+    const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
+    if (moment) return `les checklists ${moment} de ${date}`;
     const debut = A_LA_DATE[registre];
     return debut ? `${debut} ${date}` : null;
   }

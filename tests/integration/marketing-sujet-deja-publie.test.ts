@@ -9,7 +9,7 @@ import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-
 import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { generateAutoPosts, saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import { noLongerTrue } from "@/lib/services/marketing/post-facts";
-import { listPosts } from "@/lib/services/marketing/social";
+import { approvePost, listPosts } from "@/lib/services/marketing/social";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { marketingToday } from "@/lib/services/marketing/today";
@@ -185,6 +185,14 @@ describe("entre la préparation et l'envoi (C04-369, C04-370)", () => {
     await runSocialPublisher(DUE, "https://altair.test", db, reply);
     const [held] = await db.select().from(P).where(eq(P.id, p!.id));
     expect(held).toMatchObject({ status: "a_valider", lastError: ALREADY_TOLD });
+    // Dite sur « Aujourd'hui », puis levée par l'accord d'une personne (C04-374).
+    const t = await marketingToday(A.ctx, est, "2027-02-10", DUE);
+    expect(t.posts.find((x) => x.id === p!.id)?.toCheck).toBe(ALREADY_TOLD);
+    await approvePost(A.ctx, p!.id);
+    expect((await db.select().from(P).where(eq(P.id, p!.id)))[0]).toMatchObject({
+      status: "planifie",
+      lastError: null,
+    });
   });
 
   it("congé noté après coup : dit dans la liste et dans « Aujourd'hui », sauf si le texte l'annonce", async () => {

@@ -624,7 +624,8 @@ export async function marketingToday(
       waiting: p.status === "planifie" && p.scheduledAt.getTime() < now.getTime(),
       networks: p.networks,
       caption: p.caption,
-      toCheck: p.warnings[0] ?? null,
+      // Retenue avant son envoi : la raison d'abord (C04-374).
+      toCheck: (p.status === "a_valider" ? p.lastError : null) ?? p.warnings[0] ?? null,
     })),
     toApprove,
     social,

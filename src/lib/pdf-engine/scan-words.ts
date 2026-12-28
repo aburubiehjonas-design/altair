@@ -18,7 +18,31 @@ const above = (s: string) => (/[\p{Lu}\d bdfhkltéèêàâîïôûù€%()]/u.te
 const below = (s: string) => (/[gjpqyçQ;,()]/.test(s) ? 0.21 : 0);
 
 /** Mot retenu : ni tache, ni trait pris pour une lettre. */
-export const isWord = (w: OcrWord) => w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text);
+const isWord = (w: OcrWord) => w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text);
+
+/** Mots sûrs qu'il faut autour d'un mot mal reconnu pour le garder, et leur part dans la ligne. */
+const AROUND = 4;
+const MOSTLY = 0.7;
+
+/**
+ * Mots retenus. Au milieu d'une ligne bien lue, un mot peu reconnu (« l'océan, », « Emma/Ema ») est un mot, pas une tache :
+ * l'écarter trouait la phrase sans rien dire. Sa taille doit être celle de ses voisins.
+ */
+export function readWords(words: OcrWord[]): OcrWord[] {
+  const kept = new Set(words.filter(isWord));
+  for (const line of groupBy(words, (w) => String(w.line)).values()) {
+    if (line.every((w) => kept.has(w))) continue;
+    const sure = line.filter((w) => w.conf >= SURE_ALONE && /[\p{L}\d]{2}/u.test(w.text));
+    if (sure.length < AROUND || sure.length < MOSTLY * line.length) continue;
+    const high = median(sure.map((w) => w.box.h));
+    const letter = median(sure.map((w) => w.box.w / w.text.length));
+    for (const w of line) {
+      const wide = w.box.w / w.text.length / letter;
+      if (/[\p{L}\d]/u.test(w.text) && w.box.h < 1.6 * high && wide > 0.4 && wide < 2.2) kept.add(w);
+    }
+  }
+  return words.filter((w) => kept.has(w));
+}
 
 /** En dessous, une ligne d'une à trois lettres est plus souvent un logo ou une tache qu'un mot. */
 const SURE_ALONE = 60;
@@ -29,7 +53,7 @@ const SURE_ALONE = 60;
  * `onlyTall` : seulement les lignes bien plus hautes que le texte, quand l'image n'est pas gardée dessous.
  */
 export function certainWords(words: OcrWord[], onlyTall = false): OcrWord[] {
-  const sure = words.filter(isWord);
+  const sure = readWords(words);
   const tall = onlyTall ? 2 * median(sure.map((w) => w.box.h)) : 0;
   const lines = groupBy(sure, (w) => String(w.line));
   return [...lines.values()].flatMap((line) => {
@@ -51,7 +75,7 @@ export function scanLayout(
   look: (b: { x0: number; y0: number; x1: number; y1: number }) => { color: string; stem: number } | null,
 ): { blocks: PlacedWord[][][]; zones: StyledZone[] } {
   const lines = new Map<number, OcrWord[]>();
-  for (const w of words) if (isWord(w)) pushTo(lines, w.line, w);
+  for (const w of readWords(words)) pushTo(lines, w.line, w);
   const read = [...lines.values()].map((line) => {
     const text = line.map((w) => w.text).join("");
     // Médianes : un trait de tableau pris dans un mot ne grossit pas toute la ligne.

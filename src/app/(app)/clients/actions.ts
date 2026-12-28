@@ -256,5 +256,7 @@ export async function createCardAction(_p: FormState, f: FormData): Promise<Form
   } catch (e) {
     return fail(e);
   }
+  // Le bouton retour montre la liste gardée par le navigateur : sans ceci, elle ignore ce qui vient d'être créé (C11-165).
+  revalidatePath("/clients", "layout");
   redirect(`/carte/${code}`);
 }

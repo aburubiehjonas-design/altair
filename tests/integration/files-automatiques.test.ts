@@ -18,6 +18,9 @@ import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
 import { expireGoogleDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 /**
  * Files d'attente automatiques (audit 360°, chantier 12, tour 10) : ce qui attend chez un restaurant ne retient jamais les

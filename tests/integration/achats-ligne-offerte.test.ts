@@ -16,6 +16,9 @@ import { measureRisesUnchecked } from "@/lib/services/purchasing/price-rises";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, huile: string, sel: string;

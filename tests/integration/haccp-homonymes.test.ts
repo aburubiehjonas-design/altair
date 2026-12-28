@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
+import { archiveCoolingMethod, saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
 import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
-import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
-import { addThermometer } from "@/lib/services/haccp/haccp-thermometers";
+import { archiveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { addThermometer, restoreThermometer, retireThermometer } from "@/lib/services/haccp/haccp-thermometers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 type T = Awaited<ReturnType<typeof makeTenant>>;
@@ -46,4 +46,48 @@ it("poste de nettoyage : même zone et même fréquence seulement", async () => 
   await refuserHomonyme(A.ctx, { ...a, frequency: "semaine" });
   await refuserHomonyme(A.ctx, { ...a, zoneId: autre.id });
   await expect(refuserHomonyme(B.ctx, a)).rejects.toThrow(/Zone introuvable/);
+});
+
+it("C11-167 : retiré puis ajouté de nouveau, l'ancien ne revient pas en double", async () => {
+  const name = "Doublon";
+  const e = { establishmentId: est, name };
+  const refus = /« Doublon » a été ajouté de nouveau.*retirez-le d'abord/;
+  const cas = {
+    thermometre: {
+      cree: () => addThermometer(A.ctx, e),
+      retire: (id: string) => retireThermometer(A.ctx, id),
+      remet: (id: string) => restoreThermometer(A.ctx, id),
+    },
+    zone: {
+      cree: () => saveZone(A.ctx, null, e),
+      retire: (id: string) => archiveCleaning(A.ctx, "zone", id, true),
+      remet: (id: string) => archiveCleaning(A.ctx, "zone", id, false),
+    },
+    liste: {
+      cree: () => saveChecklistTemplate(A.ctx, null, { ...e, items: ["Un"] }),
+      retire: (id: string) => archiveChecklistTemplate(A.ctx, id, true),
+      remet: (id: string) => archiveChecklistTemplate(A.ctx, id, false),
+    },
+    methode: {
+      cree: () => saveCoolingMethod(A.ctx, { ...e, method: "bain_glace" }),
+      retire: (id: string) => archiveCoolingMethod(A.ctx, id, true),
+      remet: (id: string) => archiveCoolingMethod(A.ctx, id, false),
+    },
+  };
+  for (const [quoi, c] of Object.entries(cas)) {
+    const ancien = (await c.cree()).id;
+    await c.retire(ancien);
+    const neuf = (await c.cree()).id;
+    await expect(c.remet(ancien), quoi).rejects.toThrow(refus);
+    // Déjà en service : toucher deux fois « Remettre » ne dit rien de faux.
+    await c.remet(neuf);
+    await c.retire(neuf);
+    await c.remet(ancien);
+  }
+  const z = await saveZone(A.ctx, null, { establishmentId: est, name: "Plonge" });
+  const poste = () => saveCleaningTask(A.ctx, null, { zoneId: z.id, name, frequency: "jour" });
+  const p = await poste();
+  await archiveCleaning(A.ctx, "task", p.id, true);
+  await poste();
+  await expect(archiveCleaning(A.ctx, "task", p.id, false)).rejects.toThrow(refus);
 });

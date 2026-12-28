@@ -9,7 +9,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 /**
  * Doublons à l'ajout à la main (tour 160), comme les équipements (C07-178) : deux « Sonde cuisine » ne se distinguent plus dans
  * le registre, et un poste de nettoyage ajouté deux fois est demandé deux fois chaque jour. Seulement parmi ce qui est en
- * service, et seulement à l'ajout : l'import, les plans types et les modifications gardent leurs noms.
+ * service, et seulement à l'ajout ou au retour (« Remettre », « Réactiver ») : l'import, les plans types et les modifications
+ * gardent leurs noms.
  */
 type Ajout =
   | { quoi: "thermometre" | "zone" | "liste" | "methode"; establishmentId: string; name: string }
@@ -46,14 +47,23 @@ async function memesNoms(ctx: AccessContext, a: Ajout, dbx: DB): Promise<{ name:
     .where(and(eq(t.organizationId, org), eq(t.establishmentId, a.establishmentId), isNull(t.archivedAt)));
 }
 
-export async function refuserHomonyme(ctx: AccessContext, a: Ajout, dbx: DB = defaultDb): Promise<void> {
+/** `retour` : ce qui a été retiré revient, alors qu'un autre du même nom a été ajouté entre-temps (C11-167). */
+export async function refuserHomonyme(
+  ctx: AccessContext,
+  a: Ajout,
+  dbx: DB = defaultDb,
+  retour = false,
+): Promise<void> {
   assertPermission(ctx, "haccp.manage");
   const cle = cleNom(a.name);
   // Nom vide ou identifiant abîmé : l'enregistrement qui suit le refuse déjà, avec sa phrase.
   if (!cle || !isUuid(a.quoi === "poste" ? a.zoneId : a.establishmentId)) return;
   const deja = (await memesNoms(ctx, a, dbx)).find((r) => cleNom(r.name) === cle);
-  if (deja)
-    throw new HaccpError(
-      `« ${deja.name} » existe déjà${a.quoi === "poste" ? " dans cette zone, à la même fréquence" : ""} : donnez un autre nom, par exemple « ${deja.name} 2 ».`,
-    );
+  if (!deja) return;
+  const ou = a.quoi === "poste" ? " dans cette zone, à la même fréquence" : "";
+  throw new HaccpError(
+    retour
+      ? `« ${deja.name} » a été ajouté de nouveau${ou} et sert déjà : retirez-le d'abord pour remettre l'ancien.`
+      : `« ${deja.name} » existe déjà${ou} : donnez un autre nom, par exemple « ${deja.name} 2 ».`,
+  );
 }

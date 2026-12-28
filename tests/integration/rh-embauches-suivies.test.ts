@@ -120,6 +120,31 @@ describe("RH › À faire : embauches et contrats qui se suivent", () => {
     expect((await watch()).kpis.absenteeism).toBe(before);
   });
 
+  it("absentéisme : un salarié parti dans le mois compte encore, un stagiaire jamais (C02-283)", async () => {
+    const rate = async () => (await watch()).kpis.absenteeism;
+    const before = await rate();
+    const trainee = await staff([{ kind: "stage", startDate: "2027-05-01", endDate: "2027-06-30" }]);
+    const id = await staff([{ kind: "cdd", startDate: "2027-01-04", endDate: "2027-05-10" }]);
+    for (const employeeId of [trainee, id])
+      await db.insert(schema.planningAbsences).values(
+        Array.from({ length: 10 }, (_, i) => ({
+          organizationId: A.org.id,
+          employeeId,
+          date: addDays("2027-05-01", i),
+          kind: "maladie" as const,
+          part: "journee",
+          createdBy: A.ctx.userId,
+        })),
+      );
+    const present = await rate();
+    expect(present).not.toBe(before);
+    // Sorti des effectifs, il disparaissait du taux avec ses dix jours d'arrêt.
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, id));
+    expect(await rate()).toBe(present);
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, trainee));
+    expect(await rate()).toBe(present);
+  });
+
   it("extra à venir au titre de séjour expiré : signalé avant sa venue (C12-193)", async () => {
     const extra = { kind: "extra", startDate: "2027-05-28", endDate: "2027-05-28", ...declared };
     const id = await staff([extra], { workPermitType: "Carte de résident", workPermitExpiry: "2027-05-10" });

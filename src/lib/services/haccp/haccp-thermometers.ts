@@ -31,6 +31,7 @@ import {
 } from "@/lib/haccp/thermometers";
 import { serviceDay } from "@/lib/haccp/service-time";
 import type { Period } from "@/lib/finance";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx, openOnDay } from "@/lib/services/haccp/haccp-corrective";
@@ -242,6 +243,8 @@ export async function restoreThermometer(ctx: AccessContext, id: string, dbx: DB
     .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)));
   if (!t) throw new HaccpError("Thermomètre introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
+  if (!t.archivedAt) return;
+  await refuserHomonyme(ctx, { quoi: "thermometre", establishmentId: t.establishmentId, name: t.name }, dbx, true);
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(H)

@@ -18,6 +18,7 @@ import {
   eraseImages,
   ocrImageFile,
   pageForOcr,
+  garbledNote,
   refuseTooManyWords,
   stem,
   type Opts,
@@ -140,6 +141,8 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const doc = await openFile(dir, p.viewPath).catch(logged("altair-pdf-cases", null));
   const seenText = [...p.seenText];
   const linked = doc ? await parMorceaux(pageLinks(doc)).catch(logged("altair-pdf-liens", null)) : null;
+  // Texte aux signes sans sens : la page est lue dans son image, comme un scan.
+  for (const n of p.info.garbledPages) pages[n - 1] = [];
   for (const [i, page] of (doc?.getPages() ?? []).entries()) {
     if (!pages[i]?.length) continue;
     await setImmediate();
@@ -287,6 +290,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
               "Un nombre comme « 4,500 » peut valoir 4500 ou 4,5 : rien dans ce document ne le dit, ces nombres restent du texte.",
             ]
           : []),
+      ...garbledNote(p.info.garbledPages),
       ...(lostLinks
         ? [
             `${pluriel(lostLinks, "lien cliquable", "liens cliquables")} du PDF non repris : posé${lostLinks > 1 ? "s" : ""} sur une image, ou à plusieurs dans la même case (Excel n'en admet qu'un).`,

@@ -135,6 +135,12 @@ export function AValider({ posts, manage, today }: { posts: Post[]; manage: bool
             <p className="text-xs text-muted">
               {frLongDay(p.day, today)} {p.time}
             </p>
+            {/* Pourquoi elle a été retenue, à côté du bouton : « elle part tout de suite » le taisait (C04-374). */}
+            {(p.lastError ?? p.warnings[0]) && (
+              <p className="text-xs font-medium text-warning" data-approve-reason>
+                {p.lastError ?? p.warnings[0]}
+              </p>
+            )}
             {isLate(p) && (
               <p className="text-xs font-medium text-warning">Heure passée : validée, elle part tout de suite.</p>
             )}

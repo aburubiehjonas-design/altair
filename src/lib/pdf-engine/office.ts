@@ -30,7 +30,7 @@ import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, engineFailed, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutDeadReferences } from "./dead-references";
 import { withoutExternalLinks } from "./external-links";
-import { refuseTooManyWords } from "./helpers";
+import { garbledNote, refuseTooManyWords } from "./helpers";
 import { putInput } from "./inspect";
 import { oneWordPerLine } from "./parse";
 import { hasWords, missingAmounts, signsMissing, wordRetention } from "./retention";
@@ -836,9 +836,13 @@ export async function pdfVersOffice(
   let sourceText = p.seenText.join("\n");
   let from = p.viewPath;
   // Un scan rendu cherchable : LibreOffice dessinerait son texte invisible par-dessus l'image, chaque mot paraîtrait deux fois.
+  // Un texte aux signes sans sens se lit lui aussi dans l'image.
   const searchable =
     mode === "auto"
-      ? await searchableScans(p.viewPath).catch(logged("altair-pdf-scans-cherchables", new Set<number>()))
+      ? new Set([
+          ...(await searchableScans(p.viewPath).catch(logged("altair-pdf-scans-cherchables", new Set<number>()))),
+          ...p.info.garbledPages,
+        ])
       : new Set<number>();
   if (target === "pptx" || searchable.size) {
     const upright = await uprightText(dir, p.viewPath);
@@ -1024,6 +1028,7 @@ export async function pdfVersOffice(
     }
     checks = best.checks;
     const over = best.checks.pages! > p.info.pages;
+    const photos = word.scans - p.info.garbledPages.filter((n) => again.has(n)).length;
     const run: Run = {
       outputs: [{ name: `${stem(p.name)}.docx`, path: best.file, mime: MIME.docx, checks }],
       notes: [
@@ -1036,11 +1041,12 @@ export async function pdfVersOffice(
               `Dans Word, le document peut prendre plus de pages que le PDF (${best.checks.pages} au lieu de ${p.info.pages}).`,
             ]
           : []),
-        ...(word.scans
+        ...(photos
           ? [
-              `${pluriel(word.scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+              `${pluriel(photos, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
             ]
           : []),
+        ...garbledNote(p.info.garbledPages, again),
         ...(word.left
           ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
           : []),
@@ -1127,9 +1133,10 @@ export async function pdfVersOffice(
             `${pluriel(images, "page scannée gardée", "pages scannées gardées")} en image, sans texte modifiable${tooMany ? ` : divisez le document en morceaux de ${OCR_MAX_PAGES_PER_JOB} pages pour qu'elles soient lues` : " : trop peu de mots s'y lisent"}.`,
           ]
         : []),
-      ...(scans && !texte
+      ...(texte || scans ? garbledNote(p.info.garbledPages, new Set(texte ? [] : p.info.garbledPages)) : []),
+      ...(scans > p.info.garbledPages.length && !texte
         ? [
-            `${pluriel(scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+            `${pluriel(scans - p.info.garbledPages.length, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
           ]
         : []),
     ],
