@@ -7,10 +7,11 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   type Demande,
   aVenir,
+  miseEnGarde,
   moisEntierDe,
+  periodeDe,
   type Reponseur,
   absent,
-  achatsIncomplets,
   TROP_BEAU,
   pct1,
   avecDates,
@@ -114,7 +115,14 @@ function chargesContreVentes(
 }
 
 export const charges: Reponseur = async (d) => {
-  const p = moisDesCharges(d);
+  // « Combien me coûte un couvert ? » : les charges s'arrêtent au même jour que les couverts reçus (C19-459).
+  const mois = moisDesCharges(d),
+    servie = periodeDe(d, "resultat");
+  const jusquAuxVentes =
+    /(?<= |^)couverts?(?= |$)/.test(d.texte) &&
+    servie.period.from === mois.period.from &&
+    servie.period.to < mois.period.to;
+  const p = jusquAuxVentes ? servie : mois;
   const { r, avant, c, k } = await resultats(d, p);
   // « Charges de novembre par rapport à octobre » : la comparaison demandée est dans la phrase principale.
   // Une charge connue d'un seul côté fausserait l'écart ; la même absente des deux côtés, non.
@@ -150,6 +158,28 @@ export const charges: Reponseur = async (d) => {
       : r.chargesHt.value === null
         ? null
         : Money.of(r.chargesHt.value);
+  // « Charges fixes d'octobre par rapport à novembre » : leur écart, si les mêmes postes sont connus des deux côtés (C19-458).
+  const fixesAvant = fixes && !retire ? avant.chargesByCategory.filter((x) => isFixedCategory(x.category)) : [];
+  const postes = (xs: readonly { category: string }[]) =>
+    xs
+      .map((x) => x.category)
+      .sort()
+      .join();
+  // Une charge connue avant et pas encore reçue pour un restaurant n'est pas une baisse.
+  const enAttente = d.contre && fixes && !retire && (await pasEncoreRecues(d, p.period, c.avant)).length > 0;
+  const evolutionFixes =
+    d.contre && fixes && !retire && total && !enAttente && postes(rows) === postes(fixesAvant)
+      ? evolution(
+          { ...r.chargesHt, value: total.toFixed() },
+          { ...avant.chargesHt, value: Money.sum(fixesAvant.map((x) => Money.of(x.amountHt))).toFixed() },
+          minuscule(c.avantDit),
+        )
+      : null;
+  const ecartFixes = evolutionFixes
+    ? ` C'est ${evolutionFixes}.`
+    : d.contre && fixes && !retire && rows.length
+      ? ` ${refusDeComparer(d.contre.dit, "les mêmes charges fixes ne sont pas connues des deux côtés").trim()}`
+      : "";
   // « Mes charges fixes par jour » : réparties sur les jours du calendrier.
   const fixesPar =
     total && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
@@ -171,7 +201,7 @@ export const charges: Reponseur = async (d) => {
   const reparti = poste && !retire ? (absent(poste.f) ? null : Money.of(poste.f.value!)) : total;
   const parCouvert =
     !surLigne && reparti && servis?.gt(0) && /couverts?/.test(d.texte)
-      ? `${poste && poste.f === r.costOfGoods && achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !retire ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : retire ? `, hors ${retire.dit}` : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
+      ? `${fixes || (poste && poste.f !== r.costOfGoods && !retire) ? "" : miseEnGarde(r)}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !retire ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : retire ? `, hors ${retire.dit}` : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
   const anDernier = !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte);
@@ -361,7 +391,7 @@ export const charges: Reponseur = async (d) => {
     texte: rows.length
       ? `${plusTard ? "Cette période n'a pas commencé : voici seulement ce qui est déjà noté, d'autres charges viendront. " : ""}${
           fixes || variables || retire
-            ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. ${extreme}`
+            ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}.${ecartFixes} ${extreme}`
             : `${seule ? "" : `${refus}${fixesPar}`}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} ${extreme}`
         }`
       : (situer ?? "Aucune charge n'est connue sur cette période."),
