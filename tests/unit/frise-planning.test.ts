@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bornesFrise, decalagePermis } from "@/lib/team/frise";
 
@@ -21,5 +22,10 @@ describe("frise du jour du planning", () => {
     expect(decalagePermis("start", 600, midi)).toEqual({ s: 285, e: 0 });
     expect(decalagePermis("end", -600, midi)).toEqual({ s: 0, e: -285 });
     expect(decalagePermis("end", 3000, midi)).toEqual({ s: 0, e: 1125 });
+  });
+  it("chaque geste passe par la mémoire de « Annuler » et par ces limites (C11-189)", () => {
+    const lire = (f: string) => readFileSync(`src/app/(app)/planning/${f}`, "utf8");
+    expect(lire("dnd.tsx")).toContain("useRun()");
+    for (const f of ["dnd.tsx", "grille/shift.tsx"]) expect(lire(f), f).toContain("decalagePermis(d.");
   });
 });

@@ -5,30 +5,16 @@
  * et dans la vue Jour la barre d'un shift se fait glisser pour changer ses horaires (bord gauche = début, bord droit = fin).
  * Chaque dépôt passe par une action serveur qui refait tous les contrôles ; la page se met à jour ensuite.
  */
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
-import { moveShiftDnd, type DndResult } from "./actions";
+import { moveShiftDnd } from "./actions";
 import { ValidatedMark } from "./validated-mark";
 import { decalagePermis } from "@/lib/team/frise";
-import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { useRun } from "./grille/gestes";
 
 const TEMPLATE_MIME = "application/x-altair-template";
 const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
-
-function useDrop() {
-  const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<DndResult | null>(null);
-  const run = (p: Promise<DndResult>) =>
-    start(async () => {
-      const r = await gesteSansCoupure(p);
-      setMsg(r);
-      // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
-      // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.
-      window.setTimeout(() => setMsg(null), r.ok ? 1500 : 5000);
-    });
-  return { pending, msg, run };
-}
 
 export function DraggableTemplate({
   id,
@@ -127,7 +113,8 @@ export function TimelineBar({
   const router = useRouter();
   const [delta, setDelta] = useState<{ s: number; e: number } | null>(null);
   const drag = useRef<{ x: number; mode: "move" | "start" | "end"; width: number; moved: boolean } | null>(null);
-  const { pending, msg, run } = useDrop();
+  // Même mémoire que la grille : « Annuler » remet les horaires d'avant (C11-189).
+  const { pending, run } = useRun();
   const width = to - from;
   const clamp = (m: number) => Math.min(Math.max(m, from), to);
   const s0 = start + (delta?.s ?? 0),
@@ -161,7 +148,7 @@ export function TimelineBar({
     const ns = toHHMM(start + delta.s),
       ne = toHHMM(end + delta.e);
     // Réseau coupé compris : la barre revient aux horaires enregistrés, elle restait à l'endroit du dépôt.
-    run(moveShiftDnd({ id, startTime: ns, endTime: ne }).finally(() => setDelta(null)));
+    run(moveShiftDnd({ id, startTime: ns, endTime: ne }), () => setDelta(null));
   };
   return (
     <div
@@ -209,14 +196,6 @@ export function TimelineBar({
           onPointerDown={(ev) => onDown("end", ev)}
           className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md bg-fg/10 hover:bg-fg/25"
         />
-      )}
-      {msg && !msg.ok && (
-        <span
-          role="status"
-          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-tile border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop"
-        >
-          {msg.message}
-        </span>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
-import { staffByHour } from "@/lib/team/planning";
+import { bornesFrise } from "@/lib/team/frise";
+import { span, staffByHour } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import type { PlanningView } from "./view-data";
@@ -11,10 +12,13 @@ import type { PlanningView } from "./view-data";
 export function StaffStrip({ v, compact = false }: { v: PlanningView; compact?: boolean }) {
   const { jour, shownTeams, allShifts } = v;
   const shown = new Set(shownTeams);
+  const dayShifts = allShifts.filter((x) => x.date === jour);
+  // Mêmes heures que la frise dessous, élargies pour un shift qui commence avant 6 h (C11-188).
+  const { from, to } = bornesFrise(dayShifts.map(span));
   const slots = staffByHour(
-    allShifts.filter((x) => x.date === jour && shown.has(x.team)),
-    6,
-    26,
+    dayShifts.filter((x) => shown.has(x.team)),
+    from / 60,
+    to / 60,
   );
   const used = slots.filter((x) => x.count || x.open);
   if (!used.length) return null;
