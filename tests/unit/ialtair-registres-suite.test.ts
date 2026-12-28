@@ -150,3 +150,40 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
     expect(suiteDuRegistre("comment l ameliorer", avant)).toBe(avant);
   });
 });
+
+describe("IA.LTAIR : les suites de cuisine (tour 136, C01-521)", () => {
+  it.each([
+    ["Quand nettoyer les sols ?", "et la hotte ?", "quand nettoyer la hotte"],
+    ["Quand nettoyer les sols ?", "et les frigos ?", "a quelle frequence nettoyer les frigos"],
+    ["Le nettoyage est fait ?", "et la hotte ?", "le nettoyage de la hotte est fait"],
+    [
+      "La température la plus haute du frigo ce mois-ci ?",
+      "et la plus basse ?",
+      "la temperature la plus basse du frigo ce mois ci",
+    ],
+    ["Combien d'écarts hier ?", "et avant-hier ?", "les ecarts avant hier"],
+    ["Quelles livraisons ont été refusées ?", "par quel fournisseur ?", "quelles livraisons ont ete refusees"],
+    ["Le frigo est à 8 degrés", "ça fait 3 heures", "je jette quoi du frigo"],
+    ["Le frigo est à 8 degrés", "je jette quoi ?", "je jette quoi du frigo"],
+    ["Servir des œufs crus", "et pour une femme enceinte ?", "que faire si une cliente est enceinte"],
+    ["Faut-il porter des gants en cuisine ?", "et une charlotte ?", "faut il porter une charlotte"],
+    ["Dernier relevé du frigo", "par qui ?", "qui les a faits"],
+    ["L'huile de friture", "elle est bonne ?", "quand changer l huile de friteuse"],
+    ["Quelles étiquettes hier ?", "je peux les réimprimer ?", "comment imprimer une etiquette"],
+  ])("%s puis %s", (avant, q, attendu) => expect(suite(avant, q)).toBe(attendu));
+  it.each([
+    ["Plats témoins", "combien de jours ?"],
+    ["Le lave-vaisselle est à quelle température ?", "et le rinçage ?"],
+    ["Une livraison à 9 degrés", "et si c'est du surgelé ?"],
+    ["Prêt pour un contrôle ?", "c'est quoi le plus urgent ?"],
+    ["Combien d'écarts ouverts ?", "depuis quand ?"],
+    ["Quels thermomètres sont à vérifier ?", "tous ?"],
+  ])("la réponse d'avant porte déjà le détail : %s puis %s", (avant, q) =>
+    expect(suite(avant, q)).toBe(normaliser(avant)),
+  );
+  it.each([
+    ["Quel est mon CA hier ?", "ça fait 3 heures"],
+    ["Quel est mon CA hier ?", "par qui ?"],
+    ["Le frigo est à 8 degrés", "et mon CA ?"],
+  ])("ne prend pas une autre question : %s puis %s", (avant, q) => expect(suite(avant, q)).toBeNull());
+});

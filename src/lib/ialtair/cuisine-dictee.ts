@@ -7,6 +7,51 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 136 : ces questions donnaient les avis clients, les ventes, les tâches du jour ou « je n'ai pas compris » (C01-520).
+  // La « note d'hygiène » est celle que l'État publie ; le « score HACCP » est l'état de préparation au contrôle.
+  [/^(?:quelle est |c est quoi )?(?:la |ma |notre )?note d hygiene$/, () => "quel est notre niveau alim confiance"],
+  [
+    /^(?:quelle? est |c est quoi )?(?:la |ma |notre |mon |le )?(?:note haccp|score (?:haccp|d hygiene|hygiene))$/,
+    () => "on est pret pour un controle",
+  ],
+  [
+    /^(?:la |quelle (?:est|etait) la )?derniere (?:livraison|reception) refusee$/,
+    () => "quelles livraisons ont ete refusees",
+  ],
+  [
+    /^(?:quel est )?(?:le )?(?:nombre d |combien d )ecarts (?:par|pour chaque) (?:frigos?|appareils?|congelateurs?)$/,
+    () => "quel frigo a eu le plus de releves hors limites",
+  ],
+  [
+    /^quels? jours? (?:est ce qu )?(?:(?:on|j) (?:a|ai) le plus d oublis?|on oublie le plus)(?: en haccp| d hygiene)?$/,
+    () => "quels jours on a oublie les releves",
+  ],
+  [
+    /^qui (?:a|ont) (?:acces|droit) (?:au|a la|aux) (?:haccp|cuisine numerique|releves|tablette(?: haccp)?)$/,
+    () => "qui a acces a altair",
+  ],
+  [
+    /^qui (?:a |n a pas |doit )(?:signer?|valider?) (?:le |notre )?(?:pms|plan de maitrise(?: sanitaire)?|plan haccp)$/,
+    () => "le pms est il valide",
+  ],
+  [
+    /^(?:la |le |les |l )([a-z]{3,}(?: [a-z]+)?) (?:vient|viennent|provient|proviennent) (?:de quel fournisseur|de chez qui|d ou)$/,
+    (m) => `quel fournisseur a livre la ${m[1]}`,
+  ],
+  [
+    /^(?:on a |j ai )?(?:perdu |ou est )(?:le |notre )?(?:carnet|cahier|registre|classeur) (?:de |du )(?:nettoyage|haccp|temperatures?)$/,
+    () => "ou est le dossier haccp",
+  ],
+  [
+    /^(?:imprimer|exporter|telecharger) (?:le |notre )?(?:carnet|cahier|registre) (?:de |du )nettoyage$/,
+    () => "ou est le dossier haccp",
+  ],
+  [/^(?:le |notre )?(?:carnet|cahier) (?:de |du )nettoyage$/, () => "les nettoyages des 7 derniers jours"],
+  [/^(?:on a |j ai )?combien de sondes(?: (?:on a|j ai|connectees?))?$/, () => "combien de sondes sont muettes"],
+  [
+    /^combien (?:de |d )(frigos?|congelateurs?|chambres? froides?|vitrines?)(?: (?:on a|j ai|a t on|ai je|y a t il))?$/,
+    (m) => `on a combien de ${m[1]}`,
+  ],
   // Tour 133 : la consigne ou le registre existait, la question donnait les charges, les points de gestion ou rien (C01-513).
   [
     /^(?:j ai |on a |il a )(?:utilise|pris|garde) (?:le |la )?meme (?:couteau|planche|pince) pour (?:le |la |les )(?:poulet|volaille|viande|poisson)(?: crue?)? et (?:le |la |les )(?:salades?|legumes?|crudites?|pain|fromages?|dessert)$/,

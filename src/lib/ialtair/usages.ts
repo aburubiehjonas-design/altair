@@ -9171,6 +9171,41 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 136 : la charlotte donnait une proposition de planning, le gâteau du client le nombre de couverts (C01-520).
+  {
+    si: [
+      mots("charlottes?|coiffes?|toques?|calots?|cheveux|barbes?"),
+      mots("obligatoires?|faut|doit|doivent|dois|porter|port|mettre|necessaires?|attache\\w*|couvert\\w*"),
+    ],
+    sauf: mots(
+      "combien|command\\w*|achet\\w*|prix|stock|trouve\\w*|fraises?|framboises?|chocolat|poires?|dessert|refuse\\w*|veut pas|porte(?:nt)? pas|dans (?:le |la |l |son |un |une )?(?:plat|assiette|soupe|salade)",
+    ),
+    dit: {
+      titre: "La coiffe en cuisine",
+      texte:
+        "Oui, Service-Public demande de porter une coiffe et des vêtements propres pour travailler les aliments. La charlotte ou la toque couvre toute la chevelure ; les cheveux longs s'attachent dessous. Mettez-la avant de vous laver les mains, et changez-la dès qu'elle est sale.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table|famille"),
+      mots("amene\\w*|apporte\\w*|ramene\\w*|vien\\w* avec"),
+      mots("gateaux?|desserts?|nourriture|plats?"),
+    ],
+    sauf: mots("combien|serveu\\w*|froids?|retard|vins?|bouteilles?"),
+    dit: {
+      titre: "Un client apporte son gâteau",
+      texte:
+        "C'est vous qui décidez, et mieux vaut répondre dès la réservation. Vous ne savez ni comment il a été fait ni comment il a voyagé. Si vous acceptez : gardez-le au froid, fermé et à part de vos produits, coupez-le avec un couteau propre, servez-le à cette table seulement et n'en gardez aucun reste. Demandez au client les allergènes et dites à la table que le gâteau ne vient pas de votre cuisine.",
+      certitude: "partielle",
+    },
+  },
   {
     si: [mots("gants?"), mots("obligatoires?|faut|doit|doivent|dois|porter|port|mettre|necessaires?")],
     sauf: mots(

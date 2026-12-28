@@ -32,6 +32,7 @@ import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echa
 import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import {
   auLieuDit,
+  equipementsDuType,
   equipementsNommes,
   equipementsVises,
   lire,
@@ -412,7 +413,8 @@ async function inventaire(e: Echange, sites: Site[]): Promise<Lu | null> {
   ).flat();
   const ecrit = typeEcrit(e.l.texte);
   const general = lire("equipements?|appareils?").test(e.l.texte);
-  const vises = equipementsNommes(e.l.texte, tous);
+  const nommes = equipementsNommes(e.l.texte, tous);
+  const vises = [...nommes, ...equipementsDuType(e.l.texte, tous).filter((x) => !nommes.includes(x))];
   // « Combien de salariés j'ai ? » : rien ici ne parle d'un équipement.
   if (!general && !ecrit && !vises.length) return null;
   const xs = vises.length ? vises : ecrit ? [] : tous;
