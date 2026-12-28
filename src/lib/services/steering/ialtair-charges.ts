@@ -21,6 +21,7 @@ import {
 import { pasEncoreConnu, resultats } from "@/lib/services/steering/ialtair-resultat";
 import {
   comparable,
+  partDesCharges,
   refusDeComparer,
   PAR_RAPPORT_A_L_AN,
   douteux,
@@ -201,21 +202,24 @@ export const charges: Reponseur = async (d) => {
         : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   // « Elle a augmenté ? » : ce poste face à la période de comparaison, et non toutes les charges.
   const bouge =
-    ligne && avantLigne && !d.contre
+    ligne && avantLigne
       ? evolution(
           { ...r.chargesHt, value: ligne.amountHt },
           { ...avant.chargesHt, value: avantLigne },
-          anDernier ? "un an avant" : "la période d'avant",
+          d.contre ? minuscule(c.avantDit) : anDernier ? "un an avant" : "la période d'avant",
         )
       : null;
   // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
-  const part =
-    ventesHt &&
-    ventesHt.amount.gt(0) &&
-    /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca|trop|chere?|normale?|elevee?|correcte?|raisonnable)(?= |$)/.test(
-      d.texte,
-    )
+  // « Part de l'énergie dans mes charges » : rapportée aux charges, et non aux ventes (C19-431).
+  const parmi = ligne ? partDesCharges(d.texte, r, ligne.amountHt) : null;
+  const part = parmi
+    ? `${parmi} `
+    : ventesHt &&
+        ventesHt.amount.gt(0) &&
+        /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca|trop|chere?|normale?|elevee?|correcte?|raisonnable)(?= |$)/.test(
+          d.texte,
+        )
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
   // « Quel est mon taux de charges ? » : toutes les charges face aux ventes HT de la même période (C19-341).
@@ -229,7 +233,7 @@ export const charges: Reponseur = async (d) => {
       : "";
   // « Mon loyer est trop cher ? » : le repère du métier à côté de sa part. Les autres charges n'en ont pas de sourcé.
   const repere =
-    part && dite![2] === "loyer"
+    part && !parmi && dite![2] === "loyer"
       ? ["Repère pour un loyer de restaurant : souvent entre 6 % et 10 % du CA HT (L'Hôtellerie Restauration)."]
       : [];
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.

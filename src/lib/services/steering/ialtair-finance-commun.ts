@@ -1,12 +1,18 @@
 import { hasPermission } from "@/lib/auth/permissions";
 import { lateStartsNotice } from "@/lib/home/late-sales";
 import { salesStarts } from "@/lib/services/finance/forecast";
-import { type Figure, toDecimal, type Period, type OperatingResult } from "@/lib/finance";
+import { type Figure, Money, toDecimal, type Period, type OperatingResult } from "@/lib/finance";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, MOIS_FR } from "@/lib/ialtair/periode";
 import { minuscule, valeur } from "@/lib/ialtair/reponse";
 import { getSalesMetrics } from "@/lib/services/steering/reporting";
-import { type Demande, achatsIncomplets, ACHATS_INCOMPLETS, sansFacture } from "@/lib/services/steering/ialtair-commun";
+import {
+  type Demande,
+  pct1,
+  achatsIncomplets,
+  ACHATS_INCOMPLETS,
+  sansFacture,
+} from "@/lib/services/steering/ialtair-commun";
 
 export const frDate = (d: string) => d.split("-").reverse().join("/");
 
@@ -73,4 +79,15 @@ export async function comparaisonPartielle(d: Demande, compared: Period, r?: Ope
     await salesStarts(d.ctx, d.ids, compared),
     new Map(d.sites.filter((s) => d.ids.includes(s.id)).map((s) => [s.id, s.name])),
   );
+}
+
+const PART_DES_CHARGES =
+  /(?<= |^)(?:represente\w*|parts?|pourcent\w*|poids|pese\w*|proportion|%)(?= |$).*(?<= )(?:dans|sur|de) (?:mes |les |toutes (?:mes |les ))(?:charges|depenses|frais)(?= |$)/;
+/** « Part de l'énergie dans mes charges » : une part des charges, et non des ventes (C19-431). */
+export function partDesCharges(texte: string, r: OperatingResult, montantHt: string): string | null {
+  if (!PART_DES_CHARGES.test(texte)) return null;
+  // Des achats qui manquent gonfleraient la part de tout le reste.
+  if (achatsIncomplets(r)) return "Sa part dans vos charges n'est pas connue : des achats manquent.";
+  const total = r.chargesHt.value === null ? null : Money.of(r.chargesHt.value).amount;
+  return total?.gt(0) ? `C'est ${pct1(Money.of(montantHt).amount.div(total).times(100))} de vos charges.` : null;
 }

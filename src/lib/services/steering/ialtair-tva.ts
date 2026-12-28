@@ -119,13 +119,20 @@ export const tva: Reponseur = async (d) => {
     ht.amount.gt(0)
       ? `Votre taux moyen est de ${Money.of(m.vatCollected.value!).amount.div(ht.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} % des ventes HT. `
       : "";
+  // « TVA par taux », « ventilation de la TVA » : chaque taux dans la phrase, et non le seul total (C19-432).
+  const parTaux =
+    /(?<= |^)(?:par taux|taux par taux|repartition|ventilation|ventilee?|details? (?:de (?:la |ma )?)?tva)(?= |$)/.test(
+      d.texte,
+    ) && m.vatByRate.length > 1
+      ? ` ${majuscule(m.vatByRate.map((r) => `${r.label} : ${valeur(r.vat)}`).join(" ; "))}.`
+      : "";
   const aPayerTva = due?.total ? `${majuscule(phraseTva(due.total))}, estimation. ` : "";
   return blocChiffres("tva", d, p, {
     ...(due?.connus.length ? { titre: "TVA à payer, estimation" } : {}),
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
       ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${moyen}${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+      : `${moyen}${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.${parTaux}`,
     chiffres: [
       ...(due?.total
         ? [
