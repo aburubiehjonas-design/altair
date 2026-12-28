@@ -68,7 +68,7 @@ interface Operator {
 }
 
 /** Instructions d'un contenu de page, une à une ; textes, commentaires et images écrites sur place sont sautés. */
-function* operators(b: Uint8Array): Generator<Operator> {
+export function* operators(b: Uint8Array): Generator<Operator> {
   let args: { s: string; at: number }[] = [];
   let start = -1;
   let i = 0;
@@ -369,7 +369,7 @@ const isType = (o: unknown, t: string): o is PDFStream =>
   o instanceof PDFStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of(t);
 
 /** Contenu d'un bloc réutilisable du PDF (Form XObject) ; vide s'il est illisible. */
-function blockContent(o: PDFStream): Uint8Array {
+export function blockContent(o: PDFStream): Uint8Array {
   try {
     return o instanceof PDFRawStream ? contentBytes(o) : o.getContents();
   } catch (e) {

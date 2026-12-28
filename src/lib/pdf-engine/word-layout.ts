@@ -7,6 +7,7 @@
 import type { Raster } from "./page-raster";
 import { readablePlaces } from "./right-to-left";
 import { type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
+import type { PageLink } from "./page-links";
 import { plainXml } from "./parse";
 import type { Panel } from "./drawings";
 import { findRules, type Rule } from "./ruled";
@@ -36,6 +37,8 @@ export type WordPage = {
   /** Page lue par OCR. */
   scan?: boolean;
   marks?: Marks;
+  /** Liens lus dans le PDF ; sans eux, ceux de Poppler, un seul par ligne. */
+  links?: PageLink[];
 };
 /** Mots soulignés ou barrés. */
 type Marks = Map<PlacedWord, "under" | "strike">;

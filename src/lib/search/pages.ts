@@ -166,6 +166,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "solde",
     "découvert",
     "compte bancaire",
+    "compte courant",
+    "compte en banque",
     "virement",
     "échéancier",
     "échéance",
