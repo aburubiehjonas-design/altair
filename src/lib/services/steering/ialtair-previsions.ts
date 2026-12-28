@@ -3,7 +3,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeParDefaut, nbJours } from "@/lib/ialtair/periode";
 import { monthPace } from "@/lib/ialtair/regles";
-import { type Bloc, valeur } from "@/lib/ialtair/reponse";
+import { type Bloc, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { budgetVsActual, budgetYearGoal } from "@/lib/services/finance/budget";
@@ -199,6 +199,12 @@ export const seuil: Reponseur = async (d) => {
         "E",
       )
     : "";
+  // « Seuil d'octobre par rapport à novembre » : l'autre seuil, à côté (C19-465).
+  const autre =
+    d.contre && connu && !unJour
+      ? (await profitability(d.ctx, d.ids, d.contre.period, {}, undefined, d.today)).breakEven.breakEvenRevenue
+      : null;
+  const face = autre && !absent(autre) ? ` Pour ${minuscule(d.contre!.dit)}, il fallait ${valeur(autre)} HT.` : "";
   // « Ma marge de sécurité » : de combien les ventes peuvent baisser avant de perdre de l'argent (C19-464).
   const marge = s.safetyMargin.value;
   const securite =
@@ -209,7 +215,7 @@ export const seuil: Reponseur = async (d) => {
       : "";
   return blocChiffres("seuil", d, p, {
     texte: connu
-      ? `${miseEnGarde(result)}${securite}${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
+      ? `${miseEnGarde(result)}${securite}${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}${face}`
       : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
     points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
     chiffres: connu

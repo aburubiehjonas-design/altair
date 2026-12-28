@@ -45,7 +45,7 @@ export type Calcul =
   /** « C'est normal que lundi soit si bas ? » : ce lundi face aux huit lundis d'avant. */
   | { genre: "jour_habituel"; jour: string; service: "midi" | "soir" | null }
   | { genre: "duree"; cible: string }
-  | { genre: "trimestres" }
+  | { genre: "trimestres"; semestre?: true }
   | { genre: "annees" }
   | { genre: "part_jours"; rangs: readonly number[]; dit: string }
   /** `economie` : « si je baisse mon loyer de 500 € », la même somme dans l'autre sens. */
@@ -313,10 +313,12 @@ export function calculDemande(
       pct: plafond[2]!.replace(",", "."),
     };
   if (
-    ici("(?:quel|meilleur|pire|par|chaque|combien de) trimestres?|trimestre (?:par|apres) trimestre").test(texte) &&
+    ici("(?:quel|meilleur|pire|par|chaque|combien de) (?:tri|se)mestres?|(trimestre|semestre) (?:par|apres) \\1").test(
+      texte,
+    ) &&
     !autre
   )
-    return { genre: "trimestres" };
+    return /(?<= |^)semestres?(?= |$)/.test(texte) ? { genre: "trimestres", semestre: true } : { genre: "trimestres" };
   if (ANNEES.test(texte) && !autre) return { genre: "annees" };
   const partJours = autre
     ? null
@@ -551,7 +553,7 @@ export function phraseDuCalcul(c: Calcul): string {
     case "duree":
       return `combien de temps pour faire ${ecrit(c.cible)}`;
     case "trimestres":
-      return "ventes par trimestre";
+      return c.semestre ? "ventes par semestre" : "ventes par trimestre";
     case "annees":
       return "ventes par an";
     case "financer":
@@ -589,7 +591,7 @@ const UNITE_SEULE = new RegExp(
   `^(?:et )?(?:combien de |pour |que )?(?:les |des )?(jours|semaines|week ?ends|mois|${NOM_DE_JOUR}s(?: et (?:les )?${NOM_DE_JOUR}s)*)$`,
 );
 /** « Mon CA par an », puis « et par mois ? ». */
-const PAR_DUREE = /^(?:et )?par (?:an|annee|trimestre|mois)$/;
+const PAR_DUREE = /^(?:et )?par (?:an|annee|trimestre|semestre|mois)$/;
 const JOUR_SEUL =
   /^(?:et )?(?:sans |hors |sauf )?(?:le |les |du |des |de |la part du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?$/;
 /** « Et pour 220 000 ? », « et en dessous de 5 000 ? », « et du dimanche ? » : le calcul d'avant, avec ce seul changement. */
@@ -683,7 +685,9 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
   if ((c.genre === "annees" || c.genre === "trimestres" || c.genre === "mois") && PAR_DUREE.test(texte))
     return /mois$/.test(texte)
       ? { genre: "mois", douze: true }
-      : { genre: /trimestre$/.test(texte) ? "trimestres" : "annees" };
+      : /semestre$/.test(texte)
+        ? { genre: "trimestres", semestre: true }
+        : { genre: /trimestre$/.test(texte) ? "trimestres" : "annees" };
   if (c.genre === "postes" || c.genre === "mois") {
     const reste = /^(?:et )?(?:la |le |les |ma |mon |mes )?(.+)$/.exec(texte)?.[1] ?? "";
     if (/^(?:ca|ventes)$/.test(reste)) return { genre: "mois" };

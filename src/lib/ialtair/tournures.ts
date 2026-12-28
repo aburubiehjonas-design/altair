@@ -1677,8 +1677,8 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Le trimestre le moins rentable » : le résultat de chaque trimestre.
   [
-    /^(?:quel (?:est |a ete )?)?(?:le |mon |notre )?(?:trimestre (?:le |a ete le |est le )?(?:(?:plus|moins) (?:rentable|profitable)|(?:meilleur|pire) (?:resultat|benefice))|(?:meilleur|pire) trimestre (?:en |pour le |de )(?:resultat|benefice))( .+)?$|^(?:mon |le )?(?:resultat|benefice)s? (?:estime )?par trimestre( .+)?$/,
-    (m) => `resultat par trimestre${m[1] ?? m[2] ?? ""}`,
+    /^(?:quel (?:est |a ete )?)?(?:le |mon |notre )?(?:(?:tri|se)mestre (?:le |a ete le |est le )?(?:(?:plus|moins) (?:rentable|profitable)|(?:meilleur|pire) (?:resultat|benefice))|(?:meilleur|pire) (?:tri|se)mestre (?:en |pour le |de )(?:resultat|benefice))( .+)?$|^(?:mon |le )?(?:resultat|benefice)s? (?:estime )?par (?:tri|se)mestre( .+)?$/,
+    (m) => `resultat par ${m[0].includes("semestre") ? "semestre" : "trimestre"}${m[1] ?? m[2] ?? ""}`,
   ],
   // « Depuis quand le four est en panne ? » : la panne signalée, et non un prix.
   [

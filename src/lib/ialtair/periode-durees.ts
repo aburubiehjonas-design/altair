@@ -227,7 +227,19 @@ export function periodeEnCours({ today, has, faire, jour }: Lecture): PeriodeLue
     return faire("annee", an(annee(today) + 1), `l'année ${annee(today) + 1}`);
   // « Ventes par trimestre en 2025 » : l'année dite, et non le trimestre en cours (C19-337).
   const parTrimestre = has("(?:par|chaque|quel|meilleur|pire) trimestre") && has("20\\d\\d|annees?|12 mois|douze mois");
-  if (has("trimestre") && !parTrimestre) return faire("plage", trimestre(today), "ce trimestre");
+  // « CA du trimestre 2025 » : l'année dite, faute de savoir lequel, et non le trimestre en cours.
+  const autreAnnee = has("(?:tri|se)mestre (?:de |d |en )?(20\\d\\d)");
+  const sansRang = !autreAnnee || Number(autreAnnee[1]) === annee(today);
+  if (has("trimestre") && !parTrimestre && sansRang) return faire("plage", trimestre(today), "ce trimestre");
+  // « CA du semestre » : celui en cours, et non le mois (C19-470).
+  if (has("semestre") && sansRang && !has("(?:par|chaque|quel|meilleur|pire) semestre")) {
+    const y = annee(today);
+    const entier =
+      Number(today.slice(5, 7)) > 6
+        ? { from: `${y}-07-01`, to: `${y}-12-31` }
+        : { from: `${y}-01-01`, to: `${y}-06-30` };
+    return faire("plage", entier, "ce semestre");
+  }
   if (has(`(?:annee|an) (?:${PASSE})`)) return faire("annee", an(annee(today) - 1), `l'année ${annee(today) - 1}`);
   const m =
     has("(?:en |annee |de |sur )?(20\\d\\d)(?! (?:net|brut|euros?|€|couverts?|clients?))") ??

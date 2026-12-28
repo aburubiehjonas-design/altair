@@ -52,6 +52,38 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     ),
     (m) => `quel frigo a eu le plus de releves hors limites${m[1] ? ` ${m[1]}` : ""}`,
   ],
+  // Tour 121 (C01-479 à C01-482) : tournures relevées par le contre-audit et sur les registres remplis.
+  [
+    /^(?:les |des |quelles? )?(?:livraisons?|receptions?) (?:refusees?|non conformes?) (?:a cause|pour cause|pour) (?:de |d )?(?:la |une )?(?:mauvaise )?temperatures?$/,
+    () => "quelles livraisons ont ete refusees",
+  ],
+  [
+    /^(?:quelles? |des |les )?(?:sondes?|capteurs?) (?:(?:est|sont) )?(?:en panne|hors service|eteinte?s?|hs)$/,
+    () => "les sondes marchent",
+  ],
+  [
+    /^(?:est ce qu )?(?:on est|nous sommes|sommes nous|je suis|suis je) (?:bien )?en regle (?:en |cote |pour l |sur l )?(?:hygiene|haccp)$|^(?:quels? |les )?(?:documents?|papiers?) (?:haccp|d hygiene) (?:manquent|manquants?|me manquent|a completer)$/,
+    () => "on est pret pour un controle",
+  ],
+  [
+    /^(?:qu est ce qu(?:i a ete| on a)|quoi) (?:deja )?(?:controle|releve|verifie) (aujourd hui|ce matin|ce midi|hier)$/,
+    (m) => `combien de controles ${m[1] === "ce midi" ? "ce matin" : m[1]}`,
+  ],
+  [
+    new RegExp(
+      `^qui a (?:releve|controle|verifie) (?:le |la |les |l )(?:frigos?|congelateurs?|chambres? froides?)(?: ${QUAND})?$`,
+    ),
+    (m) => `qui a releve les temperatures${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  [
+    /^(?:telecharger|imprimer|exporter|sortir) (?:le |mon |les |mes )?(?:dossier|registres?|pdf|releves?) (?:haccp|d hygiene|des temperatures?|de temperatures?)$/,
+    () => "ou est le dossier haccp",
+  ],
+  [/^combien de (?:lots?|pots?) (?:ouverts?|entames?)(?: en ce moment)?$/, () => "combien de produits ouverts"],
+  [
+    /^(?:quelles? |les )?(?:analyses?|prelevements?) (?:(?:etaient|sont|ont ete) )?(?:mauvaise?s?|non conformes?|pas bonn?e?s?)$/,
+    () => "les dernieres analyses conformes",
+  ],
   // Tour 119 : « quels rappels sont en cours ? » donnait les contrôles du jour, jamais les produits à retirer (C01-458).
   [
     new RegExp(

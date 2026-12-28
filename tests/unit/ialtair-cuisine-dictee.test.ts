@@ -60,9 +60,16 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Quelle est la pile de la sonde ?", "les sondes marchent"],
     ["Il y a des alertes froid ?", "quel frigo a eu le plus de releves hors limites"],
     ["Combien de relevés non conformes ce mois-ci ?", "quel frigo a eu le plus de releves hors limites ce mois ci"],
+    ["Livraisons refusées à cause de la température ?", "quelles livraisons ont ete refusees"],
+    ["Quelles sondes sont en panne ?", "les sondes marchent"],
+    ["On est en règle en hygiène ?", "on est pret pour un controle"],
+    ["Qu'est-ce qui a été contrôlé ce matin ?", "combien de controles ce matin"],
+    ["Qui a relevé le frigo hier ?", "qui a releve les temperatures hier"],
+    ["Télécharger le dossier HACCP", "ou est le dossier haccp"],
+    ["Quelles analyses étaient mauvaises ?", "les dernieres analyses conformes"],
     ["Qui a fermé l'écart ?", "les ecarts clos"],
     ["Quand on a clos les écarts hier ?", "les ecarts clos hier"],
-  ])("tours 119 et 120 (C01-458 à C01-471) : %s", (q, attendu) => {
+  ])("tours 119 à 121 (C01-458 à C01-482) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();

@@ -35,11 +35,11 @@ const ids = (d: Demande) => lus(d).map((s) => s.id);
 const JOURS = 90;
 const relu = (d: Demande) => d.periode?.entiere ?? { from: addDaysIso(d.today, -JOURS), to: d.today };
 
-/** « La blanquette a refroidi ? » : ses refroidissements, et non ceux de toute la cuisine (C01-414). */
+/** Sans nom : le dernier de la cuisine (C01-477). « La blanquette a refroidi ? » : ses refroidissements, et non ceux de toute la cuisine (C01-414). */
 async function refroidi(d: Demande, nom: string): Promise<Bloc | null> {
   const p = relu(d);
   const xs = (await listCoolings(d.ctx, ids(d), p)).filter(
-    (x) => !x.row.cancelledAt && correspond(x.row.productLabel, nom),
+    (x) => !x.row.cancelledAt && (nom ? correspond(x.row.productLabel, nom) : x.row.status !== "en_cours"),
   );
   const x = xs[0];
   if (!x) return null;

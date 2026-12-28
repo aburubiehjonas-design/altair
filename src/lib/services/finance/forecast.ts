@@ -159,7 +159,7 @@ export async function lateSalesSeen(
   }));
   // Rien en retard sans même compter les fermetures notées : pas de seconde lecture.
   if (!missingSales(rows, establishmentIds, closed, []).length) return [];
-  const noted = await enteredClosuresUnchecked(ctx, establishmentIds, closed, defaultDb);
+  const noted = await enteredClosuresUnchecked(ctx, establishmentIds, closed, defaultDb, true);
   return missingSales(rows, establishmentIds, closed, noted);
 }
 
@@ -220,7 +220,7 @@ export async function salesArrivals(
   };
   const [rows, noted] = await allFor(dbx, [
     () => dailyActuals(ctx, establishmentIds, window, dbx),
-    () => enteredClosures(ctx, establishmentIds, { from: period.from, to }, dbx),
+    () => enteredClosures(ctx, establishmentIds, { from: period.from, to }, dbx, true),
   ]);
   const closed = { from: period.from, to };
   return {
@@ -270,15 +270,18 @@ export async function firstSalesUnchecked(org: string, ids: readonly string[], d
 /**
  * Jours de fermeture notés dans ALTAIR, jour par jour : fermetures d'une journée entière des Réservations et fermetures
  * exceptionnelles de HACCP › Heures et jours (congés, travaux, jour férié). « On est ouvert » touché ce jour-là l'emporte.
+ * `repos` : avec les « Jours fixes » fermés chaque semaine. Un jour de fermeture changé dans HACCP n'était suivi au planning,
+ * aux commandes et aux prévisions qu'après six semaines de ventes (C07-197).
  */
 export async function enteredClosures(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
+  repos = false,
 ): Promise<{ establishmentId: string; date: string }[]> {
   await checkScope(ctx, establishmentIds, dbx);
-  return enteredClosuresUnchecked(ctx, establishmentIds, period, dbx);
+  return enteredClosuresUnchecked(ctx, establishmentIds, period, dbx, repos);
 }
 
 /** Même lecture pour un service qui a déjà vérifié son propre droit et chaque établissement (écart de stock). */
@@ -287,6 +290,7 @@ export async function enteredClosuresUnchecked(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
+  repos = false,
 ): Promise<{ establishmentId: string; date: string }[]> {
   if (!establishmentIds.length) return [];
   const x = schema.reservationExceptions,
@@ -312,6 +316,7 @@ export async function enteredClosuresUnchecked(
           .select({
             establishmentId: h.establishmentId,
             closures: h.closures,
+            closed: h.closedWeekdays,
             openOn: h.openOn,
             openDays: h.openDays,
           })
@@ -321,17 +326,13 @@ export async function enteredClosuresUnchecked(
   ]);
   const days = new Map(booked.map((c) => [`${c.establishmentId}|${c.date}`, c]));
   const out = [...days.values()].map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) }));
-  for (const st of settings)
-    for (const c of st.closures) {
-      const to = c.to < period.to ? c.to : period.to;
-      for (let d = c.from > period.from ? c.from : period.from; d <= to; d = addDays(d, 1))
-        if (
-          !days.has(`${st.establishmentId}|${d}`) &&
-          openFromSettings({ closed: null, closures: st.closures, openOn: st.openOn, openDays: st.openDays }, d) ===
-            false
-        )
-          out.push({ establishmentId: st.establishmentId, date: d });
-    }
+  for (const st of settings) {
+    const weekly = repos ? st.closed : null;
+    if (!st.closures.length && !weekly?.length) continue;
+    for (let d = period.from; d <= period.to; d = addDays(d, 1))
+      if (!days.has(`${st.establishmentId}|${d}`) && openFromSettings({ ...st, closed: weekly }, d) === false)
+        out.push({ establishmentId: st.establishmentId, date: d });
+  }
   return out;
 }
 
@@ -351,7 +352,7 @@ export async function revenueForecast(
   const r = schema.reservations,
     b = schema.salesImportBatches,
     open = recentWindow(period.from);
-  const [org, history, recent, recentLastYear, reserved, closures, last] = await allFor(dbx, [
+  const [org, history, recent, recentLastYear, reserved, noted, withRest, last] = await allFor(dbx, [
     () => getOrganization(ctx, dbx),
     () => dailyActuals(ctx, establishmentIds, historyWindow(period), dbx),
     () => dailyActuals(ctx, establishmentIds, open, dbx),
@@ -378,6 +379,7 @@ export async function revenueForecast(
             .groupBy(r.establishmentId, r.day)
         : [],
     () => enteredClosures(ctx, establishmentIds, period, dbx),
+    () => enteredClosures(ctx, establishmentIds, period, dbx, true),
     () =>
       establishmentIds.length
         ? dbx
@@ -392,6 +394,11 @@ export async function revenueForecast(
     covers: Number(row.covers),
     bookings: Number(row.bookings),
   }));
+  // Jour de repos habituel avec des clients attendus : on ouvre ce jour-là, la prévision suit les réservations.
+  const key = (x: { establishmentId: string; date: string }) => `${x.establishmentId}|${x.date}`;
+  const expected = new Set(reservations.filter((x) => x.covers > 0).map(key));
+  const entered = new Set(noted.map(key));
+  const closures = withRest.filter((c) => entered.has(key(c)) || !expected.has(key(c)));
   return computeRevenueForecast({
     period,
     establishmentIds,
