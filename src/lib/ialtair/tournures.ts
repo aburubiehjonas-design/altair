@@ -29,6 +29,41 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     "quand finit le contrat de mon apprenti",
   ],
   [/^refuser (?:des |un |les |ses |une demande de )(?:conges?|vacances)( .+)?$/, "un salarie demande un conge"],
+  // Tour 138. « Je peux faire la plonge à la main ? » : la vaisselle, et non une main blessée.
+  [
+    /^(?:est ce que )?(?:(?:je|on) (?:peux|peut|fais|fait|dois|doit) |comment |il faut )?(?:faire |laver )?la (?:plonge|vaisselle) a la main$/,
+    "laver la vaisselle a la main",
+  ],
+  // « Il me reste combien pour payer les salaires ? » : l'argent en banque, et non le seuil de rentabilité.
+  [
+    /^(?:est ce qu )?(?:il (?:me |nous )?reste (?:combien|assez)|combien (?:il (?:me |nous )?reste|j ai|on a)) (?:d argent )?(?:en banque )?pour (?:payer |verser )?(?:les |mes |la )?(?:salaires?|paies?|payes?|equipe)$/,
+    "est ce que j ai assez pour payer les salaires",
+  ],
+  // « Quel fournisseur me coûte le plus cher en ce moment ? » : le mois, un seul jour ne dit rien.
+  [
+    /^((?:quels?|qui) .*(?<= )fournisseurs? .*(?<= )(?:coute\w*|depens\w*|cher|chere)(?: .*)?) (?:en ce moment|actuellement|aujourd hui)$/,
+    (m) => `${m[1]} ce mois ci`,
+  ],
+  // Tour 139. « Un inspecteur du travail est dans la salle » : le contrôle, tout de suite.
+  [
+    /^(?:il y a )?(?:un |une |l |les |des )?(?:inspect\w+ du travail|inspection du travail) (?:(?:est|sont) (?:la|ici|chez|dans|devant|en salle|en cuisine|au|a)|arrive(?:nt)?|debarque(?:nt)?|viennent)(?= |$).*$/,
+    "controle de l inspection du travail",
+  ],
+  // « Combien d'eau on consomme par mois ? » : la dépense connue, faute de compteur.
+  [
+    /^(?:combien|quelle quantite) (?:d |de )(eau|electricite|gaz) (?:(?:est ce qu |est ce que )?(?:on|je|nous) )?(?:consomme\w*|utilise\w*)(?: (?:par mois|chaque mois|en moyenne))?$/,
+    (m) => `combien je paie ${m[1] === "gaz" ? "de" : "d"} ${m[1]} par mois`,
+  ],
+  // « Je veux passer aux 35 heures » : un changement de contrat.
+  [
+    /^(?:je |on )(?:veux|veut|voudrais|voudrait) passer (?:aux|a|tout le monde aux?) 35 heures$/,
+    "passer de 39 heures a 35 heures",
+  ],
+  // « À quel prix vendre un café ? » : le calcul, même sans fiche technique.
+  [
+    /^je (?:monte|mets|vends|passe) (?:mon |le |l )(?:cafe|expresso|espresso) (?:a combien|combien)$/,
+    "comment calculer le prix de vente d un plat",
+  ],
   // Tour 137. « Le boulanger a livré moins de pain que prévu » : une livraison incomplète, et non les prévisions.
   [
     /^(?:le |la |mon |ma |notre |un )?(?:\w+ )?(?:boulanger|boucher|poissonnier|primeur|brasseur|fournisseur|livreur|grossiste|maraicher|fromager)(?: \w+)? (?:m a |nous a |a )(?:livre|apporte|donne|envoye) (?:moins|pas assez|pas tout|la moitie)(?: .+)?$/,

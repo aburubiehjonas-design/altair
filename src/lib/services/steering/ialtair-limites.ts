@@ -516,7 +516,7 @@ export const LIMITES: readonly {
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /(?<= |^)combien (?:\w+ ){1,5}(?:consomme|consommons|utilise|utilisons)(?:nt)? (?:\w+ ){0,2}par (?:jour|semaine|mois)(?= |$)/,
+    mots: /(?<= |^)combien (?!(?:d |de )(?:eau|electricite|gaz|courant)(?= ))(?:\w+ ){1,5}(?:consomme|consommons|utilise|utilisons)(?:nt)? (?:\w+ ){0,2}par (?:jour|semaine|mois)(?= |$)/,
     titre: "Consommation d'un produit",
     texte:
       "Je ne mesure pas ce que la cuisine consomme. Je sais donner ce que vous achetez : demandez par exemple « Combien j'ai acheté de beurre ce mois-ci ? ».",

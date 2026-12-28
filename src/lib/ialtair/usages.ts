@@ -106,6 +106,73 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 139.
+  {
+    si: [
+      mots(
+        "cumul\\w* (?:\\w+ )?(?:emplois?|contrats?|travail)|(?:deux|plusieurs|deuxieme|second|autre) (?:emplois?|travail|boulots?|jobs?)|travaill\\w* (?:\\w+ )?(?:ailleurs|chez un autre|pour un autre)",
+      ),
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|employee?s?|chef|barman|plongeu\\w+|cumul\\w*|extra"),
+    ],
+    sauf: mots("combien|etablissement|planning|remplac\\w*|conges?|arret"),
+    dit: {
+      titre: "Un salarié qui a deux emplois",
+      texte:
+        "Oui, il en a le droit, sauf si son contrat contient une clause d'exclusivité valable ou s'il travaille pour un concurrent. Tous employeurs réunis, il ne doit pas dépasser 10 heures par jour en général et 48 heures par semaine. Demandez-lui une attestation écrite qui le confirme : s'il dépasse, vous devez lui demander d'arrêter. À temps partiel, vous ne pouvez presque jamais imposer l'exclusivité.",
+      source: {
+        label: "Code du travail numérique, cumul d'emplois",
+        url: "https://code.travail.gouv.fr/fiche-service-public/a-quelles-conditions-un-salarie-peut-il-cumuler-plusieurs-emplois",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("trop (?:de sel|salee?s?|epicee?s?|fades?)|pas assez (?:de sel|salee?s?|assaisonnee?s?)|fades"),
+      mots("plats?|cuisine|nourriture|assiettes?|recettes?|clients?|sel"),
+    ],
+    sauf: mots(
+      "(?:rattrap|recuper)\\w*|une? (?:sauce|soupe|plat|viande)|la (?:sauce|soupe|nourriture)|combien|rapporte\\w*",
+    ),
+    dit: {
+      titre: "Des plats trop salés ou trop fades",
+      texte:
+        "Goûtez le plat à l'aveugle avec le chef et une personne de salle, pour vérifier. Écrivez ensuite le sel en grammes sur la fiche technique, pesez-le au lieu de le mettre à la main, et salez en fin de cuisson. Regardez aussi les bouillons, fonds et sauces achetés, souvent déjà salés. Faites goûter une assiette avant chaque service, puis demandez l'avis des clients pendant une semaine.",
+      page: { href: "/menus", label: "Voir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 138.
+  {
+    si: [
+      mots("poubelles?|ordures|bennes?|bacs?"),
+      mots(
+        "(?:pas|jamais|plus) (?:ete )?(?:ramassee?s?|videe?s?|collectee?s?|passee?s?)|ramassage|camion|eboueurs?|debord\\w*",
+      ),
+    ],
+    sauf: mots("combien|livr\\w*|qui (?:a|doit)|graisses?|note\\w*|enregistr\\w*"),
+    dit: {
+      titre: "Les poubelles n'ont pas été ramassées",
+      texte:
+        "Vérifiez d'abord le jour de passage : il change souvent pendant les fêtes. Appelez ensuite la mairie ou la société qui collecte, et demandez une date. En attendant, fermez bien les sacs et les couvercles, gardez les bacs loin de la cuisine et de l'entrée, et lavez le sol autour : l'odeur attire les rats et les mouches. Ne laissez pas de sacs sur le trottoir hors des heures permises, vous risquez une amende.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("prepar\\w*|prevoi\\w*|organis\\w*|pret"),
+      mots("(?:gros|grand) service|complet|coup de feu|salle pleine|(?:grosse|grande) (?:journee|soiree)"),
+    ],
+    sauf: mots("combien|commander|bilan|dossier|menage|inventaire|planning|horaires?|qui travaille"),
+    dit: {
+      titre: "Préparer un service complet",
+      texte:
+        "La veille : comptez les couverts réservés, sortez les quantités des cinq plats les plus vendus et commandez ce qui manque. Avancez les sauces, les découpes et les desserts, avec une étiquette datée. Raccourcissez la carte si un poste risque de bloquer. Le jour même : un point de cinq minutes avec toute l'équipe, un poste par personne, les allergies notées sur les tables. Demandez-moi « Combien de réservations samedi ? » et « Qui travaille samedi ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 137.
   {
     si: [
