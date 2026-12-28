@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.19900.0 : audit 360° chantier 11, tours 152 à 154 : actions puis leur contraire et v0.3241 comparée (rien), bouton touché pendant le chargement rejoué (C11-194).
+- [x] v0.3264.0 : audit 360° chantier 11, tours 152 à 154 : actions puis leur contraire et v0.3241 comparée (rien), bouton touché pendant le chargement rejoué (C11-194).
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3233.0 : audit 360° chantier 11, tours 144 et 145 : « Retour » du téléphone ferme ce qui est ouvert (C11-187), gestes du planning (C11-188, C11-189), signature au doigt (C11-190, C11-191)
 - [x] v0.3235.0 : aide, 3 guides et réponses du quotidien (audit 360°, tours 170 à 172)
