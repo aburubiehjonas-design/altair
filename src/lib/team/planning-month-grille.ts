@@ -16,6 +16,11 @@ export interface MonthGridCell {
   half?: CellStyle;
   /** Demi-journée d'absence sans travail : compte 0,5 jour dans les totaux (une journée entière compte 1). */
   halfDay?: boolean;
+  /**
+   * Jour travaillé avec plus d'une demi-journée d'absence restée posée (venu malgré un congé d'une journée, ou deux motifs) :
+   * jours à compter par motif, comme la préparation de la paie, au lieu de la demi-journée de `half` (C02-280).
+   */
+  counts?: Record<string, number>;
   /** Repas pris sur place ce jour-là (avantage en nature, v0.267) : point orange dans la case. */
   meals?: number;
 }
@@ -114,7 +119,8 @@ export function rowCounts(cells: MonthGridCell[]) {
     out.set(c, (out.get(c) ?? 0) + n);
   };
   for (const c of cells) {
-    if (c.half) add(c.half, 0.5);
+    if (c.counts) for (const [k, n] of Object.entries(c.counts)) add(k, n);
+    else if (c.half) add(c.half, 0.5);
     if (c.style !== "work" && c.style !== "off") add(c.style, c.halfDay ? 0.5 : 1);
   }
   return out;
@@ -147,6 +153,7 @@ export function gridSummary(p: MonthGridInput) {
     for (const c of r.cells) {
       used.add(c.style === "repos_hebdo" ? "rest" : c.style);
       if (c.half) used.add(c.half);
+      for (const k of Object.keys(c.counts ?? {})) used.add(k);
     }
   const uniq = <T extends { code: string }>(a: T[]) => a.filter((v, i) => a.findIndex((x) => x.code === v.code) === i);
   const present = uniq([...used].map((s) => ({ key: s, ...gridStyle(s) })));

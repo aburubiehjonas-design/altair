@@ -2,7 +2,7 @@ import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { allFor } from "@/lib/db/concurrency";
 import { eq, and, gte, lte, asc, inArray } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, fmtHours } from "@/lib/team/planning";
@@ -94,6 +94,8 @@ async function lireLeMois(org: string, establishmentId: string, first: string, l
               and(
                 eq(schema.planningAbsences.organizationId, org),
                 inArray(schema.planningAbsences.employeeId, ids),
+                // Un congé resté après le départ n'est pas compté, comme dans la paie (C02-281).
+                absenceWhileEmployed(),
                 gte(schema.planningAbsences.date, first),
                 lte(schema.planningAbsences.date, last),
               ),
@@ -127,11 +129,15 @@ function caseDuJour(
   const jour = (cell: MonthGridCell, worked = 0, meals = 0) => ({ cell, minutes: m, worked, meals });
   if (present.length || (h.method === "clock" && m > 0)) {
     const eaten = dayMeals(ds, ev, h);
+    const counts: Record<string, number> = {};
+    for (const a of da) counts[a.kind] = (counts[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
+    const more = da.length > 1 || main?.part === "journee";
     return jour(
       {
         text: fmtHours(m),
         style: "work",
         ...(main ? { half: main.kind } : {}),
+        ...(more ? { counts } : {}),
         ...(eaten ? { meals: eaten } : {}),
       },
       1,
