@@ -116,6 +116,24 @@ const CLIENTE_ENCEINTE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Une serrure forcée n'est pas une clé coincée : le conseil du vol passe d'abord (CA15-252).
+  {
+    si: [
+      mots("serrures?|verrous?|cadenas|portes?|rideau"),
+      mots(
+        "forcee?s?|force|fracture\\w*|fracass\\w*|defoncee?s?|arrachee?s?|crochetee?s?|effraction|(?:est|sont|a|ont|etait|soit) (?:entree?s?|rentree?s?|passee?s?) (?:chez|dans|par|cette)|(?:on (?:m |nous )?a|quelqu un a|ils ont) (?:casse|brise|pete|explose)|(?:cassee?s?|brisee?s?|ouverte?s?) .*(?:cette nuit|dans la nuit|en arrivant)|(?:arrive\\w*|trouve\\w*|cette nuit) .*(?:cassee?s?|brisee?s?)",
+      ),
+    ],
+    sauf: mots(
+      "cles?|clients?|livreu\\w+|artisans?|societe|salariee?s?|serveu\\w+|cuisini\\w+|frigo|four|chambre froide|congelateur|combien|ballon|vent|tempete|grele|orage|toilettes",
+    ),
+    dit: {
+      titre: "Une porte ou une serrure forcée",
+      texte:
+        "C'est peut-être un vol. N'entrez pas seul : si quelqu'un peut être encore là, éloignez-vous et appelez le 17. Ne touchez à rien, ni à la serrure ni à la caisse, et prenez des photos. Portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Gardez les images des caméras. Faites poser une fermeture provisoire, et changer la serrure seulement après l'accord de l'assurance.",
+      certitude: "partielle",
+    },
+  },
   // Tour 145.
   {
     si: [
@@ -126,7 +144,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Une clé cassée ou une serrure bloquée",
       texte:
-        "Entrez par une autre porte, et ne forcez pas : un morceau enfoncé est plus dur à sortir. S'il dépasse, tirez-le droit avec une pince fine. Sinon, appelez un serrurier et demandez le prix avant qu'il vienne. Si une sortie de secours est fermée, ne laissez pas entrer les clients tant qu'elle ne s'ouvre pas. Gardez la facture : votre assurance peut la prendre en charge.",
+        "Vous l'avez trouvée abîmée en arrivant ? C'est peut-être un vol : n'entrez pas et appelez le 17. Sinon, entrez par une autre porte, et ne forcez pas : un morceau enfoncé est plus dur à sortir. S'il dépasse, tirez-le droit avec une pince fine. Sinon, appelez un serrurier et demandez le prix avant qu'il vienne. Si une sortie de secours est fermée, ne laissez pas entrer les clients tant qu'elle ne s'ouvre pas. Gardez la facture : votre assurance peut la prendre en charge.",
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
       certitude: "partielle",
     },

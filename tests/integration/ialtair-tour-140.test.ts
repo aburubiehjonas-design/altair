@@ -263,6 +263,31 @@ describe("tours 144 et 145", () => {
     ));
 });
 
+describe("une serrure forcée (CA15-252)", () => {
+  it.each([
+    "La serrure est cassée, on est entré chez moi",
+    "On a cassé la serrure cette nuit",
+    "J'ai trouvé la serrure cassée ce matin",
+    "Ma serrure a été forcée",
+    "Quelqu'un a cassé la serrure",
+    "La porte a été fracturée",
+    "Je suis arrivé et la serrure était cassée",
+  ])("%s", async (q) => {
+    const b = await dire(q);
+    expect(b.titre).toMatch(/forcée|vol/i);
+    expect(b.texte).toMatch(/plainte/);
+    expect(b.texte).not.toMatch(/pince/);
+  });
+  it.each(["On a cassé la clé dans la serrure", "La serrure est bloquée", "La serrure est cassée"])(
+    "%s : la clé, avec le vol cité d'abord",
+    async (q) => {
+      const b = await dire(q);
+      expect(b.titre).toBe("Une clé cassée ou une serrure bloquée");
+      expect(b.texte).toMatch(/^Vous l'avez trouvée abîmée/);
+    },
+  );
+});
+
 describe("retours de la relecture (CA15-250, CA15-251)", () => {
   it.each([
     ["La poubelle fume", /feu de poubelle/],
