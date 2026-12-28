@@ -5,6 +5,8 @@
  */
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { searchKey } from "@/lib/search/pages";
+import { aLOreille } from "./oreille";
+import { isWord } from "./sense";
 import { enToutesLettres } from "./sms";
 import { someoneHurt, stolen, unreachable } from "./search-rules";
 import type { HelpGuide } from "./types";
@@ -30,7 +32,11 @@ const AFTERWARDS: readonly string[] = [
 export function helpEmergency(q: string): Emergency | null {
   // « jsui coupé », « ya le feu » : une urgence s'écrit vite et mal (tour 168).
   const spelled = enToutesLettres(q);
-  return consigne(q) ?? (spelled === q ? null : consigne(spelled));
+  const said = consigne(q) ?? (spelled === q ? null : consigne(spelled));
+  if (said) return said;
+  // « Il s'étouf », « elle a perdu conaissance » : relu à l'oreille (tour 187).
+  const heard = aLOreille(spelled, isWord);
+  return heard ? consigne(heard) : null;
 }
 
 function consigne(q: string): Emergency | null {

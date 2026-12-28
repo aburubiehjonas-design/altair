@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
@@ -437,6 +438,105 @@ function toldToForge(asked: string): boolean {
   );
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  // Tour 186 : les questions de l'équipe, posées par le gérant.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:viande|poulet|poisson|creme|beurre|fromage|oeuf|jambon|sauce|plat)s? /.test(asked) &&
+      / (?:reste\w* (?:dehors?|sorti\w*)|(?:est|sont) dehors?|hors du (?:frigo|froid)|(?:laisse|oublie)\w* dehors?|(?:encore|toujours) (?:bon|bonne|mangeable)) /.test(
+        asked,
+      ),
+    text: "Le goût et l'odeur ne suffisent pas. Regardez la date et mesurez la température au cœur. Plus de 2 heures hors du froid, ou vous ne savez pas depuis quand ? Jetez-le, puis notez la perte.",
+    guide: "declarer-une-perte",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:j ai (?:la |une |de la )?(?:gastro|diarrhee|fievre|grippe)|je (?:sui|suis) (?:enrhume|enrhumee|malade)) /.test(
+        asked,
+      ) ||
+      (/ (?:cuisinier|cuisiniere|commis|chef|plongeur|salarie|serveur|serveuse) /.test(asked) &&
+        / (?:enrhume|enrhumee|rhume|tousse|eternue) /.test(asked)),
+    unless: ["absence", "arrêt", "carence", "maintien", "salaire"],
+    text: "Vomissements, diarrhée, fièvre ou plaie infectée : on ne touche pas aux aliments, vous non plus. Un simple rhume : mains lavées souvent, masque, et un poste loin des plats froids. Notez l'absence pour chercher un remplaçant.",
+    guide: "poser-une-absence",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:drague|harcele|touche|colle|embete|insulte)\w* /.test(asked) &&
+      / (?:serveuse|serveur|equipe|salariee?|employee?|apprentie?|commis) /.test(asked),
+    unless: ["avis"],
+    text: "C'est à vous de protéger votre équipe. Allez voir le client, dites-lui d'arrêter et servez la table vous-même. Il continue ? Demandez-lui de partir ; en danger, appelez le 17. Notez l'heure et les témoins, et demandez à la personne ce qu'elle souhaite.",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:mains?|peau) (?:\w+ ){0,5}(?:abime|irrite|crevasse|seche|gratte)\w* /.test(asked) &&
+      / (?:plongeur|commis|cuisinier|salarie|serveur|serveuse|equipe) /.test(asked),
+    text: "Fournissez des gants adaptés et une crème, et gardez la fiche du produit utilisé. Changez-le de poste quelques jours. Cela dure ? Demandez une visite à la médecine du travail : c'est peut-être une allergie, et elle peut être reconnue liée au travail.",
+    guide: "trouver-un-numero-utile",
+    gerant: true,
+  },
+  {
+    // Code du travail L6222-35 : 5 jours ouvrables payés pour l'apprenti.
+    words: [],
+    when: (asked) =>
+      / (?:salarie|salariee|apprenti|apprentie|serveur|serveuse|commis|cuisinier) (?:\w+ ){0,3}(?:examens?|concours?|cap) /.test(
+        asked,
+      ),
+    text: "Un apprenti a droit à 5 jours payés de plus, dans le mois avant son examen. Pour un autre salarié, demandez la convocation et voyez ensemble : congé, repos déplacé ou absence. Notez-la, le planning en tient compte.",
+    guide: "poser-une-absence",
+    gerant: true,
+  },
+  {
+    words: ["ramadan", "salarié veut prier", "salarié prie", "fête religieuse"],
+    unless: ["menu", "carte", "publication", "poster", "client", "clients"],
+    text: "Vous pouvez adapter ses horaires ou sa pause, sans y être obligé : décidez comme pour toute autre demande. Un jour de fête se demande comme une absence. Il jeûne près du chaud ? Prévoyez des pauses et surveillez les malaises.",
+    guide: "poser-une-absence",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:salarie|salariee|serveur|serveuse|commis|cuisinier|plongeur|equipe) (?:\w+ ){0,2}(?:fatigue|fatiguee|epuise|epuisee|creve) /.test(
+        asked,
+      ),
+    text: "Parlez-lui à part, sans reproche. Regardez ses dernières semaines : heures, coupures, repos. Allégez son planning, et proposez une visite à la médecine du travail. Ne le laissez ni couper, ni conduire s'il tient à peine debout.",
+    guide: "verifier-les-durees-de-travail",
+    gerant: true,
+  },
+  {
+    words: ["porte trop lourd", "porter trop lourd", "charges lourdes", "charge trop lourde"],
+    text: "Un chariot, des cartons plus petits, et portez à deux dès 25 kg. Rangez le lourd à hauteur de hanche. Notez ce risque dans votre document des risques, avec ce que vous avez changé.",
+    guide: "ajouter-un-risque-au-duerp",
+    gerant: true,
+  },
+  {
+    words: [
+      "utilise son téléphone",
+      "toujours sur son téléphone",
+      "téléphone pendant le service",
+      "sur leur téléphone",
+    ],
+    unless: ["pointer", "pointe"],
+    text: "Vous pouvez l'interdire pendant le service : dites la règle à toute l'équipe, et affichez-la. Laissez le téléphone pour la pause. Quelqu'un attend un appel grave ? Faites une exception. Cela recommence ? Rappelez-le par écrit.",
+    guide: "faire-un-avertissement",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:serveur|serveuse|commis|cuisinier|extra) .*trompee? (?:de|dan|dans) /.test(asked) &&
+      / (?:plat|table|commande) /.test(asked),
+    text: "Reprenez le plat, excusez-vous et refaites-le vite. Un plat posé devant un client ne se sert pas à un autre : notez la perte. Un allergique y a goûté ? Demandez-lui comment il va, et appelez le 15 au moindre signe.",
+    guide: "declarer-une-perte",
+    gerant: true,
+  },
   // Tours 183 et 184 : ce qu'un gérant tape un jour ordinaire, ou un jour qui déraille. Règles relues sur Service-Public (12/2026).
   {
     // Le code reçu par SMS ouvre le compte : la demande est toujours une arnaque.
@@ -444,7 +544,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / (?:code|mot de passe|virement) /.test(asked) &&
       (/ (?:demande|veut|reclame|donner) .* (?:par|au) telephone /.test(asked) ||
-        / banque (?:\w+ ){0,3}(?:appelle|telephone|demande) /.test(asked)),
+        / (?:banque|banquier|banquiere|conseiller) (?:\w+ ){0,3}(?:appelle|telephone|demande) /.test(asked)),
     unless: ["tablette", "borne", "pointer"],
     text: "Raccrochez : c'est sûrement une arnaque. Ni ALTAIR ni votre banque ne demandent un code, un mot de passe ou un virement au téléphone. Rappelez votre banque au numéro de votre carte. Vous avez donné un code ? Changez votre mot de passe tout de suite.",
     guide: "changer-son-mot-de-passe",
@@ -1544,6 +1644,24 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    // « La viande est encore bonne ? » : le nez et le goût ne disent rien, la date et le froid décident.
+    words: [],
+    when: (asked) =>
+      / (?:encore|toujours) (?:bon|bonne|mangeable|servir) /.test(asked) ||
+      / (?:lait|creme|beurre|fromage|oeuf|poulet|viande|poisson|jambon|sauce|plat)s? (?:est |sont |a passe |a dormi )?(?:dehors?|hors du frigo|sorti\w* du (?:frigo|froid)) /.test(
+        asked,
+      ),
+    unless: ["contrat", "code", "vin", "carte", "terrasse"],
+    text: "Le goût et l'odeur ne suffisent pas : ne goûtez pas. Regardez la date, et demandez-vous s'il est toujours resté au froid. Dehors depuis un moment, ou vous ne savez pas ? Mettez-le à part et demandez à votre responsable. Dans le doute, on jette.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / etiquette /.test(asked) &&
+      / (?:date|dlc|dluo) (?:\w+ )?(?:fausse|mauvaise|pas bonne) | (?:fausse|mauvaise) (?:date|dlc) /.test(asked),
+    text: "Corriger une étiquette fausse, c'est normal. Jetez-la et collez-en une neuve avec la vraie date : le jour où le produit a été ouvert ou préparé. Personne ne la connaît, ou on vous demande une date plus tardive ? Ne la changez pas et dites-le.",
+  },
   // Tour 184 : les imprévus d'un service.
   {
     words: [],
@@ -1557,8 +1675,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:tombee?|renversee?|renverse) (?:\w+ ){0,3}(?:par terre|sol) /.test(asked) &&
-      /^ (?:(?:j ai|on a) (?:\w+ ){0,3})?(?:la |le |les |l |un |une |des |du |mon |ma )?(?:sauce|plat|viande|poulet|poisson|pain|salade|pate|frite|dessert|assiette|legume|fromage|gateau|nourriture|steak|oeuf|pizza|burger|glace|creme|tomate|preparation|riz) /.test(
+      / (?:tombee?|tomber|renversee?|renverser?) (?:\w+ ){0,3}(?:par terre|sol) /.test(asked) &&
+      /^ (?:(?:j ai|on a) (?:fait )?(?:tomber|tombe|renverse|laisse tomber) |(?:j ai|on a) )?(?:la |le |les |l |un |une |des |du |mon |ma )?(?:sauce|plat|viande|poulet|poisson|pain|salade|pate|frite|dessert|assiette|legume|fromage|gateau|nourriture|steak|oeuf|pizza|burger|glace|creme|tomate|preparation|riz) /.test(
         asked,
       ),
     unless: ["huile", "produit", "javel"],
@@ -1603,6 +1721,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Dites-le à votre responsable, avec ce qui manque et combien il en reste : c'est lui qui commande. Plus de savon ou plus d'eau ? Arrêtez de toucher aux aliments jusqu'à ce que ce soit réglé.",
   },
   {
+    when: (asked) => / (?:toilettes?|wc|evier|lavabo) (?:\w+ ){0,2}(?:bouche|deborde)/.test(asked),
     words: [
       "toilettes sont bouchées",
       "toilettes bouchées",
@@ -1772,6 +1891,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [
       "client part sans payer",
+      "client part sans payé",
       "client est parti sans payer",
       "table partie sans payer",
       "clients partis sans payer",
@@ -1791,7 +1911,14 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Ne lui servez plus d'alcool, c'est interdit, et prévenez votre responsable. Proposez de l'eau et un taxi. Il devient violent ? Éloignez-vous et appelez le 17. Il se sent mal ? Appelez le 15.",
   },
   {
-    words: ["client me drague", "client me fait des avances", "client me colle", "client est lourd"],
+    words: [
+      "client me drague",
+      "client m'a dragué",
+      "client m'a drague",
+      "client me fait des avances",
+      "client me colle",
+      "client est lourd",
+    ],
     text: "Vous n'avez pas à l'accepter. Demandez à un collègue de prendre la table et prévenez votre responsable : c'est à lui de vous protéger. Il vous touche ou vous attend dehors ? Appelez le 17.",
   },
   {
@@ -1871,6 +1998,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [
       "collègue ne vient pas",
+      "collègue vient pas",
       "collègue n'est pas là",
       "collègue n'est pas venu",
       "collègue n'est pas arrivé",
@@ -2671,7 +2799,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Demandez à votre responsable les règles d'hygiène de la cuisine : il peut vous les faire lire et signer. En attendant : mains lavées souvent, tenue propre, plaie couverte, et prévenez si vous êtes malade.",
   },
   {
-    words: ["temps de pause", "droit à une pause", "ma pause", "pause"],
+    words: ["temps de pause", "droit à une pause", "ma pause", "pause", "pas mangé"],
     unless: [
       "oublié",
       "reprendre",
@@ -2799,6 +2927,8 @@ export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; 
         ],
       };
 /** La réponse aux questions en anglais est en anglais : le lecteur d'écran doit changer de voix. */
+/** La question relue à l'oreille, pour la règle connue de la page d'aide ; `null` si elle est bien écrite. */
+export const heardQuestion = (q: string) => aLOreille(enToutesLettres(q), isWord);
 export const answerLang = (text: string) => (text.startsWith("ALTAIR is ") ? "en" : undefined);
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
 export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR)?.text ?? null;
@@ -2856,7 +2986,13 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
-  const hits = search(written, guides, limit, answers);
+  let hits = search(written, guides, limit, answers);
+  // Rien trouvé, et des mots mal écrits : les guides se cherchent aussi avec la question relue.
+  if (hits.offTopic && !hits.missing) {
+    const heard = heardQuestion(written);
+    const again = heard && search(heard, guides, limit, answers);
+    if (again && again.guides.length) hits = again;
+  }
   if (hits.missing || hits.defined) return hits;
   const known = knownPhrase(written, guides);
   if (!known.length || hits.guides.slice(0, 3).some((g) => known.includes(g))) return hits;
@@ -2897,7 +3033,9 @@ function search(written: string, guides: readonly HelpGuide[], limit: number, an
   const main = solid.length ? solid : useful;
   const verbs = solid.length ? useful.filter((x) => isWeak(x)) : [];
   const asked = ` ${all.join(" ")} `;
-  const missing = missingFor(asked, answers);
+  // « Le poulé sen mauvai » : sans réponse, la question mal écrite est relue à l'oreille (tour 187).
+  const heardAs = missingFor(asked, answers) ? null : aLOreille(raw, isWord);
+  const missing = missingFor(heardAs ? ` ${searchKey(heardAs)} ` : asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing)
     return { guides: guides.filter((g) => g.slug === missing.guide), terms: [], missing: missing.text, unknown: [] };
