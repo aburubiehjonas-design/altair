@@ -253,7 +253,17 @@ export function BarreCalendrier({
   );
 }
 
-export function Semaine({ days, posts, today }: { days: string[]; posts: Post[]; today: string }) {
+export function Semaine({
+  network,
+  days,
+  posts,
+  today,
+}: {
+  network: SocialNetwork;
+  days: string[];
+  posts: Post[];
+  today: string;
+}) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-calendar>
       {days.map((d) => {
@@ -281,7 +291,8 @@ export function Semaine({ days, posts, today }: { days: string[]; posts: Post[];
                     <Thumb p={p} />
                     <span className="block text-xs text-muted">
                       {p.time} · {p.kind === "post" ? "" : `${kindLabel(p.kind).toLowerCase()}, `}
-                      {st.label.toLowerCase()}
+                      {/* Retirée du réseau, d'ici ou là-bas : « publiée » la disait encore en ligne. */}
+                      {p.external[network]?.retiree ? "plus visible" : st.label.toLowerCase()}
                     </span>
                   </Link>
                 );

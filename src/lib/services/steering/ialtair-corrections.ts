@@ -29,6 +29,9 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
   // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
   const classe = moisAClasser(l.texte);
   if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  // « Marge moyenne par jour » : la marge seule, et non les ventes de chaque jour en plus (C19-423).
+  if (l.intentions[0] === "marge" && !/(?<= |^)(?:ca|chiffre|ventes?|vend\w*)(?= |$)/.test(l.texte))
+    l = { ...l, intentions: l.intentions.filter((x) => x !== "ventes_detail") };
   // « Combien de nouveaux salariés cette année » : les arrivées, et non la masse salariale.
   if (demandeNouveaux(l.texte) && l.intentions[0] === "personnel")
     l = { ...l, intentions: ["equipe_jour"], autres: [], devine: false };

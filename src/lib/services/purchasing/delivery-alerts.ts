@@ -40,12 +40,14 @@ export function deliveryMessage(
 ): { title: string; body: string } {
   const names = [...new Set(orders.map((o) => o.supplier))];
   const list = names.slice(0, 4).join(", ") + (names.length > 4 ? ` et ${pluriel(names.length - 4, "autre")}` : "");
+  // La date plutôt que « aujourd'hui » : lue le lendemain, l'alerte annonçait une livraison passée (C16-318).
+  const day = frDay(orders[0]?.expectedDate ?? "");
   if (kind === "du_jour")
     return {
       title:
         orders.length === 1
-          ? `Livraison attendue aujourd'hui ${aLieu(establishment)} : ${names[0]}`
-          : `${orders.length} livraisons attendues aujourd'hui ${aLieu(establishment)}`,
+          ? `Livraison attendue le ${day} ${aLieu(establishment)} : ${names[0]}`
+          : `${orders.length} livraisons attendues le ${day} ${aLieu(establishment)}`,
       body: `${list}. Pensez à contrôler la réception (quantités, températures, bon de livraison).`,
     };
   return {

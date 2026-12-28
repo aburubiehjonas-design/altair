@@ -170,6 +170,7 @@ export const receptionBlocks = ({ receptionDetails }: DossierRows): Block[] => [
                     l.temperature ? t(l.temperature) : null,
                     l.dlc ? `DLC ${fr(l.dlc)}` : null,
                     l.lotNumber ? `lot ${l.lotNumber}` : null,
+                    l.note,
                     l.conform ? null : `NON CONFORME (${savedLineProblems(l, c.receivedAt).join(", ")})`,
                   ),
                 )

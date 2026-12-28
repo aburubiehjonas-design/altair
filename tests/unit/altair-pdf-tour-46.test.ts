@@ -51,8 +51,10 @@ describe("Word « Même mise en page » : le cadre à sa place", () => {
 describe("page recomposée quand LibreOffice perd des lettres", () => {
   it("police la plus proche d'après le nom", () => {
     expect(standardFont("ABCDEF+GTAmerica-Bold")).toBe(StandardFonts.HelveticaBold);
-    expect(standardFont("ABCDEF+MinionPro-It")).toBe(StandardFonts.TimesRoman);
+    expect(standardFont("ABCDEF+MinionPro-It")).toBe(StandardFonts.TimesRomanItalic);
     expect(standardFont("CourierNewPS-BoldItalicMT")).toBe(StandardFonts.CourierBoldOblique);
+    expect(standardFont("STIXTwoText-Italic")).toBe(StandardFonts.TimesRomanItalic);
+    expect(standardFont("NimbusSanL-Bold")).toBe(StandardFonts.HelveticaBold);
     expect(standardFont("NotoSansSerif")).toBe(StandardFonts.Helvetica);
   });
   it("mots réunis par police et couleur ; un nombre dessiné, sans police connue, est gardé", () => {

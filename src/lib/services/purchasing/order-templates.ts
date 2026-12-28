@@ -3,6 +3,7 @@
  * préparée en brouillon les jours choisis au prix du jour (offre, dernier prix, catalogue). Jamais envoyée toute seule :
  * le brouillon attend la relecture de la personne qui commande (rien ne part chez le fournisseur sans elle).
  */
+import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -239,7 +240,7 @@ export async function listOrderTemplates(ctx: AccessContext, establishmentIds: s
     .from(T)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, T.supplierId))
     .where(and(eq(T.organizationId, ctx.organizationId), inArray(T.establishmentId, establishmentIds)))
-    .orderBy(asc(sql`lower(${T.name})`));
+    .orderBy(asc(ordreNom(T.name)));
   return rows.map((r) => ({
     ...r.t,
     supplierName: r.supplier,

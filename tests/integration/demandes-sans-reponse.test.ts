@@ -107,7 +107,7 @@ describe("demandes sans réponse", () => {
       title: "Demande d'absence : Paul Fictif",
       href: "/equipe/demandes",
     });
-    expect(n!.body).toMatch(/^Sans réponse depuis 3 jours · Congé/);
+    expect(n!.body).toMatch(/^Sans réponse depuis le \d\d\/\d\d · Congé/);
     await decideAbsenceRequest(A.ctx, id, false);
     expect(await bell()).toHaveLength(0);
   });
@@ -124,7 +124,7 @@ describe("demandes sans réponse", () => {
     await ask(before(16), 2);
     const both = await Promise.all([atNoon(), atNoon()]);
     expect(both[0] + both[1]).toBe(1);
-    expect((await bell())[0]!.body).toMatch(/^Sans réponse depuis hier · /);
+    expect((await bell())[0]!.body).toMatch(/^Sans réponse depuis le \d\d\/\d\d · /);
   });
 
   it("acompte : le rappel remplace la demande non lue", async () => {
@@ -145,7 +145,7 @@ describe("demandes sans réponse", () => {
     expect(await run()).toBe(1);
     const mine = (await bell()).filter((n) => n.kind === "acompte_demande");
     expect(mine).toHaveLength(1);
-    expect(mine[0]!.body).toMatch(/^Sans réponse depuis 3 jours · 150/);
+    expect(mine[0]!.body).toMatch(/^Sans réponse depuis le \d\d\/\d\d · 150/);
     await decideAdvance(A.ctx, r!.id, false);
     expect((await bell()).filter((n) => n.kind === "acompte_demande")).toHaveLength(0);
   });

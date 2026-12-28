@@ -422,6 +422,7 @@ const CONSTATS: readonly RegleDite[] = [
         "vides?|perimee?s?|percutee?s?|utilisee?s?|cassee?s?|disparu\\w*|manque\\w*|voles?|marche(?:nt)? (?:pas|plus)|en panne|(?:plus|pas) (?:d|de pression|a jour|valables?|controlee?s?)|depassee?s?",
       ),
     ],
+    sauf: mots("amendes?"),
     dit: {
       titre: "Un extincteur hors d'usage",
       texte:

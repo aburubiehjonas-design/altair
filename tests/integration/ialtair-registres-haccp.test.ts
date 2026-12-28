@@ -133,6 +133,40 @@ describe("registres remplis", () => {
     expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["Marée", "Primeur"]);
     expect(b.liens![0]!.href).toContain("/haccp/receptions");
   });
+  it("le motif connu d'une livraison, et un produit refusé qui n'est pas « accepté » (C01-399)", async () => {
+    const [c] = await db
+      .insert(schema.receptionControls)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        supplierName: "Crèmerie",
+        decision: "accepte_reserve",
+        conform: false,
+        correctiveAction: "Refusé",
+        receivedAt: new Date("2026-11-10T07:00:00Z"),
+        recordedBy: A.userId,
+      })
+      .returning();
+    await db.insert(schema.receptionControlLines).values({
+      organizationId: A.ctx.organizationId,
+      controlId: c!.id,
+      position: 1,
+      label: "Beurre doux",
+      category: "laitier",
+      temperature: "12",
+      tempMax: "8",
+      conform: false,
+      note: "Refusé à la livraison (quantité reçue : 0)",
+    });
+    const b = await dire("Quelles livraisons ont été refusées le 10 novembre ?");
+    expect(b.texte).toContain("Aucune livraison refusée, 1 autre avec un produit refusé :");
+    const [ligne] = b.tableau!.lignes;
+    expect(ligne![2]).toContain("Beurre doux (12 °C pour 8 °C au plus)");
+    expect(ligne![3]).toBe("Produit refusé");
+    const q = "Combien de réceptions le 10 novembre ?";
+    const r = (await repondre({ ...A.ctx, role: "cuisine" }, q, vue, null, NOW)).blocs[0]!;
+    expect(r.tableau!.lignes[0]![2]).toBe("1 produit");
+  });
   it("le refroidissement en cours et le nettoyage qui reste", async () => {
     expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
     expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");

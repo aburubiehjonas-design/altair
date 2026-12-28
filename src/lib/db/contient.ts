@@ -70,3 +70,15 @@ export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL
       return or(...colonnes.map((c) => and(contient(c, motif), court ? debutDeMot(c, m) : fini(c))));
     }),
   );
+
+/** Le texte tapé tel quel, ou tous ses mots dans n'importe quel ordre : « prlv edf » trouve « PRLV SEPA EDF » (C11-163). */
+export const phraseOuMots = (colonne: SQLWrapper, tape: string): SQL =>
+  or(contient(colonne, `%${echappe(tape)}%`), contientMots([colonne], tape))!;
+
+/**
+ * Ordre alphabétique d'une liste rangée par la base : accents et majuscules ignorés, nombres comptés (« Frigo 2 » avant
+ * « Frigo 10 »). La base de production range octet par octet : « Épicerie » passait après « Zoé » (C11-164). Une liste déjà lue
+ * en entier se range avec `rangerParNom`.
+ */
+export const ordreNom = (colonne: SQLWrapper): SQL =>
+  sql`regexp_replace(regexp_replace(${simple(colonne)}, '([0-9]+)', '00000000\\1', 'g'), '[0-9]*([0-9]{9})', '\\1', 'g')`;

@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, asc, sql, lte, desc } from "drizzle-orm";
+import { ordreNom } from "@/lib/db/contient";
+import { and, eq, inArray, isNull, asc, lte, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import {
@@ -248,7 +249,7 @@ export async function stockLevels(
             opts.includeArchived ? undefined : isNull(schema.purchaseItems.archivedAt),
           ),
         )
-        .orderBy(asc(sql`lower(${schema.purchaseItems.name})`)),
+        .orderBy(asc(ordreNom(schema.purchaseItems.name))),
     () =>
       dbx
         .select()

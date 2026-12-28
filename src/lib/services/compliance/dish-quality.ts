@@ -4,6 +4,7 @@
  * - Saisie : haccp.record (comptes cuisine et tablette HACCP compris) ; cibles par plat : recipes.manage.
  * - Jamais modifié ni supprimé, seulement annulé avec un motif (haccp.manage) ; la cible est recopiée au moment du contrôle (la fiche peut changer ensuite).
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -259,7 +260,8 @@ export async function dishTargets(ctx: AccessContext, dbx: DB = defaultDb) {
         notInArray(r.course, ["preparation", "boisson"]),
       ),
     )
-    .orderBy(r.name);
+    .orderBy(r.name)
+    .then((l) => rangerParNom(l, (x) => x.name));
 }
 
 export const dishTargetSchema = z.object({

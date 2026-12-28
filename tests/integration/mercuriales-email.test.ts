@@ -24,6 +24,7 @@ import {
   runPriceListInbox,
   type InboxMessage,
 } from "@/lib/services/purchasing/price-list-inbox";
+import { awaitsReview } from "@/lib/purchasing/price-list-inbox";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -167,6 +168,9 @@ describe("Mercuriales reçues par e-mail", () => {
     const [after] = await receivedPriceLists(A.ctx);
     expect(after!.reviewedAt).not.toBeNull();
     expect(after!.applied).toBe(2);
+    // Laissée de côté : elle n'attend plus de décision, même si une ligne n'a pas été appliquée (CMD-360).
+    expect([after!.status, after!.pending.length]).toEqual(["a_verifier", 1]);
+    expect([awaitsReview(ra!), awaitsReview(after!)]).toEqual([true, false]);
   });
 
   it("expéditeur usurpé (« De » tapé à la main, non prouvé par Gmail) : aucun prix ne change, tout reste à vérifier", async () => {

@@ -257,5 +257,8 @@ it("C01-372 : l'export dit qu'un contrôle en remplace un autre, sans identifian
   const [head, ...lines] = body.split("\r\n");
   expect(head!.endsWith(";Remplace un contrôle annulé")).toBe(true);
   expect(lines.some((l) => l.endsWith(";oui"))).toBe(true);
+  // C01-400 : la note du produit a sa colonne, sans décaler les suivantes.
+  expect(head!.split(";").indexOf("Note du produit")).toBe(head!.split(";").indexOf("Produit conforme") + 1);
+  expect(lines[0]!.split(";")).toHaveLength(head!.split(";").length);
   expect(body).not.toContain(a.id);
 });

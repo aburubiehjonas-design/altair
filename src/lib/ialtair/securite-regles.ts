@@ -6,6 +6,7 @@
 import { TOPICS } from "@/lib/admin/registers";
 import { controlesDemandes } from "./controles";
 import { mots, type RegleDite } from "./regles-dites";
+import { REGLES_SUITE } from "./securite-regles-suite";
 import type { Definition } from "./savoir";
 
 const REGISTRE = { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" };
@@ -333,9 +334,9 @@ const REGLES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "produits? (?:dangereux|chimiques?|toxiques?|d entretien|menagers?|de nettoyage|nettoyants?)|decapants?|javel|detartrants?|degraissants?",
+        "produits? (?:dangereux|chimiques?|toxiques?|d entretien|menagers?|de nettoyage|nettoyants?)|fiches? (?:de |des )?(?:donnees de |donnees )?securite (?:\\w+ ){0,2}produits?|decapants?|javel|detartrants?|degraissants?",
       ),
-      mots("rang\\w*|stock(?:er|age)|fiches? de (?:donnees de )?securite|fds|etiquet\\w*"),
+      mots("rang\\w*|stock(?:er|age)|fiches? (?:de |des )?(?:donnees de |donnees )?securite|fds|etiquet\\w*"),
     ],
     sauf: mots("combien|commande\\w*|prix|inventaire|factures?|avale\\w*|respir\\w*|melang\\w*"),
     dit: {
@@ -445,7 +446,7 @@ const REGLES: readonly RegleDite[] = [
     si: [
       EST_DUERP,
       mots("envoy\\w*|transmet\\w*|transmission|donner|communiqu\\w*"),
-      mots("medecine?|sante au travail|inspect\\w*"),
+      mots("medecine?|sante au travail|inspect\\w*|ou|a qui|faut|doit|dois"),
     ],
     dit: {
       titre: "Envoyer le document unique",
@@ -471,7 +472,7 @@ const REGLES: readonly RegleDite[] = [
 ];
 
 const FREQUENCE =
-  /(?<= |^)(?:tous les combien|toutes les combien|(?:a |quelle |la )*(?:frequence|periodicite)|combien de fois (?:par an|dans l annee))(?= |$)/;
+  /(?<= |^)(?:tous les combien|toutes les combien|(?:a |quelle |la )*(?:frequence|periodicite)|combien de fois (?:par an|dans l annee)|combien d(?= exercices? (?:d evacuation|incendie)(?: par an| faut il|$))|tous les (?:ans|mois|\d+ (?:ans|mois))|chaque annee|par an)(?= |$)/;
 /** « Un contrat d'entretien pour la hotte, c'est obligatoire ? » : le contrôle est attendu, avec ou sans contrat (C06-248). */
 const OBLIGATION = mots("(?:est ce |c est |est il |est elle )?obligatoires?|obligation");
 const ATTENDUS = ["controle:hotte", "controle:extincteurs", "controle:gaz", "controle:electricite"];
@@ -504,6 +505,8 @@ function frequence(texte: string): Definition | null {
 /** La règle de sécurité demandée, ou rien. Texte déjà normalisé. */
 export function regleSecurite(texte: string): Definition | null {
   return (
-    frequence(texte) ?? REGLES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null
+    frequence(texte) ??
+    [...REGLES, ...REGLES_SUITE].find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ??
+    null
   );
 }

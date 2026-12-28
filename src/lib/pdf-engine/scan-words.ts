@@ -26,12 +26,16 @@ const SURE_ALONE = 60;
 /**
  * Mots à réécrire par-dessus l'image. Une courte ligne douteuse n'en fait pas partie : un logo pris pour un « h » serait
  * effacé et remplacé par la lettre. Elle reste dans l'image, donc rien n'est perdu ; un chiffre, lui, est toujours repris.
+ * `onlyTall` : seulement les lignes bien plus hautes que le texte, quand l'image n'est pas gardée dessous.
  */
-export function certainWords(words: OcrWord[]): OcrWord[] {
-  const lines = groupBy(words.filter(isWord), (w) => String(w.line));
+export function certainWords(words: OcrWord[], onlyTall = false): OcrWord[] {
+  const sure = words.filter(isWord);
+  const tall = onlyTall ? 2 * median(sure.map((w) => w.box.h)) : 0;
+  const lines = groupBy(sure, (w) => String(w.line));
   return [...lines.values()].flatMap((line) => {
     const signs = line.map((w) => w.text).join("");
-    return signs.length <= 3 && !/\d/.test(signs) && line.every((w) => w.conf < SURE_ALONE) ? [] : line;
+    const doubtful = line.every((w) => w.conf < SURE_ALONE && w.box.h >= tall);
+    return signs.length <= 3 && !/\d/.test(signs) && doubtful ? [] : line;
   });
 }
 

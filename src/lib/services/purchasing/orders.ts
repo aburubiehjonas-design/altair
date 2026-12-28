@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { isDuplicate } from "@/lib/errors";
 import { orderMailboxes } from "@/lib/purchasing/order-mailboxes";
 import { orderPack } from "@/lib/purchasing/pack-count";
@@ -473,7 +474,8 @@ export async function assertNoArchivedItemUnchecked(dbx: DB | Tx, orderIds: read
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(and(inArray(schema.purchaseOrderLines.orderId, [...orderIds]), isNotNull(schema.purchaseItems.archivedAt)))
-    .orderBy(asc(schema.purchaseItems.name));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   if (rows.length) throw new OrderError(archivedItemsText(rows.map((r) => r.name)));
 }
 

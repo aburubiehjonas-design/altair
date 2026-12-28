@@ -31,7 +31,7 @@ export default async function PennylanePricesPage({
         title="Prix depuis Pennylane"
         description="ALTAIR lit les prix dans vos factures Pennylane et met à jour chaque produit. Le coût de vos plats suit donc tout seul. Une ligne douteuse ? Confirmez-la une fois : ALTAIR s'en souvient pour les prochaines factures de ce fournisseur."
         actions={
-          <Link href="/achats/prix" className="text-sm text-muted hover:text-fg">
+          <Link href="/achats/prix" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Historique des prix
           </Link>
         }

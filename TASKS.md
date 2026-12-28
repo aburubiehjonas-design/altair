@@ -2,7 +2,12 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 114 à 116 (v0.3093.0) : congés notés hors des réservations, dates changées sur Xiaohongshu (C04-371, C04-372).
+- [x] v0.3097.0 (audit 360°, chantier 20, tours 87 à 89) : AltairPDF, dans Word : texte vertical gardé, police d'Office la plus proche avec son gras, largeur des textes du PDF, illustrations et titres d'un scan cherchable ; « PDF en PowerPoint » : espaces et ordre des phrases retrouvés, mots qui ne se chevauchent plus (CA20-218 à 221)
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).
+- [x] v0.3082.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
+- [x] v0.3089.0 : audit 360° chantier 11, tours 120 et 121 : recherches par mots dans n'importe quel ordre (C11-163), listes rangées avec les accents (C11-164).
+- [x] v0.3090.0 : Achats, tours 95 à 99 de l'audit 360° (C03-378 à C03-387)
 - [x] Audit 360°, chantier 04 Marketing, tours 108 à 110 (v0.3069.0) : sujets déjà publiés à la main, avis reproposé, faux « même sujet », publication retirée d'Instagram (C04-365 à C04-368).
 - [x] Audit 360°, chantier 08, tours 127 à 132 (v0.3076.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom, réservation d'un client, catégories de plats, raison sociale (C08-282 à C08-285).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 124 à 129 (v0.3077.0) : gestes simultanés, accès retiré par un restaurant, bouton hors de sa carte (C14-272 à C14-274).
@@ -16,6 +21,7 @@
 - [x] v0.3058.0 : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
 - [x] v0.15300.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
+- [x] Audit 360°, chantier 06 Sécurité, tours 129 à 131 (v0.3083.0) : mot redit sur une panne noté, doublon de formation signalé, réponses d'IA.LTAIR sur les échéances et les règles de sécurité.
 - [x] Audit 360°, chantier 06 Sécurité, tours 126 à 128 (v0.3068.0) : HT mal lu écarté, changements du document unique tous dits, risque jamais remis en double, réponses d'IA.LTAIR sur les réparations et les risques.
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.15500.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
 - [x] v0.3071.0 : aide : photo d'une actualité, commentaires mis de côté, congés familiaux (audit 360°, tours 138 à 140).
@@ -489,7 +495,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 97 à 99 (v0.3003) : 31 réglages courants à trois touchers au plus ; heures HACCP non suivies dites à l'enregistrement (C07-177) ; équipement en double refusé (C07-178).
 - [x] Audit 360°, chantier 07, Réglages, tours 100 à 102 (v0.3037) : un module masqué n'envoie plus rien tout seul vers l'extérieur (C07-182) ; sans RH & Planning, ni contrat ni DPAE réclamés (C07-179, C07-180) ; e-mails annoncés selon les modules (C07-181).
 - [x] Audit 360°, chantier 07, Réglages, tours 103 et 104 (v0.3072) : réservation en ligne et inscription à la fidélité fermées quand Marketing est masqué (CA07-01, C07-183) ; pas de rafale d'avis de paiement au retour de Finance (C07-184).
-- [x] Audit 360°, chantier 07, Réglages, tours 105 et 106 (v0.15990) : pas de rafale d'avis de paiement à la réouverture d'un accès (C07-185) ; droits gardés sur un module masqué (C07-186) ; rôle sans module affiché signalé, arrivée sur Administratif (C07-187)
+- [x] Audit 360°, chantier 07, Réglages, tours 105 et 106 (v0.3092) : pas de rafale d'avis de paiement à la réouverture d'un accès (C07-185) ; droits gardés sur un module masqué (C07-186) ; rôle sans module affiché signalé, arrivée sur Administratif (C07-187)
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -925,9 +931,10 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
 - [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
 - [x] v0.3046.0 : Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
-- [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
-- [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
+- [x] v0.3061.0 : Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
+- [x] v0.3075.0 : Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
 - [ ] Audit 360°, chantier 16, notifications, tours 172 à 174 : avis repris par un collègue, salarié qui change de restaurant avec ses demandes en attente, résumé marketing repris (C16-314 à C16-316).
+- [ ] Audit 360°, chantier 16, notifications, tours 175 à 177 : date d'effacement exacte dans le préavis, dates à la place de « hier » et « aujourd'hui », transfert vers une autre société annoncé (C16-317 à C16-319).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
@@ -952,6 +959,7 @@
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Audit 360°, chantier 13 (v0.910) : cybersécurité, C13-001 à C13-006 (droits individuels, état civil, masse salariale du rôle RH, refus propre en Marketing, rafale de connexions).
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
+- [x] Chantier appli Planning, tours 125 à 127 (v0.3086) : départ oublié, le salarié dit son heure et le responsable l'ajoute d'un toucher.
 - [x] Chantier appli Planning, tours 121 à 124 (v0.3074) : date d'envoi des demandes en attente, et quoi faire quand la date est passée sans réponse.
 - [x] Chantier appli Planning, tours 46 à 51 (v0.2053) : liste des collègues, confirmation du mot de passe, aide selon l'accès, retour des textes juridiques, page à jour après une signature, trois ans d'historique.
 - [x] Chantier appli Planning, tours 52 et 53 (v0.2088) : pointage au téléphone quand le GPS ne répond pas, service en cours affiché après minuit.

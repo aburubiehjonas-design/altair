@@ -1,5 +1,5 @@
 import { eq, and, isNull, sql, gte, lte, desc } from "drizzle-orm";
-import { contient } from "@/lib/db/contient";
+import { phraseOuMots } from "@/lib/db/contient";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { isBankCategory, matchScore } from "@/lib/bank/rules";
@@ -73,7 +73,7 @@ export async function listTransactions(
     opts.from ? gte(t.bookingDate, opts.from) : undefined,
     opts.to ? lte(t.bookingDate, opts.to) : undefined,
     opts.category === "a_classer" ? isNull(t.category) : opts.category ? eq(t.category, opts.category) : undefined,
-    term.length >= 2 ? contient(t.label, `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`) : undefined,
+    term.length >= 2 ? phraseOuMots(t.label, term) : undefined,
   );
   const page = Math.max(1, Math.min(2000, Math.floor(opts.page ?? 1)));
   const [rows, [agg]] = await Promise.all([

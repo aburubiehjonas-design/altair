@@ -6,6 +6,8 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SpaceError, describeRequest } from "@/lib/services/team/employee-commun";
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
 import { updateMyContact } from "@/lib/services/team/employee-space";
+import { ClockError } from "@/lib/services/team/clock-commun";
+import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
 import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -35,6 +37,7 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
       };
     if (
       e instanceof SpaceError ||
+      e instanceof ClockError ||
       e instanceof TeamError ||
       e instanceof EmployeeFileError ||
       e instanceof PermissionDeniedError
@@ -86,6 +89,18 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
       ),
     "Coordonnées enregistrées.",
     "/mon-planning/moi",
+  );
+}
+
+/** Départ oublié (tour 125) : l'heure est dite aux responsables, aucun pointage n'est créé. */
+export async function tellMissingOutAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("self.view");
+  const time = str(f, "time").slice(0, 5);
+  return run(
+    () => tellMissingOut(s.ctx, { establishmentId: str(f, "establishmentId"), day: str(f, "day"), time }),
+    `Départ à ${time.replace(":", " h ")} envoyé à votre responsable.`,
+    "/mon-planning/heures",
   );
 }
 

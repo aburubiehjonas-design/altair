@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkEmployeeWeek, dailyMaxMinutes, elapsedSpanMinutes, type PlannedShift } from "@/lib/team/planning";
+import { rankReplacements } from "@/lib/team/replacement";
 
 /** Audit RH approfondi du 19/12, lot 2 (v0.631) : temps partiel, titre de travail, amplitude, demi-journées, réception. */
 const sh = (date: string, startTime: string, endTime: string, breakMinutes = 0): PlannedShift => ({
@@ -115,5 +116,27 @@ describe("fin de mois : extras et contingent", async () => {
     expect(at(280)).toBeUndefined();
     expect(at(320)?.severity).toBe("orange");
     expect(at(365)?.severity).toBe("rouge");
+  });
+});
+
+describe("absent le matin et l'après-midi pour deux motifs (C02-278)", () => {
+  const moities = [
+    { employeeId: "e", date: days[0]!, kind: "conge_paye", part: "matin" },
+    { employeeId: "e", date: days[0]!, kind: "maladie", part: "apres_midi" },
+  ];
+  it("un shift ce jour-là est signalé comme sur une journée d'absence", () => {
+    const lus = (abs: typeof moities) =>
+      checkEmployeeWeek("e", "Salle", MON, [sh(days[0]!, "10:00", "15:00")], abs).map((a) => [a.level, a.message]);
+    expect(lus(moities)).toEqual([
+      ["danger", "Shift planifié le 04/01 malgré : Congé payé"],
+      ["danger", "Shift planifié le 04/01 malgré : Arrêt maladie"],
+    ]);
+    expect(lus([moities[0]!])[0]![0]).toBe("warning");
+  });
+  it("cette personne n'est pas proposée comme remplaçante ; absente le matin seulement, si", () => {
+    const cible = { ...sh(days[0]!, "18:00", "22:00"), employeeId: "autre" };
+    const qui = [{ id: "e", name: "Ana", team: "Salle", opts: {} }];
+    expect(rankReplacements(cible, MON, qui, [], moities)).toEqual([]);
+    expect(rankReplacements(cible, MON, qui, [], [moities[0]!])).toHaveLength(1);
   });
 });

@@ -20,6 +20,7 @@ import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { setWeekPublished } from "@/lib/services/team/planning";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
+import { gridStyle, rowCounts } from "@/lib/team/planning-month-grille";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { addDays, fmtHours } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -168,6 +169,14 @@ beforeAll(async () => {
           part: one(["journee", "journee", "matin", "apres_midi"]),
           createdBy: A.ctx.userId,
         });
+        // Une fois sur deux, l'autre moitié de la journée est prise par un autre motif (C02-278).
+        const half = absences.at(-1)!;
+        if (half.part !== "journee" && pick(2))
+          absences.push({
+            ...half,
+            kind: one(["maladie", "sans_solde", "formation"]) as never,
+            part: half.part === "matin" ? "apres_midi" : "matin",
+          });
       }
     }
   }
@@ -214,6 +223,11 @@ const sameEverywhere = async (moved: boolean) => {
         Object.entries(absent.lines.find((l) => l.id === id)?.byKind ?? {}).map(([k, v]) => [k, v / 2]),
       ),
     ]);
+    // Totaux par motif au pied du planning remis au comptable : les mêmes jours que la préparation de la paie (C02-280).
+    const paid = new Map<string, number>();
+    for (const [k, v] of days) paid.set(gridStyle(k).code, (paid.get(gridStyle(k).code) ?? 0) + Number(v));
+    const total = [...rowCounts(sheet.cells)].filter(([k]) => k !== "R" && k !== "NV").sort();
+    expect([e!.firstName, total]).toEqual([e!.firstName, [...paid].sort()]);
     seen.push({
       who: e!.firstName,
       paie: text,

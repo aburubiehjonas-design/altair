@@ -194,16 +194,23 @@ export async function addTrainingAction(_p: FormState, f: FormData): Promise<For
 
 export async function correctTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Formation corrigée.", async (ctx) => {
-    const other = await changedByOther(
-      ctx,
-      { entityType: "employee_training", entityId: str(f, "id"), action: "safety_training.update" },
-      f,
-      db,
-    );
-    if (other) throw new DomainError(other);
-    await updateSafetyTraining(ctx, str(f, "id"), trainingOf(f), todayParis());
-  });
+  const id = str(f, "id");
+  // Corrigée vers une date ou une formation déjà notée, elle compterait deux fois (C06-312).
+  return run(
+    f,
+    (already: string[]) => "Formation corrigée." + twins(already, "Si c'est la même formation"),
+    async (ctx) => {
+      const other = await changedByOther(
+        ctx,
+        { entityType: "employee_training", entityId: id, action: "safety_training.update" },
+        f,
+        db,
+      );
+      if (other) throw new DomainError(other);
+      const establishmentId = await updateSafetyTraining(ctx, id, trainingOf(f), todayParis());
+      return alreadyTrained(ctx, establishmentId, [{ id }]).catch(logged<string[]>("formation corrigée, doublon", []));
+    },
+  );
 }
 
 export async function cancelTrainingAction(_p: FormState, f: FormData): Promise<FormState> {

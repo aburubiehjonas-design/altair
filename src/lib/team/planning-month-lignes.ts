@@ -101,9 +101,23 @@ function cases(d: Plume, g: Grille, pg: PDFPage, r: MonthGridRow, y: number) {
       yb = y - rowH + 0.8;
     const bg = (c.style === "work" || c.style === "off") && (d.weekend || d.holiday) ? "#F7F5F0" : st.bg;
     pg.drawRectangle({ x, y: yb, width: w, height: h, color: hex(bg) });
+    if (c.half && c.halfDay) {
+      // Deux motifs le même jour : le matin en haut, l'après-midi en bas, chacun avec son code en entier (C02-278).
+      const pm = gridStyle(c.half);
+      pg.drawRectangle({ x, y: yb, width: w, height: h / 2, color: hex(pm.bg) });
+      for (const [half, base] of [
+        [st, yb + h / 2 + 1.4],
+        [pm, yb + 1.4],
+      ] as const) {
+        let size = 5.6;
+        while (size > 3.6 && textWidth(bold, half.code, size) > cellW - 1) size -= 0.2;
+        put(pg, half.code, xDay(i), base, { size, font: bold, color: hex(half.fg), width: cellW, align: "center" });
+      }
+      return;
+    }
     if (c.half) pg.drawRectangle({ x, y: yb, width: w / 2, height: h, color: hex(gridStyle(c.half).bg) });
     if (c.halfDay) pg.drawRectangle({ x: x + w / 2, y: yb, width: w / 2, height: h, color: hex("#FFFFFF") });
-    const fg = c.half && c.style === "work" ? INK : hex(st.fg);
+    const fg = c.half ? INK : hex(st.fg);
     const tf = c.style === "work" ? reg : bold;
     let ts = c.text.length > 3 ? 5.8 : 7;
     while (ts > 4.2 && textWidth(tf, clean(c.text), ts) > cellW - 1) ts -= 0.2;

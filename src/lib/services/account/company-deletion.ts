@@ -11,6 +11,7 @@
  *   connexions disparaissent avec leurs lignes). Aucun fichier sur le disque (tout est en base).
  * - Le journal d'audit n'est jamais effacé : une ligne « establishment.delete » par établissement et une « company.delete ».
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { memeNom } from "@/lib/platform/texte";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -82,7 +83,8 @@ async function guard(ctx: AccessContext, companyId: string, dbx: Conn) {
         eq(schema.establishments.organizationId, ctx.organizationId),
       ),
     )
-    .orderBy(asc(schema.establishments.name));
+    .orderBy(asc(schema.establishments.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   const [otherCompanies] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.companies)

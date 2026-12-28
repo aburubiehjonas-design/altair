@@ -22,7 +22,8 @@ import { postsNeedingImage } from "@/lib/services/marketing/social-images";
 import { todayParis } from "@/lib/web/scope";
 import { requestNow } from "@/lib/request-now";
 import { Badge, PageHeader } from "@/components/ui/primitives";
-import { Avertissements, Gestes, Recopie, Reglages, Visuel } from "./publication-parties";
+import { modifiableSurFacebook } from "@/lib/social/en-ligne";
+import { Avertissements, EnLigneFacebook, Gestes, Recopie, Reglages, Visuel } from "./publication-parties";
 import { copyTargets } from "@/lib/services/marketing/social-engagement";
 import { ImageRenderer } from "../image-renderer";
 import { NotLinked } from "@/components/social/network-views";
@@ -79,6 +80,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Visuel p={p} online={online} />
         <Reglages p={p} editable={editable} />
+        {manage && !editable && modifiableSurFacebook(p) && <EnLigneFacebook p={p} />}
       </div>
       {targets.length > 0 && <Recopie id={p.id} targets={targets} />}
     </>

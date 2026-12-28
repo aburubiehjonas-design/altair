@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { reusableComment } from "@/lib/purchasing/order-note";
 import { archivedNote, isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
@@ -630,7 +631,7 @@ export async function otherOrderableItems(
           : undefined,
       ),
     )
-    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+    .orderBy(asc(ordreNom(schema.purchaseItems.name)));
   const offers: Awaited<ReturnType<typeof offerPricesFor>> = supplierId
     ? await offerPricesFor(ctx, supplierId, rows, dbx)
     : new Map();

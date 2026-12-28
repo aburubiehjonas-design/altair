@@ -48,7 +48,7 @@ export default async function OrderTemplatePage({
         eyebrow="ALTAIR Achats"
         title={t.name}
         actions={
-          <LienIci href="/achats/commandes/recurrentes" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats/commandes/recurrentes" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Commandes récurrentes
           </LienIci>
         }

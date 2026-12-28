@@ -1,6 +1,6 @@
 /** Listes de factures de l'Admin › Abonnements (C14-171) : recherche et pages. Fonctions pures. */
 import { centsLabel } from "@/lib/billing/pricing";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 
 export const PER_PAGE = 25;
 
@@ -38,7 +38,7 @@ export function invoicesShown<T extends Row>(
   const found = q
     ? rows.filter(
         (r) =>
-          [r.number, r.place, client(r)].some((v) => trouve(v, q)) ||
+          [r.number, r.place, client(r)].some((v) => trouveMots(v, q)) ||
           (amount !== null && plain(centsLabel(r.ttcCents)) === amount) ||
           (owed !== null && plain(centsLabel(owed.get(payer!(r))!.ttc)) === amount),
       )

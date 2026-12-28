@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
 import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -142,6 +143,7 @@ export async function listUserOrganizations(userId: string, dbx: DB = defaultDb)
       .from(schema.memberships)
       .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
       .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
-      .orderBy(schema.organizations.name),
+      .orderBy(schema.organizations.name)
+      .then((l) => rangerParNom(l, (x) => x.name)),
   );
 }

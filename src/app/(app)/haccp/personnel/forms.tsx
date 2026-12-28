@@ -13,6 +13,7 @@ import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import {
   addHygieneProofAction,
   ajouterPersonneAction,
+  remettrePersonneAction,
   retirerPersonneAction,
   setHygieneRenewalAction,
   signHygieneRulesAction,
@@ -306,6 +307,20 @@ export function AjouterPersonneForm({ establishmentId }: { establishmentId: stri
         </div>
       </div>
     </ActionForm>
+  );
+}
+
+export function RemettrePersonneForm({ employeeId, name }: { employeeId: string; name: string }) {
+  return (
+    <ActionForm
+      action={remettrePersonneAction}
+      submit="Remettre"
+      quoi={name}
+      pending="…"
+      hidden={{ employeeId }}
+      className="shrink-0 space-y-0"
+      buttonClass="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline disabled:opacity-50"
+    />
   );
 }
 

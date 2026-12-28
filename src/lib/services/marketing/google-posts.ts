@@ -227,7 +227,7 @@ function notAfterEvent(c: { topicType: string; eventEndDate: string | null; even
 }
 
 /** Contenu validé (règles et mots interdits) ; les champs d'événement ou d'offre ne sont gardés que pour ces types. */
-async function checkContent(ctx: AccessContext, establishmentId: string, input: GooglePostContent, dbx: DB) {
+export async function checkContent(ctx: AccessContext, establishmentId: string, input: GooglePostContent, dbx: DB) {
   const parsed = contentSchema.safeParse(input);
   if (!parsed.success) throw new GooglePostError(parsed.error.issues[0]?.message ?? "Actualité invalide.");
   const c = parsed.data;
