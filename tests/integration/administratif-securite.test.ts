@@ -116,9 +116,14 @@ describe("rappels de sécurité", () => {
     expect(await state()).toBeNull();
     const [v] = await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, est.id));
     const touched = new Date(v!.publishedAt.getTime() + 86_400_000);
-    await db.update(schema.duerpUnits).set({ updatedAt: touched }).where(eq(schema.duerpUnits.id, unit!.id));
     const after = todayParis(new Date(touched.getTime() + 8 * 86_400_000));
+    const save = (name: string) =>
+      db.update(schema.duerpUnits).set({ name, updatedAt: touched }).where(eq(schema.duerpUnits.id, unit!.id));
+    await save("Unité renommée");
     expect((await duerpReminders(org, est.id, after, db)).draft).toBe("modifie");
+    // Son nom d'avant est remis : le contenu est celui de la version, il n'y a rien à publier (C06-373).
+    await save(unit!.name);
+    expect((await duerpReminders(org, est.id, after, db)).draft).toBeNull();
     await db
       .update(schema.duerpUnits)
       .set({ updatedAt: at("2026-11-01") })
