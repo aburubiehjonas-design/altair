@@ -9,6 +9,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFObject, typ
 import { openFile } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { logged } from "@/lib/fallback";
+import { pluriel } from "@/lib/format/pluriel";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
@@ -16,6 +17,7 @@ import { blockOrientation, webpAsStored, ensureSize, jpegOrientation } from "./g
 import {
   IMAGE_MAX_PIXELS,
   IMAGE_MAX_SIDE,
+  OCR_MAX_PAGES_PER_JOB,
   REBUILT_MAX_WORDS,
   RENDER_MAX_PIXELS,
   RENDER_MAX_SIDE,
@@ -111,6 +113,24 @@ export async function pdfOut(
       detail: "Le document était signé : cette copie modifiée n'est plus couverte par sa signature. Gardez l'original.",
     });
   return { name, path, mime: PDF_MIME, checks };
+}
+
+/** Ce qu'il faut dire des pages dont le texte n'est qu'une suite de signes sans sens. `read` : celles lues dans l'image. */
+export function garbledNote(pages: number[], read: ReadonlySet<number> = new Set(pages)): string[] {
+  const seen = pages.filter((n) => read.has(n));
+  const left = pages.length - seen.length;
+  return [
+    ...(seen.length
+      ? [
+          `Sur ${pluriel(seen.length, "page", "pages")}, ce PDF ne dit pas quelles lettres il montre (copié, son texte sort en signes sans sens) : elles ont été lues dans l'image par OCR. Relisez le texte et les chiffres avant de vous en servir.`,
+        ]
+      : []),
+    ...(left
+      ? [
+          `Sur ${pluriel(left, "page", "pages")}, ce PDF ne dit pas quelles lettres il montre : le texte repris y est illisible. Divisez le document en morceaux de ${OCR_MAX_PAGES_PER_JOB} pages pour qu'elles soient lues dans l'image.`,
+        ]
+      : []),
+  ];
 }
 
 /** Refuse, avant de commencer, un document dont tous les mots ne tiendraient pas en mémoire une fois repris un par un. */
