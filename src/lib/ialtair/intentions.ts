@@ -8,6 +8,7 @@
 import { horsSujet, MOTS_DU_LEXIQUE, parLesMots, possibles } from "./lexique";
 import { phrasesConnues, ressemblance, type Ressemblance } from "./ressemblance";
 import type { Permission } from "@/lib/auth/permissions";
+import { seulementPeriode } from "./periode";
 import { corriger, normaliser } from "./texte";
 
 export type IntentionId =
@@ -1100,7 +1101,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         12,
-        "marges? (?:du|de la|de l|des|sur (?:le|la|les|l)) (?!mois|semaine|jour|restaurant|annee|trimestre|week|ma |mon |midi|soir|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|brasserie|cafe |bistrot|\\d)\\w+",
+        "marges? (?:du|de la|de l|des|sur (?:le|la|les|l)) (?!mois|semaine|jour|restaurant|annee|trimestre|week|ma |mon |midi|soir|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|brasserie|cafe |bistrot|(?:t[1-4]|ete|hiver|printemps|automne|semestre|(?:premiere?|deuxieme|seconde?|troisieme|quatrieme|derniere?) (?:trimestre|semestre|quinzaine|semaine)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)|\\d)\\w+",
       ],
       [
         13,
@@ -2001,6 +2002,27 @@ const COMPARE_A =
 const L_AN_DERNIER =
   / (?:(?<!(?:avance|retard) )sur |de |en |pour |(?<! sur ))l (?:an|annee) (?:derniere?|passee?|precedente?|d avant)$/;
 
+/** « Donne-moi mes salaires d'hier » : ce qui ouvre la demande ne dit rien du sujet. */
+const OUVRE_LA_DEMANDE =
+  /^(?:(?:donne|montre|dis|affiche)(?: moi)? |quel(?:le)?s? (?:est|sont|etait|etaient|a ete|ont ete) |je veux (?:voir )?|voir )?(?:(?:mon|ma|mes|le|la|les|l|nos|notre) )?/;
+const MOYENNE_OU_TRIMESTRE =
+  /^(?:(?:du|le|au|en) )?(?:moyenne|t[1-4]|(?:premier|deuxieme|second|troisieme|quatrieme|dernier) (?:trimestre|semestre))(?: (?:de )?20\d\d)?$/;
+/**
+ * « TVA d'avant-hier », « donne-moi mes charges depuis le 1er décembre » : un sujet connu suivi de sa seule période. La phrase la
+ * plus proche, « CA d'avant-hier », l'emportait sur ce sujet (C19-420).
+ */
+function sujetPuisPeriode(texte: string): string | null {
+  const mots = texte.replace(OUVRE_LA_DEMANDE, "").split(" ");
+  for (let n = 1; n <= 3 && n < mots.length; n++) {
+    const sujet = mots.slice(0, n).join(" ");
+    const fin = mots.slice(n).join(" ");
+    // « CA moyen par jour » : « par » ne finit pas un sujet.
+    if (/^(?:par|sur|et|ou|avec|sans|que)$/.test(mots[n - 1]!)) continue;
+    if ((MOYENNE_OU_TRIMESTRE.test(fin) || seulementPeriode(fin)) && reconnaitre(sujet).length) return sujet;
+  }
+  return null;
+}
+
 /** Des mots seuls qu'aucun motif ne lit, mais dont une phrase proche donne le sujet. */
 const SUJET_EN_UN_MOT = /^(?:(?:mes|les|nos) )?(?:factures?|heures|assurances?)$/;
 
@@ -2038,9 +2060,13 @@ export function lireQuestion(brut: string): Lecture {
   const sansComparaison = texte.replace(COMPARE_A, "");
   const garde = sansComparaison !== texte && reconnaitre(sansComparaison).length ? sansComparaison : texte;
   const nu = garde.replace(L_AN_DERNIER, "");
-  const proche = dehors
-    ? null
-    : ressemblance(nu !== garde && (SUJET_EN_UN_MOT.test(nu) || reconnaitre(nu).length) ? nu : garde);
+  const seulLAn = nu !== garde && (SUJET_EN_UN_MOT.test(nu) || reconnaitre(nu).length > 0);
+  const entiere = dehors ? null : ressemblance(seulLAn ? nu : garde);
+  // Une phrase connue telle quelle garde son sens : « combien de serveurs samedi » prévoit une équipe.
+  const court = entiere?.identique || seulLAn ? null : sujetPuisPeriode(garde);
+  const duSujet = !dehors && court ? ressemblance(court) : null;
+  // Même sujet des deux côtés : la phrase entière en dit plus, comme « écart de température ce mois-ci ».
+  const proche = duSujet && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
   const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);
