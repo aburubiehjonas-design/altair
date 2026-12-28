@@ -36,6 +36,8 @@ export interface DoneDay {
   bounds: { start: Date; end: Date } | null;
   /** Statut ce jour-là : un dirigeant n'est pas salarié, un forfait en jours n'a que les repos (L3121-62). */
   regime: WorkRegime;
+  /** Minutes comptées dans deux services à la fois. */
+  doubled?: number;
   /** Minutes faites entre 22 h et 7 h : deux jours à 3 h ou plus font un travailleur de nuit (HCR art. 12). */
   nightMin?: number;
 }
@@ -135,25 +137,35 @@ export interface LegalOver {
   limit: number;
 }
 
-/** Première arrivée et dernier départ d'une journée faite, avec la même source que ses heures. */
-export function doneBounds(
+/** Services faits d'une journée, avec la même source que ses heures. */
+export function doneRanges(
   day: string,
   shifts: readonly DayShift[],
   events: readonly DayClockEvent[],
   method: DayHours["method"],
-): DoneDay["bounds"] {
-  let ranges: { start: Date; end: Date | null }[] = [];
+): { start: Date; end: Date | null }[] {
   if (method === "validated")
-    ranges = shifts
+    return shifts
       .filter((s) => !s.noShow)
       .map((s) =>
         shiftInstants(startsNextDay(s) ? addDays(day, 1) : day, s.actualStart ?? s.startTime, s.actualEnd ?? s.endTime),
       );
-  else if (method === "clock")
-    ranges = buildSessions(
-      events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at })),
-    ).sessions;
-  return mergeBounds(ranges);
+  if (method === "clock")
+    return buildSessions(events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at })))
+      .sessions;
+  return [];
+}
+
+/** Minutes comptées plus d'une fois : deux services faits qui se chevauchent, dans un ou plusieurs restaurants (C02-299). */
+export function doubledMinutes(ranges: readonly { start: Date; end: Date | null }[]): number {
+  let until = -Infinity,
+    twice = 0;
+  for (const r of [...ranges].sort((a, b) => +a.start - +b.start)) {
+    if (!r.end) continue;
+    twice += Math.max(0, Math.min(until, +r.end) - +r.start);
+    until = Math.max(until, +r.end);
+  }
+  return Math.floor(twice / 60_000);
 }
 
 /** Bornes de plusieurs services (ou de plusieurs restaurants) d'une même journée ; une fin inconnue rend le tout inconnu. */
