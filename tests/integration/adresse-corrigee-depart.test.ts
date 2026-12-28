@@ -1,0 +1,241 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, like, ne } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { seal } from "@/lib/auth/secret-box";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { endContract } from "@/lib/services/team/team-contrats";
+import { runEmployeeExits } from "@/lib/services/team/employee-exit";
+import { runExitNotices } from "@/lib/services/team/depart-annonce";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
+import { createUser } from "@/lib/services/core/auth";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Adresse corrigée pendant l'attente, et salarié qui part (C16-335 à C16-337). Données fictives, aucun envoi réseau. */
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let est: string,
+  n = 0;
+const O = schema.emailOutbox,
+  D = schema.notificationDeliveries;
+const TODAY = todayParis();
+const DAY = 86_400_000;
+
+const mail = async (kind: string, toEmail: string, text = "Bonjour,", extra: Partial<typeof O.$inferInsert> = {}) =>
+  (
+    await db
+      .insert(O)
+      .values({ organizationId: A.org.id, kind, toEmail, subject: "Essai", text, ...extra })
+      .returning()
+  )[0]!.id;
+const state = async (id: string) => {
+  const [m] = await db.select().from(O).where(eq(O.id, id));
+  return `${m!.toEmail} ${m!.status}`;
+};
+const person = async (opts: { email?: string; end?: string; start?: string; file?: boolean; account?: boolean }) => {
+  n++;
+  const e = await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    firstName: `Essai${n}`,
+    birthName: "Fictif",
+    email: opts.email,
+    contract: {
+      kind: opts.end ? "cdd" : "cdi",
+      startDate: opts.start ?? addDays(TODAY, -200),
+      endDate: opts.end,
+      ...(opts.end ? { cddReason: "accroissement" } : {}),
+      position: "Serveur",
+      weeklyHours: "39",
+      hourlyRateGross: "12,50",
+    } as never,
+  });
+  let userId: string | null = null;
+  if (opts.account) {
+    userId = await createUser({
+      email: `essai${n}@test.local`,
+      displayName: e.firstName,
+      password: "MotDePasse-Essai-9",
+    });
+    await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role: "staff" });
+    await db.update(schema.employees).set({ userId }).where(eq(schema.employees.id, e.id));
+  }
+  if (opts.file)
+    await db.insert(schema.employeeFiles).values({
+      organizationId: A.org.id,
+      employeeId: e.id,
+      category: "bulletin",
+      title: "Bulletin fictif",
+      fileName: "bulletin.pdf",
+      mime: "application/pdf",
+      size: 4,
+      data: Buffer.from("test"),
+      uploadedBy: A.userId,
+    });
+  const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, e.id));
+  return { ...e, userId: userId!, contractId: c!.id };
+};
+const change = (e: { id: string; firstName: string }, email: string) =>
+  updateEmployee(A.ctx, e.id, {
+    establishmentId: est,
+    team: "Salle",
+    firstName: e.firstName,
+    birthName: "Fictif",
+    email,
+  });
+const told = async (userId: string) =>
+  (
+    await db
+      .select({ title: D.title })
+      .from(D)
+      .where(
+        and(
+          eq(D.userId, userId),
+          like(D.title, "Votre accès à ALTAIR %"),
+          eq(D.channel, "email"),
+          ne(D.status, "desactive"),
+        ),
+      )
+  ).map((x) => x.title);
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Adresses");
+  await db.insert(schema.integrationConnections).values({
+    organizationId: A.org.id,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "equipe@bistrot.example", senderName: "Bistrot", appUrl: "https://altair.example" },
+  });
+  const co = await createCompany(A.ctx, { legalName: "Adresses SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Adresses Paris" })).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("adresse corrigée pendant qu'un e-mail attend", () => {
+  it("salarié : ses horaires suivent la nouvelle adresse, ou ne partent pas s'il n'y en a plus (C16-335)", async () => {
+    const e = await person({ email: "mal-tape@test.local" });
+    const hours = await mail("planning", "mal-tape@test.local", `Bonjour ${e.firstName},\n\nVos horaires`);
+    const gone = await mail("planning", "mal-tape@test.local", `Bonjour ${e.firstName},\n\nDéjà parti`, {
+      status: "envoye",
+    });
+    const other = await mail("planning", "mal-tape@test.local", "Bonjour Quelquun,\n\nVos horaires");
+    await change(e, "bonne@test.local");
+    expect(await state(hours)).toBe("bonne@test.local en_attente");
+    expect(await state(gone)).toBe("mal-tape@test.local envoye");
+    expect(await state(other)).toBe("mal-tape@test.local en_attente");
+    await change(e, "");
+    expect(await state(hours)).toBe("bonne@test.local echec");
+  });
+
+  it("document à signer : renvoyé à la nouvelle adresse, l'ancien lien ne s'ouvre plus (C16-335)", async () => {
+    const e = await person({ email: "inconnu@test.local" });
+    const [r] = await db
+      .insert(schema.signatureRequests)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: e.id,
+        kind: "contrat",
+        title: "Contrat",
+        fileName: "contrat.pdf",
+        employerName: "Adresses SAS",
+        tokenHash: "a".repeat(64),
+        documentPdf: Buffer.from("%PDF-1.4"),
+        documentSha256: "b".repeat(64),
+        signerEmail: "inconnu@test.local",
+        createdBy: A.userId,
+        expiresAt: new Date(Date.now() + 5 * DAY),
+      } as never)
+      .returning();
+    expect((await change(e, "titulaire@test.local")).resent).toBe(1);
+    const [now] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, r!.id));
+    expect(now!.signerEmail).toBe("titulaire@test.local");
+    expect(now!.tokenHash).not.toBe(r!.tokenHash);
+    expect(await db.$count(O, and(eq(O.signatureRequestId, r!.id), eq(O.toEmail, "titulaire@test.local")))).toBe(1);
+    // Rien de plus sans nouveau changement.
+    expect((await change(e, "titulaire@test.local")).resent).toBe(0);
+  });
+
+  it("fournisseur : bon de commande et avoir suivent, l'adresse partagée ne bouge pas (C16-336)", async () => {
+    const s = await createSupplier(A.ctx, { name: "Primeur", email: "faux@primeur.example" });
+    const order = await mail("commande_fournisseur", "faux@primeur.example");
+    const credit = await mail("demande_avoir", "faux@primeur.example");
+    const guest = await mail("reservation_confirmation", "faux@primeur.example");
+    const [p] = await db
+      .insert(schema.purchaseOrders)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: s.id,
+        status: "sent",
+        expectedDate: addDays(TODAY, 3),
+        number: "BC-2026-0001",
+        emailedTo: "faux@primeur.example",
+        emailOutboxIds: [order],
+        createdBy: A.userId,
+      } as never)
+      .returning();
+    await updateSupplier(A.ctx, s.id, { name: "Primeur", email: "vrai@primeur.example" });
+    expect(await state(order)).toBe("vrai@primeur.example en_attente");
+    expect(await state(credit)).toBe("vrai@primeur.example en_attente");
+    expect(await state(guest)).toBe("faux@primeur.example en_attente");
+    const [saved] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, p!.id));
+    expect(saved!.emailedTo).toBe("vrai@primeur.example");
+
+    await createSupplier(A.ctx, { name: "Primeur bis", orderEmail: "vrai@primeur.example" });
+    await updateSupplier(A.ctx, s.id, { name: "Primeur", email: "autre@primeur.example" });
+    expect(await state(order)).toBe("vrai@primeur.example en_attente");
+  });
+});
+
+describe("salarié qui part", () => {
+  const soon = addDays(TODAY, 5);
+  const later = (h: number) => new Date(Date.now() + h * 3_600_000);
+
+  it("prévenu une semaine avant, une seule fois, jamais dans les 24 heures de la saisie (C16-337)", async () => {
+    const leaving = await person({ end: soon, file: true, account: true });
+    const noFile = await person({ end: soon, account: true });
+    const extra = await person({ start: addDays(TODAY, -2), end: soon, file: true, account: true });
+    expect(await runExitNotices(new Date())).toBe(0);
+    expect(await runExitNotices(later(25), { hour: 3 })).toBe(0);
+    expect(await runExitNotices(later(25))).toBe(1);
+    expect(await runExitNotices(later(26))).toBe(0);
+    const title = `Votre accès à ALTAIR se ferme après le ${soon.split("-").reverse().join("/")}`;
+    expect(await told(leaving.userId)).toEqual([title]);
+    expect([...(await told(noFile.userId)), ...(await told(extra.userId))]).toEqual([]);
+    const N = schema.notifications;
+    const [bell] = await db.select().from(N).where(eq(N.userId, leaving.userId));
+    expect(bell!.href).toBe("/mon-planning/documents");
+    await settleSolvedAlerts();
+    expect((await db.select().from(N).where(eq(N.id, bell!.id)))[0]!.readAt).toBeNull();
+    // Contrat prolongé : l'annonce n'est plus vraie.
+    await db
+      .update(schema.employeeContracts)
+      .set({ endDate: addDays(TODAY, 90) })
+      .where(eq(schema.employeeContracts.id, leaving.contractId));
+    await settleSolvedAlerts();
+    expect((await db.select().from(N).where(eq(N.id, bell!.id)))[0]!.readAt).not.toBeNull();
+  });
+
+  it("sortie immédiate : un e-mail dit que l'accès est fermé et où demander ses fiches de paie", async () => {
+    const e = await person({ file: true, account: true });
+    await endContract(A.ctx, e.contractId, { endDate: addDays(TODAY, -1), endReason: "demission" });
+    expect(await told(e.userId)).toEqual(["Votre accès à ALTAIR est fermé"]);
+    expect(await db.$count(O, and(eq(O.toEmail, `essai${n}@test.local`), like(O.subject, "%est fermé")))).toBe(1);
+    expect(await db.$count(schema.memberships, eq(schema.memberships.userId, e.userId))).toBe(0);
+  });
+
+  it("déjà prévenu avant son dernier jour : pas de second message à la sortie", async () => {
+    const e = await person({ end: addDays(TODAY, 1), file: true, account: true });
+    expect(await runExitNotices(later(25))).toBe(1);
+    expect(await runEmployeeExits(addDays(TODAY, 2))).toBeGreaterThan(0);
+    expect(await db.$count(schema.memberships, eq(schema.memberships.userId, e.userId))).toBe(0);
+    expect(await told(e.userId)).toHaveLength(1);
+  });
+});
