@@ -3,7 +3,7 @@
  * pire ? » après le meilleur jour, « ticket moyen » après des couverts, « il me restera combien ? » après les sorties
  * d'argent. Lue seule, elle partait vers un autre sujet ou perdait la période.
  */
-import { posteNomme } from "./precision";
+import { pasDeLaMoyenne, posteNomme } from "./precision";
 import { toDecimal } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
@@ -54,8 +54,10 @@ const pareil = (a: Avant) => a.question;
 /** « Depuis l'an passé », puis « laquelle a le plus monté ? » : la même comparaison, donc les mêmes écarts (CA15-73). */
 const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
+/** La question d'avant montrait un tableau, une ligne par mois, par trimestre ou par semestre. */
+const DECOUPE = /(?<= |^)(?:(?:par|chaque) (?:mois|trimestre|semestre)|mois par mois)(?= |$)/;
 /** « 2025 », « trimestre en 2025 » : une année seule, et non « novembre 2025 ». */
-const anDit = (quand: string) => /^(?:en |l |annee |(?:tri|se)mestre )*(20\d\d)$/.exec(quand)?.[1];
+const anDit = (quand: string) => /^(?:en |l |annee |mois |(?:tri|se)mestre )*(20\d\d)$/.exec(quand)?.[1];
 /** Le montant de la question d'avant, à redire avec « par couvert » ou « par rapport à » : ce poste de charges s'il est nommé. */
 const montantDit = (a: Avant): string | null => {
   switch (a.sujets[0]) {
@@ -2426,16 +2428,20 @@ const SUITES: readonly Suite[] = [
       return `${quoi} par ${m[1]}${an ? ` en ${an}` : ""}`;
     },
   },
-  // « CA par trimestre », puis « et la masse salariale ? » : le même découpage.
+  // « CA par trimestre », puis « et la masse salariale ? » : le même découpage ; « par mois » aussi (C19-476).
   {
     mots: seule(
       "(?:la |le |les |ma |mon |mes )?(ca|resultat|benefice|charges|masse salariale|marge(?: brute)?|cout matiere|tva|loyer|couverts|ticket moyen)",
     ),
-    apres: ["ca", "resultat", "charges", "personnel", "marge", "matiere", "tva", "couverts"],
-    dite: /(?<= |^)par (?:tri|se)mestre(?= |$)/,
+    apres: ["ca", "ventes_detail", "resultat", "charges", "personnel", "marge", "matiere", "tva", "couverts"],
+    dite: DECOUPE,
+    ecrite: true,
     question: (a, m) => {
       const an = anDit(a.quand);
-      return `${m[1]} par ${/semestre/.test(a.question) ? "semestre" : "trimestre"}${an ? ` en ${an}` : ""}`;
+      // « Charges moyennes par mois », puis « et la marge ? » : une moyenne, elle a sa règle (C19-424).
+      if ([a.question, a.derniere ?? ""].some((q) => pasDeLaMoyenne(q))) return null;
+      const pas = /(?<= |^)(?:semestre|trimestre)(?= |$)/.exec(a.question)?.[0] ?? "mois";
+      return `${m[1]} par ${pas}${an ? ` en ${an}` : ""}`;
     },
   },
   // « Couverts de novembre », puis « par jour ? », « et le meilleur jour ? ».

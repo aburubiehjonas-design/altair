@@ -133,6 +133,10 @@ describe("Tour 182 : un montant par trimestre ou par semestre (C19-475)", () => 
     [["CA par trimestre", "Et la TVA ?"], "TVA des ventes, trimestre par trimestre"],
     [["TVA par trimestre", "Et le CA ?"], "Ventes par trimestre"],
     [["Couverts par mois", "Et par trimestre ?"], "Couverts, trimestre par trimestre"],
+    // C19-476 : « par mois » aussi garde son découpage.
+    [["Couverts par mois", "Et la TVA ?"], "TVA des ventes, mois par mois"],
+    [["CA par mois", "Et les couverts ?"], "Couverts, mois par mois"],
+    [["TVA par mois", "Et le CA ?"], "Ventes par mois"],
   ])("%s", async (questions, titre) => {
     expect((await poser("2026-12-01", ...questions)).titre).toBe(titre);
   });
@@ -145,5 +149,14 @@ describe("Tour 182 : un montant par trimestre ou par semestre (C19-475)", () => 
     const { texte } = await poser("2027-01-04", "TVA par trimestre");
     expect(texte).toContain("Le plus bas : 1er trimestre 2026, 1 800,00 €.");
     expect(texte).not.toContain("4e trimestre 2026");
+  });
+  it.each([
+    ["La TVA de chaque trimestre", "TVA des ventes, trimestre par trimestre"],
+    ["Couverts de chaque semestre", "Couverts, semestre par semestre"],
+    ["TVA de chaque mois", "TVA des ventes, mois par mois"],
+  ])("« %s » : le tableau, sans dire qu'il manque quelque chose (C19-477)", async (q, titre) => {
+    const b = await poser("2026-12-01", q);
+    expect(b.titre).toBe(titre);
+    expect(b.texte).not.toContain("isoler");
   });
 });

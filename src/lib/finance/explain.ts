@@ -52,7 +52,18 @@ export function explainProfit(input: {
   // alors pas une bonne nouvelle : la phrase reste, sans pastille verte, et la cause est dite.
   const missing = linesPurchasesGap(t, input.compare?.line);
   const unknown = missingCosts(t, input.compare?.line);
-  const good: ExplainTone = missing || unknown.length ? "neutral" : "good";
+  const span = (r: ProfitRow) =>
+    Math.round((Date.parse(`${r.period.to}T00:00:00Z`) - Date.parse(`${r.period.from}T00:00:00Z`)) / 86_400_000) + 1;
+  const all = input.rows ?? [];
+  const longest = all.reduce((m, r) => Math.max(m, span(r)), 0);
+  const monthly = longest >= 28;
+  const tolerance = monthly ? 3 : 0;
+  const whole = all.filter((r) => span(r) >= longest - tolerance);
+  // C19-479 : un mois fini sans ses factures d'achat gonfle l'année entière, même quand la part de l'année paraît normale.
+  const short = monthly
+    ? whole.filter((r) => linesPurchasesGap(r.line, r.compare?.line) || missingCosts(r.line, r.compare?.line).length)
+    : [];
+  const good: ExplainTone = missing || unknown.length || short.length ? "neutral" : "good";
   if (after !== null && before !== null) {
     const margin = after.div(rev).times(100);
     out.push(
@@ -66,6 +77,11 @@ export function explainProfit(input: {
   }
 
   if (unknown.length) out.push({ tone: "warning", text: missingCostsText(unknown, before !== null) });
+  else if (short.length && !missing && before !== null)
+    out.push({
+      tone: "warning",
+      text: `Des factures ou des charges manquent sans doute pour ${short.map((r) => r.label).join(", ")} : le bénéfice est trop beau.`,
+    });
 
   // Comparaison : ce qui explique l'écart, du plus fort au plus faible effet sur le bénéfice avant impôt.
   const c = input.compare;
@@ -133,17 +149,13 @@ export function explainProfit(input: {
   // Meilleure et moins bonne tranche. C-02 (audit 21/12) : une tranche incomplète (mois en cours, semaine entamée) ne
   // concourt pas : ses achats et charges ne sont pas tous arrivés. Tolérance de 3 jours pour février, au mois seulement :
   // une semaine de 4 jours face à des semaines entières sortait « moins bonne » (C19-069).
-  const span = (r: ProfitRow) =>
-    Math.round((Date.parse(`${r.period.to}T00:00:00Z`) - Date.parse(`${r.period.from}T00:00:00Z`)) / 86_400_000) + 1;
-  const all = input.rows ?? [];
-  const longest = all.reduce((m, r) => Math.max(m, span(r)), 0);
-  const tolerance = longest >= 28 ? 3 : 0;
-  const rows = all.filter(
+  const rows = whole.filter(
     (r) =>
-      span(r) >= longest - tolerance &&
       r.line.profitAfterTax.value !== null &&
       val(r.line.revenueHt) !== null &&
-      !val(r.line.revenueHt)!.isZero(),
+      !val(r.line.revenueHt)!.isZero() &&
+      // Factures d'achat pas encore arrivées : ce mois-là sortait « Meilleur » de l'année (C19-479).
+      !short.includes(r),
   );
   if (rows.length >= 2) {
     const sorted = [...rows].sort((a, b) =>
