@@ -178,7 +178,7 @@ export async function pennylaneCandidates(
 
 /**
  * Factures déjà rattachées, relues dans Pennylane : un montant complété ou corrigé suit (le HT arrive souvent avec les lignes,
- * après la première lecture) ; une pièce archivée ou supprimée n'est plus une dépense et se détache, avec le motif (C06-096).
+ * après la première lecture), comme sa date, dont dépend le mois où elle compte, et son numéro (C06-285) ; une pièce archivée ou supprimée n'est plus une dépense et se détache, avec le motif (C06-096).
  */
 async function followPennylane(organizationId: string, establishmentId: string, dbx: DB) {
   const rows = await dbx
@@ -187,6 +187,12 @@ async function followPennylane(organizationId: string, establishmentId: string, 
       issueId: I.issueId,
       amountHt: I.amountHt,
       amountTtc: I.amountTtc,
+      repairer: I.repairer,
+      invoiceNumber: I.invoiceNumber,
+      invoiceDate: I.invoiceDate,
+      thirdParty: R.thirdParty,
+      number: R.number,
+      date: R.date,
       amount: R.amount,
       raw: R.raw,
       lines: R.lines,
@@ -199,9 +205,19 @@ async function followPennylane(organizationId: string, establishmentId: string, 
     a === null || b === null ? a === b : toDecimal(a, "Montant").eq(toDecimal(b, "Montant"));
   for (const r of rows) {
     const now = recordAmounts(r);
-    // Un montant qui n'est plus lisible n'efface pas celui qui est connu.
-    const next = { amountHt: now.amountHt ?? r.amountHt, amountTtc: now.amountTtc ?? r.amountTtc };
-    if (!r.gone && same(next.amountHt, r.amountHt) && same(next.amountTtc, r.amountTtc)) continue;
+    // Ce qui n'est plus lisible n'efface pas ce qui est connu.
+    const next = {
+      amountHt: now.amountHt ?? r.amountHt,
+      amountTtc: now.amountTtc ?? r.amountTtc,
+      repairer: r.repairer ?? r.thirdParty,
+      invoiceNumber: r.number ?? r.invoiceNumber,
+      invoiceDate: r.date ?? r.invoiceDate,
+    };
+    const unchanged =
+      same(next.amountHt, r.amountHt) &&
+      same(next.amountTtc, r.amountTtc) &&
+      (["repairer", "invoiceNumber", "invoiceDate"] as const).every((k) => next[k] === r[k]);
+    if (!r.gone && unchanged) continue;
     const reason = "Facture archivée ou supprimée dans Pennylane";
     await dbx.transaction(async (tx) => {
       const [row] = await tx
@@ -217,7 +233,15 @@ async function followPennylane(organizationId: string, establishmentId: string, 
         action: r.gone ? "maintenance_invoice.detach" : "maintenance_invoice.update",
         entityType: "maintenance_invoice",
         entityId: r.id,
-        before: r.gone ? null : { amountHt: r.amountHt, amountTtc: r.amountTtc },
+        before: r.gone
+          ? null
+          : {
+              amountHt: r.amountHt,
+              amountTtc: r.amountTtc,
+              repairer: r.repairer,
+              invoiceNumber: r.invoiceNumber,
+              invoiceDate: r.invoiceDate,
+            },
         after: r.gone ? { reason } : next,
       });
     });

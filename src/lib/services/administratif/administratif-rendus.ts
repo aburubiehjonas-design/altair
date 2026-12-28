@@ -10,7 +10,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { RegisterError } from "@/lib/services/compliance/registers";
+import { RegisterError, correctRegisterEntry } from "@/lib/services/compliance/registers";
 
 const G = schema.auditLog,
   R = schema.registerEntries;
@@ -78,6 +78,27 @@ export async function markGearReturned(
       before: { returnedOn: before },
       after: { returnedOn: day },
     });
+  });
+}
+
+/**
+ * Corrige une remise. Une ligne corrigée est remplacée par une autre : si l'équipement a été noté comme rendu pendant que la
+ * page était ouverte, son retour resterait sur l'ancienne et il redeviendrait « à récupérer » (C06-286).
+ */
+export async function correctGear(
+  ctx: AccessContext,
+  id: string,
+  input: Parameters<typeof correctRegisterEntry>[2],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `equipement-rendu:${id}`);
+    const t = tx as unknown as DB;
+    if ((await returnedGear(ctx.organizationId, [id], t)).has(id))
+      throw new RegisterError("Cet équipement est noté comme rendu : annulez d'abord son retour, puis corrigez-le.");
+    return correctRegisterEntry(ctx, id, input, today, t);
   });
 }
 

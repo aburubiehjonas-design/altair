@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receptionChoices } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { UNIDENTIFIED_TRACE_LABEL, tracePage } from "@/lib/services/haccp/haccp-trace";
+import { dateTapeePassee } from "@/lib/haccp/date-passee";
 import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
@@ -194,6 +195,10 @@ export default async function TracePage({
                         </p>
                         <p className="mt-1 flex flex-wrap gap-1">
                           <Badge>{traceUsageLabel(t.usage)}</Badge>
+                          {/* Comparée au jour de l'étiquette : un produit consommé depuis n'est pas signalé. */}
+                          {!t.cancelledAt && dateTapeePassee(t.dlc, todayParis(new Date(t.takenAt))) && (
+                            <Badge tone="danger">Date déjà passée ce jour-là</Badge>
+                          )}
                           {t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
                           {(t.allergens ?? []).map((a) => (
                             <Badge key={a} tone="warning">

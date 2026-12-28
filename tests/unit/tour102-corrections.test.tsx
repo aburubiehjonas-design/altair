@@ -6,6 +6,7 @@ import { TableauDesEcarts } from "@/app/(app)/stocks/ecarts/tableau-des-ecarts";
 
 const faux = vi.hoisted(() => ({ ligne: {} as Record<string, unknown> }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/web/telephone", () => ({ estTelephone: async () => false }));
 vi.mock("@/components/ui/phone-cards.css", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: {} }) }));
 vi.mock("@/app/(app)/scope-data", () => ({

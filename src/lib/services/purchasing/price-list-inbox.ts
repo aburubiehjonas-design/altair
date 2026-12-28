@@ -14,7 +14,7 @@
 import { pushTo } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { mapLimit } from "@/lib/db/concurrency";
-import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, not, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { withTenant, withoutTenant } from "@/lib/db/tenant";
@@ -828,10 +828,18 @@ export async function runPriceListInbox(now = new Date(), fetcher?: InboxFetcher
 
 /* ───────────── Écran du restaurant ───────────── */
 
+/** Mercuriales à vérifier montrées en plus des dernières reçues. */
+const MAX_WAITING_SHOWN = 200;
+
+/**
+ * Les dernières mercuriales reçues, et toutes celles qui attendent encore une décision (C16-305) : au-delà de `limit`, une
+ * mercuriale à vérifier disparaissait de la page, et l'alerte qui l'annonçait menait à une liste sans elle.
+ */
 export async function receivedPriceLists(ctx: AccessContext, limit = 30, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   const R = schema.priceListMailResults,
     M = schema.priceListMails;
+  const mine = eq(R.organizationId, ctx.organizationId);
   const rows = await withoutTenant(() =>
     // Sans isolation pour l'en-tête de l'e-mail (table de la plateforme) ; les résultats restent filtrés sur ce compte.
     dbx
@@ -849,9 +857,28 @@ export async function receivedPriceLists(ctx: AccessContext, limit = 30, dbx: DB
       .from(R)
       .innerJoin(M, eq(M.id, R.mailId))
       .leftJoin(schema.suppliers, eq(schema.suppliers.id, R.supplierId))
-      .where(eq(R.organizationId, ctx.organizationId))
-      .orderBy(desc(M.receivedAt))
-      .limit(limit),
+      .where(
+        and(
+          mine,
+          or(
+            inArray(
+              R.id,
+              dbx
+                .select({ id: R.id })
+                .from(R)
+                .innerJoin(M, eq(M.id, R.mailId))
+                .where(mine)
+                .orderBy(desc(M.receivedAt), desc(R.id))
+                .limit(limit),
+            ),
+            and(eq(R.status, "a_verifier"), isNull(R.reviewedAt)),
+            // Fournisseur à choisir : possible tant que la pièce est gardée.
+            and(eq(R.status, "fournisseur_inconnu"), isNull(R.reviewedAt), isNotNull(M.content)),
+          ),
+        ),
+      )
+      .orderBy(desc(M.receivedAt), desc(R.id))
+      .limit(limit + MAX_WAITING_SHOWN),
   );
   return rows.map(({ r, ...mail }) => ({ ...r, ...mail }));
 }

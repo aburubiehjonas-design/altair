@@ -3,9 +3,10 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { ExpiryError, addExpiryLot, closeExpiryLot } from "@/lib/services/haccp/stock-expiry";
+import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -36,7 +37,9 @@ export async function addExpiryLotAction(_p: FormState, f: FormData): Promise<Fo
     }
     revalidatePath("/stocks", "layout");
     revalidatePath("/alertes");
-    return { status: "success", message: "Lot enregistré." };
+    // Lot sous un rappel encore ouvert : dit tout de suite, comme à l'étiquette et à la livraison (C01-383).
+    const rappel = hasPermission(s.ctx, "haccp.view") ? await recalledLotNotice(s.ctx, str(f, "lotNumber")) : null;
+    return { status: "success", message: rappel ? `Lot enregistré. ${rappel}` : "Lot enregistré." };
   });
 }
 

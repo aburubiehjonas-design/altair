@@ -238,6 +238,8 @@ export async function applyReviewRules(
     notified: 0,
     emailed: 0,
     alerted: 0,
+    /** Avis dits par une alerte : la réponse retenue du même avis n'en envoie pas une seconde (C16-299). */
+    told: [] as string[],
     assigned: 0,
     assignedTo: null as string | null,
   };
@@ -354,6 +356,7 @@ export async function applyReviewRules(
         },
       );
       out.notified += people.length;
+      if (people.length) out.told.push(...alerted.map((r) => r.id));
       const publishNote = await replyNote(tx, ctx.organizationId, establishmentId, alerted);
       out.emailed += await mail(people, {
         title,
@@ -414,6 +417,7 @@ export async function applyReviewRules(
         note: "Aucune réponse automatique n'est publiée sur ce type d'avis : lisez-le et répondez vous-même.",
       });
       out.alerted += hit.length;
+      if (people.length) out.told.push(...hit.map((x) => x.id));
       out.notified += people.length;
     }
   }
