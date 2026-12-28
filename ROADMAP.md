@@ -14,6 +14,7 @@
 **28/12/2026 (v0.15560.0)** : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
 
 
+**28/12/2026 (v0.3073)** : Google, tour 93 : un avis grave attend toujours une personne, dans 13 langues.
 **27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
 **27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.
