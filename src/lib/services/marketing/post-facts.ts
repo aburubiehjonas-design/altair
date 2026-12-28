@@ -237,6 +237,48 @@ export async function dishRetired(organizationId: string, mediaIds: readonly str
   return !!gone;
 }
 
+export const REVIEW_CHANGED =
+  "Le client a changé ou retiré l'avis cité depuis la préparation : relisez avant de publier.";
+
+/** Code du journal pour une publication retenue ; sans code ici, la cause est le calendrier. */
+export const HELD_FOR: Partial<Record<string, string>> = {
+  [PHOTO_REMOVED]: "photo",
+  [DISH_RETIRED]: "dish",
+  [REVIEW_CHANGED]: "review",
+};
+
+/**
+ * L'avis cité existe encore, avec la même note, peut toujours être montré et contient toujours l'extrait (C21-271). Un client
+ * qui passait de 5 à 1 étoile avant l'heure prévue voyait partir ses anciens compliments. Un texte seulement complété reste vrai.
+ */
+async function reviewStillSaid(
+  p: {
+    organizationId: string;
+    establishmentId: string;
+    sourceKey: string | null;
+    review?: { stars: number | null; quote: string | null };
+  },
+  dbx: DB,
+): Promise<boolean> {
+  if (!p.sourceKey) return true;
+  const RV = schema.reviews;
+  const [r] = await dbx
+    .select({ rating: RV.rating, author: RV.author, text: RV.text })
+    .from(RV)
+    .where(
+      and(
+        sql`${RV.id}::text = ${p.sourceKey}`,
+        eq(RV.organizationId, p.organizationId),
+        eq(RV.establishmentId, p.establishmentId),
+      ),
+    );
+  if (!r?.text || !isShowableReview({ rating: r.rating, text: r.text })) return false;
+  const { stars, quote } = p.review ?? { stars: null, quote: null };
+  if (stars !== null && Math.round(stars) !== Math.round(r.rating)) return false;
+  const words = (t: string) => quoteKey(t).slice("citation|".length);
+  return !quote || words(anonymizeReviewExcerpt(r.text, r.author, r.text.length + 1)).includes(words(quote));
+}
+
 /**
  * Relecture juste avant un envoi que personne n'a validé (C04-211) : entre la préparation et l'heure prévue, une fermeture
  * a pu être ajoutée, déplacée ou retirée du calendrier. Rend la raison de ne pas l'envoyer, ou null si tout est encore vrai.
@@ -254,6 +296,8 @@ export async function noLongerTrue(
     day: string;
     /** Dates annoncées : celles des faits gardés, sinon retrouvées dans le texte écrit le jour `preparedOn`. */
     announced: { day: string; until?: string | null } | { text: string; preparedOn: string };
+    /** Avis cité : la note montrée en étoiles et l'extrait tel qu'il partirait. */
+    review?: { stars: number | null; quote: string | null };
   },
   dbx: DB,
 ): Promise<string | null> {
@@ -271,6 +315,7 @@ export async function noLongerTrue(
       ? null
       : "Les dates de fermeture ont changé depuis la préparation : corrigez le texte avant de publier.";
   }
+  if (p.source === "avis") return (await reviewStillSaid(p, dbx)) ? null : REVIEW_CHANGED;
   if (!INVITES.includes(p.source)) return null;
   if (await dishRetired(p.organizationId, p.mediaIds, dbx)) return DISH_RETIRED;
   const closed = await closedDays(p.organizationId, p.establishmentId, p.day, addDaysIso(p.day, 60), dbx);

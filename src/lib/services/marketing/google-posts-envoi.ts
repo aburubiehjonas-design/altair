@@ -22,7 +22,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { newsByHand } from "@/lib/services/marketing/deja-annonce";
 import { ALREADY_TOLD, mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
-import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { HELD_FOR, noLongerTrue } from "@/lib/services/marketing/post-facts";
 import {
   googleConfigured,
   isConnected,
@@ -416,7 +416,7 @@ async function auteurDeLEnvoi(p: DuePost, st: Settings | null, now: Date, dbx: D
 /** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216). */
 async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolean> {
   if (p.approvedBy || !(p.sourceKey || p.photoMediaId)) return false;
-  const facts = p.facts as { day?: string; until?: string | null; excerpt?: string } | null;
+  const facts = p.facts as { day?: string; until?: string | null; excerpt?: string; rating?: number } | null;
   const changed = await noLongerTrue(
     {
       organizationId: p.organizationId,
@@ -426,6 +426,7 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
       mediaIds: p.photoMediaId ? [p.photoMediaId] : [],
       day: parisDay(now),
       announced: { day: facts?.day ?? "", until: facts?.until },
+      review: { stars: facts?.rating ?? null, quote: facts?.excerpt ?? null },
     },
     dbx,
   );
@@ -453,7 +454,7 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
       action: "google_post.unapproved",
       entityType: "google_post",
       entityId: p.id,
-      after: { reason: told ? "told" : why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
+      after: { reason: told ? "told" : (HELD_FOR[why] ?? "calendar") },
     });
     await alert(
       tx,
