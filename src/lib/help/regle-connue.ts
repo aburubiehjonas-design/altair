@@ -28,6 +28,10 @@ function sansInvite(texte: string): string {
 const GESTE =
   /^(?:(?:comment|ou|je veux|je voudrais|je dois|pour|il faut) (?:on |je )?)?(?:peux |peut )?(?:ajouter|annuler|archiver|bloquer|changer|completer|convertir|corriger|creer|declarer|enregistrer|envoyer|exporter|faire (?:un|une|le|la|l) |fermer|imprimer|importer|installer|masquer|mettre|modifier|noter|publier|remplir|retirer|retrouver|saisir|signer|supprimer|telecharger|voir)/;
 
+/** « Combien d'heures sup ce mois-ci », « l'extincteur a été contrôlé » : un chiffre à lire ou un fait à noter, pas une règle. */
+const CHEZ_SOI =
+  /^combien .* (?:ce mois|cette semaine|cette annee|hier|le mois dernier|la semaine derniere)(?: |$)| (?:a|ont) ete (?:controle|verifie|nettoye|repare)e?s?$/;
+
 const mots = (re: string) => new RegExp(`(?:^| )(?:${re})(?: |$)`);
 const DEMANDE = mots(
   "faut(?: il)?|obligatoires?|obligation|oblige\\w*|droit|peut(?: on)?|peux|doit(?: on)?|dois|combien|quand|quels?|quelles?|qui|c est quoi|est ce qu\\w*|regles?|verif\\w*|controler?",
@@ -131,6 +135,22 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
     },
   },
   {
+    si: mots("urssaf|cotisations?(?: sociales)?"),
+    et: mots("quand|combien de fois|quelle date|quel jour|date limite|avant quand|tous les combien|echeances?"),
+    sauf: mots(
+      "controle|dpae|embauche|declaration|retard|ai paye|(?:a|ont) ete payee?s?|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre",
+    ),
+    dit: {
+      titre: "Quand payer l'URSSAF",
+      texte:
+        "Moins de 50 salariés : chaque mois, le 15 au plus tard. À partir de 50 salariés, c'est en général le 5. Moins de 11 salariés ? Vous pouvez choisir de payer tous les trois mois : demandez-le avant le 31 décembre pour l'année suivante.",
+      source: {
+        label: "Service-Public, cotisations des salariés",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F24013",
+      },
+    },
+  },
+  {
     si: mots("mutuelle"),
     et: mots("obligatoires?|oblige\\w*|obligation|refuse\\w*|dispense\\w*|faut(?: il)?|combien"),
     dit: {
@@ -219,5 +239,5 @@ export function knownRule(q: string): KnownRule | null {
     regleDuTravail(asked);
   const texte = rule && sansInvite(rule.texte);
   if (!rule || !texte || PARLE.test(texte)) return null;
-  return { titre: rule.titre, texte, source: rule.source, after: GESTE.test(asked) };
+  return { titre: rule.titre, texte, source: rule.source, after: GESTE.test(asked) || CHEZ_SOI.test(asked) };
 }

@@ -1,6 +1,7 @@
 # Feuille de route
 
-**28/12/2026 (v0.16480.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
+**28/12/2026 (v0.17800.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
+
 
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).

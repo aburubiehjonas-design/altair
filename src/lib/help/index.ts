@@ -823,7 +823,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "lit pas le français",
     ],
     // « répondre à un avis en anglais » : la question porte sur l'avis, pas sur ALTAIR.
-    unless: ["avis", "commentaire", "xiaohongshu", "chinois"],
+    unless: ["avis", "commentaire", "xiaohongshu", "chinois", "touriste", "touristes", "client", "cliente", "clients"],
     text: FRENCH_ONLY,
   },
   {
@@ -845,7 +845,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     when: (asked) => / urssaf (?:.* )?combien |combien .*(?:dois|doi|payer|verser) .*urssaf /.test(asked),
     words: ["combien d'urssaf"],
-    unless: ["contrôle", "règle", "banque"],
+    unless: ["contrôle", "règle", "banque", "combien de fois"],
     text: "ALTAIR ne calcule pas ce que vous devez à l'URSSAF. Le montant exact est sur votre compte urssaf.fr ou chez votre comptable.",
   },
   {
@@ -1015,7 +1015,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
     words: ["pointé deux fois", "pointé trop tard", "plus de batterie", "téléphone déchargé"],
     when: (asked) => / oublie (?:de |d )?(?:pointer|badger|depointer|debadger|repointer)/.test(asked),
-    text: "Dites à votre responsable l'heure exacte de votre arrivée et de votre départ : il corrige votre journée. Plus de batterie ? Pointez sur la borne du restaurant. Vérifiez ensuite dans « Mes pointages ».",
+    text: "Départ oublié ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de départ » : votre responsable l'ajoute. Pour une arrivée, dites-lui l'heure exacte. Plus de batterie ? Pointez sur la borne du restaurant.",
     guide: "prevenir-dun-retard",
   },
   {
@@ -1050,6 +1050,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     // F12803 : pas de changement moins d'un mois avant.
     words: [
+      "refusé mes vacances",
+      "vacances refusées",
+      "refuse mes vacances",
       "refuse mes congés",
       "congés refusés",
       "congé refusé",
@@ -1337,6 +1340,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "salaire est en retard",
       "paie en retard",
       "paie est en retard",
+      "quand je suis payé",
+      "que je suis payé",
+      "que je suis payée",
+      "quand on est payé",
       "pas reçu mon salaire",
       "pas reçu ma paie",
       "pas eu mon salaire",
@@ -1389,6 +1396,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "changer mon service",
       "changer de jour avec",
       "changer nos jours",
+      "veut mon service",
+      "veut mon shift",
+      "prendre mon service",
     ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },

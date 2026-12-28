@@ -981,8 +981,8 @@ describe("aide : questions très courtes du salarié (tour 148)", () => {
     ["numéro du chef", "voir-la-liste-de-mes-collegues"],
   ])("« %s » → %s", (q, slug) => expect(ask(q).guides[0]?.slug).toBe(slug));
   it.each([
-    ["j'ai oublié de pointer hier", "l'heure exacte"],
-    ["j'ai pointé deux fois", "il corrige"],
+    ["j'ai oublié de pointer hier", "Dire mon heure de départ"],
+    ["j'ai pointé deux fois", "l'heure exacte"],
     ["j'ai plus de batterie pour pointer", "borne"],
     ["la géolocalisation marche pas", "position"],
     ["appli blanche", "rouvrez-la"],
@@ -1025,4 +1025,28 @@ describe("aide : contre-audit du 28/12 (tour 150)", () => {
     const texts = SALARIE_ANSWERS.map((a) => `${a.words.join()} ${a.text}`);
     expect(texts.filter((t, i) => texts.indexOf(t) !== i)).toEqual([]);
   });
+});
+
+describe("aide : nouveautés et questions neuves (tour 154)", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+  it.each([
+    ["j'ai fait une faute dans mon post facebook", "corriger-une-publication-facebook-en-ligne"],
+    ["enlever ma publication de facebook", "corriger-une-publication-facebook-en-ligne"],
+    ["corriger le texte de l'actualité google déjà en ligne", "corriger-une-actualite-deja-sur-google"],
+    ["j'ai marqué un client absent alors qu'il est venu", "corriger-une-venue-mal-notee"],
+    ["j'ai supprimé la sonde par erreur", "remettre-un-thermometre-retire"],
+    ["j'ai effacé une fiche technique", "retirer-un-plat-de-la-carte"],
+    ["délier facebook", "delier-facebook-et-instagram"],
+    ["répondre en anglais à un touriste", "repondre-a-un-avis"],
+    ["karim a fait combien d'heures cette semaine", "corriger-un-pointage"],
+    ["je veux que mon adjoint puisse commander", "changer-les-acces-dun-collegue"],
+    ["publier une photo sur facebook", "publier-sur-instagram"],
+  ])("gérant : « %s » → %s", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["mon chef a refusé mes vacances", "une autre date"],
+    ["ma collègue veut mon service", "Demandez à votre responsable"],
+    ["quand est ce que je suis payé", "date du virement"],
+  ])("salarié : « %s »", (q, said) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
+  );
 });
