@@ -1,0 +1,184 @@
+--- page 1 : 841.89 × 595.28
+0.05 0.22 0.45 rg
+1 0 0 1 0 541.28 cm
+0 0 m
+0 54 l
+841.89 54 l
+841.89 0 l
+h
+f
+0.77 0.18 0.2 rg
+1 0 0 1 0 538.28 cm
+0 0 m
+0 3 l
+841.89 3 l
+841.89 0 l
+h
+f
+1 1 1 rg
+/Nom 15 Tf
+24 TL
+1 0 0 1 28 567.28 Tm
+« Mercuriale fictive »
+1 1 1 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 28 551.28 Tm
+« Fournisseur Fictif, le 28/12/2026 »
+1 1 1 rg
+/Nom 11 Tf
+24 TL
+1 0 0 1 775.54 567.28 Tm
+« ALTAIR »
+0.05 0.22 0.45 rg
+1 0 0 1 28 510.28 cm
+0 0 m
+0 18 l
+785.89 18 l
+785.89 0 l
+h
+f
+1 1 1 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 32 516.28 Tm
+« FOURNISSEUR »
+1 1 1 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 256.54 516.28 Tm
+« PRODUIT »
+1 1 1 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 671.98 516.28 Tm
+« PRIX HT »
+1 1 1 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 777.75 516.28 Tm
+« CONTENU »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 32 496.28 Tm
+« Fictif Primeurs »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 496.28 Tm
+« Citron »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 662.18 496.28 Tm
+« 1 234,50  »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 805.72 496.28 Tm
+« 1 »
+0.96 0.94 0.9 rg
+1 0 0 1 28 431.28 cm
+0 0 m
+0 60 l
+785.89 60 l
+785.89 0 l
+h
+f
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 32 481.28 Tm
+« Fictif Primeurs »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 481.28 Tm
+« Produit0 Produit1 Produit2 Produit3 Produit4 Produit5 Produit6 Produit7 Produit8 Produit9 »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 472.28 Tm
+« Produit10 Produit11 Produit12 Produit13 Produit14 Produit15 Produit16 Produit17 Produit18 »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 463.28 Tm
+« Produit19 Produit20 Produit21 Produit22 Produit23 Produit24 Produit25 Produit26 Produit27 »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 454.28 Tm
+« Produit28 Produit29 Produit30 Produit31 Produit32 Produit33 Produit34 Produit35 Produit36 »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 445.28 Tm
+« Produit37 Produit38 Produit39 Produit40 Produit41 Produit42 Produit43 Produit44 Produit45 »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 436.28 Tm
+« Produit46 Produit47 Produit48 Produit49 Produit50 Produit51 Produit52 Produit53 Produit54 Pro... »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 676.77 481.28 Tm
+« 2,25  »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 805.72 481.28 Tm
+« 6 »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 32 421.28 Tm
+« Fictif Marée »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 256.54 421.28 Tm
+« Bar »
+0.34 0.38 0.47 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 631.75 421.28 Tm
+« Donnée manquante »
+0.07 0.13 0.25 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 807.39 421.28 Tm
+« - »
+0.07 0.13 0.25 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 32 398.28 Tm
+« remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque »
+0.07 0.13 0.25 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 32 385.28 Tm
+« remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque »
+0.07 0.13 0.25 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 32 372.28 Tm
+« remarque remarque »
+0.88 0.87 0.84 RG
+0.5 w
+28 30 m
+28 30 m
+813.89 30 l
+S
+0.07 0.13 0.25 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 798.32 18 Tm
+« 1 / 1 »
+0.34 0.38 0.47 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 28 18 Tm
+« 3 lignes · essai »
