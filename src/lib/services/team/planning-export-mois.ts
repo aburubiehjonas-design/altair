@@ -119,7 +119,11 @@ function caseDuJour(
   const h = chooseDayMinutes(ds, ev, { plannedFallback: "any" });
   const m = h.minutes;
   // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
-  const main = da.find((a) => a.part === "journee") ?? da[0];
+  const morning = da.find((a) => a.part === "matin"),
+    afternoon = da.find((a) => a.part === "apres_midi");
+  const main = da.find((a) => a.part === "journee") ?? morning ?? afternoon;
+  /** Matin et après-midi absents : une journée d'un même motif, ou deux moitiés à compter chacune (C02-278). */
+  const both = main?.part === "matin" && !!afternoon;
   const jour = (cell: MonthGridCell, worked = 0, meals = 0) => ({ cell, minutes: m, worked, meals });
   if (present.length || (h.method === "clock" && m > 0)) {
     const eaten = dayMeals(ds, ev, h);
@@ -134,11 +138,18 @@ function caseDuJour(
       eaten,
     );
   }
+  if (both && afternoon!.kind !== main!.kind)
+    return jour({
+      text: `${gridStyle(main!.kind).code}/${gridStyle(afternoon!.kind).code}`,
+      style: main!.kind,
+      halfDay: true,
+      half: afternoon!.kind,
+    });
   if (main)
     return jour({
       text: gridStyle(main.kind).code,
       style: main.kind,
-      ...(main.part !== "journee" && !da.some((a) => a.part === "journee") ? { halfDay: true } : {}),
+      ...(main.part !== "journee" && !both ? { halfDay: true } : {}),
     });
   if (ds.length) return jour({ text: "NV", style: "noshow" });
   if (!inContract(d)) return jour({ text: "-", style: "off" });

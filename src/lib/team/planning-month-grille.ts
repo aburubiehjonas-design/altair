@@ -9,7 +9,10 @@ export type CellStyle = "work" | "rest" | "off" | string;
 export interface MonthGridCell {
   text: string;
   style: CellStyle;
-  /** Demi-journée : la moitié gauche prend ce style (absence), la case garde le texte (heures travaillées). */
+  /**
+   * Demi-journée : la moitié gauche prend ce style (absence), la case garde le texte (heures travaillées). Avec `halfDay` :
+   * absence de l'après-midi, d'un autre motif que celle du matin (`style`) ; la moitié droite prend ce style (C02-278).
+   */
   half?: CellStyle;
   /** Demi-journée d'absence sans travail : compte 0,5 jour dans les totaux (une journée entière compte 1). */
   halfDay?: boolean;
