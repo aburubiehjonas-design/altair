@@ -9,6 +9,7 @@
 
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
 import { suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
+import { securiteDite } from "@/lib/ialtair/securite-dites";
 import { suiteSecurite } from "@/lib/ialtair/suite-securite";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { definir } from "@/lib/ialtair/savoir";
@@ -91,6 +92,14 @@ export async function repondre(
   // « Et la hotte ? » après « quels contrôles sont en retard ? », « et s'il est allergique ? » après une piqûre (C06-357).
   const securite = suiteSecurite(normaliser(brut), avant?.derniere ?? avant?.question);
   if (securite) return repondre(ctx, securite, vue, avant, now);
+  // « Et la sécurité, on en est où ? », « combien de risques on a ? » : les mots du registre, et l'établissement nommé (C06-365).
+  const dite = securiteDite(normaliser(brut));
+  if (dite) {
+    const lieu = (await listEstablishments(ctx))
+      .map((r) => normaliser(r.e.name))
+      .find((n) => ` ${normaliser(brut)} `.includes(` ${n} `) && !dite.includes(n));
+    return repondre(ctx, lieu ? `${dite} a ${lieu}` : dite, vue, null, now);
+  }
   // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
   const aExpliquer = calculNomme(normaliser(brut));
   if (aExpliquer && !definir(normaliser(brut))) {

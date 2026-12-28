@@ -10,6 +10,7 @@ import {
   forgottenArrival,
   kioskStatus,
   offPlan,
+  overlappingKeys,
   realDuration,
   serviceMinutes,
   shiftRange,
@@ -25,6 +26,21 @@ const S = (id: string, startTime: string, endTime: string, breakMinutes = 30) =>
 });
 
 describe("Émargement : règles", () => {
+  it("deux services de la même personne qui se chevauchent sont marqués, coupure et relève non (C02-300)", () => {
+    const l = (key: string, employeeId: string, start: string, end: string) => ({ key, employeeId, start, end });
+    const marked = (...x: ReturnType<typeof l>[]) => [...overlappingKeys(x)].sort();
+    expect(marked(l("midi", "a", "10:00", "19:30"), l("soir", "a", "18:30", "22:30"))).toEqual(["midi", "soir"]);
+    expect(marked(l("midi", "a", "10:00", "14:30"), l("soir", "a", "18:30", "22:30"))).toEqual([]);
+    expect(marked(l("midi", "a", "10:00", "18:30"), l("soir", "a", "18:30", "22:30"))).toEqual([]);
+    expect(marked(l("midi", "a", "10:00", "19:30"), l("soir", "b", "18:30", "22:30"))).toEqual([]);
+    // Après minuit : la fin du premier déborde sur le second.
+    expect(marked(l("soir", "a", "18:00", "02:00"), l("nuit", "a", "01:00", "04:00"))).toEqual(["nuit", "soir"]);
+    // Trois services : seuls ceux qui se touchent sont marqués.
+    expect(marked(l("m", "a", "08:00", "11:00"), l("x", "a", "12:00", "16:00"), l("s", "a", "15:00", "20:00"))).toEqual(
+      ["s", "x"],
+    );
+  });
+
   it("minutes de journée de service : après minuit compte après 24 h", () => {
     expect(serviceMinutes("11:00")).toBe(660);
     expect(serviceMinutes("01:30")).toBe(25 * 60 + 30);

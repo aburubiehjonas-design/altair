@@ -1,0 +1,102 @@
+rows
+  0
+    hour : 12
+    label : "12 h – 13 h"
+    line
+      revenueHt : CA HT de l'heure = Donnée manquante (EUR, missing, none)
+        = Σ CA HT des ventes dont l'heure tombe dans cette heure
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+      costOfGoods : Coût des marchandises = 0.00 (EUR, estimated, low)
+        = CA HT × (coût des marchandises du jour ÷ CA HT du jour)
+        - source Charges saisies — module ALTAIR Finance
+      payroll : Masse salariale = 295.08 (EUR, estimated, medium)
+        = Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      otherCharges : Autres charges = 50.00 (EUR, estimated, low)
+        = Autres charges du jour × part du CA horodaté ÷ 2 heures ouvertes
+        - source Charges saisies — module ALTAIR Finance
+      profitBeforeTax : Bénéfice avant impôt estimé = Donnée manquante (EUR, missing, none)
+        = CA HT − coût des marchandises − masse salariale − autres charges
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      tax : Impôt estimé = Donnée manquante (EUR, missing, none)
+        = Bénéfice avant impôt × taux effectif 25,00 %
+        - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+      profitAfterTax : Bénéfice après impôt estimé = Donnée manquante (EUR, missing, none)
+        = Bénéfice avant impôt − impôt estimé
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      netMargin : Marge nette estimée = Donnée manquante (percent, missing, medium)
+        = Bénéfice après impôt estimé ÷ CA HT × 100
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+  1
+    hour : 13
+    label : "13 h – 14 h"
+    line
+      revenueHt : CA HT de l'heure = Donnée manquante (EUR, missing, none)
+        = Σ CA HT des ventes dont l'heure tombe dans cette heure
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+      costOfGoods : Coût des marchandises = 0.00 (EUR, estimated, low)
+        = CA HT × (coût des marchandises du jour ÷ CA HT du jour)
+        - source Charges saisies — module ALTAIR Finance
+      payroll : Masse salariale = 4.92 (EUR, estimated, medium)
+        = Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      otherCharges : Autres charges = 50.00 (EUR, estimated, low)
+        = Autres charges du jour × part du CA horodaté ÷ 2 heures ouvertes
+        - source Charges saisies — module ALTAIR Finance
+      profitBeforeTax : Bénéfice avant impôt estimé = Donnée manquante (EUR, missing, none)
+        = CA HT − coût des marchandises − masse salariale − autres charges
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      tax : Impôt estimé = Donnée manquante (EUR, missing, none)
+        = Bénéfice avant impôt × taux effectif 25,00 %
+        - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+      profitAfterTax : Bénéfice après impôt estimé = Donnée manquante (EUR, missing, none)
+        = Bénéfice avant impôt − impôt estimé
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+      netMargin : Marge nette estimée = Donnée manquante (percent, missing, medium)
+        = Bénéfice après impôt estimé ÷ CA HT × 100
+        - source Ventes importées (CSV) — module ALTAIR Ventes
+        - source Charges saisies — module ALTAIR Finance
+untimedHt : CA HT sans heure de vente = 1000.00 (EUR, real_unvalidated, high)
+  = Σ CA HT des ventes importées sans heure
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Charges saisies — module ALTAIR Finance
+untimedRow
+  revenueHt : CA HT sans heure = 1000.00 (EUR, real_unvalidated, high)
+    = Σ CA HT des ventes importées sans heure
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+  costOfGoods : Coût des marchandises = 250.00 (EUR, estimated, low)
+    = CA HT × (coût des marchandises du jour ÷ CA HT du jour)
+    - source Charges saisies — module ALTAIR Finance
+  payroll : Masse salariale = 0.00 (EUR, estimated, medium)
+    = Masse salariale du jour × part du CA sans heure
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  otherCharges : Autres charges = 0.00 (EUR, estimated, low)
+    = Autres charges du jour × part du CA sans heure
+    - source Charges saisies — module ALTAIR Finance
+  profitBeforeTax : Bénéfice avant impôt estimé = 750.00 (EUR, estimated, medium)
+    = CA HT − coût des marchandises − masse salariale − autres charges
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  tax : Impôt estimé = 187.50 (EUR, estimated, medium)
+    = Bénéfice avant impôt × taux effectif 25,00 %
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+  profitAfterTax : Bénéfice après impôt estimé = 562.50 (EUR, estimated, medium)
+    = Bénéfice avant impôt − impôt estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  netMargin : Marge nette estimée = 56.25 (percent, estimated, medium)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+warnings
+  0 : "1000,00 € HT de ventes sans heure (100 % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges."
+  1 : "Aucune heure de vente dans les ventes importées : CA horaire Donnée manquante, seules les charges sont réparties."
+available : true

@@ -1,7 +1,7 @@
 import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { formatEUR, Money, NOT_PROVIDED, UNCLASSIFIED, toDecimal, D } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { addDaysIso } from "@/lib/reports/period";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { nomJour, lirePeriode, rangJour, nbJours, JOURS_FR } from "@/lib/ialtair/periode";
 import { demandeRecord, demandeParDate, deuxJours, joursPresents, canalDemande } from "@/lib/ialtair/precision";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -11,6 +11,7 @@ import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import {
   type Demande,
   periodeDe,
+  ventesCoupees,
   blocChiffres,
   lienPeriode,
   pct1,
@@ -82,7 +83,9 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
         : premierJour
       : null;
   // « Le CA moyen par mois » : la moyenne des mois terminés est la réponse, le classement vient après.
-  const complets = mois.filter((x) => x.m !== enCours && x.m !== debut?.slice(0, 7));
+  const complets = mois.filter(
+    (x) => x.m !== enCours && x.m !== debut?.slice(0, 7) && !ventesCoupees(d, monthOf(`${x.m}-01`).to),
+  );
   const moyenne =
     /moyen|mensuel/.test(d.texte) && complets.length > 1
       ? `${formatEUR(

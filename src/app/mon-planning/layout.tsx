@@ -1,6 +1,8 @@
 import "../application.css";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { NavProgress } from "@/components/shell/nav-progress";
+import { KeepScroll } from "@/components/shell/keep-scroll";
+import { BackCloses, FocusOnScreen, KeepFolds, ShowReply } from "@/components/shell/plus-tard";
 import { CircleHelp, LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { AltairMark } from "@/components/brand/logo";
@@ -162,6 +164,13 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
           <Suspense fallback={null}>
             <NavProgress />
+            {/* Les veilleurs du logiciel, absents d'ici : « Retour » d'Android quittait la page avec une fenêtre ouverte,
+                et une réponse ou un champ pouvait rester sous la barre du bas (C11-187). */}
+            <BackCloses />
+            <ShowReply />
+            <FocusOnScreen />
+            <KeepFolds />
+            <KeepScroll />
             <DayWatch />
             {self && <FreshSpace />}
           </Suspense>

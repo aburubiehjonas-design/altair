@@ -1,6 +1,6 @@
 "use client";
 /** Ce que l'éditeur dessine sur la page : ajouts, zones de saisie, cadre de signature. */
-import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Trash2, type Type } from "lucide-react";
 import { Alert, Button } from "@/components/ui/primitives";
 import type { Edit } from "@/lib/pdf-engine/annotate";
@@ -8,6 +8,7 @@ import type { PageField } from "@/lib/pdf-engine/form-fields";
 import type { PageImage } from "@/lib/pdf-engine/page-objects";
 import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { CSS, cssFont, lineKey } from "./editor-commun";
+import { mouvements, prolonge } from "@/lib/web/mouvements";
 
 export function ItemAction({ label, Icon, onClick }: { label: string; Icon: typeof Type; onClick: () => void }) {
   return (
@@ -188,13 +189,13 @@ export function SignaturePad({
   setStrokes,
 }: {
   strokes: [number, number][][];
-  setStrokes: (s: [number, number][][]) => void;
+  setStrokes: Dispatch<SetStateAction<[number, number][][]>>;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const drawing = useRef(false);
   const W = 300,
     H = 120;
-  const pt = (e: RPointerEvent): [number, number] => {
+  const pt = (e: { clientX: number; clientY: number }): [number, number] => {
     const b = ref.current!.getBoundingClientRect();
     return [
       Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)),
@@ -208,17 +209,17 @@ export function SignaturePad({
         viewBox={`0 0 ${W} ${H}`}
         className="h-[120px] w-[300px] touch-none rounded-btn border border-dashed border-border-strong bg-white"
         onPointerDown={(e) => {
-          if (!e.isPrimary) return;
+          if (!e.isPrimary || e.button !== 0) return;
           (e.target as Element).setPointerCapture?.(e.pointerId);
           drawing.current = true;
-          setStrokes([...strokes, [pt(e)]]);
+          const p = pt(e);
+          setStrokes((l) => [...l, [p]]);
         }}
         onPointerMove={(e) => {
-          if (!drawing.current || !e.isPrimary || !strokes.length) return;
-          const p = pt(e);
-          const cur = strokes.at(-1)!;
-          const last = cur.at(-1)!;
-          if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.01) setStrokes([...strokes.slice(0, -1), [...cur, p]]);
+          if (!drawing.current || !e.isPrimary) return;
+          const points = mouvements(e.nativeEvent).map(pt);
+          // À partir du tracé le plus récent, pas de celui déjà à l'écran : un geste vif perdait des points (C11-191).
+          setStrokes((l) => [...l.slice(0, -1), prolonge(l.at(-1) ?? [], points, 0.01)]);
         }}
         onPointerUp={(e) => e.isPrimary && (drawing.current = false)}
         onPointerCancel={(e) => e.isPrimary && (drawing.current = false)}

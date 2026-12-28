@@ -13,6 +13,7 @@ import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldM
 import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
+import { bestSellersUnchecked, socialInsights, ticketsByHourUnchecked } from "@/lib/services/marketing/social-insights";
 import { listTickets } from "@/lib/services/finance/sales-detail";
 import { getServerProductivity } from "@/lib/services/team/server-productivity";
 import { importSalesFile, listSalesTotals, revertImport } from "@/lib/services/finance/sales";
@@ -922,6 +923,32 @@ describe("ventes et derniers prix", () => {
       ["vente d'un autre jour", () => vente(est, "2026-04-03", 30)],
     ]);
     await run(vente(est2, "2026-04-02", 10));
+    expect(await lecturesDe("sales_entries", lire)).toBe(0);
+  });
+
+  it("idées de publication : horaires et plats les plus vendus suivent chaque vente (C10-142)", async () => {
+    const maintenant = new Date("2026-03-20T10:00:00Z");
+    await run(
+      sql`INSERT INTO recipes (organization_id, name, course, portions, created_by, created_at) VALUES (${org()}, 'Cassoulet', 'plat', 4, ${user()}, '2026-01-01')`,
+    );
+    const plat = (e: string, day: string, ticket: string) =>
+      sql`WITH b AS (INSERT INTO sales_import_batches (organization_id, establishment_id, source, file_name, file_sha256, row_count, total_ht, total_ttc, period_from, period_to, status, imported_by)
+          VALUES (${org()}, ${e}, 'csv', 'idees.csv', ${`idees${ticket}`}, 1, 20, 20, ${day}, ${day}, 'completed', ${user()}) RETURNING id)
+        INSERT INTO sales_entries (organization_id, establishment_id, batch_id, ticket_ref, business_date, amount_ht, vat_amount, amount_ttc, vat_rate, row_hash, data_status, sold_time, product, quantity)
+        SELECT ${org()}, ${e}, id, ${ticket}, ${day}, 20, 0, 20, 0, ${`idees${ticket}`}, 'real_unvalidated', '19:30', 'Cassoulet', 1 FROM b`;
+    const lire = async (dbx: DB = db) => [
+      await ticketsByHourUnchecked(org(), est, "2026-03-20", dbx),
+      await bestSellersUnchecked(org(), est, "2026-03-20", dbx),
+    ];
+    await suivre(lire, [
+      ["premier plat vendu", () => plat(est, "2026-03-12", "I1")],
+      ["même jour, autre ticket", () => plat(est, "2026-03-12", "I2")],
+      ["bord de la période", () => plat(est, "2026-02-18", "I3")],
+    ]);
+    expect((await socialInsights(A.ctx, est, maintenant)).ideas.find((i) => i.kind === "plat")?.detail).toContain(
+      "3 vendus en 30 jours",
+    );
+    await run(plat(est2, "2026-03-12", "I4"));
     expect(await lecturesDe("sales_entries", lire)).toBe(0);
   });
 

@@ -102,8 +102,16 @@ export const repeatKey = (title: string) =>
 
 /** Une légende parle-t-elle de ce sujet (plat, moment de l'année) ? L'article du début est ignoré : « la Chandeleur » = « Chandeleur ». */
 export function mentionsSubject(caption: string, subject: string): boolean {
+  return subjectIn(spokenText(caption), subject);
+}
+
+/** Légende préparée une fois pour y chercher beaucoup de sujets (C10-142) : mots sans accent, un espace à chaque bout. */
+export const spokenText = (caption: string) => ` ${repeatKey(caption)} `;
+
+/** Même question que `mentionsSubject`, sur une légende déjà préparée par `spokenText`. */
+export function subjectIn(spoken: string, subject: string): boolean {
   const k = repeatKey(subject).replace(/^(l|la|le|les|un|une) /, "");
-  return k.length >= 3 && ` ${repeatKey(caption)} `.includes(` ${k} `);
+  return k.length >= 3 && spoken.includes(` ${k} `);
 }
 
 /** Texte proposé quand on part d'une idée : seulement des faits connus d'ALTAIR, à relire avant de programmer. */

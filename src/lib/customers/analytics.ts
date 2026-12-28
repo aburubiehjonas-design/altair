@@ -2,6 +2,7 @@
  * Analyse de la clientèle (v0.110), calculée uniquement sur les réservations rattachées à une fiche client.
  * Fonctions pures : entiers seulement (les moyennes et pourcentages sont faits en décimal par les Figures).
  */
+import { groupBy, memoize } from "@/lib/cache/memo";
 import { INACTIVE_DAYS, daysBetween } from "@/lib/marketing/rules";
 
 export const ANALYSIS_DAYS = 365;
@@ -63,6 +64,14 @@ export interface ClientAnalysis {
   monthly: { month: string; newClients: number; returningClients: number; visits: number }[];
 }
 
+/** Couverts honorés de la fenêtre, comme `analyzeClients(…).coversInWindow`, sans refaire toute l'analyse (C10-142). */
+export function honoredCovers(rows: Iterable<Omit<VisitRow, "customerId">>, today: string): number {
+  const from = shiftDay(today, -(ANALYSIS_DAYS - 1));
+  let n = 0;
+  for (const r of rows) if (r.day >= from && r.day <= today && HONORED.has(r.status)) n += r.covers;
+  return n;
+}
+
 export function analyzeClients(
   rows: readonly VisitRow[],
   today: string,
@@ -70,7 +79,9 @@ export function analyzeClients(
 ): ClientAnalysis {
   const from = shiftDay(today, -(ANALYSIS_DAYS - 1));
   const past = rows.filter((r) => r.day <= today);
-  const honored = past.filter((r) => HONORED.has(r.status)).sort((a, b) => a.day.localeCompare(b.day));
+  const honored = past
+    .filter((r) => HONORED.has(r.status))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const per = new Map<string, { days: string[]; coversInWindow: number }>();
   for (const r of honored) {
     const x = per.get(r.customerId) ?? { days: [], coversInWindow: 0 };
@@ -87,16 +98,19 @@ export function analyzeClients(
     coversInWindow: x.coversInWindow,
   }));
   const active = stats.filter((s) => s.visitsInWindow > 0);
+  // Un an de visites tient sur 365 dates : chacune lue une fois, plus deux par écart (C10-142).
+  const rank = memoize((d: string) => daysBetween(today, d));
   const gapsDays: number[] = [];
   for (const [, x] of per) {
     const w = x.days.filter((d) => d >= from);
-    for (let i = 1; i < w.length; i++) gapsDays.push(daysBetween(w[i - 1]!, w[i]!));
+    for (let i = 1; i < w.length; i++) gapsDays.push(rank(w[i]!) - rank(w[i - 1]!));
   }
   const inWindow = past.filter((r) => r.day >= from);
   const months = lastMonths(today);
   const firstByCustomer = new Map(stats.map((s) => [s.customerId, s.firstVisit]));
+  const byMonth = groupBy(honored, (r) => r.day.slice(0, 7));
   const monthly = months.map((month) => {
-    const visits = honored.filter((r) => r.day.startsWith(month));
+    const visits = byMonth.get(month) ?? [];
     const who = new Set(visits.map((r) => r.customerId));
     let n = 0;
     for (const id of who) if (firstByCustomer.get(id)!.startsWith(month)) n++;

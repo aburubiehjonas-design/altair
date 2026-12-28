@@ -30,7 +30,7 @@ export type CheckInput = {
   mixedWeeks?: { name: string; days: string[] }[];
   /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
   /** Jours où deux services faits se chevauchent. */
-  doubled?: { name: string; days: { date: string; minutes: number }[] }[];
+  doubled?: { name: string; days: { date: string; minutes: number; across?: boolean }[] }[];
   legalOvers?: { id: string; name: string; overs: LegalOver[]; across?: boolean }[];
   /** Services longs sans la pause légale notée (C02-221). */
   withoutBreak?: { name: string; days: string[] }[];
@@ -211,7 +211,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
         .slice(0, 6)
         .map(
           (x) =>
-            `${x.name} : ${fmtHours(x.days[0]!.minutes)} le ${fr(x.days[0]!.date)}${x.days.length > 1 ? ` et ${pluriel(x.days.length - 1, "autre jour", "autres jours")}` : ""}`,
+            `${x.name} : ${fmtHours(x.days[0]!.minutes)} le ${fr(x.days[0]!.date)}${x.days[0]!.across ? " avec un service dans un autre restaurant" : ""}${x.days.length > 1 ? ` et ${pluriel(x.days.length - 1, "autre jour", "autres jours")}` : ""}`,
         )
         .join(
           " ; ",

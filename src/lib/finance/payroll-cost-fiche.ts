@@ -68,9 +68,12 @@ export function coefficientRetenu(c: Contexte, e: Etablissement, { h, p }: Mesur
   const used = [...usedVersions.values()].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1));
   const shown = atEnd ?? used.at(-1) ?? null;
   const coefWarnings: string[] = [];
-  if (used.length > 1)
+  // Le coefficient affiché n'est pas toujours celui des heures faites : changé après le dernier jour travaillé, il laissait croire
+  // que tout avait été calculé avec lui (C12-328).
+  const cites = used.length && atEnd && !usedVersions.has(atEnd.effectiveFrom) ? [...used, atEnd] : used;
+  if (cites.length > 1)
     coefWarnings.push(
-      `Coefficients différents sur la période : ${used.map((v) => `${pctLabel(v.employerChargePct!)} à partir du ${ddmm(v.effectiveFrom)}`).join(", ")} (appliqués jour par jour).`,
+      `Coefficients différents sur la période : ${cites.map((v) => `${pctLabel(v.employerChargePct!)} à partir du ${ddmm(v.effectiveFrom)}`).join(", ")} (appliqués jour par jour).`,
     );
   if (hasGross && noCoefMinutes > 0)
     coefWarnings.push(

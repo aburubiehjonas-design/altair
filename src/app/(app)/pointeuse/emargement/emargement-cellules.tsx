@@ -63,8 +63,22 @@ export function Controle({ r }: Ligne) {
   );
 }
 
-/** Heures réelles : validées, à saisir, ou « Pas venu ». */
+/** Heures réelles, et la marque des services qui se chevauchent (C02-300). */
 export function Reel({ r, e }: Ligne & { e: Emargement }) {
+  return (
+    <>
+      <HeuresReelles r={r} e={e} />
+      {e.doubled.has(r.key) && (
+        <p className="text-xs font-semibold text-danger" data-chevauche>
+          Chevauche son autre service
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Heures réelles : validées, à saisir, ou « Pas venu ». */
+function HeuresReelles({ r, e }: Ligne & { e: Emargement }) {
   const { draftOf, set, toggle, editable } = e;
   const d = draftOf(r);
   return r.status === "valide" && r.real ? (

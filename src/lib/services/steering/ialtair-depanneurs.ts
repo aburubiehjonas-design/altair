@@ -220,7 +220,11 @@ async function societe(e: Echange, sites: Site[], t: string, quoi: DemandeRepara
       .from(C)
       .where(and(eq(C.organizationId, org), inArray(C.establishmentId, ici), isNull(C.archivedAt))),
   ]);
-  const noms = [...materiel, ...passages, ...devises, ...factures].flatMap((x) => (x.name ? [x.name] : []));
+  // Une société notée dans l'annuaire seulement : son numéro se donne aussi, à qui peut ouvrir l'annuaire (C06-367).
+  const auRepertoire = quoi === "numero" && hasPermission(ctx, "compliance.view") ? annuaire : [];
+  const noms = [...materiel, ...passages, ...devises, ...factures, ...auRepertoire].flatMap((x) =>
+    x.name ? [x.name] : [],
+  );
   const nommees = societesNommees(t, noms);
   if (nommees.length !== 1) return null;
   const nom = nommees[0]!,

@@ -89,7 +89,7 @@ const REMPLACER = lire(
 );
 /** Une pièce se change sans remplacer l'appareil. */
 const PIECE = lire("huiles?|filtres?|joints?|ampoules?|produits?|sel|bacs?|temperature|reglages?");
-const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|combien|emplacements?|nombre");
+const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|(?:est|sont) ou|combien|emplacements?|nombre");
 const REGLE = lire("obligatoires?|oblige\\w*|faut|doit|dois|tous les|cout\\w*|prix|acheter|loi|norme|m2|panne");
 const SECOURS: readonly (readonly [RegExp, string])[] = [
   [lire("extincteurs?"), "extincteur"],
@@ -108,6 +108,10 @@ const PROTECTION = lire(
 );
 const A_RENDRE = lire("recuperer|a rendre|pas (?:encore )?(?:rendu\\w*|recupere\\w*)|doi(?:t|vent) rendre");
 const REMIS = lire("(?:a|ont) (?:recu|eu|touche)|remis\\w*|distribue\\w*");
+/** « Qui a des chaussures de sécurité ? » n'était pas compris, « tout le monde a ses gants ? » donnait les coupures (C06-363). */
+const EN_A = lire(
+  "(?:qui|tout le monde|chacun|salaries|employes|cuisiniers|serveurs|equipe) (?:\\w+ ){0,2}(?:a|ont) (?:bien |deja |tous )?(?:des|ses|ces|les|leurs?|son|une?|de) (?:chaussures? (?:de )?securite|gants?|tabliers?|lunettes?|epi)",
+);
 const LIVRAISON = lire("fournisseurs?|livr\\w*|commande\\w*|factures?|clients?|colis");
 const DECLARER = lire(
   "accidents? (?:\\w+ ){0,3}(?:a declarer|pas declares?|non declares?)|declarer (?:\\w+ ){0,3}accidents?",
@@ -146,6 +150,7 @@ export function materielDemande(t: string): Materiel | null {
   if (ACCIDENTS.test(t) && !PAS_COMPTER.test(t)) return { quoi: "accidents" };
   if (PROTECTION.test(t) && !LIVRAISON.test(t)) {
     if (A_RENDRE.test(t)) return { quoi: "rendre" };
+    if (EN_A.test(t) && !PANNES.test(t)) return { quoi: "remis" };
     if (REMIS.test(t) && /(?<= |^)(?:qui|combien|quels?|salaries?|employes?|equipe)(?= |$)/.test(t) && !PANNES.test(t))
       return { quoi: "remis" };
   }
@@ -596,10 +601,13 @@ async function protections(e: Echange, sites: Site[], quoi: "rendre" | "remis"):
   const notes = (await Promise.all(sites.map((s) => workGear(e.ctx, s.id, e.today)))).flat();
   const actifs = notes.filter((g) => !g.cancelledAt && !g.returnedOn);
   // « Chaussures » : le mot de la question choisit le type, sinon tous.
-  const vises = TOPICS.epi.filter((t) => {
+  const types = TOPICS.epi.filter((t) => {
     const mot = t.code.split("_")[0]!.replace(/s$/, "");
     return t.code !== "autre" && lire(`${mot}s?`).test(e.l.texte);
   });
+  // « Gants anti-coupure » : ce type-là, et non aussi les gants contre la chaleur.
+  const precis = types.filter((t) => t.code.includes("_") && lire(t.code.split("_")[1]!).test(e.l.texte));
+  const vises = precis.length ? precis : types;
   const xs = actifs.filter(
     (g) => (quoi === "rendre" ? g.leftOn : !g.leftOn) && (!vises.length || vises.some((t) => t.code === g.topic)),
   );
@@ -611,7 +619,7 @@ async function protections(e: Echange, sites: Site[], quoi: "rendre" | "remis"):
     texte: !xs.length
       ? quoi === "rendre"
         ? "Aucun équipement à récupérer : les salariés partis ont tout rendu, ou rien n'est noté."
-        : "Aucune remise n'est notée au registre."
+        : `Aucune remise n'est notée au registre${vises.length === 1 ? ` pour « ${vises[0]!.label} »` : ""}.`
       : quoi === "rendre"
         ? `${pluriel(personnes, "salarié parti n'a", "salariés partis n'ont")} pas tout rendu.`
         : `${pluriel(personnes, "salarié en a", "salariés en ont")} reçu, d'après le registre.`,

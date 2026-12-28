@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Wallet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { REQUESTABLE_KINDS, REQUEST_STATUS_LABEL, myAbsenceRequests } from "@/lib/services/team/employee-demandes";
+import { describeRequest } from "@/lib/services/team/employee-commun";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
@@ -246,9 +247,10 @@ export default async function MyAbsences() {
                         action={cancelMyRequestAction}
                         hidden={{ id: r.id }}
                         submit="Annuler"
+                        quoi={describeRequest(r)}
                         confirm={{
                           title: "Retirer cette demande ?",
-                          message: "Votre responsable ne la verra plus en attente.",
+                          message: `${describeRequest(r)}. Votre responsable ne la verra plus en attente.`,
                           confirmLabel: "Retirer la demande",
                         }}
                         className="space-y-0"

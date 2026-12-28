@@ -6,7 +6,7 @@
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { searchKey } from "@/lib/search/pages";
 import { enToutesLettres } from "./sms";
-import { someoneHurt } from "./search-rules";
+import { someoneHurt, stolen, unreachable } from "./search-rules";
 import type { HelpGuide } from "./types";
 
 /** « Risque de brûlure », « en cas d'incendie », « où noter une petite coupure » : un papier ou une règle, pas un danger. */
@@ -35,7 +35,7 @@ export function helpEmergency(q: string): Emergency | null {
 
 function consigne(q: string): Emergency | null {
   const asked = ` ${searchKey(q)} `;
-  if (PAPER.test(asked)) return null;
+  if (PAPER.test(asked) || stolen.test(asked) || unreachable.test(asked)) return null;
   // « Mon commis s'est brûlé la main », « un malaise » : la consigne générale, qui dit quand appeler.
   const hurt = MALAISE.test(asked) || someoneHurt(asked) === "oui";
   return emergencyFor(q) ?? (hurt ? emergencyFor("je ne me sens pas bien") : null);

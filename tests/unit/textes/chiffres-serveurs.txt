@@ -1,0 +1,173 @@
+0
+  establishmentId : "E1"
+  serverKey : "eva m"
+  serverLabel : "Eva M"
+  employeeId : "eva"
+  source : "auto"
+  candidates
+    0 : "eva"
+  rank : 1
+  hoursMethod
+    validated : 119
+    clock : 0
+    planning : 1
+  ht : CA HT — Eva M = 50.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des lignes du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  tickets : Tickets — Eva M = 1 (count, real_unvalidated, high)
+    = Tickets distincts ayant au moins une ligne du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  averageTicketTtc : Ticket moyen TTC — Eva M = 55.00 (EUR, real_unvalidated, high)
+    = CA TTC ÷ tickets du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  minutes : Heures travaillées — Eva M = 120 (minutes, real_unvalidated, medium)
+    = Σ minutes retenues par jour (validées, sinon pointées, sinon planning publié), même établissement, jours avec des ventes au nom d'un serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 1 % des heures viennent du planning publié (ni validées ni pointées).
+    - 1 h 05 sur 1 jour sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.
+  htPerHour : CA HT par heure travaillée — Eva M = 30.00 (EUR, estimated, medium)
+    = CA HT du serveur × 60 ÷ minutes travaillées, arrondi au centime
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 1 % des heures viennent du planning publié (ni validées ni pointées).
+    - 1 h 05 sur 1 jour sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.
+    - Même salarié sous plusieurs noms de caisse (Eva M, Eva) : rythme calculé sur l'ensemble.
+    - Estimation de gestion : dépend du poste (salle, bar, comptoir) et des tickets partagés.
+  ticketsPerHour : Tickets par heure — Eva M = 1.00 (count, estimated, medium)
+    = Tickets × 60 ÷ minutes travaillées
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 1 % des heures viennent du planning publié (ni validées ni pointées).
+    - 1 h 05 sur 1 jour sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.
+    - Même salarié sous plusieurs noms de caisse (Eva M, Eva) : rythme calculé sur l'ensemble.
+1
+  establishmentId : "E1"
+  serverKey : "eva"
+  serverLabel : "Eva"
+  employeeId : "eva"
+  source : "auto"
+  candidates
+    0 : "eva"
+  rank : 2
+  hoursMethod
+    validated : 119
+    clock : 0
+    planning : 1
+  ht : CA HT — Eva = 10.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des lignes du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  tickets : Tickets — Eva = 1 (count, real_unvalidated, high)
+    = Tickets distincts ayant au moins une ligne du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  averageTicketTtc : Ticket moyen TTC — Eva = 11.00 (EUR, real_unvalidated, high)
+    = CA TTC ÷ tickets du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  minutes : Heures travaillées — Eva = 120 (minutes, real_unvalidated, medium)
+    = Σ minutes retenues par jour (validées, sinon pointées, sinon planning publié), même établissement, jours avec des ventes au nom d'un serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 1 % des heures viennent du planning publié (ni validées ni pointées).
+    - 1 h 05 sur 1 jour sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.
+  htPerHour : CA HT par heure travaillée — Eva = 30.00 (EUR, estimated, medium)
+    = CA HT du serveur × 60 ÷ minutes travaillées, arrondi au centime
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 1 % des heures viennent du planning publié (ni validées ni pointées).
+    - 1 h 05 sur 1 jour sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.
+    - Même salarié sous plusieurs noms de caisse (Eva M, Eva) : rythme calculé sur l'ensemble.
+    - Estimation de gestion : dépend du poste (salle, bar, comptoir) et des tickets partagés.
+  ticketsPerHour : Tickets par heure — Eva = 1.00 (count, estimated, medium)
+    = Tickets × 60 ÷ minutes travaillées
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 1 % des heures viennent du planning publié (ni validées ni pointées).
+    - 1 h 05 sur 1 jour sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.
+    - Même salarié sous plusieurs noms de caisse (Eva M, Eva) : rythme calculé sur l'ensemble.
+2
+  establishmentId : "E1"
+  serverKey : "leo"
+  serverLabel : "Léo"
+  employeeId : "leo"
+  source : "auto"
+  candidates
+    0 : "leo"
+  rank : 3
+  hoursMethod
+    validated : 0
+    clock : 0
+    planning : 60
+  ht : CA HT — Léo = 10.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des lignes du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  tickets : Tickets — Léo = 1 (count, real_unvalidated, high)
+    = Tickets distincts ayant au moins une ligne du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  averageTicketTtc : Ticket moyen TTC — Léo = 11.00 (EUR, real_unvalidated, high)
+    = CA TTC ÷ tickets du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  minutes : Heures travaillées — Léo = 60 (minutes, real_unvalidated, low)
+    = Σ minutes retenues par jour (validées, sinon pointées, sinon planning publié), même établissement, jours avec des ventes au nom d'un serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 100 % des heures viennent du planning publié (ni validées ni pointées).
+  htPerHour : CA HT par heure travaillée — Léo = 10.00 (EUR, estimated, low)
+    = CA HT du serveur × 60 ÷ minutes travaillées, arrondi au centime
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 100 % des heures viennent du planning publié (ni validées ni pointées).
+    - Estimation de gestion : dépend du poste (salle, bar, comptoir) et des tickets partagés.
+  ticketsPerHour : Tickets par heure — Léo = 1.00 (count, estimated, low)
+    = Tickets × 60 ÷ minutes travaillées
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - 100 % des heures viennent du planning publié (ni validées ni pointées).
+3
+  establishmentId : "E1"
+  serverKey : "inconnu"
+  serverLabel : "Inconnu"
+  employeeId : null
+  source : "none"
+  candidates : rien
+  rank : 0
+  hoursMethod
+    validated : 0
+    clock : 0
+    planning : 0
+  ht : CA HT — Inconnu = 0.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des lignes du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  tickets : Tickets — Inconnu = 1 (count, real_unvalidated, high)
+    = Tickets distincts ayant au moins une ligne du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  averageTicketTtc : Ticket moyen TTC — Inconnu = 0.00 (EUR, real_unvalidated, high)
+    = CA TTC ÷ tickets du serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+  minutes : Heures travaillées — Inconnu = Donnée manquante (minutes, missing, none)
+    = Σ minutes retenues par jour (validées, sinon pointées, sinon planning publié), même établissement, jours avec des ventes au nom d'un serveur
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - Nom de caisse non relié à un salarié : heures inconnues.
+  htPerHour : CA HT par heure travaillée — Inconnu = Donnée manquante (EUR, missing, none)
+    = CA HT du serveur × 60 ÷ minutes travaillées, arrondi au centime
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - Nom de caisse non relié à un salarié : heures inconnues.
+    - Estimation de gestion : dépend du poste (salle, bar, comptoir) et des tickets partagés.
+  ticketsPerHour : Tickets par heure — Inconnu = Donnée manquante (count, missing, none)
+    = Tickets × 60 ÷ minutes travaillées
+    - source Ventes importées (colonne « serveur ») ; heures : validées, pointées, sinon planning publié (module Équipe)
+    - pièce import:b1
+    - Nom de caisse non relié à un salarié : heures inconnues.

@@ -1,0 +1,309 @@
+interne
+  revenueHt : Chiffre d'affaires HT = 100.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  revenueTtc : Chiffre d'affaires TTC = 100.00 (EUR, real_unvalidated, high)
+    = Σ montant TTC des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  covers : Couverts = Donnée manquante (count, missing, none)
+    = Σ couverts renseignés
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+    - 1 ligne de vente sans nombre de couverts.
+  averageTicketTtc : Panier moyen TTC par couvert = Donnée manquante (EUR_per_cover, missing, none)
+    = CA TTC des tickets avec couverts ÷ couverts
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  chargesHt : Charges d'exploitation HT = Donnée manquante (EUR, missing, low)
+    = Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge)
+    - source Charges saisies — module ALTAIR Finance
+    - Catégories manquantes : achats alimentaires, achats boissons, salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau)
+  operatingResult : Résultat opérationnel estimé = Donnée manquante (EUR, missing, none)
+    = CA HT − charges d'exploitation HT proratisées
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - Aucune charge connue sur la période : sans elles, le résultat ne peut pas être estimé.
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats alimentaires, achats boissons, salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau).
+    - Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.
+  operatingMargin : Marge opérationnelle estimée = Donnée manquante (percent, missing, none)
+    = Résultat opérationnel estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - Aucune charge connue sur la période : sans elles, le résultat ne peut pas être estimé.
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats alimentaires, achats boissons, salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau).
+    - Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.
+  payrollChargesHt : Salaires et cotisations (charges) = Donnée manquante (EUR, missing, none)
+    = Σ charges « salaires et cotisations » HT proratisées (saisies dans ALTAIR ou lues dans Pennylane)
+    - source Charges saisies — module ALTAIR Finance
+    - Donnée manquante : aucune charge « salaires et cotisations » sur la période.
+  foodCostRatio : Coût nourriture = Donnée manquante (percent, missing, none)
+    = Coût nourriture = charges HT proratisées « achats alimentaires » ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - Aucune charge saisie pour cette catégorie sur la période.
+  beverageCostRatio : Coût boissons = Donnée manquante (percent, missing, none)
+    = Coût boissons = charges HT proratisées « achats boissons » ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - Aucune charge saisie pour cette catégorie sur la période.
+  laborCostRatio : Coût du personnel = Donnée manquante (percent, missing, none)
+    = Coût du personnel = charges HT proratisées « salaires et cotisations » ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - Aucune charge saisie pour cette catégorie sur la période.
+  primeCostRatio : Coûts principaux = Donnée manquante (percent, missing, none)
+    = Coûts principaux = (nourriture + boissons + personnel) ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - Donnée manquante sur la période (coût nourriture, coût boissons, masse salariale).
+  costOfGoods : Coût des marchandises = Donnée manquante (EUR, missing, none)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - Aucun achat alimentaire ni boisson sur la période (ni facture, ni inventaire, ni charge).
+  grossMargin : Marge brute estimée = Donnée manquante (EUR, missing, none)
+    = CA HT − coût des marchandises (achats nets à la date de facture (factures − avoirs))
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - Coût des marchandises : Donnée manquante.
+  grossMarginRate : Taux de marge brute estimé = Donnée manquante (percent, missing, none)
+    = Marge brute estimée ÷ CA HT × 100, arrondie à 0,01
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+  chargesByCategory : rien
+  dailyRevenueHt
+    0
+      date : "2026-11-01"
+      amountHt : "0.00"
+    1
+      date : "2026-11-02"
+      amountHt : "100.00"
+    2
+      date : "2026-11-03"
+      amountHt : "0.00"
+    3
+      date : "2026-11-04"
+      amountHt : "0.00"
+    4
+      date : "2026-11-05"
+      amountHt : "0.00"
+    5
+      date : "2026-11-06"
+      amountHt : "0.00"
+    6
+      date : "2026-11-07"
+      amountHt : "0.00"
+    7
+      date : "2026-11-08"
+      amountHt : "0.00"
+    8
+      date : "2026-11-09"
+      amountHt : "0.00"
+    9
+      date : "2026-11-10"
+      amountHt : "0.00"
+  salesDaysCovered : 1
+  revenueFromBooks : null
+  periodDays : 10
+  missingCategories
+    0 : "food"
+    1 : "beverage"
+    2 : "payroll"
+    3 : "rent"
+    4 : "energy"
+  cogsMethod
+    method : "purchases"
+    label : "Achats à la date de facture (moins de deux inventaires validés autour de la période)"
+    detail : rien
+  excludedExpenses : rien
+  payrollGross : Masse salariale brute estimée = Donnée manquante (EUR, missing, none)
+    = Non calculée
+    - Masse salariale non calculée pour cette vue.
+  payrollLoaded : Masse salariale chargée estimée = Donnée manquante (EUR, missing, none)
+    = Non calculée
+    - Masse salariale non calculée pour cette vue.
+  payrollMethod
+    label : "Masse salariale non calculée."
+    detail : rien
+  payrollOverlaps : rien
+melange
+  revenueHt : Chiffre d'affaires HT = 100.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  revenueTtc : Chiffre d'affaires TTC = 100.00 (EUR, real_unvalidated, high)
+    = Σ montant TTC des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  covers : Couverts = Donnée manquante (count, missing, none)
+    = Σ couverts renseignés
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+    - 1 ligne de vente sans nombre de couverts.
+  averageTicketTtc : Panier moyen TTC par couvert = Donnée manquante (EUR_per_cover, missing, none)
+    = CA TTC des tickets avec couverts ÷ couverts
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  chargesHt : Charges d'exploitation HT = 5.00 (EUR, estimated, low)
+    = Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge)
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+    - Catégories manquantes : salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau)
+  operatingResult : Résultat opérationnel estimé = Donnée manquante (EUR, missing, none)
+    = CA HT − charges d'exploitation HT proratisées
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce import:b1
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+    - Aucune charge connue sur la période : sans elles, le résultat ne peut pas être estimé.
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau).
+    - Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.
+  operatingMargin : Marge opérationnelle estimée = Donnée manquante (percent, missing, none)
+    = Résultat opérationnel estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - Aucune charge connue sur la période : sans elles, le résultat ne peut pas être estimé.
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau).
+    - Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.
+  payrollChargesHt : Salaires et cotisations (charges) = Donnée manquante (EUR, missing, none)
+    = Σ charges « salaires et cotisations » HT proratisées (saisies dans ALTAIR ou lues dans Pennylane)
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - Donnée manquante : aucune charge « salaires et cotisations » sur la période.
+  foodCostRatio : Coût nourriture = 0.00 (percent, estimated, low)
+    = Coût nourriture = charges HT proratisées « achats alimentaires » ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce import:b1
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+  beverageCostRatio : Coût boissons = 5.00 (percent, estimated, low)
+    = Coût boissons = charges HT proratisées « achats boissons » ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce import:b1
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+  laborCostRatio : Coût du personnel = Donnée manquante (percent, missing, none)
+    = Coût du personnel = charges HT proratisées « salaires et cotisations » ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce import:b1
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+    - Aucune charge saisie pour cette catégorie sur la période.
+  primeCostRatio : Coûts principaux = Donnée manquante (percent, missing, none)
+    = Coûts principaux = (nourriture + boissons + personnel) ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - Donnée manquante sur la période (masse salariale).
+  costOfGoods : Coût des marchandises = 5.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+  grossMargin : Marge brute estimée = 95.00 (EUR, estimated, low)
+    = CA HT − coût des marchandises (achats nets à la date de facture (factures − avoirs))
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+    - pièce import:b1
+    - pièce t1
+    - pièce t1b
+    - pièce t2
+    - Estimation de gestion : ne remplace pas la marge comptable établie dans Pennylane.
+  grossMarginRate : Taux de marge brute estimé = 95.00 (percent, estimated, low)
+    = Marge brute estimée ÷ CA HT × 100, arrondie à 0,01
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  chargesByCategory
+    0
+      category : "food"
+      label : "Achats alimentaires"
+      amountHt : "0.00"
+      entries : 2
+    1
+      category : "beverage"
+      label : "Achats boissons"
+      amountHt : "5.00"
+      entries : 1
+  dailyRevenueHt
+    0
+      date : "2026-11-01"
+      amountHt : "0.00"
+    1
+      date : "2026-11-02"
+      amountHt : "100.00"
+    2
+      date : "2026-11-03"
+      amountHt : "0.00"
+    3
+      date : "2026-11-04"
+      amountHt : "0.00"
+    4
+      date : "2026-11-05"
+      amountHt : "0.00"
+    5
+      date : "2026-11-06"
+      amountHt : "0.00"
+    6
+      date : "2026-11-07"
+      amountHt : "0.00"
+    7
+      date : "2026-11-08"
+      amountHt : "0.00"
+    8
+      date : "2026-11-09"
+      amountHt : "0.00"
+    9
+      date : "2026-11-10"
+      amountHt : "0.00"
+  salesDaysCovered : 1
+  revenueFromBooks : null
+  periodDays : 10
+  missingCategories
+    0 : "payroll"
+    1 : "rent"
+    2 : "energy"
+  cogsMethod
+    method : "purchases"
+    label : "Achats à la date de facture (moins de deux inventaires validés autour de la période)"
+    detail : rien
+  excludedExpenses : rien
+  payrollGross : Masse salariale brute estimée = Donnée manquante (EUR, missing, none)
+    = Non calculée
+    - Masse salariale non calculée pour cette vue.
+  payrollLoaded : Masse salariale chargée estimée = Donnée manquante (EUR, missing, none)
+    = Non calculée
+    - Masse salariale non calculée pour cette vue.
+  payrollMethod
+    label : "Masse salariale non calculée."
+    detail : rien
+  payrollOverlaps : rien

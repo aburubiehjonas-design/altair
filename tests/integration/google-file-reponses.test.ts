@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { and, eq, like, ne } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { GoogleFetcher } from "@/lib/google/business";
-import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCompany, createEstablishment, updateEstablishment } from "@/lib/services/account/structure";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import {
   ALREADY_LEFT,
@@ -156,6 +156,32 @@ describe("file d'envoi des réponses", () => {
     expect((await pubs(linked)).every((p) => p.nextAttemptAt !== null && p.attempts === 0)).toBe(true);
     mode = "ok";
     expect(await pass(min(60 * 8 + 10))).toMatchObject({ published: 6 });
+  });
+
+  it("restaurant renommé : la réponse automatique signée de l'ancien nom est à relire, celle d'une personne part", async () => {
+    const level = { enabled: true, delay: "immediat" };
+    await db.insert(schema.reviewAutopublish).values({
+      establishmentId: linked,
+      organizationId: A.ctx.organizationId,
+      levels: { 1: level, 2: level, 3: level, 4: level, 5: level } as never,
+      enabledBy: A.userId,
+      enabledAt: T0,
+    });
+    const [auto, main] = await queue(linked, 2, T0);
+    const text = "Merci !\n\nL'équipe du Bistrot";
+    await db.update(P).set({ text }).where(eq(P.establishmentId, linked));
+    await db.update(P).set({ requestedBy: null }).where(eq(P.reviewId, auto!));
+    await updateEstablishment(A.ctx, linked, { name: "La Lune", kind: "restaurant" });
+    try {
+      await pass(T0);
+      const etat = async (id: string) => (await db.select().from(P).where(eq(P.reviewId, id)))[0];
+      expect(await etat(auto!)).toMatchObject({ status: "blocked", lastError: expect.stringMatching(/ancien nom/) });
+      expect(await etat(main!)).toMatchObject({ status: "published" });
+      expect(calls.filter((c) => c.startsWith("PUT"))).toHaveLength(1);
+    } finally {
+      await updateEstablishment(A.ctx, linked, { name: "Le Bistrot", kind: "restaurant" });
+      await db.delete(schema.reviewAutopublish);
+    }
   });
 
   it("débit dépassé : la passe s'arrête, les autres réponses ne perdent pas d'essai", async () => {

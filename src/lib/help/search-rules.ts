@@ -70,9 +70,23 @@ const SMALL = new RegExp(
   ` ${oneOf("petit, petite, léger, légère, bénin, bénigne, registre, trousse, pansement, pansements, égratignure, sans arrêt, sans gravité, pas grave, noter, écrire, imprimer")} `,
 );
 
+/**
+ * Les deux seules tournures qui retirent la consigne de secours. Elles décrivent la phrase ENTIÈRE : « mon chef ne me répond
+ * pas, il est par terre » ou « on m'a piqué mon sac et je saigne » gardent la consigne, comme tout mot inconnu (CA17-10).
+ */
+const HELLO =
+  "(?:(?:bonjour|salut|bonsoir|aide|et|mais|si|que|quoi|faire|depuis|ce|cette|hier|matin|midi|soir|nuit) )*";
+/** « On m'a piqué la tablette » : un vol, et non une piqûre. */
+export const stolen = new RegExp(
+  `^ ${HELLO}(?:on|quelqu un|il|elle|un client|un salarie|un employe) (?:(?:m|me|nou|nous|lui|leur) )?a pique (?:\\w+ ){0,2}(?:tablette|telephone|portable|ordinateur|ordi|ipad|caisse|argent|recette|pourboire|sac|portefeuille|veste|manteau|velo|scooter|cle|carte|bouteille|materiel|affaire)s? ${HELLO}(?:(?:au|du|dans|le|la|l|restaurant|cuisine|salle|bar|vestiaire|reserve|bureau) )*$`,
+);
+/** « Mon chef ne me répond pas » : au téléphone ou par message. « Le chef ne répond pas », tout court, reste une urgence. */
+export const unreachable =
+  /^ (?:bonjour )?(?:mon|ma|le|la|notre) (?:chef|cheffe|responsable|patron|patronne|manager|directeur|directrice|fournisseur|livreur|comptable|reparateur|depanneur|plombier) (?:ne |n )?(?:(?:me|nou|nous|m) repond (?:pas|jamais?)(?: (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp))?|repond (?:pas|jamais?) (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp)) $/;
+
 /** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
 export function someoneHurt(asked: string): "petit" | "oui" | null {
-  if (notWork.test(asked)) return null;
+  if (notWork.test(asked) || stolen.test(asked)) return null;
   const hurt =
     always.test(asked) ||
     taken.test(asked) ||
@@ -160,3 +174,38 @@ export const customerHurt = (asked: string): boolean =>
   / (?:un|une|le|la|mon|ma|notre) client\w* (?:\w+ ){0,3}(?:gliss\w*|tombe|chut\w*|bless\w*|brule|coupe|cogne) /.test(
     asked,
   ) && !/ (?:malade|note|avi|commande|contrat|salarie|serveur\w*|cuisinier\w*) /.test(asked);
+
+/**
+ * « Je finis à 23h et je reprends à 7h » : la nuit est courte. « Je finis à 15h et je reprends à 18h » est une coupure dans la
+ * même journée : les 11 heures de repos ne la concernent pas (contre-audit CA17-09).
+ */
+export function restOverNight(asked: string): boolean {
+  if (/ (?:coupure|pause|meme jour|meme journee|midi) /.test(asked)) return false;
+  const m =
+    / (?:fini|finis|finit|finissent|termine|terminent|sor|sort|ferme) (?:\w+ ){0,6}?(minuit|\d{1,2})\w* .*?(?:reprend|recommence|commence|ouvre) (?:\w+ ){0,6}?(minuit|\d{1,2})/.exec(
+      asked,
+    );
+  if (!m) return false;
+  const hour = (x: string) => (x === "minuit" ? 0 : Number(x));
+  const [end, start] = [hour(m[1]!), hour(m[2]!)];
+  return end < 6 || start < end || / (?:lendemain|demain) /.test(asked);
+}
+
+/** « Le chef n'a pas validé la commande » ou « mon repos » : seules les heures restent comptées (contre-audit CA17-09). */
+export const hoursNotApproved = (asked: string): boolean =>
+  / (?:heure|pointage|semaine|badgeage) /.test(asked) &&
+  !/ (?:repo|conge|demande|absence|vacance|planning|echange) /.test(asked) &&
+  / (?:pa|pas|plu|jamai|toujour|toujours) (?:\w+ )?(?:valide|validee|approuve|approuvee|accepte|acceptee) /.test(asked);
+
+/** « Je veux renvoyer mon serveur » : un licenciement. « Renvoyer chez lui » un malade, ou un contrat, non (CA17-09). */
+export const dismisses = (asked: string): boolean =>
+  / renvoyer (?:un|une|mon|ma|me|mes|ce|cet|cette|le|la|l) (?:salarie|serveu|cuisinier|cuisiniere|commi|plongeu|employe|apprenti|barman|barmaid|chef|second|extra|equipier|equipiere|runner)\w* /.test(
+    asked,
+  ) &&
+  !/ (?:chez|maison|malade|fievre|contrat|papier|document|planning|invitation|message|mail|lien|code) /.test(asked);
+
+/** « Bonjour », « aide moi », « je comprends rien » : la phrase entière, sans sujet. La personne ne sait pas par où commencer. */
+export const lostNewcomer = (asked: string): boolean =>
+  /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous|nou)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprend|comprends|sais|sai) (?:rien|pas)(?: du tout| a altair)?|je sais pas quoi faire|je ne sais pas quoi faire|je sai pas quoi faire|je suis nul(?:le)?(?: en informatique)?|c est trop complique|c est complique|bonjour|salut|bonsoir|coucou) $/.test(
+    asked,
+  );

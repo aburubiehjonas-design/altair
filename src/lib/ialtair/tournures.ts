@@ -1677,8 +1677,8 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Le trimestre le moins rentable » : le résultat de chaque trimestre.
   [
-    /^(?:quel (?:est |a ete )?)?(?:le |mon |notre )?(?:trimestre (?:le |a ete le |est le )?(?:(?:plus|moins) (?:rentable|profitable)|(?:meilleur|pire) (?:resultat|benefice))|(?:meilleur|pire) trimestre (?:en |pour le |de )(?:resultat|benefice))( .+)?$|^(?:mon |le )?(?:resultat|benefice)s? (?:estime )?par trimestre( .+)?$/,
-    (m) => `resultat par trimestre${m[1] ?? m[2] ?? ""}`,
+    /^(?:quel (?:est |a ete )?)?(?:le |mon |notre )?(?:(?:tri|se)mestre (?:le |a ete le |est le )?(?:(?:plus|moins) (?:rentable|profitable)|(?:meilleur|pire) (?:resultat|benefice))|(?:meilleur|pire) (?:tri|se)mestre (?:en |pour le |de )(?:resultat|benefice))( .+)?$|^(?:mon |le )?(?:resultat|benefice)s? (?:estime )?par (?:tri|se)mestre( .+)?$/,
+    (m) => `resultat par ${m[0].includes("semestre") ? "semestre" : "trimestre"}${m[1] ?? m[2] ?? ""}`,
   ],
   // « Depuis quand le four est en panne ? » : la panne signalée, et non un prix.
   [
@@ -2405,6 +2405,16 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Je reçois trop de notifications » : le guide de l'Aide, et non une règle du métier.
+  [
+    /^(?!.*(?<= |^)(?:temperatures?|stocks?|allergenes?|combien)(?= |$))(?=.*(?<= |^)(?:notifications?|alertes?)(?= |$))(?=.*(?<= |^)(?:trop|couper?|desactiver|arreter|stop|enlever|moins|supprimer|plus recevoir|reduire)(?= |$)).+$/,
+    "comment choisir mes notifications",
+  ],
+  // Tour 148. « Croissance depuis l'année dernière » : cette année face à l'autre, et non les deux additionnées.
+  [
+    /^(?:quelle est )?(?:ma |la )?croissance depuis (?:l annee derniere|l an dernier|l annee passee|un an)$/,
+    "ca de cette annee par rapport a l annee derniere",
+  ],
   // Tour 140. « Quel jour de la semaine je fais le moins de couverts ? » : en moyenne, et non cette semaine seulement.
   [
     /^quel jour (?:de la semaine )(?:est ce que )?(?:je |j |on )(?:fais|fait|ai|a) le (plus|moins) (?:de |d )(couverts|clients|monde)$/,
@@ -2444,6 +2454,79 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [
     /^(?:est ce que )?(?:je |on )?(?:dois|doit|suis oblige(?:e)? de|est oblige de|faut il|il faut) (?:donner|remettre|imprimer|faire) (?:un |une |le |la )(?:recu|ticket|note|addition)(?: de caisse)? (?:a|pour) (?:chaque|tous les|tout) clients?$|^(?:la |une )note est (?:elle )?obligatoire(?: .+)?$/,
     "je dois donner une note a un client",
+  ],
+  // « Quel jour j'ai le moins de monde au planning la semaine prochaine ? » : le nombre prévu chaque jour.
+  [
+    /^quel (?:est le )?jour (?:de la semaine )?(?:ou )?(?:est ce que )?(?:j |on |je )(?:ai|a) (?:mis )?le (?:plus|moins) (?:de |d )(?:personnel|employes?|salaries?|serveurs?|personnes?|gens|monde)(?: (?:au travail|qui travaillent?|au planning|dans l equipe|prevue?s?))* (?:(?:de |pour )?la semaine prochaine|cette semaine)$|^quel jour (?:de )?(?:la semaine prochaine|cette semaine) (?:j |on |je )(?:ai|a) le (?:plus|moins) (?:de |d )(?:personnel|employes?|salaries?|serveurs?)$/,
+    (m) => `qui travaille ${/semaine prochaine/.test(m[0]) ? "la semaine prochaine" : "cette semaine"}`,
+  ],
+  // Relecture du 28/12 (CA15-253).
+  [
+    /^(?:la |ma |une |les |mes )?(?:livraisons?|marchandises?|commandes?)(?: de [a-z]+)? (?:est |sont |a ete |ont ete )?(?:arrivee?s?|recue?s?|livree?s?) (?:trop |toute? |deja )?(?:chaudes?|tiedes?|pas (?:assez )?froides?)$/,
+    "que faire si la livraison arrive chaude",
+  ],
+  [
+    /^(?:le |un |son )chien (?:d un |du |de mon )client(?: .+)?$|^un client (?:vient|arrive|entre|veut (?:venir|entrer)) avec (?:son |un )chien$/,
+    "je peux refuser un chien",
+  ],
+  [
+    /^(?:(?:un|une|mon|ma) (?:salariee?|serveu(?:r|se)|cuisiniere?|employee?) )(?:se marie|va se marier|se pacse|va se pacser)(?: .+)?$/,
+    "conge mariage combien de jours",
+  ],
+  [
+    /^(?:un |le |les )?(?:jours? de )?conges? (?:pour (?:un |le )?|de |en cas de )(?:deces|deuil|enterrement|obseques)(?: .+)?$/,
+    "un salarie a perdu un proche",
+  ],
+  [
+    /^(?:combien (?:fait|vaut|donne) (?:le |un )?smic (?:en )?net|(?:le )?smic (?:ca |il )?(?:fait|donne) combien (?:en )?net)$/,
+    "estimation du net au smic",
+  ],
+  // Tour 148. « Combien je perds avec les pertes ? » : ce qui est jeté, et non le résultat.
+  [
+    /^(?:combien (?:est ce que )?(?:je |on )(?:perds?|jette)|(?:je |on )(?:perds?|jette) combien) (?:avec |a cause (?:de |des )|en |dans )(?:les |mes )?(?:pertes?|dechets?|gaspillage|produits? jetes?)$/,
+    "pertes du mois",
+  ],
+  [
+    /^(?:le |les )?contrats? de qui (?:finit|finissent|se terminent?|s arretent?|arrivent? a (?:la )?fin)(?: bientot)?$/,
+    "quels contrats se terminent bientot",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|dois) (?:le |la |les |l )?(?:payer|embaucher)(?: [a-z ]{3,20})? au smic$/,
+    "quel est le smic",
+  ],
+  [/^on (?:me |nous )(?:demande|reclame) (?:le |mon |notre |un )?pms$/, "c est quoi le pms"],
+  // « Les chiffres d'hier en deux lignes » : la longueur demandée n'est pas une donnée.
+  [
+    /^(?!.*(?:resum|bilan|compte rendu))(?:donne(?:z)? moi |dis moi )?(.{5,60}) en (?:une|deux|trois|quelques|\d) (?:lignes?|phrases?|mots)$/,
+    (m) => m[1]!,
+  ],
+  // Tour 147. « Le plus gros achat du mois » : la facture la plus élevée.
+  [/^(?:quel est )?(?:mon |le |notre )plus gros achat(?= |$)(.*)$/, (m) => `ma plus grosse facture d achat${m[1]}`],
+  [
+    /^(?:combien (?:est ce que )?(?:j ai|on a|il y a) )(?:de )?conges (?:payes )?(?:a payer|restants?|a prendre|a solder|dus)$/,
+    "conges payes restants de l equipe",
+  ],
+  [/^(?:est ce que )?(?:je |on )depense trop (?:en|pour les|de) (?:boissons?|vins?|alcools?)$/, "cout des boissons"],
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit) payer (?:le jour de |le )?(noel|25 decembre|1er janvier|14 juillet|jour de l an|11 novembre|15 aout|jours? feries?) (?:s ils?|si l equipe|si mes salaries|si on|si je) (?:ne )?(?:travaillent pas|travaille pas|sommes fermes?|est ferme|suis ferme|ferme)$/,
+    (m) => `je ferme le ${m[1] === "noel" ? "25 decembre" : m[1]} je paie l equipe`,
+  ],
+  [
+    /^(?:on |quelqu un |un acheteur )(?:me |nous )?(?:propose|demande|veut|voudrait|offre) (?:de |d )?(?:me |nous )?(?:racheter|rachete|acheter|reprendre) (?:mon |le |notre )(?:fonds|restaurant|affaire|etablissement)(?: de commerce)?$/,
+    "vendre mon restaurant",
+  ],
+  // Tour 146. « Je peux changer les horaires du jour au lendemain ? » : le délai pour prévenir, et non le planning du jour.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:changer|modifier) (?:les |des |ses |leurs |mes |un |le |son )?(?:horaires?|planning)(?: .+)? (?:du jour au lendemain|la veille|au dernier moment|le jour meme)$/,
+    "changer un horaire au dernier moment",
+  ],
+  [
+    /^(?:la )?dlc (?:de |du |des |d |de la |de l )[a-z ]{3,30} (?:est|a ete) (?:depassee|passee)(?: .+)?$/,
+    "que faire d un produit dont la dlc est depassee",
+  ],
+  [
+    /^(?:je (?:cherche|veux|prends|voudrais) )?(?:un|une|des) extras? pour (?:ce |le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|soir|demain|week end)(?: soir| midi)?(?: (?:je |on )?(?:fais|fait) comment| comment (?:je |on )?(?:fais|fait))?$/,
+    "comment embaucher un extra",
   ],
   // Tour 145. « Mon chef dit que mes assiettes coûtent trop cher » : ce que pèsent les marchandises.
   [

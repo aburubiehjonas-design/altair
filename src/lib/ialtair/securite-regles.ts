@@ -8,6 +8,7 @@ import { controlesDemandes } from "./controles";
 import { mots, type RegleDite } from "./regles-dites";
 import { REGLES_LOCAUX, REGLES_PRIORITAIRES } from "./securite-regles-locaux";
 import { REGLES_QUOTIDIENNES } from "./securite-regles-quotidien";
+import { REGLES_REGISTRE } from "./securite-regles-registre";
 import { REGLES_SALLE } from "./securite-regles-salle";
 import { REGLES_SUITE } from "./securite-regles-suite";
 import { REGLES_TRAVAIL } from "./securite-regles-travail";
@@ -244,7 +245,7 @@ const REGLES: readonly RegleDite[] = [
         "combien (?:de |d )?(?:secouristes?|sst|personnes?|salaries?|temps)|faut|dois|doit|besoin|obligatoires?|oblige\\w*|validite|valables?|duree",
       ),
     ],
-    sauf: mots("prix|coute\\w*|tarifs?|(?:j ai|on a|avons nous|ai je|a t on)"),
+    sauf: mots("prix|coute\\w*|tarifs?|(?:j ai|on a|avons nous|ai je|a t on)|qui (?:doit|doivent) (?:re\\w+)"),
     dit: {
       titre: "Les secouristes",
       texte:
@@ -518,6 +519,7 @@ export function regleSecurite(texte: string): Definition | null {
       ...REGLES_TRAVAIL,
       ...REGLES_LOCAUX,
       ...REGLES_QUOTIDIENNES,
+      ...REGLES_REGISTRE,
     ].find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ??
     null
   );
