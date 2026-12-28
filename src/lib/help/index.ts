@@ -579,6 +579,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR ne calcule pas ce que vous devez à l'URSSAF. Le montant exact est sur votre compte urssaf.fr ou chez votre comptable.",
   },
   {
+    words: ["volé dans la caisse", "vole dans la caisse", "volé de l'argent", "vol dans la caisse", "volé la caisse"],
+    text: "N'accusez personne sans preuve et ne fouillez personne. Notez la date, la somme et les témoins, et gardez les images. Vous pouvez porter plainte à la police ou à la gendarmerie. Avant toute sanction, demandez conseil à un avocat.",
+  },
+  {
+    words: ["je suis épuisé", "je suis épuisée", "burn out", "je craque"],
+    text: "Ne restez pas seul avec ça : parlez-en à votre médecin et à un proche. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
+  },
+  {
+    // Même consigne qu'IA.LTAIR (`ialtair/securite-regles.ts`, Service-Public F2354).
+    words: ["harceler", "harcèle", "harcelé", "harcelée", "harcèlement"],
+    unless: ["téléphone", "démarchage", "fournisseur", "affiche", "affichage"],
+    text: "Écoutez la personne, notez les faits et les dates, et ne la laissez plus seule avec celle qu'elle met en cause. Vous devez faire une enquête. Ne sanctionnez jamais la personne qui a parlé. Le médecin du travail et l'inspection du travail peuvent aider. En danger, appelez le 17.",
+  },
+  {
+    words: ["porter plainte", "déposer plainte", "déposer une plainte"],
+    unless: ["avis", "assurance"],
+    text: "Une plainte se dépose à la police ou à la gendarmerie. Apportez les dates, les noms des témoins, les images et les factures. En danger maintenant ? Appelez le 17.",
+  },
+  {
     words: [
       "compter la caisse",
       "compter ma caisse",
@@ -722,6 +741,44 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
+    // Tour 142 : souffrir au travail ne donnait rien. Visite à la demande du salarié : Code du travail, R4624-34.
+    words: [
+      "je suis épuisé",
+      "je suis épuisée",
+      "burn out",
+      "mal au dos",
+      "je craque",
+      "je n'en peux plus du travail",
+      "trop de stress",
+      "je dors plus",
+    ],
+    unless: ["glissé", "tombé", "tombée", "accident", "blessé", "blessée", "chute"],
+    text: "Ne restez pas seul avec ça : parlez-en à votre médecin. Vous pouvez aussi demander une visite à la médecine du travail, à tout moment. Son numéro est dans « Affichage du restaurant », dans Documents.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    // Service-Public F1688 et `team/planning.ts` (R3163-2).
+    words: [],
+    when: (asked) =>
+      / (?:mineur|mineure|1[4-7] an) /.test(asked) && / (?:nuit|minuit|soir|tard|heure|finir|fini|22|23) /.test(asked),
+    unless: ["pause"],
+    text: "À 16 ou 17 ans, pas de travail entre 22 h et 6 h. Dans un restaurant, l'inspection du travail peut autoriser jusqu'à 23 h 30, jamais plus tard. Avant 16 ans, la limite est 20 h. Un horaire dépasse ? Dites-le à votre responsable.",
+  },
+  {
+    words: ["7 jours sur 7", "travailler 7 jours", "travaille 7 jours", "sept jours sur sept", "travailler sept jours"],
+    text: "La loi interdit de faire travailler quelqu'un plus de 6 jours par semaine. Montrez votre planning à votre responsable. Rien ne change ? L'inspection du travail peut vous aider.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    words: ["acompte a été annulé", "acompte annulé", "versement annulé", "versement a été annulé"],
+    text: "Votre responsable a annulé ce versement : l'argent n'arrivera pas. Demandez-lui pourquoi, puis refaites une demande si besoin.",
+    guide: "demander-un-acompte",
+  },
+  {
+    words: ["congé a disparu", "congés ont disparu", "congé a été enlevé", "congé a été retiré", "enlevé mon congé"],
+    text: "Votre responsable a pu le retirer ou le déplacer. Regardez l'état de votre demande dans Absences et vos notifications, puis parlez-lui avant de partir.",
+  },
+  {
     words: [
       "payé en retard",
       "payée en retard",
@@ -813,6 +870,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "réponse à ma demande",
       "ma demande a été vue",
       "demande sans réponse",
+      "répond pas à ma demande",
       "congé est toujours en attente",
       "acompte est toujours en attente",
     ],

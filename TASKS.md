@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).
+- [x] v0.3082.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 - [x] Audit 360°, chantier 04 Marketing, tours 108 à 110 (v0.3069.0) : sujets déjà publiés à la main, avis reproposé, faux « même sujet », publication retirée d'Instagram (C04-365 à C04-368).
 - [x] Audit 360°, chantier 08, tours 127 à 132 (v0.3076.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom, réservation d'un client, catégories de plats, raison sociale (C08-282 à C08-285).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 124 à 129 (v0.3077.0) : gestes simultanés, accès retiré par un restaurant, bouton hors de sa carte (C14-272 à C14-274).

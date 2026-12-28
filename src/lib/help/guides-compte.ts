@@ -824,7 +824,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez les modules que vous voulez voir : HACCP, planning, achats, marketing ou finance.",
       "Touchez « Enregistrer les modules » : le menu change tout de suite.",
     ],
-    tip: "Un module masqué garde ses données, mais ne publie et n'envoie plus rien tout seul. Vous pouvez l'afficher de nouveau quand vous voulez.",
+    tip: "Un module masqué garde ses données, mais n'envoie plus rien tout seul. Marketing masqué ferme aussi la réservation en ligne. Vous pouvez l'afficher de nouveau quand vous voulez.",
     href: "/",
     open: "Accueil",
     needs: ["dashboard.view", "structure.manage"],

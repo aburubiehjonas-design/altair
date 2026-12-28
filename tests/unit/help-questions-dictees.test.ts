@@ -17,6 +17,8 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "retirer-une-reponse-de-google": ["j'ai mal répondu à un client sur google et c'est en ligne"],
+  "retirer-le-bouton-reserver-de-google": ["on ne veut plus de réservation par google"],
   "mettre-un-commentaire-de-cote": ["ne plus voir un commentaire facebook qui dit rien"],
   "publier-une-actualite-google": ["mettre une image avec mon annonce google"],
   "completer-le-cout-dun-plat": ["le coût du plat ne s'affiche plus"],
@@ -725,6 +727,11 @@ describe("aide : questions dictées", () => {
       expect(r.guides.map((g) => g.slug)).toEqual(["creer-une-fiche-technique"]);
     },
   );
+  it.each([
+    ["ma serveuse se fait harceler par le chef", "faire une enquête"],
+    ["on m'a volé de l'argent dans la caisse", "sans preuve"],
+    ["je veux porter plainte", "à la gendarmerie"],
+  ])("gérant, tour 142 : « %s »", (q, said) => expect(searchHelp(q, manager).missing).toContain(said));
   it.each(["la recette de samedi", "créer la recette du burger", "comment faire un inventaire"])(
     "« %s » n'est pas une question de cuisine",
     (q) => expect(searchHelp(q, manager).missing).toBeNull(),
@@ -751,6 +758,9 @@ describe("aide : questions dictées", () => {
     ["mon fils est malade je peux pas venir", "3 jours par an"],
     ["je suis enceinte à qui je dis", "certificat"],
     ["ma collègue veut changer de jour avec moi", "échanges entre collègues"],
+    ["je suis mineur est-ce que je peux finir à minuit", "23 h 30"],
+    ["on me fait travailler 7 jours", "6 jours par semaine"],
+    ["je suis épuisé", "médecine du travail"],
   ])("salarié, tour 139 : « %s »", (q, said) =>
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
   );
