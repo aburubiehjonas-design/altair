@@ -6,7 +6,7 @@ import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
-import { PERSONNE_MANQUE } from "./constats";
+import { ALIMENT, PERSONNE_MANQUE } from "./constats";
 import { mots, type RegleDite } from "./regles-dites";
 
 /** La dernière valeur connue d'un repas : elle change avec le SMIC. */
@@ -103,6 +103,16 @@ const APPRENTI: Definition = {
     url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2918",
   },
   page: { href: "/equipe", label: "Ouvrir l'équipe" },
+};
+
+const CLIENTE_ENCEINTE: Definition = {
+  titre: "Une cliente enceinte à table",
+  texte:
+    "Proposez des plats bien cuits, servis chauds. À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits comme dans une mayonnaise, une mousse ou un tiramisu faits maison, crudités mal lavées, et tout alcool, même dans une sauce ou un dessert. Dites-lui ce que contient le plat ; c'est elle qui choisit, avec l'avis de son médecin.",
+  source: {
+    label: "Santé.fr, aliments à éviter pendant la grossesse",
+    url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
+  },
 };
 
 const USAGES: readonly RegleDite[] = [
@@ -6368,6 +6378,19 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Un tartare de thon pour une femme enceinte ? » : ce qu'elle mange, pas ses droits au travail (CA15-247).
+    si: [
+      mots("(?:femmes?|dames?|personnes?|clientes?|copine|epouse) (?:qui (?:est|sont) )?enceintes?|enceintes?"),
+      mots(
+        `${ALIMENT}|manger?|mangent|bois|boire|crue?s?|saignante?s?|tartares?|carpaccios?|sushis?|sashimis?|ceviches?|foie gras|rillettes|surimi|tarama|mayonnaise|mousse|tiramisu|vin|alcool|biere|cafe`,
+      ),
+    ],
+    sauf: mots(
+      "combien|salariee?s?|serveuse|employee?s?|cuisiniere|commis|apprentie|equipe|collegue|conge|planning|contrat|licenci\\w*|horaires?|port\\w*|soulev\\w*",
+    ),
+    dit: CLIENTE_ENCEINTE,
+  },
+  {
     si: [mots("enceintes?|grossesse")],
     sauf: mots("combien|clientes?|table|planning"),
     dit: {
@@ -8126,15 +8149,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [mots("enceintes?|grossesse")],
     sauf: mots("salariee?s?|serveuse|employee?s?|cuisiniere|conge|planning|travail\\w*|contrat|licenci\\w*|equipe"),
-    dit: {
-      titre: "Une cliente enceinte à table",
-      texte:
-        "Proposez des plats bien cuits, servis chauds. À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits comme dans une mayonnaise, une mousse ou un tiramisu faits maison, crudités mal lavées, et tout alcool, même dans une sauce ou un dessert. Dites-lui ce que contient le plat ; c'est elle qui choisit, avec l'avis de son médecin.",
-      source: {
-        label: "Santé.fr, aliments à éviter pendant la grossesse",
-        url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
-      },
-    },
+    dit: CLIENTE_ENCEINTE,
   },
   {
     si: [mots("pains?|baguettes?|brioches?|viennoiseries"), mots("rassis|dur|secs?|d hier|de la veille|reste|restes")],
@@ -8688,9 +8703,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|jambon|fromages?|restes?",
-      ),
+      mots(`${ALIMENT}|plats?|restes?`),
       mots(
         "(?:est|sont) (?:elles? |ils? )?(?:encore |toujours )?(?:bon(?:ne)?s?|mangeables?|consommables?|utilisables?)|encore (?:bon(?:ne)?s?|consommables?|utilisables?)",
       ),

@@ -165,3 +165,15 @@ describe("tours 138 et 139", () => {
     expect((await dire("Il s'est coupé à la main")).titre).toMatch(/coupure/);
   });
 });
+
+describe("retours de la relecture (CA15-247, CA15-248)", () => {
+  it.each([
+    ["Je peux servir un tartare de thon à une femme enceinte ?", /cliente enceinte/],
+    ["Une femme enceinte peut manger du fromage au lait cru ?", /cliente enceinte/],
+    ["Une cliente enceinte veut un steak saignant", /cliente enceinte/],
+    ["Ma serveuse enceinte peut porter des plateaux ?", /salariée enceinte/],
+    ["Une femme enceinte peut porter des charges ?", /salariée enceinte/],
+    ["Le saumon est encore bon ?", /encore bon/],
+    ["Le thon est toujours bon ?", /encore bon/],
+  ])("%s", async (q, titre) => expect((await dire(q)).titre).toMatch(titre));
+});
