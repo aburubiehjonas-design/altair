@@ -1,0 +1,134 @@
+/**
+ * « La date de livraison est déjà passée. » : la personne recopie le message rouge d'ALTAIR dans l'aide (tour 164). Il y en a
+ * plus de mille ; ils tiennent en quelques familles, chacune avec sa cause et le geste qui débloque. Règles pures, sans base.
+ */
+import { normaliser } from "@/lib/ialtair/texte";
+
+export type RedMessage = { titre: string; texte: string };
+
+const mots = (re: string) => new RegExp(`(?:^| )(?:${re})(?: |$)`);
+
+/** « Indiquez pourquoi ce devis est retiré » : personne ne pose une question à l'impératif. */
+const ORDRE =
+  /^(?:indiquez|choisissez|cochez|ecrivez|saisissez|renseignez|precisez|donnez|repondez|tracez|remplissez|comptez|ajoutez) /;
+
+/** La première famille qui correspond gagne : la cause précise passe avant la forme de la phrase. */
+const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
+  {
+    si: mots("reliee? a aucune fiche salarie|votre fiche n est plus active|votre fiche est close"),
+    dit: {
+      titre: "Votre compte et votre fiche salarié",
+      texte:
+        "ALTAIR ne trouve pas de fiche salarié en cours pour votre compte. Un responsable règle cela dans Équipe : il ouvre votre fiche, puis l'onglet Accès. Dites-lui avec quelle adresse e-mail vous vous connectez.",
+    },
+  },
+  {
+    si: mots(
+      "rechargez|rouvrez (?:la|sa) (?:page|fiche)|vient d etre (?:modifie|change|corrige|annule|pris)e?|vient de changer|entre temps",
+    ),
+    dit: {
+      titre: "Cela a changé pendant que la page était ouverte",
+      texte:
+        "Un collègue, ou vous dans un autre onglet, a touché à la même chose. Rechargez la page et relisez : c'est peut-être déjà fait. Sinon, refaites votre geste.",
+    },
+  },
+  {
+    si: mots(
+      "n est pas (?:connectee?|configuree?)(?: pour cet etablissement)?|non configuree?|reliez (?:d abord|a nouveau)|aucune fiche google reliee",
+    ),
+    dit: {
+      titre: "Un compte extérieur n'est pas relié",
+      texte:
+        "Ce geste passe par un autre service : Google, Pennylane, la caisse ou votre boîte e-mail. Reliez-le dans Réglages › Connexions, puis recommencez. Vous ne voyez pas cette page ? Demandez au responsable du compte.",
+    },
+  },
+  {
+    si: mots("trop d essais|attendez une minute|reessayez dans (?:une|quelques) (?:heure|minutes?)|trop de recherches"),
+    dit: {
+      titre: "Trop de demandes en peu de temps",
+      texte:
+        "ALTAIR s'arrête un moment pour protéger votre compte. Attendez quelques minutes sans rien toucher, puis recommencez une seule fois.",
+    },
+  },
+  {
+    si: mots(
+      "trop volumineu(?:x|se)|trop (?:lourde?|grande?) (?:\\d+|une fois|pour|a imprimer)|format non pris en charge|(?:doit|doivent) etre (?:une? )?(?:image )?(?:png|jpeg|pdf)|image jpeg png ou webp",
+    ),
+    dit: {
+      titre: "Le fichier ne convient pas",
+      texte:
+        "Il est trop lourd ou d'un format que cette page ne lit pas : le message dit lequel. Un PDF trop lourd s'allège dans AltairPDF. Pour une photo, reprenez-la avec le téléphone, ou enregistrez-la en JPEG.",
+    },
+  },
+  {
+    si: mots(
+      "ce lien (?:n est plus valable|a expire|ne sert plus)|(?:effacee?|expiree?|interrompue?)(?: \\w+){0,3} (?:envoyez|relancez|redeposez|recommencez)\\w*(?: \\w+)*",
+    ),
+    dit: {
+      titre: "C'est trop vieux pour servir encore",
+      texte:
+        "Un lien, un code ou un fichier en attente ne sert qu'un moment, pour votre sécurité. Rien n'est abîmé : demandez un nouveau lien ou un nouveau code, ou envoyez le fichier une nouvelle fois.",
+    },
+  },
+  {
+    si: mots(
+      "adressez vous a votre responsable|demandez(?: \\w+){0,4} a (?:un|votre) responsable|demandez a la direction|seul le proprietaire|hors de votre perimetre",
+    ),
+    dit: {
+      titre: "Ce geste revient à quelqu'un d'autre",
+      texte:
+        "Votre accès ne permet pas de le faire vous-même. Montrez le message à votre responsable ou au propriétaire du compte : il peut le faire, ou changer votre accès.",
+    },
+  },
+  {
+    si: mots(
+      "dans le futur|a l avance|ne peut pas (?:preceder|finir avant|finir apres)|doit etre apres|est avant (?:son debut|la remise)|(?:date|echeance) (?:\\w+ ){0,4}est (?:deja )?passee",
+    ),
+    dit: {
+      titre: "La date n'est pas possible",
+      texte:
+        "Relisez le jour, le mois et surtout l'année. Un fait passé se note à sa vraie date, jamais à une date à venir. Un rendez-vous, une livraison ou une échéance se met aujourd'hui ou plus tard. Une fin vient toujours après son début.",
+    },
+  },
+  {
+    si: /^(?:date|heure|heures|siren|siret|jeton|prix|montant|quantite|volume|nombre|unite|numero|adresse|portions|code|photo|image|identifiant|motif|clef?|taux|duree|etalement)(?: [a-z0-9]+){0,5} (?:invalides?|illisibles?|incompletes?|incorrecte?s?|attendues?|inconnue?s?|trop longue?s?)(?: |$)/,
+    dit: {
+      titre: "Ce qui est écrit dans la case n'est pas compris",
+      texte:
+        "Effacez la case et écrivez de nouveau, sans lettre ni espace en trop. Un prix : 12,50. Une heure : 14:30. Une date : jour, mois et année. Un téléphone : 06 12 34 56 78. Un code se recopie en entier.",
+    },
+  },
+  {
+    si: /^(?:indiquez|choisissez|cochez|ecrivez|saisissez|renseignez|precisez|donnez|repondez|tracez|remplissez|comptez|ajoutez) |^(?:prenom|nom|motif|date|heure|numero|montant|objet|titre|adresse|e mail|telephone)(?: [a-z]+){0,5} obligatoires?(?: |$)|^rien a enregistrer/,
+    dit: {
+      titre: "Il manque une information",
+      texte:
+        "ALTAIR attend ce que dit le message. Remontez dans la page et cherchez la case vide, souvent marquée d'une étoile rouge, ou la ligne à cocher. Remplissez-la, puis touchez de nouveau le bouton.",
+    },
+  },
+  {
+    si: /^(?:ce|cet|cette|ces) .*(?:est|sont|a|ont) deja (?!payee?)/,
+    dit: {
+      titre: "C'est déjà fait",
+      texte:
+        "Un collègue l'a fait, ou le bouton a été touché deux fois. Rechargez la page pour voir où cela en est. C'était une erreur ? Cherchez ici « annuler », puis le nom de la chose.",
+    },
+  },
+  {
+    si: /^(?:ce|cet|cette|la|le) (?:[a-z]+ ){1,5}est archivee?$|^[a-z]+ archivee? (?:il|elle|commande|reactivez)/,
+    dit: {
+      titre: "C'est rangé dans les archives",
+      texte:
+        "Ce qui est archivé se lit, mais ne se change plus. Retrouvez-le dans la liste, avec les archivés, et remettez-le en service. Vous pourrez ensuite le modifier.",
+    },
+  },
+];
+
+/** La famille du message recopié, ou `null` si la phrase n'est pas un message d'ALTAIR. */
+export function redMessage(q: string): RedMessage | null {
+  const asked = normaliser(q).trim().replace(/\s+/g, " ");
+  // Une question ou un geste (« comment… », « je… ») n'est pas un message recopié.
+  if (asked.split(" ").length < 3) return null;
+  if (!ORDRE.test(asked) && mots("comment|pourquoi|je|j|on|est ce|combien|que faire").test(asked)) return null;
+  return FAMILLES.find((f) => f.si.test(asked))?.dit ?? null;
+}
