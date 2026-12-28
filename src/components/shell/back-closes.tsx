@@ -15,6 +15,13 @@ function topWindow(): (() => void) | null {
     };
   const menu = document.querySelector<HTMLInputElement>("#nav-toggle:checked");
   if (menu) return () => menu.click();
+  // Menu du compte, « Actions » d'une fiche (C11-187).
+  const list = [...document.querySelectorAll<HTMLElement>('[role="menu"]')]
+    .filter((x) => x.getClientRects().length)
+    .at(-1);
+  const trigger = list?.closest("details[open]")?.querySelector<HTMLElement>("summary");
+  const opener = trigger ?? list?.parentElement?.querySelector<HTMLElement>('[aria-expanded="true"]');
+  if (opener) return () => opener.click();
   const made = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [data-back-closes]')]
     .filter((x) => x.getClientRects().length)
     .at(-1);

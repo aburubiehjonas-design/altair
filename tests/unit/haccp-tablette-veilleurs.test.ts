@@ -28,6 +28,11 @@ describe("la tablette appairée a les mêmes veilleurs qu'un compte", () => {
     const absents = [...veilleurs(compte)].filter((v) => !presents.has(v) && !COMPTE_SEULEMENT.includes(v));
     expect(absents).toEqual([]);
   });
+  it("Mon espace a ceux qui ferment une fenêtre, montrent une réponse et gardent la position (C11-187)", () => {
+    const espace = veilleurs(readFileSync("src/app/mon-planning/layout.tsx", "utf8"));
+    for (const v of ["BackCloses", "ShowReply", "FocusOnScreen", "KeepFolds", "KeepScroll"])
+      expect(espace, v).toContain(v);
+  });
   it("tirer vers le bas actualise aussi la tablette dans l'appli des stores", () => {
     expect(tablette).toContain("<PullToRefresh />");
   });
