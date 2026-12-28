@@ -30,6 +30,7 @@ export async function coutEmbauche(
   };
   const quand = e.prime ? "une seule fois" : "par mois";
   const payees = Math.min(e.heures, 35);
+  const duree = Number.isInteger(payees) ? `${payees} h` : `${Math.floor(payees)} h 30`;
   const smic = smicOn(today);
   const taux1h = e.horaire ?? smic;
   if (!e.brut && !taux1h) return { ...base, certitude: "absente", texte: "Écrivez le salaire brut par mois." };
@@ -38,7 +39,11 @@ export async function coutEmbauche(
       ...base,
       texte: `${formatEUR(Money.of(e.brut))} nets coûtent plus que ce montant : il faut y ajouter les cotisations du salarié, puis vos charges patronales. Je ne calcule pas le brut à partir du net. Demandez-le à votre cabinet de paie, puis reposez la question avec le montant brut.`,
     };
-  const brut = e.brut ? Money.of(e.brut) : Money.of(taux1h!).mul(toDecimal(payees).times(52).div(12)).round();
+  const brut = e.brut
+    ? Money.of(e.brut)
+    : Money.of(taux1h!)
+        .mul(toDecimal(String(payees)).times(52).div(12))
+        .round();
   if (e.recu)
     return {
       ...base,
@@ -63,7 +68,7 @@ export async function coutEmbauche(
   const complet = (p: string) => formatEUR(brut.mul(new D(1).plus(toDecimal(p).div(100))).round());
   const salaire = e.brut
     ? `${formatEUR(brut)} brut ${quand}`
-    : `${formatEUR(brut)} brut par mois ${e.horaire ? `à ${formatEUR(Money.of(e.horaire))} de l'heure` : "au SMIC"}, pour ${payees} h par semaine`;
+    : `${formatEUR(brut)} brut par mois ${e.horaire ? `à ${formatEUR(Money.of(e.horaire))} de l'heure` : "au SMIC"}, pour ${duree} par semaine`;
   const parAn = e.parAn
     ? ` Sur un an : ${formatEUR(brut.mul(12))} brut${
         differents.length === 1
@@ -88,6 +93,11 @@ export async function coutEmbauche(
     points: [
       ...(differents.length > 1
         ? connus.map((t) => `${t.nom} : environ ${complet(t.pct)} ${quand}, avec ${pct(t.pct)} de charges.`)
+        : []),
+      ...(e.heures < 24
+        ? [
+            "Un contrat à temps partiel prévoit en général 24 h par semaine au moins. En dessous, il faut une exception, comme la demande écrite du salarié.",
+          ]
         : []),
       ...(e.heures > 35 ? [`Les heures au-delà de 35 sont majorées : je ne les compte pas ici.`] : []),
     ],

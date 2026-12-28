@@ -821,7 +821,7 @@ const CONSTATS: readonly RegleDite[] = [
     dit: {
       titre: "Que jeter après un frigo trop chaud",
       texte:
-        "Pas tout : mesurez les produits, un par un. Au plus : 2 °C pour la viande hachée et le poisson, 3 °C pour les plats préparés, 4 °C pour la viande et la volaille. Plus chaud, et vous ne savez pas depuis quand : jetez. Un surgelé qui a fondu ne se recongèle pas. Mettez le reste dans un autre appareil, et notez les pertes et ce que vous avez fait.",
+        "Pas tout : mesurez les produits, un par un. Au plus : 2 °C pour la viande hachée et le poisson, 3 °C pour les plats préparés, 4 °C pour la viande et la volaille. Plus chaud depuis plusieurs heures, ou sans savoir depuis quand : jetez. Un surgelé qui a fondu ne se recongèle pas. Mettez le reste dans un autre appareil, et notez les pertes et ce que vous avez fait.",
       page: { href: "/stocks/pertes", label: "Noter la perte" },
       certitude: "partielle",
     },

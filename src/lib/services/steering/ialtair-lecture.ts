@@ -5,7 +5,14 @@ import { publicHolidays } from "@/lib/forecast/calendar";
 import { deuxPeriodes } from "@/lib/ialtair/tournures";
 import { hasPermission } from "@/lib/auth/permissions";
 import { lireQuestion, INTENTION } from "@/lib/ialtair/intentions";
-import { lirePeriode, seulementPeriode, periodeParDefaut, periodeRelative } from "@/lib/ialtair/periode";
+import {
+  nbJours,
+  rangJour,
+  lirePeriode,
+  seulementPeriode,
+  periodeParDefaut,
+  periodeRelative,
+} from "@/lib/ialtair/periode";
 import { stockDemande, produitDeSuite, chezQui } from "@/lib/ialtair/filtres";
 import {
   produitVendu,
@@ -23,6 +30,7 @@ import { relance } from "@/lib/ialtair/relance";
 import { type Contexte } from "@/lib/ialtair/reponse";
 import { type Avant, estimationDemandee, relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
 import { addMonths } from "@/lib/ops/rules";
+import { addDaysIso } from "@/lib/reports/period";
 import { todayParis } from "@/lib/web/scope";
 import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import * as presence from "@/lib/services/steering/ialtair-presence";
@@ -108,6 +116,21 @@ function avantLu(avant: Contexte, today: string): Avant {
     // « Hier » n'est pas un jeudi que l'on compare au jeudi d'avant ; « samedi dernier » l'est.
     nommeUnJour: date && !/(?<= |^)(?:hier|aujourd hui|demain|veille)(?= |$)/.test(dit),
   };
+}
+
+const JOURS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ");
+/** « Les réservations de la semaine prochaine », puis « et samedi ? » : le samedi de cette semaine-là, et non le premier venu. */
+function jourDeCetteSemaine(t: string, avant: Contexte, today: string): string | null {
+  const m = new RegExp(
+    `^(?:et )?((?:pour |juste )?(?:le |du )?)(${JOURS.join("|")})((?: midi| soir)?)(?: seulement| uniquement)?$`,
+  ).exec(t);
+  if (!m) return null;
+  const semaine = lirePeriode(normaliser(avant.periode ?? ""), today)?.entiere;
+  if (!semaine || nbJours(semaine) !== 7 || (semaine.from <= today && today <= semaine.to)) return null;
+  const jour = Array.from({ length: 7 }, (_, i) => addDaysIso(semaine.from, i)).find(
+    (j) => rangJour(j) === JOURS.indexOf(m[2]!),
+  );
+  return jour ? `et le ${jour.split("-").reverse().join("/")}${m[3]}` : null;
 }
 
 const COUTE =
@@ -212,6 +235,7 @@ export async function completerQuestion(
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
+  if (avant) brut = jourDeCetteSemaine(normaliser(brut), avant, today) ?? brut;
   return { brut: reposer(normaliser(brut)) ?? brut, motsEcrits, personnes };
 }
 

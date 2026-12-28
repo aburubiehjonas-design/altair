@@ -179,12 +179,15 @@ function verdict(texte: string, degres: string): Definition | null {
     texte: `${e.label} : ${plage(e.min, e.max)}. ${
       bon
         ? `À ${formatTemperature(degres)}, c'est dans la limite.`
-        : `À ${formatTemperature(degres)}, c'est hors limite. Vérifiez la porte et le réglage, déplacez les produits dans un autre appareil, puis refaites un relevé. Jetez les produits fragiles si vous ne savez pas depuis combien de temps. Notez ce que vous avez fait, et signalez la panne si la température ne revient pas.`
+        : `À ${formatTemperature(degres)}, c'est hors limite. Vérifiez la porte et le réglage, déplacez les produits dans un autre appareil, puis refaites un relevé. ${LONGTEMPS.test(texte) ? "Après plusieurs heures au-dessus, jetez les produits fragiles : viande, poisson, plats cuisinés, crème, œufs cassés. Ne les remettez pas au froid pour les servir." : "Jetez les produits fragiles si vous ne savez pas depuis combien de temps."} Notez ce que vous avez fait, et signalez la panne si la température ne revient pas.`
     }`,
     page: { href: "/haccp/temperatures", label: "Noter un relevé" },
   };
 }
 
+/** « Depuis ce matin », « depuis 4 heures » : la durée est dite, et elle est longue. */
+const LONGTEMPS =
+  /(?<= |^)depuis (?:ce matin|hier(?: soir)?|cette nuit|la nuit|(?:plus de )?(?:[2-9]|1\d|2\d|deux|trois|quatre|plusieurs|des) ?h(?:eures?)?)(?= |$)/;
 const APPAREIL =
   "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|congels?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|buffets? (?:de |a )salades?|salade? bars?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
 const VALEUR = "(moins )?(\\d{1,2}(?:,\\d)?)";
