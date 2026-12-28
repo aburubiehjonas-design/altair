@@ -13,7 +13,7 @@ import {
 } from "@/lib/help";
 import { themesOf } from "@/lib/help/themes";
 import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
-import { EmergencyNotice } from "@/components/emergency-notice";
+import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
@@ -96,6 +96,7 @@ export default async function MyHelpPage({
           lang={answerLang(hits.missing)}
         >
           {hits.missing}
+          {!urgent && <CallNumbers text={hits.missing} />}
         </p>
       )}
       {here.length > 0 && (
