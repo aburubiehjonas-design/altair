@@ -8,6 +8,7 @@ import { contractChains, endedChains } from "@/lib/team/hr";
 import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myFiles } from "@/lib/services/team/employee-fichiers";
 import { myEmployee } from "@/lib/services/team/my-employee";
+import { addedOn } from "./ajoute-le";
 import { emptyContractText } from "./contract-text";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
@@ -50,6 +51,7 @@ const btn =
 type File = Awaited<ReturnType<typeof myFiles>>[number];
 
 function FileRow({ f, label }: { f: File; label: string }) {
+  const added = addedOn(f);
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
       {/* Largeur minimale : sans elle, « Retirer ce document » réduisait le titre à une lettre par ligne sur téléphone. */}
@@ -68,7 +70,7 @@ function FileRow({ f, label }: { f: File; label: string }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold leading-snug text-fg">{label}</span>
-          <span className="block text-xs text-muted">Ajouté le {day(f.createdAt)}</span>
+          <span className="block text-xs text-muted">Ajouté le {added}</span>
         </span>
       </a>
       <a
@@ -89,9 +91,10 @@ function FileRow({ f, label }: { f: File; label: string }) {
           action={withdrawMyFileAction}
           hidden={{ id: f.id }}
           submit="Retirer ce document"
+          quoi={`${label}, ajouté le ${added}`}
           confirm={{
             title: "Retirer ce document ?",
-            message: "Il disparaît de votre fiche et votre responsable ne le verra plus.",
+            message: `« ${label} », ajouté le ${added}, disparaît de votre fiche et votre responsable ne le verra plus.`,
             confirmLabel: "Retirer le document",
           }}
           className="space-y-0"
