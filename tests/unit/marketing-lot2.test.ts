@@ -165,4 +165,13 @@ describe("horaires de la page Facebook, comme une personne les écrit (tour 104)
       expect(() => pageHoursFrom({ mon: t }), t).toThrow(/invalide/);
     expect(() => pageHoursFrom({ mon: "8-9 10-11 12-13" })).toThrow(/Deux plages/);
   });
+  it("midi, minuit, soir écrit avant le midi ; deux plages qui se chevauchent refusées (tour 149)", () => {
+    const deux = { ...midi, mon_2_open: "19:00", mon_2_close: "00:00" };
+    for (const t of ["midi-14h30 et 19h-minuit", "de midi à 14h30, 19h à Minuit", "19h-0h 12h-14h30"])
+      expect(pageHoursFrom({ mon: t }), t).toEqual(deux);
+    expect(pageHoursFrom({ mon: "11h-15h 15h-23h" })).toMatchObject({ mon_1_close: "15:00", mon_2_open: "15:00" });
+    expect(pageHoursFrom({ mon: "18h-2h" })).toEqual({ mon_1_open: "18:00", mon_1_close: "02:00" });
+    for (const t of ["12h-15h 14h-22h", "18h-2h 23h-1h", "11h-23h 12h-14h"])
+      expect(() => pageHoursFrom({ mon: t }), t).toThrow(/chevauchent/);
+  });
 });

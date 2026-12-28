@@ -16,7 +16,12 @@ const pageSchema = z.object({
     .string()
     .trim()
     .max(40, "Téléphone trop long")
-    .refine((v) => !v || /^[+\d][\d .()-]{5,}$/.test(v), "Numéro de téléphone mal écrit (ex. 06 12 34 56 78)."),
+    // Copié d'une page web : espaces insécables et tirets longs. « (0)1 42… », « 01/42/… » s'écrivent aussi (tour 149).
+    .transform((v) => v.replace(/\s+/g, " ").replace(/[‐-―−]/g, "-"))
+    .refine(
+      (v) => !v || (/^[+\d(][+\d .()/-]{5,}$/.test(v) && v.replace(/\D/g, "").length >= 6),
+      "Numéro de téléphone mal écrit (ex. 06 12 34 56 78).",
+    ),
   website: z
     .string()
     .trim()
@@ -46,7 +51,9 @@ function plages(raw: string): { open: string; close: string }[] {
     .slice(0, 120)
     .toLowerCase()
     .replace(/[–—‒−]/g, "-")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .replace(/\bmidi\b/g, "12h")
+    .replace(/\bminuit\b/g, "24h");
   if (!texte || /^(?:fermée?|ferme|repos|-)$/.test(texte)) return [];
   const heure = (h: string, m = "00") => `${h.padStart(2, "0")}:${m}`;
   const out = [...texte.matchAll(PLAGE)].map((m) => {
@@ -60,6 +67,11 @@ function plages(raw: string): { open: string; close: string }[] {
     if (!isHHMM(p.open) || !isHHMM(p.close) || (p.open === p.close && p.open !== "00:00"))
       throw new SocialError(`Horaire « ${dit.slice(0, 60)} » invalide.`);
   if (out.length > 2) throw new SocialError("Deux plages horaires par jour au plus.");
+  // Le soir écrit avant le midi : remis dans l'ordre. Deux plages qui se chevauchent : dit ici, Facebook ne l'explique pas.
+  out.sort((a, b) => (a.open < b.open ? -1 : 1));
+  const [midi, soir] = out;
+  if (midi && soir && (midi.close <= midi.open || soir.open < midi.close))
+    throw new SocialError(`Horaire « ${dit.slice(0, 60)} » : les deux plages se chevauchent.`);
   return out;
 }
 

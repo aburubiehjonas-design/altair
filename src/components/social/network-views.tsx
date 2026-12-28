@@ -848,7 +848,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="phone">Téléphone</Label>
-                    <Input id="phone" name="phone" defaultValue={page.phone ?? ""} />
+                    <Input id="phone" name="phone" type="tel" defaultValue={page.phone ?? ""} />
                   </div>
                   <div>
                     <Label htmlFor="email">E-mail</Label>
@@ -857,7 +857,13 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                 </div>
                 <div>
                   <Label htmlFor="website">Site</Label>
-                  <Input id="website" name="website" defaultValue={page.website ?? ""} placeholder="https://" />
+                  <Input
+                    id="website"
+                    name="website"
+                    type="url"
+                    defaultValue={page.website ?? ""}
+                    placeholder="https://"
+                  />
                 </div>
                 <fieldset>
                   <legend className="mb-1.5 text-meta font-medium text-fg">
