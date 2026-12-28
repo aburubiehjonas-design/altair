@@ -19,7 +19,13 @@ import {
   lienPeriode,
 } from "@/lib/services/steering/ialtair-commun";
 import { pasEncoreConnu, resultats } from "@/lib/services/steering/ialtair-resultat";
-import { comparable, PAR_RAPPORT_A_L_AN, douteux, manque } from "@/lib/services/steering/ialtair-finance-commun";
+import {
+  comparable,
+  refusDeComparer,
+  PAR_RAPPORT_A_L_AN,
+  douteux,
+  manque,
+} from "@/lib/services/steering/ialtair-finance-commun";
 import { posteRetire, chargeDite } from "@/lib/services/steering/ialtair-postes";
 
 /** « Combien je paie de loyer ? » sans période : le dernier mois entier, et non un loyer coupé au jour d'hier (C19-182). */
@@ -114,6 +120,18 @@ export const charges: Reponseur = async (d) => {
   const memes = r.missingCategories.join() === avant.missingCategories.join();
   const ecart =
     d.contre && memes && comparable(r, avant) ? evolution(r.chargesHt, avant.chargesHt, minuscule(c.avantDit)) : null;
+  // « Charges d'octobre contre décembre », dont les achats manquent encore : la réponse le dit (C19-427).
+  const refus =
+    d.contre && !ecart && r.chargesHt.value !== null
+      ? refusDeComparer(
+          d.contre.dit,
+          avant.chargesHt.value === null
+            ? "aucune charge n'y est connue"
+            : comparable(r, avant)
+              ? "les mêmes charges ne sont pas connues des deux côtés"
+              : "des achats manquent",
+        )
+      : "";
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
   const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
@@ -340,7 +358,7 @@ export const charges: Reponseur = async (d) => {
       ? `${plusTard ? "Cette période n'a pas commencé : voici seulement ce qui est déjà noté, d'autres charges viendront. " : ""}${
           fixes || variables || retire
             ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. ${extreme}`
-            : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} ${extreme}`
+            : `${seule ? "" : `${refus}${fixesPar}`}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} ${extreme}`
         }`
       : (situer ?? "Aucune charge n'est connue sur cette période."),
     ...(bouge ? { points: [`${ligne!.label} ${bouge}.`] } : {}),

@@ -1013,9 +1013,10 @@ export function moisAClasser(texte: string): MoisClasses | null {
   const pas = pasDeLaMoyenne(texte);
   if (pas === "mois" && nom !== "resultat") return { poste: nom, sujet, sens: "moyenne" };
   if (pas === "semaine" && nom !== "couverts") return { poste: nom, sujet, sens: "moyenne", pas: "semaine" };
-  // Le résultat et la TVA n'ont ici que leur moyenne : le reste a déjà sa réponse.
-  if (nom === "resultat" || nom === "tva") return null;
+  // Le résultat n'a ici que sa moyenne : le reste a déjà sa réponse.
+  if (nom === "resultat") return null;
   // « Mes charges mois par mois » : le même tableau. Les autres postes ont déjà le leur.
+  if (nom === "tva") return /(?<= |^)mois par mois(?= |$)/.test(texte) ? { poste: nom, sujet, sens: "haut" } : null;
   if ((nom === "charges" || nom === "couverts") && /(?<= |^)(?:mois par mois|par mois|chaque mois)(?= |$)/.test(texte))
     return /(?<= |^)(?:combien|moyenne?s?|fixes?|variables?|hors|sans|sauf)(?= |$)/.test(texte)
       ? null
