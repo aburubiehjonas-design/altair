@@ -217,6 +217,15 @@ export default async function GooglePhotosPage({
                 ) : (
                   <p className="text-sm">{p.title}</p>
                 )}
+                {hasPermission(s.ctx, "reviews.manage") && !p.unusable && (
+                  <Link
+                    href={`/reputation/actualites/nouvelle?e=${est.id}&photo=${p.id}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-2 lg:min-h-0"
+                    data-photo-gpost={p.id}
+                  >
+                    Écrire une actualité avec cette photo
+                  </Link>
+                )}
                 {publish && !p.unusable && (
                   <ListingPhotoForm establishmentId={est.id} mediaId={p.id} sent={listing.byMedia.get(p.id)} />
                 )}

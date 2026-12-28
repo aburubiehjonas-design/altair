@@ -35,8 +35,9 @@ export function flattenPages(categories: readonly NavCategory[]): QuickPage[] {
 /**
  * Pages dont le nom (ou la catégorie) a un mot qui commence par chaque mot tapé ; celles dont le nom commence par le premier
  * mot d'abord. Un morceau au milieu d'un mot ne sert que sans rien de mieux : « ratio » proposait « Déclarations ».
+ * `loose` : faux dès que la recherche complète a répondu, elle connaît le mot (« eau » proposait « Tableau de bord », C08-279).
  */
-export function matchPages(pages: readonly QuickPage[], query: string, limit = 6): QuickPage[] {
+export function matchPages(pages: readonly QuickPage[], query: string, limit = 6, loose = true): QuickPage[] {
   const plain = (v: string) => fold(v).replace(/[^a-z0-9]+/g, " ");
   const words = plain(query).split(" ").filter(Boolean);
   if (!words.length) return [];
@@ -46,7 +47,7 @@ export function matchPages(pages: readonly QuickPage[], query: string, limit = 6
       return words.every((w) => hay.includes(`${before}${w}`));
     });
   const sure = having(" ");
-  const hits = sure.length ? sure : having("");
+  const hits = sure.length || !loose ? sure : having("");
   const starts = (p: QuickPage) => (fold(p.label).startsWith(words[0]!) ? 0 : 1);
   return hits
     .map((p, i) => ({ p, i }))

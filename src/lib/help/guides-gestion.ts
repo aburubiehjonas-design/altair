@@ -677,7 +677,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "marketing",
     title: "Changer ou annuler une réservation",
     steps: [
-      "Trouvez la réservation : elles sont rangées par jour.",
+      "Trouvez la réservation à son jour. Vous en avez beaucoup ? Une case de recherche apparaît : tapez le nom ou le téléphone du client.",
       "Touchez « Modifier » pour changer la date, l'heure ou le nombre de personnes.",
       "Touchez « Annuler » si le client ne vient plus.",
       "Le jour même, touchez « Arrivée » ou « Non venue ». Les jours passés sont dans « Venues à noter ».",
@@ -4017,5 +4017,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "actualité expirée",
       "actualité annulée",
     ],
+  },
+  {
+    slug: "publier-une-photo-deja-la",
+    area: "marketing",
+    title: "Publier une photo déjà dans ALTAIR",
+    steps: [
+      "Retrouvez la photo : une case de recherche apparaît quand vous en avez beaucoup.",
+      "Touchez « Publier » sous la photo : la page de publication s'ouvre avec elle.",
+      "Choisissez la date et l'heure, puis écrivez la légende.",
+      "Touchez « Programmer » : la publication part toute seule à l'heure dite.",
+    ],
+    tip: "Sous chaque photo, ALTAIR dit si elle a déjà été publiée, et quand.",
+    href: "/instagram/photos",
+    open: "Mes photos",
+    needs: ["marketing.view", "marketing.manage"],
+    words: ["photo déjà prise", "ancienne photo", "republier une photo"],
+    pages: ["/facebook/photos"],
   },
 ];

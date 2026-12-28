@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { addDaysIso } from "@/lib/social/rules";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { contenuRepris } from "@/lib/google-posts/rules";
 import { getGooglePost } from "@/lib/services/marketing/google-posts";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { googlePostPhotos } from "@/lib/services/marketing/google-posts-visuels";
 import { getGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -52,6 +53,10 @@ export default async function NewGooglePostPage({
         })
       : null;
   const from = old && old.establishmentId === est.id ? contenuRepris(old, today) : null;
+  // Photo demandée depuis Mes photos, sinon celle de l'actualité reprise si elle est toujours là.
+  const wanted = typeof sp.photo === "string" ? sp.photo : (from?.photoMediaId ?? null);
+  const library = await googlePostPhotos(s.ctx, est.id, wanted);
+  const chosen = library.photos.find((p) => p.id === wanted)?.id ?? null;
   return (
     <>
       <PageHeader
@@ -59,7 +64,7 @@ export default async function NewGooglePostPage({
         title="Écrire une actualité"
         description="Elle part sans autre validation, entre 8 h et 22 h, si l'accès Google est actif."
       />
-      {from?.hasImage && (
+      {from?.hasImage && !chosen && (
         <div className="mb-4">
           <Alert tone="info" title="Le texte est repris, sans l'image de l'ancienne actualité." />
         </div>
@@ -76,7 +81,13 @@ export default async function NewGooglePostPage({
                 : establishments
             }
             selected={est.id}
-            key={from?.id ?? "vide"}
+            library={{
+              ...library,
+              chosen,
+              asked: !!chosen && typeof sp.photo === "string",
+              canAdd: hasPermission(s.ctx, "marketing.manage"),
+            }}
+            key={`${from?.id ?? "vide"}:${typeof sp.photo === "string" ? chosen : ""}`}
             v={{
               topicType: from?.topicType ?? "STANDARD",
               summary: from?.summary ?? "",

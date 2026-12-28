@@ -36,8 +36,14 @@ import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
-import { duerpChangedSince, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import {
+  accidentSince,
+  duerpChangedSince,
+  getDuerpVersion,
+  type DuerpSnapshot,
+} from "@/lib/services/compliance/compliance-duerp";
 import { rhInspectionCheck, type PackRow } from "@/lib/services/team/rh-inspection";
+import { duerpState } from "@/lib/compliance/duerp";
 import { todayParis } from "@/lib/web/scope";
 
 export interface AdminDoc {
@@ -452,6 +458,11 @@ export async function adminBoard(
     ]);
 
   const duerpChanged = duerp ? await duerpChangedSince(ctx.organizationId, est.id, duerp.publishedAt, dbx) : false;
+  // Même règle que la page du document unique : la date d'un accident demande la gestion de la conformité (C06-208).
+  const duerpAccident =
+    duerp && hasPermission(ctx, "compliance.manage")
+      ? await accidentSince(ctx.organizationId, est.id, duerp.publishedAt, today, dbx)
+      : null;
 
   const liveVerdict = (d: PieceDef): Verdict => {
     if (d.source === "affichage") {
@@ -502,8 +513,14 @@ export async function adminBoard(
         if (!duerp) return v("manquant", "Aucune version publiée");
         const on = todayParis(duerp.publishedAt);
         if (duerpChanged) return v("verifier", `Modifié depuis la version du ${fr(on)}, à publier`);
-        return (Date.parse(today) - Date.parse(on)) / 86_400_000 > 366
-          ? v("verifier", `Version du ${fr(on)}, à relire`)
+        if (duerpState(on, false, today) === "a_relire") return v("verifier", `Version du ${fr(on)}, à relire`);
+        // La page demandait de relire ou de finir l'évaluation, et la pièce s'annonçait « Prête » (C06-291).
+        if (duerpAccident) return v("verifier", `Accident du ${fr(duerpAccident)} depuis la version, à relire`);
+        const blank = (duerp.snapshot as DuerpSnapshot).units
+          .flatMap((u) => u.risks)
+          .filter((r) => !r.gravity || !r.probability).length;
+        return blank
+          ? v("verifier", `Version du ${fr(on)}, ${pluriel(blank, "risque")} à évaluer`)
           : v("pret", `Version du ${fr(on)}`);
       }
       default: {
@@ -528,8 +545,9 @@ export async function adminBoard(
   const pieces = defs.map((d): PieceView => {
     const isLive = live(d.source);
     // Registre de sécurité : un registre déposé en PDF l'emporte ; sinon celui tenu dans ALTAIR, dès sa première ligne.
-    const kept =
-      d.code === "secu" && !!register?.count && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
+    // Une simple échéance notée sans fichier ne remplace rien : elle retirait le registre du dossier du contrôle (C06-290).
+    const oldRegister = allDocs.some((x) => !!x.fileName && d.slots.includes(x.checklistCode ?? ""));
+    const kept = d.code === "secu" && !!register?.count && !oldRegister;
     const source: PieceSource = isLive ? d.source : kept ? "registre" : "document";
     const mine = isLive
       ? []

@@ -20,6 +20,7 @@ import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
 import { attenteReprise, envoiRedirige, etatEnvoi, limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
 import { heureParis } from "@/lib/format/heure-paris";
+import { suiteNonConforme, tonReponse } from "@/lib/haccp/ton-reponse";
 import { pluriel } from "@/lib/format/pluriel";
 import { avecDelai, enFond } from "@/lib/web/coupure-reseau";
 
@@ -180,11 +181,12 @@ let readingsBusy = false;
  */
 export async function flushReadings(): Promise<{
   sent: number;
+  nonConform: number;
   refused: string | null;
   others: string[];
   coupe: boolean;
 }> {
-  const out = { sent: 0, refused: null as string | null, others: [] as string[], coupe: false };
+  const out = { sent: 0, nonConform: 0, refused: null as string | null, others: [] as string[], coupe: false };
   if (readingsBusy || isOffline()) return out;
   readingsBusy = true;
   try {
@@ -216,6 +218,7 @@ export async function flushReadings(): Promise<{
         ),
       );
       if (r.ok) out.sent += b.entries.length - (r.refused?.length ?? 0);
+      out.nonConform += r.nonConform ?? 0;
       if (!r.ok || r.refused?.length) out.refused = r.ok ? `${r.refused![0]!.reason}.` : r.message;
     }
   } finally {
@@ -255,7 +258,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
   const [enCours, setEnCours] = useState(false);
   const reprise = useRepriseEnvoi();
   /** Total envoyé depuis le début, reprises comprises : « 115 envoyées » s'affichait pour 220 saisies. */
-  const cumul = useRef({ total: 0, suite: false });
+  const cumul = useRef({ total: 0, nonConform: 0, suite: false });
   const flush = useCallback(
     async function envoyer() {
       setVuA(Date.now());
@@ -265,6 +268,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
       envoi.enCours = true;
       setEnCours(true);
       let sent = 0;
+      let nonConform = 0;
       let coupe = false;
       try {
         const notMine: string[] = [];
@@ -290,20 +294,27 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
             readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
           );
           if (r.ok) sent++;
+          nonConform += r.nonConform ?? 0;
           // Le nombre restant descend à vue pendant un long envoi.
           setQueue(readActions(store()));
         }
         if (!onReadings) {
           const t = await flushReadings();
           sent += t.sent;
+          nonConform += t.nonConform;
           coupe ||= t.coupe;
           notMine.push(...t.others);
         }
         setOthers(notMine);
-        cumul.current = { total: (cumul.current.suite ? cumul.current.total : 0) + sent, suite: coupe };
+        const avant = cumul.current.suite ? cumul.current : { total: 0, nonConform: 0 };
+        cumul.current = {
+          total: avant.total + sent,
+          nonConform: avant.nonConform + nonConform,
+          suite: coupe,
+        };
         if (sent) {
           setNote(
-            `${pluriel(cumul.current.total, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`,
+            `${pluriel(cumul.current.total, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}${suiteNonConforme(cumul.current.nonConform)}.`,
           );
           window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
         }
@@ -389,7 +400,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
     <div
       data-haccp-offline
       aria-live="polite"
-      className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${pending || failed.length || badTemps || foreign ? "border-warning/30 bg-warning/8" : "border-success/30 bg-success/8"}`}
+      className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${pending || failed.length || badTemps || foreign || (note && tonReponse("success", note) === "warning") ? "border-warning/30 bg-warning/8" : "border-success/30 bg-success/8"}`}
     >
       <span className="inline-flex items-center gap-2 font-medium">
         {(pending > 0 || failed.length > 0 || badTemps > 0 || foreign > 0) && (
