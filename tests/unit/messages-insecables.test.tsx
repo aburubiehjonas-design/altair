@@ -6,6 +6,7 @@ vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   return { ...react, useSyncExternalStore: (_: unknown, lire: () => unknown) => lire() };
 });
+import { showFormMessage } from "@/components/ui/kept-submit";
 import { Alert } from "@/components/ui/primitives";
 import { showToast, ToastHost } from "@/components/ui/toast";
 
@@ -18,5 +19,14 @@ describe("messages après un enregistrement", () => {
   it("même chose dans le message du bas de l'écran", () => {
     showToast(texte);
     expect(renderToStaticMarkup(<ToastHost />)).toContain("70,0\u00a0°C\u00a0: ajoutez");
+  });
+  it("la page retrouve encore le message pour le montrer au téléphone", () => {
+    const boite = {
+      textContent: "Refroidissement démarré à 70,0\u00a0°C\u00a0: ajoutez les points.",
+      style: {},
+      scrollIntoView: vi.fn(),
+    };
+    showFormMessage({ querySelectorAll: () => [boite] } as never, texte);
+    expect(boite.scrollIntoView).toHaveBeenCalled();
   });
 });
