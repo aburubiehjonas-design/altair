@@ -74,14 +74,14 @@ describe("C06-365 : « la sécurité, on en est où ? » donne les points à fai
     }
   });
 
-  it("les retards viennent d'abord, l'établissement nommé est respecté", async () => {
+  it("l'urgent vient d'abord, l'établissement nommé est respecté", async () => {
     const tous = await demander("Et la sécurité, on en est où ?");
     expect(tous.titre).toBe("Point sécurité");
-    expect(tous.points?.[0]).toMatch(/^Bistrot Fictif : .*\(en retard\)$/);
+    expect(tous.points?.[0]).toMatch(/^Bistrot Fictif : .*\(urgent\)$/);
     const un = await demander("Où en est la sécurité à Cantine Fictive ?");
     expect(un.titre).toBe("Point sécurité");
     expect(un.portee).toBe("Cantine Fictive");
-    expect(un.points?.join(" ") ?? "").not.toMatch(/Bistrot|en retard/);
+    expect(un.points?.join(" ") ?? "").not.toMatch(/Bistrot|urgent/);
   });
 
   it("sans le droit d'ouvrir le registre, rien n'en est montré", async () => {

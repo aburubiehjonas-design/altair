@@ -281,17 +281,17 @@ const visibleTo = (ctx: AccessContext, rh: boolean) => ({
   readable: (d: AdminDoc) => hasPermission(ctx, "documents.manage") && canReadSensitivity(ctx, d.sensitivity),
 });
 
-/** Tous les rappels d'un établissement, pour la carte « À faire » du registre. L'accident à déclarer a déjà la sienne. */
+/** Tous les rappels d'un établissement, pour la carte « À faire » du registre. L'accident à déclarer y a déjà la sienne, pas ailleurs. */
 export async function safetyPoints(
   ctx: AccessContext,
   establishmentId: string,
-  o: { rh: boolean; today: string },
+  o: { rh: boolean; today: string; declare?: boolean },
   dbx: DB = defaultDb,
 ): Promise<SafetyReminder[]> {
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const list = await remindersOf(ctx.organizationId, establishmentId, o.today, visibleTo(ctx, o.rh), dbx);
-  return list.filter((r) => r.key !== "declarer");
+  return o.declare ? list : list.filter((r) => r.key !== "declarer");
 }
 
 /** Rappels d'un établissement pour la personne connectée, sous forme de tâches de l'accueil (au plus 3 lignes puis un total). */
