@@ -1116,6 +1116,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Combien je vais vendre en janvier ? » : la prévision des ventes, comme avec « on va vendre », et non le résultat (C19-487).
   [/^combien (?:est ce que )?(?:je vais|nous allons) vendre((?! (?:de |d )).*)$/, (m) => `combien on va vendre${m[1]}`],
+  // « Ma pire journée de novembre, il s'est passé quoi ? » en une phrase : son compte rendu, comme en deux (C19-494).
+  [
+    /^(?:ma |la |notre )?(pire|meilleure) journee((?: (?:de|du|d|en|cette|ce|des) (?!qu ).+?)?) (?:il s est passe quoi|(?:qu est ce qui|que|qu est ce qu il) s est(?: il)? passe|que s est il passe|pourquoi)$/,
+    (m) => `compte rendu de ma ${m[1]} journee${m[2]}`,
+  ],
   // « Combien je vais payer de charges en janvier ? » : l'argent qui va sortir ; « acheter » : les achats (C19-491).
   [
     /^(?:combien (?:est ce que )?(?:je vais|on va|nous allons) payer (?:de |en |comme )charges|quelles (?:charges|depenses) (?:est ce que )?(?:je vais|on va|nous allons) payer)( .+)?$/,

@@ -268,7 +268,7 @@ export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
     loin || !mois
       ? [null, null]
       : await Promise.all([
-          calendarForecast(d.ctx, d.ids, p.entiere),
+          calendarForecast(d.ctx, d.ids, p.entiere, undefined, d.today),
           profitability(d.ctx, d.ids, dernier.period, {}, undefined, d.today),
         ]);
   const faut =

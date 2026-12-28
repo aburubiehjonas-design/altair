@@ -10,6 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, type Period } from "@/lib/finance";
+import { monthOf } from "@/lib/reports/period";
 import { adjustForecast, type AdjustedForecast } from "@/lib/forecast/adjust";
 import { schoolZoneOf, type CalendarEvent, type SchoolZone } from "@/lib/forecast/calendar";
 import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
@@ -184,6 +185,7 @@ export async function calendarForecast(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
+  today?: string,
 ): Promise<
   AdjustedForecast & {
     events: Awaited<ReturnType<typeof listForecastEvents>>;
@@ -202,17 +204,15 @@ export async function calendarForecast(
   const leftOutNote = without.length
     ? `Sans ${without.map((e) => e.name).join(", ")} : aucune vente connue à ce jour, donc rien à prévoir.`
     : null;
+  // Les effets se mesurent sur les 400 jours avant aujourd'hui, et non avant la période demandée : un même jour prévu changeait
+  // de montant selon la question, et la fin de janvier différait entre l'accueil et IA.LTAIR (C19-495). Une période d'un mois
+  // déjà fini garde l'historique d'avant elle.
+  const learntTo = today && period.to >= monthOf(today).from ? today : period.from;
   const [forecast, zones, events, history] = await allFor(dbx, [
     () => revenueForecast(ctx, counted, period, dbx),
     () => establishmentZones(ctx, counted, dbx),
     () => listForecastEvents(ctx, establishmentIds, period, dbx),
-    () =>
-      dailyActuals(
-        ctx,
-        counted,
-        { from: addDays(period.from, -EFFECT_HISTORY_DAYS), to: addDays(period.from, -1) },
-        dbx,
-      ),
+    () => dailyActuals(ctx, counted, { from: addDays(learntTo, -EFFECT_HISTORY_DAYS), to: addDays(learntTo, -1) }, dbx),
   ]);
   const cal: CalendarEvent[] = events.map((e) => ({
     id: e.id,
