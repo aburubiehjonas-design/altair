@@ -18,7 +18,7 @@ const O = schema.emailOutbox,
 const LATER = 10 * 60_000 + 1000;
 
 const company = async (name: string, n: number): Promise<Org> => {
-  const A = await makeTenant(name);
+  const A = await makeTenant(name, "owner", ["haccp", "achats", "marketing"]);
   await db.insert(schema.integrationConnections).values({
     organizationId: A.org.id,
     provider: "gmail",
@@ -131,4 +131,21 @@ it("en pleine nuit, pour qui a coupé le silence de nuit : toujours un seul e-ma
     vi.useRealTimers();
     vi.unstubAllEnvs();
   }
+});
+
+it("livraisons en retard et publications à valider : réunies aussi, immédiates avec un seul restaurant (C16-354)", async () => {
+  const send = async ({ A, places }: Org) => {
+    for (const [i, e] of places.entries())
+      await dispatchNotification(db, A.org.id, [A.userId], {
+        category: i % 2 ? "social_a_valider" : "achats",
+        kind: i % 2 ? "social_a_valider" : "livraison_en_retard",
+        title: `Rappel du restaurant ${i + 1}`,
+        href: i % 2 ? `/instagram?e=${e}` : `/achats/receptions?e=${e}`,
+      });
+  };
+  await send(many);
+  expect((await pass(many)).rung).toEqual([]);
+  expect((await pass(many, LATER)).rung).toEqual(["4 rappels à voir"]);
+  await send(one);
+  expect((await pass(one)).rung).toEqual(["Rappel du restaurant 1"]);
 });

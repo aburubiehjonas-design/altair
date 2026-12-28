@@ -281,6 +281,9 @@ export const untilMorning = (kind: string, now: Date): Date | null =>
 /** Rappels qui donnent la liste complète de ce qui reste à faire : le nouveau prend la place du précédent (et sonne). */
 export const FULL_LIST: ReadonlySet<string> = new Set(["haccp_en_retard", "ecart_en_retard"]);
 
+/** Rappels écrits par restaurant à la même heure : réunis au-delà de deux restaurants, immédiats en dessous (C16-353, C16-354). */
+export const PER_PLACE: ReadonlySet<string> = new Set([...FULL_LIST, "livraison_en_retard", "social_a_valider"]);
+
 /**
  * Étiquette de remplacement sur le téléphone : la même alerte envoyée deux fois n'occupe qu'une place, deux alertes
  * différentes restent affichées toutes les deux. Avant la v0.901, l'étiquette était le sujet : sur Android et dans les
