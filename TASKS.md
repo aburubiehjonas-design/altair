@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.15560.0 : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
+- [x] v0.3058.0 : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
 - [x] v0.15300.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
 - [x] Audit 360°, chantier 06 Sécurité, tours 117 à 119 (v0.3023.0) : factures redatées, remises rendues, promesse Pennylane, lignes remises en double (C06-285 à C06-289).
 - [x] Audit 360°, chantier 08, tours 121 à 123 (v0.3028.0) : fautes de frappe dans les petits mots, « eau » dans la recherche rapide (C08-278, C08-279).
