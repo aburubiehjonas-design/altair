@@ -8432,7 +8432,15 @@ const APRES_UNE_REGLE: readonly {
       "(?:avec )?quel(?:le)?s? (?:sont les )?(?:regles?|precautions?|conditions?|obligations?)|(?:il )?faut faire quoi|je dois faire quoi",
     ),
     dite: /(?<= |^)(?:poissons? crus?|sushis?|tartares?|carpaccios?|ceviche)(?= |$)/,
-    question: "servir du poisson cru",
+    // La viande crue n'a pas les règles du poisson ; sans produit nommé, les deux sont dites (CA15-257).
+    question: (_m, derniere) =>
+      /(?<= |^)(?:boeuf|viandes?|veau|cheval|agneau)(?= |$)/.test(derniere)
+        ? "servir un tartare de viande"
+        : /(?<= |^)(?:poissons?|sushis?|ceviche|saumon|thon|bar|dorade|daurade|saint jacques|crustaces?)(?= |$)/.test(
+              derniere,
+            )
+          ? "servir du poisson cru"
+          : "tartare de viande ou de poisson",
   },
   {
     mots: seule(

@@ -134,6 +134,27 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Relecture du 28/12 (CA15-257 et CA15-258).
+  {
+    si: [/^tartare de viande ou de poisson$/],
+    dit: {
+      titre: "Servir un tartare ou un carpaccio",
+      texte:
+        "Cela dépend du produit. Bœuf : une viande très fraîche, gardée entre 0 et 2 °C et hachée à la commande ; ce qui reste se jette. Poisson sauvage : il doit d'abord être congelé, au moins 24 heures à −20 °C au cœur, pour tuer les vers ; un poisson d'élevage peut en être dispensé avec un écrit du fournisseur. Ne servez jamais de porc ni de volaille crus. Déconseillez ces plats aux enfants, aux femmes enceintes et aux personnes fragiles.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^salarie injoignable et inquietude$/],
+    dit: {
+      titre: "Un salarié injoignable, et vous êtes inquiet",
+      texte:
+        "Sa santé d'abord. Appelez la personne à prévenir notée dans sa fiche, puis un proche ou un voisin qui peut aller sonner. Si personne ne sait où il est, ou s'il a parlé d'un malaise ou d'idées noires, appelez le 17 ou le 112 : ils peuvent faire vérifier chez lui. Notez l'heure de vos appels. Les questions d'absence et de courrier viennent après.",
+      page: { href: "/equipe", label: "Ouvrir sa fiche" },
+      certitude: "partielle",
+    },
+  },
   // Tour 152.
   {
     si: [/^conserver des huitres vivantes$/],

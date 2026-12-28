@@ -248,4 +248,20 @@ describe("relecture du 28 décembre", () => {
   it("dit les pertes notées, et non les seuls produits jetés du registre", async () => {
     expect((await dire("On a jeté combien ce mois-ci ?")).titre).toBe("Pertes et gaspillage");
   });
+
+  it.each([
+    [["Je peux servir un tartare de bœuf ?", "quelles précautions ?"], /^Servir un tartare$/],
+    [["Un carpaccio de bœuf", "je dois faire quoi ?"], /^Servir un tartare$/],
+    [["Un carpaccio de saumon", "quelles règles ?"], /poisson cru/],
+    [["Je peux servir un tartare ?", "quelles précautions ?"], /tartare ou un carpaccio/],
+    [["Ma serveuse ne répond plus au téléphone et elle habite seule"], /injoignable/],
+    [["Je peux payer les fournisseurs en retard ?"], /retard|fournisseur/i],
+    [["Il me reste combien en caisse ce soir ?"], /Trésorerie/],
+    [["La hotte n'aspire plus"], /hotte aspire mal/],
+    [["Il reste combien dans la caisse ce soir ?"], /Moyens de paiement/],
+  ])("%j", async (questions, titre) => {
+    const b = await dire(...questions);
+    expect(b.titre).toMatch(titre);
+    expect(b.sujet).not.toBe("livraisons");
+  });
 });

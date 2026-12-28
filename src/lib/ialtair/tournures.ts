@@ -2415,6 +2415,16 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:j ai|on a|il y a) (?:beaucoup )?trop de stocks?( (?:de |d )(?!quoi|quels?|quelles?)[a-z ]+)$/,
     (m) => `j ai trop de stock${m[1]} a ecouler comment faire`,
   ],
+  // « Elle ne répond plus au téléphone et elle habite seule » : sa santé d'abord (CA15-258).
+  [
+    /^(?=.*(?<= |^)(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|apprentie?|extra)(?= |$))(?=.*(?<= )(?:repond (?:plus|pas)|decroche (?:plus|pas)|injoignable|sans nouvelles)(?= |$)).*(?<= )(?:(?:habite|vit) seule?|(?:suis|sommes|est) inquiete?s?|m inquiete|peur pour (?:lui|elle)|(?:etait|est) malade)$/,
+    "salarie injoignable et inquietude",
+  ],
+  // « Je peux payer les fournisseurs en retard ? » : ce que coûte le retard, et non les livraisons (CA15-259).
+  [
+    /^(?:est ce que |que se passe t il si |je risque quoi si )?(?:(?:je|on) (?:peux|peut|risque) )?(?:je |on )?(?:ne pas )?(?:payer?|paie|regler?) (?:les |mes |un |mon |le |nos )?(?:fournisseurs?|factures?(?: (?:de |des |d un )?fournisseurs?)?) (?:en retard|plus tard|a temps|avec du retard|apres la date)$|^factures? (?:de |d un )?fournisseurs? payees? en retard$/,
+    "je risque quoi si je paie une facture en retard",
+  ],
   // Relecture du 28/12 (CA15-256 et salaire d'un poste).
   [
     /^(?:est ce qu )?(?:on|je|le restaurant|nous) (?:est|suis|sommes) (?:bien )?(?:en regle|aux normes|a jour) (?:pour|avec|cote|niveau|sur) (?:le |l )?(?:installation (?:de |d )?)?(gaz|electricite)$/,
@@ -2446,7 +2456,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     (m) => (/odeur|sent|pue/.test(m[0]) ? "odeur dans un appareil froid" : m[0]),
   ],
   [
-    /^(?:la |ma |notre )?(?:hotte|extraction) (?:n )?(?:aspire|extrait|tire|marche) (?:(?:plus|pas) (?:bien|assez|tres bien)|mal|moins(?: bien)?|plus rien)$/,
+    /^(?:la |ma |notre )?(?:hotte|extraction) (?:n )?(?:aspire|extrait|tire) (?:(?:plus|pas)(?: (?:bien|assez|tres bien))?|mal|moins(?: bien)?|plus rien)$/,
     "extracteur de cuisine trop faible",
   ],
   [
@@ -2476,8 +2486,9 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   ],
   // « Combien il me reste en caisse ? » : l'argent disponible, et non le résultat ni les ventes.
   [
-    /^(?:combien (?:d argent )?(?:il )?(?:me |nous )?(?:reste|ai je|j ai|on a|y a)(?: t il)?(?: d argent)? (?:en|dans la|dans les) caisses?(?: (?:ce soir|aujourd hui|maintenant))?|(?:l )?argent en caisse|combien d argent en caisse|(?:il )?(?:me )?reste combien en caisse)$/,
-    "quel solde en banque",
+    /^(?:combien (?:d argent )?(?:il )?(?:me |nous )?(?:reste|ai je|j ai|on a|y a)(?: t il)?(?: d argent)? (?:en|dans la|dans les) caisses?(?: (?:ce soir|aujourd hui|maintenant))?|(?:l )?argent en caisse|combien d argent en caisse|(?:il )?(?:me |nous )?reste combien (?:en|dans la) caisse(?: (?:ce soir|aujourd hui|maintenant))?)$/,
+    // « Dans la caisse » : les espèces ; « en caisse » : l'argent disponible.
+    (m) => (/dans l/.test(m[0]) ? "combien j ai en especes dans la caisse" : "quel solde en banque"),
   ],
   [
     /^(?:est ce que )?(?:je |on )?(?:dois|doit|faut|il faut|suis oblige de|est oblige de) (?:t il )?faire (?:un |l |mon )inventaire (?:au |le |du |fin |en fin d |a la fin d |de fin d )(?:31 decembre|31 12|decembre|annee|l annee)$/,
