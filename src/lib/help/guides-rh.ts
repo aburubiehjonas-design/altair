@@ -524,6 +524,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Sur le planning, touchez l'absence dans la case du salarié.",
       "Touchez « Retirer ».",
+      "Retour plus tôt d'un long arrêt ? Touchez le jour du retour, « Plus d'options », puis le bouton qui retire tous les jours restants.",
       "La personne a travaillé ce jour-là ? Ouvrez Émargement et validez ses heures.",
     ],
     tip: "Quelqu'un est marqué absent mais a pointé ? ALTAIR vous le signale dans RH : tant que l'absence reste, aucune heure n'est comptée.",
@@ -538,6 +539,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "supprimer une absence",
       "annuler une absence",
       "venu quand même",
+      "retour plus tôt d'un arrêt",
+      "écourter un arrêt maladie",
     ],
     pages: ["/pointeuse/emargement"],
   },

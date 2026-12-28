@@ -664,6 +664,20 @@ describe("Demandes d'absence", () => {
     await db.delete(C).where(eq(C.id, next!.id));
     await db.update(C).set({ endDate: c!.endDate }).where(eq(C.id, c!.id));
   });
+
+  it("un congé sans solde de plusieurs mois se demande et s'accepte en une fois (C02-279)", async () => {
+    const ask = (kind: string, days: number) =>
+      requestAbsence(cookCtx, { kind, startDate: future(200), endDate: future(200 + days - 1) });
+    await expect(ask("conge_paye", 100)).rejects.toThrow("62 jours au maximum par demande.");
+    await expect(ask("sans_solde", 367)).rejects.toThrow("Un an au maximum par demande.");
+    await decideAbsenceRequest(A.ctx, await ask("sans_solde", 100), true);
+    const P = schema.planningAbsences;
+    const posted = await db
+      .select({ date: P.date })
+      .from(P)
+      .where(and(eq(P.employeeId, cook), eq(P.kind, "sans_solde")));
+    expect(posted.map((x) => x.date).sort()).toEqual(Array.from({ length: 100 }, (_, i) => future(200 + i)));
+  });
 });
 
 describe("Retrait d'accès", () => {
