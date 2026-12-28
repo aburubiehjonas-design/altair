@@ -3,7 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
-import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp/haccp-history";
+import { HISTORY_MODULES, haccpHistoryExport, isHistoryModule } from "@/lib/services/haccp/haccp-history";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -25,18 +25,10 @@ export async function GET(req: Request) {
     ests.map((e) => e.e.id),
     { today: serviceDay(new Date()) },
   );
-  let rows;
+  let rows, cut;
   try {
     const ids = ests.length ? await resolveEstablishmentScope(s.ctx, scope.selection) : [];
-    rows = await haccpHistory(
-      s.ctx,
-      ids,
-      m,
-      scope.period,
-      (sp.q ?? "").slice(0, 80) || null,
-      undefined,
-      EXPORT_MAX_ROWS,
-    );
+    ({ rows, cut } = await haccpHistoryExport(s.ctx, ids, m, scope.period, (sp.q ?? "").slice(0, 80) || null));
   } catch (e) {
     // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
     if (!(e instanceof DomainError)) throw e;
@@ -76,7 +68,7 @@ export async function GET(req: Request) {
       cell(r.late ?? null),
     ].join(";"),
   );
-  const body = "﻿" + [head.join(";"), ...lines, ...exportCutLine(rows.length)].join("\r\n");
+  const body = "﻿" + [head.join(";"), ...lines, ...exportCutLine(cut ? EXPORT_MAX_ROWS : rows.length)].join("\r\n");
   const lieu = fileScope(
     scope.selection,
     ests.map((e) => e.e),

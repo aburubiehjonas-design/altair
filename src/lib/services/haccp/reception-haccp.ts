@@ -35,11 +35,15 @@ export async function recordReceptionTemperatures(
   /** Contrôle visuel déclaré à la réception : « ok », « ko », ou null (non vérifié). */
   opts: {
     visual?: "ok" | "ko" | null;
-    /** Note écrite sur chaque ligne de la commande : dit quel produit est abîmé. */ notes?: Record<string, string>;
+    /** Note écrite sur chaque ligne de la commande : dit quel produit est abîmé. */
+    notes?: Record<string, string>;
+    /** N° de lot notés sans température ni date limite (C01-386) : gardés au registre, retrouvés par la recherche d'un lot. */
+    lots?: { lineId: string; lotNumber: string }[];
   } = {},
 ) {
   const visual = opts.visual ?? null;
-  if ((!temps.length && visual !== "ko") || !hasPermission(ctx, "haccp.record")) return null;
+  const lots = opts.lots ?? [];
+  if ((!temps.length && !lots.length && visual !== "ko") || !hasPermission(ctx, "haccp.record")) return null;
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines,
     I = schema.purchaseItems;
@@ -54,7 +58,7 @@ export async function recordReceptionTemperatures(
     .innerJoin(I, eq(I.id, L.itemId))
     .where(eq(L.orderId, orderId));
   const byId = new Map(lines.map((l) => [l.id, l]));
-  const rows = temps
+  const measured = temps
     .filter((t) => byId.has(t.lineId))
     .map((t) => ({
       itemId: byId.get(t.lineId)!.itemId,
@@ -67,14 +71,26 @@ export async function recordReceptionTemperatures(
       packagingOk: visual !== "ko",
       labelOk: visual !== "ko",
     }));
-  if (!rows.length && visual !== "ko") return null;
+  // Sans seuil : la catégorie du produit réclamerait une température que personne n'a relevée.
+  const traced = lots
+    .filter((l) => byId.has(l.lineId))
+    .map((l) => ({
+      itemId: byId.get(l.lineId)!.itemId,
+      label: byId.get(l.lineId)!.name,
+      category: "autres" as const,
+      temperature: null,
+      dlc: null,
+      lotNumber: l.lotNumber,
+      note: "N° de lot noté, température non relevée",
+    }));
+  if (!measured.length && !traced.length && visual !== "ko") return null;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
   const noted = lines.flatMap((l) => {
     const note = opts.notes?.[l.id]?.trim();
     return note ? [`${l.name} (${note})`] : [];
   });
   const problems = new Set(
-    rows.flatMap((r) => receptionLineCheck({ ...r, temperature: r.temperature.replace(",", ".") }, day).problems),
+    measured.flatMap((r) => receptionLineCheck({ ...r, temperature: r.temperature.replace(",", ".") }, day).problems),
   );
   const action = problems.has("température trop élevée")
     ? TEMPERATURE_ACTION
@@ -98,7 +114,7 @@ export async function recordReceptionTemperatures(
       comment: `Relevé pendant la réception de la commande. Emballages et étiquettes : ${
         visual === "ok" ? "vérifiés, intacts et lisibles" : visual === "ko" ? "problème constaté" : "non vérifiés"
       }.`,
-      lines: rows,
+      lines: [...measured, ...traced],
     },
     now,
     dbx,
