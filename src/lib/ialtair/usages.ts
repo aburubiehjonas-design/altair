@@ -3083,7 +3083,10 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("clients?|table|personnes?"), mots("(?:sans|pas|refuse de) (?:payer|paye|regler)|parti\\w* sans")],
+    si: [
+      mots("clients?|table|personnes?"),
+      mots("(?:sans|(?<!peut |peuvent |pouvait )pas|refuse de) (?:payer|paye|regler)|parti\\w* sans"),
+    ],
     sauf: mots("combien|factures?|traiteur|equipe|salarie\\w*"),
     dit: {
       titre: "Un client part sans payer",
@@ -4550,7 +4553,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
+        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambrioles?|cambriolee|braquee?s?|braquer|cambrioler|voler)|(?:avons|etes|etions) ete (?:voles?|braques?|cambrioles?)|cambriolages?|braquages?|hold up|(?:voleurs?|cambrioleurs?) (?:\\w+ ){0,3}(?:parti\\w*|enfui\\w*)|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
       ),
     ],
     sauf: mots("combien|quels?|quelles?|liste"),
@@ -6939,10 +6942,10 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("clients?|clientes?|table"),
       mots(
-        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?payer|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|carte (?:est )?refusee|carte (?:ne )?passe pas",
+        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?(?:payer|regler)|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|pas pu (?:payer|regler)|carte (?:est )?refusee|carte (?:ne )?passe pas",
       ),
     ],
-    sauf: mots("parti\\w*|part|combien|sans payer|terminal|tpe"),
+    sauf: mots("combien|sans payer|terminal|tpe"),
     dit: {
       titre: "Un client qui ne peut pas payer",
       texte:
