@@ -6514,6 +6514,38 @@ const APRES_UNE_REGLE: readonly {
     question: (_, d) =>
       `quel est mon ${/(?<= )(?:pire|plus mauvais) mois/.test(d) ? "pire" : "meilleur"} mois de l annee derniere`,
   },
+  // Tour 129.
+  {
+    mots: seule("(?:et )?(?:sur |pour )?(?:la |ma |les |mes )?(?:cuisine|nourriture|boissons?|bar|desserts?|vins?)"),
+    dite: /(?<= |^)marges? (?:\w+ )?(?:sur|des|de) (?:les |mes |la |l )?(?:boissons?|alcools?|vins?|bieres?|desserts?|entrees?|plats|cocktails?|nourriture)(?= |$)/,
+    question: "marge sur les plats",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu |est ce que )?(?:il |elle )(?:peut|a le droit de) (?:les |en )?(?:poser|prendre)(?: (?:en|au|pour|a|cet|cette|la) .+)?",
+    ),
+    dite: /(?<= |^)conges?(?= |$)/,
+    question: "un salarie choisit il ses dates de conges",
+  },
+  {
+    mots: seule("(?:et )?(?:a|pour|s il a|quand il a|si il a) 1[89] ans(?: (?:il|elle) (?:peut|a le droit).*)?"),
+    dite: /(?<= |^)(?:1[4-7] ans|mineure?s?)(?= |$)/,
+    question: "un salarie de 18 ans peut travailler la nuit",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:lui |leur )?(?:demande|demander|prends|prendre) (?:combien d |un |quel )(?:acomptes?|arrhes)(?: de combien| combien)?|(?:et )?combien d (?:acomptes?|arrhes)|(?:et )?quel acompte",
+    ),
+    dite: /(?<= |^)(?:privatis\w*|groupe|mariage|bapteme|seminaire|banquet)(?= |$)/,
+    question: "quel acompte demander pour un groupe",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )?(?:me |nous )?(?:coute|coutera|fait) combien (?:par an|a l annee|sur un an|sur l annee)",
+    ),
+    dite: /(?<= |^)augmentation (?:\w+ ){0,2}\d+ ?(?:€|euros?)/,
+    question: (_, d) => `une augmentation de ${/(\d+) ?(?:€|euros?)/.exec(d)![1]} euros coute combien par an`,
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {
