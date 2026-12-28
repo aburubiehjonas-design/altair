@@ -5,9 +5,12 @@
  */
 import { ordreNom } from "@/lib/db/contient";
 import { rangerParNom } from "@/lib/format/ordre";
-import { sql, and, eq, inArray, isNull, desc, gte, lte } from "drizzle-orm";
+import { sql, and, eq, inArray, isNull, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { serviceDayBetween } from "@/lib/db/service-day";
+import { nonConformFrom } from "@/lib/haccp/non-conform";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { type Freshness, freshness } from "@/lib/haccp/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { todayRound } from "@/lib/services/haccp/haccp-temperatures";
@@ -67,7 +70,8 @@ export async function haccpDashboard(
     .orderBy(ordreNom(schema.establishments.name));
   const r = schema.temperatureReadings,
     c = schema.receptionControls;
-  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const today = serviceDay(now);
+  const recent = (col: unknown) => serviceDayBetween(col, nonConformFrom(today), today);
   const out: HaccpEstablishmentStatus[] = [];
   for (const e of rangerParNom(ests, (x) => x.name)) {
     await requireEstablishment(ctx, e.id, dbx);
@@ -84,27 +88,11 @@ export async function haccpDashboard(
     const [nc1] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(r)
-      .where(
-        and(
-          eq(r.establishmentId, e.id),
-          isNull(r.cancelledAt),
-          eq(r.conform, false),
-          gte(r.readAt, since),
-          lte(r.readAt, now),
-        ),
-      );
+      .where(and(eq(r.establishmentId, e.id), isNull(r.cancelledAt), eq(r.conform, false), recent(r.readAt)));
     const [nc2] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(c)
-      .where(
-        and(
-          eq(c.establishmentId, e.id),
-          isNull(c.cancelledAt),
-          eq(c.conform, false),
-          gte(c.receivedAt, since),
-          lte(c.receivedAt, now),
-        ),
-      );
+      .where(and(eq(c.establishmentId, e.id), isNull(c.cancelledAt), eq(c.conform, false), recent(c.receivedAt)));
     const round = await todayRound(ctx, e.id, now, dbx);
     const toDate = (v: Date | string | null) => (v ? new Date(v) : null);
     const tl = toDate(t?.last ?? null),

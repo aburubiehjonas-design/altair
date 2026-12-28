@@ -8,7 +8,7 @@
  */
 
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
-import { suiteDuRegistre } from "@/lib/ialtair/registres-suite";
+import { suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { definir } from "@/lib/ialtair/savoir";
 import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
@@ -76,8 +76,17 @@ export async function repondre(
   const clair = enClair(normaliser(brut), brut.includes("?"));
   if (clair) return repondre(ctx, clair, vue, avant, now);
   // « Et jeudi ? » après « quelles réceptions hier ? » : le même registre HACCP, à l'autre date.
-  const registre = avant?.refus ? null : suiteDuRegistre(normaliser(brut), avant?.derniere ?? avant?.question);
-  if (registre) return repondre(ctx, registre, vue, avant, now);
+  const registre = avant?.refus
+    ? null
+    : suiteDuRegistre(normaliser(brut), avant?.derniere ?? avant?.question, avant?.sujets.includes("haccp"));
+  if (registre) {
+    // L'établissement nommé juste avant reste celui de la suite : sinon la réponse mêlait tous les restaurants (C01-447).
+    const garde =
+      avant?.etablissement && !/^(?:comment|que faire) /.test(registre) ? await listEstablishments(ctx) : [];
+    const lieu = garde.length > 1 ? garde.find((r) => r.e.id === avant?.etablissement) : null;
+    const nom = lieu ? normaliser(lieu.e.name) : null;
+    return repondre(ctx, nom && !registre.includes(nom) ? `${registre} a ${nom}` : registre, vue, avant, now);
+  }
   // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
   const aExpliquer = calculNomme(normaliser(brut));
   if (aExpliquer && !definir(normaliser(brut))) {
@@ -115,6 +124,15 @@ export async function repondre(
   }
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  // « Et Café Démo ? » après « quels écarts restent à traiter ? » : le même registre HACCP, dans l'autre établissement.
+  const ailleurs = avant?.refus
+    ? null
+    : suiteDuSite(
+        normaliser(brut),
+        avant?.derniere ?? avant?.question,
+        tousSites.map((s) => normaliser(s.name)),
+      );
+  if (ailleurs) return repondre(ctx, ailleurs, vue, avant, now);
   const e = await lireEchange({ ctx, vue, now, today, tousSites }, brut, avant);
   const c = cloturer(e);
   // L'ordre compte : une urgence d'abord, puis les règles et les refus, et seulement ensuite les chiffres.

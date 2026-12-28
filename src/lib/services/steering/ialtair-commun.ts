@@ -263,6 +263,10 @@ export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }):
 export const achatsIncomplets = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
   partMarchandises(r)?.lt(MARCHANDISES_PLANCHER) ?? false;
 
+/** Avant un résultat : des achats manquent, en partie ou tous (« bénéfice d'hier » sans une seule facture, C19-445). */
+export const miseEnGarde = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
+  achatsIncomplets(r) ? `${TROP_BEAU} ` : absent(r.costOfGoods) ? "Chiffre trop beau, aucun achat n'est connu. " : "";
+
 /** Livraisons reçues sans facture (C19-220) : la même phrase que la page Résultat, `null` s'il n'y en a pas. */
 export const sansFacture = (r: { operatingResult: Figure }) => findUninvoicedWarning(r.operatingResult.warnings);
 

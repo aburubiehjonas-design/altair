@@ -47,7 +47,7 @@ import {
   type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
-import { listSalePayments, listSales, listSalesTotals } from "@/lib/services/finance/sales";
+import { listSalePayments, salesPrint, listSales, listSalesTotals } from "@/lib/services/finance/sales";
 import { familyRulesForMetrics, servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -1353,23 +1353,11 @@ export async function getSalesMetrics(
   const calculer = () => salesMetricsUncached(ctx, establishmentIds, period, suite, dbx);
   // Dans une transaction, un changement annulé ensuite resterait en mémoire : calcul direct.
   if (dbx !== defaultDb || !establishmentIds.length) return calculer();
-  const P = schema.salesPayments,
-    lieux = [...establishmentIds].sort();
+  const lieux = [...establishmentIds].sort();
   return KEPT_METRICS.lire(
     JSON.stringify([ctx.organizationId, lieux, period.from, period.to, suite.withServerDetail]),
     async () => {
-      const lignes = await empreinteDe(dbx, [
-        { suivie: "sales_entries", org: ctx.organizationId, scopes: lieux, jours: period },
-        {
-          table: P,
-          where: and(
-            eq(P.organizationId, ctx.organizationId),
-            inArray(P.establishmentId, lieux),
-            gte(P.businessDate, period.from),
-            lte(P.businessDate, period.to),
-          ),
-        },
-      ]);
+      const lignes = await salesPrint(ctx, lieux, period, dbx);
       // Une nouvelle heure refait le calcul : l'heure « Calculé le » reste vraie, vieille d'une heure au plus.
       const heure = new Date().toISOString().slice(0, 13);
       return JSON.stringify([lignes, heure, families, [...servicePeriods], lastSyncAt, suite.isDemo]);

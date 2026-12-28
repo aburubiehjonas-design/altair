@@ -14,6 +14,7 @@ import { listFields, type PageField } from "./form-fields";
 import { listImages, namedWords, type PageImage } from "./page-objects";
 import { preparePdf, type InputFile, type PreparedPdf } from "./prepare";
 import { sniffFormat } from "./sniff";
+import { drawnNotes, withoutNotes } from "./text-blocks";
 import { readTextLines, type TextLine } from "./text-edit";
 
 export interface PagePreview {
@@ -66,6 +67,8 @@ export interface PageRender {
   lines: TextLine[];
   /** Du texte existe, mais aucune ligne droite : il est affiché couché et ne se corrige pas ainsi. */
   sideways?: boolean;
+  /** Des tampons ou des notes sont dessinés sur la page : leur texte ne se corrige pas ici. */
+  noted?: boolean;
   /** Images et champs de formulaire de la page (vides si la structure du PDF ne se laisse pas lire). */
   images: PageImage[];
   fields: PageField[];
@@ -114,11 +117,20 @@ export async function renderPage(f: InputFile, page: number, reading = false): P
         if (reading) return { ...shown, lines: [], images: [], fields: [] };
         // Page recadrée : un texte rogné reste dans le fichier mais n'est pas à l'écran, il ne se propose donc pas.
         const { page: one, ...objects } = await readObjects(dir, p, n);
-        const lines = (await readTextLines(dir, p.viewPath, n, one ? namedWords(one) : undefined)).filter(
+        // Le texte d'un tampon, d'une note ou d'un champ se dessine au-dessus de la page : il ne se corrige pas avec elle.
+        const drawn = one ? drawnNotes(one) : { notes: false, any: false };
+        const read = await withoutNotes(dir, p.viewPath, drawn.any ? [n] : []);
+        const lines = (await readTextLines(dir, read, n, one ? namedWords(one) : undefined)).filter(
           (l) => l.x + l.w > 0 && l.y + l.h > 0 && l.x < 1 && l.y < 1,
         );
-        const sideways = !lines.length && (await hasText(dir, p.viewPath, n));
-        return { ...shown, lines, ...(sideways ? { sideways } : {}), ...objects };
+        const sideways = !lines.length && (await hasText(dir, read, n));
+        return {
+          ...shown,
+          lines,
+          ...(sideways ? { sideways } : {}),
+          ...(drawn.notes ? { noted: true } : {}),
+          ...objects,
+        };
       }),
     "court",
   );

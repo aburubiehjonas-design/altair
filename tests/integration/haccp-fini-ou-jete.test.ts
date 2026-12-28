@@ -6,7 +6,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
-import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
+import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
@@ -142,5 +142,28 @@ describe("« Fini » ou « Jeté »", () => {
     expect(lot.labels.some((x) => x.id === id)).toBe(true);
     expect(texteSortie(lot.sorties.get(id))).toMatch(/^jeté le /);
     expect(texteDuPdf((await haccpDossier(A.ctx, est, p, now)).bytes)).toContain("jeté");
+  });
+
+  it("les dates limites des jours suivants écartent aussi ce qui est noté", async () => {
+    const id = (
+      await recordTrace(
+        A.ctx,
+        {
+          establishmentId: est,
+          productLabel: "Coulis du week-end",
+          usage: "ouverture",
+          dlc: "2026-03-14",
+          lotNumber: "L9",
+        },
+        null,
+        db,
+        new Date("2026-03-09T10:00:00+01:00"),
+      )
+    ).id;
+    const plusTard = async () =>
+      (await openedProductsLater(A.ctx, est, "2026-03-15", now)).filter((x) => x.id === id).length;
+    expect(await plusTard()).toBe(1);
+    await noterSortie(A.ctx, [id], "jete");
+    expect(await plusTard()).toBe(0);
   });
 });

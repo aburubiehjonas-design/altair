@@ -56,6 +56,7 @@ const PLACE = new PlacePartagee(500_000);
 
 export class LectureGardee<V extends object> {
   private readonly map = new Map<string, { print: string; value: V; weight: number; at: number }>();
+  private readonly enCours = new Map<string, { print: string; lecture: Promise<V> }>();
   /** `poids` : nombre de lignes d'un résultat, compté dans la place partagée. */
   constructor(
     private readonly poids: (v: V) => number,
@@ -71,6 +72,23 @@ export class LectureGardee<V extends object> {
       this.place.servir(hit);
       return hit.value;
     }
+    // La même lecture, à la même empreinte, est déjà en route (l'autre période de la page, un autre écran) : même objet pour
+    // les deux. Deux objets égaux faisaient refaire à l'ouverture suivante tous les calculs gardés avec eux (C10-137).
+    const enRoute = this.enCours.get(key);
+    if (enRoute?.print === print) {
+      const partagee = await enRoute.lecture.catch(() => null);
+      if (partagee) return partagee;
+    }
+    const encours = { print, lecture: this.charger(key, print, at, load) };
+    this.enCours.set(key, encours);
+    try {
+      return await encours.lecture;
+    } finally {
+      if (this.enCours.get(key) === encours) this.enCours.delete(key);
+    }
+  }
+
+  private async charger(key: string, print: string, at: number, load: () => Promise<V>): Promise<V> {
     const value = figer(await load());
     const ancienne = this.map.get(key);
     if (ancienne) this.place.retirer(ancienne);

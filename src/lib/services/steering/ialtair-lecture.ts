@@ -7,7 +7,14 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { lireQuestion, INTENTION } from "@/lib/ialtair/intentions";
 import { lirePeriode, seulementPeriode, periodeParDefaut, periodeRelative } from "@/lib/ialtair/periode";
 import { stockDemande, produitDeSuite, chezQui } from "@/lib/ialtair/filtres";
-import { produitVendu, moisAClasser, demandeNouveaux, demandeDeparts } from "@/lib/ialtair/precision";
+import {
+  produitVendu,
+  moisAClasser,
+  demandeNouveaux,
+  demandeDeparts,
+  paiementDemande,
+  paiementsMoisParMois,
+} from "@/lib/ialtair/precision";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { memeCalcul } from "@/lib/ialtair/savoir";
 import { remplacer } from "@/lib/ialtair/noms";
@@ -266,6 +273,7 @@ export function situerQuestion(
   return { brut, avant, suiteLue, site, rel, rang, posee, l };
 }
 
+const MOIS_PAR_MOIS = /(?<= |^)(?:(?:par|chaque|quel|meilleur|pire) mois|mois par mois|mensuelles)(?= |$)/;
 /** « Et en novembre ? », « et le vin ? », « et Yanis ? » : la question d'avant, sur ce qui change. */
 export async function reprendreConversation(
   e: Omit<Echange, "redite" | "relative" | "ditBrut">,
@@ -294,8 +302,10 @@ export async function reprendreConversation(
     l = { ...l, intentions: [...avant.sujets], autres: [], devine: false };
   // « Et la semaine d'avant ? » part de la période de la réponse précédente.
   // Un classement des mois n'a pas de mois de départ : « et l'an dernier ? » est l'année entière.
+  // « CA par mois », puis « et l'an dernier ? » : l'année aussi, et non ce mois-ci un an avant (C19-442).
+  const tableauDesMois = MOIS_PAR_MOIS.test(avant?.precision ?? "") && / (?:an|annee) /.test(l.texte);
   const base =
-    avant && !rel && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
+    avant && !rel && !tableauDesMois && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
       ? avant.periode
         ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
         : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
@@ -343,5 +353,15 @@ export async function reprendreConversation(
       l = { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };
     }
   }
+  // « Espèces par mois », puis « et la carte ? » : encore le tableau des mois, pour cet autre moyen (C19-446).
+  if (
+    avant?.sujets.includes("paiements") &&
+    paiementsMoisParMois(avant.precision ?? "") &&
+    l.suite &&
+    !relative &&
+    paiementDemande(l.texte) &&
+    lirePeriode(l.texte, today) === null
+  )
+    l = { ...l, texte: `${l.texte} mensuelles` };
   return { l, redite, relative };
 }

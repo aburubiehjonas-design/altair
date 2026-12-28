@@ -98,6 +98,12 @@ function Detail({
               shift », puis dites l&apos;heure oubliée à votre responsable.
             </p>
           )}
+          {c.forgottenIn && !c.eve && (
+            <p className="text-base" data-kiosk-forgotten-in>
+              Votre service commençait à {c.forgottenIn.replace(":", " h ")}. Vous avez travaillé sans pointer votre
+              arrivée ? Dites l&apos;heure à votre responsable.
+            </p>
+          )}
           {longBreak && (
             <p className="text-base" data-kiosk-long-break>
               En pause depuis {longBreak.replace(":", " h ")}. Vous avez déjà repris le travail ? Dites l&apos;heure à

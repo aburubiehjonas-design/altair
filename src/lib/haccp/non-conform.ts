@@ -15,6 +15,10 @@ const LABEL: Record<keyof NonConformCounts, string> = {
   produit: "T° plats",
 };
 
+/** Premier des 7 jours comptés, aujourd'hui compris : la page ouverte et le nombre annoncé portent sur les mêmes (C01-426). */
+export const nonConformFrom = (today: string): string =>
+  new Date(Date.parse(`${today}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
+
 /** Total, détail par registre et page où les trouver ; null si tout est conforme. `today` : journée HACCP (AAAA-MM-JJ). */
 export function nonConformLink(
   counts: NonConformCounts,
@@ -24,8 +28,7 @@ export function nonConformLink(
   const found = (Object.keys(LABEL) as (keyof NonConformCounts)[]).filter((k) => (counts[k] ?? 0) > 0);
   const first = found[0];
   if (!first) return null;
-  const from = new Date(Date.parse(`${today}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-  const q = { e: establishmentId, from, to: today };
+  const q = { e: establishmentId, from: nonConformFrom(today), to: today };
   return {
     total: found.reduce((n, k) => n + counts[k]!, 0),
     hint: found.map((k) => `${LABEL[k]} ${counts[k]}`).join(" · "),

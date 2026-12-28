@@ -34,6 +34,7 @@ import { accidentStops } from "@/lib/services/compliance/accident-stops";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDays } from "@/lib/team/planning";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DOUBLE_GESTE_SECONDES, dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
@@ -89,7 +90,11 @@ export const riskSchema = z
       .union([z.string(), z.null()])
       .optional()
       .transform((v) => (v ?? "").trim() || null)
-      .refine((v) => v === null || isCalendarDay(v), "Échéance invalide"),
+      .refine((v) => v === null || isCalendarDay(v), "Échéance invalide")
+      .superRefine((v, c) => {
+        const far = v && isCalendarDay(v) ? yearTooFar(todayParis(), v) : null;
+        if (far) c.addIssue({ code: "custom", message: far });
+      }),
     actionStatus: z
       .union([z.enum(ACTION_STATUSES.map((s) => s.code) as [string, ...string[]]), z.literal(""), z.null()])
       .optional()

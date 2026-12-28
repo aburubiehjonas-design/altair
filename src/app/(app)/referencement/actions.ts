@@ -12,6 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { GoogleError } from "@/lib/google/business";
+import { NonNoteError } from "@/lib/services/marketing/google-connection";
 import {
   MAX_ADDITIONAL_PHONES,
   MAX_ADDRESS_LINES,
@@ -161,6 +162,7 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
     const m = fail(e);
     if (!kept) return m;
     revalidatePath("/referencement");
+    if (e instanceof NonNoteError) return m;
     return {
       status: "error",
       message: `Enregistré dans ALTAIR, mais pas sur Google : ${e instanceof GoogleError ? e.message : "erreur technique."}`,
@@ -342,6 +344,7 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
     }
   } catch (e) {
     const m = fail(e);
+    if (e instanceof NonNoteError) return m;
     return {
       status: "error",
       message: `Fiche enregistrée dans ALTAIR, mais pas sur Google : ${m.status === "error" ? m.message : "erreur"}`,

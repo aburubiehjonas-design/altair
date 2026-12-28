@@ -129,6 +129,24 @@ describe("Instagram et Facebook", () => {
     expect(await prepared()).toMatchObject([{ source: "saison" }]);
   });
 
+  it("en échec ou retirée partout, elle ne prend pas la place du jour (C04-388)", async () => {
+    await auto({ srcSeasonal: true });
+    const that = { scheduledAt: new Date("2027-02-10T17:00:00Z") };
+    const first = await byHand("Plat du jour", that);
+    const second = await byHand("Dessert du jour", that);
+    expect(await prepared()).toEqual([]);
+    await db.update(P).set({ status: "echec" }).where(eq(P.id, first));
+    expect(await prepared()).toHaveLength(1);
+    await db.delete(P).where(eq(P.source, "saison"));
+    await db.update(P).set({ status: "publie" }).where(eq(P.id, first));
+    expect(await prepared()).toEqual([]);
+    await db
+      .update(P)
+      .set({ external: { instagram: { id: "1", retiree: "2027-02-09T07:00:00Z" } } })
+      .where(eq(P.id, second));
+    expect(await prepared()).toHaveLength(1);
+  });
+
   it("retirée partout, elle n'annonce plus rien ; encore visible sur un réseau, si (C04-383)", async () => {
     await auto({ srcSeasonal: true });
     const at = "2027-02-08T12:00:00Z";

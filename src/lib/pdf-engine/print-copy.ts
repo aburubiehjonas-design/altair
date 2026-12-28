@@ -4,9 +4,10 @@
  * dont l'auteur interdit l'impression, n'est jamais contourné.
  */
 import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { logged } from "@/lib/fallback";
 import { oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { DRAWN_FILE, drawnFields } from "./slide-rewrite";
 
 /** Pages rendues au plus pour un fichier : au-delà, il s'imprime à part. */
 export const PRINT_COPY_MAX_PAGES = 40;
@@ -46,6 +47,23 @@ export function printCopy(bytes: Uint8Array): Promise<PrintCopy> {
         const pages: Uint8Array[] = [];
         for (const n of names) pages.push(await readFile(join(dir, n)));
         return { pages };
+      }),
+    "rapide",
+  );
+}
+
+/**
+ * Même PDF, ce qui est écrit dans ses champs et ses tampons dessiné dans la page ; null si qpdf n'y arrive pas sans rien
+ * perdre. Réuni à d'autres fichiers, un formulaire perd ses champs : un Cerfa rempli s'affichait vide (C05-177).
+ */
+export function drawnForm(bytes: Uint8Array): Promise<Uint8Array | null> {
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const file = join(dir, "document.pdf");
+        await writeFile(file, bytes, { mode: 0o600 });
+        const drawn = await drawnFields(dir, file);
+        return basename(drawn) === DRAWN_FILE ? new Uint8Array(await readFile(drawn)) : null;
       }),
     "rapide",
   );

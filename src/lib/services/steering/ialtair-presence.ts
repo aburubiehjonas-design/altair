@@ -769,7 +769,14 @@ export async function joursTravailles(d: Demande, equipe: readonly Fiche[], from
             ),
           ),
         db
-          .select({ employeeId: E.employeeId, kind: E.kind, at: E.at, status: E.status, day: E.day })
+          .select({
+            employeeId: E.employeeId,
+            establishmentId: E.establishmentId,
+            kind: E.kind,
+            at: E.at,
+            status: E.status,
+            day: E.day,
+          })
           .from(E)
           .where(
             and(

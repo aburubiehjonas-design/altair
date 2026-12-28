@@ -43,6 +43,7 @@ import {
   closedWeekdaysBookable,
 } from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
+import { replyHold } from "@/lib/services/marketing/avis-auto-actions";
 import { adsRunning, pausedAutomatics, socialAutoStopped, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { monthlyReportSetting } from "@/lib/services/marketing/monthly-report";
@@ -64,6 +65,14 @@ export interface TodayAlert {
 async function pausedAlerts(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
   const { replies, posts } = await pausedAutomatics(ctx, establishmentId, dbx);
   const out: TodayAlert[] = [];
+  // Connexion coupée : `googleAlerts` le dit déjà.
+  const hold = await replyHold(ctx, dbx);
+  if (hold?.kind === "arret")
+    out.push({
+      tone: "warning",
+      text: "Arrêt d'urgence actif : ni réponse aux avis ni actualité ne part sur Google. L'assistance ALTAIR peut le lever.",
+      href: "/reputation",
+    });
   if (replies)
     out.push({
       tone: "warning",

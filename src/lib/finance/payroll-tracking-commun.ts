@@ -26,6 +26,11 @@ export interface TrackingRow {
 }
 export interface PlannedRow extends TrackingRow {
   published: boolean;
+  /**
+   * Journée validée à moitié et sans pointage : seuls ses services validés ont un réel (C02-293). Absent : le réel est connu
+   * dès que la personne en a un ce jour-là.
+   */
+  confirmed?: boolean;
 }
 /**
  * Élément de rémunération hors heures (FIN-PAYROLL-014) : prime saisie, ou repas pris sur place (avantage en nature,

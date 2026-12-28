@@ -29,6 +29,8 @@ const A_LA_DATE: Partial<Record<Registre, string>> = {
   plats: "les controles de plats",
   listes: "les checklists de",
   analyses: "les analyses du labo de",
+  bilan: "le bilan haccp de",
+  temoins: "les plats temoins de",
 };
 const GESTE: Partial<Record<Registre, string>> = {
   ecarts: "comment traiter un ecart",
@@ -44,15 +46,89 @@ const GESTE: Partial<Record<Registre, string>> = {
   refroidissements: "comment faire un refroidissement",
 };
 
-/** La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. */
-export function suiteDuRegistre(texte: string, avant: string | null | undefined): string | null {
+/** « Je fais quoi ? », « c'est grave ? » : la consigne du registre, jamais les tâches du jour ni les ventes (C01-441). */
+const QUE_FAIRE =
+  /^(?:et )?(?:(?:alors |donc )?(?:je|on) (?:fais?|dois faire) quoi|(?:que|quoi) faire|qu est ce que? (?:je|on) (?:fais?|dois faire)|c est grave)(?: maintenant| alors| du coup)?$/;
+const CONSIGNE: Partial<Record<Registre, string>> = {
+  releves: "que faire si un frigo est trop chaud",
+  malades: "que faire si un client est malade",
+  sondes: "que faire si une sonde ne repond plus",
+  entames: "que faire d un produit perime",
+  ecarts: "comment traiter un ecart",
+  refusees: "comment controler une livraison",
+  thermometres: "comment verifier un thermometre",
+};
+/** « Lesquelles ? », « pourquoi ? », « qui doit les faire ? » : la même liste, qui porte déjà le détail demandé (C01-442). */
+const DETAIL =
+  /^(?:et )?(?:(?:c est )?(?:lesquel(?:le)?s|laquelle|lequel)(?: (?:sont|est|c est|etai(?:en)?t))?(?: (?:en retard|la plus recente|le plus recent|la derniere|le dernier|mauvaise?s?|pas bonne?s?|hors limites?|trop chaude?s?|muettes?|a verifier|concernee?s?))?|pourquoi|pour quelle raison|(?:c est )?a cause de quoi|qu est ce qui a change|qui doit les faire|par quoi (?:je|on) commence|(?:et )?qui ne l est pas)$/;
+const DETAILLES: readonly Registre[] = [
+  "refusees",
+  "sondes",
+  "nettoyage",
+  "pms",
+  "pret",
+  "releves",
+  "personnel",
+  "thermometres",
+  "ecarts",
+  "oublis",
+  "entames",
+];
+/** « Et des frigos ? » après « quels écarts viennent des huiles ? » ; « et le nettoyage ? » après les jours oubliés (C01-443). */
+const AUTRE_CONTROLE =
+  /^et (?:(?:pour|sur|des|de|du|les|le|la|l) )*(frigos?|congelateurs?|temperatures?|releves?|huiles?|friteuses?|nettoyages?|nuisibles?|refroidissements?|thermometres?|labo|checklists?)$/;
+
+const CELUI_D_AVANT = /^(?:et )?(?:celui|ceux|l ecart) d avant$/;
+
+/** Les questions d'huile, de températures ou de nuisibles qui n'ont pas de registre à elles. */
+function suiteSansRegistre(texte: string, avant: string): string | null {
+  if (avant === "comment traiter un ecart") return CELUI_D_AVANT.test(texte) ? "les ecarts ce mois ci" : null;
+  if (/(?<= |^)(?:huiles?|friteuses?)(?= |$)/.test(avant)) {
+    if (
+      /^(?:et )?(?:(?:c est )?quand (?:est ce qu )?(?:on l a|l a t on|on la|elle a ete) changee?|(?:il )?(?:faut|on doit|je dois) (?:il )?(?:la )?changer?|(?:la )?derniere fois)$/.test(
+        texte,
+      )
+    )
+      return "quand changer l huile de friteuse";
+    return null;
+  }
+  if (/(?<= |^)(?:deratis\w*|nuisibles?)(?= |$)/.test(avant)) {
+    if (/^(?:et )?(?:(?:c est quoi|quel est) )?(?:son|leur|le) (?:telephone|numero|contact)$/.test(texte))
+      return "le contrat nuisibles se termine quand";
+    return /^et (?:(?:pour|le|du) )*labo(?:ratoire)?$/.test(texte) ? "quand est la prochaine analyse" : null;
+  }
+  if (/^(?:les |des |mes )?temperatures? (?:d |de |du |des )?(?:frigos? )?/.test(avant)) {
+    if (QUE_FAIRE.test(texte)) return CONSIGNE.releves!;
+    if (DETAIL.test(texte) && /^(?:et )?lesquel/.test(texte)) return avant;
+  }
+  return null;
+}
+
+/**
+ * La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. `registreLu` : la réponse
+ * d'avant venait bien d'un registre. « Mon food cost est bon ? » a la forme de « la crème est bonne ? », mais « et les
+ * boissons ? » y parle du coût, pas d'une étiquette.
+ */
+export function suiteDuRegistre(texte: string, avant: string | null | undefined, registreLu = true): string | null {
   if (!avant) return null;
-  const nom = suiteDuNom(texte, avant);
+  const nom = registreLu ? suiteDuNom(texte, avant) : null;
   if (nom) return nom;
   const registre = registreDemande(avant);
-  if (!registre) return suiteDuProduit(texte, avant);
+  if (!registre) return (registreLu ? suiteDuProduit(texte, avant) : null) ?? suiteSansRegistre(texte, avant);
+  const autre = AUTRE_CONTROLE.exec(texte)?.[1];
+  if (autre && registre === "ecarts") return `quels ecarts sur les ${autre}`;
+  if (autre && registre === "oublis") return `quels jours on a oublie les ${autre}`;
   const date = DATE.exec(texte)?.[1];
   if (date) {
+    // Le classement des frigos et les produits à jeter gardent leur question, à l'autre date (C01-443).
+    if (registre === "releves" && /(?<= )le plus(?= )/.test(avant))
+      return `quel frigo a eu le plus de releves hors limites ${date}`;
+    if (registre === "entames" && /^(?:cette semaine|(?:la )?semaine prochaine)$/.test(date))
+      return `quels produits periment ${date}`;
+    if (registre === "oublis") {
+      const quoi = /oublie (?:les |des )?([a-z]+)/.exec(avant)?.[1];
+      return `quels jours on a oublie les ${quoi ?? "releves"} ${date}`;
+    }
     if (registre === "refroidissements")
       return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
     const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
@@ -68,6 +144,10 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined)
     if (registre === "receptions" || registre === "refusees") return "quelles livraisons ont ete refusees";
     if (registre === "refroidissements") return "quels refroidissements ont ete rates";
   }
+  if (QUE_FAIRE.test(texte) && CONSIGNE[registre]) return CONSIGNE[registre]!;
+  if (DETAIL.test(texte) && DETAILLES.includes(registre)) return avant;
+  // « Et celui d'avant ? » après le dernier écart : les écarts du mois, du plus récent au plus ancien.
+  if (registre === "ecarts" && CELUI_D_AVANT.test(texte)) return "les ecarts ce mois ci";
   if (COMMENT.test(texte)) return GESTE[registre] ?? null;
   if (registre === "listes") {
     const moment = /^(?:et )?(?:(?:pour|celle|a|de|d) )*(?:la |l )?(ouverture|fermeture)$/.exec(texte)?.[1];
@@ -157,4 +237,40 @@ function suiteDuProduit(texte: string, avant: string): string | null {
   if (quoi?.[1] || (nom && p.quoi === "lot")) return `numero de lot de la ${objet}`;
   if (quoi?.[3] || (nom && p.quoi === "ouvert")) return `la ${objet} a ete ouverte quand`;
   return `c est quand la dlc de la ${objet}`;
+}
+
+/** La question sans le nom d'établissement qu'elle porte : « les écarts du mois à Café Démo » se lit comme « les écarts du mois » (C01-448). */
+export function sansSite(texte: string, noms: readonly string[]): string {
+  let sujet = ` ${texte} `;
+  for (const n of [...noms].sort((a, b) => b.length - a.length)) {
+    // Un nom d'un seul mot court (« Bar ») pourrait être un mot de la question.
+    if (n.length < 3) continue;
+    sujet = sujet
+      .replace(` a ${n} `, " ")
+      .replace(` au ${n} `, " ")
+      .replace(` pour ${n} `, " ")
+      .replace(` chez ${n} `, " ");
+  }
+  return sujet.trim();
+}
+
+/**
+ * « Et Café Démo ? » après « quels écarts restent à traiter ? » : le même registre dans l'autre établissement. Sans cela, la réponse
+ * donnait les contrôles du jour, et « aucun contrôle prévu » se lisait comme « aucun écart » (C01-446).
+ */
+export function suiteDuSite(texte: string, avant: string | null | undefined, noms: readonly string[]): string | null {
+  if (!avant || noms.length < 2) return null;
+  const dit =
+    /^(?:et |ok |alors )*(?:(?:a|au|aux|pour|chez|dans|de|du|celui|celle|ceux|sur) )*(?:le |la |les |l )?(.+)$/.exec(
+      texte,
+    )?.[1];
+  if (!dit || dit.length < 3) return null;
+  const mots = dit.split(" ");
+  const cites = noms.filter((n) => mots.every((m) => n.split(" ").includes(m)));
+  const site = noms.find((n) => n === dit) ?? (cites.length === 1 ? cites[0]! : null);
+  if (!site) return null;
+  const sujet = sansSite(avant, noms);
+  const seul = /(?<= |^)(?:deratis\w*|nuisibles?|huiles?|friteuses?)(?= |$)/.test(sujet);
+  if (!seul && !registreDemande(sujet) && !nommeDansRegistre(sujet) && !produitEtiquete(sujet)) return null;
+  return `${sujet} a ${site}`;
 }

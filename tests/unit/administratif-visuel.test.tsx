@@ -70,7 +70,7 @@ describe("Administratif, tour 36", () => {
       Object.fromEntries(ACTIVITY_QUESTIONS.map((q) => [q.flag, v])) as unknown as Activity;
     const ask = (activity: Activity, editable = true) =>
       renderToStaticMarkup(<ActivityAsk activity={activity} est="e1" editable={editable} />);
-    expect(ask(flags(null))).toContain("5 réponses à donner");
+    expect(ask(flags(null))).toContain("7 réponses à donner");
     expect(ask(flags(null))).toContain("/administratif/controles?e=e1&amp;activite=1");
     expect(ask({ ...flags(true), terrace: null })).toContain("(terrasse)");
     expect(ask(flags(false))).toBe("");

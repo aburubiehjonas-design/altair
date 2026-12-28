@@ -41,6 +41,7 @@ import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { debitStaysNote } from "@/lib/services/billing/accounts";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
+import { tellAccessClosed } from "@/lib/services/team/depart-annonce";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -813,6 +814,12 @@ export async function removeMember(
   await dbx.transaction(async (tx) => {
     const m = await loadMember(ctx, membershipId, tx, true);
     if (opts.keepDevices) await takeOverDevices(ctx, m.m.userId, tx);
+    // Salarié avec des documents dans son espace : il apprend comment les garder.
+    const files = await tx
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, m.m.userId)));
+    for (const f of files) await tellAccessClosed(tx, ctx.organizationId, { id: f.id, userId: m.m.userId }, true);
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, membershipId));
     await closeInvites(tx, m.m.userId, ctx.organizationId);
     await tx
