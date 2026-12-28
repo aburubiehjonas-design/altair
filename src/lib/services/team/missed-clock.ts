@@ -187,7 +187,8 @@ export async function runMissedClockAlerts(
               ? `Oubli de pointage ${aLieu(estName)} : ${list[0]!.p!.firstName} ${list[0]!.p!.lastName.toUpperCase()}`
               : `Oublis de pointage ${aLieu(estName)} : ${list.length} salariés`,
           body: label,
-          href: `/pointeuse/emargement?e=${est}`,
+          // Le jour du service : lue le lendemain, l'alerte ouvrait la feuille du jour, sans les absents (C16-302).
+          href: `/pointeuse/emargement?e=${est}&d=${day}`,
           email: false,
         });
         return list.length;

@@ -26,6 +26,7 @@ import {
   lostText,
   whoIsOn,
   customerHurt,
+  someoneInDanger,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -419,6 +420,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: [],
+    when: someoneInDanger,
+    text: "Appelez tout de suite le 15 ou le 112, et suivez ce qu'on vous dit au téléphone. Ensuite, notez l'heure et les témoins. Si c'est un salarié, l'accident du travail se déclare sous 48 heures.",
+  },
+  {
+    words: [],
     when: customerHurt,
     text: "ALTAIR ne déclare pas l'accident d'un client. En cas d'urgence, appelez le 15 ou le 112. Notez ensuite la date, l'heure, les témoins et ses coordonnées, puis prévenez l'assurance du restaurant sous 5 jours.",
   },
@@ -692,6 +698,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
+    words: [],
+    when: someoneInDanger,
+    text: "Appelez tout de suite le 15 ou le 112, et suivez ce qu'on vous dit au téléphone. Prévenez aussi votre responsable.",
+  },
+  {
     // Tour 98 : la durée vient de `sessionTtlMs` (services/core/auth.ts) : quelques heures dans un navigateur, 30 à 90 jours dans l'application.
     words: [
       "me reconnecter",
@@ -727,10 +738,11 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "partir de ce restaurant",
       "quitter mon travail",
       "arrêter de travailler ici",
+      "préavis",
     ],
     // « J'arrête le mois prochain » : la date est déjà retirée de la question.
     when: (asked) => / j arrete (?:tout )?$/.test(asked),
-    text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
+    text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre. Demandez-lui aussi la durée du préavis : elle dépend de votre ancienneté.",
   },
   {
     // Tour 95 : la demande est partie, le salarié attend. On lui proposait d'en envoyer une autre.
@@ -803,6 +815,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "installer l'application",
       "l'appli sur mon téléphone",
       "télécharger l'appli",
+      "installer l'appli",
+      "installer altair",
     ],
     text: "Cherchez « ALTAIR Planning » dans l'App Store ou sur Google Play, puis connectez-vous avec votre compte.",
   },

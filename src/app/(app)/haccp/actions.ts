@@ -152,6 +152,8 @@ type OfflineReply = {
   message: string;
   /** Relevés de la tournée que le serveur n'a pas pu prendre : ils restent sur l'appareil, avec leur motif. */
   refused?: { clientRef: string; reason: string }[];
+  /** Mesures hors plage : l'écart s'ouvre à l'envoi, longtemps après le geste, il faut donc le dire. */
+  nonConform?: number;
 };
 const FOR_ANOTHER: OfflineReply = { ok: false, retry: false, other: true, message: "Saisie d'un autre compte." };
 
@@ -182,6 +184,7 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
         ? `${pluriel(r.count, "relevé saisi")} hors ligne ${Number(r.count) > 1 ? "envoyés" : "envoyé"}.`
         : "Relevés hors ligne déjà reçus.",
       refused: "refused" in r ? r.refused : undefined,
+      nonConform: r.nonConform + (r.knownBad ?? 0),
     };
   } catch (e) {
     const f = toError(e);
@@ -208,6 +211,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
       clientRef: String(item?.id ?? ""),
     };
     const p = item?.payload;
+    let conform = true;
     if (p?.kind === "nettoyage") {
       await recordCleaning(ctx, {
         establishmentId: String(item.establishmentId ?? ""),
@@ -231,14 +235,15 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
       };
       if (p.finish) {
         // Une fin déjà reçue (renvoi après une coupure) est reconnue par le service ; une autre mesure est dite, jamais tue.
-        await finishCooling(ctx, {
+        const fin = await finishCooling(ctx, {
           ...input,
           correctiveAction: String(p.correctiveAction ?? ""),
           comment: String(p.note ?? ""),
         });
+        conform = fin.conform !== false;
       } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
     } else if (p?.kind === "huile") {
-      await recordOilCheck(ctx, {
+      const huile = await recordOilCheck(ctx, {
         establishmentId: String(item.establishmentId ?? ""),
         equipmentId: String(p.equipmentId ?? ""),
         kind: String(p.checkKind ?? "") as "controle",
@@ -248,6 +253,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
         comment: String(p.comment ?? ""),
         offline,
       });
+      conform = huile.conform !== false;
     } else
       return {
         ok: false,
@@ -255,7 +261,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
         message: "Une saisie gardée hors connexion n'a pas pu être lue : refaites-la.",
       };
     revalidatePath("/haccp", "layout");
-    return { ok: true, retry: false, message: "Envoyé." };
+    return { ok: true, retry: false, message: "Envoyé.", nonConform: conform ? 0 : 1 };
   } catch (e) {
     const f = toError(e);
     return {

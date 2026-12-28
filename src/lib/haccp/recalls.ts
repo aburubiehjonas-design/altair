@@ -69,6 +69,13 @@ export function normalizeGtin(v: string | null | undefined): string | null {
   return d.padStart(14, "0");
 }
 
+/**
+ * Même produit, vendu à l'unité ou en carton : le carton porte un premier chiffre de 1 à 8 et une autre clé de contrôle, les
+ * douze chiffres entre les deux sont ceux de l'unité. La fiche officielle cite l'unité, le catalogue a parfois le code scanné
+ * sur le carton : le rappel passait inaperçu (C01-384). 9 = poids variable, comparé en entier.
+ */
+export const memeProduit = (gtin14: string): string => (gtin14.startsWith("9") ? gtin14 : gtin14.slice(1, 13));
+
 /** Mention « tous les lots », « tous lots », « l'ensemble des lots » : pas un numéro de lot. */
 const ALL_LOTS =
   /^\s*(tous\s+(les\s+)?lots?|toutes?|tous|l['’]?\s*ensemble\s+des\s+lots|ensemble\s+des\s+lots|lots?\s+concern[ée]s?\s*:?\s*tous)\s*$/i;
@@ -196,6 +203,7 @@ export function matchRecall(
   products: RecallProduct[],
 ): RecallMatch | null {
   const gtins = new Set(recall.gtins),
+    memes = new Set(recall.gtins.map(memeProduit)),
     lots = new Set(recall.lots.map(sameLotKey));
   const brandKw = keywords(recall.brand);
   const labelKw = new Set([...keywords(recall.label), ...keywords(recall.references)]);
@@ -204,13 +212,14 @@ export function matchRecall(
   for (const p of products) {
     const g = normalizeGtin(p.barcode);
     const lotHit = lotsIn(p.lot).some((l) => lots.has(sameLotKey(l)));
-    if (g && gtins.has(g)) {
+    if (g && memes.has(memeProduit(g))) {
+      const code = gtins.has(g) ? "code-barres" : "code-barres du carton ou de l'unité";
       hits.push({
         p,
         s: lotHit || !lots.size ? "certain" : "probable",
         why: lotHit
-          ? `code-barres et lot ${p.lot} identiques`
-          : `code-barres ${p.barcode} identique${lots.size ? " (lot à contrôler)" : ""}`,
+          ? `${code} et lot ${p.lot} identiques`
+          : `${code} ${p.barcode} identique${lots.size ? " (lot à contrôler)" : ""}`,
       });
       continue;
     }

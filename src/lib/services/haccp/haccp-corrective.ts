@@ -16,7 +16,7 @@ import { aLieu } from "@/lib/format/lieu";
 import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
@@ -503,6 +503,8 @@ export async function listCorrectiveActions(
     status?: "ouvertes" | "closes" | "toutes";
     limit?: number;
     offset?: number;
+    /** Écarts à traiter, du plus ancien au plus récent. */
+    oldest?: boolean;
     /** Dossier de contrôle : écarts détectés sur la période, et ceux d'avant encore à traiter quand elle commence. */
     period?: { from: string; to: string };
   } = {},
@@ -540,7 +542,12 @@ export async function listCorrectiveActions(
           : undefined,
       ),
     )
-    .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt), desc(CA.id))
+    .orderBy(
+      // Actions proposées en tête (C16-304) : elles attendent la réponse du responsable, et l'alerte « à valider » ouvre cette liste.
+      ...(opts.status === "ouvertes" ? [desc(isNotNull(CA.proposedAt))] : []),
+      opts.status === "closes" ? desc(CA.closedAt) : opts.oldest ? asc(CA.detectedAt) : desc(CA.detectedAt),
+      desc(CA.id),
+    )
     .limit(opts.limit ?? 500)
     .offset(opts.offset ?? 0);
 }
@@ -1237,7 +1244,8 @@ export async function runCorrectiveReminders(
           // Le message dit tout ce qui reste ouvert, la nouveauté d'abord, et remplace le précédent chez les mêmes personnes.
           const all = [...fresh, ...due.filter(({ r, step }) => !keys.has(`ca:${r.id}:${step.key}`))];
           const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
-          const href = `/haccp/actions-correctives?e=${est}`;
+          // Les plus anciens d'abord (C16-304) : ce sont eux que la relance nomme, et ils étaient en dernière page.
+          const href = `/haccp/actions-correctives?e=${est}&tri=anciens`;
           await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
           const r = await dispatchNotification(tx, org, who, {
             category: "hygiene",

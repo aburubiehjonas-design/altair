@@ -544,6 +544,7 @@ export async function restoreSafetyDevice(ctx: AccessContext, id: string, dbx: D
       after: { kind: row.kind, location: row.location },
     });
   });
+  return row;
 }
 
 /** Moyens de secours retirés, le plus récent d'abord : pour les remettre sans les ressaisir. */
@@ -922,12 +923,19 @@ async function activeVersion(ctx: AccessContext, establishmentId: string, record
   return rows.find((x) => x.no !== recordNo && family.has(x.no) && !x.cancelledAt)?.no ?? null;
 }
 
-/** Remet un accident annulé par erreur, avec son numéro et son récit d'origine (C06-075). */
+/** Remet un accident annulé par erreur, avec son numéro et son récit d'origine (C06-075). Rend la ligne remise. */
 export async function restoreAccident(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
   const [row] = await dbx
-    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo, personName: A.personName })
+    .select({
+      id: A.id,
+      establishmentId: A.establishmentId,
+      recordNo: A.recordNo,
+      employeeId: A.employeeId,
+      personName: A.personName,
+      occurredOn: A.occurredOn,
+    })
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!row) throw new NotFoundError("Accident introuvable.");
@@ -953,6 +961,7 @@ export async function restoreAccident(ctx: AccessContext, id: string, dbx: DB = 
       after: { recordNo: row.recordNo },
     });
   });
+  return row;
 }
 
 /* ───────────── PDF ───────────── */

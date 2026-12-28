@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
+import { CommentairesARepondre } from "./commentaires-a-repondre";
 import { AvisARelire, AvisParMois, Chiffres, GestesRapides, GroupesAVenir, Publications } from "./aujourdhui-parties";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
@@ -71,6 +73,11 @@ export default async function MarketingTodayPage({
       {t.groups && (t.groups.next.length > 0 || t.groups.toValidate > 0) && <GroupesAVenir groups={t.groups} e={e} />}
 
       {t.social && <Publications t={t} e={e} />}
+      {t.social && hasPermission(s.ctx, "marketing.manage") && (
+        <Suspense key={est.id} fallback={null}>
+          <CommentairesARepondre ctx={s.ctx} establishmentId={est.id} />
+        </Suspense>
+      )}
 
       {inApp && (
         <p className="mt-2 text-center text-xs text-muted" data-today-desktop>
