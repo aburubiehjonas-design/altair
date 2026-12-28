@@ -495,6 +495,45 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
   });
 
+  it("dates en tableau : chaque intitulé retrouve la sienne, sinon rien n'est deviné (C05-174)", () => {
+    const cases: [string, string | null, string | null][] = [
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite   Prochaine visite\n08/04/2026   08/04/2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+      ["RAPPORT EXTINCTEURS\nDate de la visite\nProchaine visite\n08/04/2026\n08/04/2027", "2026-04-08", "2027-04-08"],
+      ["Attestation d'assurance\nDate d'effet   Date d'échéance\n01/01/2026   31/12/2026", null, "2026-12-31"],
+      ["PERMIS D'EXPLOITATION\nDélivré le   Valable jusqu'au\n20/05/2024   19/05/2034", "2024-05-20", "2034-05-19"],
+      [
+        "CERTIFICAT DE DEGRAISSAGE\nIntervention le | Prochaine intervention le\n14/09/2026 | 14/03/2027",
+        "2026-09-14",
+        "2027-03-14",
+      ],
+      ["Installations électriques\nDate de la visite   Visite précédente\n24/02/2026   20/02/2025", "2026-02-24", null],
+      [
+        "Installation de gaz\nTechnicien   Date du contrôle   Prochain contrôle\nA. Fictif   15 juin 2026   15 juin 2027",
+        "2026-06-15",
+        "2027-06-15",
+      ],
+      // Une seule date pour deux intitulés : à la personne de dire laquelle.
+      ["RAPPORT EXTINCTEURS\nDate de la visite\nProchaine visite\n08/04/2026", null, null],
+      // Dates déjà annoncées sur leur ligne : lues comme avant.
+      [
+        "Attestation d'assurance\nDate d'effet, échéance et date de signature\nValable du 01/01/2026 au 31/12/2026\nFait à Paris, le 05/01/2026",
+        "2026-01-05",
+        "2026-12-31",
+      ],
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite : 08/04/2026\nProchaine visite :\n08/04/2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+    ];
+    for (const [text, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toMatchObject({ issuedOn, expiresOn });
+  });
+
   it("un papier qui nomme une pièce sans l'être ne prend pas sa place (C05-170)", () => {
     const none: [string, string][] = [
       ["DEVIS N° D-204\nNettoyage complet hotte et gaine\nDate 02/10/2026", "scan.pdf"],

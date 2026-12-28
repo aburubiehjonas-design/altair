@@ -318,6 +318,49 @@ function controlDate(body: string, raw: string): string | null {
   );
 }
 
+/**
+ * Tableau : les intitulés sur une ligne (ou l'un sous l'autre), les dates en dessous. Lus à la suite, « Date de la visite,
+ * Prochaine visite, 08/04/2026, 08/04/2027 » donnaient la date de la visite comme échéance : un papier neuf semblait périmé
+ * (C05-174). Autant d'intitulés que de dates : chacun retrouve la sienne. Sinon les intitulés sont ignorés, rien n'est deviné.
+ */
+const COLUMN = new RegExp(
+  String.raw`\b(?:(?:date (?:de |du |d'|des )?(?:la |l'|votre )?)?(?:${NEXT}|(?:derniere?|precedente?)s? ${ACT}|${ACT} precedente?s?)(?: le)?|dates? (?:de |du |d'|des )(?:la |l'|fin de |debut de |fin d'|debut d')?[a-z]{4,}|(?:delivre|etabli|effectue|realise|fait|signe|emis|expire|valide|valable)e?s? (?:le|depuis le|jusqu'au)|${ACT} (?:le|du)|a (?:renouveler|verifier|controler|refaire|revoir) (?:avant le|avant|au plus tard le|au plus tard|le)|expiration|echeance|effet|debut|fin|date)(?![a-z])`,
+  "g",
+);
+const ANY_DATE = new RegExp(String.raw`(?<![\w/.-])${DATE}`, "g");
+const ONLY_DATE = new RegExp(String.raw`^(?:le )?${DATE}\.?$`);
+function columnsPaired(text: string): string {
+  const lines = text.split(/\r?\n/),
+    plainLines = lines.map((l) => (l.length > 300 ? "" : legible(l).trim()));
+  const datesOf = (l: string) => [...l.matchAll(ANY_DATE)].map((m) => m[0]);
+  const labelsOf = (l: string) => (/\d{2}/.test(l) || l.length > 160 ? [] : [...l.matchAll(COLUMN)].map((m) => m[0]));
+  for (let i = 1; i < lines.length; i++) {
+    let dates = datesOf(plainLines[i]!),
+      last = i;
+    if (!dates.length) continue;
+    const alone = dates.length === 1 && ONLY_DATE.test(plainLines[i]!);
+    if (dates.length === 1 && !alone) continue;
+    // Des dates déjà annoncées sur leur ligne (« valable du … au … ») se lisent telles quelles.
+    if (!alone && (/ au /.test(plainLines[i]!) || plainLines[i]!.search(COLUMN) >= 0)) continue;
+    // L'un sous l'autre : on remonte les lignes qui ne sont qu'un intitulé, on descend celles qui ne sont qu'une date.
+    let first = i - 1;
+    if (alone) {
+      while (last + 1 < lines.length && ONLY_DATE.test(plainLines[last + 1]!)) last++;
+      dates = plainLines.slice(i, last + 1).flatMap(datesOf);
+      while (first > 0 && first > i - 6 && plainLines[first]!.length < 50 && labelsOf(plainLines[first - 1]!).length)
+        first--;
+    }
+    const labels = plainLines.slice(first, i).flatMap(labelsOf);
+    if (labels.length >= 2) {
+      for (let k = first; k <= last; k++) lines[k] = "";
+      lines[i] =
+        labels.length === dates.length ? labels.map((l, k) => `${l} : ${dates[k]!}.`).join("\n") : dates.join(" ; ");
+    }
+    i = last;
+  }
+  return lines.join("\n");
+}
+
 const LIFESPAN = new RegExp(
   String.raw`\bduree de la (?:personne morale|societe)\b[^0-9]{0,40}(?:\d{2} (?:ans|annees)(?:(?!\bfaite? |\bsignee? )[^0-9]){0,90})?${DATE}(?:[^0-9]{0,40}\bjusqu'au ${DATE})?`,
   "g",
@@ -383,7 +426,8 @@ const NEVER_EXPIRES = new Set(["paie", "z", "rel"]);
 /** « Vérification du 25 au 26 août 2027 » : le dernier jour porte la date. */
 const DAY_RANGE = new RegExp(String.raw`\bdu \d{1,2}(?:er)? au (?=\d{1,2} (?:${MONTHS.join("|")}) \d{4})`, "g");
 
-export function guessDocument(text: string, fileName: string): DocumentGuess {
+export function guessDocument(raw: string, fileName: string): DocumentGuess {
+  const text = columnsPaired(raw);
   // « 2027-05-04 », la date des logiciels : remise dans l'ordre français, sauf dans un numéro (« F-2026-12-01 »).
   const body = legible(text)
       .replace(/(?<![\w./-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])/g, "$3/$2/$1")
