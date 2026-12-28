@@ -35,6 +35,7 @@ const le = (at: Date) => `le ${nomJour(todayParis(at))} ${frDate(at)} à ${fmtTi
 const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",").replace("-", "−")} °C`;
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
+const EXTREME = /(?<= |^)la plus (haute|elevee|chaude|basse|froide)(?= |$)/;
 const objet = (phrase: string) => {
   // « Trop chauds » décrit l'appareil, il ne le nomme pas ; « 4,5 degrés » est la limite et « 2026 » la période.
   const texte = phrase
@@ -316,13 +317,24 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
   // « Quel frigo a le plus de relevés hors limites ? » : un classement se lit sur la durée, pas sur aujourd'hui (C01-436).
   const classe = /(?<= |^)le plus (?:de |souvent )/.test(d0.texte);
   const d = (compte || classe) && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
+  // « La plus haute du frigo hier » : le vrai extrême de la période, jamais le dernier relevé (CA01-16).
+  const extreme = EXTREME.exec(d.texte)?.[1] ?? null;
   const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  const jourMeme = extreme && !/(?<= |^)ce (?:matin|midi|soir)(?= |$)/.test(d.texte) ? d.periode : null;
   // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
-  const passee =
-    lue && lue.nature !== "jour" && lue.period.to === addDaysIso(d.today, -1)
+  const passee = jourMeme
+    ? {
+        ...jourMeme,
+        period: {
+          from: jourMeme.entiere.from,
+          to: jourMeme.entiere.to < d.today ? jourMeme.entiere.to : d.today,
+        },
+        enCours: false,
+      }
+    : lue && lue.nature !== "jour" && lue.period.to === addDaysIso(d.today, -1)
       ? { ...lue, period: { from: lue.period.from, to: d.today }, enCours: false }
       : lue;
-  const mot = classe ? null : objet(d.texte);
+  const mot = classe ? null : objet(d.texte.replace(EXTREME, ""));
   const vise = (nom: string) => !mot || correspond(nom, mot);
   const base = {
     titre: mot ? `Températures : ${mot}` : "Températures relevées",
@@ -343,6 +355,9 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
     // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
     const au = par.reduce((n, x) => n + x.above, 0);
     const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
+    const froid = !!extreme && /^(?:basse|froide)$/.test(extreme);
+    const plusBas = [...par].sort((a, b) => toDecimal(a.min).comparedTo(toDecimal(b.min)))[0];
+    const bout = froid ? plusBas : plusHaut;
     const hors = par.reduce((n, x) => n + x.nonConform, 0);
     const total = par.reduce((n, x) => n + x.n, 0);
     const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
@@ -353,11 +368,13 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
           ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${nombre(total)}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
           : total === 1
             ? `${avecSite(d, par.find((x) => x.n)!.establishmentName, par.find((x) => x.n)!.equipmentName)} : ${degres(par.find((x) => x.n)!.max)}, un seul relevé sur cette période. C'est ${hors ? "hors des limites" : "dans les limites"}.`
-            : total
-              ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.${premier ? ` Le plus souvent hors limites : ${avecSite(d, premier.establishmentName, premier.equipmentName)} (${premier.nonConform} fois).` : ""}`
-              : tous.length && mot
-                ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
-                : "Aucune température n'a été relevée sur cette période.",
+            : total && extreme
+              ? `${froid ? "Le plus bas" : "Le plus haut"} : ${avecSite(d, bout!.establishmentName, bout!.equipmentName)}, ${degres(froid ? bout!.min : bout!.max)}, ${le(new Date(froid ? bout!.minAt : bout!.maxAt))}. ${pluriel(total, "relevé")} sur cette période, ${hors ? `dont ${hors} hors limites` : "tous dans les limites"}.`
+              : total
+                ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.${premier ? ` Le plus souvent hors limites : ${avecSite(d, premier.establishmentName, premier.equipmentName)} (${premier.nonConform} fois).` : ""}`
+                : tous.length && mot
+                  ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
+                  : "Aucune température n'a été relevée sur cette période.",
       certitude: total ? "sure" : "absente",
       ...(total
         ? {

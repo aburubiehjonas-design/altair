@@ -27,5 +27,8 @@ describe("huile changée, écrite en action corrective (C01-497)", () => {
     "Huile changée lundi",
     "Huile bientôt changée",
     "Huile changée ?",
+    "Huile à moitié changée",
+    "Huile partiellement remplacée",
+    "Huile changée en cas de besoin",
   ])("non : %s", (a) => expect(huileChangee(a)).toBe(false));
 });
