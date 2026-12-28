@@ -21,6 +21,36 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 125. « On vient de se faire cambrioler » : un vol, et non les choses à faire (CA15-224).
+  [
+    /^(?:on |je |nous )(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser|braquer)( .+)?$/,
+    (m) => `on a ete cambriole${m[1] ?? " cette nuit"}`,
+  ],
+  // « Il refuse de payer son plat » : un client, et non une facture.
+  [
+    /^(?:il|elle|ils|elles) (?:ne )?(?:refuse(?:nt)?|veu(?:t|lent) pas) (?:de )?(?:payer|regler) (?:son |sa |leurs? |l |le |la )(?:plats?|addition|note|repas|table|menu|boissons?|vin)$/,
+    "un client refuse de payer",
+  ],
+  // « Tu peux me dire où j'en suis ce mois-ci ? »
+  [
+    /^(?:(?:bonjour|bonsoir|salut) )?(?:(?:tu |vous )(?:peux|pouvez) (?:me |nous )?dire |dis moi |dites moi )?ou (?:est ce que )?(?:j en suis|on en est|nous en sommes)( .+)?$/,
+    (m) => `on en est ou${m[1] ?? ""}`,
+  ],
+  // « Combien je fais en livraison ? » : les ventes livrées, et non les livraisons attendues.
+  [
+    /^(?:combien (?:est ce que )?(?:je |on )(?:fais|fait|vends|vend|gagne|encaisse)|(?:mes |les )?ventes|(?:mon |le )?(?:ca|chiffre d affaires)) (?:en |sur la |de la )?(?:livraison|uber eats|deliveroo)( .+)?$/,
+    (m) => `est ce que la livraison est rentable${m[1] ?? ""}`,
+  ],
+  // « On était complet hier ? » : les couverts de ce jour, et non les ventes.
+  [
+    /^(?:est ce qu? ?)?(?:on |j |nous )(?:etait|etais|etions|a ete|avons ete) (?:complets?|pleins?)( .+)$/,
+    (m) => `combien de couverts${m[1]}`,
+  ],
+  // « Mon chef est nul » : un salarié qui n'est pas au niveau, et non son départ.
+  [
+    /^(?:mon |ma |le |la |un |une )(chef|cuisiniere?|serveu(?:r|se)|plongeu(?:r|se)|commis|barman|second) (?:est |n est )?(?:vraiment |trop )?(?:nul(?:le)?|mauvaise?|pas (?:bonn?e?|doue|douee|a la hauteur)|incompetente?)$/,
+    (m) => `mon ${m[1]} travaille mal`,
+  ],
   // « Il reste du poulet rôti d'hier » : un plat déjà cuit, et non le stock.
   [
     /^(?:est ce que )?(?:(?:il (?:me |nous )?reste|j ai|on a) (?:encore )?(?:du |de la |de l |des |un |une )(?:\w+ ){0,3}(?:roti\w*|cuite?s?|grille\w*|braise\w*|saute\w*|prepare\w*|mijote\w*|en sauce)|(?:je |on )(?:peux|peut) (?:resservir|reservir|reutiliser|servir) (?:les |des )restes)(?: (?:d hier|de la veille|d avant hier|de ce midi|d hier soir))$/,

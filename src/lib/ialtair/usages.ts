@@ -4080,6 +4080,112 @@ const USAGES: readonly RegleDite[] = [
       },
     },
   },
+  // « Le client a oublié son portefeuille » : il ne peut pas payer, ou il l'a laissé à table (CA15-225).
+  {
+    si: [mots("clients?|clientes?|table"), mots("oubliee?s?"), mots("portefeuilles?|porte monnaie|moyen de paiement")],
+    sauf: mots("combien|retrouvee?s?|trouvee?s?|terminal|sur (?:la |une )table"),
+    dit: {
+      titre: "Un portefeuille oublié",
+      texte:
+        "S'il ne peut pas payer : proposez un paiement par téléphone, un virement ou un proche qui règle à distance. Sinon, notez son nom, son téléphone, le montant et une date, et faites signer. Ne gardez pas ses papiers. S'il l'a laissé chez vous : mettez-le à l'abri devant un témoin, avec la date et la table, et ne le rendez qu'à la personne qui sait le décrire.",
+      certitude: "partielle",
+    },
+  },
+  // « Le plombier a cassé un carreau » : une entreprise, et non un salarié (CA15-225).
+  {
+    si: [
+      mots(
+        "plombiers?|electriciens?|artisans?|peintres?|depanneurs?|frigoristes?|chauffagistes?|macons?|menuisiers?|technicien\\w*|reparateurs?|ouvriers?|prestataires?|(?:societe|entreprise) (?:de |d )?(?:menage|nettoyage|travaux|maintenance)",
+      ),
+      mots(
+        "(?:a|ont|avait) (?:\\w+ ){0,2}(?:abime\\w*|casse\\w*|endommage\\w*|raye\\w*|perce\\w*|brule\\w*|inonde\\w*|fait tomber)",
+      ),
+    ],
+    sauf: mots("combien|jambe|bras|pied|doigts?|main|dos"),
+    dit: {
+      titre: "Un artisan a abîmé quelque chose",
+      texte:
+        "C'est à son entreprise, ou à son assurance, de réparer. Prenez des photos, écrivez le dégât sur le bon d'intervention et faites-le signer. Envoyez ensuite un courrier recommandé avec les photos et un devis. Ne retirez rien de sa facture sans son accord écrit : payez la partie non discutée et dites pourquoi vous gardez le reste.",
+      page: { href: "/administratif/pannes", label: "Noter le dégât" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w+|salariee?|employee?|plongeu\\w+|barman|commis|equipe"),
+      mots(
+        "casse(?:nt)? (?:tout|trop|beaucoup|souvent|toujours|sans arret|tout le temps)|(?:casse|cassent) (?:trop |beaucoup )?(?:de |d )?(?:vaisselle|verres|assiettes) (?:souvent|tout le temps|toujours|chaque \\w+)",
+      ),
+    ],
+    sauf: mots("combien|retenir|payer"),
+    dit: {
+      titre: "Un salarié qui casse souvent",
+      texte:
+        "Vous ne pouvez pas le retenir sur sa paie. Regardez d'abord la cause : casiers trop pleins, sol glissant, piles trop hautes ou trop peu de monde au moment du rush. Montrez-lui le bon geste et notez la casse dans vos pertes pendant deux semaines, pour voir si elle baisse. Prévoyez des verres et des assiettes plus solides pour le service.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("loyers?"), mots("(?:en )?retard|impayee?s?|pas (?:pu |encore )?(?:paye|payer|regle|regler)")],
+    sauf: mots("combien|quand|clients?|locataire"),
+    dit: {
+      titre: "Un loyer en retard",
+      texte:
+        "Appelez le propriétaire avant qu'il n'écrive, et proposez par écrit des dates de paiement précises. Relisez le bail : il prévoit souvent des pénalités, et une clause qui permet d'y mettre fin si le loyer reste impayé un mois après un acte de commissaire de justice. Si vous recevez cet acte, appelez un avocat le jour même : un juge peut accorder des délais.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("voisin peut faire fermer")],
+    dit: {
+      titre: "Un voisin peut-il faire fermer ?",
+      texte:
+        "Pas lui-même. Il peut se plaindre à la mairie, à la police ou devant un juge. Si le bruit est constaté et continue, vous risquez une amende, des travaux ou des horaires imposés, et une fermeture décidée par la préfecture dans les cas graves. Montrez que vous agissez : notez vos échanges, vos réglages et les travaux faits.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("prevenir d une fermeture plus tot")],
+    dit: {
+      titre: "Prévenir d'une fermeture plus tôt",
+      texte:
+        "Les clients qui ont réservé, en premier et par téléphone. L'équipe prévue ce soir, avec l'heure de fin : les heures prévues au contrat restent en général payées. Les plateformes de livraison et votre fiche Google, pour l'horaire du jour. Mettez aussi un mot sur la porte.",
+      certitude: "partielle",
+    },
+  },
+  // « Je peux refuser ? » après une demande de temps partiel.
+  {
+    si: [mots("refuser un temps partiel")],
+    dit: {
+      titre: "Refuser un temps partiel",
+      texte:
+        "Oui, c'est possible, mais répondez toujours par écrit et dites pourquoi. Sans accord d'entreprise, la personne envoie sa demande en recommandé six mois avant la date voulue, et vous avez trois mois pour répondre, en recommandé aussi. Elle est prioritaire si un poste à temps partiel se libère. Pour un parent d'un enfant de moins de 3 ans, les règles sont différentes : demandez à votre cabinet de paie avant de refuser.",
+      certitude: "partielle",
+      source: {
+        label: "Code du travail numérique, passer à temps partiel",
+        url: "https://code.travail.gouv.fr/fiche-service-public/comment-faire-pour-passer-a-temps-partiel-dans-le-secteur-prive",
+      },
+    },
+  },
+  {
+    si: [mots("montant et taux du credit")],
+    dit: {
+      titre: "Mensualité d'un crédit",
+      texte:
+        "Il me manque le montant ou le taux. Donnez-les avec la durée et je calcule : « Mensualité d'un crédit de 10 000 € sur 5 ans à 4 % ». Le taux est sur l'offre de votre banque.",
+      certitude: "absente",
+    },
+  },
+  // « La banque peut me couper ? » après un découvert.
+  {
+    si: [mots("banque peut (?:elle )?(?:arreter|couper|supprimer) (?:mon |le )decouvert")],
+    dit: {
+      titre: "La banque peut arrêter le découvert",
+      texte:
+        "Oui, mais elle doit en principe vous prévenir par écrit et vous laisser un délai, sauf faute grave ou situation sans issue. Si aucun découvert n'a été accordé, elle peut rejeter les paiements tout de suite, avec des frais. Relisez votre contrat et appelez votre conseiller avant la prochaine grosse échéance. En cas de refus, la Médiation du crédit aide gratuitement les entreprises.",
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("clients?|clientes?|table|quelqu un|personne"),

@@ -6147,6 +6147,115 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:midi|soir)(?= |$)/,
     question: (_, d) => `qu est ce que je perds si je ferme le ${/(?<= |^)(?:midi|soir)(?= |$)/.exec(d)![0]}`,
   },
+  // Tour 125. « Le plombier a cassé un carreau », « on peut lui retenir ? » : une entreprise (CA15-225).
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:(?:je |on )(?:peux |peut |dois )(?:lui |leur |le |les )?(?:retenir|retirer|deduire|faire payer|faire rembourser|facturer|refuser de payer)(?: (?:sur )?(?:la |sa )facture)?|(?:c est )?qui (?:va |doit )?(?:paie|paye|payer|rembourse|rembourser)|c est a (?:lui|eux) de payer)",
+    ),
+    dite: /(?<= |^)(?:plombiers?|electriciens?|artisans?|peintres?|depanneurs?|frigoristes?|chauffagistes?|macons?|menuisiers?|technicien\w*|reparateurs?|ouvriers?|prestataires?|societe|entreprise)(?= ).*(?<= )(?:casse\w*|abime\w*|endommage\w*|raye\w*|perce\w*|brule\w*|inonde\w*|fait tomber)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |ai le droit de )(?:lui |le |la )?(?:refuser|dire non)",
+    ),
+    dite: /(?<= |^)(?:temps partiel|mi temps)(?= |$)/,
+    question: "refuser un temps partiel",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )(?:le |la )?(?:renouveler|prolonger|reconduire)(?: (?:son contrat|encore))?",
+    ),
+    dite: /(?<= |^)(?:contrat|cdd|saisonniere?|extra)(?= |$)/,
+    question: "je peux renouveler un cdd",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:la |ma )?banque (?:peut |va )(?:elle )?(?:me |nous |le |tout )?(?:couper|bloquer|arreter|lacher|refuser|supprimer)(?: (?:le |mon )(?:compte|decouvert))?",
+    ),
+    dite: /(?<= |^)(?:decouvert|dans le rouge)(?= |$)/,
+    question: "la banque peut arreter mon decouvert",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )?(?:fait |coute |ferait )?combien par mois(?: (?:sur|pendant) (?:\\d{1,2}) ans)?",
+    ),
+    dite: /(?<= |^)(?:credit|pret|emprunt\w*)(?= |$)/,
+    question: "montant et taux du credit",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il (?:m |nous )?en reste |ca (?:va )?(?:dure|durer|tient|tenir) |j en ai )(?:pour )?(?:combien de (?:temps|jours)|longtemps)",
+    ),
+    dite: /(?<= |^)(?:stocks? (?:\w+ ){0,4}vaut|valeur (?:\w+ ){0,3}stocks?|vaut (?:\w+ ){0,3}stocks?)(?= |$)/,
+    question: "combien de jours de stock il me reste",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:les |mes )(?:charges|factures|fournisseurs|loyers?)"),
+    dite: /(?<= |^)(?:assez|de quoi)(?= ).*(?<= )(?:payer|regler)(?= |$)/,
+    question: "mes charges du mois dernier",
+  },
+  {
+    mots: seule("(?:et )?par table"),
+    dite: /(?<= |^)(?:couverts?|clients?)(?= |$)/,
+    question: "ticket moyen par table",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:ca |c est )(?:en )?(?:vaut (?:le coup|la peine)|rentable)"),
+    dite: /(?<= |^)(?:en |la )(?:livraison)(?= |$)/,
+    question: "est ce que la livraison est rentable",
+  },
+  {
+    mots: seule("(?:et )?(?:il |elle )(?:vend|fait|a vendu|a fait) combien"),
+    dite: /(?<= |^)(?:meilleure?|pire) (?:vendeu\w+|serveu\w+)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:j en |on en )(?:commande|rachete|prends|prend) combien|combien (?:j en |on en |en )(?:commande|commander|racheter|prendre)",
+    ),
+    dite: /(?<= |^)(?:manque|plus) (?:de |d )(?!monde|personnel|temps|place|argent)/,
+    question: (_, d) => `combien commander de ${/(?<= |^)(?:manque|plus) (?:de |d )(\w+)/.exec(d)![1]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:il |elle |ils )(?:peut|peuvent) (?:me |nous )?(?:faire fermer|fermer le (?:restaurant|resto))",
+    ),
+    dite: /(?<= |^)voisin\w*(?= |$)/,
+    question: "un voisin peut faire fermer",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:previens|previent|dois prevenir) qui|qui (?:je |on )(?:previens|previent|dois prevenir)|qui prevenir",
+    ),
+    dite: /(?<= |^)(?:ferme|fermer|fermons)(?= ).*(?<= )(?:plus tot|avant l heure|ce soir|en avance)(?= |$)/,
+    question: "prevenir d une fermeture plus tot",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:risque|risquons) quoi|qu est ce que (?:je |on )risque|c est grave"),
+    dite: /(?<= |^)loyers?(?= ).*(?<= |^)(?:retard|impayee?s?)(?= |$)|(?<= |^)retard(?= ).*(?<= )loyers?(?= |$)/,
+    question: "un loyer en retard",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:je |on |il faut )(?:en )?(?:garde|garder|mets|met|laisse) combien(?: de plats)?",
+    ),
+    dite: /(?<= |^)(?:carte|menu)(?= ).*(?<= )(?:longue?|grande?|chargee?|de plats)(?= |$)/,
+    question: "ma carte est trop longue",
+  },
+  {
+    mots: seule("(?:et )?jusqu a (?:combien|quel montant)|(?:c est )?combien (?:au )?max(?:imum)?"),
+    dite: /(?<= |^)especes(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |j |on )?(?:en )?(?:rachete|racheter|change|changer|remplace|remplacer|repare|reparer|le repare|le change|la repare|la change|le remplace|la remplace)(?: un| une)?(?: neuf| neuve)? ou (?:je |j |on )?(?:en )?(?:le |la )?(?:rachete|racheter|change|changer|remplace|remplacer|repare|reparer)(?: un| une)?",
+    ),
+    dite: /(?<= |^)(?:lave vaisselle|four|frigo|congelateur|hotte|friteuse|machine|piano|clim|plonge)(?= ).*(?<= )(?:morte?|hs|panne|casse\w*|marche|fonctionne|lache)(?= |$)/,
+    question: (_, d) =>
+      `reparer ou remplacer le ${/(?<= |^)(?:lave vaisselle|four|frigo|congelateur|hotte|friteuse|machine|piano|clim|plonge)(?= |$)/.exec(d)![0]}`,
+  },
   // Un livreur ou un fournisseur n'est pas un salarié (CA15-220).
   {
     mots: seule(
