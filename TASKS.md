@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.15720.0 (audit 360°, chantier 20, tours 82 à 86) : AltairPDF, liens cliquables gardés vers Excel, PowerPoint et Word, et depuis un Word de Google Docs ; « PDF en Word, même mise en page » rapide et fidèle (traits, fonds, fins de ligne) ; scan cherchable sans texte en double ; « Compresser » garde la langue et l'ouverture du document (CA20-211 à CA20-219).
+- [x] v0.3078.0 (audit 360°, chantier 20, tours 82 à 86) : AltairPDF, liens cliquables gardés vers Excel, PowerPoint et Word, et depuis un Word de Google Docs ; « PDF en Word, même mise en page » rapide et fidèle (traits, fonds, fins de ligne) ; scan cherchable sans texte en double ; « Compresser » garde la langue et l'ouverture du document (CA20-211 à CA20-219).
 - [x] v0.3042.0 (audit 360°, chantier 20, tours 75 à 81) : AltairPDF, pages écrites comme on les dit, « Caviarder » contrôlé sur 1 593 mots et montants de documents publics, fausse alerte « écriture non lue » retirée traces d'auteur, signatures et calques contrôlés sur documents publics (CA20-203 à CA20-210 ; CA20-205 reste ouvert : durée de « Caviarder » sur une page avec image).
 - [x] Audit 360°, chantier 04 Marketing, tours 105 à 107 (v0.3038.0) : auteur des publications automatiques, mots interdits à la validation, résumé du mois et compte bloqué (C04-361 à C04-364, CA04-14).
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.3047.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
