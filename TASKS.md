@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tours 133 à 135 (v0.15950.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).
 - [x] Audit 360°, chantier 04 Marketing, tours 108 à 110 (v0.3069.0) : sujets déjà publiés à la main, avis reproposé, faux « même sujet », publication retirée d'Instagram (C04-365 à C04-368).
 - [x] Audit 360°, chantier 08, tours 127 à 132 (v0.3076.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom, réservation d'un client, catégories de plats, raison sociale (C08-282 à C08-285).
