@@ -1,0 +1,26 @@
+diff --git a/dist/client/app-dir/link.js b/dist/client/app-dir/link.js
+index 7d5b78e955fdbedf338b8f20f8518dc3fde067ee..d7f798e580f9b25a1afc17145c2c23cef1d901e6 100644
+--- a/dist/client/app-dir/link.js
++++ b/dist/client/app-dir/link.js
+@@ -95,7 +95,7 @@ function LinkComponent(props) {
+     const [linkStatus, setOptimisticLinkStatus] = (0, _react.useOptimistic)(_links.IDLE_LINK_STATUS);
+     let children;
+     const linkInstanceRef = (0, _react.useRef)(null);
+-    const { href: hrefProp, as: asProp, children: childrenProp, prefetch: prefetchProp = null, passHref, replace, shallow, scroll, onClick, onMouseEnter: onMouseEnterProp, onTouchStart: onTouchStartProp, legacyBehavior = false, onNavigate, transitionTypes, ref: forwardedRef, unstable_dynamicOnHover, ...restProps } = props;
++    const { href: hrefProp, as: asProp, children: childrenProp, prefetch: prefetchProp = false, passHref, replace, shallow, scroll, onClick, onMouseEnter: onMouseEnterProp, onTouchStart: onTouchStartProp, legacyBehavior = false, onNavigate, transitionTypes, ref: forwardedRef, unstable_dynamicOnHover, ...restProps } = props;
+     children = childrenProp;
+     if (legacyBehavior && (typeof children === 'string' || typeof children === 'number')) {
+         children = /*#__PURE__*/ (0, _jsxruntime.jsx)("a", {
+diff --git a/dist/esm/client/app-dir/link.js b/dist/esm/client/app-dir/link.js
+index 8541858a4ccfe25d29dd130b3980fc498eb3fb4a..278abd8f429c14954a5b98b1cafffee6b9bf0e3e 100644
+--- a/dist/esm/client/app-dir/link.js
++++ b/dist/esm/client/app-dir/link.js
+@@ -72,7 +72,7 @@ function formatStringOrUrl(urlObjOrString) {
+     const [linkStatus, setOptimisticLinkStatus] = useOptimistic(IDLE_LINK_STATUS);
+     let children;
+     const linkInstanceRef = useRef(null);
+-    const { href: hrefProp, as: asProp, children: childrenProp, prefetch: prefetchProp = null, passHref, replace, shallow, scroll, onClick, onMouseEnter: onMouseEnterProp, onTouchStart: onTouchStartProp, legacyBehavior = false, onNavigate, transitionTypes, ref: forwardedRef, unstable_dynamicOnHover, ...restProps } = props;
++    const { href: hrefProp, as: asProp, children: childrenProp, prefetch: prefetchProp = false, passHref, replace, shallow, scroll, onClick, onMouseEnter: onMouseEnterProp, onTouchStart: onTouchStartProp, legacyBehavior = false, onNavigate, transitionTypes, ref: forwardedRef, unstable_dynamicOnHover, ...restProps } = props;
+     children = childrenProp;
+     if (legacyBehavior && (typeof children === 'string' || typeof children === 'number')) {
+         children = /*#__PURE__*/ _jsx("a", {

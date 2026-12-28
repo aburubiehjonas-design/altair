@@ -1130,3 +1130,9 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - Conséquence : une invitation cherche son adresse dans tout ALTAIR, donc hors cloisonnement (`inviteMember`, `grantEmployeeAccess`) : un compte d'un autre restaurant, invisible, donnait une panne au lieu d'un refus.
 - `auth_throttle` reste sans barrière : ses lignes ne portent pas de restaurant.
 - Retour arrière : `ALTER TABLE sessions DISABLE ROW LEVEL SECURITY` et de même pour `account_invites` ; aucune donnée modifiée.
+
+## ADR-530 : aucun lien demandé en avance au serveur (C10-151, 28/12/2026)
+- **Constat** : `next/link` interroge le serveur deux fois pour chaque lien qui passe à l'écran. Nos pages sont calculées à la demande, sans `loading.tsx` (ADR-324) : la réponse ne contient rien de la page, et le toucher la redemande en entier. Dans un vrai Chrome : 8,6 demandes par page et plus de la moitié du calcul du serveur, invisibles pour les essais de charge, qui ne demandaient que les pages.
+- **Décision** : `prefetch` vaut `false` par défaut, par un correctif d'une ligne de Next (`patches/next@16.5.3.patch`), avec un test qui vérifie la version visée.
+- **Écarté** : `resolveAlias` de Turbopack et `paths` de TypeScript (sans effet, Next remplace `next/link` avant) ; un composant maison importé dans 514 fichiers (conflits avec tous les travaux en cours, et un oubli ne se verrait pas).
+- **À revoir** si des pages deviennent statiques ou reçoivent un `loading.tsx` : écrire alors `prefetch` sur ces liens.
