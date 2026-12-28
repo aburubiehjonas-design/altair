@@ -16,7 +16,7 @@ import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
-import { todayParis } from "@/lib/web/scope";
+import { serviceDay } from "@/lib/team/clock";
 import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker } from "../../family-picker";
@@ -187,7 +187,7 @@ export default async function ProductPage({
               establishments={scope.establishments}
               items={[{ id, name: item.name, unit: item.unit }]}
               reasons={LOSS_REASONS}
-              defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }}
+              defaults={{ establishmentId: est, lossDate: serviceDay(new Date()), itemId: id }}
             />
           </PhoneFold>
         </Card>

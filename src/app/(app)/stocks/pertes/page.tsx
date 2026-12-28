@@ -13,7 +13,7 @@ import { listItems } from "@/lib/services/purchasing/stock";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
 import { Money, formatEUR, formatQuantity } from "@/lib/finance";
-import { todayParis } from "@/lib/web/scope";
+import { serviceDay } from "@/lib/team/clock";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { ModalButton } from "@/components/ui/modal-button";
 import { ModuleHeader, ProductThumb } from "@/components/purchasing/module-header";
@@ -97,7 +97,8 @@ export default async function LossesPage({
               reasons={LOSS_REASONS.map((r) => ({ code: r.code, label: reasonLabel(r.code) }))}
               defaults={{
                 establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
-                lossDate: todayParis(),
+                // Perte notée à la fermeture, après minuit : elle est du service qui finit (C11-173).
+                lossDate: serviceDay(new Date()),
                 reason: motif || undefined,
                 quantity: preQuantity,
                 itemId: preItem && items.some((i) => i.id === preItem) ? preItem : undefined,
