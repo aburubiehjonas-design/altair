@@ -3,11 +3,16 @@ import { pool } from "@/lib/db/pool";
 import { addDays } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import { saveBudget } from "@/lib/services/finance/budget";
 import { importSalesFile } from "@/lib/services/finance/sales";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { homeFigures } from "@/lib/services/steering/home-figures";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { PACKS, viewOf } from "@/lib/modules/packs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-/** Finance, tour 185 (C19-478) : un restaurant ajouté sans aucune vente n'efface plus la prévision des autres. */
+/** Finance, tours 185 et 186 (C19-478 à C19-485) : restaurant ajouté sans vente ; « chaque restaurant », « chaque mois ». */
 let A: Awaited<ReturnType<typeof makeTenant>>;
 const id: Record<"bistrot" | "futur" | "recent", string> = { bistrot: "", futur: "", recent: "" };
 const NEXT = { from: "2026-12-02", to: "2026-12-15" };
@@ -69,5 +74,71 @@ describe("prévision du groupe (C19-478)", () => {
     expect(alone.value).not.toBeNull();
     expect(group.value).toBe(alone.value);
     expect(group.warnings[0]).toContain("Sans Futur");
+  });
+
+  it("l'objectif comparé à la fin de mois ne compte pas le restaurant mis à part (C19-484)", async () => {
+    const month = "2026-12";
+    await saveBudget(A.ctx, { establishmentId: id.bistrot, month, revenueHt: "3100" });
+    await saveBudget(A.ctx, { establishmentId: id.futur, month, revenueHt: "9000" });
+    const tile = async (ids: string[]) =>
+      (await homeFigures(A.ctx, ["finance"], ids, "2026-12-02"))!.tiles.find((t) => t.key === "fin-mois")!;
+    expect((await tile([id.bistrot])).note).toContain("100 % de l'objectif");
+    expect((await tile([id.bistrot, id.futur])).note).toBe((await tile([id.bistrot])).note);
+  });
+});
+
+describe("IA.LTAIR : un chiffre pour chacun", () => {
+  const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
+  const ask = async (...questions: string[]) => {
+    let before: Awaited<ReturnType<typeof repondre>>["contexte"] | null = null;
+    let blocs: Awaited<ReturnType<typeof repondre>>["blocs"] = [];
+    for (const q of questions) {
+      const r = await repondre(A.ctx, q, vue, before, new Date("2026-12-02T10:00:00Z"));
+      before = r.contexte;
+      blocs = r.blocs;
+    }
+    return blocs;
+  };
+
+  it.each([
+    ["Le CA de chaque restaurant en novembre", "CA par restaurant en novembre"],
+    ["Les ventes de chacun de mes restaurants en novembre", "CA par restaurant en novembre"],
+    ["La marge de chaque établissement en novembre", "Marge par établissement en novembre"],
+    ["La TVA de chaque restaurant en novembre", "TVA par restaurant en novembre"],
+  ])("« %s » répond comme « %s » (C19-482)", async (q, same) => {
+    const got = await ask(q);
+    expect(got.map((b) => b.texte)).toEqual((await ask(same)).map((b) => b.texte));
+    expect(got.some((b) => /isoler|ne porte (?:ce|le) nom/.test(b.texte))).toBe(false);
+  });
+
+  it("« Le CA de chaque mois » : le tableau des mois (C19-483)", async () => {
+    const [b] = await ask("Le CA de chaque mois");
+    expect(b!.titre).toBe("Ventes par mois");
+  });
+
+  it("« Achats par mois » : une ligne par mois, le mois en cours compris (C19-485)", async () => {
+    const { id: supplierId } = await createSupplier(A.ctx, { name: "Fournisseur fictif" } as never);
+    for (const [invoiceDate, unitPriceHt] of [
+      ["2026-10-05", "10"],
+      ["2026-12-01", "3"],
+    ] as const)
+      await createInvoice(A.ctx, {
+        establishmentId: id.bistrot,
+        supplierId,
+        invoiceNumber: `F-${invoiceDate}`,
+        invoiceDate,
+        dueDate: "2026-12-10",
+        lines: [{ label: "Fictif", category: "food", quantity: "10", unit: "kg", unitPriceHt, vatRate: "20" }],
+      } as never);
+    const [b] = await ask("Mes achats par mois");
+    expect(b!.texte.replace(/\s/g, " ")).toBe("130,00 € HT d'achats en factures, sur 2 mois avec des factures.");
+    expect(b!.tableau!.lignes).toHaveLength(12);
+    expect(b!.tableau!.lignes.slice(-3).map((l) => l[1]!.replace(/\s/g, " "))).toEqual([
+      "100,00 €",
+      "Aucune facture",
+      "30,00 €",
+    ]);
+    expect((await ask("Charges par mois", "et les achats ?"))[0]!.titre).toBe("Achats par mois");
+    expect((await ask("Achats par mois", "et en 2025 ?"))[0]!.titre).toBe("Achats par mois");
   });
 });
