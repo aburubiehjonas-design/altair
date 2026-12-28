@@ -180,7 +180,10 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
 
   it("« Combien je vais gagner en janvier ? », le 4 janvier sans vente reçue : une réponse pour le mois à venir (C19-488)", async () => {
     for (const q of ["Combien je vais gagner en janvier ?", "Est-ce que je serai dans le rouge en janvier ?"])
-      expect((await askOn("2027-01-04", q))[0]!.titre).toBe("Résultat d'une période à venir");
+      expect((await askOn("2027-01-04", q))[0]).toMatchObject({
+        titre: "Résultat d'une période à venir",
+        portee: expect.stringMatching(/^janvier 2027/),
+      });
     // Le passé garde sa réponse.
     expect((await askOn("2027-01-04", "Combien j'ai gagné en janvier ?"))[0]!.titre).toBe("Résultat estimé");
   });
