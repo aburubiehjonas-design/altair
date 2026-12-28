@@ -1048,11 +1048,11 @@ export async function setWeekPublished(
     if (published)
       ({ emailed, missed } = await notifyWeek(tx, ctx, establishmentId, monday, wasPublishedForTeam, team, teams));
     else if (wasPublishedForTeam) {
-      ({ emailed, missed } = await notifyWithdrawn(tx, ctx, establishmentId, monday, team));
+      ({ emailed, missed } = await notifyWithdrawn(tx, ctx, establishmentId, monday, team, teams));
       const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
       const out = week
         ? [
-            ...week.emps.filter((e) => e.team === team),
+            ...week.emps.filter((e) => e.team === team || orphaned(week, e, teams)),
             // Salarié prêté : sa version part avec l'équipe retirée s'il ne lui reste aucun shift publié ici.
             ...week.guests.filter((e) => guestWeek(monday, e, week.shifts, teams).empty),
           ].map((e) => e.id)
@@ -1185,6 +1185,12 @@ async function countMails<T extends { e: { firstName: string; lastName: string }
   return { emailed, missed };
 }
 
+/** Semaine reçue avant de changer d'équipe, et plus aucune équipe publiée ne la porte après ce retrait (tour 157). */
+const orphaned = (week: Awaited<ReturnType<typeof loadWeek>>, e: { id: string; team: string }, left: string[] | null) =>
+  !left?.includes(e.team) &&
+  week.notices.some((n) => n.employeeId === e.id) &&
+  !week.shifts.some((s) => s.employeeId === e.id && left?.includes(s.team));
+
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
 async function notifyWithdrawn(
   tx: Tx,
@@ -1192,12 +1198,19 @@ async function notifyWithdrawn(
   establishmentId: string,
   monday: string,
   team: string | null = null,
+  left: string[] | null = null,
 ) {
   const cfg = await teamMailConfig(organizationId, tx);
-  const { shifts, absences, emps, guests, place } = await loadWeek(tx, organizationId, establishmentId, monday);
+  const week = await loadWeek(tx, organizationId, establishmentId, monday);
+  const { shifts, absences, emps, guests, place } = week;
   const concerned = [
     ...emps
-      .filter((e) => !e.archivedAt && (!team || e.team === team) && !employeeWeek(monday, e, shifts, absences).empty)
+      .filter(
+        (e) =>
+          !e.archivedAt &&
+          (!team || e.team === team || orphaned(week, e, left)) &&
+          !employeeWeek(monday, e, shifts, absences).empty,
+      )
       .map((e) => ({ e, place: null })),
     // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
     ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
@@ -1228,7 +1241,13 @@ async function notifyWeek(
   const people = [
     ...week.emps
       .filter((e) => !e.archivedAt && (!team || e.team === team))
-      .map((e) => ({ e, place: null, changed: already, cur: employeeWeek(monday, e, shifts, absences) })),
+      // Déjà reçue avec son ancienne équipe : prévenu seulement si ses horaires ont changé (tour 157).
+      .map((e) => ({
+        e,
+        place: null,
+        changed: already || !!versionOf(e.id),
+        cur: employeeWeek(monday, e, shifts, absences),
+      })),
     // Salariés prêtés par un autre restaurant : leurs shifts ici, dans les équipes publiées ; déjà prévenus = « modifié ».
     ...week.guests.map((e) => ({
       e,

@@ -95,8 +95,10 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
           <dd className="num whitespace-nowrap font-semibold">{m.workedDays}</dd>
         </div>
         {m.contractMonth !== null && (
-          <div className="flex justify-between py-1.5">
-            <dt>Contrat ({String(Number(m.weeklyHours)).replace(".", ",")} h/sem.)</dt>
+          <div className="flex justify-between gap-3 py-1.5">
+            <dt>
+              Contrat ({m.weeklyHours.map((h) => `${String(Number(h)).replace(".", ",")} h`).join(", puis ")}/sem.)
+            </dt>
             <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.contractMonth)}</dd>
           </div>
         )}

@@ -15,7 +15,7 @@ import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates } from "@/lib/team/planning";
 import { weekDue } from "@/lib/services/team/planning-commun";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
-import { myEmployee } from "@/lib/services/team/my-employee";
+import { myEmployee, weeksTold } from "@/lib/services/team/my-employee";
 import { todayParis } from "@/lib/services/team/employee-commun";
 import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance, myLeaveUnit } from "@/lib/services/team/leave";
@@ -65,7 +65,8 @@ export interface MyMonthHours {
   contractMonth: number | null;
   /** Contrat commencé ou terminé en cours de mois. */
   contractPartial: boolean;
-  weeklyHours: string | null;
+  /** Durées hebdomadaires du mois, dans l'ordre : deux quand un avenant change la durée en cours de mois (tour 156). */
+  weeklyHours: string[];
   workedDays: number;
   /** `counted` : jours retirés du solde de congés, seulement s'ils diffèrent des jours posés (un dimanche ne compte pas). */
   absences: { kind: string; label: string; days: number; counted: string | null }[];
@@ -91,7 +92,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const firstMonday = mondayOf(from),
     lastSunday = addDays(mondayOf(to), 6);
   const W = schema.planningWeeks;
-  const [weeks, shifts, absences, contracts, clock, transfers] = await allFor(dbx, [
+  const [weeks, shifts, absences, contracts, clock, transfers, told] = await allFor(dbx, [
     () =>
       dbx
         .select({
@@ -159,12 +160,17 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
         )
         .orderBy(asc(schema.clockEvents.at)),
     () => employeeTransfers(ctx.organizationId, dbx, me.id),
+    () => weeksTold(me, firstMonday, to, dbx),
   ]);
   const open = (est: string, monday: string, team: string) =>
     weeks.some((w) => w.est === est && w.weekStart === monday && w.publishedAt && (!w.teams || w.teams.includes(team)));
   // Après une mutation, les semaines d'avant suivent la publication de l'ancien restaurant (C02-096).
   const home = (d: string) => homeOn(transfers, me, d);
-  const shown = (d: string) => open(home(d), mondayOf(d), me.team);
+  // Changé d'équipe depuis : une semaine reçue avant reste la sienne (tour 157).
+  const mineOpen = (est: string, monday: string) =>
+    open(est, monday, me.team) ||
+    (told.has(est, monday) && weeks.some((w) => w.est === est && w.weekStart === monday && w.publishedAt));
+  const shown = (d: string) => mineOpen(home(d), mondayOf(d));
   // Shift en prêt : visible quand l'autre restaurant a publié (même règle que Mon planning), pas quand le sien l'a fait.
   const shownShift = (s: (typeof shifts)[number]) =>
     s.establishmentId === home(s.date) ? shown(s.date) : open(s.establishmentId, mondayOf(s.date), s.team);
@@ -213,15 +219,15 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   // pour décembre ; parti en octobre, il les lisait encore pour les mois suivants (tour 57).
   let weeklySum = 0,
     monthDays = 0,
-    contractDays = 0,
-    weeklyHours: string | null = null;
+    contractDays = 0;
+  const weeklyHours: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
     monthDays++;
     const hours = dueWeeklyHours(contractOn(d));
     if (!hours) continue;
     contractDays++;
     weeklySum += Math.round(Number(hours) * 60);
-    weeklyHours = hours;
+    if (weeklyHours.at(-1) !== hours) weeklyHours.push(hours);
   }
 
   const weekRows: MyWeekHours[] = [];
@@ -314,7 +320,12 @@ export async function myCounters(
         eq(W.weekStart, mondayOf(today)),
       ),
     );
-  const thisWeekVisible = !!cur?.publishedAt && (!cur.teams || cur.teams.includes(me.team));
+  const monday = mondayOf(today);
+  const thisWeekVisible =
+    !!cur?.publishedAt &&
+    (!cur.teams ||
+      cur.teams.includes(me.team) ||
+      (await weeksTold(me, monday, monday, dbx)).has(me.establishmentId, monday));
   const bankAsOf = thisWeekVisible ? today : addDays(mondayOf(today), -1);
   const [bank, leave] = await Promise.all([myHourBank(ctx, me, bankAsOf, dbx), myLeaveBalance(ctx, { today }, dbx)]);
   const bankUntil = addDays(mondayOf(bankAsOf), 6);

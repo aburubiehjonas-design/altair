@@ -10,6 +10,7 @@ import { mondayOf, addDays, weekDates, workedMinutes, realWorkedMinutes, shiftIn
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { publicHolidayOn, departmentOf } from "@/lib/forecast/calendar";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
+import { weeksTold } from "@/lib/services/team/my-employee";
 import { requireMe, isoDate, COLLEAGUE_ABSENT, todayParis } from "@/lib/services/team/employee-commun";
 
 /* ── Planning publié ───────────────────────────────────────────────────── */
@@ -35,7 +36,10 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
     );
   // Publication par équipe : seules les équipes publiées sont visibles ; la sienne non publiée = rien à voir encore.
   const teams = week?.publishedAt ? (week.publishedTeams ?? null) : null;
-  const visible = !!week?.publishedAt && (!teams || teams.includes(me.team));
+  // Changé d'équipe depuis (avenant) : la semaine déjà reçue reste la sienne (tour 157).
+  const visible =
+    !!week?.publishedAt &&
+    (!teams || teams.includes(me.team) || (await weeksTold(me, monday, monday, dbx)).has(me.establishmentId, monday));
   const base = {
     me,
     monday,
@@ -164,7 +168,7 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         minutes: shifts.reduce((n, s) => n + s.minutes, 0),
       };
     })
-    .filter((p) => (p.shifts.length || p.absences.length) && inTeams(p.team));
+    .filter((p) => (p.shifts.length || p.absences.length) && (p.isMe || inTeams(p.team)));
   const unassigned = shiftRows
     .filter((s) => !s.employeeId && inTeams(s.team))
     .map((s) => ({
@@ -238,7 +242,7 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
  */
 async function myWeekBeforeTransfer(
   ctx: AccessContext,
-  me: { id: string; establishmentId: string; team: string },
+  me: { id: string; organizationId: string; establishmentId: string; team: string },
   monday: string,
   homes: ReadonlyMap<string, string>,
   dbx: DB,
@@ -254,7 +258,12 @@ async function myWeekBeforeTransfer(
         eq(W.weekStart, monday),
       ),
     );
-  const open = new Set(weeks.filter((x) => x.publishedAt && (!x.teams || x.teams.includes(me.team))).map((x) => x.est));
+  const told = await weeksTold(me, monday, monday, dbx);
+  const open = new Set(
+    weeks
+      .filter((x) => x.publishedAt && (!x.teams || x.teams.includes(me.team) || told.has(x.est, monday)))
+      .map((x) => x.est),
+  );
   const days = [...homes].filter(([, est]) => open.has(est)).map(([d]) => d);
   if (!days.length) return null;
   const P = schema.planningAbsences;
