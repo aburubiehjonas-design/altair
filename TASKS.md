@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.18400.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
+- [x] v0.3198.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
 - [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3182.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
 - [x] Audit 360°, chantier 04 Marketing, tours 129 à 131 (v0.3161.0) : publications et réponses retirées (C04-383 à C04-386).
 - [x] v0.3163.0 (audit 360°, chantier 08, tours 142 à 144) : produits à finir avant une fermeture sur l'accueil, accueil et pages hors du menu trouvés par la recherche (C08-298 à C08-301).
