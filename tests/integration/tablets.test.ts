@@ -11,6 +11,7 @@ import {
   TabletError,
   createTablet,
   listTablets,
+  tabletsByPack,
   loadTabletSession,
   chooseHaccpPerson,
   offlineSignerContext,
@@ -113,6 +114,10 @@ describe("Tablettes de l'établissement", () => {
     await expect(pairTablet(code, at(2))).rejects.toThrow(/inconnu ou expiré/);
     const t = (await loadTabletSession(paired.token, null, at(2)))!;
     expect(t.device).toMatchObject({ id, mode: "pointeuse", establishmentId: est, photoOnPunch: true });
+    // C07-189 : comptée avant de masquer RH & Planning ; un code jamais utilisé (« Entrée ») ne compte pas.
+    expect(await tabletsByPack(A.ctx)).toEqual({ rh: 1 });
+    expect(await tabletsByPack(B.ctx)).toEqual({});
+    await expect(tabletsByPack(as("staff"))).rejects.toThrow(PermissionDeniedError);
     expect(t.ctx.role).toBe("staff");
     expect(t.ctx.establishmentIds).toEqual([est]);
     expect(hasPermission(t.ctx, "clock.kiosk")).toBe(true);
