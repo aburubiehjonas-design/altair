@@ -609,7 +609,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*",
+      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)",
     ),
     dit: VIOLENTE,
   },
