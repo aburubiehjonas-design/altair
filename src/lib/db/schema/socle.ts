@@ -1079,6 +1079,8 @@ export const notificationDeliveries = pgTable(
       device?: string;
       /** Cloche coupée par la personne : empreinte du texte, pour reconnaître un doublon sans garder le texte. */
       mark?: string;
+      /** Rappel de la semaine d'un restaurant : son sujet et l'identifiant du restaurant, dont le nom peut changer. */
+      rappel?: string;
     } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
