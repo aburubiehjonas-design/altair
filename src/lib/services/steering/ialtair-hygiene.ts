@@ -10,7 +10,7 @@ import { addDaysIso } from "@/lib/reports/period";
 import { OIL_POLAR_MAX } from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { correspond, motsPropres } from "@/lib/ialtair/precision";
-import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
+import { lirePeriode, nomJour, periodeTexte } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp-temperatures";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
@@ -144,6 +144,9 @@ export async function dernierNettoyage(d: Demande): Promise<Bloc> {
 
 /** « Quand changer l'huile de friteuse ? » : le dernier changement et le dernier contrôle de chaque friteuse. */
 export async function huiles(d: Demande): Promise<Bloc> {
+  // « Combien de fois on a changé l'huile ce mois-ci ? » : le nombre, puis l'état des friteuses (C01-445).
+  const compte = /^(?:combien de (?:fois|changements?)|nombre de changements?)(?= )/.test(d.texte);
+  const du = d.periode?.entiere ?? { from: addDaysIso(d.today, -180), to: d.today };
   const sites = lus(d);
   const friteuses = (
     await Promise.all(sites.map(async (s) => (await listFryers(d.ctx, s.id)).map((f) => ({ s, f }))))
@@ -152,7 +155,7 @@ export async function huiles(d: Demande): Promise<Bloc> {
     await listOilChecks(
       d.ctx,
       sites.map((s) => s.id),
-      { from: addDaysIso(d.today, -180), to: d.today },
+      { from: compte && du.from < addDaysIso(d.today, -180) ? du.from : addDaysIso(d.today, -180), to: d.today },
     )
   ).filter((x) => !x.check.cancelledAt);
   const lignes = friteuses.map(({ s, f }) => {
@@ -162,19 +165,31 @@ export async function huiles(d: Demande): Promise<Bloc> {
   const refus = lignes.filter((x) => x.dernier && !x.dernier.check.conform);
   const connus = lignes.filter((x) => x.dernier);
   const une = lignes.length === 1 ? lignes[0]! : null;
+  const changes = compte
+    ? controles.filter((x) => {
+        const jour = serviceDay(new Date(x.check.checkedAt));
+        return x.check.kind === "changement" && jour >= du.from && jour <= du.to;
+      }).length
+    : 0;
+  const passages =
+    compte && friteuses.length
+      ? `${pluriel(changes, "changement")} d'huile ${changes > 1 ? "notés" : "noté"} : ${periodeTexte(du)}. `
+      : "";
   return blocChiffres("haccp", d, null, {
     titre: "Huile de friture",
-    texte: !friteuses.length
-      ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
-      : !connus.length
-        ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
-        : refus.length
-          ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
-          : une
-            ? une.change
-              ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
-              : "Dernier contrôle conforme. Aucun changement d'huile n'est noté depuis 6 mois."
-            : "Les derniers contrôles d'huile notés sont conformes.",
+    texte:
+      passages +
+      (!friteuses.length
+        ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
+        : !connus.length
+          ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
+          : refus.length
+            ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
+            : une
+              ? une.change
+                ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
+                : "Dernier contrôle conforme. Aucun changement d'huile n'est noté depuis 6 mois."
+              : "Les derniers contrôles d'huile notés sont conformes."),
     points: [
       `L'huile se change dès que les composés polaires dépassent ${OIL_POLAR_MAX} %, limite fixée par la réglementation.`,
       "Changez-la aussi sans attendre si elle fonce, mousse, fume ou sent fort.",

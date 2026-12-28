@@ -5,6 +5,8 @@ import { correctiveSourceLabel, type CorrectiveSource } from "@/lib/haccp/automa
 import { dureeMinutes, minutesEntamees, serviceDay } from "@/lib/haccp/service-time";
 import { addDaysIso } from "@/lib/reports/period";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
+import { normaliser } from "@/lib/ialtair/texte";
+import { sansSite } from "@/lib/ialtair/registres-suite";
 import type { IntentionId } from "@/lib/ialtair/intentions";
 import { lotCherche, produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
@@ -446,19 +448,26 @@ const QUI = "Le nom de la personne est dans l'historique, pas ici.";
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
+  // « Les écarts du mois à Café Démo » : l'établissement est déjà lu, la suite se lit sans lui (C01-448).
+  const dit = site.id
+    ? sansSite(
+        e.ditBrut,
+        tousSites.map((s) => normaliser(s.name)),
+      )
+    : e.ditBrut;
   // « Où est le lot L-T33 ? » demande le lot lui-même, pas le chemin de la page.
   const numero = lotCherche(e.brut, e.ditBrut);
   if (l.ordre || (l.ouComment && !numero)) return null;
   if (sujetPermis(ctx, vue.view, "haccp") !== "oui") return null;
   const ferme = (id: IntentionId) => sujetPermis(ctx, vue.view, id) !== "oui";
   // Un cuisinier n'a ni les achats ni les chiffres : « les réceptions », « des alertes ? » lisent alors le HACCP (tour 135).
-  const nom = numero ? null : nommeDansRegistre(e.ditBrut);
+  const nom = numero ? null : nommeDansRegistre(dit);
   // Une question sur quelqu'un ne lit ici que sa formation et sa signature.
   const personne = nom?.quoi === "formation" || nom?.quoi === "signature";
   if (e.personnes?.cites.length && !personne) return null;
-  const lu = registreDemande(e.ditBrut) ?? (ALERTES.test(e.ditBrut) && ferme("anomalies") ? ("ecarts" as const) : null);
+  const lu = registreDemande(dit) ?? (ALERTES.test(dit) && ferme("anomalies") ? ("ecarts" as const) : null);
   const registre = lu === "receptions" && !ferme("livraisons") ? null : lu;
-  const article = registre || numero ? null : produitEtiquete(e.ditBrut);
+  const article = registre || numero ? null : produitEtiquete(dit);
   if (!registre && !article && !numero && !nom) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
@@ -471,9 +480,9 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     total: tousSites.length,
     today: jourHaccp,
     now,
-    texte: e.ditBrut,
-    ecrit: e.ditBrut,
-    periode: lirePeriode(e.ditBrut, jourHaccp),
+    texte: dit,
+    ecrit: dit,
+    periode: lirePeriode(dit, jourHaccp),
     contre: null,
     packs: [],
     isDemo: vue.isDemo,

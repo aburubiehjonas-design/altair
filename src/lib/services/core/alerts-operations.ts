@@ -25,35 +25,20 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
   // Établissements traités 4 à la fois (TEC-005), l'ordre des alertes est conservé.
   const perEst = await mapLimit(dbx, await haccpDashboard(ctx, establishmentIds, new Date(), dbx), 4, async (h) => {
     const out: AlertItem[] = [];
-    if (h.nonConform7d > 0)
-      out.push({
-        kind: "haccp",
-        severity: "danger",
-        title: `${h.name} : ${pluriel(h.nonConform7d, "non-conformité")} HACCP`,
-        detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.",
-        href: nonConformLink(h.nonConform, h.establishmentId, today)!.href,
-        date: null,
-      });
     const r = await routineStats(ctx, h.establishmentId, new Date(), dbx);
-    if (r.nonConform7d > 0)
-      out.push({
-        kind: "haccp",
-        severity: "danger",
-        title: `${h.name} : ${pluriel(r.nonConform7d, "liste")} de contrôle avec « Non » ou huile non conforme`,
-        detail: "Sur les 7 derniers jours.",
-        href: nonConformLink(r.nonConform, h.establishmentId, today)!.href,
-        date: null,
-      });
     const t = await traceStats(ctx, h.establishmentId, new Date(), dbx);
-    if (t.nonConform7d > 0)
+    // Une seule alerte, même nombre que l'accueil et la vue de groupe : une huile seule annonçait « 1 liste de contrôle » (C01-439).
+    const nc = nonConformLink({ ...h.nonConform, ...r.nonConform, ...t.nonConform }, h.establishmentId, today);
+    if (nc)
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${pluriel(t.nonConform7d, "température produit non conforme", "températures produit non conformes")}`,
-        detail: "Refroidissement, remise en température ou contrôle à cœur, sur les 7 derniers jours.",
-        href: nonConformLink(t.nonConform, h.establishmentId, today)!.href,
+        title: `${h.name} : ${pluriel(nc.total, "non-conformité")} HACCP`,
+        detail: `Sur les 7 derniers jours : ${nc.hint}.`,
+        href: nc.href,
         date: null,
       });
+    // Pas d'alerte par écart ouvert (choix du porteur, v0.249) : l'accueil et sa cloche les annoncent déjà.
     if (t.cooling.late > 0)
       out.push({
         kind: "haccp",
@@ -126,7 +111,6 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
         href: `/haccp/releves?e=${h.establishmentId}`,
         date: null,
       });
-    // Registre des actions correctives retiré de l'HACCP à la demande du porteur (v0.249) : plus d'alerte vers une page cachée.
     const opened = (await openedProductsWatch(ctx, h.establishmentId, new Date(), dbx)).filter(
       (o) => o.status !== "demain" && o.status !== "fermeture",
     );

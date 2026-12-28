@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { produitEtiquete, registreDemande } from "@/lib/ialtair/registres";
-import { suiteDuRegistre } from "@/lib/ialtair/registres-suite";
+import { sansSite, suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
 import { normaliser } from "@/lib/ialtair/texte";
 
 const suite = (avant: string, q: string) => suiteDuRegistre(normaliser(q), normaliser(avant));
@@ -49,4 +49,58 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
     ["C'est quand la DLC de la crème ?", "pourquoi ?"],
     ["Quels écarts restent à traiter ?", "et jeudi ?"],
   ])("laisse son chemin habituel : %s puis %s", (avant, q) => expect(suite(avant, q)).toBeNull());
+  it.each([
+    ["Des malades signalés ?", "je fais quoi ?", "que faire si un client est malade"],
+    ["Combien de sondes sont muettes ?", "je fais quoi ?", "que faire si une sonde ne repond plus"],
+    ["Quel frigo a eu le plus de relevés hors limites ?", "c'est grave ?", "que faire si un frigo est trop chaud"],
+    [
+      "Quel frigo a eu le plus de relevés hors limites ?",
+      "et cette semaine ?",
+      "quel frigo a eu le plus de releves hors limites cette semaine",
+    ],
+    ["Quels écarts viennent des huiles ?", "et des frigos ?", "quels ecarts sur les frigos"],
+    ["Quels jours on a oublié les relevés ?", "et le nettoyage ?", "quels jours on a oublie les nettoyage"],
+    [
+      "Quels jours on a oublié les nettoyages ?",
+      "la semaine dernière ?",
+      "quels jours on a oublie les nettoyages la semaine derniere",
+    ],
+    ["Quels produits périment demain ?", "et cette semaine ?", "quels produits periment cette semaine"],
+    ["Le dernier écart c'était quoi ?", "et celui d'avant ?", "les ecarts ce mois ci"],
+    ["Comment traiter un écart", "et celui d'avant ?", "les ecarts ce mois ci"],
+    ["L'huile est à quel taux ?", "faut la changer ?", "quand changer l huile de friteuse"],
+    ["L'huile est à quel taux ?", "quand on l'a changée ?", "quand changer l huile de friteuse"],
+    ["Quand passe le dératiseur ?", "son numéro ?", "le contrat nuisibles se termine quand"],
+    ["Quand passe le dératiseur ?", "et le labo ?", "quand est la prochaine analyse"],
+  ])("une suite courte garde son sujet (C01-441 à 443) : %s puis %s", (avant, q, attendu) => {
+    expect(suite(avant, q)).toBe(attendu);
+    expect(suiteDuRegistre(attendu, normaliser(avant))).toBeNull();
+  });
+  it.each([
+    ["Quelles livraisons ont été refusées ?", "pour quelle raison ?"],
+    ["Quelles livraisons ont été refusées ?", "laquelle est la plus récente ?"],
+    ["Combien de sondes sont muettes ?", "lesquelles ?"],
+    ["Quels nettoyages restent à faire ?", "qui doit les faire ?"],
+    ["Le PMS est à jour ?", "qu'est-ce qui a changé ?"],
+    ["On est prêt pour l'inspection ?", "par quoi je commence ?"],
+    ["Qui est formé à l'hygiène ?", "et qui ne l'est pas ?"],
+    ["Les températures d'hier", "lesquelles étaient mauvaises ?"],
+  ])("redonne la même liste, avec son détail (C01-442) : %s puis %s", (avant, q) =>
+    expect(suite(avant, q)).toBe(normaliser(avant)),
+  );
+  it("« Et Café Démo ? » garde le registre dans l'autre établissement (C01-446)", () => {
+    const noms = ["brasserie demo", "cafe demo"];
+    const ailleurs = (avant: string, q: string) => suiteDuSite(normaliser(q), normaliser(avant), noms);
+    expect(ailleurs("Quels écarts restent à traiter ?", "et Café Démo ?")).toBe(
+      "quels ecarts restent a traiter a cafe demo",
+    );
+    expect(ailleurs("Quels écarts restent à traiter à Café Démo ?", "et à la Brasserie ?")).toBe(
+      "quels ecarts restent a traiter a brasserie demo",
+    );
+    expect(ailleurs("Quand passe le dératiseur ?", "et Café Démo ?")).toBe("quand passe le deratiseur a cafe demo");
+    // « Démo » désigne les deux ; une vente suit son chemin habituel.
+    expect(ailleurs("Quels écarts restent à traiter ?", "et démo ?")).toBeNull();
+    expect(ailleurs("Quel est mon CA hier ?", "et Café Démo ?")).toBeNull();
+    expect(registreDemande(sansSite("les ecarts du mois a cafe demo", noms))).toBe("ecarts");
+  });
 });

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
+import { listAlerts } from "@/lib/services/core/alerts";
 import { nonConformLink } from "@/lib/haccp/non-conform";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
@@ -75,8 +76,24 @@ describe("HX-20 : vue de groupe HACCP", () => {
     const midi = (jours: number) => new Date(Date.parse(`${todayParis()}T11:00:00Z`) - jours * 86_400_000);
     // Le 7e jour compte, le 8e non : la page ouverte par le lien montre exactement ces lignes.
     await db.insert(schema.oilChecks).values([
-      { ...base, equipmentId: friteuse, checkedAt: midi(6), kind: "controle", polarPct: "27", conform: false, correctiveAction: "Huile changée" },
-      { ...base, equipmentId: friteuse, checkedAt: midi(7), kind: "controle", polarPct: "28", conform: false, correctiveAction: "Huile changée" },
+      {
+        ...base,
+        equipmentId: friteuse,
+        checkedAt: midi(6),
+        kind: "controle",
+        polarPct: "27",
+        conform: false,
+        correctiveAction: "Huile changée",
+      },
+      {
+        ...base,
+        equipmentId: friteuse,
+        checkedAt: midi(7),
+        kind: "controle",
+        polarPct: "28",
+        conform: false,
+        correctiveAction: "Huile changée",
+      },
     ]);
     await db.insert(schema.productTemperatures).values({
       ...base,
@@ -97,6 +114,13 @@ describe("HX-20 : vue de groupe HACCP", () => {
     expect(accueil).toMatchObject({ total: 2, hint: "Huiles 1 · Refroidissements 1" });
     expect(g.nonConform).toEqual(accueil);
     expect(g).toMatchObject({ nonConform7d: 2, level: "orange" });
+    // Les alertes : un seul total, le même (C01-439).
+    const alertes = (await listAlerts(H.ctx, [site], todayParis())).filter(
+      (a) => a.title.includes("non conform") || a.title.includes("non-conform"),
+    );
+    expect(alertes.map((a) => [a.title, a.detail])).toEqual([
+      ["D – Huile et riz : 2 non-conformités HACCP", "Sur les 7 derniers jours : Huiles 1 · Refroidissements 1."],
+    ]);
   });
   it("un accès limité à un établissement ne voit que lui", async () => {
     const board = await haccpGroupBoard({ ...A.ctx, role: "manager", establishmentIds: [s3] });

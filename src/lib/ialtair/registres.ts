@@ -133,7 +133,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // Un classement sans date écrite se lit sur 30 jours de relevés, pas sur le seul jour (C01-436).
     id: "releves",
-    dit: /^(?:quels? (?:frigos?|appareils?|congelateurs?|equipements?)|quelle chambre froide|quelle vitrine) (?:\w+ ){0,3}le plus (?:de |souvent )(?:\w+ ){0,3}(?:hors (?:des )?(?:limites?|normes?|plage)|non conformes?|trop chaude?s?|en alerte)$/,
+    dit: /^(?:quels? (?:frigos?|appareils?|congelateurs?|equipements?)|quelle chambre froide|quelle vitrine) (?:\w+ ){0,3}le plus (?:de |souvent )(?:\w+ ){0,3}(?:hors (?:des )?(?:limites?|normes?|plage)|non conformes?|trop chaude?s?|en alerte)(?: (?:hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier))?$/,
   },
   {
     // « Qui doit repasser sa formation hygiène ? » donnait la règle (C01-437).
@@ -203,7 +203,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « L'écart le plus ancien ? » donnait l'ancienneté des salariés, « les écarts du mois » les anomalies de ventes (C01-412).
     id: "ecarts",
-    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:hier|aujourd hui|ce mois(?: ci)?|cette semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
+    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:hier|aujourd hui|ce mois(?: ci)?|cette semaine|du mois|de la semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
   },
   {
     id: "clos",
