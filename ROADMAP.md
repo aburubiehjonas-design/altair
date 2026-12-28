@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
+**28/12/2026 (v0.3095.0)** : HACCP, tours 105 à 107 : motif d'une livraison refusée dit partout, note du produit au dossier et à l'export, poste supprimé plus compté non fait, document jamais rangé dans un contrat remplacé (C01-399 à C01-403).
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
 **28/12/2026 (v0.3082.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 **28/12/2026 (v0.3090.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).

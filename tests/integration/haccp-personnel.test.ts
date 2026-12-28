@@ -5,7 +5,10 @@ import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-traini
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { setEmployeeArchived } from "@/lib/services/team/team-depart";
 import {
+  personneDejaConnue,
+  personnesRetirees,
   addHygieneProof,
   hygieneProofFile,
   hygieneSignatureImage,
@@ -247,4 +250,19 @@ describe("HACCP › Personnel", () => {
     expect((await personnelBoard(A.ctx, lieu, TODAY)).status.staff).toBe(0);
     expect((await personnelBoard(A.ctx, lieu, "2026-08-31")).status.staff).toBe(1);
   });
+});
+
+it("personne retirée par erreur : elle revient avec sa fiche, sans doublon (tour 161)", async () => {
+  const p = { establishmentId: est, firstName: "Zoé", birthName: "Essai" };
+  const { id } = await createEmployee(A.ctx, { ...p, team: "Cuisine" });
+  const redite = { ...p, firstName: " zoe " };
+  expect(await personneDejaConnue(A.ctx, redite)).toMatch(/Zoé Essai est déjà dans l'équipe/);
+  expect(await personneDejaConnue(A.ctx, { ...p, birthName: "Autre" })).toBeNull();
+  await setEmployeeArchived(A.ctx, id, true);
+  expect((await personnesRetirees(A.ctx, est)).map((r) => r.name)).toContain("Zoé Essai");
+  expect(await personneDejaConnue(A.ctx, redite)).toMatch(/touchez « Remettre »/);
+  await expect(personnesRetirees(B.ctx, est)).rejects.toThrow();
+  await expect(personnesRetirees({ ...A.ctx, role: "viewer" }, est)).rejects.toThrow();
+  await setEmployeeArchived(A.ctx, id, false);
+  expect((await personnesRetirees(A.ctx, est)).map((r) => r.name)).not.toContain("Zoé Essai");
 });

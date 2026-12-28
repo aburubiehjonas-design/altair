@@ -173,8 +173,17 @@ describe("suspension d'une organisation", () => {
       );
     expect(audit).toMatchObject({ userId: A.userId, entityId: R.org.id, ip: META.ip });
 
+    // C07-185 : les paiements faits pendant la suspension seront classés sans e-mail aux fournisseurs.
+    const avis = schema.supplierPaymentNoticeSettings;
+    const ancien = "00000000-0000-4000-8000-000000000001";
+    await db
+      .insert(avis)
+      .values({ organizationId: R.org.id, enabled: true, baselineEstablishments: [ancien] })
+      .onConflictDoUpdate({ target: avis.organizationId, set: { baselineEstablishments: [ancien] } });
     expect(await reactivateOrganization(A.userId, R.org.id)).toEqual({ suspended: false, changed: true });
     expect((await login(email, PW, META)).ok).toBe(true);
+    const [reprise] = await db.select().from(avis).where(eq(avis.organizationId, R.org.id));
+    expect(reprise!.baselineEstablishments).toEqual([]);
     expect(await loadAccessContext(R.userId, R.org.id)).not.toBeNull();
     const [re] = await db
       .select()

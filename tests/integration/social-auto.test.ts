@@ -332,8 +332,13 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     // Jour marqué fermé sur Google seulement : pas d'invitation ce jour-là.
     await db.delete(P);
     await google("2026-10-07", true);
-    await save();
+    await save({ srcClosures: false });
     expect(await generateAutoPosts(NOW)).toBe(0);
+    // La fermeture elle-même est annoncée si la source est choisie (C04-371).
+    await save();
+    expect(await generateAutoPosts(NOW)).toBe(1);
+    expect((await posts())[0]).toMatchObject({ source: "fermeture", sourceKey: "2026-10-07" });
+    await db.delete(P);
     await db.delete(IC).where(eq(IC.provider, "google_business"));
     await db.delete(RS);
   });

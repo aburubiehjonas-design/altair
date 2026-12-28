@@ -48,7 +48,7 @@ import { framedPages, hasFills, shapeRanks, slidesText } from "./office-place";
 import { drawnAsPictures, drawnFields, onePageSize, rewrittenText } from "./slide-rewrite";
 import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
-import { boxOf, parseLayout } from "./word-layout";
+import { parseLayout } from "./word-layout";
 import { pageByPage } from "./page-by-page";
 import { linksIn, type LinkedPage } from "./page-links";
 import { linkedFrames, linkedSlides } from "./slide-links";
@@ -955,7 +955,7 @@ export async function pdfVersOffice(
     const made = await onlyFile(out, target);
     const better = await editableSlides(
       await readFile(made),
-      (await layoutOf(pdf)).map((page) => page.blocks.flat().map(boxOf)),
+      (await layoutOf(pdf)).map((page) => page.blocks.flat()),
     );
     if (better) {
       const path = join(dir, `paragraphes-${tag}.pptx`);
@@ -972,7 +972,10 @@ export async function pdfVersOffice(
   if (mode === "modifiable") {
     refuseTooManyWords(p.seenText, "word");
     const word = await editableWord(dir, p, stem(p.name));
-    const text = `${sourceText}\n${word.read}`;
+    // Le texte invisible d'un scan relu a pu être mal lu à l'époque : c'est la nouvelle lecture qui est contrôlée.
+    const again = new Set(word.reread);
+    const kept = again.size ? p.seenText.filter((_, i) => !again.has(i + 1)).join("\n") : sourceText;
+    const text = `${kept}\n${word.read}`;
     // Une présentation : ses textes sont écrits dans les formes et autour des graphiques, une page suivie les en sépare.
     if (!word.scans && isSlides(await layoutOf(p.viewPath), word)) {
       const slides = await framesFrom();

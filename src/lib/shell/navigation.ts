@@ -261,8 +261,12 @@ export function landingFor(
   const nav = navigationFor(ctx, opts);
   // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Aujourd'hui » (v0.634).
   return (
-    nav.tabs.find((h) => h !== "/") ??
+    nav.tabs.find((h) => h !== "/" && h !== "/moi/profil") ??
     (can("marketing.view") && open("/marketing-aujourdhui") ? "/marketing-aujourdhui" : null) ??
+    // Rôle dont le module est masqué (« RH et planning » sans RH & Planning) : Administratif reste à lui, il arrivait sur son
+    // seul profil (C07-187).
+    (can("compliance.view") && open("/administratif") ? "/administratif" : null) ??
+    nav.tabs.find((h) => h !== "/") ??
     nav.personal[0] ??
     "/profil"
   );

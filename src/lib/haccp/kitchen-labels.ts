@@ -121,6 +121,20 @@ export function addDaysIso(day: string, n: number): string {
 /** Durée de conservation la plus longue d'une étiquette. */
 export const MAX_LABEL_DAYS = 90;
 
+/** Au-delà, une préparation maison se justifie par des analyses : même règle que le plan de maîtrise (pms-produits.ts). */
+export const PREPARATION_JOURS_COURANTS = 3;
+
+/**
+ * Tour 158 : « 30 » tapé pour « 3 » donnait une DLC à un mois sans un mot. Avis seulement, jamais un refus : une sauce tenue
+ * 7 jours sur analyse est un choix de l'équipe. Muet quand la durée est celle déjà décidée pour la fiche.
+ */
+export function avisConservationLongue(jours: number | null, dejaDecides: number | null): string | null {
+  if (jours === null || !Number.isInteger(jours) || jours <= PREPARATION_JOURS_COURANTS || jours > MAX_LABEL_DAYS)
+    return null;
+  if (jours === dejaDecides) return null;
+  return `Attention, ${jours} jours : au-delà de ${PREPARATION_JOURS_COURANTS} jours pour une préparation, gardez une analyse de laboratoire qui le justifie.`;
+}
+
 /** Frappe du champ « jours » : la virgule reste visible et se fait refuser. Retirée, « 3,5 » devenait 35 jours (C01-287). */
 export const joursSaisis = (brut: string) =>
   chiffresLatins(brut)

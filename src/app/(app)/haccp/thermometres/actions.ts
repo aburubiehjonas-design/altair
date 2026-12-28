@@ -1,4 +1,5 @@
 "use server";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
@@ -9,6 +10,7 @@ import {
   addThermometer,
   cancelThermometerCheck,
   recordThermometerCheck,
+  restoreThermometer,
   retireThermometer,
 } from "@/lib/services/haccp/haccp-thermometers";
 import type { FormState } from "@/components/ui/action-form";
@@ -68,6 +70,11 @@ export async function addThermometerAction(_p: FormState, f: FormData): Promise<
   const s = await requirePage("haccp.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     try {
+      await refuserHomonyme(s.ctx, {
+        quoi: "thermometre",
+        establishmentId: str(f, "establishmentId"),
+        name: str(f, "name"),
+      });
       await addThermometer(s.ctx, {
         establishmentId: str(f, "establishmentId"),
         name: str(f, "name"),
@@ -91,6 +98,18 @@ export async function retireThermometerAction(_p: FormState, f: FormData): Promi
   }
   revalidatePath("/haccp", "layout");
   return { status: "success", message: "Thermomètre retiré (ses vérifications restent au registre)." };
+}
+
+export async function restoreThermometerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  try {
+    await restoreThermometer(s.ctx, str(f, "id"));
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  return { status: "success", message: "Thermomètre remis dans la liste, avec ses vérifications." };
 }
 
 export async function cancelThermometerCheckAction(_p: FormState, f: FormData): Promise<FormState> {

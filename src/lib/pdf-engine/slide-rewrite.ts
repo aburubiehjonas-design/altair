@@ -14,6 +14,7 @@ import { openFile, openPdf } from "./open-pdf";
 import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, type Raster } from "./page-raster";
 import type { Box } from "./drawings";
+import { fontOf } from "./font-names";
 import { pdfwrite } from "./pdfwrite";
 import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
@@ -27,18 +28,18 @@ const MOST_PAGES = 60;
 /** Police standard la plus proche d'après le nom de celle du PDF. Règle pure. */
 export function standardFont(name: string): StandardFonts {
   const plain = name.replace(/^[A-Z]{6}\+/, "");
-  const bold = /bold|black|heavy|semibold|demi/i.test(plain);
-  const italic = /italic|oblique/i.test(plain);
+  const { font, bold, italic } = fontOf(plain);
   const pick = (r: StandardFonts, b: StandardFonts, i: StandardFonts, both: StandardFonts) =>
     bold && italic ? both : bold ? b : italic ? i : r;
-  if (/courier|mono|consol/i.test(plain))
+  if (font === "Courier New" || /mono|consol/i.test(plain))
     return pick(
       StandardFonts.Courier,
       StandardFonts.CourierBold,
       StandardFonts.CourierOblique,
       StandardFonts.CourierBoldOblique,
     );
-  if (/times|serif|roman|garamond|georgia|cambria|minion|palatino/i.test(plain) && !/sans/i.test(plain))
+  const serif = /^(Times New Roman|Cambria|Palatino Linotype|Century Schoolbook|Bookman Old Style)$/.test(font);
+  if (serif || (/serif|roman|garamond|georgia|minion/i.test(plain) && !/sans/i.test(plain)))
     return pick(
       StandardFonts.TimesRoman,
       StandardFonts.TimesRomanBold,
