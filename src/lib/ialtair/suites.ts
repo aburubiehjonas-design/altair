@@ -201,6 +201,95 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Les impôts », puis « c'est quand ? » : la date à payer, et non les ventes par service (CA15-256).
+  {
+    mots: seule(
+      "(?:c est |a payer |je (?:les |le )?(?:paie|paye|dois payer) )?(?:pour )?(?:quand|quelle date|a quelle date)(?: a payer)?",
+    ),
+    apres: ["resultat", "charges", "echeances"],
+    question: (a) =>
+      /(?<= |^)(?:impots?|impot sur les (?:societes|benefices))(?= |$)/.test(a.question)
+        ? "c est quand les impots"
+        : null,
+  },
+  // Tour 152. « Le CA d'hier ? », puis « et par rapport à d'habitude ? ».
+  {
+    mots: seule(
+      "(?:c est |c etait )?(?:(?:par rapport|compare) (?:a |aux? )|contre )(?:d |l )?(?:habitudes?|habituel|la normale)|c est (?:comme d habitude|normal|bien d habitude)",
+    ),
+    apres: ["ca"],
+    question: (a) => (/ d hier$/.test(a.question) ? "le ca d hier est il normal" : null),
+  },
+  // « Mon meilleur mois ? », « et le pire ? », puis « quel écart entre les deux ? ».
+  {
+    mots: seule(
+      "(?:quel(?:le)? (?:est l |est la )?|l |la |combien d )?(?:ecart|difference)(?: (?:entre|des) (?:les )?deux)?",
+    ),
+    apres: ["ventes_detail"],
+    question: (a) =>
+      /(?<= |^)mois(?= |$)/.test(`${a.question} ${a.derniere ?? ""}`)
+        ? "ecart entre mon meilleur mois et mon pire mois"
+        : null,
+  },
+  // « Qui est en vacances la semaine prochaine ? », puis « ça va aller niveau équipe ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:ca |on )(?:va |vont )?(?:aller|passer|passe|tient|tenir|ira|suffit|suffire|est assez)(?: (?:niveau |cote |pour )?(?:l )?(?:equipe|planning|effectif))?|(?:on |il y )?(?:est|a|aura|sera) assez(?: nombreux| de monde)?",
+    ),
+    apres: ["absences"],
+    question: (a) => `assez de monde ${a.quand}`.trim(),
+  },
+  {
+    mots: seule("depuis (?:quand|combien de temps)"),
+    apres: ["resultat"],
+    question: () => "resultat mois par mois",
+  },
+  // Tour 151. « Ma pire journée de novembre ? », puis « qu'est-ce qui s'est passé ? » : le compte rendu de ce jour-là.
+  {
+    mots: seule(
+      "(?:qu est ce qui |que |il )?(?:s est|c est) (?:il )?passe(?: quoi)?(?: ce jour la)?|pourquoi(?: (?:ca|c etait|ce jour la).*)?|raconte|detaille(?: ce jour)?|(?:et )?ce jour la",
+    ),
+    apres: ["ventes_detail"],
+    question: (a) => {
+      const m =
+        /(?<= |^)(pires?|plus mauvaise|moins bonne|plus faible|meilleure|plus grosse) (?:journee|jour|date)(?= |$)|(?<= |^)(?:journee|jour) (?:la |le )(plus faible|plus forte|plus mauvaise)(?= |$)/.exec(
+          `${a.question} ${a.derniere ?? ""}`,
+        );
+      // « Mon pire jour » compare des lundis et des mardis, et non des dates, sauf sur une seule semaine.
+      if (!m || (!/journee|date/.test(m[0]) && !/semaine (?:derniere|passee)|cette semaine/.test(a.quand))) return null;
+      const bon = /meilleure|grosse|forte/.test(m[1] ?? m[2]!);
+      return `compte rendu de ma ${bon ? "meilleure" : "pire"} journee ${duMois(a.quand)}`.trim();
+    },
+  },
+  {
+    mots: seule("(?:et )?(?:le |la |les )?(\\d+) (?:derniers?|dernieres?|moins vendus?|pires?)"),
+    apres: ["meilleures_ventes"],
+    question: (a, m) => `les ${m[1]} plats les moins vendus ${a.quand}`.trim(),
+  },
+  // « Il reste combien de farine ? », puis « j'en commande ? » : le même produit.
+  {
+    mots: seule("(?:est ce que |il faut |faut il )?(?:je |j |on )?(?:dois |doit )?(?:en )?(?:re)?commander?(?: je)?"),
+    apres: ["stock"],
+    question: (a) => {
+      const nom = /(?:reste combien|combien (?:il )?(?:me )?reste(?: t il)?|stock) (?:de |d )([a-z ]+)$/.exec(
+        a.question,
+      )?.[1];
+      return nom ? `il reste combien de ${nom}, j en commande` : null;
+    },
+  },
+  {
+    mots: seule("(?:c est )?qui (?:en a fait |a fait |en fait )?(?:le plus|surtout)"),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)heures? sup/,
+    question: (a) => `qui a fait le plus d heures supplementaires ${a.quand}`.trim(),
+  },
+  // « C'est rentable d'ouvrir à midi ? », puis « et le dimanche ? ».
+  {
+    mots: seule("(?:et )?(?:le |les )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?"),
+    dite: /(?<= |^)(?:rentable|vaut le coup|interet|utile) (?:d |de )?(?:ouvrir|ouvert)/,
+    ecrite: true,
+    question: (_a, m) => `c est rentable d ouvrir le ${m[1]}`,
+  },
   // Tour 150. « Combien d'heures Yanis a fait ? », puis « c'est plus que son contrat ? » : ses heures supplémentaires.
   {
     mots: seule(
@@ -8277,6 +8366,112 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?=.*(?<= |^)(?:congelateurs?|congelo|frigos?|chambre froide)(?= |$)).*(?<= |^)(?:degivre\w*|panne|arrete\w*|coupe\w*|eteint\w*|lache|marche|decongel\w*)(?= |$)/,
     question: "je jette tout ce qu il y a dans le frigo",
+  },
+  // Tour 151. « Une prime de Noël ? », puis « ça me coûterait combien 200 € chacun ? ».
+  {
+    mots: seule(
+      "(?:a |ca |me |coute |couterait |fait |ferait |combien |pour |si je donne )*(\\d+) ?(?:€|euros?) (?:chacun|chacune|par personne|a chacun|a tous|a tout le monde|par tete)(?: (?:ca )?(?:me )?(?:coute|couterait|fait|ferait) combien)?",
+    ),
+    dite: /(?<= |^)primes?(?= |$)/,
+    question: (m) => `combien coute une prime de ${m[1]} € pour toute l equipe`,
+  },
+  {
+    mots: seule("(?:c est |est ce que c est |je suis )?(?:obligatoire|oblige|obligee|une obligation)"),
+    dite: /(?<= |^)primes? de (?:noel|fin d annee)(?= |$)/,
+    question: "la prime de noel est obligatoire",
+  },
+  {
+    mots: seule("(?:et )?comment (?:je )?(?:m |s )?(?:organise|y prendre|y prends|fais|faire|prepare)(?: ca)?"),
+    dite: /(?<= |^)inventaire(?= |$)/,
+    question: "comment faire un inventaire",
+  },
+  {
+    mots: seule(
+      "(?:c est )?(?:quand|quelle semaine)(?: est ce que)?(?: (?:ca |c est |je |j )?(?:me )?(?:coute le moins(?: cher)?|perds? le moins|le moins cher|le mieux|la meilleure|la moins chere|choisir|je choisis|prendre|fermer))?",
+    ),
+    dite: /(?<= |^)fermer (?:une |1 )semaine (?:en|au mois de) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/,
+    question: (_m, derniere) =>
+      `semaine la plus faible en ${/(?:en|mois de) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/.exec(derniere)![1]}`,
+  },
+  {
+    mots: seule(
+      "(?:les |mes |le |mon |la )?(?:frigos?|congelateurs?|chambre froide|produits?|viandes?)? ?(?:ca |ils |il )?(?:tien(?:t|nent)|dure(?:nt)?|reste(?:nt)? froids?) (?:combien de temps|combien d heures|longtemps)|combien de temps (?:tiennent |tient |ca tient ?)?(?:les |mes |le |mon )?(?:frigos?|congelateurs?|produits?)?",
+    ),
+    dite: /(?<= |^)(?:coupure (?:de |d )(?:courant|electricite)|panne (?:de |d )(?:courant|electricite)|plus (?:de |d )(?:courant|electricite))(?= |$)/,
+    question: "combien de temps un frigo tient sans courant",
+  },
+  {
+    mots: seule(
+      "(?:quand (?:est ce qu )?)?(?:il |elle )(?:peut |va |doit )?(?:retourne|retourner|reprend|reprendre|revient|revenir|continue|continuer)(?: (?:au |le |son |a )?(?:travail|travailler|boulot|service|poste))?(?: quand)?",
+    ),
+    dite: /(?<= |^)(?:s est (?:coupee?|brulee?|blessee?|fait mal|ouvert)|est (?:blessee?|tombee?)|accident du travail)(?= |$)/,
+    question: "reprise du travail apres un accident",
+  },
+  {
+    mots: seule(
+      "(?:je |on |ca )?(?:risque|risques) (?:quoi|combien|la fermeture)|(?:que |qu est ce que |quoi )(?:je |on )?risque(?: je| t on)?|(?:quels? |les )risques?|(?:ils |on )?(?:peuvent|peut) (?:me )?fermer",
+    ),
+    dite: /(?<= |^)controle (?:d hygiene|sanitaire)(?= |$)|^le controle est passe/,
+    question: "que risque t on apres un controle d hygiene rate",
+  },
+  {
+    mots: seule("(?:tous|toute l equipe|tout le monde|tous les salaries|combien de personnes)"),
+    dite: /(?=.*(?<= |^)(?:former|formation)(?= |$)).*(?<= |^)(?:hygiene|haccp)(?= |$)/,
+    question: "formation hygiene obligatoire",
+  },
+  {
+    mots: seule("(?:ca fait |depuis )(?:\\d+|un|deux|trois|quatre|cinq|plusieurs|une) (?:jours?|semaines?)"),
+    dite: /(?<= |^)(?:repond (?:plus|pas)|decroche (?:plus|pas)|vient plus|injoignable|sans nouvelles?)(?= |$)/,
+    question: "abandon de poste",
+  },
+  // Tour 152. « Des huîtres », puis « combien de jours ? ».
+  {
+    mots: seule("(?:pendant |ca se garde |elles se gardent |on les garde )?combien de (?:jours|temps)|jusqu a quand"),
+    dite: /(?<= |^)huitres?(?= |$)/,
+    question: "conserver des huitres vivantes",
+  },
+  {
+    mots: seule(
+      "(?:il |je )?(?:faut|dois|peux|demande)(?: il)? (?:demander |prendre |leur demander )?(?:un acompte|des arrhes)(?: (?:de )?combien)?|(?:un )?acompte(?: de)? combien",
+    ),
+    dite: /(?<= |^)(?:tables?|groupes?|reservations?) (?:de |d )\d+(?= |$)|(?<= |^)groupes?(?= |$)/,
+    question: "demander un acompte pour un groupe",
+  },
+  {
+    mots: seule(
+      "(?:il |elle )?(?:peut |a le droit de )?(?:travailler|travaille|finir|servir)? ?(?:le soir|tard|la nuit|apres 22 ?h|apres minuit)|jusqu a quelle heure(?: .+)?",
+    ),
+    dite: /(?<= |^)(?:1[4-7] ans|mineure?s?)(?= |$)/,
+    question: "un mineur peut travailler le soir",
+  },
+  {
+    mots: seule(
+      "(?:avec )?quel(?:le)?s? (?:sont les )?(?:regles?|precautions?|conditions?|obligations?)|(?:il )?faut faire quoi|je dois faire quoi",
+    ),
+    dite: /(?<= |^)(?:poissons? crus?|sushis?|tartares?|carpaccios?|ceviche)(?= |$)/,
+    // La viande crue n'a pas les règles du poisson ; sans produit nommé, les deux sont dites (CA15-257).
+    question: (_m, derniere) =>
+      /(?<= |^)(?:boeuf|viandes?|veau|cheval|agneau)(?= |$)/.test(derniere)
+        ? "servir un tartare de viande"
+        : /(?<= |^)(?:poissons?|sushis?|ceviche|saumon|thon|bar|dorade|daurade|saint jacques|crustaces?)(?= |$)/.test(
+              derniere,
+            )
+          ? "servir du poisson cru"
+          : "tartare de viande ou de poisson",
+  },
+  {
+    mots: seule(
+      "(?:comment )?(?:je |on )?(?:fais |fait )?(?:comment )?(?:pour |j |je )?(?:encaisser?|faire payer|payer|paient|paye)(?: (?:les clients|quand meme|comment))*",
+    ),
+    dite: /(?<= |^)(?:terminal|tpe|lecteur de carte|machine a carte|carte bleue)(?= |$)/,
+    question: "le terminal de paiement ne marche plus",
+  },
+  {
+    mots: seule(
+      "(?:je |on )?(?:peux |peut |dois )?(?:l |le |la )?(?:obliger?|forcer?|sanctionner?|imposer?)(?: a venir)?|(?:il |elle )(?:a |en a )?(?:le )?droit",
+    ),
+    dite: /^obliger un salarie a travailler un jour ferie$/,
+    question: "obliger un salarie a travailler un jour ferie",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

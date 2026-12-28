@@ -205,6 +205,8 @@ export const hausses: Reponseur = async (d) => {
   if (produit) return prixProduit({ ...d, texte: `prix du ${produit} evolution` });
   const [lues, filtre] = await Promise.all([priceRiseAlerts(d.ctx, d.today), filtreAchats(d)]);
   // « Le boucher a changé ses prix ? » : ce fournisseur, et non tous.
+  // « Les prix ont augmenté chez Zorglub ? » : ce nom n'est pas connu, et non « aucune hausse » (CA15-255).
+  if (filtre?.inconnu) return fournisseurInconnu("hausses", d, filtre.inconnu);
   const chez = new Set(filtre?.fournisseurs);
   const { total } = lues;
   const alerts = chez.size ? lues.alerts.filter((x) => chez.has(x.row.measure.current!.supplier ?? "")) : lues.alerts;
