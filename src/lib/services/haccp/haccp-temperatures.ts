@@ -484,6 +484,7 @@ export async function readingsByEquipment(
       max: sql<string>`max(${r.temperature})::text`,
       // Dernière fois où la plus haute température a été relevée.
       maxAt: sql<string>`(array_agg(${r.readAt} ORDER BY ${r.temperature} DESC, ${r.readAt} DESC))[1]::text`,
+      minAt: sql<string>`(array_agg(${r.readAt} ORDER BY ${r.temperature} ASC, ${r.readAt} DESC))[1]::text`,
       nonConform: sql<number>`(count(*) FILTER (WHERE NOT ${r.conform}))::int`,
       // Dernier relevé hors limites (null : aucun).
       lastBad: sql<
