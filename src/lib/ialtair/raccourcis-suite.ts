@@ -119,6 +119,34 @@ export const raccourcisChargesEtPaiements = (texte: string): string =>
 /** Rentabilité d'un plat ou d'un jour, gaspillage, groupes, budget d'achats et factures en retard. */
 export const raccourcisMargesEtReservations = (texte: string): string =>
   texte
+    // « CA par jour », « ventes de chaque jour » : une ligne par date, et non un seul total (C19-448).
+    .replace(
+      /^(?:mes |mon |le |les )?(?:ca|chiffre d affaires|ventes|recettes?|encaissements)(?: ht| ttc)? (?:par jour|(?:de |pour )?chaque jour)(?= |$)(?! (?:(?:de|dans) (?:la )?semaine$|et |ouvert|en moyenne|par |de service|en (?:carte|cb|espece|liquide|cheque|ticket|titre|virement|ligne)))/,
+      "ventes jour par jour",
+    )
+    .replace(
+      /^ventes jour par jour (?:de |sur |pour )(?=la semaine (?:derniere|passee)|cette semaine)/,
+      "ventes jour par jour ",
+    )
+    // « CA de novembre par jour » : la période écrite avant.
+    .replace(
+      /^(?:mes |mon |le |les )?(?:ca|chiffre d affaires|ventes|recettes?|encaissements) (?:de |du |en |d )?((?:la |cette )?semaine(?: derniere| passee)?|(?:ce )?mois(?: ci| dernier| passe)?|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)( \d{4})? par jour$/,
+      "ventes jour par jour $1$2",
+    )
+    // « Combien je vends par jour en moyenne » : le CA moyen d'un jour, et non les couverts (C19-448).
+    .replace(
+      /^combien (?:est ce que )?(?:je |on |nous )(?:vends?|vendons) par (jour|semaine|mois)(?: en moyenne)?$/,
+      "ca moyen par $1",
+    )
+    // « Encaissements moyens par mois » : le tableau des ventes, et non le seul mois en cours (C19-446).
+    .replace(
+      /^(?:mes |les )?encaissements (?:moyens?|totaux moyens) (?:par mois|mensuels?)(?= |$)|^(?:mes |les )?encaissements par mois en moyenne(?= |$)/,
+      "ca moyen par mois",
+    )
+    .replace(
+      /^(?:mes |les )?encaissements (?:totaux )?(?:(?:par|chaque) mois|mois par mois|mensuels?)(?= |$)(?! (?:en|par) (?:carte|cb|espece|liquide|cheque|ticket|titre|virement|ligne))/,
+      "ventes par mois",
+    )
     .replace(
       /^quel (?:est|etait|a ete) (?:mon |le )?(?:plus (?:mauvais|faible)|pire|moins bon) mois(?: de vente)?(?= |$)(?!.*(?:pour|en terme))/,
       "ventes par mois",

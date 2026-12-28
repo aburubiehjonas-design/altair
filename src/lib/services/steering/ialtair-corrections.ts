@@ -6,6 +6,9 @@ import { lirePeriode } from "@/lib/ialtair/periode";
 import { stockDemande } from "@/lib/ialtair/filtres";
 import {
   moisAClasser,
+  moyenneParJour,
+  paiementDemande,
+  paiementsMoisParMois,
   demandeNouveaux,
   produitsQuiBougentDans,
   priseDemandee,
@@ -32,6 +35,15 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
   // « Marge moyenne par jour » : la marge seule, et non les ventes de chaque jour en plus (C19-423).
   if (l.intentions[0] === "marge" && !/(?<= |^)(?:ca|chiffre|ventes?|vend\w*)(?= |$)/.test(l.texte))
     l = { ...l, intentions: l.intentions.filter((x) => x !== "ventes_detail") };
+  // « Combien d'espèces en moyenne par jour », « encaissements en espèces par mois » : ce moyen de paiement seul (C19-446).
+  if (
+    l.intentions.includes("paiements") &&
+    paiementDemande(l.texte) &&
+    (paiementsMoisParMois(l.texte) || moyenneParJour(l.texte)) &&
+    !/(?<= |^)(?:ca|chiffre|ventes?|vend\w*|couverts?|ticket moyen|panier)(?= |$)/.test(l.texte) &&
+    l.intentions.every((x) => ["paiements", "ventes_detail", "ca", "couverts"].includes(x))
+  )
+    l = { ...l, intentions: ["paiements"], autres: [], devine: false };
   // « Combien de nouveaux salariés cette année » : les arrivées, et non la masse salariale.
   if (demandeNouveaux(l.texte) && l.intentions[0] === "personnel")
     l = { ...l, intentions: ["equipe_jour"], autres: [], devine: false };

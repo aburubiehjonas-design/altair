@@ -173,6 +173,11 @@ export const paiementsDemandes = (texte: string) => {
   return xs.length > 1 ? xs.map(([dit, [, libelle]]) => ({ dit, libelle })) : [];
 };
 export const paiementDemande = (texte: string) => choisi(PAIEMENTS, texte);
+/** « Espèces par mois », « encaissements en carte chaque mois » : une ligne par mois (C19-446). */
+export const paiementsMoisParMois = (texte: string): boolean =>
+  ici("(?:par|chaque|tous les) mois|mois par mois|mensuel(?:le)?s?").test(texte);
+/** « Combien d'espèces en moyenne par jour ? » : une moyenne, et non le total (C19-446). */
+export const moyenneParJour = (texte: string): boolean => ici("(?:par|chaque) jour").test(texte);
 export const canalDemande = (texte: string) => choisi(CANAUX, texte);
 
 /** Sujets qui répondent par un total : une précision non prise en compte doit y être écrite. */
