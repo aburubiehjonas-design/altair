@@ -534,6 +534,68 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toMatchObject({ issuedOn, expiresOn });
   });
 
+  it("dates en cases, mois abrégés, période sur deux lignes, année entière (C05-175)", () => {
+    const cases: [string, string | null, string | null][] = [
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite : 08 / 04 / 2026\nProchaine visite : 08 / 04 / 2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite : 08 04 2026    Prochaine visite : 08 04 2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite : | 08 | 04 | 2026 |\nProchaine visite : | 08 | 04 | 2027 |",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+      [
+        "RAPPORT EXTINCTEURS\nDate de la visite : 8 avr. 2026\nProchaine visite : 8 avr. 2027",
+        "2026-04-08",
+        "2027-04-08",
+      ],
+      ["RAPPORT EXTINCTEURS\nVisite du mercredi 8 avril 2026", "2026-04-08", null],
+      ["RAPPORT EXTINCTEURS\nVisite du 08-avr-2026\nProchaine visite avril 2027", "2026-04-08", "2027-04-30"],
+      ["RAPPORT EXTINCTEURS\nDate de la visite : 08.04.2026 à 14h30", "2026-04-08", null],
+      ["RAPPORT EXTINCTEURS\nDate de la visite : 08/04/2026 14:30:00", "2026-04-08", null],
+      ["RAPPORT EXTINCTEURS\nDate d'intervention 8/4/26", "2026-04-08", null],
+      [
+        "ATTESTATION D'ASSURANCE\nBRASSERIE DEMO          Paris, le 5 janvier 2026\nValable du 1/1/26 au 31/12/26",
+        "2026-01-05",
+        "2026-12-31",
+      ],
+      ["Attestation d'assurance\nPériode de validité\nDu : 01/01/2026\nAu : 31/12/2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nPériode de validité\nDu 01/01/2026\nau 31/12/2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nDébut de validité : 01/01/2026\nFin de validité : 31/12/2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nValable à compter du 01/01/2026 et jusqu'au 31/12/2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nprend effet le 01/01/2026 et expire le 31/12/2026 à minuit", null, "2026-12-31"],
+      ["Attestation d'assurance\nvalable jusqu'à la date du 31/12/2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nvalable pour l'année 2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nPour la période du 01.01.2026 – 31.12.2026", null, "2026-12-31"],
+      ["Attestation d'assurance\nvalable du 1er janvier au 31 décembre 2026 inclus", null, "2026-12-31"],
+      ["EXTRAIT KBIS\nA jour à la date du 21/10/2026", "2026-10-21", null],
+      ["Extrait Kbis\nFait à Paris le 21 oct. 2026", "2026-10-21", null],
+      ["DUERP\nDernière mise à jour : 02/02/2026", "2026-02-02", null],
+      ["PLAN DE MAITRISE SANITAIRE\nVersion du 02/02/2026", "2026-02-02", null],
+      [
+        "DOCUMENT UNIQUE\nDate de création : 01/03/2020\nDate de révision : 02/02/2026\névaluation des risques",
+        "2026-02-02",
+        null,
+      ],
+      [
+        "BAIL COMMERCIAL\nLe bail prend effet le 1er mars 2024 pour se terminer le 28 février 2033\nFait à Paris le 1er mars 2024",
+        "2024-03-01",
+        "2033-02-28",
+      ],
+      // Le début d'une facture au forfait n'est pas une date en cases.
+      ["Facture n° 12\n2 | 10 | 45,00", null, null],
+    ];
+    for (const [text, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toMatchObject({ issuedOn, expiresOn });
+  });
+
   it("un papier qui nomme une pièce sans l'être ne prend pas sa place (C05-170)", () => {
     const none: [string, string][] = [
       ["DEVIS N° D-204\nNettoyage complet hotte et gaine\nDate 02/10/2026", "scan.pdf"],

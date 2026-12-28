@@ -146,11 +146,20 @@ const MONTHS = [
 /** « 1er » mal lu sur une photo : « ler », « Ier », « ter », « 1° », seulement devant un mois. */
 const FIRST_OF = new RegExp(String.raw`(?:\b[lit!|]|\b1 ?)(?:er|°|\*|"|')\.? ?(?=(?:${MONTHS.join("|")})\b)`, "g");
 const JULY = /\bju[il1]{1,4}et (\d{4})\b/g;
+/** « 8 avr. 2026 », « 08-avr-2026 » : le mois abrégé, écrit en entier (C05-175). */
+const SHORT_MONTH =
+  /\b(\d{1,2}(?:er)?)[ .-]{1,2}(janv?|fevr?|mar|avr|juil|jul|aou|sept?|oct|nov|dec)(?:\.[ -]?|[ -])(?=20\d{2}\b)/g;
+const monthOf = (short: string) => MONTHS.find((m) => m.startsWith(short === "jul" ? "juil" : short))!;
+/** Date écrite dans des cases ou avec des espaces : « 08 / 04 / 2026 », « | 08 | 04 | 2026 | ». */
+const BOXED = /\b(\d{1,2}) ?([/|]) ?(\d{1,2}) ?\2 ?(20\d{2})\b/g;
 /** Texte sans accent, avec les erreurs habituelles de la lecture d'une photo réparées dans les dates (C05-165). */
 const legible = (t: string) =>
   plain(t)
     .replace(FIRST_OF, "1er ")
     .replace(JULY, "juillet $1")
+    .replace(SHORT_MONTH, (_, d: string, m: string) => `${d} ${monthOf(m)} `)
+    .replace(BOXED, "$1/$3/$4")
+    .replace(/\bjusqu'a la date du\b/g, "jusqu'au")
     .replace(/\bcin[gd] (?=ans|mois)/g, "cinq ");
 
 /** « 31/12/2026 », « 1er mars 2027 » ou « 31/12/26 ». Année courte : jamais avec des espaces, un téléphone y ressemblerait. */
@@ -159,7 +168,7 @@ const DATE = String.raw`${DATE_CORE}(?![/.-]?\d)`;
 /** Entre un mot et sa date : 40 caractères au plus, sans chiffre, sans changer de phrase ni passer à la date d'une facture. */
 const GAP = String.raw`(?:(?!\. ?[a-z]|facture du )[^0-9]){0,40}`;
 /** Entre les deux dates d'une période : « au », « inclus au » ou un tiret. */
-const TO = "(?: (?:inclus )?au | ?[-\u2013\u2014] ?)";
+const TO = "(?: (?:inclus )?au(?: ?:)? | ?[-\u2013\u2014] ?)";
 /** Date d'une correspondance dont les groupes de `DATE` commencent à `at`. */
 const dateOf = (m: RegExpMatchArray, at: number) =>
   !m[at] ? null : iso(m[at]!, (m[at + 1] ?? m[at + 3])!, m[at + 2] ?? `20${m[at + 4]}`);
@@ -201,7 +210,11 @@ function endOfPeriod(text: string): string | null {
     const to = dateOf(m, 1);
     if (to) return to;
   }
-  return null;
+  // « Attestation valable pour l'année 2026 ».
+  const year = text.match(
+    /\b(?:valable|valide|validite)(?: :)?(?: (?:pour|sur|durant|pendant))?(?: toute)? (?:l'|une )?annee (20\d{2})\b/,
+  );
+  return year ? `${year[1]!}-12-31` : null;
 }
 const NEXT =
   "prochaine?s? (?:verification|visite|echeance|controle|entretien|passage|intervention|prestation|maintenance|inspection|revision|ramonage|degraissage|nettoyage|collecte|enlevement)s?";
@@ -233,8 +246,10 @@ const PLACED = new RegExp(
 /** « Le 30 juin 2027 » seul sur sa ligne : un procès-verbal de décisions. */
 const ALONE = new RegExp(String.raw`^(?:le|du|(?:seance|reunion) du) ${DATE}\.?$`);
 function placedDate(text: string): string | null {
-  for (const line of text.split(/\r?\n/)) {
-    if (line.length > 80) continue;
+  const lines = text.split(/\r?\n/);
+  for (const [i, line] of lines.entries()) {
+    // « Du 01/01/2026 » puis « au 31/12/2026 » : le début d'une période, pas la date du papier.
+    if (line.length > 80 || /^\s*au\b/i.test(lines[i + 1] ?? "")) continue;
     const l = legible(line).trim(),
       m = l.match(PLACED) ?? l.match(ALONE);
     if (m) return dateOf(m, 1);
@@ -411,6 +426,11 @@ function endOfDuration(body: string, issuedOn: string | null, yearly: boolean): 
 const DECREE = new RegExp(String.raw`^arrete (?:municipal )?(?:n ?[°o] ?[\w/-]+ )?du ${DATE}`);
 function ownDate(piece: string | undefined, body: string, raw: string): string | null {
   if (piece === "z") return dateAfter(body, String.raw`\bcloture(?: de caisse)? (?:du|le)\b`);
+  if (piece === "duerp" || piece === "pms")
+    return dateAfter(
+      body,
+      String.raw`\b(?:(?:derniere )?mise a jour|date de (?:la )?(?:derniere )?(?:revision|mise a jour)|(?:version|revision) du)\b`,
+    );
   if (piece === "access") return dateAfter(body, String.raw`\battestation d.?accessibilite du\b`);
   if (piece === "licence" || piece === "ddpp") return dateAfter(body, String.raw`\b(?:recepisse|declaration) du\b`);
   if (piece !== "terr" && piece !== "enseigne" && piece !== "voirie") return null;
