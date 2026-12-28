@@ -57,6 +57,13 @@ function stripInternalHeaders(http) {
  * - Une page fermée en plein calcul garde sa place tant que ses lectures de la base continuent (src/lib/db/travail-demande.ts) :
  *   le serveur finit ce qu'il a commencé, et recharger sans cesse ne doit pas empiler les calculs.
  * - Visiteur sans connexion et fichiers fixes : non comptés.
+ *
+ * Les saisies d'abord (C12-333) : chaque copie calcule au plus `ensemble.places` pages à la fois, toutes personnes confondues.
+ * Quand le serveur est saturé, les pages suivantes attendent ici et les envois de formulaires passent devant : enregistrer
+ * une température ne doit pas attendre derrière cent plannings. Une page fermée pendant l'attente n'est jamais calculée.
+ * - Si plus rien n'avance pendant `ensemble.immobile` ms (pages qui s'attendent entre elles, service extérieur muet), une
+ *   page de plus est servie à chaque fois : la file ne peut pas se bloquer.
+ * - Au-delà de `ensemble.attente` pages en file, le refus est clair et immédiat (503) au lieu d'une attente sans fin.
  */
 const REGLES = {
   places: { lecture: 2, envoi: 2 },
@@ -64,15 +71,82 @@ const REGLES = {
   attente: 150,
   /** Page abandonnée : place rendue après `calme` ms sans lecture de la base, et de toute façon après `auPlus` ms. */
   abandon: { calme: 250, auPlus: 60_000 },
+  ensemble: { places: 8, attente: 200, immobile: 1000 },
 };
+/** Refus poli : une page ouverte par la personne se recharge seule au bout de 10 s, le reste reçoit le texte. */
+function refuser(req, res, statut, texte) {
+  const page = (req.headers.accept ?? "").includes("text/html");
+  const type = page ? "text/html" : "text/plain";
+  res.writeHead(statut, { "content-type": `${type}; charset=utf-8`, "retry-after": "5", connection: "close" });
+  res.end(
+    page
+      ? `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
+          `<meta http-equiv="refresh" content="10"><title>ALTAIR</title>` +
+          `<body style="font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:20vh auto;padding:0 1.5rem;color:#14213d">` +
+          `<p>${texte}</p><p>Cette page se recharge toute seule dans 10 secondes.</p>`
+      : texte,
+  );
+}
+/** File commune à toutes les personnes d'une copie du serveur : `entrer` rend de quoi sortir de la file ou rendre la place. */
+function fileCommune({ places, attente, immobile }) {
+  const enAttente = [];
+  let occupees = 0;
+  let dernier = 0;
+  let veille = null;
+  const servirSuivante = () => {
+    const pressee = enAttente.findIndex((d) => !d.preparee);
+    const [suivante] = enAttente.splice(Math.max(0, pressee), 1);
+    if (suivante) occuper(suivante);
+  };
+  const occuper = (demande) => {
+    demande.servie = true;
+    occupees++;
+    dernier = Date.now();
+    demande.calculer();
+  };
+  const surveiller = () => {
+    veille ??= setInterval(() => {
+      if (!enAttente.length) {
+        clearInterval(veille);
+        veille = null;
+      } else if (Date.now() - dernier >= immobile) servirSuivante();
+    }, immobile / 4);
+    veille.unref();
+  };
+  return {
+    pleine: () => occupees >= places && enAttente.length >= attente,
+    entrer(calculer, preparee) {
+      const demande = { calculer, preparee, servie: false };
+      if (occupees < places) occuper(demande);
+      else {
+        enAttente.push(demande);
+        surveiller();
+      }
+      return {
+        servie: () => demande.servie,
+        sortir() {
+          if (!demande.servie) {
+            const i = enAttente.indexOf(demande);
+            if (i >= 0) enAttente.splice(i, 1);
+            return;
+          }
+          occupees--;
+          dernier = Date.now();
+          if (occupees < places) servirSuivante();
+        },
+      };
+    },
+  };
+}
 const COOKIE_CONNEXION = /(?:^|;\s*)(?:__Host-)?altair_(?:session|tablet)=([^;]+)/;
 /** Action serveur de Next : en-tête « next-action », ou formulaire en plusieurs parties quand la page n'a pas fini de charger. */
 const estUnGeste = (req) =>
   req.method === "POST" &&
   ("next-action" in req.headers || /^multipart\/form-data/i.test(req.headers["content-type"] ?? ""));
-function chacunSesPages(http, { places, attente, abandon } = REGLES) {
+function chacunSesPages(http, { places, attente, abandon, ensemble = REGLES.ensemble } = REGLES) {
   /** Par connexion et par sorte : demandes en cours, demandes en attente. */
   const files = new Map();
+  const commune = fileCommune(ensemble);
   const suivi = (globalThis.altairDemande ??= new AsyncLocalStorage());
   const emit = http.Server.prototype.emit;
   http.Server.prototype.emit = function (event, req, res, ...rest) {
@@ -92,31 +166,45 @@ function chacunSesPages(http, { places, attente, abandon } = REGLES) {
       if (suivante) suivante.servir();
       else if (!file.enCours) files.delete(cle);
     };
-    const abandonner = (travail) => {
+    const abandonner = (travail, fin) => {
       const limite = Date.now() + abandon.auPlus;
       travail.dernier = Math.max(travail.dernier, Date.now());
       const verifier = setInterval(() => {
         const calculee = travail.enCours > 0 || Date.now() - travail.dernier < abandon.calme;
         if (calculee && Date.now() < limite) return;
         clearInterval(verifier);
-        liberer();
+        fin();
       }, abandon.calme / 5);
       verifier.unref();
     };
+    const preparee = "next-router-prefetch" in req.headers;
     // Une demande servie plus tard l'est dans son propre contexte, jamais dans celui de la demande qui lui cède la place.
     const servir = AsyncResource.bind(() => {
       file.enCours++;
       const travail = { enCours: 0, dernier: 0 };
-      res.once("close", () => (res.writableFinished ? liberer() : abandonner(travail)));
-      suivi.run(travail, passer);
+      const calculer = AsyncResource.bind(() => suivi.run(travail, passer));
+      const tour = { place: null };
+      const fin = () => {
+        tour.place?.sortir();
+        liberer();
+      };
+      res.once("close", () => {
+        const enCalcul = !tour.place || tour.place.servie();
+        if (enCalcul && !res.writableFinished) abandonner(travail, fin);
+        else fin();
+      });
+      if (sorte === "envoi") calculer();
+      else tour.place = commune.entrer(calculer, preparee);
     });
 
-    if (file.enCours < places[sorte]) servir();
-    else if (file.enAttente.length >= attente) {
-      res.writeHead(429, { "content-type": "text/plain; charset=utf-8", "retry-after": "5", connection: "close" });
-      res.end("Trop de pages ouvertes en même temps. Réessayez dans quelques secondes.");
-    } else {
-      const demande = { servir, preparee: "next-router-prefetch" in req.headers };
+    if (sorte === "lecture" && commune.pleine()) {
+      if (!file.enCours) files.delete(cle);
+      refuser(req, res, 503, "ALTAIR reçoit trop de demandes en ce moment. Réessayez dans quelques secondes.");
+    } else if (file.enCours < places[sorte]) servir();
+    else if (file.enAttente.length >= attente)
+      refuser(req, res, 429, "Trop de pages ouvertes en même temps. Réessayez dans quelques secondes.");
+    else {
+      const demande = { servir, preparee };
       file.enAttente.push(demande);
       res.once("close", () => {
         const i = file.enAttente.indexOf(demande);
