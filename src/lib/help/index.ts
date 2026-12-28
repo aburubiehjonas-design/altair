@@ -439,6 +439,140 @@ function toldToForge(asked: string): boolean {
   );
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  {
+    words: [
+      "tout supprimer et recommencer",
+      "tout effacer et recommencer",
+      "repartir de zéro",
+      "recommencer à zéro",
+      "remettre à zéro altair",
+    ],
+    unless: ["inventaire", "comptage", "planning"],
+    text: "N'effacez pas votre compte : tout serait perdu, même les relevés que la loi demande de garder. Corrigez plutôt ce qui gêne : un produit, une fiche ou un restaurant en trop se retire seul. Vous ne savez pas par où commencer ? Écrivez-nous.",
+    guide: "demander-de-laide",
+    gerant: true,
+  },
+  {
+    words: [
+      "remplir mon restaurant",
+      "restaurant est vide",
+      "salle est vide",
+      "janvier est calme",
+      "creux de janvier",
+      "pas assez de clients",
+    ],
+    text: "Regardez d'abord quels jours et quelles heures sont faibles. Puis une seule idée à la fois : une formule simple ces jours-là, un message aux habitués, une photo le matin même. Attendez deux semaines et comparez les ventes.",
+    guide: "voir-les-heures-qui-marchent",
+    gerant: true,
+  },
+  {
+    // Tour 192 : les fêtes, la météo et les gestes à défaire.
+    words: [
+      "shift supprimé par erreur",
+      "supprimé un shift",
+      "effacé un shift",
+      "supprimé un horaire",
+      "supprimé le planning",
+      "effacé le planning",
+      "effacé un horaire",
+    ],
+    text: "Touchez « Annuler », en haut du planning (une flèche, sur un téléphone) : l'horaire revient. Recommencez pour remonter plus loin. Page fermée depuis ? La mémoire est perdue : remettez l'horaire dans sa case.",
+    guide: "faire-le-planning",
+    gerant: true,
+  },
+  {
+    words: ["31 au soir", "31 décembre au soir", "soir du 31", "soir du réveillon", "soir de la saint sylvestre"],
+    unless: ["planning", "ouvrir", "ouvert", "fermer", "fermé", "menu", "réserver", "réservation", "client", "clients"],
+    text: "Aucune règle générale ne paie plus le soir du 31. Après minuit, c'est le 1er janvier, un jour férié : ces heures suivent les règles de votre convention. Regardez aussi les contrats, et demandez à votre comptable avant de promettre une prime.",
+    guide: "envoyer-la-paie-a-la-comptable",
+    gerant: true,
+  },
+  {
+    // Service-Public F1649 : 14 et 15 ans, vacances d'au moins 14 jours, accord de l'inspection du travail.
+    words: [],
+    when: (asked) =>
+      !/ (?:depui|experience|anciennete|a travaille|il y a) /.test(asked) &&
+      / (?:14|15) ans? /.test(asked) &&
+      / (?:aider|aide|travailler|travaille|embaucher|embauche|bosser|bosse|prendre|job|ete) /.test(asked),
+    unless: [
+      "client",
+      "clients",
+      "apprenti",
+      "apprentissage",
+      "stage",
+      "stagiaire",
+      "alcool",
+      "bière",
+      "vin",
+      "anniversaire",
+    ],
+    text: "Avant 16 ans, seulement pendant les vacances scolaires d'au moins 14 jours, pour un travail léger, avec l'accord écrit des parents et de l'inspection du travail. Au moins la moitié des vacances reste libre. Pas au bar. Aider sans contrat est risqué.",
+    guide: "ajouter-un-salarie",
+    gerant: true,
+  },
+  {
+    words: [
+      "ferme après minuit",
+      "fermons après minuit",
+      "ferme à minuit",
+      "service finit après minuit",
+      "ouvert après minuit",
+    ],
+    when: (asked) =>
+      / (?:restaurant|resto|bar|on|nous|je) (?:\w+ )?(?:ferme|fermon|fini|finit) (?:a |ver |vers )?[1-5] ?h(?:eure)?s? (?:du matin|de la nuit)/.test(
+        asked,
+      ),
+    unless: ["mineur", "mineure", "voisin", "voisins", "interdit", "droit", "autorisation"],
+    text: "Rien à régler pour les heures de l'équipe : un service qui passe minuit compte avec la soirée où il a commencé. Pour vos clients, notez l'heure de fermeture vraie, même après minuit, dans vos horaires Google.",
+    guide: "changer-ses-horaires-google",
+    gerant: true,
+  },
+  {
+    words: [
+      "chef part en vacances",
+      "responsable part en vacances",
+      "qui remplace mon chef sur altair",
+      "remplace le chef pendant ses vacances",
+    ],
+    text: "Donnez à son remplaçant son propre accès, avec un rôle qui ouvre ce qu'il fera : commandes, planning ou HACCP. Au retour du chef, baissez ce rôle. Ne prêtez jamais un mot de passe : le journal ne saurait plus qui a fait quoi.",
+    guide: "changer-les-acces-dun-collegue",
+    gerant: true,
+  },
+  {
+    words: [
+      "assurance demande des preuves",
+      "assurance demande les factures d'entretien",
+      "preuve d'entretien",
+      "preuves d'entretien",
+      "justificatifs d'entretien",
+    ],
+    text: "Rassemblez les contrats et les comptes rendus : hotte, extincteurs, électricité, gaz et froid. Ils sont dans vos papiers du restaurant et dans la fiche de chaque appareil. Envoyez des copies, et gardez les originaux.",
+    guide: "ranger-les-papiers-du-restaurant",
+    gerant: true,
+  },
+  {
+    words: [
+      "rendez-vous avec mon comptable",
+      "rendez-vous avec le comptable",
+      "rendez-vous chez le comptable",
+      "voir mon comptable demain",
+    ],
+    text: "Vérifiez d'abord que toutes les factures du mois sont là, puis que la banque est classée. Notez vos questions : la TVA à payer, ce que vous pouvez vous verser, les gros achats à venir. Il peut aussi avoir son propre accès.",
+    guide: "comparer-avec-le-comptable",
+    gerant: true,
+  },
+  {
+    words: [
+      "combien je peux me verser",
+      "combien me verser",
+      "me payer ce mois",
+      "me verser un salaire",
+      "combien je peux me payer",
+    ],
+    text: "ALTAIR montre l'argent disponible et ce qui reste à payer, mais ne décide pas pour vous. Gardez de côté la TVA, les salaires, les charges et le loyer du mois prochain. Salaire ou dividendes : c'est une question pour votre comptable.",
+    guide: "savoir-si-je-gagne-de-largent",
+    gerant: true,
+  },
   // Tour 191 : les imprévus du gérant. Règles relues : salaire en espèces (L3241-1), délai de sanction (L1332-4).
   {
     words: [
@@ -1434,7 +1568,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
         asked,
       ),
     words: ["revenir en arrière", "annuler ce que je viens", "annuler ma dernière action", "bouton annuler", "ctrl z"],
-    text: "Il n'y a pas de bouton pour défaire la dernière action. Rouvrez la page : beaucoup de lignes s'y corrigent, s'annulent ou se remettent. Rien à l'écran ? Le journal dit ce qui a changé.",
+    text: "Dans le planning, « Annuler », en haut, défait la dernière action. Ailleurs, il n'y a pas de bouton pour défaire : rouvrez la page, beaucoup de lignes s'y corrigent, s'annulent ou se remettent. Le journal dit ce qui a changé.",
     guide: "savoir-qui-a-fait-un-changement",
   },
   {
@@ -1819,6 +1953,140 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [
+      "renouveler mon cdd",
+      "mon cdd est renouvelé",
+      "prolonger mon cdd",
+      "prolonger mon contrat",
+      "cdd va être renouvelé",
+    ],
+    text: "Demandez-le à votre responsable avant la date de fin : c'est lui qui propose, par écrit, et vous êtes libre de dire non. Un CDD classique se renouvelle deux fois au plus. Le nouveau papier à signer arrive dans vos documents.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["mal aux pieds", "pieds me font mal", "mal aux jambes", "jambes lourdes"],
+    text: "Changez d'appui, faites quelques pas et asseyez-vous pendant la pause. Vos chaussures doivent être à votre taille et ne pas glisser : l'employeur fournit celles de sécurité. La douleur revient chaque jour ? Voyez le médecin du travail.",
+  },
+  {
+    words: ["nettoyer la friteuse", "vider la friteuse", "changer l'huile de la friteuse"],
+    unless: ["feu", "fume", "brûle", "brûlé"],
+    text: "Jamais seul la première fois, et jamais chaud. Éteignez, débranchez, laissez refroidir l'huile plusieurs heures, puis suivez la fiche de l'appareil. Mettez des gants. L'huile va dans son bidon, jamais dans l'évier.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:quelle|combien de) (?:temperature|degre) (?:\w+ ){0,4}(?:poulet|volaille|dinde|canard|steak hache|viande hachee|burger) /.test(
+        asked,
+      ) || / (?:poulet|volaille|dinde|steak) (?:\w+ ){0,3}(?:pas assez cuit|encore rose|mal cuit) /.test(asked),
+    unless: ["frigo", "congélateur", "réception", "livraison"],
+    text: "La viande hachée et la volaille se cuisent à cœur : plus de rose, et un jus clair. Mesurez au milieu, sans toucher l'os, et suivez la température écrite dans votre cuisine. Un doute ? Remettez à cuire et demandez au chef.",
+  },
+  {
+    words: [
+      "dit que c'est froid",
+      "plat est froid",
+      "plat arrive froid",
+      "dit que c'est trop cuit",
+      "dit que c'est pas bon",
+      "dit que ce n'est pas bon",
+      "veut renvoyer son plat",
+      "renvoie son plat",
+    ],
+    unless: ["livraison", "livré"],
+    text: "Excusez-vous sans discuter, reprenez l'assiette et dites-le tout de suite en cuisine. Proposez de refaire le plat ou autre chose. Un geste, comme un dessert, se décide avec votre responsable. Revenez voir la table deux minutes après.",
+  },
+  {
+    words: ["volé la caisse", "vole la caisse", "volé dans la caisse", "vole dans la caisse", "volé de l'argent"],
+    unless: ["casier", "sac", "mon argent"],
+    text: "Ne courez pas après la personne. Mettez-vous à l'abri, prévenez votre responsable et appelez le 17. Ne touchez pas à la caisse. Notez l'heure et ce que vous avez vu. Vous pensez à un collègue ? N'accusez personne : dites-le au responsable.",
+  },
+  {
+    words: ["porter trois assiettes", "porter plusieurs assiettes", "porter un plateau", "porter le plateau"],
+    text: "Commencez par deux, sans client. La première se tient entre le pouce et l'index, la deuxième glisse dessous, sur les doigts, la troisième se pose sur l'avant-bras. Une assiette brûlante se porte avec un linge sec. Demandez à un collègue de vous montrer.",
+  },
+  {
+    words: [
+      "client anglais",
+      "client étranger",
+      "clients étrangers",
+      "client ne parle pas français",
+      "client parle pas français",
+      "client parle anglais",
+      "clients anglais",
+    ],
+    unless: ["avis", "allergique", "allergie", "allergies"],
+    text: "Souriez, parlez lentement et montrez la carte du doigt. L'application de traduction de votre téléphone aide. Pour une allergie, ne devinez jamais : « allergy ? » puis demandez en cuisine. Un collègue parle sa langue ? Appelez-le.",
+  },
+  {
+    words: ["peur de faire une bêtise", "peur de me tromper", "peur de mal faire", "peur de casser quelque chose"],
+    text: "C'est normal au début. Dans ALTAIR, vous ne pouvez rien casser : vous voyez vos horaires et vos papiers, et votre responsable peut corriger le reste. En salle ou en cuisine, demandez avant de faire. Une erreur ? Dites-la tout de suite.",
+  },
+  {
+    // Tour 192 : les fêtes, la météo et le froid.
+    words: ["31 au soir", "31 décembre au soir", "soir du 31", "soir du réveillon"],
+    unless: ["ouvert", "ouvre", "fermé"],
+    text: "Aucune règle générale ne paie plus le soir du 31. Après minuit, c'est le 1er janvier, un jour férié : la convention peut donner un repos ou de la paie en plus. Demandez à votre responsable ce que votre restaurant a prévu.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "pas travailler le jour de l'an",
+      "pas travailler le 1er janvier",
+      "mon 1er janvier",
+      "avoir le jour de l'an",
+      "pas travailler à noël",
+      "avoir noël",
+      "pas travailler le 25 décembre",
+      "repos le jour de l'an",
+      "avoir le 31",
+    ],
+    unless: ["payé", "payée"],
+    text: "Demandez-le le plus tôt possible : c'est votre responsable qui décide, et un restaurant peut ouvrir ces jours-là. Faites la demande dans ALTAIR et parlez-lui. Un collègue est prêt à prendre votre place ? Dites-le, cela aide.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [
+      "il neige",
+      "tempête de neige",
+      "verglas",
+      "route bloquée",
+      "routes bloquées",
+      "voiture est en panne",
+      "voiture en panne",
+      "voiture ne démarre pas",
+      "scooter en panne",
+      "vélo volé",
+      "train est annulé",
+      "train annulé",
+      "plus de métro",
+    ],
+    unless: ["navigo", "remboursement", "client", "clients", "livreur"],
+    text: "Appelez le restaurant tout de suite : on peut trouver un remplaçant ou décaler votre heure. Prévenez aussi dans ALTAIR, et gardez une preuve, comme une photo ou l'avis de la SNCF. Ne prenez pas de risque sur la route.",
+    guide: "prevenir-dun-retard",
+  },
+  {
+    words: ["compté absent", "comptée absente", "noté absent", "notée absente", "marqué absent", "marquée absente"],
+    text: "Ouvrez « Mes heures » et regardez ce jour-là. Votre arrivée n'y est pas ? Dites à votre responsable l'heure où vous êtes arrivé et parti, et qui était avec vous : il peut corriger le pointage. Faites-le avant la fin du mois.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["pointage est en attente", "pointage en attente"],
+    text: "Vous avez pointé sans réseau : votre responsable doit accepter ce pointage. L'heure gardée est celle où vous avez touché le bouton. Rien ne bouge après un jour ? Parlez-lui-en.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["6 jours d'affilée", "six jours d'affilée", "6 jours de suite", "six jours de suite"],
+    text: "Six jours de travail dans la semaine, c'est le maximum prévu par la loi : il faut au moins un jour de repos. Vos heures comptent aussi, 48 par semaine au plus. Trop fatigué ? Montrez votre planning à votre responsable.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:frigo|frigidaire|chambre froide|timbre|vitrine) (?:\w+ ){0,4}(?:[5-9]|1\d|2\d) ?(?:degre|c $)/.test(asked),
+    unless: ["congélateur"],
+    text: "Un frigo se tient en général entre 0 et 4 °C. Fermez bien la porte, attendez dix minutes et relisez. C'est encore trop chaud ? Prévenez votre responsable tout de suite, et ne servez rien de ce frigo avant qu'il ait mesuré les produits.",
+  },
   // Tour 191 : ce qui pèse à l'équipe, et la salle. Apprentissage : L6222-18 ; ticket : décret 2022-1565.
   {
     words: ["je pleure", "envie de pleurer", "je craque", "je me sens mal au travail"],
@@ -2776,6 +3044,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "chaussures de sécurité",
       "chaussures antidérapantes",
       "chaussures glissent",
+      "chaussures trouées",
+      "chaussures sont trouées",
+      "chaussures abîmées",
       "pas de gants",
       "sol glisse",
       "sol glissant",
@@ -3424,6 +3695,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "me prend en photo",
       "photo de la borne",
       "photo quand je pointe",
+      "photo de pointage",
       "demande une photo",
       "prenne ma photo",
       "prendre ma photo",
