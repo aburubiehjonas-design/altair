@@ -2008,7 +2008,7 @@ const COMPARE_A =
  * dernier » compare : la question reste entière.
  */
 const L_AN_DERNIER =
-  / (?:(?<!(?:avance|retard) )sur |de |en |pour |(?<! sur ))l (?:an|annee) (?:derniere?|passee?|precedente?|d avant)$/;
+  / (?:(?<!(?:avance|retard) )sur |de |en |pour |(?<! (?:sur|que|qu|a) ))l (?:an|annee) (?:derniere?|passee?|precedente?|d avant)$/;
 
 /** « Donne-moi mes salaires d'hier » : ce qui ouvre la demande ne dit rien du sujet. */
 const OUVRE_LA_DEMANDE =
@@ -2077,7 +2077,9 @@ export function lireQuestion(brut: string): Lecture {
   const court = entiere?.identique || seulLAn ? null : sujetPuisPeriode(garde);
   const duSujet = !dehors && court ? ressemblance(court) : null;
   // Même sujet des deux côtés : la phrase entière en dit plus, comme « écart de température ce mois-ci ».
-  const proche = duSujet && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
+  // « CA en mars prochain » reste une prévision : « CA » seul ne dirait que les ventes déjà faites.
+  const prevu = entiere?.sujet === "prevision_ca" && duSujet?.sujet === "ca";
+  const proche = duSujet && !prevu && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
   const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);

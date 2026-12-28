@@ -95,18 +95,72 @@ function* everyText(file: Uint8Array): Morceaux<string> {
   return kept.join("\n");
 }
 
+/** Largeur donnée en plus aux cadres de texte. */
+const WIDER = 1.4;
+
 /** Cadre Word compté depuis le bord de la page, et sa ligne en police standard remontée à sa place. Règle pure. */
 export function pageFrame(anchor: string): string {
   const font = /\bw:ascii="([^"]*)"/.exec(anchor)?.[1] ?? "";
   const size = Number(/<w:sz w:val="(\d+)"/.exec(anchor)?.[1]) / 2;
   // Seuls les noms des polices standard du PDF : une police « Arial » fournie par le document est déjà bien posée.
   const up = /^(Helvetica|Times|Courier)$/.test(font) && size > 0 ? Math.round(higher(font) * size * EMU) : 0;
-  return anchor
-    .replace('<wp:positionH relativeFrom="column">', '<wp:positionH relativeFrom="page">')
-    .replace(
-      /<wp:positionV relativeFrom="paragraph"><wp:posOffset>(-?\d+)</,
-      (_, y: string) => `<wp:positionV relativeFrom="page"><wp:posOffset>${Number(y) - up}<`,
-    );
+  // Le cadre a juste la largeur du texte : au moindre écart de police, la fin de la ligne passait dessous et disparaissait.
+  const roomy = anchor.includes('txBox="1"') && !/ rot="|<w:bidi w:val="1"/.test(anchor);
+  const wider = (_: string, before: string, cx: string) => `${before}${Math.round(Number(cx) * WIDER + 3 * EMU)}"`;
+  return (
+    (roomy ? anchor.replace(/(<wp:extent cx=")(\d+)"/, wider).replace(/(<a:ext cx=")(\d+)"/, wider) : anchor)
+      .replace('<wp:positionH relativeFrom="column">', '<wp:positionH relativeFrom="page">')
+      // Chaque cadre a sa place dans la page : aucun n'écarte les autres. Des cadres qui se touchent se repoussaient sans fin.
+      .replace(/<wp:wrapSquare\b[^>]*\/>/, "<wp:wrapNone/>")
+      // Sans habillage, un cadre « derrière le texte » serait difficile à cliquer dans Word ; leur ordre reste le même.
+      .replace(/^(<wp:anchor\b[^>]*?) behindDoc="1"/, '$1 behindDoc="0"')
+      .replace(
+        /<wp:positionV relativeFrom="paragraph"><wp:posOffset>(-?\d+)</,
+        (_, y: string) => `<wp:positionV relativeFrom="page"><wp:posOffset>${Number(y) - up}<`,
+      )
+  );
+}
+
+/** Cadres tenus par un même paragraphe, et paragraphes ajoutés au plus dans une page. */
+const FRAMES_TOGETHER = 50;
+const MOST_ANCHORS = 20;
+/** Paragraphe d'un point de haut : il porte des cadres sans prendre de place. */
+const THIN_LINE = '<w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>';
+
+/**
+ * Page dont les cadres sont portés par plusieurs paragraphes. LibreOffice les accroche tous au premier, et son temps
+ * d'ouverture croît comme le carré des cadres d'un même paragraphe : une page justifiée, un cadre par mot, prenait 50 s.
+ * Leur place, comptée depuis le bord de la page, n'en dépend pas.
+ */
+export function* sharedAnchors(xml: string): Morceaux<string> {
+  const ends: number[] = [];
+  // Cadres, puis traits et aplats que LibreOffice n'écrit que dans l'ancienne forme, entre les cadres.
+  const between = function* (from: number, to: number) {
+    const gap = xml.slice(from, to);
+    for (const p of balises(gap, "w:pict")) yield from + p.fin;
+  };
+  let from = 0;
+  for (const s of balises(xml, "mc:AlternateContent")) {
+    const gap = xml.slice(from, s.debut);
+    // Un cadre dans un autre, ou un lien autour d'un cadre, se couperait en deux : la page est laissée telle quelle.
+    if (s.contenu?.includes("<mc:AlternateContent") || gap.includes("<w:hyperlink")) return xml;
+    if (gap.lastIndexOf("<w:pict") > gap.lastIndexOf("</w:pict>")) return xml;
+    ends.push(...between(from, s.debut), s.fin);
+    from = s.fin;
+    yield;
+  }
+  ends.push(...between(from, xml.length));
+  // Seulement entre deux formes d'une même suite : on y ferme le paragraphe pour en ouvrir un autre.
+  const cuts = ends.filter((at) => xml.startsWith("<mc:AlternateContent>", at) || xml.startsWith("<w:pict>", at));
+  const step = Math.max(FRAMES_TOGETHER, Math.ceil(cuts.length / MOST_ANCHORS));
+  const parts: string[] = [];
+  from = 0;
+  for (let i = step - 1; i < cuts.length; i += step) {
+    parts.push(xml.slice(from, cuts[i]));
+    from = cuts[i]!;
+  }
+  parts.push(xml.slice(from));
+  return parts.join(`</w:r></w:p><w:p>${THIN_LINE}<w:r>`);
 }
 
 const DOC = "word/document.xml";
@@ -123,13 +177,97 @@ function* framed(xml: string): Morceaux<string> {
     if (parts.length % 400 === 0) yield;
   }
   parts.push(xml.slice(from));
-  // Les anciens lecteurs prennent la seconde écriture du cadre : même repère.
+  // Les anciens lecteurs prennent la seconde écriture du cadre : même repère, et rien n'écarte rien là non plus.
   return parts
     .join("")
+    .replaceAll('<w10:wrap type="square"/>', "")
     .replaceAll(
       "position:absolute;margin-left",
       "position:absolute;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;margin-left",
     );
+}
+
+/**
+ * Traits d'une page remis à leur place. LibreOffice réunit en une forme les traits d'un tableau, mais compte chacun depuis la fin
+ * du précédent au lieu de son début : ils s'écartaient en escalier. Il ferme aussi chaque trait ouvert, d'où des diagonales.
+ * Le coin de la forme, lui, est juste. Règle pure.
+ */
+export function placedStrokes(shape: string): string {
+  const drawn = / coordsize="\d+,\d+" path="(m-?\d[-\d,mlxe]*)"/.exec(shape);
+  const size = /;width:[\d.]+pt;height:[\d.]+pt/.exec(shape);
+  if (!drawn || !size) return shape;
+  const strokes = drawn[1]!.split("m").flatMap((part) => {
+    const points = part
+      .replace(/[xe]/g, "")
+      .split("l")
+      .map((p) => p.split(",").map(Number));
+    return part ? [points] : [];
+  });
+  if (strokes.some((points) => points.some((p) => p.length !== 2 || !p.every(Number.isSafeInteger)))) return shape;
+  let [dx, dy, open] = [0, 0, false];
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const points of strokes) {
+    const [first, last] = [points[0]!, points.at(-1)!];
+    const [goneX, goneY] = [last[0]! - first[0]!, last[1]! - first[1]!];
+    if (goneX || goneY) open = true;
+    for (const p of points) {
+      p[0]! -= dx;
+      p[1]! -= dy;
+      [left, right] = [Math.min(left, p[0]!), Math.max(right, p[0]!)];
+      [top, bottom] = [Math.min(top, p[1]!), Math.max(bottom, p[1]!)];
+    }
+    dx += goneX;
+    dy += goneY;
+  }
+  if (!open) return shape;
+  const [w, h] = [right - left + 1, bottom - top + 1];
+  const path = strokes.map((points) => `m${points.map((p) => `${p[0]! - left},${p[1]! - top}`).join("l")}`).join("");
+  // Coordonnées en centièmes de millimètre.
+  const points = (n: number) => `${((n * 72) / 2540).toFixed(2)}pt`;
+  return shape
+    .replace(drawn[0], () => ` coordsize="${w},${h}" path="${path}e"`)
+    .replace(size[0], () => `;width:${points(w)};height:${points(h)}`);
+}
+
+const NAMED = /^<v:shape id="[^"]*" ID="([^"]*)"/;
+
+/** Une forme pleine écrite dans l'ancien format ? Sans rang, elle passerait par-dessus les textes et les courbes de la page. */
+export function hasFills(page: Uint8Array): boolean {
+  const doc = openZip(page)[DOC];
+  if (!doc) return false;
+  for (const s of balises(strFromU8(doc), "v:shape")) if (/ fillcolor="/.test(s.attributs)) return true;
+  return false;
+}
+
+/** Rang de chaque forme de la page, lu dans la même page convertie en ODT : le Word de LibreOffice l'oublie pour certaines. */
+export function shapeRanks(odt: Uint8Array): Map<string, number> {
+  const content = openZip(odt)["content.xml"];
+  const ranks = new Map<string, number>();
+  for (const [tag] of (content ? strFromU8(content) : "").matchAll(/<draw:[a-z-]+ [^<>]*>/g)) {
+    const name = / draw:name="([^"]*)"/.exec(tag)?.[1];
+    const rank = Number(/ draw:z-index="(\d+)"/.exec(tag)?.[1] ?? NaN);
+    if (name && Number.isSafeInteger(rank)) ranks.set(name, rank);
+  }
+  return ranks;
+}
+
+/** Forme de l'ancien format à son rang. LibreOffice compte les autres depuis 2. */
+export function ranked(shape: string, ranks: ReadonlyMap<string, number> | undefined): string {
+  const rank = ranks?.get(NAMED.exec(shape)?.[1] ?? "");
+  return rank === undefined ? shape : shape.replace(/ style="position:absolute;/, (at) => `${at}z-index:${rank + 2};`);
+}
+
+/** Toutes les formes d'une page écrites dans l'ancien format. */
+function* strokesPlaced(xml: string, ranks?: ReadonlyMap<string, number>): Morceaux<string> {
+  const parts: string[] = [];
+  let from = 0;
+  for (const s of balises(xml, "v:shape")) {
+    parts.push(xml.slice(from, s.debut), ranked(placedStrokes(xml.slice(s.debut, s.fin)), ranks));
+    from = s.fin;
+    if (parts.length % 400 === 0) yield;
+  }
+  parts.push(xml.slice(from));
+  return parts.join("");
 }
 
 const twips = (points: number) => Math.min(31_680, Math.max(144, Math.round(points * 20)));
@@ -143,10 +281,17 @@ function section({ w, h }: { w: number; h: number }): string {
  * Pages converties une à une par LibreOffice, réunies en un seul Word au format du PDF (tour 53). La version 7.4 du serveur
  * oublie le format des pages et les pose toutes sur la première. null si une page ne se lit pas.
  */
-export const framedPages = (pages: Uint8Array[], sizes: { w: number; h: number }[]) =>
-  parMorceaux(everyPage(pages, sizes));
+export const framedPages = (
+  pages: Uint8Array[],
+  sizes: { w: number; h: number }[],
+  ranks: (ReadonlyMap<string, number> | undefined)[] = [],
+) => parMorceaux(everyPage(pages, sizes, ranks));
 
-function* everyPage(pages: Uint8Array[], sizes: { w: number; h: number }[]): Morceaux<Uint8Array | null> {
+function* everyPage(
+  pages: Uint8Array[],
+  sizes: { w: number; h: number }[],
+  ranks: (ReadonlyMap<string, number> | undefined)[],
+): Morceaux<Uint8Array | null> {
   const whole = openZip(pages[0]!);
   if (!whole[DOC] || !whole[RELS] || !whole[TYPES] || pages.length !== sizes.length) return null;
   const first = strFromU8(whole[DOC]);
@@ -161,7 +306,7 @@ function* everyPage(pages: Uint8Array[], sizes: { w: number; h: number }[]): Mor
     yield;
     const files = openZip(bytes);
     if (!files[DOC] || !files[RELS]) return null;
-    const xml = yield* framed(strFromU8(files[DOC]));
+    const xml = yield* sharedAnchors(yield* strokesPlaced(yield* framed(strFromU8(files[DOC])), ranks[i]));
     const [start, end] = [xml.indexOf("<w:body>"), xml.lastIndexOf("<w:sectPr")];
     if (start < 0 || end < start) return null;
     const renamed = new Map<string, string>();

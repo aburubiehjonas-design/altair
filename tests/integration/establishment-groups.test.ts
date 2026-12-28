@@ -439,6 +439,25 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(await membership(person!.id, X.org.id)).toBeUndefined();
   });
 
+  it("gérant retiré par un restaurant : ajouter un autre établissement au groupe ne lui rend pas cet accès (C14-273)", async () => {
+    const g = (await createEstablishmentGroup(A.userId, "Groupe vendu", META)).id;
+    await setGroupEstablishments(A.userId, g, [x1], META);
+    // Le vendeur gérait son restaurant lui-même, puis le nouveau patron l'a retiré.
+    const u = await insertUser(db, { email: "vendeur@test.local", displayName: "Vendeur Fictif" });
+    await db.insert(schema.memberships).values({ userId: u.id, organizationId: X.org.id, role: "admin" });
+    await addGroupManager(A.userId, g, { name: "Vendeur Fictif", email: "vendeur@test.local" }, META);
+    await db.delete(schema.memberships).where(eq(schema.memberships.userId, u.id));
+    await setGroupEstablishments(A.userId, g, [x1, y1], META);
+    expect(await membership(u.id, X.org.id)).toBeUndefined();
+    expect(await membership(u.id, Y.org.id)).toMatchObject({ role: "admin", viaGroup: true });
+    const seen = (await listEstablishmentGroups(A.userId)).find((x) => x.id === g)!.managers[0]!;
+    expect(seen).toMatchObject({ ownAccess: [], noAccess: [X.org.id] });
+    // Même sélection enregistrée exprès : les accès du groupe sont remis.
+    await setGroupEstablishments(A.userId, g, [x1, y1], META);
+    expect(await membership(u.id, X.org.id)).toMatchObject({ viaGroup: true });
+    await deleteEstablishmentGroup(A.userId, g, META);
+  });
+
   it("supprimer le groupe retire les accès qui en venaient, sans toucher aux comptes clients", async () => {
     const session = await createSession(gerant, { ip: null, userAgent: "vitest" });
     expect(await getSession(session.token)).not.toBeNull();

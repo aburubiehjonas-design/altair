@@ -8,7 +8,14 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { generateAutoPosts, saveSocialAuto } from "@/lib/services/marketing/social-auto";
-import { postWarningsUnchecked, socialInsights } from "@/lib/services/marketing/social-insights";
+import { listPosts } from "@/lib/services/marketing/social";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
+import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { marketingToday } from "@/lib/services/marketing/today";
+import type { MetaFetcher } from "@/lib/social/meta";
+import { ALREADY_TOLD } from "@/lib/social/deja-dit";
+import { parisDay } from "@/lib/social/rules";
+import { CLOSED_THAT_DAY, postWarningsUnchecked, socialInsights } from "@/lib/services/marketing/social-insights";
 import {
   linkXhsAccount,
   listXhsPosts,
@@ -152,6 +159,49 @@ describe("Instagram et Facebook", () => {
     expect(await warned()).toBeUndefined();
     await db.update(P).set({ status: "planifie" }).where(eq(P.id, failed));
     expect((await warned())?.[0]).toMatch(/Même sujet/);
+  });
+});
+
+describe("entre la préparation et l'envoi (C04-369, C04-370)", () => {
+  const X = schema.reservationExceptions;
+  const DUE = new Date("2027-02-10T11:01:00Z");
+  const reply: MetaFetcher = async (url) => ({
+    status: 200,
+    text: async () =>
+      JSON.stringify(
+        url.includes("debug_token")
+          ? { data: { is_valid: true } }
+          : { id: "123456789", name: "Page fictive", instagram_business_account: { id: "777", username: "fictif" } },
+      ),
+  });
+
+  it("la fête annoncée à la main après la préparation : la publication automatique attend un accord", async () => {
+    await saveMetaConnection(A.ctx, est, "EAAB".padEnd(60, "x"), "123456789", db, reply);
+    await auto({ srcSeasonal: true, requireApproval: false });
+    const [p] = await prepared();
+    expect(p).toMatchObject({ source: "saison", status: "planifie" });
+    await byHand("Menu de la Saint-Valentin : réservez !", { scheduledAt: new Date("2027-02-09T17:00:00Z") });
+    await runSocialPublisher(DUE, "https://altair.test", db, reply);
+    const [held] = await db.select().from(P).where(eq(P.id, p!.id));
+    expect(held).toMatchObject({ status: "a_valider", lastError: ALREADY_TOLD });
+  });
+
+  it("congé noté après coup : dit dans la liste et dans « Aujourd'hui », sauf si le texte l'annonce", async () => {
+    const at = new Date(Date.now() + 3 * 86_400_000);
+    const day = parisDay(at);
+    const id = await byHand("Venez goûter notre soupe", { status: "planifie", scheduledAt: at });
+    const listed = async () =>
+      (await listPosts(A.ctx, [est], day, day)).find((x) => x.id === id)!.warnings.includes(CLOSED_THAT_DAY);
+    expect(await listed()).toBe(false);
+    await db
+      .insert(X)
+      .values({ organizationId: A.org.id, establishmentId: est, day, closed: true, createdBy: A.userId });
+    expect(await listed()).toBe(true);
+    const t = await marketingToday(A.ctx, est, parisDay(new Date()));
+    expect(t.posts.find((x) => x.id === id)?.toCheck).toBe(CLOSED_THAT_DAY);
+    await db.update(P).set({ caption: "Nous serons fermés ce jour-là" }).where(eq(P.id, id));
+    expect(await listed()).toBe(false);
+    await db.delete(X);
   });
 });
 

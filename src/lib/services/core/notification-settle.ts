@@ -232,7 +232,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Fiche affichée fermée par Google (tour 81) : réglé dès qu'elle est de nouveau ouverte, ou déliée.
     // C04-255 : actualité corrigée, publiée ou écartée ; réglages enregistrés de nouveau ; réponses en attente reparties.
     // Photo refusée par Google (C16-297) : réglé quand elle est renvoyée ou retirée de la photothèque.
-    kinds: ["avis_alerte", "avis_transmis"],
+    kinds: ["avis_alerte", "avis_transmis", "avis_repris"],
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions%' then exists (
         select 1 from ${schema.integrationConnections} x where x.organization_id = ${N}.organization_id

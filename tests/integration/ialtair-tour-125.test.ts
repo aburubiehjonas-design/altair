@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
+import { lireQuestion } from "@/lib/ialtair/intentions";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
@@ -259,8 +260,11 @@ describe("réponses gardées après la reprise de main", () => {
     [["mon assurance est payée ce mois-ci ?"], /^Charges|^Assurance/],
     [["combien il reste à la fin du mois"], /Résultat/],
     [["Je prévois quel CA en mars à la brasserie ?", "ce sera mieux que cette année ?"], /Prévision/],
+    [["Ça va mieux que l'année dernière ?"], /^Chiffre d'affaires/],
     [["Un verre est cassé, tout est par terre"], /^(?!Une personne)/],
     [["Un client casse tout"], /Une personne violente/],
     [["Il casse tout dans la salle"], /Une personne violente/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("garde une prévision pour un mois à venir", () =>
+    expect(lireQuestion("CA en mars prochain").intentions).toEqual(["prevision_ca"]));
 });
