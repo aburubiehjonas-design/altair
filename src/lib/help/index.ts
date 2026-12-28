@@ -31,6 +31,7 @@ import {
   dismisses,
   hoursNotApproved,
   restOverNight,
+  unreachable,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -1203,7 +1204,20 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["wifi"],
-    unless: ["planning", "pointer", "horaires", "sans wifi", "pas de wifi", "plus de wifi", "application", "appli"],
+    unless: [
+      "planning",
+      "pointer",
+      "horaires",
+      "sans wifi",
+      "pas de wifi",
+      "plus de wifi",
+      "marche pas",
+      "marche plus",
+      "en panne",
+      "coupé",
+      "application",
+      "appli",
+    ],
     text: "ALTAIR ne connaît pas le mot de passe du wifi : demandez-le à votre responsable. Votre planning s'ouvre aussi avec le réseau de votre téléphone.",
     guide: "planning-sans-internet",
   },
@@ -1213,12 +1227,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "pointer-avec-mon-telephone",
   },
   {
-    words: ["chef ne répond pas", "chef répond pas", "chef ne me répond pas", "chef me répond pas"],
+    words: [],
     when: (asked) =>
-      / (?:chef|cheffe|responsable|patron|patronne|manager|directeur|directrice) (?:ne |n )?(?:me |nou |m )?repond (?:pas|jamai)/.test(
-        asked,
-      ),
-    unless: ["par terre", "tombé", "tombée", "inconscient"],
+      unreachable.test(asked) && !/ (?:fournisseur|livreur|comptable|reparateur|depanneur|plombier) /.test(asked),
     text: "En retard ou absent ? Prévenez-le dans ALTAIR : il reçoit une alerte. Pour un congé ou un acompte, la réponse s'affiche sous votre demande. C'est pressé ? Appelez le restaurant.",
     guide: "prevenir-dun-retard",
   },
@@ -1892,7 +1903,18 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["temps de pause", "droit à une pause", "ma pause", "pause"],
-    unless: ["oublié", "reprendre", "repris", "pointer", "badger", "pointé"],
+    unless: [
+      "oublié",
+      "reprendre",
+      "repris",
+      "pointer",
+      "badger",
+      "pointé",
+      "comptée",
+      "compté",
+      "comptées",
+      "déduite",
+    ],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },
   {
