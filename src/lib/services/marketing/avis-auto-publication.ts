@@ -19,6 +19,7 @@ import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automation-state";
+import { renamedSince } from "@/lib/services/marketing/post-facts";
 import { reviewRecipients, reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import {
   type Tx,
@@ -507,14 +508,19 @@ async function refusAvantEnvoi(
   const bad = findForbiddenWords(p.text, words);
   // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
   const markers = leftoverMarkers(p.text);
-  if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
+  // Signature et texte préparés sous l'ancien nom du restaurant (tour 187).
+  const renamed =
+    !p.requestedBy && (await renamedSince(p.organizationId, p.establishmentId, { text: p.text, at: p.createdAt }, dbx));
+  if (bad.length || markers.length || renamed || bytes(p.text) > REPLY_MAX_BYTES) {
     const bloquee = await finir(essai, "blocked", {
       blockedWords: bad.length ? bad : null,
       lastError: bad.length
         ? "Mot interdit dans la réponse."
         : markers.length
           ? `À relire : marqueur non remplacé (${markers.slice(0, 2).join(", ")}).`
-          : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
+          : renamed
+            ? "À relire : la réponse porte l'ancien nom du restaurant."
+            : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
       nextAttemptAt: null,
     });
     // Annulée entre-temps par quelqu'un : plus rien à relire, donc pas de sonnerie.
@@ -531,7 +537,7 @@ async function refusAvantEnvoi(
       p.reviewId,
       review.rating,
       bad,
-      markers.length ? [`marqueur non remplacé (${markers[0]})`] : [],
+      markers.length ? [`marqueur non remplacé (${markers[0]})`] : renamed ? ["ancien nom du restaurant"] : [],
     );
     return "blocked";
   }
