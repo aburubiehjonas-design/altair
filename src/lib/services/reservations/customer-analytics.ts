@@ -19,6 +19,7 @@ import {
 import {
   ANALYSIS_DAYS,
   analyzeClients,
+  honoredCovers,
   shiftDay,
   type ClientAnalysis,
   type CustomerStats,
@@ -141,14 +142,10 @@ async function chiffresVentes(
       ),
     );
   const countedDays = new Set(counted.map((x) => `${x.establishmentId}|${x.day}`));
-  const known = analyzeClients(
-    rows.flatMap((x) =>
-      countedDays.has(`${x.establishmentId}|${x.day}`)
-        ? [{ customerId: x.customerId!, day: x.day, status: x.status, covers: x.covers }]
-        : [],
-    ),
+  const known = honoredCovers(
+    rows.filter((x) => countedDays.has(`${x.establishmentId}|${x.day}`)),
     today,
-  ).coversInWindow;
+  );
   const identified =
     salesCovers === null || salesCovers === 0
       ? missingFigure(

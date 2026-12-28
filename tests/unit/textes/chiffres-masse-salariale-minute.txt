@@ -1,0 +1,151 @@
+byEstablishment
+  0
+    establishmentId : "A"
+    grossHt : Masse salariale brute estimée = 1.65 (EUR, estimated, low)
+      = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
+      - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+      - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+      - pièce masse-salariale:A:2026-11-02:2026-11-02
+      - 0 h 01 planifiées dans une semaine non publiée, non comptées.
+      - 0 h 01 planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.
+      - 1 pointage à valider ignoré : à valider dans la pointeuse.
+      - 0 h 01 sans taux horaire (1 salarié : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.
+      - Primes saisies comprises : 0,50 € brut.
+      - Repas validés (avantage en nature, 0,50 €) : seules les cotisations patronales sur l'avantage sont comptées (0,20 €), la nourriture étant déjà dans le coût des marchandises.
+      - 1 repas validé non valorisé : renseignez la valeur du repas dans les paramètres de masse salariale.
+      - Provision de congés payés comprise : 0,15 € brut (10 % de la rémunération, règle du dixième).
+      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+      - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+    loadedHt : Masse salariale chargée estimée = 2.51 (EUR, estimated, low)
+      = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
+      - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+      - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+      - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+      - pièce masse-salariale:A:2026-11-02:2026-11-02
+      - À valider par l'expert-comptable — Cabinet (fictif).
+      - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+      - 0 h 01 planifiées dans une semaine non publiée, non comptées.
+      - 0 h 01 planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.
+      - 1 pointage à valider ignoré : à valider dans la pointeuse.
+      - 0 h 01 sans taux horaire (1 salarié : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.
+      - Primes saisies comprises : 0,50 € brut.
+      - Repas validés (avantage en nature, 0,50 €) : seules les cotisations patronales sur l'avantage sont comptées (0,20 €), la nourriture étant déjà dans le coût des marchandises.
+      - 1 repas validé non valorisé : renseignez la valeur du repas dans les paramètres de masse salariale.
+      - Provision de congés payés comprise : 0,15 € brut (10 % de la rémunération, règle du dixième).
+      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+      - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+    coefficient : Coefficient de charges patronales = 50.00 (percent, estimated, low)
+      = Pourcentage du brut saisi par l'établissement, version en vigueur le jour travaillé
+      - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+      - pièce parametre-masse-salariale:A:2026-11-03
+      - À valider par l'expert-comptable — Cabinet (fictif).
+      - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+    chargeRate
+      establishmentId : "A"
+      effectiveFrom : "2026-11-03"
+      employerChargePct : "50"
+      sourceNote : "Cabinet (fictif)"
+    hours
+      validated : 2
+      clock : 0
+      planning : 0
+    monthlyConvertedMinutes : 0
+    missingRate
+      0
+        employeeId : "eva"
+        minutes : 1
+    draftMinutes : 1
+    pendingClock : 1
+    overtime
+      complementary : 0
+      comp10 : 0
+      comp25 : 0
+      ot10 : 0
+      ot20 : 0
+      ot50 : 0
+    replacedDays : rien
+    reliability : "low"
+    injected : true
+    confidential : false
+    warnings
+      0 : "0 h 01 planifiées dans une semaine non publiée, non comptées."
+      1 : "0 h 01 planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour."
+      2 : "1 pointage à valider ignoré : à valider dans la pointeuse."
+      3 : "0 h 01 sans taux horaire (1 salarié : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée."
+      4 : "Primes saisies comprises : 0,50 € brut."
+      5 : "Repas validés (avantage en nature, 0,50 €) : seules les cotisations patronales sur l'avantage sont comptées (0,20 €), la nourriture étant déjà dans le coût des marchandises."
+      6 : "1 repas validé non valorisé : renseignez la valeur du repas dans les paramètres de masse salariale."
+      7 : "Provision de congés payés comprise : 0,15 € brut (10 % de la rémunération, règle du dixième)."
+      8 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas)."
+      9 : "Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif))."
+      10 : "Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour)."
+grossHt : Masse salariale brute estimée = 1.65 (EUR, estimated, low)
+  = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - pièce masse-salariale:A:2026-11-02:2026-11-02
+  - 0 h 01 planifiées dans une semaine non publiée, non comptées.
+  - 0 h 01 planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.
+  - 1 pointage à valider ignoré : à valider dans la pointeuse.
+  - 0 h 01 sans taux horaire (1 salarié : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.
+  - Primes saisies comprises : 0,50 € brut.
+  - Repas validés (avantage en nature, 0,50 €) : seules les cotisations patronales sur l'avantage sont comptées (0,20 €), la nourriture étant déjà dans le coût des marchandises.
+  - 1 repas validé non valorisé : renseignez la valeur du repas dans les paramètres de masse salariale.
+  - Provision de congés payés comprise : 0,15 € brut (10 % de la rémunération, règle du dixième).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+loadedHt : Masse salariale chargée estimée = 2.51 (EUR, estimated, low)
+  = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - pièce masse-salariale:A:2026-11-02:2026-11-02
+  - 0 h 01 planifiées dans une semaine non publiée, non comptées.
+  - 0 h 01 planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.
+  - 1 pointage à valider ignoré : à valider dans la pointeuse.
+  - 0 h 01 sans taux horaire (1 salarié : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.
+  - Primes saisies comprises : 0,50 € brut.
+  - Repas validés (avantage en nature, 0,50 €) : seules les cotisations patronales sur l'avantage sont comptées (0,20 €), la nourriture étant déjà dans le coût des marchandises.
+  - 1 repas validé non valorisé : renseignez la valeur du repas dans les paramètres de masse salariale.
+  - Provision de congés payés comprise : 0,15 € brut (10 % de la rémunération, règle du dixième).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+  - Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif)).
+  - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+expenses
+  0
+    id : "masse:A:2026-11-02:2026-11-02"
+    source : "payroll_estimate"
+    establishmentId : "A"
+    category : "payroll"
+    periodStart : "2026-11-02"
+    periodEnd : "2026-11-02"
+    amountHt : "2.51"
+    status : "estimated"
+charges : rien
+overlaps : rien
+reliability : "low"
+injected : true
+hasGross : true
+confidential : false
+warnings
+  0 : "0 h 01 planifiées dans une semaine non publiée, non comptées."
+  1 : "0 h 01 planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour."
+  2 : "1 pointage à valider ignoré : à valider dans la pointeuse."
+  3 : "0 h 01 sans taux horaire (1 salarié : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée."
+  4 : "Primes saisies comprises : 0,50 € brut."
+  5 : "Repas validés (avantage en nature, 0,50 €) : seules les cotisations patronales sur l'avantage sont comptées (0,20 €), la nourriture étant déjà dans le coût des marchandises."
+  6 : "1 repas validé non valorisé : renseignez la valeur du repas dans les paramètres de masse salariale."
+  7 : "Provision de congés payés comprise : 0,15 € brut (10 % de la rémunération, règle du dixième)."
+  8 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas)."
+  9 : "Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif))."
+  10 : "Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour)."
+detail
+  0
+    establishmentId : "A"
+    employeeId : "eva"
+    name : null
+    minutes : 2
+    missingMinutes : 1
+    grossHt : "1.00"
+    rateMethod : "hourly"

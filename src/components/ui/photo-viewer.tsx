@@ -1,6 +1,6 @@
 "use client";
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Img } from "@/components/ui/img";
 import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
@@ -39,31 +39,103 @@ function Pages({ doc, zoom, onZoom }: { doc: ViewerDoc; zoom: boolean; onZoom: (
   );
 }
 
+/** La fenêtre noire, plein écran : `at` est la photo montrée, `null` quand elle est fermée. */
+export function Visionneuse({
+  docs,
+  at,
+  onAt,
+}: {
+  docs: ViewerDoc[];
+  at: number | null;
+  onAt: (at: number | null) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [zoom, setZoom] = useState(false);
+  const ouverte = at !== null;
+  useEffect(() => {
+    if (ouverte) ouvrirFenetre(ref.current);
+  }, [ouverte]);
+  const show = (i: number) => {
+    onAt(i);
+    setZoom(false);
+  };
+  const doc = at === null ? undefined : docs[at];
+  const tool =
+    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:opacity-30";
+  return (
+    <dialog
+      ref={ref}
+      onCancel={surAnnulation}
+      aria-label={doc?.label ?? "Photo"}
+      onClose={() => {
+        setZoom(false);
+        onAt(null);
+      }}
+      data-photo-viewer
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black p-0 text-white"
+    >
+      {doc && (
+        <div className="flex h-full flex-col">
+          <div className="flex items-center gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">{doc.label}</p>
+            {docs.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Photo précédente"
+                  disabled={at === 0}
+                  onClick={() => show(at! - 1)}
+                  className={tool}
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Photo suivante"
+                  disabled={at === docs.length - 1}
+                  onClick={() => show(at! + 1)}
+                  className={tool}
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              aria-label={zoom ? "Réduire" : "Agrandir"}
+              onClick={() => setZoom(!zoom)}
+              className={tool}
+            >
+              {zoom ? <ZoomOut className="h-5 w-5" aria-hidden /> : <ZoomIn className="h-5 w-5" aria-hidden />}
+            </button>
+            <button type="button" aria-label="Fermer" onClick={() => fermerFenetre(ref.current)} className={tool}>
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 overflow-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+            <Pages key={doc.src} doc={doc} zoom={zoom} onZoom={() => setZoom(!zoom)} />
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
 /**
  * Photos ouvertes en grand sur place (bons de livraison, demandes d'avoir). Un lien « nouvel onglet » sort de l'application des
  * stores : Jonas ne pouvait revoir ses bons que sur le site (25/12). Le pincement est coupé dans les applications (`NoZoom`) :
  * toucher la photo l'agrandit.
  */
 export function PhotoViewer({ docs, thumbClass }: { docs: ViewerDoc[]; thumbClass: string }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [at, setAt] = useState<number | null>(null);
-  const [zoom, setZoom] = useState(false);
   const [lost, setLost] = useState<number[]>([]);
-  const show = (i: number) => {
-    setAt(i);
-    setZoom(false);
-    ouvrirFenetre(ref.current);
-  };
-  const doc = at === null ? undefined : docs[at];
-  const tool =
-    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:opacity-30";
   return (
     <>
       {docs.map((d, i) => (
         <button
           key={d.src}
           type="button"
-          onClick={() => show(i)}
+          onClick={() => setAt(i)}
           aria-label={`Ouvrir ${d.label} en grand`}
           data-photo-open
           className={`relative block overflow-hidden rounded-xl border border-border bg-surface-2 text-xs font-semibold text-accent ${thumbClass}`}
@@ -81,58 +153,7 @@ export function PhotoViewer({ docs, thumbClass }: { docs: ViewerDoc[]; thumbClas
           )}
         </button>
       ))}
-      <dialog
-        ref={ref}
-        onCancel={surAnnulation}
-        aria-label={doc?.label ?? "Photo"}
-        onClose={() => setAt(null)}
-        data-photo-viewer
-        className="m-0 h-dvh max-h-none w-screen max-w-none bg-black p-0 text-white"
-      >
-        {doc && (
-          <div className="flex h-full flex-col">
-            <div className="flex items-center gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{doc.label}</p>
-              {docs.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Photo précédente"
-                    disabled={at === 0}
-                    onClick={() => show(at! - 1)}
-                    className={tool}
-                  >
-                    <ChevronLeft className="h-5 w-5" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Photo suivante"
-                    disabled={at === docs.length - 1}
-                    onClick={() => show(at! + 1)}
-                    className={tool}
-                  >
-                    <ChevronRight className="h-5 w-5" aria-hidden />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                aria-label={zoom ? "Réduire" : "Agrandir"}
-                onClick={() => setZoom(!zoom)}
-                className={tool}
-              >
-                {zoom ? <ZoomOut className="h-5 w-5" aria-hidden /> : <ZoomIn className="h-5 w-5" aria-hidden />}
-              </button>
-              <button type="button" aria-label="Fermer" onClick={() => fermerFenetre(ref.current)} className={tool}>
-                <X className="h-5 w-5" aria-hidden />
-              </button>
-            </div>
-            <div className="flex min-h-0 flex-1 overflow-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
-              <Pages key={doc.src} doc={doc} zoom={zoom} onZoom={() => setZoom(!zoom)} />
-            </div>
-          </div>
-        )}
-      </dialog>
+      <Visionneuse docs={docs} at={at} onAt={setAt} />
     </>
   );
 }

@@ -93,7 +93,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   ],
   // « Le contrôle officiel, c'était quand ? » donnait les papiers à déposer (C01-459).
   [
-    /^(?:c est |c etait )?(?:quand (?:etait |a eu lieu |est |c etait )?)?(?:le |notre |mon )?(?:dernier )?controle (?:officiel|sanitaire|de la ddpp|d hygiene)(?: (?:c etait|c est|etait|date de|a eu lieu|remonte a) quand)?$/,
+    /^(?=.*(?<= |^)(?:dernier|c etait|etait|date de|a eu lieu|remonte a)(?= |$))(?:c est |c etait )?(?:quand (?:etait |a eu lieu |est |c etait )?)?(?:le |notre |mon )?(?:dernier )?controle (?:officiel|sanitaire|de la ddpp|d hygiene)(?: (?:c etait|c est|etait|date de|a eu lieu|remonte a) quand)?$/,
     () => "quel est notre niveau alim confiance",
   ],
   // « Est-ce que les pièges ont été vérifiés ? » donnait les anomalies de gestion (C01-460).

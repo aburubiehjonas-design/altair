@@ -4,6 +4,11 @@ import { TOPICS } from "@/lib/admin/registers";
 import { pluriel } from "@/lib/format/pluriel";
 import { controlesDemandes } from "@/lib/ialtair/controles";
 import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
+import { stoppedEquipment } from "@/lib/services/administratif/administratif-entretien";
+import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
+import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
+import { db } from "@/lib/db/pool";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { safetyRegister, type SafetyRegister } from "@/lib/services/administratif/administratif-registre";
 import {
   LIGNES_MAX,
@@ -117,4 +122,52 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
         : [],
     liens: [lienSite(d, "/administratif/securite", "Ouvrir le registre de sécurité")],
   });
+}
+
+export interface PointSecurite {
+  dit: string;
+  /** En retard, non conforme, à l'arrêt ou à déclarer dans un délai court. */
+  urgent: boolean;
+}
+
+/**
+ * Tout ce qui reste à faire pour la sécurité d'un établissement. La carte « À faire » du registre ne suffit pas : elle laisse à
+ * d'autres cartes l'accident à déclarer, le matériel à l'arrêt et ce qui n'a jamais été noté. « Rien à faire » était faux pour
+ * un restaurant qui n'avait encore rien rempli (C06-368). L'appelant a vérifié `compliance.view`.
+ */
+export async function pointsDeSecurite(
+  ctx: AccessContext,
+  establishmentId: string,
+  o: { rh: boolean; today: string },
+): Promise<PointSecurite[]> {
+  const suit = hasPermission(ctx, "compliance.manage");
+  const [rappels, registre, duerp, materiel] = await Promise.all([
+    safetyPoints(ctx, establishmentId, { ...o, declare: true }),
+    safetyRegister(ctx, establishmentId, o.today),
+    o.rh ? duerpReminders(ctx.organizationId, establishmentId, o.today, db) : null,
+    hasPermission(ctx, "maintenance.view") ? stoppedEquipment(ctx, establishmentId, o.today) : [],
+  ]);
+  const points: PointSecurite[] = [
+    ...rappels.map((p) => ({ dit: `${p.label}, ${p.detail}`, urgent: p.late })),
+    ...materiel.map((p) => ({ dit: `${p.title}, ${p.detail}`, urgent: p.late || p.key === "entretiens" })),
+  ];
+  // Les rappels du registre vont à qui le tient ; qui peut seulement le lire en a l'état ici.
+  if (!suit)
+    for (const l of registre.due.filter((l) => l.rework || l.state === "expired"))
+      points.push({
+        dit: `${l.label}, ${l.rework ? minuscule(resultLabel(l.rework)!) : `prévu le ${frDate(l.last!.nextDueOn!)}`}`,
+        urgent: !l.rework || l.rework === "non_conforme",
+      });
+  const jamais = registre.due.filter((l) => l.state === "never" && !rappels.some((p) => p.key === `jamais-${l.topic}`));
+  if (jamais.length)
+    points.push({
+      dit: `${pluriel(jamais.length, "contrôle jamais noté", "contrôles jamais notés")} au registre : ${jamais
+        .slice(0, 3)
+        .map((l) => minuscule(l.label))
+        .join(", ")}${jamais.length > 3 ? ` et ${jamais.length - 3} de plus` : ""}`,
+      urgent: false,
+    });
+  if (duerp && !duerp.publishedOn && !duerp.draft)
+    points.push({ dit: "Document unique (DUERP) : aucune version publiée", urgent: false });
+  return points.sort((a, b) => Number(b.urgent) - Number(a.urgent));
 }

@@ -327,7 +327,7 @@ export function heuresDUnePersonne(texte: string): string | null {
   }
   return null;
 }
-const NI_UN_NOM = new Set(["chacun", "chacune", "quelqu", "personne"]);
+const NI_UN_NOM = new Set(["deces", "deuil", "enterrement", "obseques", "chacun", "chacune", "quelqu", "personne"]);
 /** Mots de la question qui peuvent être un prénom ou un nom : ni du métier, ni de liaison, ni une date. */
 export const motsPropres = (texte: string): string[] =>
   texte

@@ -119,9 +119,9 @@ const USAGES: readonly RegleDite[] = [
   // Une serrure forcée n'est pas une clé coincée : le conseil du vol passe d'abord (CA15-252).
   {
     si: [
-      mots("serrures?|verrous?|cadenas|portes?|rideau"),
+      mots("serrures?|verrous?|cadenas|portes?|rideau|caisse|coffre|tiroir"),
       mots(
-        "forcee?s?|force|fracture\\w*|fracass\\w*|defoncee?s?|arrachee?s?|crochetee?s?|effraction|(?:est|sont|a|ont|etait|soit) (?:entree?s?|rentree?s?|passee?s?) (?:chez|dans|par|cette)|(?:on (?:m |nous )?a|quelqu un a|ils ont) (?:casse|brise|pete|explose)|(?:cassee?s?|brisee?s?|ouverte?s?) .*(?:cette nuit|dans la nuit|en arrivant)|(?:arrive\\w*|trouve\\w*|cette nuit) .*(?:cassee?s?|brisee?s?)",
+        "forcee?s?|force|forcer|fracture\\w*|fracass\\w*|defoncee?s?|arrachee?s?|crochetee?s?|effraction|(?:est|sont|a|ont|etait|soit) (?:entree?s?|rentree?s?|passee?s?) (?:chez|dans|par|cette)|(?:on (?:m |nous )?a|quelqu un a|ils ont) (?:casse|brise|pete|explose)|(?:cassee?s?|brisee?s?|ouverte?s?) .*(?:cette nuit|dans la nuit|en arrivant)|(?:arrive\\w*|trouve\\w*|cette nuit) .*(?:cassee?s?|brisee?s?)",
       ),
     ],
     sauf: mots(
@@ -131,6 +131,261 @@ const USAGES: readonly RegleDite[] = [
       titre: "Une porte ou une serrure forcée",
       texte:
         "C'est peut-être un vol. N'entrez pas seul : si quelqu'un peut être encore là, éloignez-vous et appelez le 17. Ne touchez à rien, ni à la serrure ni à la caisse, et prenez des photos. Portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Gardez les images des caméras. Faites poser une fermeture provisoire, et changer la serrure seulement après l'accord de l'assurance.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 148.
+  {
+    si: [
+      mots(
+        "deces|decedee?s?|obseques|enterrement|deuil|(?:est|etait|vient de) (?:mort|morte|mourir)|perdu (?:un proche|quelqu un|(?:son|sa|ses|un|une) (?:pere|mere|parents?|freres?|soeurs?|enfants?|fils|fille|conjointe?|mari|femme|grand\\w*))",
+      ),
+      mots(
+        "conges?|jours?|absen\\w*|proche|pere|mere|parents?|freres?|soeurs?|enfants?|fils|fille|conjoint|mari|femme|grand\\w*|beaux? \\w+|belle \\w+|droit|salariee?s?|serveu\\w+|cuisini\\w+|equipe",
+      ),
+    ],
+    sauf: mots(
+      "au travail|accident|en plein service|en service|malaise|clients?|clientes?|souris|rats?|combien de salaries|cles?|telephone|carte|papiers?|badge|argent|caisse|nuit morte|saison|heures? mortes?|jours? morts?",
+    ),
+    dit: {
+      titre: "Le congé pour un décès",
+      texte:
+        "Au moins 3 jours pour un conjoint, un parent, un beau-parent, un frère ou une sœur. Pour un enfant : 12 jours ouvrables au moins, 14 s'il avait moins de 25 ans, avec un congé de deuil de 8 jours en plus. Ces jours sont payés comme travaillés et ne se retirent pas des congés. Pour un autre proche, regardez votre convention. Laissez partir la personne tout de suite : l'acte de décès peut venir après.",
+      source: {
+        label: "Justice.fr, congé pour le décès d'un membre de la famille",
+        url: "https://www.justice.fr/fiche/conge-deces-membre-famille-salarie-prive",
+      },
+      page: { href: "/equipe", label: "Noter l'absence" },
+    },
+  },
+  {
+    si: [
+      mots("visites? (?:medicales?|d information)|medecine du travail"),
+      mots("delais?|quand|avant quand|combien de temps|sous combien|tous les combien|renouvel\\w*"),
+    ],
+    sauf: mots("prochaines?|liste|qui|mes|en retard|reprise|arret|maternite|accident"),
+    dit: {
+      titre: "Le délai de la visite médicale",
+      texte:
+        "La première visite a lieu dans les 3 mois après l'arrivée au poste. Avant de commencer si la personne a moins de 18 ans ou travaille de nuit. Dans les 2 mois pour un apprenti majeur. Ensuite, au plus tard tous les 5 ans, ou tous les 3 ans pour un travailleur de nuit ou handicapé : le médecin du travail fixe la date.",
+      source: {
+        label: "Justice.fr, visite d'information et de prévention",
+        url: "https://www.justice.fr/fiche/medecine-travail-visite-information-prevention-vip",
+      },
+      page: { href: "/equipe", label: "Voir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("avis|etoiles?|google"),
+      mots("sans (?:commentaire|texte|explication|rien ecrire|un mot)"),
+      mots("repondre|reponds|mis|laisse|recu|sans|que faire|je fais quoi"),
+    ],
+    sauf: mots("combien|quels?|liste|hotel|michelin|moyenne"),
+    dit: {
+      titre: "Un avis à une étoile sans explication",
+      texte:
+        "Répondez quand même, en deux phrases : remerciez, dites que vous aimeriez comprendre et donnez un moyen de vous joindre. Ceux qui liront verront que vous écoutez. Cherchez s'il s'agit d'un vrai client, avec le nom et la date. Si vous êtes sûr que non, signalez l'avis depuis votre fiche Google. N'accusez personne en public.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("sites? (?:internet|web)"), mots("combien|cout\\w*|prix|faut|besoin|creer|faire|utile")],
+    sauf: mots("payee?|paye|facture|mon site rapporte|panne|marche (?:plus|pas)|commandes?|ventes?|altair"),
+    dit: {
+      titre: "Un site internet pour le restaurant",
+      texte:
+        "Commencez par votre fiche Google : elle est gratuite, et beaucoup de clients s'arrêtent là. Un site simple suffit ensuite : carte à jour, photos, horaires, adresse, téléphone et réservation. Le prix va de presque rien, si vous le faites vous-même, à plusieurs milliers d'euros par une agence : demandez deux devis, avec le coût de chaque année. Gardez le nom du site à votre nom.",
+      page: { href: "/reputation", label: "Voir ma présence en ligne" },
+      certitude: "partielle",
+    },
+  },
+  // Relecture du 28/12 (CA15-253).
+  {
+    si: [
+      mots("assure|assuree|assurance|couvert|couverte|responsable|responsabilite"),
+      mots("clients?|clientes?|passants?|quelqu un|enfant"),
+      mots("tombe|tombent|glisse\\w*|chute\\w*|blesse\\w*|fait mal|se brule"),
+    ],
+    sauf: mots("combien|serveu\\w+|cuisini\\w+|salariee?s?"),
+    dit: {
+      titre: "Un client qui se blesse chez vous",
+      texte:
+        "C'est la responsabilité civile professionnelle qui joue : cherchez ces mots dans votre contrat, avec le montant couvert et la franchise, car je ne lis pas vos garanties. Un sol mouillé sans panneau ou une marche cassée peut vous rendre responsable. Si quelqu'un tombe : aidez-le, appelez le 15 s'il a mal, prenez des photos, notez les témoins, puis prévenez l'assureur dans les 5 jours ouvrés. Ne promettez aucun argent sur place.",
+      page: { href: "/administratif/documents", label: "Voir le contrat d'assurance" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 147.
+  {
+    si: [
+      mots("eau|eaux|carafes?"),
+      mots("faire payer|facture|facturer|vendre|payante?s?"),
+      mots("peux|peut|droit|combien|puis"),
+    ],
+    sauf: mots("factures? d eau|consomm\\w*|fuite|compteur|j ai (?:vendu|paye)|vendues?|vendus?"),
+    dit: {
+      titre: "Faire payer l'eau",
+      texte:
+        "L'eau du robinet, non : elle est gratuite pour un client qui la demande, et votre carte ou un affichage doit le dire. L'eau en bouteille, plate ou gazeuse, oui, au prix écrit sur la carte. Si le client demande juste « de l'eau », demandez-lui laquelle avant d'ouvrir une bouteille.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "essai (?:professionnel|avant (?:l )?embauche|en cuisine|en salle)|(?:faire|fait|vient|passer|passe|venir|payer|paye) (?:\\w+ ){0,2}essai|essai (?:demain|ce soir|ce midi|\\w+di)",
+      ),
+    ],
+    sauf: mots("periode|gratuit|altair|recette|plat|fin|combien"),
+    dit: {
+      titre: "Un essai avant l'embauche",
+      texte:
+        "Un essai court, pour voir un geste, sans servir de vrais clients ni remplacer quelqu'un, n'est pas un travail : prévenez le candidat de sa durée et restez à côté de lui. Dès qu'il fait un vrai service, c'est du travail : contrat, déclaration d'embauche avant son arrivée et salaire. Dans le doute, prenez-le en extra pour ce service. Sans déclaration, un accident vous coûterait très cher.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("vins?|champagne|bieres?|rose"), mots("temperatures?|degres|frais|chambrer?|servir a combien")],
+    sauf: mots(
+      "cave|frigo|refrigerateur|armoire|chambre froide|releve\\w*|stock|appareil|cuisine|hier|aujourd|produits? frais|frais (?:de|d)|sauce",
+    ),
+    dit: {
+      titre: "La température du vin au service",
+      texte:
+        "Repères de sommelier : champagne et blanc sec entre 8 et 10 °C, rosé entre 8 et 12 °C, rouge léger entre 14 et 16 °C, rouge puissant entre 16 et 18 °C. Un rouge laissé dans une salle chaude se sert trop chaud : mettez-le un quart d'heure au frais. Une bouteille entamée se garde bouchée au froid, avec sa date d'ouverture.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("bacs? a graisses?|degraisseur")],
+    sauf: mots("combien|facture|prix"),
+    dit: {
+      titre: "Le bac à graisse",
+      texte:
+        "S'il déborde : arrêtez l'eau, éloignez les aliments, épongez et fermez le passage, car le sol glisse. Appelez une société de vidange, et ne versez ni produit pour déboucher ni eau bouillante. Ensuite, faites-le vider à date fixe, avant qu'il soit plein, et gardez chaque bordereau : on peut vous le demander. Raclez les assiettes avant le lavage et ne jetez jamais d'huile dans l'évier.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("enseigne"), mots("allume|eteinte?|panne|marche (?:plus|pas)|clignote|cassee?|tombee?|grillee?")],
+    sauf: mots("combien|droit|autorisation|heures?"),
+    dit: {
+      titre: "L'enseigne ne marche plus",
+      texte:
+        "Regardez d'abord le disjoncteur et la minuterie. Si elle clignote, chauffe ou bouge, coupez son courant et éloignez les passants. Ne montez pas la réparer vous-même : appelez un électricien ou la société qui l'a posée. En attendant, éclairez la vitrine et la carte pour montrer que vous êtes ouvert.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table|gens"),
+      mots(
+        "(?:rester?|restent|reste|traine|trainent) (?:\\w+ ){0,2}(?:apres|tard)|(?:partent|part|veulent|veut) pas (?:partir)?|refus\\w* de (?:partir|sortir)",
+      ),
+      mots("fermeture|fermer|ferme|partir|sortir|partent|part|minuit|fin du service|tard"),
+    ],
+    sauf: mots("payer|violent|ivre|saoul|bourree?|combien|menace\\w*|frapp\\w*|agress\\w*|insult\\w*"),
+    dit: {
+      titre: "Des clients qui ne partent pas",
+      texte:
+        "Annoncez la dernière commande, puis apportez l'addition sans attendre. Dites l'heure de fermeture avec le sourire, montez un peu la lumière et baissez la musique. Après l'heure, ne servez plus rien : votre autorisation s'arrête là, et les heures de l'équipe continuent. S'ils refusent toujours, prévenez-les que vous appelez la police, et faites-le sans les toucher.",
+      certitude: "partielle",
+    },
+  },
+  // Une DDM passée ne se jette pas comme une DLC : la réponse ne doit pas les confondre.
+  {
+    si: [
+      mots("ddm|dluo|date de durabilite|a consommer de preference(?: avant)?"),
+      mots("depassee?s?|passee?s?|perimee?s?|apres|garder|servir|vendre|utiliser|jeter"),
+    ],
+    sauf: mots("combien|quels?|liste|dlc"),
+    dit: {
+      titre: "DDM dépassée",
+      texte:
+        "Vous pouvez encore l'utiliser si l'emballage est intact et si l'aspect, l'odeur et le goût sont normaux : après cette date, le produit perd surtout en goût. Au moindre doute, jetez-le. Utilisez-le vite et mettez-le devant les autres. Ne confondez pas avec la DLC, « à consommer jusqu'au » : celle-là ne se dépasse jamais.",
+      page: { href: "/stocks", label: "Ouvrir le stock" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 146.
+  {
+    si: [
+      mots("arrets? (?:maladie|de travail)"),
+      mots(
+        "(?:doit|dois|faut|peut) (?:\\w+ )?(?:envoyer|donner|transmettre|fournir|remettre)|(?:envoyer|transmettre|donner) (?:un |l |son )?arret|recevoir l arret|pas (?:recu|envoye)",
+      ),
+    ],
+    sauf: mots("medecin|cpam|securite sociale|paie|paye|payer|combien (?:de|d) (?:arrets?|salaries?|personnes?)|qui"),
+    dit: {
+      titre: "L'arrêt de travail à vous envoyer",
+      texte:
+        "Le salarié vous prévient tout de suite et vous donne le feuillet n° 3 de l'arrêt. Si votre convention ne fixe pas de délai, l'usage est de 48 heures. Les feuillets 1 et 2 vont à la Sécurité sociale. Rien reçu : écrivez-lui et demandez le document avant toute sanction. Ne demandez pas la maladie : elle ne vous regarde pas. Notez ensuite les dates dans les absences.",
+      source: {
+        label: "Justice.fr, démarches du salarié en arrêt maladie",
+        url: "https://www.justice.fr/fiche/arret-maladie-demarches-effectuer-salarie",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|il|elle"),
+      mots("refus\\w*|(?:veut|peut) pas"),
+      mots("(?:nouvel(?:le)?s?|changer|changement|change|modifie\\w*) (?:\\w+ ){0,3}(?:horaires?|planning|heures?)"),
+    ],
+    sauf: mots("combien|minuit|nuit|22 h"),
+    dit: {
+      titre: "Un salarié refuse son nouvel horaire",
+      texte:
+        "Demandez-lui pourquoi, puis regardez son contrat. À temps partiel, il peut refuser si vous le prévenez trop tard, si l'horaire ne va pas avec un autre emploi, des études ou sa famille, ou si le contrat ne prévoit pas ce changement. À temps plein, un petit changement est en général possible, mais pas un passage du jour à la nuit sans son accord. Cherchez d'abord un volontaire. Ne sanctionnez pas sans demander conseil à votre cabinet de paie.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:fait |laisse )?tomber?|tombee?s?|ramass\\w*"),
+      mots("par terre|au sol|sur le sol|sol"),
+      mots(
+        "steaks?|viandes?|poulet|poissons?|pain|frites?|pizzas?|plats?|assiettes?|aliments?|produits?|legumes?|salade|gateaux?|nourriture|fromages?|burgers?|entrecotes?",
+      ),
+    ],
+    sauf: mots("combien|client|cliente|blesse\\w*|glisse\\w*|jambe|bras|tete|casse\\w*|serveu\\w+|cuisini\\w+"),
+    dit: {
+      titre: "Un aliment tombé par terre",
+      texte:
+        "Jetez-le : le rincer ou le recuire ne suffit pas pour le servir. Une viande crue sous emballage fermé peut se garder si le sachet n'est pas percé : essuyez-le et désinfectez-le. Nettoyez le sol tout de suite pour que personne ne glisse, lavez-vous les mains, puis notez la perte.",
+      page: { href: "/stocks", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("hottes?"),
+      mots("faut|obligatoire|obligation|besoin|sans|necessaire|ai je le droit"),
+      mots("friteuses?|four|fours|plaques?|fourneaux?|cuisson|cuisine|crepiere|plancha|pizza|installer|obligatoire"),
+    ],
+    sauf: mots("nettoy\\w*|degraiss\\w*|ramon\\w*|filtres?|panne|combien|quand|dernier\\w*"),
+    dit: {
+      titre: "Faut-il une hotte ?",
+      texte:
+        "Prévoyez-en une dès que vous cuisez ou faites frire : l'air chargé de graisse doit sortir du local, sans gêner les voisins. La règle exacte dépend de la puissance de vos appareils et du classement du restaurant. Avant d'acheter, demandez l'avis de votre installateur et de votre commission de sécurité, et l'accord du bailleur pour le conduit. Prévoyez ensuite le dégraissage et le ramonage du conduit.",
+      page: { href: "/administratif/securite", label: "Ouvrir la sécurité" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("coefficients?|coef|coeff"), mots("vins?|bouteilles?|champagne|bieres?|cocktails?|boissons?|alcools?")],
+    sauf: mots("mon|mes|notre|nos|decembre|novembre|mois"),
+    dit: {
+      titre: "Le coefficient des boissons",
+      texte:
+        "Des usages du métier, pas des règles : prix d'achat hors taxes multiplié par 3 à 4 pour une bouteille de vin, moins pour une bouteille chère, et par 4 à 6 au verre. Ajoutez ensuite la TVA de 20 % sur l'alcool. Une bouteille payée 6 € HT et multipliée par 3,5 se vend 21 € HT, soit 25,20 € TTC. Regardez aussi le prix des voisins.",
       certitude: "partielle",
     },
   },
@@ -4699,10 +4954,7 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      ...GARDER,
-      mots("(?:bulletins?|fiches?)(?: de)? (?:paies?|salaires?)|contrats? de travail|registre du personnel"),
-    ],
+    si: [...GARDER, mots("bulletins?|fiches? (?:de )?(?:paies?|salaires?)|contrats? de travail|registre du personnel")],
     dit: {
       titre: "Garder les papiers de l'équipe",
       texte:
@@ -5264,6 +5516,13 @@ const USAGES: readonly RegleDite[] = [
     // « Il fait 32 en cuisine » : la chaleur, et non les personnes prévues en cuisine.
     si: [
       /(?<= |^)(?:il |ca )?fait (?:presque |plus de |deja )?(?:2[89]|[34]\d) ?(?:°c?|degres?|c)? (?:en|dans la) (?:cuisine|plonge)(?= |$)/,
+    ],
+    dit: CHALEUR_EN_CUISINE,
+  },
+  {
+    // « Quelle est la température maximale autorisée en cuisine » : celle de la pièce, et non celle d'un plat ou d'un frigo.
+    si: [
+      /^(?:quelle est |c est quoi |quelle )?(?:la |une )?temperatures? (?:maxi\w*|max|legales?|limites?|autorisees?)(?: (?:maxi\w*|max|legales?|limites?|autorisees?|est|on a))* (?:(?:en|dans (?:la|une|ma)|de la) cuisine|au travail|pour travailler)(?: autorisee)?$/,
     ],
     dit: CHALEUR_EN_CUISINE,
   },

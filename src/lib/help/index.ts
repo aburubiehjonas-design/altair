@@ -30,6 +30,7 @@ import {
   customerHurt,
   dismisses,
   hoursNotApproved,
+  lostNewcomer,
   restOverNight,
   unreachable,
   someoneHurt,
@@ -392,7 +393,7 @@ const MONEY_OR_MINE =
 /** « recette de la blanquette », « comment faire une mayonnaise » : la question est pour un livre de cuisine. */
 function asksRecipe(asked: string): boolean {
   if (MONEY_OR_MINE.test(asked)) return false;
-  if (/^ (donne moi |je cherche |quelle est |c est quoi )?(la |une )?recette (de|du|d|pour) \S/.test(asked))
+  if (/^ (donne moi |je cherche |quelle est |c est quoi )?(la |une )?recette (de|du|d|pour) (?!\d)\S/.test(asked))
     return true;
   const how = / comment (?:faire|cuisiner|preparer|cuire|reussir) (?:un |une |de |du |la |le |l |d )*(\S+)( .*)?$/.exec(
     asked,
@@ -849,7 +850,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "lit pas le français",
     ],
     // « répondre à un avis en anglais » : la question porte sur l'avis, pas sur ALTAIR.
-    unless: ["avis", "commentaire", "xiaohongshu", "chinois", "touriste", "touristes", "client", "cliente", "clients"],
+    unless: [
+      "avis",
+      "commentaire",
+      "xiaohongshu",
+      "chinois",
+      "touriste",
+      "touristes",
+      "client",
+      "cliente",
+      "clients",
+      "facture",
+      "recette",
+      "plat",
+      "carte",
+      "menu",
+      "fournisseur",
+      "contrat",
+      "pdf",
+    ],
     text: FRENCH_ONLY,
   },
   {
@@ -982,6 +1001,10 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "modifier-un-pdf",
   },
   {
+    when: (asked) =>
+      /^ (?:je me suis? trompee?|je me sui trompee?|j ai fait une (?:erreur|betise)|j ai (?:tout )?(?:efface|supprime)(?: par erreur)?|je veux tout recommencer) $/.test(
+        asked,
+      ),
     words: ["revenir en arrière", "annuler ce que je viens", "annuler ma dernière action", "bouton annuler", "ctrl z"],
     text: "Il n'y a pas de bouton pour défaire la dernière action. Rouvrez la page : beaucoup de lignes s'y corrigent, s'annulent ou se remettent. Rien à l'écran ? Le journal dit ce qui a changé.",
     guide: "savoir-qui-a-fait-un-changement",
@@ -1002,6 +1025,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "texte trop petit",
       "c'est trop petit",
       "lettres trop petites",
+      "lettres sont trop petites",
+      "écriture est trop petite",
+      "texte est trop petit",
       "je n'arrive pas à lire",
       "écrit trop petit",
       "agrandir le texte",
@@ -1185,6 +1211,41 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "changer-ou-annuler-une-reservation",
   },
   {
+    // Tour 178 : « bonjour », « aide moi », « je comprends rien » ne proposaient rien, ou l'ajout d'un salarié.
+    words: [],
+    when: lostNewcomer,
+    text: "Dites ce que vous voulez faire, avec vos mots : « changer un horaire », « le frigo est en panne », « payer une facture ». Vous débutez ? Suivez ce guide. Vous préférez écrire à quelqu'un ? L'équipe ALTAIR vous répond.",
+    guide: "bien-demarrer",
+    gerant: true,
+  },
+  {
+    words: [
+      "données en sécurité",
+      "données sont en sécurité",
+      "données sont protégées",
+      "données protégées",
+      "altair est sécurisé",
+      "pirater altair",
+    ],
+    text: "Vos données sont séparées de celles des autres restaurants, et la connexion est chiffrée. Dans l'équipe, chacun voit ce que son accès permet. Donnez un compte à chaque personne, et ne prêtez jamais votre mot de passe.",
+    guide: "changer-les-acces-dun-collegue",
+    gerant: true,
+  },
+  {
+    words: [
+      "lire à voix haute",
+      "lit à voix haute",
+      "lecteur d'écran",
+      "voiceover",
+      "talkback",
+      "malvoyant",
+      "malvoyante",
+      "aveugle",
+    ],
+    unless: ["client", "cliente", "clients", "chien"],
+    text: "Votre appareil peut lire ALTAIR à voix haute : VoiceOver sur iPhone, TalkBack sur Android. Cherchez « Accessibilité » dans les réglages du téléphone. Sur ordinateur, Edge lit aussi la page.",
+  },
+  {
     words: ["sert altair", "c'est quoi altair", "fait altair"],
     text: "ALTAIR réunit la gestion du restaurant au même endroit : hygiène, planning, achats, papiers et chiffres. Vous ne voyez que les modules ouverts pour vous. Commencez par « Bien démarrer ».",
     guide: "bien-demarrer",
@@ -1196,6 +1257,16 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [],
+    when: lostNewcomer,
+    text: "Dites ce que vous voulez faire, avec vos mots : « voir mes horaires », « demander un congé », « je suis en retard ». Vos horaires sont dans « Planning ». Pour le reste, votre responsable peut vous montrer.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: ["parler à quelqu'un", "parler avec quelqu'un", "contacter quelqu'un"],
+    text: "Pour vos horaires, vos heures ou votre paie, parlez à votre responsable : c'est lui qui peut les changer. Un problème avec l'application ? Montrez-lui l'écran, il peut écrire à ALTAIR.",
+  },
   {
     // Tour 175 : questions neuves restées sans réponse juste.
     words: ["en stage", "stagiaire", "stage payé", "gratification"],
@@ -2063,6 +2134,8 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
 /** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
 const DEFINES =
   / (?:c est quoi|c quoi|a quoi (?:ca |cela )?ser(?:t|vent)|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+/** « Pas compris le mot marge » : la personne montre le mot du doigt, même s'il est de tous les jours (tour 178). */
+const WORD_SHOWN = / (?:le|ce|du) mot (?!de passe )(\w+) /;
 /**
  * Le mot est-il écrit dans la question ? Son nom, un sigle ou une expression, pas un mot de tous les jours : « le chèque du
  * fournisseur est parti » expliquait les heures complémentaires, et une brûlure la masse salariale (CA17-01, tour 55).
@@ -2089,7 +2162,7 @@ export function searchHelp(
   const list = [...known, ...hits.guides.filter((g) => !known.includes(g))].slice(0, limit);
   return {
     guides: list,
-    sure: known.length + (hits.sure ?? hits.guides.length),
+    sure: Math.min(list.length, known.length + (hits.sure ?? hits.guides.length)),
     terms: hits.terms,
     missing: null,
     unknown: [],
@@ -2185,7 +2258,12 @@ function search(written: string, guides: readonly HelpGuide[], limit: number, an
     return hits.filter((r) => r.points >= hits[0]!.points * 0.5);
   };
   // « C'est quoi un avoir ? » : le mot nommé suffit, ses voisins embrouillent (tour 165).
-  const defined = DEFINES.test(asked) ? GLOSSARY.filter((t) => names(asked, t)) : [];
+  const shown = WORD_SHOWN.exec(asked)?.[1];
+  const defined = shown
+    ? GLOSSARY.filter((t) => [t.term, ...t.words].some((w) => answerKey(w) === shown))
+    : DEFINES.test(asked)
+      ? GLOSSARY.filter((t) => names(asked, t))
+      : [];
   const terms = defined.length
     ? defined.slice(0, 2)
     : useful.length

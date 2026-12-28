@@ -65,6 +65,27 @@ export function isAppFileRoute(href: string): boolean {
   return APP_FILE_ROUTES.some((r) => r.test(p));
 }
 
+/** Photos et signatures renvoyées seules, sans page autour. */
+const PHOTO_ROUTES: readonly RegExp[] = [
+  /^\/haccp\/(tracabilite|nettoyage)\/photo\/[^/]+$/,
+  /^\/haccp\/checklists\/resultats\/[^/]+\/photo\/\d+$/,
+  /^\/haccp\/receptions\/[^/]+\/photo$/,
+  /^\/haccp\/qualite\/photo$/,
+  /^\/(idees|plateforme\/demandes)\/capture\/[^/]+$/,
+  /^\/haccp\/personnel\/signature\/[^/]+$/,
+  /^\/maintenance\/photo\/[^/]+$/,
+  /^\/pointeuse\/signature\/[^/]+$/,
+];
+
+/**
+ * Photo à montrer sur place dans une application des stores : ouverte comme une page, elle remplaçait l'écran, sans bouton pour
+ * revenir, et une saisie en cours était quittée (appli HACCP, tour 183).
+ */
+export function isPhotoRoute(href: string): boolean {
+  const p = href.split(/[?#]/)[0] || "/";
+  return PHOTO_ROUTES.some((r) => r.test(p));
+}
+
 /**
  * Adresse « www. » de la même origine : absente de la liste des adresses de l'application (`allowNavigation`), elle
  * s'ouvre dans le navigateur du téléphone et pas dans la vue web. Développement (localhost, IP) : inchangée.
