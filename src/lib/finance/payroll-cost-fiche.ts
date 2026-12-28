@@ -70,7 +70,11 @@ export function coefficientRetenu(c: Contexte, e: Etablissement, { h, p }: Mesur
   const coefWarnings: string[] = [];
   // Le coefficient affiché n'est pas toujours celui des heures faites : changé après le dernier jour travaillé, il laissait croire
   // que tout avait été calculé avec lui (C12-328).
-  const cites = used.length && atEnd && !usedVersions.has(atEnd.effectiveFrom) ? [...used, atEnd] : used;
+  const versions = used.length && atEnd && !usedVersions.has(atEnd.effectiveFrom) ? [...used, atEnd] : used;
+  // Un même taux enregistré deux fois n'est pas un changement (C11-195 : « différents : 31 %, 31 % »).
+  const cites = versions.filter(
+    (v, i) => i === 0 || !new D(v.employerChargePct!).eq(versions[i - 1]!.employerChargePct!),
+  );
   if (cites.length > 1)
     coefWarnings.push(
       `Coefficients différents sur la période : ${cites.map((v) => `${pctLabel(v.employerChargePct!)} à partir du ${ddmm(v.effectiveFrom)}`).join(", ")} (appliqués jour par jour).`,
