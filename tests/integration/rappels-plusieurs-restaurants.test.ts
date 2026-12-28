@@ -149,3 +149,17 @@ it("livraisons en retard et publications à valider : réunies aussi, immédiate
   await send(one);
   expect((await pass(one)).rung).toEqual(["Rappel du restaurant 1"]);
 });
+
+it("cloche coupée, e-mails gardés : un seul e-mail aussi (C16-357)", async () => {
+  await setPreference(many.A.ctx, { category: "hygiene", channel: "in_app", enabled: false });
+  try {
+    await late(many);
+    expect((await pass(many)).mails).toHaveLength(0);
+    const { mails } = await pass(many, LATER);
+    expect(await db.$count(N)).toBe(0);
+    expect(mails.map((m) => m.subject)).toEqual(["4 rappels à voir"]);
+    for (const i of [1, 2, 3, 4]) expect(mails[0]!.text).toContain(`HACCP en retard au restaurant ${i}`);
+  } finally {
+    await setPreference(many.A.ctx, { category: "hygiene", channel: "in_app", enabled: true });
+  }
+});
