@@ -20,6 +20,20 @@ const page = (title: string, body: string, status: number) =>
     },
   );
 
+const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Refus expliqué par la route du fichier (« Trop d'enregistrements… », « Inventaire pas encore validé… ») : une phrase, pas une
+ * page. Sans elle, l'application disait « pas ouvert à votre compte » à quelqu'un qui en avait le droit (HACCP, tour 180).
+ */
+const REFUS_EXPLIQUES = [400, 409, 413, 422];
+async function motif(res: Response): Promise<string | null> {
+  if (!REFUS_EXPLIQUES.includes(res.status) || !(res.headers.get("content-type") ?? "").startsWith("text/plain"))
+    return null;
+  const texte = (await res.text()).trim();
+  return texte && texte.length <= 600 ? escapeHtml(texte.replace(/([^.!?])$/, "$1.")) : null;
+}
+
 /** En-têtes du fichier repris tels quels ; jamais de témoin (Set-Cookie) ni d'autre en-tête de la page lue. */
 const KEPT = ["content-type", "content-disposition", "content-length", "last-modified", "x-content-type-options"];
 
@@ -57,8 +71,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     });
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || !res.body || type.startsWith("text/html")) {
-      await res.body?.cancel().catch(() => undefined);
+      const raison = await motif(res).catch(() => null);
+      if (!res.bodyUsed) await res.body?.cancel().catch(() => undefined);
       await clean();
+      if (raison) return page("Fichier non préparé", `${raison} Revenez dans l'application ALTAIR.`, res.status);
       // Panne et non refus : le fichier existe toujours.
       if (res.status >= 500)
         return page("Fichier indisponible", "ALTAIR n'a pas pu lire ce fichier. Réessayez dans un instant.", 503);

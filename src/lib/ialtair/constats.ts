@@ -1050,7 +1050,8 @@ const CONSTATS: readonly RegleDite[] = [
         "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|(?:arrive|marche|fonctionne|vient) (?:plus|pas))|coupures? de gaz|(?:a|ont|avez) coupe (?:le |notre )?gaz|bouteille de gaz (?:\\w+ )?vide",
       ),
     ],
-    sauf: mots("odeur|sent|fuite|facture|contrat|eau"),
+    // « On n'a pas de gaz, comment l'enlever ? » parle du contrôle suivi, et non d'une coupure (C06-363).
+    sauf: mots("odeur|sent|fuite|facture|contrat|eau|enlever|supprimer|masquer|desactiver"),
     dit: {
       titre: "Plus de gaz en cuisine",
       texte:

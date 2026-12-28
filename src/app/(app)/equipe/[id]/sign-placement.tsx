@@ -45,17 +45,23 @@ function Draggable({
       className="absolute cursor-grab touch-none select-none rounded-md border-2 border-dashed border-accent bg-white/40 active:cursor-grabbing"
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         start.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y };
       }}
       onPointerMove={(e) => {
         const s = start.current;
-        if (s) {
+        // Bouton lâché hors de la fenêtre ou clic droit : l'image ne reste pas collée au curseur (C11-190).
+        if (!e.buttons) start.current = null;
+        else if (s) {
           const z = pageZoom(e.currentTarget);
           onMove({ x: s.x + (e.clientX - s.px) / z, y: s.y + (e.clientY - s.py) / z });
         }
       }}
       onPointerUp={() => {
+        start.current = null;
+      }}
+      onPointerCancel={() => {
         start.current = null;
       }}
       onKeyDown={(e) => {
