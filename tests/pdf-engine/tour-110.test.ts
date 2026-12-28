@@ -1,5 +1,6 @@
-import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
+import { degrees, PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
+import { pageContentBytes } from "@/lib/pdf-engine/page-objects";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool } from "@/lib/pdf-engine/run";
 
@@ -83,6 +84,16 @@ const read = async (bytes: Uint8Array) => {
   return { text, notes: r.notes.join(" ") };
 };
 
+/** Le même document, contenu de page d'un seul tenant : la forme la plus courante, que pdf-lib n'écrit pas. */
+async function onePiece(bytes: Uint8Array) {
+  const doc = await PDFDocument.load(bytes);
+  for (const page of doc.getPages()) {
+    const raw = Buffer.from(pageContentBytes(page));
+    page.node.set(PDFName.Contents, doc.context.register(doc.context.flateStream(raw)));
+  }
+  return doc.save();
+}
+
 describe("PDF en texte : lignes droites et penchées sur la même page", () => {
   it.each([
     [30, 1],
@@ -95,6 +106,11 @@ describe("PDF en texte : lignes droites et penchées sur la même page", () => {
     const { text } = await read(await poster(angle, level));
     for (const line of [...LEVEL.slice(0, level), ...LINES]) expect(text.split(line)).toHaveLength(2);
     expect(text.trim().split(/\n\s*/)).toHaveLength(level + LINES.length);
+  });
+  it.each([0, 2])("contenu de page d'un seul tenant, %i lignes droites : tout se lit", async (level) => {
+    const { text, notes } = await read(await onePiece(await poster(30, level)));
+    for (const line of [...LEVEL.slice(0, level), ...LINES]) expect(text.split(line)).toHaveLength(2);
+    expect(notes).toContain("redressé");
   });
   it("deux pentes : le texte principal et les lignes droites se lisent, le reste n'est pas jeté", async () => {
     const { text } = await read(await poster(30, 2, 1, -40));
