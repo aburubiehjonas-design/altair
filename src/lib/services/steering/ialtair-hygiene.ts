@@ -177,6 +177,7 @@ export async function huiles(d: Demande): Promise<Bloc> {
             : "Les derniers contrôles d'huile notés sont conformes.",
     points: [
       `L'huile se change dès que les composés polaires dépassent ${OIL_POLAR_MAX} %, limite fixée par la réglementation.`,
+      "Changez-la aussi sans attendre si elle fonce, mousse, fume ou sent fort.",
     ],
     chiffres: [],
     certitude: connus.length ? (connus.length === lignes.length ? "sure" : "partielle") : "absente",

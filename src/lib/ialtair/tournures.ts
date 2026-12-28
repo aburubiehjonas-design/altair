@@ -21,6 +21,21 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Comment avoir plus de clients le midi ? » : les idées pour remplir un service, et non les avis.
+  [
+    /^(?:comment |je veux |on veut )(?:avoir|gagner|faire venir|amener) (?:plus|davantage) de (?:clients?|monde|gens)( .+)?$/,
+    "attirer plus de clients",
+  ],
+  // « J'achète le saumon 18 € je le vends 32 » : la marge de ce produit, et non tous les achats (CA15-239).
+  [
+    /^(?:si )?(?:j |on )achete (?:le |la |les |l |un |une |du |des )?((?:\w+ ){1,2}?)(?:a )?(\d+(?:,\d+)?)(?: ?(?:€|euros?))? (?:et )?(?:(?:je |on )?(?:l |le |la |les )?)?(?:re)?vends? (?:a )?(\d+(?:,\d+)?)(?: ?(?:€|euros?))?$/,
+    (m) => `marge de ${m[1]}achete ${m[2]} € et vendu ${m[3]} €`,
+  ],
+  // Tour 133. « Un client a commandé et il est parti » : un départ sans payer, et non un nombre de couverts.
+  [
+    /^(?:un |une |des |les )(?:clients?|clientes?|tables?) (?:a |ont )?(?:commande|mange|bu)\w* (?:et |puis )?(?:il |elle |ils |elles )?(?:est|sont|a|ont) (?:partie?s?|disparue?s?|file)$/,
+    "un client est parti sans payer",
+  ],
   // Tour 132. « Combien d'additions annulées hier ? » : les annulations, et non tous les tickets.
   [
     /^(?:combien (?:de |d )|les |nombre (?:de |d ))(?:additions?|tickets?|notes?) annulee?s?( .+)?$/,

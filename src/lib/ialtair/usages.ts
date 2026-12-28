@@ -106,6 +106,228 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 133.
+  {
+    si: [
+      mots("travaux|renovation"),
+      mots("(?:coute|coutent|paye|depense|montant|prix)\\w*"),
+      mots("combien|quel|total|montant"),
+    ],
+    sauf: mots("budget|prevoir|devis|peinture|refaire|estim\\w*|metre"),
+    dit: {
+      titre: "Le coût de vos travaux",
+      texte:
+        "Je n'ai pas ce montant à part. Les petits travaux sont mêlés à l'entretien dans vos charges ; les gros sont dans les biens de l'entreprise, étalés sur plusieurs années. Additionnez les factures de l'artisan, ou demandez à votre comptable le total passé en immobilisations.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "absente",
+    },
+  },
+  {
+    si: [
+      mots("mineure?s?|1[4-7] ans|jeunes?"),
+      mots(
+        "charges? lourdes?|(?:port|porter|porte|soulever) (?:de |des |du |les |une )?(?:charges?|futs?|cartons?|caisses?|sacs?|casiers?|lourd)|porter combien|combien (?:de kilos )?(?:peut |pour )?(?:il |elle )?porter",
+      ),
+    ],
+    sauf: mots("sociales?|combien coute|personnel"),
+    dit: {
+      titre: "Un jeune de moins de 18 ans et les charges lourdes",
+      texte:
+        "Pas plus de 20 % de son propre poids, sauf si un médecin l'a déclaré apte à ce travail : un jeune de 60 kg ne porte donc pas plus de 12 kg. Donnez-lui un chariot, partagez les sacs et les cartons, et laissez les fûts aux adultes. Montrez-lui comment soulever en pliant les genoux.",
+      source: {
+        label: "Code du travail numérique, article R4153-52",
+        url: "https://code.travail.gouv.fr/code-du-travail/r4153-52",
+      },
+    },
+  },
+  {
+    si: [mots("nids?"), mots("guepes?|frelons?|abeilles?")],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un nid de guêpes ou de frelons",
+      texte:
+        "N'y touchez pas et ne bouchez pas l'entrée. Fermez cette partie de la terrasse, éloignez les clients d'au moins cinq mètres et retirez les boissons sucrées et les restes. Appelez une société de désinsectisation : les pompiers ne se déplacent souvent qu'en cas de danger immédiat. Pour des abeilles, un apiculteur peut récupérer l'essaim. Si une personne piquée respire mal, gonfle au visage ou a été piquée dans la bouche, appelez le 15 ou le 112.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("emetteurs?"), mots("titres?|tickets?"), mots("commissions?|frais")],
+    dit: {
+      titre: "La commission des titres-restaurant",
+      texte:
+        "Je ne la connais pas : elle est écrite dans votre contrat avec chaque émetteur, et change de l'un à l'autre. Regardez un relevé de remboursement : la différence entre les titres envoyés et l'argent reçu, c'est la commission. Divisez-la par le total envoyé pour avoir le pourcentage. Vérifiez aussi les frais fixes : abonnement, envoi et traitement rapide.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("reprendre|continuer|retravailler"), mots("coup(?:ure|ee?)|plaie|brulure")],
+    sauf: mots("combien|profond\\w*|saigne\\w*|saignement|grave\\w*|gross\\w*|large|tendon|sang"),
+    dit: {
+      titre: "Reprendre le service après une coupure",
+      texte:
+        "Oui, si la plaie est petite, propre et ne saigne plus. Couvrez-la avec un pansement étanche de couleur vive, bleu de préférence, puis un gant changé souvent. Pas de contact avec les aliments si la plaie est infectée ou coule. Si elle est profonde, large, près d'une articulation, ou si un doigt est engourdi ou bouge mal, ne le laissez pas continuer : appelez le 15 ou allez aux urgences. Notez l'accident, même petit.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:arrete|arreter|stopper|abandonner|ne plus (?:ouvrir|faire)|n ouvrir que)(?: d ouvrir)? (?:le |a |les |au )?(?:service )?(?:du |de )?(?:midis?|soirs?|dejeuner|diner|petit dejeuner)",
+      ),
+    ],
+    sauf: mots("combien|ce (?:midi|soir)|demain|aujourd hui|a quelle heure"),
+    dit: {
+      titre: "Arrêter un service",
+      texte:
+        "Regardez d'abord ce que ce service laisse vraiment : ses ventes, moins les marchandises et les heures d'équipe. Le loyer et l'assurance restent à payer, même fermé : un service qui couvre un peu plus que ses propres frais aide encore. Demandez-moi « Combien je fais le midi ? » ou « Combien je fais le soir ? ». Essayez avant une carte plus courte avec une personne de moins. Si vous arrêtez, les heures des contrats restent dues : il faut les replacer ou signer un avenant.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "fours?|frigos?|refrigerateurs?|congelateurs?|lave vaisselle|friteuses?|plancha|trancheuse|materiel|cuisiniere|machine a cafe",
+      ),
+      mots(
+        "louer?|loue|leasing|(?:me |nous )faut (?:un |une )(?:nouve\\w+|autre)|(?:acheter|achete) (?:un |une |du )?(?:nouve\\w+|materiel|four|frigo)|a remplacer|neuf ou d occasion|d occasion",
+      ),
+    ],
+    sauf: mots(
+      "combien|\\d+ ?(?:€|euros?)|\\d{3,}|(?:je|on) peux|peut|de quoi|assez|(?:j ai|on a|avons) achete|panne|budget|amorti\\w*|ne marche",
+    ),
+    dit: {
+      titre: "Louer ou acheter un appareil",
+      texte:
+        "Achetez si vous le gardez plus de cinq ans et si votre compte reste solide après. Louez si votre trésorerie est courte ou si l'entretien est compris : additionnez tous les loyers, car le total dépasse souvent le prix neuf. L'occasion révisée coûte bien moins, à condition d'avoir une facture et une garantie écrite. Dans tous les cas, demandez deux devis avec la livraison, la pose et l'entretien, et vérifiez la prise et le gaz avant de signer.",
+      page: { href: "/administratif/pannes", label: "Voir les appareils" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("equipe|salariee?s?|personnel|conges?"),
+      mots("fermeture|ferme|fermer"),
+      mots("prevenir|previens|prevenu\\w*|delai|a l avance|annoncer|avertir"),
+    ],
+    sauf: mots("combien (?:je|de ventes)|clients?|definitive\\w*"),
+    dit: {
+      titre: "Annoncer une fermeture à l'équipe",
+      texte:
+        "Le plus tôt possible. L'équipe doit connaître la période des congés au moins 2 mois avant qu'elle commence, et ses dates de départ au moins 1 mois avant. Une fermeture se prend sur les congés de chacun : regardez qui n'en a pas assez, et parlez avec lui de ce qui se passe pour ces jours. Écrivez les dates, affichez-les, puis notez-les dans le planning et sur Google.",
+      page: { href: "/equipe/conges", label: "Voir les congés" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("ribs?|iban|coordonnees bancaires|compte bancaire"),
+      mots("fournisseurs?|grossiste|faux|arnaque|fraude|escroquerie|proprietaire|bailleur"),
+      mots("chang\\w*|nouve\\w*|verifi\\w*|faux|arnaque|fraude|escroquerie|autre"),
+    ],
+    sauf: mots("combien|salariee?s?|mon rib|notre rib"),
+    dit: {
+      titre: "Un fournisseur change de RIB",
+      texte:
+        "Méfiez-vous : c'est une arnaque très fréquente, même quand l'e-mail semble venir de lui. Ne payez rien sur le nouveau compte avant d'avoir appelé le fournisseur, au numéro que vous aviez déjà, et non à celui écrit dans l'e-mail. Demandez-lui de confirmer les derniers chiffres du compte. Comparez aussi le nom du titulaire avec celui de la société. Si vous avez déjà payé, appelez votre banque tout de suite pour bloquer le virement, puis portez plainte.",
+      page: { href: "/fournisseurs", label: "Voir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("influenceu\\w+|blogu\\w+|instagrameu\\w+|tiktokeu\\w+|youtubeu\\w+"),
+      mots("gratuit\\w*|invit\\w*|offrir|offert\\w*|offre|demande|propose|repas|manger|collaboration|partenariat"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un influenceur demande un repas gratuit",
+      texte:
+        "Rien ne vous oblige. Regardez d'abord si ses abonnés habitent près de chez vous et réagissent vraiment à ses publications : mille personnes du quartier valent mieux que cent mille ailleurs. Si oui, fixez l'échange par écrit : le menu offert, le nombre de publications, la date, et la mention « invitation » ou « collaboration commerciale », qui est obligatoire. Choisissez un jour calme. Sinon, un refus poli suffit : « nous n'offrons pas de repas, mais vous êtes les bienvenus ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:offrir|offre|organiser|faire|boivent|boire|prendre) (?:un |des |le |leur )?(?:aperos?|verres?|pots?|coups?)",
+      ),
+      mots("equipe|salariee?s?|serveurs?|personnel|employee?s?"),
+    ],
+    sauf: mots("combien|clients?|ivre|bourre|pendant le service|table|voler"),
+    dit: {
+      titre: "Un verre avec l'équipe",
+      texte:
+        "Bonne idée, une fois le service terminé et la journée pointée. Sur le lieu de travail, seuls le vin, la bière, le cidre et le poiré sont permis : pas d'alcool fort. Prévoyez autant de boissons sans alcool, de quoi manger, et rien pour les mineurs. Vérifiez comment chacun rentre : s'il arrive un accident après, vous pouvez être tenu responsable. Notez les bouteilles sorties, pour que le stock reste juste.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ne )?parle(?:nt)? (?:pas |mal |peu |tres mal |a peine )(?:bien )?(?:le )?francais|(?:ne )?(?:comprend|comprennent|lit|lisent) (?:pas |mal )(?:bien )?(?:le )?francais|apprendre le francais",
+      ),
+    ],
+    sauf: mots("clients?|clientes?|touristes?"),
+    dit: {
+      titre: "Un salarié qui ne parle pas bien français",
+      texte:
+        "Montrez le geste, faites-le refaire, puis affichez-le avec des photos ou des dessins au poste : lavage des mains, températures, produits d'entretien, allergènes. Vérifiez qu'il a compris en lui demandant de vous le montrer. La sécurité doit lui être expliquée dans une langue qu'il comprend. S'il a signé un contrat d'intégration républicaine, il peut suivre des cours de français sur son temps de travail, payé, jusqu'à 80 heures.",
+      source: {
+        label: "DREETS Normandie, former ses salariés étrangers au français",
+        url: "https://normandie.dreets.gouv.fr/Formation-en-francais-des-salaries-etrangers-quels-droits-et-obligations-pour",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("bail"),
+      mots(
+        "renouvel\\w*|resili\\w*|preavis|prevenir|fin du bail|se termine|(?:quand|comment) (?:quitter|partir)|quitter",
+      ),
+    ],
+    sauf: mots(
+      "appartement|quand (?:se |est ce que se )?(?:termine|finit|expire|prend fin)|(?:se termine|finit|expire) quand|logement|dans combien|combien il reste|jusqu a quand|date de|combien coute",
+    ),
+    dit: {
+      titre: "La fin d'un bail commercial",
+      texte:
+        "Regardez la date de fin dans vos documents. Pour rester, demandez le renouvellement dans les 6 mois avant la fin, par lettre recommandée avec avis de réception ou par commissaire de justice. Si personne ne fait rien, le bail continue aux mêmes conditions, mais au-delà de 12 ans le loyer peut monter fortement. Pour partir, prévenez au moins 6 mois avant. Faites relire la lettre : une phrase obligatoire oubliée peut l'annuler.",
+      source: {
+        label: "Service-Public Entreprendre, renouvellement du bail commercial",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22854",
+      },
+      page: { href: "/administratif/documents", label: "Voir les documents" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("ouvrir|ouvre|ouvrira|ouverts?|rester ouverte?"),
+      mots("25 decembre|noel|24 decembre|reveillon|31 decembre|jour de l an|1er janvier|nouvel an"),
+    ],
+    sauf: mots("combien|je suis|suis je|on est|est on|sommes|cadeaux?|ventes?|chiffre|ca|qui|heures? sup\\w*"),
+    dit: {
+      titre: "Ouvrir pendant les fêtes",
+      texte:
+        "Vous pouvez ouvrir, c'est votre choix. Demandez-vous d'abord si la salle se remplira : ouvrez les réservations tôt, avec un menu unique et un acompte. Voyez vite qui accepte de travailler. Le 25 décembre et le 1er janvier sont des jours fériés : ils ne sont pas payés double par la loi, mais la convention des hôtels, cafés et restaurants prévoit une contrepartie selon l'ancienneté. Commandez avant, car les fournisseurs livrent peu ces jours-là, et mettez vos horaires à jour sur Google.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("primes?"), mots("declar\\w*|cotisations?|charges|impots?|imposable|net|brut")],
+    sauf: mots("combien|qui|total|transport|activite|assurance"),
+    dit: {
+      titre: "Une prime est-elle déclarée ?",
+      texte:
+        "Oui. Une prime versée à un salarié est du salaire : elle va sur le bulletin de paie, avec des cotisations et de l'impôt. Ne la donnez pas en liquide sans la déclarer. Un bon d'achat ou un cadeau pour Noël peut échapper aux cotisations sous un plafond par personne et par an : demandez le montant de l'année à votre cabinet de paie avant de choisir.",
+      certitude: "partielle",
+    },
+  },
   // Tour 132.
   {
     si: [
@@ -213,7 +435,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("fournisseurs?|grossiste|brasseur"),
+      mots("fournisseurs?|grossiste|brasseur|(?:je |on )(?:paie|paye)|payer"),
       mots("(?:remise|escompte|reduction|rabais|\\d+(?:,\\d+)? ?%)"),
       mots("comptant|cash|tout de suite|d avance|plus vite|plus tot|sous \\d+ jours|escompte"),
     ],
@@ -244,9 +466,9 @@ const USAGES: readonly RegleDite[] = [
         "changer d horaires?|autres? horaires?|amenager (?:ses |les )?horaires?|(?:finir|partir|commencer) plus (?:tot|tard)",
       ),
       mots("tous les|chaque|toutes les"),
-      mots("salariee?|serveu\\w*|employee?|cuisini\\w*|commis|plongeu\\w*"),
+      mots("salariee?|serveu\\w*|employee?|cuisini\\w*|commis|plongeu\\w*|veut|voudrait|souhaite|demande"),
     ],
-    sauf: mots("combien|echang\\w*"),
+    sauf: mots("combien|echang\\w*|clients?|clientes?|fournisseurs?|livreurs?|je|on"),
     dit: {
       titre: "Un salarié demande d'autres horaires",
       texte:

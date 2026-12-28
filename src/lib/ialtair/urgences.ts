@@ -495,7 +495,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:(?:re)?tombee?s?|(?:re)?tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|chute) (?:sur|contre) (?:le |la |les |l |son |sa |ses |mon |ma |mes |un |une )(?:mains?|doigts?|pouces?|poignets?|bras|coudes?|epaules?|cou|nuque|tete|crane|front|visage|nez|oeil|yeux|dos|ventre|poitrine|hanches?|jambes?|cuisses?|genoux?|tibias?|mollets?|chevilles?|pieds?|orteils?)",
+        "(?:(?:re)?tombee?s?|(?:re)?tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|chute|lachee?|cedee?|craquee?|decrochee?|detachee?) (?:sur|contre) (?:le |la |les |l |son |sa |ses |mon |ma |mes |un |une )(?:mains?|doigts?|pouces?|poignets?|bras|coudes?|epaules?|cou|nuque|tete|crane|front|visage|nez|oeil|yeux|dos|ventre|poitrine|hanches?|jambes?|cuisses?|genoux?|tibias?|mollets?|chevilles?|pieds?|orteils?)",
       ),
     ],
     sauf: mots(
