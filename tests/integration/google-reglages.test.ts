@@ -9,9 +9,11 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { LEVEL_KEYS } from "@/lib/services/marketing/avis-auto-commun";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import { createGooglePost } from "@/lib/services/marketing/google-posts";
 import {
   getGooglePostSettings,
+  googlePostNothingToTell,
   saveGooglePostSettings,
   setGooglePostAutopublish,
 } from "@/lib/services/marketing/google-posts-reglages";
@@ -279,5 +281,38 @@ describe("rythme des actualités", () => {
       theforkUrl: "https://www.thefork.fr/restaurant/fictif",
     });
     expect(await proposed()).toBe(link(NEW));
+  });
+});
+
+describe("préparation automatique qui ne donne rien (tour 166)", () => {
+  const NONE = { srcHours: false, srcBestSellers: false, srcSeasonal: false, srcReviews: false, srcPhotos: false };
+
+  it("activée sans aucune source : refusée, au lieu de « enregistré » suivi de rien", async () => {
+    const t = await makeTenant("Sans source", "owner", ["marketing"]);
+    const c = await createCompany(t.ctx, { legalName: "Sans source SAS" });
+    const e = (await createEstablishment(t.ctx, { companyId: c.id, name: "Sans source" })).id;
+    const put = (o: object) =>
+      saveGooglePostSettings(t.ctx, e, { ...SETTINGS, defaultCtaType: null, defaultCtaUrl: null, ...o }, T);
+    await expect(put(NONE)).rejects.toThrow(/au moins une source/);
+    // Préparation coupée : les sources peuvent rester vides.
+    await put({ ...NONE, enabled: false });
+
+    // Une source cochée sans donnée : le jour resté vide est nommé.
+    await put({ ...NONE, srcPhotos: true });
+    const day = () => googlePostNothingToTell(t.ctx, e, T);
+    expect(await day()).toEqual({ enabled: true, day: null }); // pas encore préparé
+    expect(await generateGooglePostDrafts(T)).toBe(0);
+    expect(await day()).toEqual({ enabled: true, day: "2026-12-02" });
+    expect((await getGooglePostSettings(t.ctx, e, db, T)).nothingFor).toBe("2026-12-02");
+    // Une actualité écrite à la main occupe le jour.
+    await createGooglePost(
+      t.ctx,
+      e,
+      { topicType: "STANDARD", summary: "Bienvenue chez nous", scheduledFor: "2026-12-02T10:00" },
+      T,
+    );
+    expect(await day()).toEqual({ enabled: true, day: null });
+    const other = await makeTenant("Autre");
+    await expect(googlePostNothingToTell(other.ctx, e, T)).rejects.toThrow();
   });
 });
