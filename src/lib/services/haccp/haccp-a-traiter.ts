@@ -7,10 +7,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import type { NonConformCounts } from "@/lib/haccp/non-conform";
+import { serviceDayBetween } from "@/lib/db/service-day";
+import { nonConformFrom, type NonConformCounts } from "@/lib/haccp/non-conform";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { requireEstablishment } from "@/lib/services/core/scope";
-
-const JOURS = 7;
 
 export async function nonConformesATraiter(
   ctx: AccessContext,
@@ -20,7 +20,9 @@ export async function nonConformesATraiter(
 ): Promise<Required<NonConformCounts>> {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const depuis = new Date(now.getTime() - JOURS * 86_400_000).toISOString();
+  // Les 7 journées de la page ouverte par l'alerte et de l'accueil (C01-426), jamais 7 fois 24 heures.
+  const today = serviceDay(now);
+  const recent = (le: SQL) => serviceDayBetween(le, nonConformFrom(today), today);
   const R = schema.temperatureReadings,
     L = schema.receptionControls,
     C = schema.checklistRuns,
@@ -29,12 +31,12 @@ export async function nonConformesATraiter(
     CA = schema.haccpCorrectiveActions;
   /** Enregistrements non conformes, non annulés, dont aucune action corrective n'est close. */
   const reste = (t: typeof R | typeof L | typeof C | typeof H | typeof P, le: SQL, ecart: SQL) =>
-    sql`(SELECT count(*)::int FROM ${t} WHERE ${t.organizationId} = ${ctx.organizationId} AND ${t.establishmentId} = ${establishmentId} AND ${t.cancelledAt} IS NULL AND ${le} BETWEEN ${depuis} AND ${now.toISOString()} AND ${ecart} AND NOT EXISTS (SELECT 1 FROM ${CA} WHERE ${CA.organizationId} = ${ctx.organizationId} AND ${CA.sourceId} = ${t.id} AND ${CA.closedAt} IS NOT NULL))`;
+    sql`(SELECT count(*)::int FROM ${t} WHERE ${t.organizationId} = ${ctx.organizationId} AND ${t.establishmentId} = ${establishmentId} AND ${t.cancelledAt} IS NULL AND ${recent(le)} AND ${ecart} AND NOT EXISTS (SELECT 1 FROM ${CA} WHERE ${CA.organizationId} = ${ctx.organizationId} AND ${CA.sourceId} = ${t.id} AND ${CA.closedAt} IS NOT NULL))`;
   const produit = (froid: boolean) =>
     reste(P, sql`${P.startAt}`, sql`${P.conform} = false AND (${P.kind} = 'refroidissement') = ${froid}`);
   const r = await dbx.execute(sql`SELECT
     ${reste(R, sql`${R.readAt}`, sql`NOT ${R.conform} AND ${R.sensorId} IS NULL`)}
-      + (SELECT count(*)::int FROM ${CA} WHERE ${CA.organizationId} = ${ctx.organizationId} AND ${CA.establishmentId} = ${establishmentId} AND ${CA.source} = 'sonde_hors_plage' AND ${CA.closedAt} IS NULL AND ${CA.detectedAt} BETWEEN ${depuis} AND ${now.toISOString()}) AS temperatures,
+      + (SELECT count(*)::int FROM ${CA} WHERE ${CA.organizationId} = ${ctx.organizationId} AND ${CA.establishmentId} = ${establishmentId} AND ${CA.source} = 'sonde_hors_plage' AND ${CA.closedAt} IS NULL AND ${recent(sql`${CA.detectedAt}`)}) AS temperatures,
     ${reste(L, sql`${L.receivedAt}`, sql`NOT ${L.conform}`)} AS receptions,
     ${reste(C, sql`${C.doneAt}`, sql`${C.noCount} > 0`)} AS checklists,
     ${reste(H, sql`${H.checkedAt}`, sql`NOT ${H.conform}`)} AS huiles,
