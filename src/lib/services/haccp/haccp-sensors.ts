@@ -158,6 +158,7 @@ export async function rotateSensorToken(ctx: AccessContext, id: string, dbx: DB 
 export async function setSensorArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const s = await loadSensor(ctx, id, dbx);
+  if (!!s.archivedAt === archived) return;
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.temperatureSensors)
