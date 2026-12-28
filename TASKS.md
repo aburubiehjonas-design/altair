@@ -43,7 +43,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
-- [x] v0.20100.0 (audit 360°, chantier 20, tours 102 à 104) : AltairPDF, réponse longue ou case trop basse lisible en entier dans un formulaire rempli (CA20-247, CA20-248)
+- [x] v0.3252.0 (audit 360°, chantier 20, tours 102 à 104) : AltairPDF, réponse longue ou case trop basse lisible en entier dans un formulaire rempli (CA20-247, CA20-248)
 - [x] v0.3230.0 (audit 360°, chantier 20, tour 101) : AltairPDF, accents gardés à la copie et à la recherche dans Chrome après « Compresser » (CA20-246)
 - [x] v0.3204.0 (audit 360°, chantier 20, tours 99 et 100) : AltairPDF, « Modifier le texte » retire vraiment l'ancienne ligne des documents en Cambria (CA20-243) ; tirets et puces gardés en Excel et en texte (CA20-244, CA20-245)
 - [x] v0.3170.0 (audit 360°, chantier 20, tours 93 à 98) : AltairPDF, « Modifier le texte » retire aussi l'ancien texte de la lecture à voix haute et du fichier (CA20-231), son ombre dans les menus PowerPoint (CA20-232), et ne s'écrit plus sur le prix d'à côté (CA20-233 à CA20-235) ; pages rangées dans un bloc, tampons et champs (CA20-236, CA20-237) ; police d'origine gardée dans les PDF LaTeX, InDesign et Mac (CA20-238 à CA20-240) ; plus de trous entre les mots (CA20-241, CA20-242)
