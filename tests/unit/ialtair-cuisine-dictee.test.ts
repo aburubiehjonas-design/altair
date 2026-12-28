@@ -40,6 +40,19 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     "il reste quoi en stock",
     "combien de clients hier",
   ])("ne touche pas : %s", (q) => expect(clair(q)).toBeNull());
+  it.each(["aujourd'hui", "ce matin", "ce midi", "ce soir", "hier"])(
+    "combien de relevés %s : les températures, jamais les tâches du jour (C01-449)",
+    (jour) => {
+      const attendu = `les releves de temperature de ${normaliser(jour)}`;
+      expect(clair(`Combien de relevés de température ${jour} ?`)).toBe(attendu);
+      expect(clair(`Combien de relevés ${jour} ?`)).toBe(attendu);
+      expect(enClair(attendu, true)).toBeNull();
+    },
+  );
+  it("des plats mal refroidis : les refroidissements, pas la rentabilité des plats", () => {
+    expect(clair("Quels plats ont été mal refroidis ?")).toBe("quels refroidissements ont ete rates");
+    expect(clair("Quels plats n'ont pas été bien refroidis hier ?")).toBe("quels refroidissements ont ete rates hier");
+  });
   it("les contrôles de plats, sans prendre les règles", () => {
     expect(registreDemande(normaliser("les contrôles de plats d'aujourd'hui"))).toBe("plats");
     expect(registreDemande(normaliser("quelle température pour une remise en température"))).toBeNull();
