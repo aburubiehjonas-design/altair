@@ -357,6 +357,15 @@ const {
   createdAt: _createdAt,
   ...SALE_COLUMNS
 } = getTableColumns(schema.salesEntries);
+/** Colonnes lues par les tableaux de l'analyse (`AnalysisLineInput`). */
+const {
+  id: _id,
+  vatRate: _vatRate,
+  vatAmount: _vatAmount,
+  paymentMethod: _paymentMethod,
+  lineRef: _lineRef,
+  ...ANALYSIS_COLUMNS
+} = SALE_COLUMNS;
 
 /**
  * Lignes de vente d'une période, pour les écrans de détail (analyse, tickets, serveurs, indicateurs).
@@ -366,7 +375,25 @@ const {
 export async function listSales(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
-  // Comptage borné : la base s'arrête à SALES_DETAIL_MAX_LINES + 1 lignes au lieu de tout compter.
+  await assertReadableVolume(ctx, establishmentIds, period, dbx);
+  return lireDirect(dbx, SALE_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
+}
+
+/** Les mêmes lignes, avec les seules colonnes que lisent les tableaux de l'analyse des ventes (vitesse, tour 101). */
+export async function listSalesForAnalysis(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  await assertReadableVolume(ctx, establishmentIds, period, dbx);
+  return lireDirect(dbx, ANALYSIS_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
+}
+
+/** Comptage borné : la base s'arrête à SALES_DETAIL_MAX_LINES + 1 lignes au lieu de tout compter. */
+async function assertReadableVolume(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const capped = dbx
     .select({ one: sql`1` })
     .from(schema.salesEntries)
@@ -379,7 +406,6 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
       `La période choisie compte plus de ${SALES_DETAIL_MAX_LINES.toLocaleString("fr-FR")} lignes de vente : c'est trop pour le détail ligne à ligne. Réduisez la période ou le nombre d'établissements.`,
     );
   }
-  return lireDirect(dbx, SALE_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
 }
 
 /**

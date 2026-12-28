@@ -340,3 +340,25 @@ describe("accident bénin suivi d'un arrêt (C06-152)", () => {
     expect([vu.toDeclare.map((s) => s.on), vu.accidents![0]!.stopOn]).toEqual([[null], null]);
   });
 });
+
+it("deux restaurants du même nom : chacun a son alerte d'accident, « déclaré » n'éteint que la sienne (C16-320)", async () => {
+  const one = await place("Bistrot Jumeau"),
+    two = await place("Bistrot Jumeau");
+  await stop((await person(one.id, "Alix")).id, "accident_travail", 1, 0);
+  await stop((await person(two.id, "Charlie")).id, "accident_travail", 1, 0);
+  await runSafetyReminders(now, 11);
+  const N = schema.notifications;
+  const waiting = async () =>
+    (
+      await db
+        .select({ href: N.href })
+        .from(N)
+        .where(and(eq(N.title, "Bistrot Jumeau : accident à déclarer sous 48 h"), sql`${N.readAt} is null`))
+    )
+      .map((n) => (n.href!.includes(one.id) ? "un" : "deux"))
+      .sort();
+  expect(await waiting()).toEqual(["deux", "un"]);
+  const id = (await safetyRegister(A.ctx, one.id, T)).toDeclare[0]!.id;
+  await markDeclared(A.ctx, one.id, id, true, now, T, db);
+  expect(await waiting()).toEqual(["deux"]);
+});

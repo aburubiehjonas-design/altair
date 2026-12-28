@@ -4,9 +4,9 @@ import { D } from "./decimal";
 import { Money } from "./money";
 import { type Reliability } from "./data-status";
 import { coverageReliability } from "./sales-metrics-commun";
-import { V2_MISSING, aggregate, type DetailLineInput, type Fig, type SalesDetail } from "./sales-detail-commun";
+import { V2_MISSING, aggregate, type AnalysisLineInput, type Fig, type SalesDetail } from "./sales-detail-commun";
 
-export function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
+export function kpisOf(fig: Fig, ls: readonly AnalysisLineInput[]): SalesDetail["kpis"] {
   const a = aggregate(ls);
   const v1 = ls.filter((x) => (x.formatVersion ?? 1) !== 2).length;
   const ticketRel: Reliability = v1 === 0 ? "high" : "medium";

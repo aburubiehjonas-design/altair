@@ -10,6 +10,7 @@ import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access
 import { HURT_GUIDES } from "@/lib/help/search-rules";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
+import { CallNumbers } from "@/components/emergency-notice";
 import { Elsewhere } from "@/components/help/elsewhere";
 import { UnknownWords } from "@/components/help/unknown-words";
 import { GuideList } from "@/components/help/guide-list";
@@ -138,6 +139,7 @@ function GesteAilleurs({
           <p className="text-body text-fg" lang={answerLang(missing)}>
             {missing}
           </p>
+          <CallNumbers text={missing} />
         </Card>
       )}
       {other && (

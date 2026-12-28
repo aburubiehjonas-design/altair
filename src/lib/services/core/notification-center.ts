@@ -34,6 +34,7 @@ import {
 } from "@/lib/services/core/notification-commun";
 import { schedulePushFlush, scheduleMailFlush } from "@/lib/services/core/notification-envois";
 import { TEMPLATE_PERMISSION } from "@/lib/services/core/notification-modeles";
+import { rappelDe } from "@/lib/services/core/notification-rappel";
 import { REPEAT_MS, dejaPrevenus } from "@/lib/services/core/notification-doublons";
 import { onLeave, reglagesDeLEnvoi } from "@/lib/services/core/notification-reglages";
 import { parEmail, parSms, parTelephone, type Envoi } from "@/lib/services/core/notification-canaux";
@@ -315,6 +316,7 @@ export async function dispatchNotification(
         channel: "in_app",
         status: "envoye",
         notificationId: noticeId,
+        payload: n.rappel ? { body: "", href: null, rappel: n.rappel } : null,
         sentAt: new Date(),
       });
       res.inApp++;
@@ -341,7 +343,8 @@ export async function dispatchNotification(
       parTelephone(envoi, personne);
     if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) await parSms(envoi, personne, p.phone);
     // Rien n'est parti pour cette personne : la même alerte, plus tard, n'est pas un doublon.
-    if (trace && res.email + res.push > sentBefore) trace.payload = { body: "", href, kind, mark };
+    if (trace && res.email + res.push > sentBefore)
+      trace.payload = { body: "", href, kind, mark, ...(n.rappel && { rappel: n.rappel }) };
   }
   for (let k = 0; k < notices.length; k += 500) await dbx.insert(N).values(notices.slice(k, k + 500));
   for (let k = 0; k < deliveries.length; k += 500) await dbx.insert(D).values(deliveries.slice(k, k + 500));
@@ -365,6 +368,8 @@ export async function settleNotifications(
     href?: string;
     serviceDay?: string;
     userIds?: readonly string[];
+    /** Rappel de la semaine d'un restaurant : reconnu par sa clé, le titre ne sert qu'aux rappels envoyés sans elle. */
+    rappel?: string;
   },
 ): Promise<number> {
   if (n.userIds && !n.userIds.length) return 0;
@@ -378,7 +383,11 @@ export async function settleNotifications(
         eq(N.organizationId, organizationId),
         inArray(N.kind, [...n.kinds]),
         isNull(N.readAt),
-        n.title === undefined ? undefined : eq(N.title, n.title.slice(0, 200)),
+        n.title === undefined
+          ? undefined
+          : n.rappel
+            ? sql`coalesce(${rappelDe(sql`${N.id}`)} = ${n.rappel}, ${N.title} = ${n.title.slice(0, 200)})`
+            : eq(N.title, n.title.slice(0, 200)),
         n.href === undefined ? undefined : eq(N.href, n.href),
         n.userIds === undefined ? undefined : inArray(N.userId, [...n.userIds]),
         n.serviceDay === undefined ? undefined : serviceDayIs(N.createdAt, n.serviceDay),
@@ -411,7 +420,7 @@ export async function settleNotifications(
   // La même demande renvoyée aussitôt n'est plus un doublon.
   await dbx
     .update(D)
-    .set({ payload: null })
+    .set({ payload: sql`${D.payload} - 'mark'` })
     .where(
       and(
         same,
@@ -430,7 +439,12 @@ export async function settleNotifications(
  */
 export async function unreadReminders(dbx: DB | Tx, kind: string, now = new Date()) {
   const rows = await dbx
-    .selectDistinct({ org: N.organizationId, title: N.title, href: N.href })
+    .selectDistinct({
+      org: N.organizationId,
+      title: N.title,
+      href: N.href,
+      rappel: sql<string | null>`${rappelDe(sql`${N.id}`)}`,
+    })
     .from(N)
     .where(and(eq(N.kind, kind), isNull(N.readAt), gte(N.createdAt, new Date(now.getTime() - 60 * 86_400_000))));
   return rows.map((r) => ({ ...r, est: new URLSearchParams(r.href?.split(/[?#]/)[1] ?? "").get("e") }));

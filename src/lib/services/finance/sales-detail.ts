@@ -1,3 +1,4 @@
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { souffleur } from "@/lib/web/souffleur";
 import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { and, eq, inArray } from "drizzle-orm";
@@ -8,14 +9,16 @@ import {
   computeSalesDetail,
   queryTickets,
   salesDetailOptions,
+  type AnalysisLineInput,
   type DataStatus,
   type DetailLineInput,
   type Period,
   type SalePaymentInput,
+  type SalesDetail,
   type SalesDetailFilters,
   type TicketQuery,
 } from "@/lib/finance";
-import { listSalePayments, listSales } from "@/lib/services/finance/sales";
+import { listSalePayments, listSales, listSalesForAnalysis } from "@/lib/services/finance/sales";
 import { servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -55,6 +58,13 @@ export const toLine = (s: SaleRow): DetailLineInput => ({
   lineRef: s.lineRef,
   productCode: s.productCode,
 });
+const toAnalysisLine = ({
+  dataStatus,
+  ...line
+}: Awaited<ReturnType<typeof listSalesForAnalysis>>[number]): AnalysisLineInput => ({
+  ...line,
+  status: dataStatus as DataStatus,
+});
 type PayRow = Awaited<ReturnType<typeof listSalePayments>>[number];
 const toPayment = (p: PayRow): SalePaymentInput => ({
   establishmentId: p.establishmentId,
@@ -84,30 +94,85 @@ export async function getSalesDetail(
   dbx: DB = defaultDb,
 ) {
   await guard(ctx, establishmentIds, dbx);
-  const withServerDetail = hasPermission(ctx, "team.view");
-  const [org, sales, previous, servicePeriods, lastSyncAt] = await Promise.all([
+  const [org, servicePeriods, lastSyncAt] = await Promise.all([
     getOrganization(ctx, dbx),
-    listSales(ctx, establishmentIds, period, dbx),
-    opts.compare ? listSales(ctx, establishmentIds, opts.compare, dbx) : Promise.resolve(null),
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
   ]);
+  const compare = opts.compare ?? null;
+  const reglages = {
+    period,
+    compare,
+    filters: safeFilters(ctx, opts.filters ?? {}),
+    withServerDetail: hasPermission(ctx, "team.view"),
+  };
+  const suite = { servicePeriods, lastSyncAt, isDemo: org?.isDemo ?? false };
+  const calculer = () => salesDetailUncached(ctx, establishmentIds, reglages, suite, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : calcul direct.
+  if (dbx !== defaultDb || !establishmentIds.length) return calculer();
+  const lieux = [...establishmentIds].sort();
+  return KEPT_DETAILS.lire(
+    JSON.stringify([ctx.organizationId, lieux, reglages]),
+    async () => {
+      const ventes = await empreinteDe(
+        dbx,
+        [period, ...(compare ? [compare] : [])].map(({ from, to }) => ({
+          suivie: "sales_entries" as const,
+          org: ctx.organizationId,
+          scopes: lieux,
+          jours: { from, to },
+        })),
+      );
+      // Une nouvelle heure refait le calcul : l'heure « Calculé le » reste vraie, vieille d'une heure au plus.
+      const heure = new Date().toISOString().slice(0, 13);
+      return JSON.stringify([ventes, heure, [...servicePeriods], lastSyncAt, suite.isDemo]);
+    },
+    calculer,
+  );
+}
+
+/**
+ * Tableaux déjà calculés, gardés tant qu'aucune vente des deux périodes, aucun horaire de service ni aucun import n'a changé
+ * (vitesse, tour 101) : trier, changer d'onglet ou revenir sur trois mois relisait et recalculait 100 000 lignes.
+ * Poids : un chiffre et sa source tiennent à peu près la place d'une ligne.
+ */
+const KEPT_DETAILS = new LectureGardee<SalesDetail>(
+  (v) =>
+    v.products.rows.length * 12 +
+    v.heatmap.cells.length * 3 +
+    (v.services.rows.length + (v.servers?.rows.length ?? 0) + v.channels.rows.length + v.tables.rows.length) * 18,
+);
+
+async function salesDetailUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  {
+    period,
+    compare,
+    filters,
+    withServerDetail,
+  }: { period: Period; compare: Period | null; filters: SalesDetailFilters; withServerDetail: boolean },
+  suite: Pick<Parameters<typeof computeSalesDetail>[0], "servicePeriods" | "lastSyncAt" | "isDemo">,
+  dbx: DB,
+) {
+  const [sales, previous] = await Promise.all([
+    listSalesForAnalysis(ctx, establishmentIds, period, dbx),
+    compare ? listSalesForAnalysis(ctx, establishmentIds, compare, dbx) : null,
+  ]);
   // Des dizaines de milliers de lignes de caisse : entre deux étapes, le serveur répond aux autres personnes (C12-115).
   await auTourSuivant();
-  const lines = sales.map(toLine),
-    previousLines = previous ? previous.map(toLine) : null;
+  const lines = sales.map(toAnalysisLine),
+    previousLines = previous ? previous.map(toAnalysisLine) : null;
   await auTourSuivant();
-  return await computeSalesDetail({
+  return computeSalesDetail({
     souffler: souffleur(),
     period,
-    previousPeriod: opts.compare ?? null,
+    previousPeriod: compare,
     lines,
     previousLines,
-    filters: safeFilters(ctx, opts.filters ?? {}),
-    servicePeriods,
+    filters,
     withServerDetail,
-    lastSyncAt,
-    isDemo: org?.isDemo ?? false,
+    ...suite,
   });
 }
 

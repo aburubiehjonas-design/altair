@@ -226,6 +226,53 @@ describe("pointage depuis le téléphone", () => {
         .where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
     }
   });
+
+  it("client suspendu : rien n'est marqué fait, la veille de la suspension est reprise à la réouverture (C14-275)", async () => {
+    const shift = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: "2026-12-07",
+      startTime: "10:00",
+      endTime: "17:00",
+      breakMinutes: 30,
+    });
+    await db.insert(schema.clockEvents).values(
+      (["in", "out"] as const).map((kind) => ({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: eva,
+        day: "2026-12-07",
+        kind,
+        at: new Date(kind === "in" ? "2026-12-07T10:00:00+01:00" : "2026-12-07T16:00:00+01:00"),
+        source: "manuel",
+        createdBy: A.userId,
+        reason: "essai",
+      })),
+    );
+    await db
+      .update(schema.clockQrSettings)
+      .set({ autoAppliedDay: "2026-12-06" })
+      .where(eq(schema.clockQrSettings.establishmentId, est));
+    const suspendre = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
+    await suspendre(new Date("2026-12-07T18:00:00+01:00"));
+    try {
+      expect(await runClockAutoApply(new Date("2026-12-08T07:00:00+01:00"))).toEqual({ establishments: 0, applied: 0 });
+    } finally {
+      await suspendre(null);
+    }
+    expect((await getPhoneSettings(A.ctx, est)).autoAppliedDay).toBe("2026-12-06");
+    expect(await runClockAutoApply(new Date("2026-12-11T07:00:00+01:00"))).toEqual({ establishments: 1, applied: 1 });
+    const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, shift.id));
+    expect(s).toMatchObject({ actualStart: "10:00", actualEnd: "16:00" });
+    expect((await getPhoneSettings(A.ctx, est)).autoAppliedDay).toBe("2026-12-10");
+
+    // Coupé exprès puis remis en marche : il repart de la veille, sans reprendre l'ancien temps.
+    const reglages = { phoneEnabled: true, lat: HERE.lat, lng: HERE.lng, radiusM: 150 };
+    await setPhoneSettings(A.ctx, est, { ...reglages, autoApply: false });
+    await setPhoneSettings(A.ctx, est, { ...reglages, autoApply: true });
+    expect((await getPhoneSettings(A.ctx, est)).autoAppliedDay).toBeNull();
+  });
 });
 
 describe("pointage du téléphone sans réseau (PERF-17, v0.643)", () => {

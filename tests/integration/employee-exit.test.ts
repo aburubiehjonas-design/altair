@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { and, eq, gt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -394,7 +395,19 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
       .select()
       .from(schema.notifications)
       .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.userId, A.ctx.userId)));
-    expect(notes.some((x) => x.title.startsWith("Accès à retirer"))).toBe(true);
+    const alert = notes.find((x) => x.title.startsWith("Accès à retirer"))!;
+    expect(alert.title).toBeTruthy();
+    // Nom corrigé ensuite (C16-322) : l'accès reste ouvert, l'alerte aussi. Elle s'éteint quand l'accès est retiré.
+    const unread = async () => {
+      await settleSolvedAlerts();
+      const [x] = await db.select().from(schema.notifications).where(eq(schema.notifications.id, alert.id));
+      return !x!.readAt;
+    };
+    await db.update(schema.employees).set({ firstName: "Prénom corrigé" }).where(eq(schema.employees.id, e.id));
+    expect(await unread()).toBe(true);
+    const userId = new URLSearchParams(alert.href!.split("?")[1]).get("membre")!;
+    await db.delete(schema.memberships).where(eq(schema.memberships.userId, userId));
+    expect(await unread()).toBe(false);
   });
 
   it("planificateur : un salarié sans contrat ou avec un contrat suivant n'est pas sorti", async () => {

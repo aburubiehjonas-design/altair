@@ -4,6 +4,7 @@
  * jusqu'à « C'est déclaré », ou dix jours. Un accident bénin suivi d'un arrêt n'est plus bénin : la ligne du registre le dit.
  * Vérifié le 25/12/2026 : INRS (registre des accidents bénins), entreprendre.service-public.gouv.fr (F39640).
  */
+import { cleDeRappel } from "@/lib/services/core/notification-rappel";
 import { createHmac } from "node:crypto";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
@@ -178,6 +179,7 @@ export async function markDeclared(
       await settleNotifications(tx, ctx.organizationId, {
         kinds: ["securite_a_jour"],
         title: declareTitle(place.name),
+        rappel: cleDeRappel("accident", establishmentId),
       });
   });
 }
