@@ -406,13 +406,16 @@ async function finish(
 
 /**
  * Jours de fermeture des mois que touche la semaine : fermetures notées (Réservations, HACCP) et jour de repos habituel, lu
- * sur les six dernières semaines de vente avant cette semaine (même règle que l'accueil, `closedWeekdays`).
+ * dans HACCP › Heures et jours (« Jours fixes ») ou, sans ce réglage, sur les six dernières semaines de vente avant cette
+ * semaine (même règle que l'accueil, `closedWeekdays`). C07-197 : un restaurant passé de fermé le dimanche à fermé le lundi
+ * gardait un budget à zéro le dimanche pendant six semaines.
  */
 async function closedDays(ctx: AccessContext, establishmentId: string, monday: string, sunday: string, dbx: DB) {
   const se = schema.salesEntries;
   const [y, m] = sunday.split("-").map(Number) as [number, number];
   const period = { from: `${monday.slice(0, 7)}-01`, to: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) };
-  const [sold, noted] = await Promise.all([
+  const h = schema.haccpDaySettings;
+  const [sold, noted, [fixed]] = await Promise.all([
     dbx
       .selectDistinct({ date: se.businessDate })
       .from(se)
@@ -425,10 +428,14 @@ async function closedDays(ctx: AccessContext, establishmentId: string, monday: s
       )
       .orderBy(desc(se.businessDate))
       .limit(42),
-    enteredClosuresUnchecked(ctx, [establishmentId], period, dbx),
+    enteredClosuresUnchecked(ctx, [establishmentId], period, dbx, true),
+    dbx
+      .select({ closed: h.closedWeekdays })
+      .from(h)
+      .where(and(eq(h.organizationId, ctx.organizationId), eq(h.establishmentId, establishmentId))),
   ]);
   const out = new Set(noted.map((c) => c.date));
-  if (!sold[0]) return out;
+  if (Array.isArray(fixed?.closed) || !sold[0]) return out;
   const rest = closedWeekdays(
     sold.map((r) => ({ establishmentId, date: r.date, amountHt: "0", covers: null, status: "real_unvalidated" })),
     establishmentId,
