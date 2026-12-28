@@ -166,6 +166,22 @@ export function normalizePhone(raw: string | null | undefined): string | null {
   if (/^\+330[1-9]\d{8}$/.test(p)) p = `+33${p.slice(4)}`;
   return p.length >= 6 ? p : null;
 }
+
+/**
+ * Ce qui empêcherait de rappeler ce numéro, ou null. Un chiffre oublié passait (« 06 12 34 56 7 ») : la réservation était
+ * prise, et le restaurant ne pouvait plus joindre le client (tour 154).
+ */
+export function phoneProblem(raw: string): string | null {
+  const p = normalizePhone(raw);
+  if (!p) return "Numéro de téléphone mal écrit (ex. 06 12 34 56 78).";
+  const n = p.replace(/\D/g, "").length;
+  if (p.startsWith("+") ? n > 15 : n > 13) return "Écrivez un seul numéro de téléphone.";
+  if (p.startsWith("+33") ? n !== 11 : p.startsWith("+") && n < 8)
+    return "Numéro de téléphone incomplet : vérifiez les chiffres.";
+  if (p.startsWith("0") || /^[1-9]\d{8}$/.test(p))
+    return "Numéro de téléphone à vérifier : 10 chiffres en France (06 12 34 56 78), ou l'indicatif du pays pour un numéro étranger (+32…).";
+  return null;
+}
 /** Affichage d'un numéro français : 06 12 34 56 78. */
 export function formatPhone(p: string | null | undefined): string {
   if (!p) return "";

@@ -35,7 +35,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { champsInchanges, fusionner } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
-import { normalizePhone, type ReservationSource } from "@/lib/reservations/rules";
+import { phoneProblem, type ReservationSource } from "@/lib/reservations/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATH = "/reservations-google";
@@ -288,8 +288,9 @@ function bookingFields(f: FormData) {
     phone = str(f, "phone").trim(),
     email = str(f, "email").trim();
   if (day < todayParis()) throw new ReservationError("Choisissez aujourd'hui ou une date à venir.");
-  if (phone && !normalizePhone(phone))
-    throw new ReservationError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
+  // Un ancien numéro mal noté n'empêche pas de changer l'heure ou le nombre de personnes.
+  const souci = phone && !champsInchanges(f).has("phone") ? phoneProblem(phone) : null;
+  if (souci) throw new ReservationError(souci);
   return {
     day,
     time: str(f, "time"),

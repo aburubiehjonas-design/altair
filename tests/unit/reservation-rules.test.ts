@@ -1,3 +1,4 @@
+import { publicBookingSchema, publicGroupSchema } from "@/lib/services/reservations/online-booking";
 import { describe, expect, it } from "vitest";
 import {
   canTransition,
@@ -10,6 +11,7 @@ import {
   suggestTables,
   tableFit,
   timeInService,
+  phoneProblem,
 } from "@/lib/reservations/rules";
 
 describe("réservations : règles", () => {
@@ -83,5 +85,40 @@ describe("tables du plan pour un créneau", () => {
     expect(tableFit(tables, busy, d("21:00"), d("23:00"), 6)).toBe("table"); // la table c se libère à 21 h
     expect(tableFit(tables, busy, d("19:30"), d("21:30"), 7)).toBe("aucune");
     expect(tableFit([], busy, d("19:30"), d("21:30"), 2)).toBeNull();
+  });
+});
+
+describe("numéro que le restaurant pourra rappeler (tour 154)", () => {
+  it("accepte les écritures habituelles, en France et ailleurs", () => {
+    for (const p of [
+      "06 12 34 56 78",
+      "06.12.34.56.78",
+      "+33 6 12 34 56 78",
+      "+33 (0)6 12 34 56 78",
+      "0033612345678",
+      "33612345678",
+      "+44 7700 900123",
+      "+32 470 12 34 56",
+      "+1 (212) 555-0100",
+      "+852 5123 4567",
+    ])
+      expect(phoneProblem(p), p).toBeNull();
+  });
+  it("page de réservation et demande de groupe : le client l'apprend avant d'envoyer", () => {
+    const tel = (s: typeof publicBookingSchema | typeof publicGroupSchema, phone: string) =>
+      s
+        .safeParse({ phone })
+        .error?.issues.filter((i) => i.path[0] === "phone")
+        .map((i) => i.message);
+    for (const s of [publicBookingSchema, publicGroupSchema]) {
+      expect(tel(s, "06 12 34 56 7")).toEqual([expect.stringMatching(/à vérifier/)]);
+      expect(tel(s, "06 12 34 56 78")).toEqual([]);
+    }
+  });
+  it("refuse un chiffre oublié ou en trop, un zéro oublié et deux numéros à la fois", () => {
+    for (const p of ["06 12 34 56 7", "06 12 34 56 789", "6 12 34 56 78", "+33 6 12 34 56 7", "12", "abc"])
+      expect(phoneProblem(p), p).toMatch(/mal écrit|incomplet|à vérifier/);
+    expect(phoneProblem("0612345678/0142000000")).toMatch(/un seul numéro/);
+    expect(phoneProblem("+33612345678 +33142000000")).toMatch(/un seul numéro/);
   });
 });
