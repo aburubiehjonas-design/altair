@@ -14,7 +14,7 @@ import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { type AllergenCode } from "@/lib/recipes/allergens";
 import { recipeAllergensReader } from "@/lib/recipes/recipe-allergens";
-import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
+import { COURSES, loadRecipeGraphUnchecked, recipesPrint } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -47,14 +47,16 @@ export async function allergenDishesUnchecked(organizationId: string, dbx: DB = 
   if (dbx !== defaultDb) return readAllergenDishes(organizationId, dbx);
   return KEPT_DISHES.lire(
     organizationId,
-    () =>
-      empreinteDe(
-        dbx,
-        [schema.recipes, schema.recipeLines, schema.recipeVersions, schema.purchaseItems].map((table) => ({
-          table,
-          where: eq(table.organizationId, organizationId),
-        })),
-      ),
+    // La même empreinte des fiches que `loadRecipeGraphUnchecked` : lue à part, plus récente que les fiches déjà lues par la page,
+    // elle garderait d'anciens allergènes comme s'ils étaient à jour (CA10-13).
+    async () => {
+      const I = schema.purchaseItems;
+      const [fiches, produits] = await Promise.all([
+        recipesPrint(organizationId),
+        empreinteDe(dbx, [{ table: I, where: eq(I.organizationId, organizationId) }]),
+      ]);
+      return `${fiches}|${produits}`;
+    },
     () => readAllergenDishes(organizationId, dbx),
   );
 }
