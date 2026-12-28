@@ -208,3 +208,67 @@ it("rouge, puis orange, puis bleu", () => {
   });
   expect(all.map((c) => c.severity)).toEqual(["rouge", "rouge", "orange", "orange", "bleu"]);
 });
+
+it("huit personnes : la première est nommée, la septième est comptée avec les autres", () => {
+  const huit = withDays(8, ["2026-11-20", "2026-11-05"]);
+  const cas: Partial<CheckInput>[] = [
+    { incompleteClock: huit },
+    { absentClocked: huit },
+    { mixedWeeks: huit },
+    { withoutBreak: huit },
+    { leaveOverCaps: people(8).map((p) => ({ name: p.name, overs: ["mariage"] })) },
+    { withoutContract: people(8) },
+    { extrasDays: people(8).map((p) => ({ ...p, days: 55 })) },
+    { overtimeYear: people(8).map((p) => ({ ...p, hours: 310 })) },
+  ];
+  for (const c of cas) {
+    const { detail } = checks(c)[0]!;
+    expect(detail).toMatch(/^P1\b.*\bP6\b.* et 2 autres/);
+    expect(detail).not.toMatch(/\bP7\b/);
+  }
+});
+
+it("le lien ouvre la première journée à revoir, même si elle est écrite en second", () => {
+  const jours = withDays(2, ["2026-11-20", "2026-11-05"]);
+  for (const c of [{ incompleteClock: jours }, { absentClocked: jours }, { withoutBreak: jours }])
+    expect(checks(c)[0]!.href).toBe("/pointeuse/emargement?e=r1&d=2026-11-05");
+  expect(checks({ incompleteClock: withDays(1, ["2026-11-05"]) })[0]!.detail).toContain("P1 (05/11)");
+});
+
+it("une seule personne au-delà du plafond suffit à passer en rouge", () => {
+  const [a, b] = people(2) as [{ id: string; name: string }, { id: string; name: string }];
+  const gravite = (c: Partial<CheckInput>) => checks(c)[0]!.severity;
+  const jours = (x: number, y: number) => ({
+    extrasDays: [
+      { ...a, days: x },
+      { ...b, days: y },
+    ],
+  });
+  const heures = (x: number, y: number) => ({
+    overtimeYear: [
+      { ...a, hours: x },
+      { ...b, hours: y },
+    ],
+  });
+  expect([gravite(jours(55, 61)), gravite(jours(55, 60))]).toEqual(["rouge", "orange"]);
+  expect([gravite(heures(300, 361)), gravite(heures(300, 360))]).toEqual(["rouge", "orange"]);
+});
+
+it("le bouton dit où il mène : la fiche d'une personne, ou la page de l'équipe", () => {
+  const bouton = (c: Partial<CheckInput>) => checks(c)[0]!.action;
+  expect([bouton({ idle: people(1) }), bouton({ idle: people(2) })]).toEqual(["Fiche", "Planning"]);
+  expect([bouton({ transportTwice: people(1) }), bouton({ transportTwice: people(2) })]).toEqual([
+    "Voir la fiche",
+    "Équipe",
+  ]);
+});
+
+it("les contrôles bleus, rouges et orange sont triés quel que soit leur ordre de départ", () => {
+  // Les pauses (bleu) sont calculées avant les acomptes (orange), et le contingent (rouge ici) en tout dernier.
+  const all = checks({
+    withoutBreak: withDays(1, ["2026-11-05"]),
+    pendingAdvances: 1,
+    overtimeYear: people(1).map((p) => ({ ...p, hours: 400 })),
+  });
+  expect(all.map((c) => c.key)).toEqual(["contingent", "acomptes", "pauses"]);
+});

@@ -113,3 +113,30 @@ describe("limites d'une semaine", () => {
     expect(p.minutesOf("a")).toBe(600);
   });
 });
+
+describe("titre de travail et règles propres à la personne", () => {
+  const p = { team: "Salle", startTime: "10:00", endTime: "15:00", breakMinutes: 0, tag: null };
+  const avec = (
+    checks: NonNullable<AutoPlanningInput["employees"][number]["checks"]>,
+    date: string,
+    existing = [] as PlannedShift[],
+  ) => plan({ existing }).canTake({ ...personne(), checks }, date, p);
+
+  it("titre qui expire le mardi : proposé jusqu'au mardi, plus le mercredi", () => {
+    const checks = { workPermitExpiry: MAR };
+    expect(jours.slice(0, 4).map((d) => avec(checks, d))).toEqual([true, true, false, false]);
+  });
+
+  it("titre pas encore reçu : aucun jour proposé, même si un service a déjà été posé à la main", () => {
+    expect(avec({ workPermitExpiry: "" }, LUN)).toBe(false);
+    expect(avec({ workPermitExpiry: "" }, MAR, [pose(LUN, "10:00", "15:00")])).toBe(false);
+  });
+
+  it("un service déjà posé après l'expiration n'empêche pas de proposer un jour encore couvert", () => {
+    expect(avec({ workPermitExpiry: MAR }, LUN, [pose(jours[4]!, "10:00", "15:00")])).toBe(true);
+  });
+
+  it("aucun titre demandé : rien ne bloque", () => {
+    expect(avec({ workPermitExpiry: null }, LUN)).toBe(true);
+  });
+});

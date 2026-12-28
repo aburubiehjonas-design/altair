@@ -4,10 +4,12 @@ import {
   allergensToCheck,
   avisConservationLongue,
   buildComposition,
+  compositionSegments,
   compositionText,
   formatLotNumber,
   gramsOf,
   isLabelFormat,
+  LABEL_FORMATS,
   joursSaisis,
   kitchenLabelKindLabel,
   labelDateShort,
@@ -189,5 +191,56 @@ describe("composition", () => {
     expect([nomLibrePossible(["Sauce tomate"], "Sauce"), nomLibrePossible(["Crème brûlée "], " creme brulee")]).toEqual(
       [true, false],
     );
+  });
+});
+
+describe("composition imprimée", () => {
+  const produit = (name: string): CompositionItem => ({ name, allergens: [], verified: true });
+  it("sans poids connu, les ingrédients gardent l'ordre de la fiche, après ceux qui ont un poids", () => {
+    const items = new Map(["sel", "poivre", "farine", "eau", "ail"].map((n) => [n, produit(n)]));
+    const ligne = (itemId: string, quantity: string, unit: string) => ({ itemId, subRecipeId: null, quantity, unit });
+    const recipes = new Map<string, CompositionRecipe>([
+      [
+        "r",
+        {
+          id: "r",
+          name: "Pâte",
+          allergens: [],
+          lines: [
+            ligne("sel", "1", "piece"),
+            ligne("farine", "200", "g"),
+            ligne("poivre", "1", "piece"),
+            ligne("eau", "500", "g"),
+            ligne("ail", "200", "g"),
+          ],
+        },
+      ],
+    ]);
+    expect(buildComposition("r", recipes, items).map((x) => x.name)).toEqual(["eau", "farine", "ail", "sel", "poivre"]);
+  });
+
+  it("seul l'allergène est en gras, et la virgule ne l'est jamais", () => {
+    expect(
+      compositionSegments([
+        { name: "Sel", allergens: [] },
+        { name: "Crème fraîche", allergens: ["lait"] },
+        { name: "Lait entier", allergens: ["lait"] },
+      ]),
+    ).toEqual([
+      { text: "Sel, ", bold: false },
+      { text: "Crème fraîche", bold: true },
+      { text: " (", bold: false },
+      { text: "lait", bold: true },
+      { text: "), ", bold: false },
+      { text: "Lait entier", bold: true },
+    ]);
+  });
+
+  it("un nom déjà pris parmi plusieurs n'est pas proposé une seconde fois", () => {
+    expect(nomLibrePossible(["Sauce tomate", "Sauce", "Riz"], "sauce")).toBe(false);
+  });
+
+  it("dimensions des étiquettes : celles écrites sur les rouleaux", () => {
+    for (const f of LABEL_FORMATS) expect(`${f.widthMm}x${f.heightMm}`).toBe(f.code);
   });
 });
