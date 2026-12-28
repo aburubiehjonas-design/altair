@@ -38,6 +38,16 @@ const RACCOURCIS: readonly (readonly [string, string])[] = [
   ["banke", "banque"],
   ["(?:atente|atant)", "attente"],
   ["fer(?= (?:la|le|une?|des|mon|ma) )", "faire"],
+  // Tour 187 : écrit comme on l'entend.
+  ["(?:jcompren?d?s?|jcomprans?|jconpren?d?s?)", "je comprends"],
+  ["con+ais+ance", "connaissance"],
+  ["ma(?= (?:drag|insult|touch|cri[eé]|vir[eé]|menac|frapp|tap[eé]|engueul|dit |parl)[^\\s]*)", "m'a"],
+  ["yapa", "il y a pas"],
+  ["yaplu", "il n'y a plus"],
+  ["par(?= sans? pay)", "part"],
+  ["son(?= (?:bouch|cass|bless|parti|tomb))", "sont"],
+  ["(?:cé|sé|cest)(?= (?:mon|ma|le|la|un|une|quand|qui|comment) )", "c'est"],
+  ["not(?= (?:les?|la|mes) )", "note"],
   ["mdp", "mot de passe"],
   ["rdv", "rendez-vous"],
 ];
