@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "establishment-deletion-suites.ts":
+    "appelé par establishment-deletion et company-deletion, qui vérifient le droit de supprimer (assertCanDeleteStructure)",
   "avis-paiement-reprise.ts":
     "brique appelée dans la transaction d'un geste déjà contrôlé et journalisé (modules, abonnement, réactivation)",
   "administratif-dossier.ts":

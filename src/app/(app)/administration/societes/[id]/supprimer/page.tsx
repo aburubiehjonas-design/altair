@@ -16,6 +16,7 @@ import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
 import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { NotToldAlert } from "@/components/admin/not-told";
 import { DeletionGroups, DeletionRow, totalEfface } from "@/components/admin/deletion-groups";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
@@ -154,12 +155,15 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                 {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
               </Alert>
             ) : (
-              <DeleteCompanyForm
-                id={p.company.id}
-                name={p.company.legalName}
-                establishments={p.establishments.length}
-                archived={!!archivedAt}
-              />
+              <>
+                <NotToldAlert notTold={p.notTold} />
+                <DeleteCompanyForm
+                  id={p.company.id}
+                  name={p.company.legalName}
+                  establishments={p.establishments.length}
+                  archived={!!archivedAt}
+                />
+              </>
             )}
             <p className="mt-4 text-sm">
               <Link href="/administration" className="underline">

@@ -3,7 +3,7 @@
  * règles de contenu n'est jamais laissée « Publiée ». Appelée par le planificateur, après lecture du jeton de l'organisation.
  * Lectures seulement chez Google ; état, motif et alerte dans ALTAIR, avec audit.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { getLocalPost, getReview, type GoogleFetcher } from "@/lib/google/business";
 import {
@@ -46,17 +46,25 @@ const HOUR = 3_600_000;
  * Un refus donné dès l'envoi (« publiée » avec l'état REJECTED) est relu comme les autres, puis traité ici.
  * À relire : publiée depuis moins de 7 jours et pas relue depuis 10 minutes (première heure) ou 6 heures (ensuite).
  */
-const due = (t: typeof R | typeof G, now: Date) =>
+const due = (t: typeof R | typeof G, now: Date, since: SQL = sql`${t.publishedAt}`) =>
   and(
-    sql`${t.publishedAt} > ${new Date(now.getTime() - RECHECK_DAYS * 24 * HOUR)}`,
+    sql`${since} > ${new Date(now.getTime() - RECHECK_DAYS * 24 * HOUR)}`,
     or(
       and(
-        sql`${t.publishedAt} > ${new Date(now.getTime() - HOUR)}`,
+        sql`${since} > ${new Date(now.getTime() - HOUR)}`,
         sql`${t.updatedAt} <= ${new Date(now.getTime() - RECHECK_FAST_MINUTES * 60_000)}`,
       ),
       sql`${t.updatedAt} <= ${new Date(now.getTime() - RECHECK_SLOW_HOURS * HOUR)}`,
     ),
   );
+
+/**
+ * Actualité dont le texte a été corrigé en ligne : Google la relit, les 7 jours repartent de là (C16-327). Une actualité de
+ * deux semaines corrigée puis refusée disparaissait de la fiche, et ALTAIR la disait toujours en ligne.
+ */
+const lastSent = sql`greatest(${G.publishedAt}, (select max(a.created_at) from ${schema.auditLog} a
+  where a.organization_id = ${G.organizationId} and a.entity_type = 'google_post' and a.entity_id = ${G.id}::text
+    and a.action = 'google_post.correct'))`;
 
 export interface ModerationResult {
   checked: number;
@@ -101,7 +109,7 @@ export async function recheckPublished(
           sql`${G.googleState} IS DISTINCT FROM 'LIVE'`,
           sql`${G.updatedAt} <= ${new Date(now.getTime() - 24 * HOUR)}`,
         ),
-        due(G, now),
+        due(G, now, lastSent),
       ),
     )
     .orderBy(asc(G.updatedAt))
