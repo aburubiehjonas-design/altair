@@ -3,12 +3,13 @@
  * expiré, la connexion ramène sur cette page plutôt que sur l'accueil. Seul un chemin interne simple est accepté
  * (jamais une autre adresse : pas de « // », de « \ », de schéma ni de caractère de contrôle). Règle pure.
  */
-const MAX = 200;
+/** Assez pour l'adresse encodée d'une alerte avec sa société, son restaurant, son jour et son salarié (C16-362). */
+export const RETURN_MAX = 600;
 /** Pages où un retour n'a pas de sens (boucle ou écran de connexion). */
 const EXCLUDED = ["/login", "/inscription", "/mot-de-passe-oublie", "/reinitialiser", "/tablette", "/api"];
 
 export function safeReturnPath(raw: unknown): string | null {
-  if (typeof raw !== "string" || raw.length < 2 || raw.length > MAX) return null;
+  if (typeof raw !== "string" || raw.length < 2 || raw.length > RETURN_MAX) return null;
   if (!/^\/[A-Za-z0-9\-_/.]*$/.test(raw) || raw.startsWith("//") || raw.includes("..")) return null;
   if (EXCLUDED.some((p) => raw === p || raw.startsWith(`${p}/`))) return null;
   return raw;

@@ -9,9 +9,11 @@ import { type Definition, regleDuTravail } from "@/lib/ialtair/savoir";
 import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { usageDemande } from "@/lib/ialtair/usages";
+import { redMessage } from "@/lib/help/message-rouge";
 
 export type KnownRule = Pick<Definition, "titre" | "texte" | "source"> & {
   /** « Corriger un inventaire » : la question nomme un geste, le guide passe avant la règle. */ after: boolean;
+  /** Un message rouge recopié : les guides ne sont plus que des voisins. */ message?: boolean;
 };
 
 /** Réponse écrite pour une conversation (« Demandez-moi… », « Je ne peux pas le savoir ») : dans l'aide, personne ne parle. */
@@ -41,9 +43,11 @@ const DEMANDE = mots(
 const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<KnownRule, "after"> }[] = [
   {
     si: mots(
-      "(?:depasse\\w*|passee?) (?:sa |la )?(?:date|dlc|ddm)|(?:date|dlc|ddm) (?:est )?(?:depassee?|passee?|perimee?)",
+      "(?:depasse\\w*|passee?) (?:sa |la )?(?:date|dlc|ddm)|(?:date|dlc|ddm)(?: (?:limite|(?:de peremption|de consommation|(?:du|de la|des|de l) [a-z]+)))* (?:est |etait )?(?:deja )?(?:depassee?|passee?|perimee?)",
     ),
-    sauf: mots("facture|paiement|livraison|contrat|assurance|papier"),
+    sauf: mots(
+      "factures?|paiement|livraison|contrat|assurance|papier|echeance|relance|devis|commande|reservation|visite|controle|planning|embauche|naissance|evenement|fete|essai|formation|promotion|publication|inventaire|paie|conges?|absence|cdd|bail|garantie|titre|permis|badge|carte|tva|declaration",
+    ),
     dit: {
       titre: "Une date dépassée",
       texte:
@@ -226,6 +230,9 @@ export function ruleTitle(q: string): string | null {
 }
 
 export function knownRule(q: string): KnownRule | null {
+  // Un message rouge recopié parle d'ALTAIR, jamais du restaurant (tour 164).
+  const red = redMessage(q);
+  if (red) return { ...red, after: false, message: true };
   const asked = normaliser(q).trim();
   // Une question sur ALTAIR lui-même (« installer ALTAIR sur mon iPhone ») est celle des guides.
   if (!asked || /(?:^| )altair(?: |$)/.test(asked)) return null;

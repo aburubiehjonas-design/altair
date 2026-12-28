@@ -16,7 +16,7 @@ import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/servic
 import { attachInvoice, detachInvoice, invoiceElsewhere } from "@/lib/services/compliance/maintenance-factures";
 import { db } from "@/lib/db/pool";
 import { dayWords } from "@/lib/maintenance/passage";
-import { visitMessage } from "@/lib/maintenance/visit";
+import { oldInvoice, visitMessage } from "@/lib/maintenance/visit";
 import { addIssueNote, addPrecision } from "@/lib/services/compliance/maintenance-suivi";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
 import { siPersonne } from "@/lib/notify/prevenu";
@@ -256,7 +256,7 @@ export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<F
       await fileOf(f, "document"),
     );
     const twin = await invoiceElsewhere(ctx, r.id);
-    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).${twin ? ` Attention, la facture n° ${twin.number} est déjà comptée pour « ${twin.equipmentName} »${twin.issueTitle ? ` (${twin.issueTitle})` : ""}. Si c'est la même, détachez l'une des deux.` : ""}`;
+    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).${oldInvoice(r.invoiceDate)}${twin ? ` Attention, la facture n° ${twin.number} est déjà comptée pour « ${twin.equipmentName} »${twin.issueTitle ? ` (${twin.issueTitle})` : ""}. Si c'est la même, détachez l'une des deux.` : ""}`;
   });
 }
 export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {

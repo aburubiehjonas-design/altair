@@ -34,6 +34,7 @@ import {
 } from "@/lib/groups/club";
 import { Money } from "@/lib/finance";
 import { readClubSheet, SHEET_FIELDS, type ClubSheet } from "@/lib/groups/club-pdf";
+import { parisInstant } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -349,7 +350,14 @@ export interface GroupListItem {
   cancelledAt: Date | null;
   /** Le Club ne le montre plus, sans l'avoir annulé : jour de la dernière lecture où il y était. */
   goneSince: Date | null;
+  /** Arrivé depuis plus de deux heures : plus rien à valider ni à demander au Club. */
+  over: boolean;
 }
+
+/** Deux heures après l'heure d'arrivée, un groupe en retard compris, il n'est plus « à venir » (C04-399). */
+const ARRIVED_MS = 2 * 3_600_000;
+const groupOver = (g: { day: string; time: string }, now: Date) =>
+  now.getTime() - parisInstant(g.day, g.time).getTime() > ARRIVED_MS;
 
 /** Une lecture incomplète du Club ne suffit pas : le groupe manque depuis au moins un jour de lectures réussies. */
 const GONE_HOURS = 24;
@@ -373,6 +381,7 @@ export async function listGroupBookings(
   establishmentId: string,
   today: string = todayParis(),
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ) {
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -407,12 +416,17 @@ export async function listGroupBookings(
     .where(and(eq(G.organizationId, ctx.organizationId), eq(G.establishmentId, establishmentId), gte(G.day, today)))
     .orderBy(asc(G.day), asc(G.time));
   const read = rows.length ? await connectionOf(dbx, ctx.organizationId, establishmentId) : null;
-  const items: GroupListItem[] = rows.map(({ origin, source, lastSeenAt, ...r }) => ({
-    ...r,
-    goneSince: goneSince({ ...r, origin, source, lastSeenAt }, read, today),
-    state: r.state as ClubGroup["state"],
-    totalTtc: prices ? money2(r.totalTtc) : null,
-  }));
+  const items: GroupListItem[] = rows.map(({ origin, source, lastSeenAt, ...r }) => {
+    const over = groupOver(r, now);
+    return {
+      ...r,
+      over,
+      toValidate: r.toValidate && !over,
+      goneSince: over ? null : goneSince({ ...r, origin, source, lastSeenAt }, read, today),
+      state: r.state as ClubGroup["state"],
+      totalTtc: prices ? money2(r.totalTtc) : null,
+    };
+  });
   const live = items.filter((i) => i.state !== "annulee");
   return {
     items,
@@ -480,6 +494,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     hasPdf: r.hasPdf,
     pdfName: r.pdfName,
     clubRead,
+    over: groupOver(r, new Date()),
     goneSince: goneSince(r, await connectionOf(dbx, ctx.organizationId, r.establishmentId), todayParis()),
     cancelledAt: r.cancelledAt,
     updatedAt: r.updatedAt,

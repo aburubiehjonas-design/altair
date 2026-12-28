@@ -3,8 +3,9 @@ import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { type DB, db as defaultDb } from "@/lib/db/pool";
+import { and, eq, sql } from "drizzle-orm";
+import { TtlCache } from "@/lib/cache/ttl";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { encryptionAvailable, seal, open } from "@/lib/auth/secret-box";
 import {
@@ -187,6 +188,16 @@ export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
 }
 
 /** Enregistre une page choisie (jeton de page chiffré) : la connexion est « connectée » d'emblée, la page vient d'être lue chez Meta. */
+/** Nombre de commentaires à répondre, gardé dix minutes : l'accueil de l'appli s'ouvre souvent, Meta limite les lectures. */
+export const waitingCache = new TtlCache<number | null>(10 * 60_000, 500);
+export const waitingKey = (establishmentId: string, network: "instagram" | "facebook") =>
+  `${establishmentId}:${network}`;
+/** Page reliée, changée ou retirée (tour 185) : le nombre lu avec l'ancien accès restait dix minutes sur « Aujourd'hui ». */
+function oublierCommentaires(establishmentId: string) {
+  waitingCache.delete(waitingKey(establishmentId, "instagram"));
+  waitingCache.delete(waitingKey(establishmentId, "facebook"));
+}
+
 const storeMetaPage = recommenceSiDoublon(storeMetaPageUneFois);
 async function storeMetaPageUneFois(
   ctx: AccessContext,
@@ -245,6 +256,7 @@ async function storeMetaPageUneFois(
       },
     });
   });
+  oublierCommentaires(establishmentId);
 }
 
 /**
@@ -435,6 +447,7 @@ async function saveMetaConnectionUneFois(
     entityId: establishmentId,
     after: { pageId, tokenHint: base.tokenHint, ...result },
   });
+  oublierCommentaires(establishmentId);
   return result;
 }
 
@@ -462,6 +475,40 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
     });
     if (gone.length) await noticeDisconnected(tx, ctx, "meta", establishmentId);
   });
+  oublierCommentaires(establishmentId);
+}
+
+/**
+ * Publications parties sur une autre page que celle reliée aujourd'hui (tour 184). Meta répond alors « n'existe pas ou droit
+ * manquant » : ALTAIR les disait retirées du réseau, et les commentaires demandaient de relier une page qui venait de l'être.
+ * Facebook porte sa page dans l'identifiant ; pour Instagram, le journal dit quelle page était reliée ce jour-là. Dans le
+ * doute (journal sans trace), la publication est lue comme avant.
+ */
+export async function surAutrePage(
+  organizationId: string,
+  establishmentId: string,
+  pageId: string,
+  dbx: DB,
+): Promise<(network: "instagram" | "facebook", externalId: string, publishedAt: Date | null) => boolean> {
+  const A = schema.auditLog;
+  const links = await dbx
+    .select({ at: A.createdAt, pageId: sql<string | null>`${A.after}->>'pageId'` })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "integration"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "social.meta_connect"),
+        sql`${A.after}->>'ok' = 'true'`,
+      ),
+    )
+    .orderBy(A.createdAt);
+  return (network, externalId, publishedAt) => {
+    if (network === "facebook" && externalId.includes("_")) return !externalId.startsWith(`${pageId}_`);
+    const then = publishedAt && links.findLast((l) => l.at <= publishedAt)?.pageId;
+    return !!then && then !== pageId;
+  };
 }
 
 /** Délai entre deux recherches du compte Instagram quand la page n'en avait pas encore. */
