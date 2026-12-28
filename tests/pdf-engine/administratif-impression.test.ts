@@ -2,7 +2,7 @@
  * Administratif : dossier de contrôle imprimé avec des PDF protégés (C05-056, C05-057). Fichiers fabriqués, deux pages
  * chacun : l'un interdit seulement la modification, l'autre demande un mot de passe pour s'ouvrir.
  */
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
 import type { ZipEntry } from "@/lib/files/zip";
@@ -51,5 +51,27 @@ describe("dossier de contrôle imprimé : PDF protégés", () => {
     expect(await fileProblem(whole.slice(0, Math.floor(whole.length / 3)))).toBe("abime");
     expect(await fileProblem(FERME)).toBe("mot_de_passe");
     expect(await fileProblem(new Uint8Array(Buffer.from("Bonjour")))).toBe("format");
+  });
+
+  it("Cerfa rempli : les réponses sont dessinées dans la page, plus dans des champs (C05-177)", async () => {
+    // Avec ou sans l'aspect du champ enregistré par le logiciel qui l'a rempli.
+    for (const drawn of [true, false]) {
+      const d = await PDFDocument.create(),
+        page = d.addPage([595, 842]),
+        font = await d.embedFont(StandardFonts.Helvetica);
+      page.drawText("CERFA 13984", { x: 50, y: 780, font });
+      const field = d.getForm().createTextField("nom");
+      field.setText("BRASSERIE DEMO");
+      field.addToPage(page, { x: 50, y: 700, width: 300, height: 24, font });
+      if (!drawn) for (const w of field.acroField.getWidgets()) w.dict.delete(PDFName.of("AP"));
+      const out = await printableDossier(only("01/cerfa.pdf", await d.save({ updateFieldAppearances: false })), "Test");
+      const [p] = (await PDFDocument.load(out)).getPages();
+      // Un champ resté dans la page sans son formulaire est invisible dans Chrome.
+      expect(p!.node.Annots()?.size() ?? 0).toBe(0);
+      const { text } = await extractText(await getDocumentProxy(out), { mergePages: true });
+      expect(text).not.toContain("À imprimer à part");
+      // Sans aspect enregistré, la page entière part en image : rien à y lire, mais tout s'y voit.
+      if (drawn) expect(text).toMatch(/CERFA 13984[^]*BRASSERIE DEMO/);
+    }
   });
 });
