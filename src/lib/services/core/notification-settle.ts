@@ -356,7 +356,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
         >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
       and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
-        select 1 from ${schema.reservations} x where x.status = 'en_attente' and ${sameScope(sql`x`)}
+        select 1 from ${schema.reservations} x where x.status = 'en_attente' and x.starts_at > now() and ${sameScope(sql`x`)}
           and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
   },
   {

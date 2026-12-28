@@ -3,7 +3,7 @@
  * publications, pas la page de réservation : des clients réservaient un restaurant fermé. Seule la fiche Google était comparée.
  */
 import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
-import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/reservations/rules";
@@ -155,6 +155,7 @@ export async function bookingsWhileClosed(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ): Promise<{ count: number; firstDay: string | null }> {
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -169,6 +170,8 @@ export async function bookingsWhileClosed(
         eq(R.organizationId, ctx.organizationId),
         eq(R.establishmentId, establishmentId),
         gte(R.day, today),
+        // Fermé l'après-midi : les clients du midi sont déjà venus (C04-397).
+        gt(R.startsAt, now),
         inArray(R.status, ["en_attente", "confirmee"]),
         isNull(R.cancelledAt),
       ),

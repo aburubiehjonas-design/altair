@@ -51,6 +51,13 @@ describe("date déjà passée dans une légende (tour 93)", () => {
     expect(alerteDatePassee("Notre galette des rois est là", "2027-01-04", "2027-01-12")).toBeNull();
     expect(alerteDatePassee("L'Épiphanie approche", "2027-01-04", "2027-01-12")).toContain("l'Épiphanie");
     expect(alerteDatePassee("Joyeux Noël à tous", "2026-12-25", "2026-12-25")).toBeNull();
+    // Remerciement écrit d'avance, publié après la fête : c'est voulu. Une invitation reste signalée (tour 142).
+    expect(alerteDatePassee("Merci pour ce beau Noël !", "2026-12-24", "2026-12-27")).toBeNull();
+    expect(alerteDatePassee("Merci à tous pour cette Saint-Valentin", "2027-02-10", "2027-02-20")).toBeNull();
+    expect(alerteDatePassee("Merci de réserver pour ce Noël", "2026-12-23", "2026-12-28")).toContain("Noël");
+    expect(alerteDatePassee("Merci pour cette année, réservez pour Noël", "2026-12-23", "2026-12-28")).toContain(
+      "Noël",
+    );
     // Encore à temps, le jour même compris.
     expect(alerteDatePassee(text, "2027-02-10", "2027-02-14")).toBeNull();
     // Un merci prévu après la fête, une saison qui dure, un autre sujet.

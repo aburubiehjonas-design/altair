@@ -197,6 +197,8 @@ export function BookingRow({
   );
 }
 
+/** Le soir d'un jour fermé, les clients du midi ne sont plus à prévenir. */
+const aPrevenir = (d: Day) => d.rows.some((r) => !r.over);
 const ClosedDay = () => (
   <span className="block text-xs font-medium text-warning" data-day-closed>
     Restaurant noté fermé ce jour-là : prévenez ces clients
@@ -221,7 +223,7 @@ export function BookingDay({
       <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
         <span>
           <span className="block font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
-          {closed && <ClosedDay />}
+          {closed && aPrevenir(d) && <ClosedDay />}
           <GroupsOfDay groups={groups} />
         </span>
         <span className="num text-sm">
@@ -261,7 +263,7 @@ export function FoldedDay({
   closed: boolean;
   groups: readonly ExpectedGroup[];
 }) {
-  const pending = d.rows.filter((r) => r.status === "en_attente").length;
+  const pending = d.rows.filter((r) => r.status === "en_attente" && !r.over).length;
   return (
     <Card className="!p-0" data-day-folded={d.day}>
       <Link
@@ -270,7 +272,7 @@ export function FoldedDay({
       >
         <span>
           <span className="block font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
-          {closed && <ClosedDay />}
+          {closed && aPrevenir(d) && <ClosedDay />}
           <GroupsOfDay groups={groups} />
         </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

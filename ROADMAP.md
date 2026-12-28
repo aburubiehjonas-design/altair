@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.3219.0)** : Marketing, tours 141 à 143 : le service de midi passé n'est plus compté à confirmer, à venir ni à prévenir (C04-396 à C04-400).
+
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
 
 **28/12/2026 (v0.3203.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
