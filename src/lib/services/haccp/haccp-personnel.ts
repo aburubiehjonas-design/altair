@@ -6,11 +6,12 @@
  * dans les documents du salarié : rien n'est saisi deux fois. Ici, un responsable HACCP (haccp.manage) peut les ajouter
  * sans avoir les droits RH ; l'équipe (haccp.record, tablette comprise) fait signer les règles.
  */
+import { cleNom } from "@/lib/format/sans-accent";
 import { rangerParNom } from "@/lib/format/ordre";
 import { allFor } from "@/lib/db/concurrency";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -70,6 +71,59 @@ export async function renfortsASigner(
     (r) => r.lastName,
     (r) => r.firstName,
   ).map((r) => ({ employeeId: r.id, name: `${r.firstName} ${r.lastName}`.trim() }));
+}
+
+/** Personnes retirées depuis moins d'un an : un retrait par erreur, ou un saisonnier qui revient (tour 161). */
+export async function personnesRetirees(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const E = schema.employees;
+  const rows = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, archivedAt: E.archivedAt })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        eq(E.establishmentId, establishmentId),
+        gte(E.archivedAt, sql`now() - interval '1 year'`),
+      ),
+    )
+    .orderBy(desc(E.archivedAt))
+    .limit(30);
+  return rows.map((r) => ({
+    employeeId: r.id,
+    name: `${r.firstName} ${r.lastName}`.trim(),
+    archivedAt: r.archivedAt!,
+  }));
+}
+
+/**
+ * Ajout d'une personne déjà connue sous le même prénom et le même nom (tour 161). En poste : deux boutons identiques sur la
+ * tablette. Retirée depuis peu : une seconde fiche perdrait son attestation et sa signature des règles. Rend la phrase à dire.
+ */
+export async function personneDejaConnue(
+  ctx: AccessContext,
+  p: { establishmentId: string; firstName: string; birthName: string },
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  assertPermission(ctx, "team.manage");
+  const cle = cleNom(`${p.firstName} ${p.birthName}`);
+  if (!cle || !p.firstName.trim() || !p.birthName.trim() || !isUuid(p.establishmentId)) return null;
+  await requireEstablishment(ctx, p.establishmentId, dbx);
+  const E = schema.employees;
+  const enPoste = await dbx
+    .select({ firstName: E.firstName, lastName: E.lastName })
+    .from(E)
+    .where(
+      and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, p.establishmentId), isNull(E.archivedAt)),
+    );
+  const autre = "Si c'est une autre personne, ajoutez son deuxième prénom.";
+  const ici = enPoste.map((r) => `${r.firstName} ${r.lastName}`.trim()).find((n) => cleNom(n) === cle);
+  if (ici) return `${ici} est déjà dans l'équipe. ${autre}`;
+  const partie = (await personnesRetirees(ctx, p.establishmentId, dbx)).find((r) => cleNom(r.name) === cle);
+  return partie
+    ? `${partie.name} a déjà travaillé ici : touchez « Remettre » dans « Personnes retirées », son attestation et sa signature reviennent avec. ${autre}`
+    : null;
 }
 
 /** Salarié actif de l'établissement, sinon refus (un autre établissement ou une autre organisation ne passent pas). */
