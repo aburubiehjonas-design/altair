@@ -6,6 +6,7 @@
 import { allFor } from "@/lib/db/concurrency";
 import { and, desc, eq, gte, inArray, lt, lte, max, sql } from "drizzle-orm";
 import { z } from "zod";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { D, addDays, comparisonPeriod, weakestStatus, type DataStatus } from "@/lib/finance";
@@ -208,9 +209,26 @@ async function payrollLimits(ctx: AccessContext, est: Est, on: string, dbx: DB) 
   return { maxPct: limit.get(est.id)?.pct ?? null, hourly: plan?.rate?.loaded ?? null };
 }
 
-/** Part de chaque heure de caisse sur les 8 semaines avant le mois. */
-async function hourlySales(ctx: AccessContext, est: Est, from: string, to: string, dbx: DB) {
-  const rows = await dbx
+/** Part de chaque heure de caisse sur les 8 semaines avant le mois : relue seulement quand une vente a changé (C10-145). Le droit est vérifié par l'appelant. */
+export async function hourlySalesUnchecked(
+  ctx: AccessContext,
+  est: Pick<Est, "id">,
+  from: string,
+  to: string,
+  dbx: DB,
+) {
+  const org = ctx.organizationId;
+  if (dbx !== defaultDb) return readHourlySales(org, est.id, from, to, dbx);
+  return KEPT_HOURS.lire(
+    `${org}|${est.id}|${from}|${to}`,
+    () => empreinteDe(dbx, [{ suivie: "sales_entries", org, scopes: [est.id], jours: { from, to } }]),
+    () => readHourlySales(org, est.id, from, to, dbx),
+  );
+}
+const KEPT_HOURS = new LectureGardee<Awaited<ReturnType<typeof readHourlySales>>>((v) => v.length);
+
+async function readHourlySales(org: string, estId: string, from: string, to: string, dbx: DB) {
+  return dbx
     .select({
       weekday: sql<number>`extract(isodow from ${S.businessDate})::int`,
       hour: sql<number>`extract(hour from ${S.soldTime})::int`,
@@ -219,15 +237,14 @@ async function hourlySales(ctx: AccessContext, est: Est, from: string, to: strin
     .from(S)
     .where(
       and(
-        eq(S.organizationId, ctx.organizationId),
-        eq(S.establishmentId, est.id),
+        eq(S.organizationId, org),
+        eq(S.establishmentId, estId),
         gte(S.businessDate, from),
         lte(S.businessDate, to),
         sql`${S.soldTime} IS NOT NULL`,
       ),
     )
     .groupBy(sql`1`, sql`2`);
-  return rows;
 }
 
 const checkMonth = (month: string) => {
@@ -274,7 +291,7 @@ export async function objectiveMonth(
   const [{ data, through, sales }, limits, hourly] = await allFor(dbx, [
     () => loadMonths(ctx, est, [before, month], today, dbx),
     () => payrollLimits(ctx, est, today > p.to ? p.to : today, dbx),
-    () => hourlySales(ctx, est, addDays(end, -HISTORY_DAYS), addDays(end, -1), dbx),
+    () => hourlySalesUnchecked(ctx, est, addDays(end, -HISTORY_DAYS), addDays(end, -1), dbx),
   ]);
   const m = data[1]!;
   const weeks = weeksOfMonth(month);

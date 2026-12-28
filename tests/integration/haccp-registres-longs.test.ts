@@ -114,6 +114,14 @@ describe("registres longs", () => {
     const last = await listReadings(A.ctx, [est], period, { limit: 100, offset: 5900 });
     expect(last).toHaveLength(100);
     expect(last.at(-1)!.equipmentName).toBe("Bar");
+    // C10-146 : une page choisit ses lignes avant leurs noms ; mises bout à bout, les pages redonnent la liste entière.
+    const jour = { from: "2026-11-01", to: "2026-11-02" };
+    const tout = await listReadings(A.ctx, [est], jour);
+    const pages = [];
+    for (let offset = 0; offset < tout.length; offset += 150)
+      pages.push(...(await listReadings(A.ctx, [est], jour, { limit: 150, offset })));
+    expect(tout.length).toBeGreaterThan(300);
+    expect(pages).toEqual(tout);
 
     const h = await haccpHistoryPage(A.ctx, [est], "temperatures", period, { page: "60", size: 100 });
     expect(h).toMatchObject({ page: 60, pages: 60, active: 6000, nonConform: 1, cut: null });

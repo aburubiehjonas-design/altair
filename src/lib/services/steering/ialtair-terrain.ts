@@ -104,7 +104,7 @@ const nonLus = (d: Demande) =>
  * factures détaillées. Sans eux, « aucune facture d'achat » contredisait la page Résultat. Une consommation entre deux
  * inventaires n'est pas un achat : rien à dire.
  */
-async function marchandisesDuResultat(d: Demande, period: PeriodeLue["period"], factures: Money) {
+export async function marchandisesDuResultat(d: Demande, period: PeriodeLue["period"], factures: Money) {
   if (!hasPermission(d.ctx, "finance.view")) return null;
   const r = await getOperatingResult(d.ctx, d.ids, period);
   const ht = r.cogsMethod.method === "purchases" ? goodsHt(r.chargesByCategory) : null;
@@ -205,6 +205,8 @@ export const hausses: Reponseur = async (d) => {
   if (produit) return prixProduit({ ...d, texte: `prix du ${produit} evolution` });
   const [lues, filtre] = await Promise.all([priceRiseAlerts(d.ctx, d.today), filtreAchats(d)]);
   // « Le boucher a changé ses prix ? » : ce fournisseur, et non tous.
+  // « Les prix ont augmenté chez Zorglub ? » : ce nom n'est pas connu, et non « aucune hausse » (CA15-255).
+  if (filtre?.inconnu) return fournisseurInconnu("hausses", d, filtre.inconnu);
   const chez = new Set(filtre?.fournisseurs);
   const { total } = lues;
   const alerts = chez.size ? lues.alerts.filter((x) => chez.has(x.row.measure.current!.supplier ?? "")) : lues.alerts;

@@ -1,11 +1,12 @@
 /** ALTAÏR PDF : numéros de page, filigrane et recadrage. */
 import { pluriel } from "@/lib/format/pluriel";
 import { StandardFonts, rgb, degrees } from "pdf-lib";
+import { logged } from "@/lib/fallback";
 import { runEngine, PdfEngineError } from "./exec";
 import { pageView } from "./geometry";
 import { plainFonts } from "./plain-font";
 import { type Opts, type ToolRun, withPdfLib, pdfOut, stem } from "./helpers";
-import { renderPages, hasInk } from "./page-raster";
+import { renderPages, hasInk, shadeOf } from "./page-raster";
 import { pageList } from "./parse";
 import { type InputFile, preparePdf, requirePdfPermission } from "./prepare";
 import { pageRuns, type QcCheck } from "./qc";
@@ -13,6 +14,25 @@ import { optNum, pagesOrThrow } from "./tools-shared";
 
 /** Agrandissement d'une écriture posée sur un plan (A2, A0…), où la taille d'une page A4 serait illisible. */
 const planScale = (v: { w: number; h: number }, from: number) => Math.max(1, Math.min(v.w, v.h) / from);
+
+/** Gris du fond sous lequel une écriture foncée se lit moins bien qu'une claire : le numéro, puis le filigrane. */
+const [DARK_SPOT, DARK_PAGE] = [140, 110];
+/** Pages regardées avant un filigrane, et leur résolution : une photo pleine page est longue à ouvrir. */
+const [SHADE_PAGES, SHADE_DPI] = [200, 18];
+
+/** Pages au fond sombre (menu, plaquette) : un filigrane foncé ne s'y verrait pas. */
+async function darkPages(dir: string, pdf: string, pages: number[]): Promise<Set<number>> {
+  const dark = new Set<number>();
+  const seen = pages.slice(0, SHADE_PAGES);
+  for (let from = 0; from < seen.length; from += 20) {
+    const shown = await renderPages(dir, pdf, pageRuns(seen.slice(from, from + 20)), SHADE_DPI, true).catch(
+      logged("altair-pdf.filigrane.fond", null),
+    );
+    for (const [n, page] of shown ?? [])
+      if (shadeOf(page, 1, { x0: 0, y0: 0, x1: page.width, y1: page.height }) < DARK_PAGE) dark.add(n);
+  }
+  return dark;
+}
 
 export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
@@ -24,6 +44,7 @@ export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Prom
   const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))].sort((a, b) => a - b);
   const last = first + chosen.length - 1;
   const covered: number[] = [];
+  const dark = new Set<number>();
   const out = await withPdfLib(dir, p, async (doc) => {
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const spots = chosen.map((n, i) => {
@@ -31,10 +52,13 @@ export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Prom
         fmt === "n" ? `${first + i}` : fmt === "page" ? `Page ${first + i} sur ${last}` : `${first + i} / ${last}`;
       const v = pageView(doc.getPage(n - 1));
       const k = planScale(v.shown, 842);
-      const size = 9 * k;
+      // Étiquette ou bandeau : le numéro rapetisse et se rapproche du bord, au lieu de tomber hors de la page.
+      const size = Math.min(9 * k, v.shown.h / 2, (v.shown.w * 0.9) / font.widthOfTextAtSize(label, 1));
       const w = font.widthOfTextAtSize(label, size);
-      const x = pos === "bas-centre" ? (v.shown.w - w) / 2 : pos === "bas-gauche" ? 28 * k : v.shown.w - w - 28 * k;
-      return { n, label, v, x, w, size, y: pos === "haut-droite" ? v.shown.h - 24 * k : 18 * k };
+      const side = Math.min(28 * k, (v.shown.w - w) / 2);
+      const x = pos === "bas-centre" ? (v.shown.w - w) / 2 : pos === "bas-gauche" ? side : v.shown.w - w - side;
+      const low = Math.min(18 * k, (v.shown.h - size) / 2);
+      return { n, label, v, x, w, size, y: pos === "haut-droite" ? Math.max(low, v.shown.h - 24 * k) : low };
     });
     // Place déjà prise par un pied de page : dit à l'utilisateur, qui choisit un autre endroit.
     for (let from = 0; from < spots.length; from += 20) {
@@ -43,7 +67,9 @@ export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Prom
       for (const { n, v, x, y, w, size } of part) {
         const page = seen.get(n);
         const top = v.shown.h - y - size;
-        if (page && hasInk(page, 48 / 72, { x0: x, y0: top, x1: x + w, y1: top + size * 1.2 })) covered.push(n);
+        const spot = { x0: x, y0: top, x1: x + w, y1: top + size * 1.2 };
+        if (page && hasInk(page, 48 / 72, spot)) covered.push(n);
+        if (page && shadeOf(page, 48 / 72, spot) < DARK_SPOT) dark.add(n);
       }
     }
     for (const { n, label, v, x, y, size } of spots) {
@@ -53,7 +79,7 @@ export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Prom
         y: at.y,
         size,
         font,
-        color: rgb(0.25, 0.25, 0.3),
+        color: dark.has(n) ? rgb(0.96, 0.96, 0.98) : rgb(0.25, 0.25, 0.3),
         rotate: degrees(v.rot),
       });
     }
@@ -114,6 +140,7 @@ export async function filigrane(dir: string, inputs: InputFile[], o: Opts): Prom
   const text = (o.texte ?? "COPIE").trim().slice(0, 60) || "COPIE";
   const opacity = optNum(o, "opacite", 15, 5, 60, "Opacité") / 100;
   const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
+  const dark = await darkPages(dir, p.viewPath, chosen);
   const out = await withPdfLib(dir, p, async (doc) => {
     const line = await plainFonts(doc, true)(text);
     if (!line)
@@ -138,7 +165,7 @@ export async function filigrane(dir: string, inputs: InputFile[], o: Opts): Prom
         x: at.x,
         y: at.y,
         size,
-        color: rgb(0.55, 0.1, 0.12),
+        color: dark.has(n) ? rgb(1, 0.86, 0.86) : rgb(0.55, 0.1, 0.12),
         opacity,
         angle: (ang * 180) / Math.PI + v.rot,
       });

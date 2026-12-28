@@ -39,6 +39,8 @@ import { getPayrollTracking, getPayrollTrackingUntil } from "@/lib/services/team
 import { listTrackedItems } from "@/lib/services/purchasing/purchases-analyse";
 import { platformPaidSales } from "@/lib/services/purchasing/fee-rules";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
+import { hourlySalesUnchecked } from "@/lib/services/administratif/administratif-objectifs";
+import { dailySales as ventesParJour } from "@/lib/services/finance/goal-pace";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { presenceMonths } from "@/lib/services/team/presence-sheet";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
@@ -652,6 +654,26 @@ describe("heures à confirmer du mois (C10-130)", () => {
       vi.useRealTimers();
     }
     await run(sql`DELETE FROM shifts WHERE establishment_id = ${est2}`);
+  });
+});
+
+describe("ventes par jour du rythme de l'objectif (C10-145)", () => {
+  it("suivent un import, et ne sont relues que si une vente du mois change", async () => {
+    const org = A.ctx.organizationId;
+    const lire = (dbx: DB = db) => ventesParJour(A.ctx, est, "2025-10-01", "2025-10-31", dbx);
+    await suivre(lire, [
+      ["import", () => vente(org, A.ctx.userId, est, "2025-10-06", 120)],
+      ["second jour", () => vente(org, A.ctx.userId, est, "2025-10-07", 80)],
+    ]);
+    expect(await lecturesDe("sales_entries", lire)).toBe(0);
+    // Une vente d'un autre mois ne la refait pas.
+    await run(vente(org, A.ctx.userId, est, "2025-12-02", 10));
+    expect(await lecturesDe("sales_entries", lire)).toBe(0);
+    expect(await lire()).toHaveLength(2);
+    // Les mêmes ventes par jour de semaine et par heure.
+    const heures = (dbx: DB = db) => hourlySalesUnchecked(A.ctx, { id: est }, "2025-10-01", "2025-10-31", dbx);
+    await suivre(heures, [["troisième jour", () => vente(org, A.ctx.userId, est, "2025-10-08", 40)]]);
+    expect(await lecturesDe("sales_entries", heures)).toBe(0);
   });
 });
 
