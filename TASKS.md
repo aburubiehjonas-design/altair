@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
 - [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.21750.0).
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).

@@ -209,3 +209,7 @@ export const lostNewcomer = (asked: string): boolean =>
   /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous|nou)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprend|comprends|sais|sai) (?:rien|pas)(?: du tout| a altair)?|je sais pas quoi faire|je ne sais pas quoi faire|je sai pas quoi faire|je (?:suis|sui) nul(?:le)?(?: en informatique| avec (?:les ordinateurs?|l ordinateur|internet))?|c est (?:trop |tre |tres )?complique(?: pour moi)?|(?:je dois? faire|je doi faire|on fait|je fais|je fai) quoi|(?:je )?commence(?:r)? par (?:ou|quoi)|quoi faire(?: en premier)?|comment ca marche|bonjour|salut|bonsoir|coucou) $/.test(
     asked,
   );
+
+/** Tour 190 : « mon collègue fume dans la cuisine » : une cigarette. Toute la phrase doit le dire, un mot de plus garde l'alerte. */
+export const SMOKER =
+  /^ (?:(?:il y a|y a|j ai|mon|ma|mes|un|une|des|le|la|les|l) )*(?:collegue|chef|cuisinier|cuisiniere|commis?|plongeur|serveur|serveuse|barman|patron|patronne|responsable|apprenti|salarie|client|cliente|personne|quelqu un)s? (?:qui )?(?:fume|fument)(?: (?:une|des|sa|cigarettes?|dan|dans|en|a|devant|la|le|les|l|cuisine|reserve|vestiaire|toilette|porte|salle|interieur|cour|service|pendant|souvent|toujours?))* $/;
