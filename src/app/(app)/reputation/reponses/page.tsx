@@ -9,6 +9,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
 import { LEVEL_KEYS, NEVER_AUTO_LEVELS } from "@/lib/services/marketing/avis-auto-commun";
 import { brokenPublishedReplies, correctionProgress } from "@/lib/services/marketing/avis-auto-anciens";
+import { replyHold } from "@/lib/services/marketing/avis-auto-actions";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { correctPublishedRepliesAction, saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
 import { ActionForm } from "@/components/ui/action-form";
@@ -64,6 +65,7 @@ export default async function ReplyRulesPage({
   const auto = await getAutopublish(s.ctx, est.id);
   const broken = await brokenPublishedReplies(s.ctx, est.id);
   const prog = correctionProgress(broken);
+  const hold = await replyHold(s.ctx);
   const isDemo = !!s.org?.isDemo || auto.isDemo;
   const ready = auto.googleConnected && !!auto.location && !isDemo;
   const levelOn = (k: string) => ready && !auto.pausedReason && auto.levels[k as "5"].enabled;
@@ -87,6 +89,20 @@ export default async function ReplyRulesPage({
         }
       />
       <ChoixRestaurant page="/reputation/reponses" establishments={scope.establishments} selected={est.id} />
+      {hold && (
+        <div className="mb-4" data-reply-hold={hold.kind}>
+          <Alert tone="warning" title={hold.text}>
+            {hold.kind === "coupee" && (
+              <>
+                Vos choix sont gardés.{" "}
+                <LienIci href="/administration/connexions" className="underline">
+                  Réglages › Connexions
+                </LienIci>
+              </>
+            )}
+          </Alert>
+        </div>
+      )}
       {auto.pausedReason && (
         <div className="mb-4">
           <Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} />

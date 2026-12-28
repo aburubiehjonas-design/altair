@@ -82,6 +82,7 @@ export function ReponsePrevue({
   rejected,
   stopped,
   leaving,
+  held,
 }: {
   r: Fiche["review"];
   pub: Publication;
@@ -89,6 +90,7 @@ export function ReponsePrevue({
   rejected: boolean;
   /** Aucun nouvel essai prévu. */ stopped: boolean;
   /** Part dans les deux minutes. */ leaving: boolean;
+  /** Retenue pour toute l'organisation : l'alerte en haut de page dit pourquoi. */ held: boolean;
 }) {
   return (
     <Card data-publication={pub.status}>
@@ -111,6 +113,12 @@ export function ReponsePrevue({
               ? "Modification prévue sur Google"
               : "Réponse prévue sur Google"}
       </CardTitle>
+      {/* Le bouton « Publier au prochain passage » disparaît une fois touché, et son message avec lui. */}
+      {pub.status === "scheduled" && leaving && !held && (
+        <p role="status" className="mb-3 text-sm text-success" data-reply-leaving>
+          Elle part sur Google dans la minute, entre 8 h et 22 h.
+        </p>
+      )}
       {manage ? (
         <ModifierPrevue id={r.id} pub={pub} stopped={stopped} leaving={leaving} />
       ) : (

@@ -16,6 +16,7 @@ import { leftoverMarkers } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { automationState } from "@/lib/services/steering/automation-state";
 import {
   accessToken,
   isConnected,
@@ -134,6 +135,31 @@ export async function canPublishReply(
     isConnected(await orgConnection(ctx.organizationId, dbx)) &&
     !!locationOf(await establishmentConnection(ctx.organizationId, review.establishmentId, dbx))
   );
+}
+
+/**
+ * Ce qui retient toutes les réponses de l'organisation, dit avec les mots à afficher ; null si elles partent. L'écran promettait
+ * « sur Google dans la minute » pendant l'arrêt d'urgence ou une connexion coupée, et la réponse attendait sans explication.
+ */
+export async function replyHold(
+  ctx: AccessContext,
+  dbx: DB = defaultDb,
+): Promise<{ kind: "arret" | "coupee"; text: string } | null> {
+  assertPermission(ctx, "reviews.view");
+  if (await orgIsDemo(ctx.organizationId, dbx)) return null;
+  if ((await automationState(ctx.organizationId, dbx)).paused)
+    return {
+      kind: "arret",
+      text: "Arrêt d'urgence des automatisations actif : aucune réponse ne part sur Google tant qu'il dure. L'assistance ALTAIR peut le lever.",
+    };
+  const org = await orgConnection(ctx.organizationId, dbx);
+  // Jamais relié : rien n'attend, et la page le propose déjà.
+  if (org?.status === "error")
+    return {
+      kind: "coupee",
+      text: "Connexion Google coupée : les réponses prévues attendent et partiront quand le compte sera relié de nouveau.",
+    };
+  return null;
 }
 
 /**

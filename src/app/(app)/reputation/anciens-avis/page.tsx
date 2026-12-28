@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { oldReviewsPreview } from "@/lib/services/marketing/avis-auto-anciens";
+import { replyHold } from "@/lib/services/marketing/avis-auto-actions";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { replyToOldReviewsAction } from "../google-actions";
 import { oldReviewsAsk } from "@/lib/reputation/anciens-avis";
@@ -51,6 +52,7 @@ export default async function OldReviewsPreviewPage({
     );
   const p = await oldReviewsPreview(s.ctx, est.id);
   const ask = oldReviewsAsk(p);
+  const hold = p.total > 0 ? await replyHold(s.ctx) : null;
   const sample = [...p.items.filter((i) => i.hold), ...p.items.filter((i) => !i.hold)].slice(0, SHOWN);
   return (
     <>
@@ -72,6 +74,11 @@ export default async function OldReviewsPreviewPage({
         </EmptyState>
       ) : (
         <>
+          {hold && (
+            <div className="mb-4" data-reply-hold={hold.kind}>
+              <Alert tone="warning" title={hold.text} />
+            </div>
+          )}
           <Card className="mb-4" data-old-preview>
             <p className="text-sm">
               <strong className="num">{p.ready}</strong> réponse{p.ready > 1 ? "s" : ""} prête
