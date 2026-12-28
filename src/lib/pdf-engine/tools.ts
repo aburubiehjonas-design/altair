@@ -289,6 +289,17 @@ async function keepGuide(guide: Guide | null, file: string, pages: number[], lay
   if (guide) await carryGuide(file, [{ guide, pages }], layers);
 }
 
+/** Les pages `pages` de `p`, dans cet ordre. Des pages retirées, il ne reste rien, pas même ce que le document disait d'elles. */
+async function onlyPages(dir: string, p: PreparedPdf, guide: Guide | null, pages: number[], out: string, step: string) {
+  const list = ["--pages", ".", pages.join(","), "--", out];
+  await qpdfOk(dir, [p.path, ...list], step);
+  const removed = new Set(pages).size < p.info.pages;
+  if (!removed) return keepGuide(guide, out, pages);
+  if (await carryGuide(out, [{ guide: guide ?? emptyGuide(), pages }], false, true)) return;
+  // Trop lourd pour être relu : les pages partent dans un fichier neuf, sans sommaire ni réglages.
+  await qpdfOk(dir, ["--empty", "--pages", p.path, pages.join(","), "--", out], step);
+}
+
 async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const pdfs: PreparedPdf[] = [];
   for (const [i, f] of inputs.entries()) {
@@ -385,8 +396,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
     if (names.has(name)) name += `-morceau${i + 1}`;
     names.add(name);
     const out = join(dir, `morceau-${i + 1}.pdf`);
-    await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
-    await keepGuide(guide, out, pages);
+    await onlyPages(dir, p, guide, pages, out, "Découpe");
     return pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages });
   });
   const left = p.info.pages - used.size;
@@ -407,8 +417,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
 async function reorder(dir: string, p: PreparedPdf, pages: number[], name: string, note: string): Promise<ToolRun> {
   requirePdfPermission(p, "assemble");
   const out = join(dir, "pages.pdf");
-  await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Pages");
-  await keepGuide(await guideOf(p), out, pages);
+  await onlyPages(dir, p, await guideOf(p), pages, out, "Pages");
   return {
     outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: inkOf(dir, p) })],
     notes: [note],
