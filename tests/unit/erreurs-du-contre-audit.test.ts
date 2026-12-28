@@ -1,23 +1,35 @@
 /** Endroits où une erreur glissée au hasard n'était vue par aucun essai (contre-audit du 28/12/2026). Données fictives. */
 import { describe, expect, it } from "vitest";
+import type { AccessContext } from "@/lib/auth/permissions";
 import { computeSalesMetrics, Money, type SaleLineInput } from "@/lib/finance";
 import { mergeTheoretical } from "@/lib/finance/recipe-versions";
 import { computeHourlyProfit, profitBuckets, sumProfitLines, type ProfitLine } from "@/lib/finance/profit";
 import { premiumSegments } from "@/lib/finance/shift-cost";
 import { potentialSaving } from "@/lib/finance/supplier-offers";
+import { valueStock } from "@/lib/finance/valuation";
 import { newSensorToken } from "@/lib/haccp/automation";
+import { freqLabel } from "@/lib/haccp/pms-commun";
 import { planHaccp } from "@/lib/haccp/pms-dangers";
+import { eauDechets } from "@/lib/haccp/pms-produits";
 import { parseRecall } from "@/lib/haccp/recalls";
+import { inPeriod } from "@/lib/purchasing/dashboard";
+import { HABIT_WINDOW_DAYS } from "@/lib/purchasing/order-habits";
 import { moreOrders } from "@/lib/purchasing/order-history";
+import { supplierFromSender } from "@/lib/purchasing/price-list-inbox";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
+import { planSupplierFill } from "@/lib/purchasing/supplier-fill";
 import { contentInName } from "@/lib/purchasing/written-content";
 import { foodCostFigures } from "@/lib/stock/food-cost";
 import { matchInvoiceLine, type ItemForMatch } from "@/lib/stock/invoice-line-pricing";
 import { proposePlanning, type AutoPlanningInput } from "@/lib/team/auto-planning";
 import { productivityOf } from "@/lib/team/auto-planning-habitudes";
 import { contractWarnings } from "@/lib/team/contract-checks";
+import { contractDoc } from "@/lib/team/documents";
 import { dpaeLines } from "@/lib/team/dpae";
 import { chainToday, monthAfterContract, versionInPeriod } from "@/lib/team/hr";
+import { mergeHirePieces, type PieceStatus } from "@/lib/team/inspection-pack";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
+import { otherToolsHref } from "@/lib/team/my-space";
 import { readPayslip } from "@/lib/team/payslip-check";
 import { detectPeriod, matchPages, nameScore } from "@/lib/team/payslip-split";
 import { cdiDoc } from "@/lib/team/templates";
@@ -411,5 +423,143 @@ describe("planning proposé", () => {
   it("aucune heure à l'historique : productivité inconnue, jamais une division par zéro", () => {
     const p = productivityOf(entree({ targetProductivityHt: null, historyRevenueHt: "5000", history: [] }));
     expect(p).toEqual({ value: null, source: "inconnue" });
+  });
+});
+
+describe("nouveau tirage du 28 décembre", () => {
+  const compte = (...droits: string[]) => ({ permissions: new Set(droits) }) as unknown as AccessContext;
+  it("coût du travail : lu par la paie ou par la finance, chacune seule ; par personne d'autre", () => {
+    const voit = (...droits: string[]) => seesLaborCost(compte(...droits));
+    expect([voit("clock.manage"), voit("clock.view", "team.sensitive"), voit("finance.view")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect([voit(), voit("team.view", "planning.view"), voit("clock.view")]).toEqual([false, false, false]);
+  });
+
+  it("« Mes autres outils » d'un cuisinier : HACCP", () => {
+    expect(otherToolsHref(compte("haccp.view", "clock.self", "team.view"))).toBe("/haccp");
+    expect(otherToolsHref(compte("team.view", "team.manage"))).toBe("/equipe");
+  });
+
+  it("stock négatif au départ : jamais compté dans la valeur du stock restant", () => {
+    const v = valueStock(
+      "fifo",
+      "10" as never,
+      {
+        baseline: { quantity: "-5", unitCost: "2" },
+        lots: [{ date: "2026-12-01", quantity: "5", unitPrice: "3" }],
+        lastPrice: "4",
+      } as never,
+    );
+    // 5 × 3, puis 5 au dernier prix connu : 15 + 20.
+    expect(v.value?.toFixed()).toBe("35.00");
+  });
+
+  it("service absent des ventes : le motif parle du service, pas du canal", () => {
+    const { byService } = computeSalesMetrics({
+      period: nov,
+      sales: [
+        {
+          id: "l1",
+          establishmentId: "E1",
+          businessDate: "2026-11-02",
+          ticketRef: "T1",
+          amountHt: "10.00",
+          vatRate: "0.1000",
+          vatAmount: "1.00",
+          amountTtc: "11.00",
+          covers: null,
+          paymentMethod: null,
+          status: "real_unvalidated",
+          batchId: "b1",
+          formatVersion: 2,
+        } as SaleLineInput,
+      ],
+      lastSyncAt: null,
+      isDemo: false,
+    });
+    expect(byService.coverage.warnings.join()).toContain("« service »");
+    expect(byService.coverage.warnings.join()).not.toContain("canal");
+  });
+
+  it("contrat à 35 h pile : ni heures supplémentaires, ni temps partiel", () => {
+    const texte = (weeklyHours: string) =>
+      JSON.stringify(
+        contractDoc(
+          { companyName: "Exemple", establishmentName: "Exemple", siret: "98765432100011", city: "Paris" } as never,
+          { gender: "F", firstName: "Lucie", lastName: "Fictive", birthName: "Fictive" } as never,
+          {
+            id: "c",
+            kind: "cdi",
+            startDate: "2026-12-01",
+            position: "Serveuse",
+            category: "employe",
+            weeklyHours,
+          } as never,
+        ),
+      );
+    const clauses = (h: string) => [
+      texte(h).includes("au-delà de 35 heures par semaine"),
+      texte(h).includes("Le contrat est à temps partiel"),
+    ];
+    expect(["34.5", "35", "35.5"].map(clauses)).toEqual([
+      [false, true],
+      [false, false],
+      [true, false],
+    ]);
+  });
+
+  it("plan sanitaire : eau du réseau public sans demande d'analyse, puits avec ; fréquence de nettoyage en toutes lettres", () => {
+    const eau = (waterSource: string) =>
+      JSON.stringify(eauDechets({ profile: { waterSource, waterNote: "Forage", wasteNote: null } } as never)).includes(
+        "analyses de potabilité",
+      );
+    expect([eau("reseau_public"), eau("autre")]).toEqual([false, true]);
+    expect([freqLabel("semaine"), freqLabel("inconnue")]).toEqual(["Chaque semaine", "inconnue"]);
+  });
+
+  it("deux embauches : l'alerte de l'ancienne passe devant la récente en règle", () => {
+    const e = (hiredOn: string, status: PieceStatus) => ({
+      hiredOn,
+      pieces: [{ code: "dpae" as const, status, detail: hiredOn }],
+    });
+    expect(mergeHirePieces([e("2026-11-01", "ok"), e("2026-09-01", "alerte")])[0]).toMatchObject({
+      status: "alerte",
+      detail: "2026-09-01",
+    });
+  });
+
+  it("achats : dernier jour compté, huit semaines d'habitudes, expéditeur partagé par deux fournisseurs", () => {
+    expect(["2026-11-01", "2026-11-30", "2026-12-01"].map((d) => inPeriod(d, nov))).toEqual([true, true, false]);
+    expect(HABIT_WINDOW_DAYS).toBe(7 * 8);
+    const f = (id: string, email: string) => ({ id, email, orderEmail: null });
+    const deux = [f("a", "ventes@exemple.test"), f("b", "ventes@exemple.test")];
+    expect(supplierFromSender(deux, "ventes@exemple.test")).toBeNull();
+    expect(supplierFromSender(deux.slice(0, 1), "ventes@exemple.test")?.id).toBe("a");
+  });
+
+  it("fiche fournisseur : un SIRET écrit avec d'autres séparateurs n'est pas proposé une seconde fois", () => {
+    const plan = (key: "siret" | "vatNumber" | "postalCode", a: string, b: string) =>
+      planSupplierFill({ [key]: a }, { [key]: b }).conflicts.length;
+    expect([
+      plan("siret", "987.654.321/00011", "98765432100011"),
+      plan("vatNumber", "FR 12-987654321", "FR12987654321"),
+      plan("postalCode", "75 001", "75001"),
+      plan("siret", "98765432100011", "98765432100012"),
+    ]).toEqual([0, 0, 0, 1]);
+  });
+
+  it("adresse de la photo d'un rappel gardée jusqu'à 500 caractères", () => {
+    const image = (n: number) =>
+      parseRecall({
+        id: 1,
+        date_publication: "2026-12-01T15:51:28+00:00",
+        categorie_produit: "alimentation",
+        libelle: "Pizza",
+        liens_vers_les_images: "https://rappel.conso.gouv.fr/image/".padEnd(n, "1"),
+      } as never)!.imageUrl;
+    expect([image(500)?.length, image(501)?.length]).toEqual([500, 500]);
   });
 });
