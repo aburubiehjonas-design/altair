@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { PageDescription } from "@/components/ui/page-description";
 import { CatalogueImport } from "./catalogue-import";
@@ -8,7 +9,9 @@ import { PackageImport } from "./package-import";
 export const metadata: Metadata = { title: "Importer mes fournisseurs" };
 
 export default async function ImportSuppliersPage() {
-  await requirePage("purchases.manage");
+  const s = await requirePage("purchases.manage");
+  // Retirer les anciens prix touche tous les restaurants : même règle que l'import (C13-018, CMD-382).
+  const canReplace = await coversAllEstablishments(s.ctx);
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Importer mes fournisseurs et mes articles" />
@@ -35,7 +38,7 @@ export default async function ImportSuppliersPage() {
             photo automatique. Le logo de chaque fournisseur est cherché sur son propre site.
           </PageDescription>
         </div>
-        <CatalogueImport />
+        <CatalogueImport canReplace={canReplace} />
       </Card>
     </>
   );

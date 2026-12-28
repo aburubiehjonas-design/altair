@@ -76,6 +76,7 @@ import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 import { Pager } from "@/components/ui/pager";
 import { nombre } from "@/lib/format/nombre";
+import { pageDemandee } from "@/lib/format/pagination";
 import { photoSubject } from "@/lib/google-posts/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
@@ -526,6 +527,9 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
  * Statistiques réunies (v0.569, demande du porteur du 18/12/2026) : Instagram et Facebook sur une seule page, avec le total
  * des deux réseaux puis le détail de chacun. Les onglets « Statistiques » d'Instagram et de Facebook mènent ici.
  */
+/** Publications par page du tableau des statistiques, une ligne par réseau. */
+const STATS_PAR_PAGE = 50;
+
 export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const args = [s.ctx, scope.establishmentIds, scope.period.from, scope.period.to] as const;
@@ -539,6 +543,9 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
   const rows = all.posts.flatMap((p) =>
     (["instagram", "facebook"] as const).filter((n) => p.networks.includes(n)).map((n) => ({ p, n })),
   );
+  // Une année de publications s'écrivait deux fois, en cartes et en tableau : 3 Mo (C10-138). Les chiffres du haut comptent tout.
+  const { page, pages, debut } = pageDemandee(sp.p, rows.length, STATS_PAR_PAGE);
+  const shown = rows.slice(debut, debut + STATS_PAR_PAGE);
   // Rien de publié ni de lu : un seul encadré au lieu d'une vingtaine de « Donnée manquante » (audit Marketing MKA-02).
   const nothing = rows.length === 0 && [...all.figures, ...ig.figures, ...fb.figures].every((f) => f.value === null);
   return (
@@ -614,7 +621,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
             <>
               {/* Au téléphone, une carte par publication : le tableau de huit colonnes défilait sur le côté (C04-027). */}
               <ul className="space-y-2 md:hidden" data-stats-cards>
-                {rows.map(({ p, n }) => (
+                {shown.map(({ p, n }) => (
                   <li key={`${p.id}-${n}`} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
                     <Link href={`/reseaux-sociaux/${p.id}`} className="block text-sm font-semibold hover:text-accent">
                       {p.visualTitle ?? (apercu(texteSur(p, n), 40) || kindLabel(p.kind))}
@@ -664,7 +671,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map(({ p, n }) => (
+                    {shown.map(({ p, n }) => (
                       <tr key={`${p.id}-${n}`}>
                         <td className="min-w-48">
                           <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
@@ -698,6 +705,20 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                   </tbody>
                 </table>
               </Card>
+              <Pager
+                className="mt-4"
+                page={page}
+                pages={pages}
+                label="Pages des publications"
+                href={(n) =>
+                  `/reseaux-sociaux/statistiques?${new URLSearchParams({
+                    e: scope.selection,
+                    from: scope.period.from,
+                    to: scope.period.to,
+                    ...(n > 1 ? { p: String(n) } : {}),
+                  })}`
+                }
+              />
             </>
           )}
         </>

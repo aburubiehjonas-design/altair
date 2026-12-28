@@ -9,7 +9,7 @@ export const DROITS_EN_PLUS: Record<string, readonly Permission[]> = {
   "/achats/accueil": ["stock.view"],
   "/achats/avoirs/nouvelle": ["purchases.view"],
   "/achats/catalogue": ["stock.view"],
-  "/achats/commandes/nouvelle": ["purchases.view"],
+  "/achats/commandes/nouvelle": ["purchases.view", "stock.view"],
   "/achats/etablissements": ["purchases.view"],
   "/achats/mercuriales/importer": ["purchases.view"],
   "/achats/mercuriales/recues": ["purchases.view"],
@@ -62,6 +62,13 @@ export function premierePageAchats(sujet: PermissionSubject): string {
   if (stock) return "/stocks/inventaires";
   return hasPermission(sujet, "recipes.view") ? "/menus" : "/achats/accueil";
 }
+
+/**
+ * « Commander » lit aussi le stock (quantités, produits du fournisseur) : sans ce droit, le bouton menait à un refus et le bon
+ * restait vide (CMD-379). null : ce compte ne commande pas, aucun bouton.
+ */
+export const pageCommander = (sujet: PermissionSubject): string | null =>
+  hasPermission(sujet, "purchases.manage") && !droitManquant(sujet, "/achats/catalogue") ? "/achats/catalogue" : null;
 
 type Entree = { href: string; children?: { href: string }[] };
 

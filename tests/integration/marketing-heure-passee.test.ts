@@ -4,10 +4,15 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { createGooglePost } from "@/lib/services/marketing/google-posts";
 import { createGroupCampaign } from "@/lib/services/marketing/group-campaigns";
 import { parisDay } from "@/lib/social/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
+process.env.GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret";
+process.env.APP_URL = "https://altair.test";
 
 let ctx: AccessContext;
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined, refresh: () => undefined }));
@@ -47,6 +52,24 @@ beforeAll(async () => {
   ctx = t.ctx;
   const co = await createCompany(ctx, { legalName: "Heure passée SAS" });
   est = (await createEstablishment(ctx, { companyId: co.id, name: "Le Comptoir" })).id;
+  // Fiche Google reliée : sans elle, l'écran dit pourquoi l'actualité attend, pas quand elle part.
+  await db.insert(schema.integrationConnections).values([
+    {
+      organizationId: ctx.organizationId,
+      establishmentId: null,
+      provider: GOOGLE_ACCOUNT_PROVIDER,
+      status: "connected",
+      secretEnc: sealGoogleTokens({ accessToken: "jeton", refreshToken: "1//test", expiresAt: "2030-01-01T00:00:00Z" }),
+      publicConfig: { connectedBy: t.userId, businessProfile: true, scopes: [] },
+    },
+    {
+      organizationId: ctx.organizationId,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: { accountName: "accounts/1", locationName: "accounts/1/locations/10", title: "Le Comptoir" },
+    },
+  ]);
 });
 afterAll(() => pool.end());
 
@@ -74,6 +97,14 @@ describe("heure passée", () => {
     expect((await updateGooglePostAction(IDLE, form({ ...saisie, scheduledFor: demain }))).message).toBe(
       "Actualité modifiée.",
     );
+    // Compte coupé : plus de départ promis.
+    const IC = schema.integrationConnections;
+    const compte = (status: "connected" | "error") =>
+      db.update(IC).set({ status }).where(eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER));
+    await compte("error");
+    await remise("brouillon", passee);
+    expect((await approveGooglePostAction(IDLE, form({ id }))).message).toMatch(/^Actualité validée, en attente\. /);
+    await compte("connected");
   });
 
   it("Instagram et Facebook : une publication en échec corrigée annonce son départ immédiat", async () => {

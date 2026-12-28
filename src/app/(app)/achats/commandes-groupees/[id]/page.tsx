@@ -84,7 +84,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         <div className="mb-4" data-closed-delivery>
           <Alert
             tone="warning"
-            title={`${closed.length > 1 ? "Restaurants notés fermés" : "Restaurant noté fermé"} le jour de la livraison : ${closed.map((c) => `${c.name} le ${day(c.date)}`).join(", ")}. ${draft ? "Changez la date" : "Demandez un autre jour au fournisseur"}, ou prévoyez quelqu'un pour recevoir la livraison.`}
+            title={`${closed.length > 1 ? "Restaurants notés fermés" : "Restaurant noté fermé"} le jour de la livraison : ${closed.map((c) => `${c.name} le ${day(c.date)}`).join(", ")}.${manage ? ` ${draft ? "Changez la date" : "Demandez un autre jour au fournisseur"}, ou prévoyez quelqu'un pour recevoir la livraison.` : ""}`}
           />
         </div>
       )}

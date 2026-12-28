@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { permissionsForModuleRoles } from "@/lib/auth/module-roles";
 import { lienOuvrable, PAGES_RESERVEES } from "@/lib/auth/lien-ouvrable";
+import { sansPageRefusee } from "@/lib/services/steering/ialtair-echange";
 
 describe("liens vers une page réservée", () => {
   it.each(PAGES_RESERVEES.filter((r) => !r.ou).map((r) => [r.page, r.droit] as const))(
@@ -42,6 +43,57 @@ describe("liens vers une page réservée", () => {
       expect(lienOuvrable("staff", page), page).toBeNull();
     expect(lienOuvrable("staff", "/administratif/pannes")).toBe("/administratif/pannes");
     expect(lienOuvrable("staff", "https://www.inrs.fr/")).toBe("https://www.inrs.fr/");
+  });
+  it("toute page citée par une réponse d'IA.LTAIR est connue, avec le droit qu'elle exige (C11-182)", () => {
+    const oubliees = new Set<string>();
+    let vues = 0;
+    for (const dossier of ["src/lib/services/steering", "src/lib/ialtair"])
+      for (const f of readdirSync(join(process.cwd(), dossier), { recursive: true, encoding: "utf8" })) {
+        if (!f.endsWith(".ts")) continue;
+        const code = readFileSync(join(process.cwd(), dossier, f), "utf8");
+        for (const [, page] of code.matchAll(/["`](\/[a-z][a-z0-9/-]*)/g)) {
+          const fichier = join(process.cwd(), "src/app/(app)", page!, "page.tsx");
+          if (!existsSync(fichier) || !/requirePage\("/.test(readFileSync(fichier, "utf8"))) continue;
+          vues++;
+          // Une fiche (« /menus/ » suivi de son identifiant) dépend du sujet, déjà filtré par droit.
+          if (!page!.endsWith("/") && !PAGES_RESERVEES.some((r) => r.page === page)) oubliees.add(`${page} (${f})`);
+        }
+      }
+    expect(vues).toBeGreaterThan(100);
+    expect([...oubliees]).toEqual([]);
+  });
+  it("le chef n'a aucun bouton vers les factures, la banque ou les commissions (C11-182)", () => {
+    for (const page of [
+      "/achats/factures?e=1",
+      "/banque/mouvements?voir=toutes",
+      "/finance/commissions",
+      "/reseaux-sociaux",
+    ])
+      expect(lienOuvrable("chef", page), page).toBeNull();
+    expect(lienOuvrable("chef", "/rh/fin-de-mois")).toBeNull();
+    expect(lienOuvrable("chef", "/pointeuse/emargement?e=1")).toBe("/rh/presence?e=1");
+    expect(lienOuvrable("accountant", "/rh/fin-de-mois?e=1")).toBe("/rh/fin-de-mois?e=1");
+    expect(lienOuvrable("owner", "/achats/factures?e=1")).toBe("/achats/factures?e=1");
+    expect(lienOuvrable("cuisine", "/mon-planning")).toBeNull();
+    expect(lienOuvrable("staff", "/mon-planning")).toBe("/mon-planning");
+  });
+  it("dans une réponse, le lien refusé d'un constat s'en va et le constat reste (C11-182)", () => {
+    const bloc = {
+      sujet: "alertes",
+      titre: "À faire",
+      portee: null,
+      texte: "Deux points.",
+      certitude: "sure",
+      constats: [
+        { ton: "alerte", titre: "Factures", texte: "2 en retard", lien: { href: "/achats/factures", label: "Voir" } },
+        { ton: "info", titre: "Stock", texte: "Inventaire", lien: { href: "/stocks/inventaires", label: "Voir" } },
+      ],
+    } as unknown as Parameters<typeof sansPageRefusee>[0];
+    const c = sansPageRefusee(bloc, "chef" as never).constats!;
+    expect(c.map((x) => [x.titre, x.lien?.href])).toEqual([
+      ["Factures", undefined],
+      ["Stock", "/stocks/inventaires"],
+    ]);
   });
   it("comptes limités à un seul module : aucun lien vers les avis, l'équipe ou le stock (C08-081)", () => {
     const seul = (code: "marketing" | "finance") => ({

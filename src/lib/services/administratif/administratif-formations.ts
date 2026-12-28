@@ -31,7 +31,7 @@ const sameAs = (r: { employeeId: string; category: string; title: string }) =>
   `${r.employeeId}|${r.category}${r.category === "securite" ? `|${cleNom(r.title) || r.title.trim()}` : ""}`;
 
 async function rowsOf(organizationId: string, establishmentId: string, dbx: DB) {
-  return dbx
+  const rows = await dbx
     .select({
       id: T.id,
       employeeId: T.employeeId,
@@ -56,6 +56,12 @@ async function rowsOf(organizationId: string, establishmentId: string, dbx: DB) 
       ),
     )
     .orderBy(desc(T.doneOn), desc(T.createdAt), asc(T.id));
+  // Date de fin enregistrée avec une année mal tapée : le renouvellement connu prend sa place, sinon plus aucun rappel (C06-353).
+  return rows.map((r) => {
+    const usual =
+      r.doneOn && yearTooFar(r.doneOn, r.validUntil) ? trainingRenewal(r.category as SafetyTraining, r.doneOn) : null;
+    return usual ? { ...r, validUntil: usual } : r;
+  });
 }
 
 /** Formations encore valables de référence : la plus récente de chaque nature, par salarié. */

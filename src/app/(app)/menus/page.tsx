@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LayoutGrid, Settings2 } from "lucide-react";
 import { allergenLabel } from "@/lib/recipes/allergens";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
@@ -69,6 +70,8 @@ export default async function MenusPage({
   ]);
   const recipes = all.filter((r) => (archived ? r.recipe.archivedAt : true));
   const canManage = hasPermission(s.ctx, "recipes.manage");
+  // Une fiche se compose avec les produits du stock : sans ce droit, « Nouvelle fiche » menait à un refus (CMD-379).
+  const canCreate = canManage && !droitManquant(s.ctx, "/menus/nouvelle");
 
   // Rangement par catégorie, dans l'ordre de la carte ; une fiche sans catégorie choisie est rangée d'après son nom.
   const byId = new Map<string, Group>(
@@ -205,7 +208,7 @@ export default async function MenusPage({
                   Importer (Excel)
                 </Link>
               )}
-              {canManage && (
+              {canCreate && (
                 <Link href="/menus/nouvelle" className={buttonClass()}>
                   Nouvelle fiche
                 </Link>
@@ -222,7 +225,7 @@ export default async function MenusPage({
               <EmptyState
                 title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
                 action={
-                  !archived && canManage ? (
+                  !archived && canCreate ? (
                     <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>
                       Créer une fiche
                     </Link>
@@ -270,7 +273,7 @@ export default async function MenusPage({
       <div className="lg:hidden" data-recipe-cards>
         <ModuleHeader
           title="Fiches techniques"
-          addHref={canManage ? "/menus/nouvelle" : undefined}
+          addHref={canCreate ? "/menus/nouvelle" : undefined}
           addLabel="Nouvelle fiche"
         />
         {search}
@@ -285,7 +288,7 @@ export default async function MenusPage({
           <EmptyState
             title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
             action={
-              !archived && canManage ? (
+              !archived && canCreate ? (
                 <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>
                   Créer une fiche
                 </Link>

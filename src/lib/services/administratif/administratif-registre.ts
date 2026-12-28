@@ -115,6 +115,7 @@ export async function safetyRegister(
         last: null,
         state: "never" as const,
         days: null,
+        corrected: false,
         kind: "controle" as const,
       })),
   ].map((l) => ({
@@ -293,14 +294,16 @@ export async function registerOverdue(
       (x) => x.kind === kind && (kind !== "controle" || (isSafetyTopic(x.topic) && !retired.includes(x.topic))),
     );
     const reworks = openReworks(mine);
-    return latestByTopic(mine, [], today).flatMap((l) => {
+    return latestByTopic(kind, mine, [], today).flatMap((l) => {
       const rework = reworks.get(l.key);
       const last = l.last!;
       // Un rapport déposé est déjà rappelé par sa pièce (Documents), sauf si la date vient d'une saisie et pas du rapport.
+      // Année mal tapée sur le rapport : Documents le croit valable, seul le registre peut encore prévenir (C06-353).
       const mineToRemind =
-        last.source === "saisie"
+        l.corrected ||
+        (last.source === "saisie"
           ? within === undefined || !last.followed
-          : !last.documentExpires && last.nextDueOn !== proposedNextDue(kind, last.topic, last.performedOn);
+          : !last.documentExpires && last.nextDueOn !== proposedNextDue(kind, last.topic, last.performedOn));
       const late = l.state === "expired" && mineToRemind;
       const soon = !late && !rework && within !== undefined && mineToRemind && l.days !== null && l.days <= within;
       if (!late && !rework && !soon) return [];

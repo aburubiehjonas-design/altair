@@ -237,7 +237,7 @@ export function ProductsCard({ d: { items, orders, group: g }, manage }: { d: Gr
             ? "Aucun bon actif dans cette commande."
             : draft && manage
               ? "Les bons sont vides : aucune quantité n'est à recommander chez ce fournisseur pour cette date, ou les produits ont été retirés. Touchez « Compléter » à côté d'un établissement pour ajouter ses produits : la validation apparaîtra ensuite ici."
-              : "Aucun produit pour l'instant : complétez les bons des établissements."}
+              : "Aucun produit pour l'instant."}
         </p>
       ) : (
         <ul className="divide-y divide-border text-sm">

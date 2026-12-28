@@ -342,10 +342,16 @@ export const marge: Reponseur = async (d) => {
     !absent(r.grossMargin) && nbJours(p.period) > 1 && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte)
       ? `Environ ${formatEUR(Money.of(r.grossMargin.value!).div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
       : "";
+  // « Marge brute par couvert » : répartie sur les couverts servis (C19-451).
+  const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
+  const parCouvert =
+    !absent(r.grossMargin) && servis?.gt(0) && /(?<= |^)par (?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
+      ? `Environ ${formatEUR(Money.of(r.grossMargin.value!).div(servis).round())} HT de marge brute par couvert, pour ${valeur(r.covers)} couverts. `
+      : "";
   return blocChiffres("marge", d, p, {
     texte: absent(r.grossMargin)
       ? (plusTard ?? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période.")
-      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}${sansEcart}`,
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}${parCouvert}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}${sansEcart}`,
     points: [...(e && !d.contre ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
     ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),
     chiffres: [k("grossMargin"), k("grossMarginRate"), k("costOfGoods", true)],

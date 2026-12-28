@@ -36,9 +36,14 @@ const CLIENT_OPEN_PATHS = [
 /**
  * Page où conduire un restaurant qui ouvre une page réservée à l'administration ALTAIR (v0.539, ACH-02) : la page la plus
  * proche qu'il peut ouvrir, avec « ?reservee=1 » pour l'expliquer, au lieu de « Page introuvable ».
+ * C11-181 : trois adresses ont leur équivalent chez le restaurant, et bien des réponses et des liens y envoient. Il s'ouvre
+ * sans l'explication, qui faisait croire à un refus : factures (`facturesOuvertes` : Finance visible et permise), stock, Achats.
  */
-export function reservedPageFallback(href: string): string {
-  const path = href.split(/[?#]/)[0]!;
+export function reservedPageFallback(href: string, facturesOuvertes = false): string {
+  const [path = "", search = ""] = href.split("#")[0]!.split("?");
+  if (path === "/achats/factures" && facturesOuvertes) return `/finance/factures${search ? `?${search}` : ""}`;
+  if (path === "/stocks") return "/stocks/inventaires";
+  if (path === "/achats") return "/achats/accueil";
   const target = under(path, "/achats/factures")
     ? "/achats/avoirs"
     : under(path, "/stocks")

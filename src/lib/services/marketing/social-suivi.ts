@@ -15,6 +15,10 @@ const FAILED_DAYS = 7;
 /** Publications à valider dont l'heure est passée : cherchées jusqu'à 60 jours en arrière. */
 export const LATE_APPROVAL_DAYS = 60;
 
+/** À valider, et pas oubliée depuis 60 jours : le même nombre sur l'accueil, « Aujourd'hui », la page et le message (C04-393). */
+export const stillToApprove = (now: Date) =>
+  and(eq(P.status, "a_valider"), gte(P.scheduledAt, new Date(now.getTime() - LATE_APPROVAL_DAYS * 86_400_000)));
+
 export async function failedPosts(
   ctx: AccessContext,
   establishmentId: string,
@@ -89,14 +93,7 @@ export async function postsToApprove(
   return dbx
     .select({ id: P.id })
     .from(P)
-    .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        eq(P.establishmentId, est.id),
-        eq(P.status, "a_valider"),
-        gte(P.scheduledAt, new Date(now.getTime() - LATE_APPROVAL_DAYS * 86_400_000)),
-      ),
-    )
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), stillToApprove(now)))
     .orderBy(asc(P.scheduledAt))
     .limit(100);
 }
