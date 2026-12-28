@@ -42,6 +42,20 @@ describe("retrait pendant une saisie en ligne", () => {
     await expect(releve(cave, annexe)).rejects.toThrow(/introuvable ou archivé/);
   });
 
+  it("C01-397 : un poste ou une zone retirés du plan ne se modifient plus en silence depuis une page restée ouverte", async () => {
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Plonge" });
+    const evier = await poste(zone.id, "Évier");
+    const renommer = () => saveCleaningTask(A.ctx, evier, { zoneId: zone.id, name: "Évier double", frequency: "jour" });
+    await archiveCleaning(A.ctx, "task", evier, true);
+    await expect(renommer()).rejects.toThrow(/poste a été retiré du plan/);
+    await archiveCleaning(A.ctx, "task", evier, false);
+    expect((await renommer()).name).toBe("Évier double");
+    await archiveCleaning(A.ctx, "zone", zone.id, true);
+    await expect(saveZone(A.ctx, zone.id, { establishmentId: est, name: "Laverie" })).rejects.toThrow(
+      /zone a été retirée du plan/,
+    );
+  });
+
   it("les postes nettoyés sont enregistrés sans celui retiré du plan", async () => {
     const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Cuisine" });
     const zoneAnnexe = await saveZone(A.ctx, null, { establishmentId: autre, name: "Annexe" });

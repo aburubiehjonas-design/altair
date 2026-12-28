@@ -293,6 +293,52 @@ describe("températures relevées à la réception → registre HACCP (v0.250)",
     expect(await recordReceptionTemperatures(A.ctx, po, [])).toBeNull();
   });
 
+  it("C01-395 : produit trop chaud refusé (quantité 0) : le refus déclaré est écrit, l'écart reste à fermer", async () => {
+    const chaud = async (recu: { saumon: [string, string]; beurre: [string, string] }) => {
+      const { po, lines } = await deliver(sup, recu);
+      return (await recordReceptionTemperatures(A.ctx, po, [
+        { lineId: lines[0]!, category: "poisson", temperature: "9" },
+      ]))!;
+    };
+    const refus = "Produit non conforme refusé à la livraison, quantité reçue 0 : Saumon frais.";
+    const partie = await chaud({ saumon: ["0", "20"], beurre: ["5", "8"] });
+    expect([partie.decision, partie.correctiveAction, partie.conform]).toEqual(["accepte_reserve", refus, false]);
+    const [ligne] = await db
+      .select()
+      .from(schema.receptionControlLines)
+      .where(eq(schema.receptionControlLines.controlId, partie.id));
+    expect([ligne!.conform, ligne!.note]).toEqual([false, "Refusé à la livraison (quantité reçue : 0)"]);
+    const [gap] = await db
+      .select()
+      .from(schema.haccpCorrectiveActions)
+      .where(eq(schema.haccpCorrectiveActions.sourceId, partie.id));
+    expect(gap).toMatchObject({ source: "reception", closedAt: null });
+    // Rien n'a été gardé : la livraison entière est refusée.
+    const tout = await chaud({ saumon: ["0", "20"], beurre: ["0", "8"] });
+    expect([tout.decision, tout.correctiveAction]).toEqual(["refuse", refus]);
+    // Gardé : la décision reste à compléter.
+    const garde = await chaud({ saumon: ["2", "20"], beurre: ["5", "8"] });
+    expect([garde.decision, garde.correctiveAction]).toEqual(["accepte_reserve", TEMPERATURE_ACTION]);
+  });
+
+  it("C01-396 : une livraison de plus de 100 produits mesurés entre au registre", async () => {
+    const c = await createReceptionControl(A.ctx, {
+      establishmentId: est,
+      supplierId: sup,
+      decision: "accepte",
+      lines: Array.from({ length: 130 }, (_, i) => ({
+        label: `Produit ${i + 1}`,
+        category: "laitier",
+        temperature: "3",
+      })),
+    });
+    const rows = await db
+      .select({ id: schema.receptionControlLines.id })
+      .from(schema.receptionControlLines)
+      .where(eq(schema.receptionControlLines.controlId, c.id));
+    expect([c.conform, rows.length]).toEqual([true, 130]);
+  });
+
   it("C01-081 : emballage abîmé sans aucune température : au registre, écart ouvert et responsables prévenus", async () => {
     const { po, lines } = await deliver(sup, { saumon: ["10", "20"], beurre: ["5", "8"] });
     const c = (await recordReceptionTemperatures(A.ctx, po, [], new Date(), db, {
