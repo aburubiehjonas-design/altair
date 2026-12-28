@@ -354,3 +354,29 @@ export async function recalledLotNotice(ctx: AccessContext, lot: string, dbx: DB
     return null;
   }
 }
+
+/** Lots reçus sur une commande et rappelés par le fournisseur (C01-387) : rien ne le disait à la réception. */
+export async function recalledOrderLots(ctx: AccessContext, orderId: string, dbx: DB = defaultDb): Promise<string[]> {
+  assertPermission(ctx, "haccp.view");
+  const S = schema.stockExpiryLots,
+    OL = schema.purchaseOrderLines,
+    RC = schema.receptionControls,
+    RL = schema.receptionControlLines;
+  const [stock, register] = await Promise.all([
+    dbx
+      .select({ lot: S.lotNumber })
+      .from(S)
+      .innerJoin(OL, eq(OL.id, S.orderLineId))
+      .where(and(eq(S.organizationId, ctx.organizationId), eq(OL.orderId, orderId), isNull(S.closedAt))),
+    dbx
+      .select({ lot: RL.lotNumber })
+      .from(RL)
+      .innerJoin(RC, eq(RC.id, RL.controlId))
+      .where(and(eq(RC.organizationId, ctx.organizationId), eq(RC.purchaseOrderId, orderId), isNull(RC.cancelledAt))),
+  ]);
+  return recalledLots(
+    ctx,
+    [...stock, ...register].map((x) => x.lot),
+    dbx,
+  );
+}
