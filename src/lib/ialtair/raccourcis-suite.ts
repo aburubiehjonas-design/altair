@@ -147,6 +147,27 @@ export const raccourcisMargesEtReservations = (texte: string): string =>
       /^(?:mes |les )?encaissements (?:totaux )?(?:(?:par|chaque) mois|mois par mois|mensuels?)(?= |$)(?! (?:en|par) (?:carte|cb|espece|liquide|cheque|ticket|titre|virement|ligne))/,
       "ventes par mois",
     )
+    // « Combien j'ai fait de plus que l'an dernier en novembre » : les ventes, et non les achats (C19-452).
+    .replace(
+      /^combien (?:est ce que )?(?:j ai|on a|nous avons) fait (?:de|en) (?:plus|moins)(?: (?:que |qu en |qu |par rapport (?:a |au |aux )))?(?= |$|l |le |la |les |en |ce |cette |\w+$)/,
+      (m) => (/ (?:que |qu |qu en |a |au |aux )$/.test(m) ? "ca par rapport a " : "ca"),
+    )
+    // « Top 3 des mois », « top 5 des jours en novembre » : les journées ou les mois, et non les plats (C19-453).
+    .replace(
+      /^(?:mon |le |mes )?top (\d{1,2}) (?:de |des |de mes )?(?:meilleure?s )?(jour|journee|mois|semaine)s?(?: de vente)?(?= |$)/,
+      (_, n: string, quoi: string) =>
+        quoi === "mois" ? "ventes par mois" : quoi === "semaine" ? "ventes par semaine" : `mes ${n} meilleurs jours`,
+    )
+    // « Masse salariale par heure travaillée » : le coût d'une heure (C19-453).
+    .replace(
+      /^(?:ma |la )?(?:masse salariale|salaires?) par heure(?: travaillee| de travail)?(?= |$)/,
+      "cout horaire moyen de l equipe",
+    )
+    // « Ticket moyen par service », « quel service a le meilleur ticket moyen » : le midi face au soir (C19-449).
+    .replace(
+      /^(?:mon |le )?(ticket moyen|panier moyen) (?:par|de chaque|selon le) service(?= |$)|^quel service (?:a|fait) (?:le |mon )?(?:meilleur|plus gros|plus haut|plus bas) (?:ticket|panier)(?: moyen)?(?= |$)/,
+      "ticket moyen le midi et le soir",
+    )
     .replace(
       /^quel (?:est|etait|a ete) (?:mon |le )?(?:plus (?:mauvais|faible)|pire|moins bon) mois(?: de vente)?(?= |$)(?!.*(?:pour|en terme))/,
       "ventes par mois",
@@ -226,10 +247,30 @@ export const raccourcisMargesEtReservations = (texte: string): string =>
       /^combien (?:(?:il |ca )?(?:me |nous )?reste(?: t il)?|(?:j ai|on a|ai je)) (?:encore )?(?:a|pour) (?:depenser|acheter|commander)(?: (?:en|pour|d|de|des|les|mes))?(?: (?:achats|marchandises|nourriture|courses))?(?= |$)/,
       "budget achats",
     )
+    // « Factures en retard de paiement de Metro » : en retard, tout simplement (C19-454).
+    .replace(
+      /^((?:quelles? (?:sont )?)?(?:les |mes |la )?factures? en retard) (?:de |du )?(?:paiement|reglement)(?= |$)/,
+      "$1",
+    )
+    // « Factures en retard de novembre » : les factures à payer, et non des achats de « retard » (C19-454).
+    .replace(
+      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? en retard (?:de |en |du mois de |d )(?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
+      "factures impayees de ",
+    )
+    // « Combien je dois à Boucherie Martin » : un fournisseur au nom composé (C19-454).
+    .replace(
+      /^combien (?:est ce que )?(?:je |on )?doi[st](?: je| on)?(?: encore)? (?:a |a la |au )(?=(?:boucherie|boulangerie|poissonnerie|cremerie|fromagerie|primeur|grossiste)(?= |$)|(?:cave|maison|epicerie|minoterie|brasserie|societe) \w{3,})/,
+      "factures a payer chez ",
+    )
     // « Factures en retard de chez Metro » : ce qui reste à lui payer. « De novembre » est une date,
     // et aucun fournisseur ne s'appelle « paiement » (C19-438).
     .replace(
       /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?:de chez|chez|de|du) (?!(?:la |ce|cette|l |plus|moins|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|jour|semaine|paiement|reglement))(?=\w{3,})/,
+      "factures a payer chez ",
+    )
+    // « Factures impayées Metro » : ce fournisseur aussi, sans petit mot devant (C19-454).
+    .replace(
+      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?=(?:metro|transgourmet|promocash|pomona|sysco|brake|episaveurs|passionfroid|terreazur|davigel|rungis)(?= |$))/,
       "factures a payer chez ",
     );
 
