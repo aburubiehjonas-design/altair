@@ -15,6 +15,7 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; ou?: P
   { page: "/marketing-aujourdhui/publicite", droit: "marketing.view" },
   { page: "/haccp/releves", droit: "haccp.record", lecture: "/haccp/temperatures" },
   { page: "/haccp/receptions/nouvelle", droit: "haccp.record", lecture: "/haccp/receptions" },
+  { page: "/haccp/heures", droit: "haccp.manage" },
   { page: "/haccp/historique", droit: "haccp.view" },
   { page: "/haccp/nuisibles", droit: "haccp.view" },
   { page: "/haccp/personnel", droit: "haccp.view" },
