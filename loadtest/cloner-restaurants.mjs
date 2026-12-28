@@ -52,7 +52,8 @@ const uniqueText = new Set(
 );
 
 await db.query("SET session_replication_role = replica; SET synchronous_commit = off");
-const map = (e, k) => `md5(${e}::text || ':${k}')::uuid`;
+// Identifiant de la forme attendue par ALTAIR (version 4, variante « a ») : les gestes refusent un autre uuid.
+const map = (e, k) => `overlay(overlay(md5(${e}::text || ':${k}') placing '4' from 13) placing 'a' from 17)::uuid`;
 let total = 0;
 for (let k = first; k < last; k++) {
   await db.query("BEGIN");
