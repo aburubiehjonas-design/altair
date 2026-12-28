@@ -325,6 +325,23 @@ export function chargesWithoutSales(
   return notes.join(" ") || null;
 }
 
+/**
+ * Une ligne en perte ne porte pas d'impôt, mais sa perte réduit celui de la période entière : la somme des lignes dépassait
+ * l'impôt du total sans que la page le dise (C19-496). Null si rien à expliquer ; moins d'un euro : les arrondis.
+ */
+export function taxBelowLines(
+  rows: readonly Pick<ProfitRow, "line">[],
+  total: Pick<ProfitLine, "tax">,
+  granularity: ProfitGranularity,
+): string | null {
+  if (granularity === "hour" || total.tax.value === null) return null;
+  const gap = Money.sum(rows.map((r) => Money.of(r.line.tax.value ?? "0"))).sub(Money.of(total.tax.value));
+  if (!gap.amount.gt(1)) return null;
+  const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
+  const losing = rows.filter((r) => Money.of(r.line.profitBeforeTax.value ?? "0").isNegative()).length;
+  return `${losing ? `${pluriel(losing, unit)} en perte, sans impôt sur ${losing > 1 ? "leurs lignes" : "sa ligne"}. ` : ""}L'impôt du total se calcule sur la période entière : ${formatEUR(gap.round())} de moins que la somme des lignes.`;
+}
+
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
 const minRel = (...r: Reliability[]) => r.reduce((a, b) => (RANK[b] < RANK[a] ? b : a), "high" as Reliability);
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
