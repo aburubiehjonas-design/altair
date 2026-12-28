@@ -2430,6 +2430,40 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
   ],
+  // Tour 157. « Combien de couverts j'attends le 31 ? » : ce qui vient, et non un jour déjà passé.
+  [
+    /^combien de (?:couverts|clients|personnes|monde|gens) (?:est ce que )?(?:j |on |je )(?:attends?|vais avoir|va avoir) ((?:le |la |ce |cette |pour |demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi).*)$/,
+    (m: RegExpExecArray) => `combien de couverts prevus ${m[1]}`,
+  ],
+  [
+    /^(?:(?:il me |il nous |me |nous )?faut |j ai besoin de )?combien de (?:clients?|couverts?|personnes?) (?:il (?:me |nous )?faut )?par jour pour (?:m en sortir|s en sortir|vivre|tenir|gagner ma vie|ne pas perdre(?: d argent)?|payer mes charges|couvrir mes charges)$/,
+    "combien de couverts par jour pour etre rentable",
+  ],
+  [
+    /^il (?:me |nous )?faut combien de (?:clients?|couverts?|personnes?) par jour pour (?:m en sortir|s en sortir|vivre|tenir|gagner ma vie|ne pas perdre(?: d argent)?|payer mes charges|couvrir mes charges)$/,
+    "combien de couverts par jour pour etre rentable",
+  ],
+  // « Je peux embaucher en janvier ? » : un mois à venir n'a pas encore de masse salariale.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:embaucher|recruter|prendre)(?: quelqu un| une? (?:personne|salariee?|serveu(?:r|se)|cuisini(?:er|ere)|commis))? (?:en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|le mois prochain|l annee prochaine|la semaine prochaine|bientot)$/,
+    "je peux embaucher quelqu un",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|veux|voudrais) (?:imprimer|sortir|avoir) (?:le |mon |un )?planning(?: (?:en|sur|au format) (?:pdf|papier|le papier))?$|^planning (?:en pdf|pdf|papier|sur papier|a imprimer)$/,
+    "comment imprimer le planning",
+  ],
+  [
+    /^(?:comment (?:est ce que )?(?:je |on )?(?:peux |peut )?|(?:est ce que )?(?:je |on )(?:peux|peut) )(?:change|changer|modifie|modifier|corrige|corriger) (?:un |des |les |l |le )?(?:horaires?|planning|shifts?|services?) (?:deja |une fois |qui est deja )?(?:publiee?s?|envoyee?s?|publiees)$/,
+    "comment changer un horaire",
+  ],
+  [
+    /^(?:(?:le |la |mon |ma )?(?:wi ?fi|internet|box|connexion(?: internet)?|reseau)(?: du restaurant| du resto)? (?:est |sont )?(?:en panne|coupee?|tombee?|hs|marche plus|ne marche plus)(?: et)? (?:est ce que )?(?:la |ma )?caisse .*|(?:j ai |on a |il y a |y a |je n ai |on n a )?plus (?:de |d )?connexion(?: internet)?|(?:panne|coupure) (?:d |de |du )?(?:internet|wi ?fi|reseau))$/,
+    "le wifi est en panne",
+  ],
+  [
+    /^(?:je |on |le restaurant |mon restaurant )(?:change d adresse|demenage(?: le restaurant)?|vais demenager|va demenager)(?: (?:qui je previens|je previens qui|je dois prevenir qui|je fais quoi|que faire|qui prevenir|il faut prevenir qui))?$/,
+    "le restaurant demenage",
+  ],
   // Tour 156. « La meilleure période pour des travaux ? » : la semaine où l'on perd le moins de ventes.
   [
     /^(?:quelle est |c est quoi |quelle )?(?:la |ma )?(?:meilleure|bonne) (?:periode|semaine|moment|date) (?:de l annee )?pour (?:faire (?:des |les |mes )?travaux|fermer(?: le restaurant)?|(?:prendre |mes |des |nos )*(?:conges|vacances))$|^(?:quelle est |quelle a ete )?(?:la |ma )?semaine (?:la )?plus (?:calme|faible|creuse|basse)(?: de l annee| cette annee)?$/,

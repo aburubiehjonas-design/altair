@@ -201,6 +201,15 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Tour 157. « Mes ventes de vin ce mois-ci », puis « et par rapport à l'an dernier ? » : le même mois, pour ce produit.
+  {
+    mots: seule("(?:compare a |compare |par rapport a )(?:l an dernier|l annee derniere|l an passe|un an avant)"),
+    apres: ["ca"],
+    question: (a) =>
+      a.produit && a.quand && !/annee|(?<= |^)an(?= |$)/.test(a.quand)
+        ? `ventes de ${a.produit} ${a.quand} par rapport a l an dernier`
+        : null,
+  },
   // Tour 155. « Combien me rapporte un couvert ? », puis « une fois tout payé ? » : ce qui reste par couvert.
   {
     mots: seule(
@@ -3597,6 +3606,46 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // Tour 157.
+  {
+    mots: seule("(?:pour )?(?:a |un jeune de |un apprenti de )?(\\d{2}) ans"),
+    dite: /(?=.*(?<= |^)(?:apprentie?s?|mineure?s?|\d{2} ans)(?= |$)).*(?<= |^)(?:heures?|\d+ ?h|soir|nuit|minuit)(?= |$)/,
+    question: (m) =>
+      Number(m[1]) < 18 ? `travail d un mineur de ${m[1]} ans le soir` : "les heures de nuit payees combien",
+  },
+  {
+    mots: seule("(?:c etait |c est |ca tombait |ca tombe )?quel jour(?: de la semaine)?(?: c etait| c est)?"),
+    dite: /(?<= |^)(?:\d{1,2}|1er) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/,
+    question: (_m, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:ca |cela )?(?:me |nous |m |ca )?(?:coute|couterait|revient|fait|ferait)?(?: a)? ?combien (?:par an|sur un an|a l annee|sur l annee)|(?:et )?(?:par an|sur un an|a l annee)",
+    ),
+    dite: /(?=.*(?<= |^)(?:augment\w*|hausse)(?= |$)).*(?<= )(\d+) (?:euros?|€)/,
+    question: (_m, d) => `combien coute une augmentation de ${/(\d+) (?:euros?|€)/.exec(d)![1]} euros par an`,
+  },
+  {
+    mots: seule(
+      "(?:je |on )(?:peux|peut) (?:continuer a |quand meme )?servir(?: quand meme| les clients)?|(?:je |on )(?:ferme|fait comment|fais comment|lave a la main)",
+    ),
+    dite: /(?<= |^)(?:lave vaisselle|plonge|machine a laver la vaisselle)(?= |$)/,
+    question: "servir sans lave vaisselle",
+  },
+  {
+    mots: seule(
+      "(?:ca |je |on )?(?:vais |va )?(?:perds?|perdre|perdrais|couterait|coute|ferait perdre)(?: de)? ?(?:combien|quoi)(?: (?:par an|sur un an|a l annee))?|combien (?:je |on |ca me )?(?:perds?|perdrais|coute|couterait)(?: (?:par an|sur un an|a l annee))?",
+    ),
+    dite: /(?=.*(?<= |^)(?:fermer|ferme|fermeture)(?= |$)).*(?<= )(?:le |les |tous les )?(lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?= |$)/,
+    question: (_m, d) => `ca des ${/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.exec(d)![1]}s cette annee`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:combien de (?:serveurs|personnes|gens|monde|salaries)(?: (?:il me faut|il faut|me faut il|faut il|je mets|prevoir))?|il me faut combien de (?:serveurs|personnes|gens|monde|salaries))",
+    ),
+    dite: /^combien de couverts prevus ./,
+    question: (_m, d) => `combien de personnes il me faut ${d.replace("combien de couverts prevus ", "")}`,
+  },
   // Tour 156.
   {
     mots: seule(

@@ -134,6 +134,27 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 157.
+  {
+    si: [/^le restaurant demenage$/],
+    dit: {
+      titre: "Le restaurant change d'adresse",
+      texte:
+        "Commencez avant le déménagement. Si l'adresse de la société change aussi, faites la modification sur le site du guichet unique des formalités des entreprises, avec l'aide de votre comptable. Prévenez la mairie pour la licence d'alcool, et le service vétérinaire du département pour la nouvelle cuisine. Prévenez aussi l'assurance, la banque, les impôts, l'Urssaf, les fournisseurs, l'électricité, le terminal de carte et vos salariés. Terminez par votre fiche Google, votre site et ALTAIR.",
+      page: { href: "/administration", label: "Changer l'adresse dans ALTAIR" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^servir sans lave vaisselle$/],
+    dit: {
+      titre: "Servir sans lave-vaisselle",
+      texte:
+        "Oui, si vous lavez bien à la main : eau très chaude et produit vaisselle, rinçage à l'eau propre, puis séchage à l'air. Un torchon humide salit de nouveau. Prenez un produit prévu pour la vaisselle si vous désinfectez, au dosage de l'étiquette, et rincez. Raccourcissez la carte pour salir moins. Si vous n'avez plus de vaisselle propre ou plus d'eau chaude, arrêtez le service. Appelez le réparateur et notez la panne.",
+      page: { href: "/maintenance/panne", label: "Noter la panne" },
+      certitude: "partielle",
+    },
+  },
   // Tour 156.
   {
     si: [/^quand arrive l argent des titres restaurant$/],
