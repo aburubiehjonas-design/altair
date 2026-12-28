@@ -1,6 +1,13 @@
 # Feuille de route
 
+**28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
+**28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
+**28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
+
+
+**28/12/2026 (v0.3155.0)** : Google, tours 99 à 101 : droits de chaque action essayés, deux personnes sur le même avis ou la même actualité, messages en français (C21-259 à C21-264).
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
+**28/12/2026 (v0.3133.0)** : HACCP, tours 110 à 112 : IA.LTAIR répond sur un produit, un fournisseur, un poste, une personne ou un contrat nommé, et les mêmes chiffres dans l'historique, le dossier, le lien contrôleur et le bilan (C01-412 à C01-424).
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
 **28/12/2026 (v0.3127.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
@@ -332,6 +339,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3068.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 126 à 128. HT mal lu écarté quand le TTC est corrigé (C06-302), changements du document unique tous dits (C06-303, C06-304), risque jamais remis en double (C06-305), réponses d'IA.LTAIR sur les réparations et les risques (C06-306 à C06-310).
 - v0.3083.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 129 à 131. Mot redit sur une panne enfin noté (C06-311), doublon signalé en corrigeant une formation (C06-312), réponses d'IA.LTAIR sur les échéances et les règles de sécurité (C06-313 à C06-316).
 - v0.3106.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 132 à 134. Passage de dépanneur manqué dit comme tel (C06-317), réponses d'IA.LTAIR sur la santé au travail, l'évacuation et la commission de sécurité (C06-318 à C06-322).
+- v0.3137.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 135 à 137. Boutons d'IA.LTAIR vers une page interdite retirés (C06-323), questions de sécurité posées par la cuisine et la salle (C06-324 à C06-326), femme enceinte et charges (C06-327), règles de locaux et de santé au travail (C06-328 à C06-331).
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
 - v0.2784.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).

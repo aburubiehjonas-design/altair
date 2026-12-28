@@ -12,7 +12,7 @@ type Liste = { rows: EmargementRow[]; e: Emargement; onOpen: (key: string) => vo
 
 /** Cartes : la barre suit la liste ; dès qu'un shift est coché, elle reste au bas de l'écran. */
 function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boolean }) {
-  const { msg, pending, chosen, blocked, validate } = e;
+  const { msg, pending, chosen, blocked, byHand, validate } = e;
   return (
     <div
       className={cn(
@@ -24,6 +24,7 @@ function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boole
       <p className="text-sm text-muted">
         {chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}
         {blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}
+        {byHand ? ` · ${byHand} à cocher à part (fin de pause oubliée)` : ""}
       </p>
       {msg && (
         <p role="status" className={`text-sm font-medium ${msg.ok ? "text-success" : "text-warning"}`}>
@@ -44,7 +45,7 @@ function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boole
 
 /** Téléphone et tablette (v0.894) : une carte par shift. Avant, les heures réelles étaient hors de l'écran. */
 function Cartes({ rows, e, onOpen }: Liste) {
-  const { selectable, allOn, toggleAll, editable, minutesOf } = e;
+  const { selectable, allOn, noBulk, toggleAll, editable, minutesOf } = e;
   return (
     <div className="@5xl:hidden">
       {selectable.length > 1 && (
@@ -52,6 +53,7 @@ function Cartes({ rows, e, onOpen }: Liste) {
           <input
             type="checkbox"
             checked={allOn}
+            disabled={noBulk}
             onChange={(ev) => toggleAll(ev.target.checked)}
             className="h-5 w-5 accent-[var(--accent)]"
           />
@@ -106,7 +108,7 @@ function Cartes({ rows, e, onOpen }: Liste) {
 }
 
 function Tableau({ rows, e, onOpen }: Liste) {
-  const { selectable, allOn, toggleAll, editable, minutesOf } = e;
+  const { allOn, noBulk, toggleAll, editable, minutesOf } = e;
   return (
     <div className="hidden min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs @5xl:block">
       <table className="w-full min-w-[1000px] text-sm">
@@ -116,8 +118,8 @@ function Tableau({ rows, e, onOpen }: Liste) {
               <input
                 type="checkbox"
                 aria-label="Tout sélectionner"
-                disabled={!selectable.length}
                 checked={allOn}
+                disabled={noBulk}
                 onChange={(ev) => toggleAll(ev.target.checked)}
                 className="h-4 w-4 accent-[var(--accent)]"
               />

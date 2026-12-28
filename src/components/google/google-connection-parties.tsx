@@ -241,7 +241,9 @@ function FicheEtablissement({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold">{e.name}</span>
         {e.location ? (
-          <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge>
+          <Badge tone="success" className="max-w-full !whitespace-normal">
+            {e.title ?? "Fiche Google reliée"}
+          </Badge>
         ) : apiPending ? (
           <Badge tone="warning">Fiche à choisir dès que Google ouvre l&apos;accès</Badge>
         ) : (

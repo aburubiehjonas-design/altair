@@ -5,13 +5,14 @@
  */
 import { deNom } from "@/lib/format/lieu";
 import { fusionner } from "@/lib/web/saisie-fusion";
-import { max, eq } from "drizzle-orm";
+import { and, eq, gt, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
 import { normalizeNir, normalizeIban } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
+import { followEmployeeAddress } from "@/lib/services/core/mail-adresse-corrigee";
 import { noticeIbanChange } from "@/lib/services/account/security-alerts";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
@@ -188,7 +189,7 @@ export async function updateEmployee(
   assertPermission(ctx, "team.manage");
   const vu = await loadEmployee(ctx, id, dbx);
   if (!vu) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-  return dbx.transaction(async (tx) => {
+  const saved = await dbx.transaction(async (tx) => {
     // Fiche tenue : deux changements d'établissement passent l'un après l'autre, chacun depuis l'établissement réel, et les
     // cases non touchées gardent ce qu'un collègue vient d'enregistrer (C12-100).
     const [before] = await tx.select().from(schema.employees).where(eq(schema.employees.id, id)).for("no key update");
@@ -240,6 +241,7 @@ export async function updateEmployee(
       })
       .where(eq(schema.employees.id, id))
       .returning();
+    await followEmployeeAddress(tx, before, row!.email);
     const change = ibanChange(before.ibanEnc, iban);
     if (change) await noticeIbanChange(tx, before, change);
     const redact = (r: typeof before) => ({
@@ -258,4 +260,36 @@ export async function updateEmployee(
     });
     return { ...row!, movedAccess: access, movedSince };
   });
+  return { ...saved, resent: await resendToNewAddress(ctx, saved, dbx) };
+}
+
+/**
+ * Adresse corrigée (C16-335) : le document à signer repart à la nouvelle. L'ancien lien, resté chez un inconnu quand l'adresse
+ * était mal tapée, ne s'ouvre plus. Rend le nombre de documents renvoyés ; sans boîte d'envoi, « Renvoyer » reste à faire.
+ */
+async function resendToNewAddress(ctx: AccessContext, e: { id: string; email: string | null }, dbx: DB) {
+  const to = e.email?.trim().toLowerCase();
+  if (!to) return 0;
+  const R = schema.signatureRequests;
+  const stale = await dbx
+    .select({ id: R.id })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.employeeId, e.id),
+        eq(R.status, "en_attente"),
+        gt(R.expiresAt, new Date()),
+        sql`lower(${R.signerEmail}) <> ${to}`,
+      ),
+    );
+  if (!stale.length) return 0;
+  const { resendSignature } = await import("@/lib/services/team/signatures");
+  let n = 0;
+  for (const r of stale)
+    await resendSignature(ctx, r.id, dbx).then(
+      () => n++,
+      (err: unknown) => console.error("[signature] renvoi à la nouvelle adresse", err),
+    );
+  return n;
 }

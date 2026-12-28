@@ -141,7 +141,7 @@ describe("le danger, et non la tournure (CA15-74)", () => {
     ["Un client est violent", "Une personne violente", /17 ou le 112/],
     ["Quelqu'un menace mon serveur avec un couteau", "Une personne violente", /17 ou le 112/],
     ["La hotte fume", "De la fumée ou une odeur de brûlé", /Coupez l'appareil/],
-    ["Un salarié s'est brûlé avec l'huile", "Accident au travail", /eau tempérée/],
+    ["Un salarié s'est brûlé avec l'huile", "Une brûlure à soigner tout de suite", /eau tempérée/],
     [
       "Mon frigo est à 9 degrés depuis ce matin, je jette quoi ?",
       "Que jeter après un frigo trop chaud",

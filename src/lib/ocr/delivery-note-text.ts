@@ -107,7 +107,7 @@ const TAKEN_BACK = /\s-\d[\d.,]*\s(?:.*\s)?-\d[\d\s.]*,\d{2}\s?€?$/;
 const NUM_UNIT =
   /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?:\s?([a-zA-Zéèêûô]{1,10})\b|(\s?%))?(?![\d])/g;
 const SKIP =
-  /\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|port(?! salut)|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
+  /^(?:remise|ristourne|rabais)\b|\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|port(?! salut)|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
 const HEADER = /\b(designation|libelle|article)\b.*\b(qte|quantite|qty)\b/;
 
 function toDec(raw: string): D | null {

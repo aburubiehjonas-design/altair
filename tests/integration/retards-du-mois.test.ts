@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift } from "@/lib/services/team/planning";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { latenessOfMonth, presenceKnownInMonth } from "@/lib/services/team/lateness";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -98,6 +98,21 @@ describe("retards du mois", () => {
     await shift("2026-12-12", "10:00", "14:00");
     expect((await latenessOfMonth(A.ctx, est, "2026-12", { now }))[0]!.late).toHaveLength(1);
     expect(await latenessOfMonth(A.ctx, est, "2026-11", { now })).toEqual([]);
+  });
+
+  it("absent le matin, service jusqu'au soir : attendu à 14 h, comme à la borne (C02-284)", async () => {
+    const day = async (date: string, part: string, arrived: string) => {
+      await shift(date, "10:00", "19:00");
+      await setAbsence(A.ctx, { employeeId: lina, date, kind: "conge_paye", part });
+      await punch(date, "in", arrived);
+      await punch(date, "out", "19:00");
+    };
+    await day("2026-02-06", "matin", "14:40");
+    await day("2026-02-07", "matin", "14:00");
+    // Venu quand même un jour de congé entier : jamais en retard.
+    await day("2026-02-08", "journee", "15:00");
+    const [l] = await latenessOfMonth(A.ctx, est, "2026-02", { now });
+    expect(l!.late).toEqual([{ date: "2026-02-06", planned: "14:00", arrived: "14:40", minutes: 40 }]);
   });
 
   it("sans le droit de gérer la pointeuse, ou autre organisation : refusé", async () => {

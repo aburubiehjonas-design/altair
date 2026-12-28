@@ -1,6 +1,7 @@
 import Link from "next/link";
+import type { ModuleView } from "@/lib/modules/packs";
 import type { getPreferences } from "@/lib/services/core/notification-preferences";
-import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
+import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO, urgencesDeNuit } from "@/lib/notify/priority";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { phoneAction, removePushAction, testNotificationAction } from "@/app/(app)/notifications/actions";
@@ -45,11 +46,11 @@ export function MailAlerts({ p, profile }: { p: Prefs; profile: string }) {
 }
 
 /** Appareils de la personne : nuit, congés, activation, liste et essai. */
-export function DevicesCard({ p, employee }: { p: Prefs; employee: boolean }) {
+export function DevicesCard({ p, employee, view }: { p: Prefs; employee: boolean; view: ModuleView }) {
   return (
     <Card className="mt-4">
       <CardTitle>Téléphone et ordinateur</CardTitle>
-      <NightChoice on={p.quietNight} employee={employee} />
+      <NightChoice on={p.quietNight} employee={employee} view={view} />
       {!employee && p.quietLeave !== null && <LeaveChoice on={p.quietLeave} />}
       {p.lostDevices.length > 0 && <LostDevices list={p.lostDevices} />}
       {p.pushAvailable ? (
@@ -66,7 +67,7 @@ export function DevicesCard({ p, employee }: { p: Prefs; employee: boolean }) {
   );
 }
 
-function NightChoice({ on, employee }: { on: boolean; employee: boolean }) {
+function NightChoice({ on, employee, view }: { on: boolean; employee: boolean; view: ModuleView }) {
   return (
     <div className="mb-3 flex items-start gap-3" data-pref-night>
       <PrefToggle category={NIGHT_PREF} channel="push" enabled={on} label="La nuit, seulement les urgences" />
@@ -78,7 +79,7 @@ function NightChoice({ on, employee }: { on: boolean; employee: boolean }) {
           De {NIGHT_FROM} h à {NIGHT_TO} h, vos appareils ne sonnent que pour ce qui ne peut pas attendre :{" "}
           {employee
             ? "pointage oublié, horaires changés pour le lendemain, alerte de sécurité."
-            : "température hors plage, suspicion d'intoxication, rappel d'un fournisseur, panne, alerte de sécurité, pointage oublié, horaires changés pour le lendemain."}{" "}
+            : `${urgencesDeNuit(view.packs).join(", ")}.`}{" "}
           Le reste arrive à {NIGHT_TO} h, e-mails compris.
         </p>
       </div>

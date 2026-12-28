@@ -3,6 +3,7 @@
  * Sans cela, la réponse passait au bilan de tous les contrôles, ou à « je n'ai pas compris ».
  */
 import { produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
+import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
 
 const ET = "(?:et |puis |ok |alors |pour |celles? |ceux |c est |c etait )*";
 /** Une date seule, sans autre mot : elle est lue ensuite comme dans une question entière. */
@@ -16,6 +17,8 @@ const COMMENT =
 
 /** Le même registre à une autre date. Les registres sans date (écarts, produits du jour…) n'y sont pas. */
 const A_LA_DATE: Partial<Record<Registre, string>> = {
+  ecarts: "les ecarts",
+  clos: "les ecarts clos",
   // « Reçues » : sans ce mot, un jour nommé donnait les livraisons attendues (CA15-208).
   receptions: "quelles receptions recues",
   nettoyage: "qu est ce qu on a nettoye",
@@ -44,6 +47,8 @@ const GESTE: Partial<Record<Registre, string>> = {
 /** La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. */
 export function suiteDuRegistre(texte: string, avant: string | null | undefined): string | null {
   if (!avant) return null;
+  const nom = suiteDuNom(texte, avant);
+  if (nom) return nom;
   const registre = registreDemande(avant);
   if (!registre) return suiteDuProduit(texte, avant);
   const date = DATE.exec(texte)?.[1];
@@ -52,6 +57,8 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined)
       return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
     const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
     if (moment) return `les checklists ${moment} de ${date}`;
+    // « Quels écarts restent à traiter ? » n'a pas de date ; « les écarts du mois » en a une.
+    if (registre === "ecarts" && /(?<= |^)(?:ouverts?|reste\w*|traiter|valid\w*|plus)(?= |$)/.test(avant)) return null;
     const debut = A_LA_DATE[registre];
     return debut ? `${debut} ${date}` : null;
   }
@@ -72,11 +79,63 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined)
   )
     return "quand est la prochaine analyse";
   if (
+    registre === "clos" &&
+    /^(?:et )?(?:(?:les|ceux|lesquels) )?(?:sont )?(?:encore |toujours )?ouverts?$/.test(texte)
+  )
+    return "quels ecarts restent a traiter";
+  if (
     registre === "ecarts" &&
     /^(?:et )?(?:c est )?(?:lequel|quel)(?: est)?(?: le)? plus (?:ancien|vieux|urgent)$/.test(texte)
   )
     return "quels ecarts restent a traiter";
   return null;
+}
+
+/** « Et le saumon ? » après « quel fournisseur a livré la mozzarella ? » : la même question sur un autre nom (C01-422). */
+function suiteDuNom(texte: string, avant: string): string | null {
+  const n = nommeDansRegistre(avant);
+  if (!n) return null;
+  if (n.quoi === "contrat") {
+    if (/^(?:et )?(?:(?:c est quoi|quel est) )?(?:son|leur|le) (?:telephone|numero|contact)$/.test(texte)) return avant;
+    const autre = /^et (?:(?:celui|le|la|pour|du|de|des|contrat|les) )*(labo|laboratoire|nuisibles?|deratis\w*)$/.exec(
+      texte,
+    )?.[1];
+    return autre ? `le contrat ${autre} se termine quand` : null;
+  }
+  // « Et hier ? » est une date, pas un nom : elle suit son chemin.
+  if (DATE.test(texte)) return null;
+  if (n.quoi === "formation" || n.quoi === "signature") {
+    const signe = /^(?:et )?(?:est ce qu )?(?:il|elle) a signe(?: les regles(?: d hygiene)?)?$/.test(texte);
+    const qui = /^([a-z]{3,}(?: [a-z]{3,})?) (?:est|a) /.exec(avant)?.[1];
+    if (signe) return qui ? `${qui} a signe les regles d hygiene` : null;
+    const autre = /^et (?:pour )?([a-z]{3,}(?: [a-z]{3,})?)$/.exec(texte)?.[1];
+    if (!autre) return null;
+    return n.quoi === "formation" ? `${autre} est forme a l hygiene` : `${autre} a signe les regles d hygiene`;
+  }
+  if (n.quoi === "origine" || n.quoi === "servir") {
+    if (/^(?:et )?(?:c est quoi )?(?:son|le|quel) (?:numero de )?lot$/.test(texte))
+      return `numero de lot de la ${n.nom}`;
+    if (/^(?:et )?(?:c est quoi )?(?:sa|la) (?:dlc|date(?: limite)?)$/.test(texte))
+      return `c est quand la dlc de la ${n.nom}`;
+  }
+  const autre = /^et (?:(?:pour|chez|de|celle|celui) )*(?:le |la |l |les |du |des )?([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
+    texte,
+  )?.[1];
+  if (!autre) return null;
+  switch (n.quoi) {
+    case "origine":
+      return `quel fournisseur a livre la ${autre}`;
+    case "servir":
+      return `la ${autre} est bonne jusqu a quand`;
+    case "refroidi":
+      return `la ${autre} a refroidi`;
+    case "poste":
+      return `le nettoyage de la ${autre} est fait`;
+    case "livraisons":
+      return n.temperature ? `temperature de la livraison de ${autre}` : `les receptions de ${autre}`;
+    default:
+      return null;
+  }
 }
 
 function suiteDuProduit(texte: string, avant: string): string | null {

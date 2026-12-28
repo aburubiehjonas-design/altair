@@ -53,6 +53,7 @@ import { apologyInstead, seriousTopics } from "@/lib/reputation/avis-grave";
 import { checkAutoReply, draftLanguage } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
+import { reserverAvis } from "@/lib/services/marketing/avis-auto-commun";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
 import {
@@ -82,7 +83,7 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const httpsUrl = z
   .string()
   .trim()
-  .max(500)
+  .max(500, "Lien trop long : 500 caractères au plus.")
   .optional()
   .nullable()
   .or(z.literal(""))
@@ -105,14 +106,14 @@ export const reviewSchema = z.object({
   author: z
     .string()
     .trim()
-    .max(120)
+    .max(120, "Nom du client trop long : 120 caractères au plus.")
     .optional()
     .nullable()
     .transform((v) => v || null),
   text: z
     .string()
     .trim()
-    .max(5000)
+    .max(5000, "Avis trop long : 5 000 caractères au plus.")
     .optional()
     .nullable()
     .transform((v) => v || null),
@@ -120,13 +121,14 @@ export const reviewSchema = z.object({
 });
 export type ReviewInput = z.input<typeof reviewSchema>;
 
+const avisIntrouvable = () => new ReviewError("Avis introuvable.", { code: "introuvable" });
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new ReviewError("Avis introuvable.", { code: "introuvable" });
+  if (!isUuid(id)) throw avisIntrouvable();
   const [r] = await dbx
     .select()
     .from(V)
     .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
-  if (!r) throw new ReviewError("Avis introuvable.", { code: "introuvable" });
+  if (!r) throw avisIntrouvable();
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -569,6 +571,7 @@ export async function saveReply(
       throw new ReviewError(`La réponse contient un mot interdit : « ${bad[0]} ». Modifiez-la avant de l'enregistrer.`);
   }
   await dbx.transaction(async (tx) => {
+    if (!(await reserverAvis(tx, ctx.organizationId, [id])).size) throw avisIntrouvable();
     // Verrou sur la publication automatique de l'avis : une publication en cours chez Google n'est jamais court-circuitée en silence.
     const [pub] = await tx
       .select({ status: schema.reviewPublications.status })
@@ -626,6 +629,7 @@ export async function saveNote(ctx: AccessContext, id: string, note: string, dbx
   await load(ctx, id, dbx);
   const text = withinLimit(note, NOTE_MAX, "Note");
   await dbx.transaction(async (tx) => {
+    if (!(await reserverAvis(tx, ctx.organizationId, [id])).size) throw avisIntrouvable();
     const [now] = await tx.select({ note: V.internalNote }).from(V).where(eq(V.id, id)).for("update");
     if (vue && ![vue, versionTexte(note)].includes(versionTexte(now?.note ?? null)))
       throw new ReviewError(CHANGE_AVANT_SAISIE);
@@ -647,6 +651,8 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
+    // Déjà supprimé au même moment : rien de plus à faire, ni au journal.
+    if (!(await reserverAvis(tx, ctx.organizationId, [id])).size) return;
     await tx.delete(V).where(eq(V.id, id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -931,6 +937,7 @@ export async function assignReview(
       throw new ReviewError("Responsable invalide : il doit pouvoir gérer les avis et accéder à cet établissement.");
   }
   return dbx.transaction(async (tx) => {
+    if (!(await reserverAvis(tx, ctx.organizationId, [id])).size) throw avisIntrouvable();
     const [cur] = await tx
       .select({ to: V.assignedTo, name: schema.users.displayName })
       .from(V)
@@ -1055,7 +1062,7 @@ export async function saveSettings(
       signature: z
         .string()
         .trim()
-        .max(200)
+        .max(200, "Signature trop longue : 200 caractères au plus.")
         .optional()
         .nullable()
         .transform((x) => x || null),

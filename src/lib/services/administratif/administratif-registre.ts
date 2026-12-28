@@ -5,6 +5,7 @@
  * Les accidents touchent à la santé : textes chiffrés, page et PDF réservés à la gestion de la conformité, jamais joints au
  * dossier de la commission de sécurité.
  */
+import { packsOuverts } from "@/lib/services/account/module-packs";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -37,7 +38,6 @@ import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
 import { fireInstructions } from "@/lib/services/compliance/compliance-postings";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
-import { viewOf } from "@/lib/modules/packs";
 import { stopsAfterAccidents, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDigest } from "./administratif-formations";
 
@@ -143,9 +143,7 @@ export async function safetyRegister(
 
 /** Pack RH ouvert : sans lui, ni absences ni document unique à l'écran. */
 async function hasRh(ctx: AccessContext, dbx: DB): Promise<boolean> {
-  const O = schema.organizations;
-  const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, ctx.organizationId));
-  return viewOf(org ?? { modulePacks: null }).packs.includes("rh");
+  return (await packsOuverts(ctx.organizationId, dbx)).includes("rh");
 }
 
 /**

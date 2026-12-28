@@ -129,3 +129,42 @@ describe("Société choisie dans l'annuaire public (C05-169)", () => {
     expect(tradeOnChoice({ trade: "", urgent: true }, null, { filledTrade: "", urgent: true }).urgent).toBe(true);
   });
 });
+
+describe("Poste écrit avec son type de contrat (C05-172)", () => {
+  it("retrouve la fiche du poste", () => {
+    for (const [position, title] of [
+      ["Chef de rang CDI", "Chef de rang"],
+      ["Serveuse (extra)", "Serveur"],
+      ["Commis de cuisine - temps partiel", "Commis de cuisine"],
+      ["Plongeur 35h", "Plongeur"],
+      ["Runneuse", "Serveur"],
+    ] as const)
+      expect(templateFor(position)?.title, position).toBe(title);
+    expect(templateFor("Extra")).toBeNull();
+    expect(templateFor("CDI")).toBeNull();
+  });
+  it("laisse passer d'abord la fiche écrite pour ce contrat", () => {
+    const sheets = [
+      { title: "Serveur", positions: [] },
+      { title: "Serveur extra", positions: [] },
+    ];
+    expect(sheetFor("Serveur extra", sheets)?.title).toBe("Serveur extra");
+    expect(sheetFor("Serveur CDD", sheets)?.title).toBe("Serveur");
+  });
+});
+
+it("accepte un téléphone collé depuis un site ou un carnet d'adresses (C05-173)", () => {
+  for (const raw of [
+    "01\u201199\u201100\u201145\u201110",
+    "\u202a01 99 00 45 10\u202c",
+    "Tél : 01 99 00 45 10",
+    "Tel. 01.99.00.45.10",
+    "33 1 99 00 45 10",
+    "33199004510",
+  ])
+    expect(formatPhone(raw), raw).toBe("01 99 00 45 10");
+  // Deux numéros, un poste ou un numéro coupé : toujours refusés, la personne choisit.
+  for (const raw of ["01 99 00 45 10 / 06 99 00 45 10", "01 99 00 45 10 poste 12", "33 1 99 00 45", "Tél :"])
+    expect(formatPhone(raw), raw).toBeNull();
+  expect(companyKey("Froid & Co")).toBe(companyKey("FROID ET CO"));
+});

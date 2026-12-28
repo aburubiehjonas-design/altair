@@ -305,7 +305,7 @@ export const seulementPeriode = (texte: string): boolean =>
 
 /** « Le mois d'après », « celui d'avant », « le lendemain » : des mots qui n'ont de sens qu'à côté d'une autre période. */
 export const PERIODE_VOISINE = new RegExp(
-  `^(?:(?:le|la|l|au|a|du|de) )*(?:(?:mois|semaine|trimestre|annee|an|${JOURS.join("|")}) (?:d apres|suivante?)|(?:celui|celle) (?:d avant|d apres|precedente?|suivante?)|lendemain|precedente?|suivante?)$`,
+  `^(?:(?:le|la|l|au|a|du|de) )*(?:(?:mois|semaine|trimestre|annee|an|week end|${JOURS.join("|")}) (?:d apres|suivante?)|(?:celui|celle) (?:d avant|d apres|precedente?|suivante?)|lendemain|precedente?|suivante?)$`,
 );
 
 /**
@@ -316,6 +316,9 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
   // « Et le samedi d'avant ? » : le samedi juste avant (ou après) le jour de la réponse.
   // « Et la suivante ? » : celle qui suit, dans la même unité que la période d'avant.
   texte = texte.replace(/^(?:et )?(?:pour )?(?:l[ae]|du|au) (suivante?|precedente?)$/, "celle $1");
+  // « Le week-end dernier », puis « et le week-end d'avant ? » : les mêmes jours, sept jours plus tôt.
+  if (base.nature === "plage" && addDaysIso(base.entiere.from, 1) === base.entiere.to)
+    texte = texte.replace(/(?<= |^)week end (d avant|precedent|d apres|suivant)$/, "celui $1");
   const nomme = new RegExp(`(?<= |^)(${JOURS.join("|")}) (d avant|precedent|d apres|suivant)(?= |$)`).exec(texte);
   if (nomme) {
     const jour = /apres|suivant/.test(nomme[2]!)

@@ -33,6 +33,8 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { groupBy } from "@/lib/cache/memo";
+import { empreinteDe, LectureGardee } from "@/lib/cache/empreinte";
+import { CalculsGardes } from "@/lib/cache/memes-entrees";
 
 export class PayrollTrackingError extends DomainError {}
 
@@ -51,7 +53,7 @@ export async function getPayrollTracking(
   today: string,
   dbx: DB = defaultDb,
 ) {
-  return trackingOf(await readPeriod(ctx, establishmentId, period, today, dbx), period);
+  return trackingKept(await readPeriod(ctx, establishmentId, period, today, dbx), period);
 }
 
 /**
@@ -69,10 +71,31 @@ export async function getPayrollTrackingUntil(
   if (until < period.from || until > period.to) throw new PayrollTrackingError("Fin partielle hors de la période.");
   const read = await readPeriod(ctx, establishmentId, period, today, dbx);
   const part = { from: period.from, to: until };
-  return { whole: trackingOf(read, period), part: trackingOf(narrow(read, part), part) };
+  return {
+    whole: trackingKept(read, period),
+    part: KEPT_TRACKING.lire(read, `début|${until}`, () => trackingOf(narrow(read, part), part)),
+  };
 }
 
-type PeriodRead = Awaited<ReturnType<typeof readPeriod>>;
+type PeriodRead = Awaited<ReturnType<typeof periodRows>>;
+
+/** Calcul gardé avec les lignes lues : il disparaît avec elles. Résultat partagé entre les pages, donc figé. */
+const KEPT_TRACKING = new CalculsGardes<ReturnType<typeof trackingOf>>(8);
+const trackingKept = (read: PeriodRead, period: Period) =>
+  KEPT_TRACKING.lire(read, `${period.from}|${period.to}`, () => trackingOf(read, period));
+
+/** Lignes d'une période, relues dès que l'une d'elles change (vitesse, tour 110). Voir l'empreinte dans `readPeriod`. */
+const KEPT_PERIODS = new LectureGardee<PeriodRead>(
+  (r) =>
+    r.shifts.length +
+    r.events.length +
+    r.otherShifts.length +
+    r.otherEvents.length +
+    r.contracts.length +
+    r.leaveDays.length +
+    (r.sales?.length ?? 0) +
+    500, // le suivi calculé, gardé avec ces lignes
+);
 
 /** Lignes de la base utiles à une période plus courte qui commence le même jour (semaines entamées complètes). */
 function narrow(read: PeriodRead, part: Period): PeriodRead {
@@ -135,15 +158,60 @@ async function readPeriod(ctx: AccessContext, establishmentId: string, period: P
   assertPeriod(period);
   const span = (Date.parse(`${period.to}T00:00:00Z`) - Date.parse(`${period.from}T00:00:00Z`)) / 86_400_000 + 1;
   if (span > MAX_DAYS) throw new PayrollTrackingError(`Période trop longue : ${MAX_DAYS} jours au plus.`);
+  const rights = {
+    canSales: hasPermission(ctx, "sales.view"),
+    withDetail: hasPermission(ctx, "team.view"),
+    withGroups: canSeePayByPerson(ctx),
+  };
+  const load = () => periodRows(ctx, establishmentId, period, today, rights, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : lecture directe.
+  if (dbx !== defaultDb) return load();
+  const org = ctx.organizationId,
+    // Semaines complètes, et les autres établissements de la société : les services et pointages de toute l'organisation.
+    jours = { from: mondayOf(period.from), to: addDays(mondayOf(period.to), 6) },
+    { organizations, establishments, employees, employeeContracts } = schema,
+    { planningWeeks, payrollParameters, payrollBonuses, monthlyBudgets } = schema;
+  return KEPT_PERIODS.lire(
+    JSON.stringify([org, establishmentId, period.from, period.to, today, rights]),
+    async () => {
+      const lignes = await empreinteDe(dbx, [
+        { suivie: "shifts", org, jours },
+        { suivie: "clock_events", org, jours },
+        { suivie: "planning_absences", org, jours },
+        ...(rights.canSales
+          ? [{ suivie: "sales_entries" as const, org, scopes: [establishmentId], jours: period }]
+          : []),
+        { table: organizations, where: eq(organizations.id, org) },
+        { table: establishments, where: eq(establishments.organizationId, org) },
+        { table: employees, where: eq(employees.organizationId, org) },
+        { table: employeeContracts, where: eq(employeeContracts.organizationId, org) },
+        ...[planningWeeks, payrollParameters, payrollBonuses, monthlyBudgets].map((table) => ({
+          table,
+          where: and(eq(table.organizationId, org), eq(table.establishmentId, establishmentId)),
+        })),
+      ]);
+      // Une nouvelle heure refait le calcul : l'heure « Calculé le » reste vraie, vieille d'une heure au plus.
+      return `${new Date().toISOString().slice(0, 13)}|${lignes}`;
+    },
+    load,
+  );
+}
+
+/** Toutes les lignes dont le suivi a besoin. Une table lue ici doit être dans l'empreinte de `readPeriod`. */
+async function periodRows(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  today: string,
+  { canSales, withDetail, withGroups }: { canSales: boolean; withDetail: boolean; withGroups: boolean },
+  dbx: DB,
+) {
   const org = ctx.organizationId;
   const s = schema.shifts,
     w = schema.planningWeeks,
     c = schema.clockEvents,
     p = schema.payrollParameters,
     se = schema.salesEntries;
-  const canSales = hasPermission(ctx, "sales.view");
-  const withDetail = hasPermission(ctx, "team.view");
-  const withGroups = canSeePayByPerson(ctx);
   // Semaines entamées complètes : la position des heures dans la semaine fixe les majorations (FIN-PAYROLL-013).
   const wFrom = mondayOf(period.from),
     wTo = addDays(mondayOf(period.to), 6);

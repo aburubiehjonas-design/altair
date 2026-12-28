@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { urgencesDeNuit } from "@/lib/notify/priority";
 import { envoisDe, gmailHint } from "@/lib/mail/envois";
 import { contractsOffered, pathHidden, viewFor } from "@/lib/modules/packs";
 
@@ -20,6 +21,12 @@ describe("Réglages d'un compte sans RH & Planning", () => {
     expect(gmailHint(vue("haccp"))).toBe("Invitations, depuis votre adresse");
     expect(gmailHint(vue("achats"))).toBe("Invitations et commandes, depuis votre adresse");
     expect(gmailHint(vue("rh", "achats"))).toBe("Invitations, plannings et commandes, depuis votre adresse");
+  });
+
+  it("les exemples de la nuit suivent les modules (C07-190)", () => {
+    expect(urgencesDeNuit(["achats"])).toEqual(["panne", "alerte de sécurité"]);
+    expect(urgencesDeNuit(["rh"])).toContain("pointage oublié");
+    expect(urgencesDeNuit(["haccp"])).toContain("température hors plage");
   });
 
   it("n'envoie pas l'onglet Signature vers une page fermée", () => {

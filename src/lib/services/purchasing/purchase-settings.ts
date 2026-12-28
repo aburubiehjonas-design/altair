@@ -3,6 +3,7 @@
  * réglés pour l'organisation et, au besoin, surchargés par établissement. Champ vide = hériter (établissement → organisation
  * → défaut du cahier des charges, 5 % sur 90 jours, tolérance 0).
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -26,10 +27,12 @@ const rowOf = (r: typeof schema.purchaseControlSettings.$inferSelect | undefined
 
 async function loadRows(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
   const t = schema.purchaseControlSettings;
-  const org = await dbx
-    .select()
-    .from(t)
-    .where(and(eq(t.organizationId, ctx.organizationId), isNull(t.establishmentId)));
+  const org = await parAffichage(dbx, ["seuils d'achat", ctx.organizationId], async () =>
+    dbx
+      .select()
+      .from(t)
+      .where(and(eq(t.organizationId, ctx.organizationId), isNull(t.establishmentId))),
+  );
   const ests = establishmentIds.length
     ? await dbx
         .select()

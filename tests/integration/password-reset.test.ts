@@ -10,10 +10,12 @@ import { reconnaitreSiReseauBloque } from "@/lib/web/retenir-appareil";
 import {
   MotDePasseDejaBon,
   PLATFORM_RESET_MAX_PER_ORG_HOUR,
+  RESET_MAX_PER_BLOCKED_IP_HOUR,
   completePasswordReset,
   requestPasswordReset,
   resetInfo,
 } from "@/lib/services/account/password-reset";
+import { sendAccountResetLink } from "@/lib/services/platform/platform-accounts";
 import { PLATFORM_RESET_KIND } from "@/lib/services/core/mail";
 import { canResend, deliverOutbox, recentMails, scrubExpiredLinks } from "@/lib/services/core/mail-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -302,6 +304,65 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
 
     await completePasswordReset(token!, "MotDePasseRetrouve-2026", M);
     expect((await login(ownerEmail, "MotDePasseRetrouve-2026", M)).ok).toBe(true);
+  });
+
+  it("gérant de deux sociétés sans en posséder une : la boîte d'ALTAIR envoie le lien, un restaurant suspendu passe en dernier (C14-281, C14-282)", async () => {
+    const B2 = await makeTenant("Deuxième");
+    const admin = await makeTenant("ALTAIR");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, admin.userId));
+    const email = "deux.societes@ailleurs.example";
+    const r = await inviteMember(S.ctx, { name: "Gérant Deux", email, role: "manager", allEstablishments: true });
+    await acceptInvite(r.token!, PW, M);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, email));
+    await db
+      .insert(schema.memberships)
+      .values({ userId: u!.id, organizationId: B2.org.id, role: "manager", viaGroup: true });
+    // Son premier restaurant a sa propre boîte : jamais utilisée pour un compte qui ouvre aussi l'autre.
+    await db.insert(schema.integrationConnections).values({
+      organizationId: S.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "s@example.com", senderName: "Inscrit", appUrl: "https://altair.example" },
+    });
+    const suspendre = (suspendedAt: Date | null, ids: string[]) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(inArray(schema.organizations.id, ids));
+    try {
+      expect(await requestPasswordReset(email, M)).toMatchObject({ sent: true, organizationId: T.org.id });
+      await suspendre(new Date(), [S.org.id]);
+      expect(await requestPasswordReset(email, M)).toMatchObject({ sent: true, organizationId: T.org.id });
+      const liens = await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.userId, u!.id));
+      expect(liens.filter((l) => l.purpose === "reset").map((l) => l.organizationId)).toEqual([S.org.id, B2.org.id]);
+      // L'administration dit pourquoi rien ne part (C14-283).
+      const envoyer = (id: string) => sendAccountResetLink(admin.userId, id, M);
+      expect(await envoyer(u!.id)).toMatchObject({ sent: true });
+      expect(await envoyer(u!.id)).toEqual({ sent: false, pourquoi: "limite" });
+      await suspendre(new Date(), [B2.org.id]);
+      expect(await envoyer(u!.id)).toEqual({ sent: false, pourquoi: "suspendu" });
+      await suspendre(null, [S.org.id, B2.org.id]);
+      await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.organizationId, S.org.id));
+      await inviteMember(S.ctx, {
+        name: "Jamais Venu",
+        email: "jamais.venu@ailleurs.example",
+        role: "viewer",
+        allEstablishments: true,
+      });
+      const [j] = await db.select().from(schema.users).where(eq(schema.users.email, "jamais.venu@ailleurs.example"));
+      expect(await envoyer(j!.id)).toEqual({ sent: false, pourquoi: "jamais" });
+    } finally {
+      await suspendre(null, [S.org.id]);
+      await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.organizationId, S.org.id));
+    }
+  });
+
+  it("Wi-Fi bloqué par des essais ratés : le lien part encore, avec sa propre limite (C14-280)", async () => {
+    const wifi = { ip: "198.51.100.95", userAgent: null };
+    for (let i = 0; i < THROTTLE_MAX_FAILURES; i++) await login(`collegue${i}@test.local`, "mauvais", wifi);
+    await db.delete(schema.accountInvites).where(eq(schema.accountInvites.userId, S.userId));
+    expect(await requestPasswordReset(ownerEmail, wifi)).toMatchObject({ sent: true });
+    for (let i = 1; i < RESET_MAX_PER_BLOCKED_IP_HOUR; i++) await requestPasswordReset(`inconnu${i}@test.local`, wifi);
+    expect(await requestPasswordReset(ownerEmail, wifi)).toEqual({ ok: true, sent: false });
+    await db.delete(schema.accountInvites).where(eq(schema.accountInvites.userId, S.userId));
   });
 
   it("refusé quand la boîte de la plateforme n'appartient pas à une organisation de test, ou quand l'adresse n'est pas confirmée", async () => {

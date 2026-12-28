@@ -109,7 +109,7 @@ import {
   type ToolRun,
 } from "./helpers";
 import { hasPhotoTraces } from "./photo-metadata";
-import { caviarder, pageList, parseBbox } from "./redact";
+import { caviarder, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import {
   IMAGES_MAX_TOTAL_BYTES,
@@ -134,10 +134,12 @@ import {
   hasActiveContent,
   newPassword,
   normalizedWords,
+  pageList,
   parsePageRanges,
   parseSetting,
   plainDashes,
   splitPages,
+  dotted,
 } from "./parse";
 import {
   isOwnerPassword,
@@ -287,6 +289,17 @@ async function keepGuide(guide: Guide | null, file: string, pages: number[], lay
   if (guide) await carryGuide(file, [{ guide, pages }], layers);
 }
 
+/** Les pages `pages` de `p`, dans cet ordre. Des pages retirées, il ne reste rien, pas même ce que le document disait d'elles. */
+async function onlyPages(dir: string, p: PreparedPdf, guide: Guide | null, pages: number[], out: string, step: string) {
+  const list = ["--pages", ".", pages.join(","), "--", out];
+  await qpdfOk(dir, [p.path, ...list], step);
+  const removed = new Set(pages).size < p.info.pages;
+  if (!removed) return keepGuide(guide, out, pages);
+  if (await carryGuide(out, [{ guide: guide ?? emptyGuide(), pages }], false, true)) return;
+  // Trop lourd pour être relu : les pages partent dans un fichier neuf, sans sommaire ni réglages.
+  await qpdfOk(dir, ["--empty", "--pages", p.path, pages.join(","), "--", out], step);
+}
+
 async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const pdfs: PreparedPdf[] = [];
   for (const [i, f] of inputs.entries()) {
@@ -383,8 +396,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
     if (names.has(name)) name += `-morceau${i + 1}`;
     names.add(name);
     const out = join(dir, `morceau-${i + 1}.pdf`);
-    await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
-    await keepGuide(guide, out, pages);
+    await onlyPages(dir, p, guide, pages, out, "Découpe");
     return pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages });
   });
   const left = p.info.pages - used.size;
@@ -405,8 +417,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
 async function reorder(dir: string, p: PreparedPdf, pages: number[], name: string, note: string): Promise<ToolRun> {
   requirePdfPermission(p, "assemble");
   const out = join(dir, "pages.pdf");
-  await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Pages");
-  await keepGuide(await guideOf(p), out, pages);
+  await onlyPages(dir, p, await guideOf(p), pages, out, "Pages");
   return {
     outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: inkOf(dir, p) })],
     notes: [note],
@@ -1425,7 +1436,7 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
-  const text = r.stdout.toString("utf8");
+  const text = dotted(r.stdout.toString("utf8"));
   const out = join(dir, "texte.txt");
   await writeFile(out, text);
   const garbled = p.info.garbledPages.length;
@@ -1442,6 +1453,12 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
       label: "Pages sans texte",
       status: "attention",
       detail: `${pluriel(empty, "page scannée ou vide", "pages scannées ou vides")} : utilisez « Lire le texte » (OCR).`,
+    });
+  if (p.info.oddPages.length)
+    checks.push({
+      label: "Passages illisibles",
+      status: "attention",
+      detail: `Quelques passages ressortent en signes sans sens (${pageList(p.info.oddPages)}) : recopiez-les depuis l'original.`,
     });
   if (garbled)
     checks.push({

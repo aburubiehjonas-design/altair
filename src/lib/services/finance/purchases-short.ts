@@ -2,6 +2,7 @@
  * Factures d'achat sans doute pas encore arrivées (C19-233) : même repère partout (`purchasesGap`, C-02), pour les pages qui
  * montrent un résultat et pour la clôture d'un mois, après laquelle une facture en retard est refusée.
  */
+import { CalculsGardes } from "@/lib/cache/memes-entrees";
 import { souffleur } from "@/lib/web/souffleur";
 import type { DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -64,12 +65,20 @@ export async function basePurchasesGap(
   return null;
 }
 
+/** Gardé avec les données lues : elles ne changent pas entre deux ouvertures de Clôtures (vitesse, tour 110). */
+const KEPT_SHORT = new CalculsGardes<readonly string[]>(12);
+
 /** Mois où la part des achats tombe sous la moitié de celle de tous les mois donnés réunis ; aucun achat compte pour 0. */
 export async function monthsShortOfPurchases(
   inputs: OperatingInputs,
   establishmentIds: string[],
   months: Period[],
-): Promise<string[]> {
+): Promise<readonly string[]> {
+  const key = JSON.stringify([establishmentIds, months.map((m) => [m.from, m.to])]);
+  return KEPT_SHORT.lireLong(inputs, key, () => shortMonths(inputs, establishmentIds, months));
+}
+
+async function shortMonths(inputs: OperatingInputs, establishmentIds: string[], months: Period[]): Promise<string[]> {
   const from = months.map((m) => m.from).sort()[0],
     to = months
       .map((m) => m.to)

@@ -1,6 +1,7 @@
 import { ordreNom } from "@/lib/db/contient";
 import { and, eq, ne, isNull, sql, asc, inArray, gt, gte, lte, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
+import { empreinteDe, LectureGardee } from "@/lib/cache/empreinte";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { type Period, Money, priceChangePct } from "@/lib/finance";
@@ -264,6 +265,32 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
   assertPermission(ctx, "purchases.view");
   const scope = ctx.establishmentIds;
   if (scope && !scope.length) return [];
+  const org = ctx.organizationId;
+  const load = () => trackedItems(org, scope, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : lecture directe.
+  if (dbx !== defaultDb) return load();
+  const { purchaseItems: I, pennylaneItemPrices: P } = schema;
+  return KEPT_TRACKED.lire(
+    JSON.stringify([org, scope && [...scope].sort()]),
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "purchase_orders", org },
+        { suivie: "purchase_order_lines", org },
+        { suivie: "purchase_invoices", org },
+        { suivie: "purchase_invoice_lines", org },
+        { suivie: "suppliers", org },
+        { table: I, where: eq(I.organizationId, org) },
+        { table: P, where: eq(P.organizationId, org) },
+      ]),
+    load,
+  );
+}
+
+type TrackedItem = Awaited<ReturnType<typeof trackedItems>>[number];
+/** Relus quand un achat, un fournisseur, un produit ou un prix Pennylane change : tout l'historique des prix (vitesse, tour 111). */
+const KEPT_TRACKED = new LectureGardee<readonly TrackedItem[]>((v) => v.length);
+
+async function trackedItems(org: string, scope: readonly string[] | null, dbx: DB) {
   const within = (col: SQL) =>
     scope
       ? sql`and ${col} in (${sql.join(
@@ -289,7 +316,7 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
       join purchase_items i on i.id = l.item_id
       join purchase_orders o on o.id = l.order_id
       join suppliers s on s.id = o.supplier_id
-      where o.organization_id = ${ctx.organizationId} and o.status = 'received' and o.received_date is not null
+      where o.organization_id = ${org} and o.status = 'received' and o.received_date is not null
         and l.received_quantity > 0 and l.received_unit_price_ht > 0 ${within(sql`o.establishment_id`)}
         and not exists (select 1 from purchase_invoices f where f.purchase_order_id = o.id and f.cancelled_at is null
           and f.kind = 'invoice')
@@ -301,14 +328,14 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
       join purchase_invoices f on f.id = l.invoice_id
       join suppliers s on s.id = f.supplier_id
       join purchase_items i on i.id = l.item_id
-      where f.organization_id = ${ctx.organizationId} and f.cancelled_at is null and f.kind = 'invoice'
+      where f.organization_id = ${org} and f.cancelled_at is null and f.kind = 'invoice'
         and l.item_id is not null and l.unit_price_ht > 0 ${within(sql`f.establishment_id`)}
         and not ${beforeUnitChange(sql`i.unit_converted_at`, sql`f.invoice_date`, sql`l.created_at`)}
       union all
       select p.item_id, p.invoice_date, p.unit_price_ht, coalesce(p.supplier_name, 'Facture Pennylane'), 2, p.created_at
       from pennylane_item_prices p
       join purchase_items i on i.id = p.item_id
-      where p.organization_id = ${ctx.organizationId} and p.unit_price_ht > 0 ${within(sql`p.establishment_id`)}
+      where p.organization_id = ${org} and p.unit_price_ht > 0 ${within(sql`p.establishment_id`)}
         -- Prix recalculés dans l'unité du produit à chaque lecture de Pennylane : seuls ceux d'avant le changement sont faux.
         and (i.unit_converted_at is null or p.created_at >= i.unit_converted_at)
     ), ordre as (
@@ -324,7 +351,7 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
     select i.id as item_id, i.name, i.unit, i.category, a.n, a.date::text as date, a.price::text as price, a.supplier,
       a.previous_date::text as previous_date, a.previous_price::text as previous_price
     from ordre a
-    join purchase_items i on i.id = a.item_id and i.organization_id = ${ctx.organizationId} and i.archived_at is null
+    join purchase_items i on i.id = a.item_id and i.organization_id = ${org} and i.archived_at is null
     where a.pos = 1
     order by ${ordreNom(sql`i.name`)}`);
   return r.rows.map((x) => ({

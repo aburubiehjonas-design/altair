@@ -1,6 +1,7 @@
 /** Ce que se passent les étapes d'une réponse d'IA.LTAIR : la question lue, les réponses à rendre, la période et les sites. */
 
 import { accentuer, normaliser } from "@/lib/ialtair/texte";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { lireQuestion, sansFautes, INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { moisAClasser } from "@/lib/ialtair/precision";
@@ -76,6 +77,19 @@ const PROBLEME_DE_FROID =
   /(?<= |^)(?:frigos?|refrigerateurs?|congelateurs?|congelo|chambres? froides?|vitrines?)(?: \w+){0,2} (?:a|ont)(?: eu)? (?:un |des )(?:problemes?|soucis?)(?= |$)/;
 
 /** Prépare les façons de rendre une réponse à cette question. */
+const RESERVEE = "La page de ce sujet est réservée : demandez à la direction, ou au propriétaire du compte ALTAIR.";
+/** Un bouton vers une page que ce compte ne peut pas ouvrir menait à « Accès refusé » (C06-323) : il s'en va, et c'est dit. */
+export function sansPageRefusee(b: Bloc, ctx: AccessContext): Bloc {
+  if (!b.liens?.length) return b;
+  const liens = b.liens.flatMap((x) => {
+    const href = lienOuvrable(ctx, x.href);
+    return href ? [{ ...x, href }] : [];
+  });
+  if (liens.length === b.liens.length) return { ...b, liens };
+  const reste = liens.some((x) => x.href.startsWith("/"));
+  return { ...b, liens, ...(reste ? {} : { aSavoir: [...(b.aSavoir ?? []), RESERVEE] }) };
+}
+
 export function cloturer(e: Echange): Cloture {
   const { ctx, vue, avant, posee, l } = e;
   /** « La chambre froide est chaude » : mesurer maintenant, jamais un ancien relevé qui rassure (CA15-87). */
@@ -100,7 +114,9 @@ export function cloturer(e: Echange): Cloture {
   };
   const fin = (blocs: Bloc[], suites: readonly string[], contexte: Contexte | null = avant): Reponse => ({
     v: 1,
-    blocs: sansReleveTrompeur(blocs).map((b) => ({ ...b, titre: accentuer(b.titre), texte: accentuer(b.texte) })),
+    blocs: sansReleveTrompeur(blocs)
+      .map((b) => sansPageRefusee(b, ctx))
+      .map((b) => ({ ...b, titre: accentuer(b.titre), texte: accentuer(b.texte) })),
     suites: [...suites],
     contexte: { ...(contexte ?? { sujets: [], periode: null, etablissement: null }), derniere: posee },
   });

@@ -14,9 +14,9 @@ import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
-import { absenceTitle } from "@/lib/services/team/employee-demandes";
+import { absenceAskedMail, absenceTitle } from "@/lib/services/team/employee-demandes";
 import { describeRequest } from "@/lib/services/team/employee-commun";
-import { advanceNotice } from "@/lib/services/team/payroll-deductions";
+import { advanceAskedMail, advanceNotice } from "@/lib/services/team/payroll-deductions";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
@@ -50,6 +50,8 @@ interface Waiting {
   href: string;
   title: string;
   body: string;
+  /** E-mail d'un responsable qui n'a relié aucun téléphone. */
+  mail: ReturnType<typeof absenceAskedMail>;
 }
 
 export async function runRequestReminders(
@@ -114,6 +116,7 @@ export async function runRequestReminders(
       href: "/equipe/demandes",
       title: absenceTitle(e),
       body: describeRequest(r),
+      mail: absenceAskedMail(e),
     })),
     ...advances.map(({ r, e }) => ({
       id: r.id,
@@ -127,6 +130,7 @@ export async function runRequestReminders(
       permission: "team.sensitive" as const,
       href: "/rh/acomptes",
       ...advanceNotice(e, r.amount, r.monthFrom),
+      mail: advanceAskedMail(e),
     })),
   ];
   let sent = 0;
@@ -180,7 +184,8 @@ async function remind(w: Waiting, now: Date, dbx: DB): Promise<boolean> {
       body: `Sans réponse depuis le ${since} · ${w.body}`,
       href: w.href,
       establishmentId: w.est,
-      email: false,
+      emailSansTelephone: true,
+      email: w.mail,
     });
     // Sujet coupé par tous, ou personne pour répondre : rien n'est noté, le rappel partira dès que quelqu'un le reçoit (C16-200).
     mustReach(told);

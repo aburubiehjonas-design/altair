@@ -11,6 +11,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { EXPENSE_CATEGORY_CODES, D, assertFeeTiers, toDecimal } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { followSupplierAddress } from "@/lib/services/core/mail-adresse-corrigee";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { toggleDeliveryDay, DeliveryDaysError } from "@/lib/purchasing/order-day";
 import { supplierFamilyOptions, resolveSupplierFamily } from "@/lib/purchasing/supplier-families";
@@ -343,6 +344,7 @@ export async function updateSupplier(
         before,
         after: row,
       });
+      await followSupplierAddress(tx, ctx.organizationId, id, before, row!);
       const fees = (x: typeof before) => JSON.stringify(feeRule(x));
       if (fees(row!) !== fees(before)) await refreshDraftFeesUnchecked(tx, ctx.organizationId, id);
       return row!;

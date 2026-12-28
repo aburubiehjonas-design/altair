@@ -37,7 +37,7 @@ export const gardeSiQuittee = (path: string) =>
 export const suitLeRestaurant = (path: string) => MARKETING.test(path);
 
 /** Réglages : un autre menu touché avant « Enregistrer » effaçait la saisie sans un mot (C07-132). */
-const REGLAGES_DU_COMPTE = /^\/(administration|profil)$/;
+const REGLAGES_DU_COMPTE = /^\/(administration|profil|equipe\/emails)$/;
 const REGLAGES_DU_RESTAURANT =
   /^\/(administration\/etablissements\/[^/]+|(achats|ventes|pointeuse)\/reglages|haccp\/heures|planning\/modeles|stocks\/seuils|finance\/benefice)$/;
 /**

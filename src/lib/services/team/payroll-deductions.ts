@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { deNom } from "@/lib/format/lieu";
 import { monthName } from "@/lib/team/transport";
 import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
@@ -15,6 +16,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { pointerMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -216,7 +218,8 @@ export async function requestAdvance(
       ...advanceNotice(me, v.amount, v.month),
       href: "/rh/acomptes",
       establishmentId: me.establishmentId,
-      email: false,
+      emailSansTelephone: true,
+      email: advanceAskedMail(me),
     });
     return row!;
   });
@@ -283,6 +286,19 @@ export function advanceNotice(e: { firstName: string; lastName: string }, amount
   };
 }
 
+/** Pour qui n'a relié aucun téléphone (C16-339) : le montant et le motif restent dans ALTAIR. */
+const advanceMail = pointerMail(
+  "Votre acompte : du nouveau",
+  "Votre responsable a mis à jour votre acompte. La réponse est dans votre espace.",
+);
+
+/** Demande reçue par la direction (C16-342) : sans boîte ni téléphone relié, elle attendait dans la cloche. */
+export const advanceAskedMail = (e: { firstName: string; lastName: string }) =>
+  pointerMail(
+    `Demande d'acompte ${deNom(`${e.firstName} ${e.lastName}`)}`,
+    `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'acompte. Le montant est dans ALTAIR.`,
+  );
+
 /** Réponse à une demande : même texte à l'envoi et quand une annonce plus récente la remplace. */
 const decisionNotice = (amount: string, month: string, accept: boolean, note: string | null) => ({
   title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`,
@@ -342,7 +358,8 @@ export async function decideAdvance(
         kind: "acompte_reponse",
         ...decisionNotice(r.amount, r.monthFrom, accept, decisionNote),
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
   });
 }
@@ -443,7 +460,8 @@ export async function deleteDeduction(
         title: "Acompte annulé",
         body: `${fmtAmount(r.amount)} sur la paie ${deMois(monthName(r.monthFrom))} : il ne sera pas déduit de votre paie`,
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
   });
 }
@@ -527,7 +545,8 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
         kind: "acompte_reponse",
         ...paidNotice(r.amount, r.monthFrom, paidOn),
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
     // Déjà lue : le salarié attend l'argent. Il apprend que le versement est annulé (C16-308).
     else if (!unread)
@@ -536,7 +555,8 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
         kind: "acompte_reponse",
         ...unpaidNotice(r.amount, r.monthFrom),
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
   });
 }
