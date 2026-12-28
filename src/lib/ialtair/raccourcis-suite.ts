@@ -251,6 +251,28 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^(?:combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons)|(?:je |on |nous )(?:depense|depensons) combien)(?: d argent)?(?: (?:par|chaque) mois)? en moyenne(?: (?:par|chaque) mois)?$/,
       "mes charges moyennes par mois",
     )
+    // « Combien je dépense en moyenne chaque semaine ? », « dépenses moyennes par semaine » : ni les ventes, ni un mois (C19-428).
+    .replace(
+      /^(?:combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons)|(?:je |on |nous )(?:depense|depensons) combien)(?: d argent)? (?:en moyenne (?:par|chaque) semaine|(?:par|chaque) semaine en moyenne)(?= |$)/,
+      "mes charges moyennes par semaine",
+    )
+    .replace(
+      /^combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons)(?: d argent)? en moyenne (par|chaque) (jour|an)(?= |$)/,
+      "mes charges $1 $2",
+    )
+    .replace(
+      /^(?:mes |les )?depenses (?:(?:moyennes|en moyenne) (?:par|chaque) semaine|(?:par|chaque) semaine en moyenne)(?= |$)/,
+      "mes charges moyennes par semaine",
+    )
+    .replace(
+      /^(?:combien (?:est ce que )?(?:je |on |nous )(?:gagne|gagnons)|(?:je |on |nous )(?:gagne|gagnons) combien)(?: d argent)? (?:en moyenne (?:par|chaque) semaine|(?:par|chaque) semaine en moyenne)(?= |$)/,
+      "mon resultat moyen par semaine",
+    )
+    // « Heures moyennes par semaine de mes salariés » : les heures, et non leur coût ni le maximum légal (C19-429).
+    .replace(
+      /^(?:(?:les |mes )?heures (?:travaillees )?(?:moyennes|en moyenne) (?:par|chaque) semaine|combien d heures (?:par semaine en moyenne|en moyenne par semaine)|combien d heures (?:font|travaillent|fait|travaille) (?:mes |les |mon |l )(?:salaries|employes|equipe|equipes) (?:en moyenne )?par semaine(?: en moyenne)?)(?: (?:de |pour )(?:mes |les |l |mon )(?:salaries|employes|equipe|equipes))?(?= |$)/,
+      "moyenne des heures par semaine",
+    )
     // « CA moyen par service » : le midi et le soir, et non les couverts (C19-394).
     .replace(
       /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) moyen par service(?= |$)/,

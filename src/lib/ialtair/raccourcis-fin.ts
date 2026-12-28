@@ -8,6 +8,12 @@ export const raccourcisEvolutions = (texte: string): string =>
       /^(?:il |ca )(?:me |nous )?(?:reste|laisse) combien (?=(?:hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce mois|cette semaine|le mois|la semaine|en \w+)(?= |$))/,
       "resultat ",
     )
+    // « Évolution de la fréquentation depuis septembre » : les couverts, et non le chiffre d'affaires (C19-429).
+    .replace(
+      /^(comment (?:evoluent|evolue|ont evolue|a evolue) (?:mes |mon |ma |les |le |la |l )?|(?:quelle est )?(?:l |la )?evolution (?:de |du |des )(?:mes |mon |ma |les |la |l )?)(?:frequentation|affluence|clientele|clients|nombre de (?:clients|couverts))(?= (?:sur|depuis|cette annee|en 20\d\d)(?= |$)|$)/,
+      "$1couverts",
+    )
+    .replace(/^(?:la |ma )?(?:frequentation|affluence) (?=mois par mois(?= |$))/, "couverts ")
     // « Évolution du ticket moyen » : mois par mois, et non le seul mois en cours.
     .replace(
       /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(ticket moyen|masse salariale|couverts|marge|charges)$/,
