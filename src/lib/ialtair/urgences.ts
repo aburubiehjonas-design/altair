@@ -61,6 +61,15 @@ const FEU_QUI_RESISTE: Definition = {
     "N'essayez plus de l'éteindre. Faites sortir tout le monde maintenant, fermez les portes derrière vous sans les verrouiller, et appelez le 18 ou le 112 une fois dehors. Baissez-vous s'il y a de la fumée, et ne prenez pas l'ascenseur. Ne revenez pas à l'intérieur avant l'accord des pompiers. Jamais d'eau sur de l'huile en feu. Source : UFC-Que Choisir.",
   source: FEU_EN_CUISINE.source,
 };
+const FEU_SANS_ISSUE: Definition = {
+  titre: "Un feu et une sortie bloquée",
+  texte:
+    "Appelez le 18 ou le 112 maintenant et dites que la sortie est bloquée. Ne cherchez pas à réparer. Faites sortir tout le monde par une autre issue, sans ascenseur. S'il n'y en a pas, éloignez-vous du feu, fermez la porte de la pièce, bouchez le bas avec un linge mouillé et montrez-vous à la fenêtre. Baissez-vous et n'entrez jamais dans la fumée. Source : Pompiers de France.",
+  source: {
+    label: "Pompiers de France, incendies domestiques",
+    url: "https://www.pompiers.fr/sites/default/files/publications/file/sqv_incendiedom.pdf",
+  },
+};
 const APPAREIL_QUI_RESISTE: Definition = {
   titre: "Un appareil de cuisson qui ne s'éteint plus",
   texte:
@@ -190,6 +199,13 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|fumeurs?|cigarettes?|saumon|jambon|truite|recettes?|terrasse"),
+    dit: FUMEE,
+  },
+  // « Il y a de la fumée », sans dire où, imprimait l'affichage obligatoire (CA15-244).
+  {
+    si: [
+      /^(?:(?:au secours|vite|aidez moi|aide|alerte|urgent|urgence|attention) )*(?:(?:il y a|ya|y a|on a|j ai|je vois|on voit) )(?:beaucoup |plein |trop |un peu )?(?:de |de la |une? )?(?:grosse )?fumee(?: (?:partout|noire|blanche|epaisse|ici|ca pique|que faire))*$/,
+    ],
     dit: FUMEE,
   },
   // « Un client a eu un accident dans la salle » donnait les couverts (C06-267).
@@ -586,6 +602,20 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 18 ou le 112 et dites qu'une personne est brûlée. Faites sortir tout le monde. Une fois à l'abri, refroidissez la brûlure sous l'eau du robinet tempérée, et continuez comme les secours vous le disent. Retirez les vêtements s'ils ne collent pas, ne percez pas les cloques et ne mettez rien sur la peau. Même éteint, le feu peut repartir : ne retournez pas à l'intérieur s'il reste de la fumée. Source : Pompiers de France.",
       source: { label: "Pompiers de France, brûlure", url: "https://www.pompiers.fr/brulure/" },
     },
+  },
+  // « La porte est bloquée et il y a le feu » : sortir et appeler, et non réparer la porte (CA15-244).
+  {
+    si: [
+      mots("feu|incendie|flammes?|fumees?|(?:ca|cela|tout) (?:brule|crame|flambe|fume)|(?:brule|brulent|crame|flambe)"),
+      mots("rideaux?|portes?|portails?|stores?|issues?|sorties?|couloirs?"),
+      mots(
+        "bloque\\w*|coincee?s?|fermee?s? a cle|condamnee?s?|verrouillee?s?|encombree?s?|(?:ouvre|ouvrent|ouvrir|sortir|passer|remonte|monte|leve) (?:pas|plus)|(?:pas|plus|impossible) (?:a |de |d |l |les |la )*(?:ouvrir|sortir|passer)",
+      ),
+    ],
+    sauf: mots(
+      `${PAS_UN_INCENDIE}|coupe feu|pare flammes?|desenfumage|detecteurs?|si|doit|faut il|peut on|droit|interdit|normes?|fours?|micro ondes?|poeles?|chaudieres?`,
+    ),
+    dit: FEU_SANS_ISSUE,
   },
   // Un feu qui continue passe avant « c'est éteint » : dire d'aérer serait dangereux (CA15-194).
   { si: [mots("feu|incendie|flammes?"), FEU_QUI_CONTINUE], sauf: mots(PAS_UN_INCENDIE), dit: FEU_QUI_RESISTE },
