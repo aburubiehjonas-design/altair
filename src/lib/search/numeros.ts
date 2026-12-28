@@ -1,0 +1,15 @@
+/**
+ * Numéros d'appel cités par un texte. Fichier à part : l'écran le charge, et les règles d'urgence (`secours.ts`) ont des
+ * expressions que les anciens iPad (Safari 15) ne lisent pas.
+ */
+
+/** Du 15 au 3928 (discriminations) : ceux que les consignes citent. */
+const NUMEROS_D_APPEL = ["15", "17", "18", "112", "114", "115", "119", "3114", "3919", "3928"];
+
+/** « Le 15 décembre », « le 15 du mois », « au 18 % », « au 17/12 » : une date ou un taux, pas un numéro (C11-171). */
+const PAS_UN_NUMERO =
+  "(?!\\s*(?:[%€/]|[.,]\\d|(?:janv|févr|mars|avril|mai\\b|juin|juil|août|sept|octo|nove|déce)|(?:du|de|de chaque) mois|heures?\\b|h\\b))";
+
+/** « Appelez le 15 », « au 3114 » : les numéros à proposer d'un toucher. */
+export const callNumbers = (text: string): string[] =>
+  NUMEROS_D_APPEL.filter((n) => new RegExp(`\\b(?:le|au) ${n}\\b${PAS_UN_NUMERO}`, "i").test(text));

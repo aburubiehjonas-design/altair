@@ -14,7 +14,7 @@ import { longDocx, type Repeated, type Item, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
-import { listImages, type PageImage } from "./page-objects";
+import { FULL_PAGE, listImages, type PageImage } from "./page-objects";
 import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
 import { centered, pageView } from "./geometry";
@@ -43,6 +43,7 @@ import {
   type WordPage,
 } from "./word-layout";
 import { pageItems } from "./word-page";
+import { backdropsOnly, isBackdrop, withoutBackdrop } from "./backdrop";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const ZOOM = 3;
@@ -119,22 +120,42 @@ export function toneOf(page: Raster, m: { x: number; y: number; w: number; h: nu
 }
 
 /** Image à peine plus haute que la ligne de texte qu'elle porte, et presque aussi large : l'ombre d'un texte de PowerPoint. */
-function hugsText(m: Where, page: WordPage): boolean {
+function hugsText(m: Where, page: WordPage, tight = false): boolean {
   const [x0, y0, x1, y1] = [m.x * page.w, m.y * page.h, (m.x + m.w) * page.w, (m.y + m.h) * page.h];
   const on = page.blocks.flat(2).filter((w) => w.x1 > x0 && w.x0 < x1 && w.y1 > y0 && w.y0 < y1);
   if (!on.length) return false;
   const tall = Math.max(...on.map((w) => w.y1 - w.y0));
   const wide = Math.min(x1, Math.max(...on.map((w) => w.x1))) - Math.max(x0, Math.min(...on.map((w) => w.x0)));
-  return y1 - y0 < 2.6 * tall && wide > 0.3 * (x1 - x0);
+  return y1 - y0 < 2.6 * tall && (tight ? x1 - x0 - wide < 3.5 * tall : wide > 0.3 * (x1 - x0));
+}
+
+/**
+ * Les deux côtés de l'image se fondent dans le papier : une ombre floue. La boîte d'un schéma a un bord ou un fond. Le haut et
+ * le bas ne disent rien : l'ombre de la ligne voisine y déborde. Règle pure.
+ */
+export function fadesOut(page: Raster, m: { x: number; y: number; w: number; h: number }): boolean {
+  const at = (v: number, most: number) => Math.min(most - 1, Math.max(0, Math.round(v * most)));
+  const sides = [at(m.x, page.width), at(m.x + m.w, page.width)];
+  let [light, count] = [0, 0];
+  for (let y = at(m.y + 0.25 * m.h, page.height); y <= at(m.y + 0.75 * m.h, page.height); y++)
+    for (const x of sides) {
+      count++;
+      if (page.data[(y * page.width + x) * page.per + (page.per > 1 ? 1 : 0)]! > 225) light++;
+    }
+  return light > 0.95 * count;
 }
 const cyOf = (w: PlacedWord) => (w.y0 + w.y1) / 2;
 
 async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans: Set<number>) {
+  /** Pages écrites qu'une image remplit : elle sera reprise derrière le texte, ou laissée. */
+  const filled = new Set<number>();
   const shown = (await imagesOf(p.viewPath)).filter((m) => {
     const page = pages[m.page - 1];
     if (!page || m.w * page.w < 6 || m.h * page.h < 6) return false;
     // Fond de page, ou scan sous un texte déjà lu : il prendrait toute la page à lui seul.
-    return !page.blocks.length || m.w * m.h < 0.8;
+    if (!page.blocks.length || m.w * m.h < FULL_PAGE) return true;
+    if (!scans.has(m.page)) filled.add(m.page);
+    return false;
   });
   const under = (m: Where) => {
     const page = pages[m.page - 1]!;
@@ -158,7 +179,16 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
     const render = await renderPage(dir, bare, n, IMAGE_DPI, false);
     if (!render) continue;
     const page = pages[n - 1]!;
-    const here = kept.filter((k) => k.page === n);
+    const isShadow = (m: Where, tight = false) =>
+      !page.scan && hugsText(m, page, tight) && toneOf(render, m).white > 0.4 && (!tight || fadesOut(render, m));
+    // Les ombres de trois lignes d'un menu se touchent : prises pour un schéma, elles emportaient leur texte dans une image.
+    const [shadows, here] = [[] as Where[], [] as Where[]];
+    for (const k of kept) if (k.page === n) (isShadow(k, true) ? shadows : here).push(k);
+    const shade = (m: Where) => {
+      const [x0, y0] = [m.x * page.w, m.y * page.h];
+      (page.shadows ??= []).push({ x0, y0, x1: x0 + m.w * page.w, y1: y0 + m.h * page.h });
+    };
+    shadows.forEach(shade);
     const boxes = here.map((m) => ({
       x0: m.x * page.w,
       y0: m.y * page.h,
@@ -183,9 +213,8 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
     for (const m of here) {
       if (inSchema.has(m)) continue;
       // L'ombre d'un texte déjà repris le doublerait d'un fantôme gris ; un bandeau de couleur, lui, n'est pas blanc.
-      if (!page.scan && hugsText(m, page) && toneOf(render, m).white > 0.4) {
-        const [x0, y0] = [m.x * page.w, m.y * page.h];
-        (page.shadows ??= []).push({ x0, y0, x1: x0 + m.w * page.w, y1: y0 + m.h * page.h });
+      if (isShadow(m)) {
+        shade(m);
         continue;
       }
       const cut = await crop(render, m);
@@ -204,7 +233,54 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
       } satisfies PlacedImage);
     }
   }
-  return { left: all.length - kept.length, drawn: drawn.join(" ") };
+  return { left: all.length - kept.length, drawn: drawn.join(" "), filled };
+}
+
+/** Définition d'un fond de page : assez pour l'imprimer, sans alourdir le document. */
+const BACK_DPI = 150;
+
+/**
+ * Fonds de page repris derrière le texte (`page.back`). Rend de quoi effacer ces fonds d'une page rendue à `RULES_DPI` : un
+ * trait ou un aplat de la photo n'est ni un tableau ni un encadré.
+ */
+async function takeBackdrops(dir: string, path: string, pages: WordPage[], filled: ReadonlySet<number>) {
+  type Seen = Map<number, Raster>;
+  const none = async (seen: Seen) => seen;
+  const only = filled.size ? await backdropsOnly(dir, path, filled) : null;
+  if (!only) return none;
+  const same = new Map<string, NonNullable<WordPage["back"]>>();
+  for (const [i, n] of only.pages.entries()) {
+    reportStep(`Reprise du fond de page ${i + 1} sur ${only.pages.length}`);
+    const [seen, back] = [
+      await renderPage(dir, path, n, RULES_DPI, false),
+      await renderPage(dir, only.path, n, RULES_DPI, false),
+    ];
+    const page = pages[n - 1]!;
+    const over = [
+      ...page.images.map((m) => ({ x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + m.h })),
+      ...(page.shadows ?? []),
+    ];
+    await setImmediate();
+    if (!seen || !back || !isBackdrop(seen, back, RULES_DPI / 72, page.blocks.flat(2), over)) continue;
+    const whole = await renderPage(dir, only.path, n, BACK_DPI, false);
+    const cut = whole && (await crop(whole, { x: 0, y: 0, w: 1, h: 1 }));
+    if (!cut) continue;
+    // Le même décor sur chaque page n'est rangé qu'une fois.
+    const key = createHash("sha256").update(cut.bytes).digest("hex");
+    if (!same.has(key)) same.set(key, cut);
+    page.back = same.get(key)!;
+  }
+  return async (seen: Seen): Promise<Seen> => {
+    const runs = [...seen.keys()].filter((n) => pages[n - 1]?.back).map((n): [number, number] => [n, n]);
+    if (!runs.length) return seen;
+    const backs = await renderPages(dir, only.path, runs, RULES_DPI);
+    const bare: Seen = new Map();
+    for (const [n, image] of seen) {
+      bare.set(n, withoutBackdrop(image, backs.get(n)));
+      await setImmediate();
+    }
+    return bare;
+  };
 }
 
 /** Couleur et épaisseur de trait d'une zone d'une page scannée, en points. */
@@ -302,6 +378,7 @@ async function takeDrawings(
   pages: WordPage[],
   paper: (page: number) => string | null,
   scans: Set<number>,
+  bare: (seen: Map<number, Raster>) => Promise<Map<number, Raster>>,
 ) {
   const rules = new Map<number, Rules>();
   const drawn: string[] = [];
@@ -309,7 +386,9 @@ async function takeDrawings(
   let vast = pages.length;
   for (let from = 1; from <= pages.length; from += BATCH) {
     reportStep(`Recherche des tableaux et des dessins, page ${from} sur ${pages.length}`);
-    const seen = await renderPages(dir, path, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI);
+    const seen = await bare(
+      await renderPages(dir, path, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI),
+    );
     for (const [n, image] of seen) {
       // Une page très remplie demande un vingtième de seconde : les autres personnes sont servies avant la suivante (C13-198).
       await setImmediate();
@@ -431,7 +510,11 @@ export async function editableWord(
 }> {
   const upright = await uprightText(dir, source.viewPath);
   // Scan rendu cherchable : son texte invisible n'a ni taille ni graisse, l'image les donne. Elle est relue comme un scan simple.
-  const layered = await searchableScans(upright.path).catch(logged("altair-pdf-scans-cherchables", new Set<number>()));
+  // Texte aux signes sans sens : lui aussi ne se lit que dans l'image.
+  const layered = new Set([
+    ...(await searchableScans(upright.path).catch(logged("altair-pdf-scans-cherchables", new Set<number>()))),
+    ...source.info.garbledPages,
+  ]);
   const bare = upright.pages.map((page, i) => (layered.has(i + 1) ? { ...page, blocks: [] } : page));
   const many = bare.filter((page) => !page.blocks.length).length > OCR_MAX_PAGES_PER_JOB;
   const scans = await readScans(dir, source, upright.path, many ? upright.pages : bare);
@@ -475,13 +558,17 @@ export async function editableWord(
       pages[n - 1]!.scan = true;
       photographed.add(n);
     }
-  const { left, drawn: written } = await placeImages(dir, p, pages, photographed);
+  const { left, drawn: written, filled } = await placeImages(dir, p, pages, photographed);
+  const bareOf = await takeBackdrops(dir, p.viewPath, pages, filled).catch(
+    logged("altair-pdf-fonds", async (seen: Map<number, Raster>) => seen),
+  );
   const { rules, drawings, drawn, vast } = await takeDrawings(
     dir,
     p.viewPath,
     pages,
-    (n) => paperOf(shown.get(n)),
+    (n) => (pages[n - 1]?.back ? null : paperOf(shown.get(n))),
     photographed,
+    bareOf,
   );
 
   const signed: [string, string][] = [];
@@ -530,8 +617,8 @@ export async function editableWord(
       const whole = { y0: Math.min(...sides.map((b) => b.y0)), y1: Math.max(...sides.map((b) => b.y1)) };
       const itemsOf = async (b: { page: WordPage; from: number }) => {
         const n = g.from + b.from;
-        const image = (await renderPages(dir, p.viewPath, [[n, n]], RULES_DPI)).get(n);
-        const seen = image && { image, scale: RULES_DPI / 72, paper };
+        const image = (await bareOf(await renderPages(dir, p.viewPath, [[n, n]], RULES_DPI))).get(n);
+        const seen = image && { image, scale: RULES_DPI / 72, paper: b.page.back ? null : paper };
         const items = pageItems(b.page, rules.get(n), seen, { ...margin, top: whole.y0 });
         return items.map((x) => (x.kind === "para" ? { ...x, title: 0 as const } : x));
       };
@@ -553,11 +640,11 @@ export async function editableWord(
       const part = g.pages.slice(at, at + BATCH);
       const first = g.from + at;
       reportStep(`Paragraphes et tableaux, page ${first} sur ${pages.length}`);
-      const seen = await renderPages(dir, p.viewPath, [[first, first + part.length - 1]], RULES_DPI);
+      const seen = await bareOf(await renderPages(dir, p.viewPath, [[first, first + part.length - 1]], RULES_DPI));
       for (const [i, page] of part.entries()) {
         await setImmediate();
         const image = seen.get(first + i);
-        const seenAs = image && { image, scale: RULES_DPI / 72, paper };
+        const seenAs = image && { image, scale: RULES_DPI / 72, paper: page.back ? null : paper };
         const items = pageItems(page, rules.get(first + i), seenAs, margin);
         tables += items.filter((x) => x.kind === "table" && x.rows.length > 1).length;
         section.pages.push(items);
@@ -571,7 +658,11 @@ export async function editableWord(
     // Le texte s'arrête au pied, ou à la marge.
     const floor = h - Math.max(margin.bottom, bottom ? h - bottom.y0 : 0);
     for (const one of [section, plain]) {
-      const flow = flowPages(one.pages, ends, h);
+      // Des fonds différents tiennent chacun à leur page : le texte n'y passe pas de l'une à l'autre.
+      const backs = g.pages.map((page) => page.back ?? null);
+      const common = backs.every((b) => b === backs[0]);
+      const flow = common ? flowPages(one.pages, ends, h) : { pages: one.pages, joined: 0 };
+      if (backs.some(Boolean)) one.backs = common ? backs.slice(0, 1) : backs;
       one.pages = flow.pages;
       // Le texte s'arrête où il s'arrêtait : les lignes ajoutées passent d'elles-mêmes à la page suivante.
       if (flow.joined) one.margin = { ...margin, bottom: Math.max(8, h - Math.max(...ends) - 6) };

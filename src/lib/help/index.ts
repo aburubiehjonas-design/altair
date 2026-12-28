@@ -395,6 +395,259 @@ const FRENCH_ONLY =
 const mayDayPay =
   / (?:1er|premier) mai .*(?:paye|double|majore) | (?:paye|double|majore|ai travaille) .*(?:1er|premier) mai /;
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  // Tour 145 : les coups durs du gérant. Chaque règle a été relue sur Service-Public, justice.fr ou code.travail.gouv.fr (12/2026).
+  {
+    // Un allergène servi par erreur : la personne d'abord, la fiche ensuite.
+    words: [],
+    when: (asked) =>
+      / allerg\w* /.test(asked) && / (?:erreur|servi par|trompe|trompee|oublie de dire|mange quand meme) /.test(asked),
+    unless: ["fiche", "recette", "avis"],
+    text: "Prévenez le client tout de suite et arrêtez le plat, même s'il va bien. Il gonfle, se gratte, tousse ou respire mal ? Appelez le 15 ou le 112 sans attendre. Ensuite, notez le plat et l'heure, et corrigez la fiche.",
+    guide: "montrer-les-allergenes",
+  },
+  {
+    // Même règle que la réponse donnée au salarié : 1 500 euros par mois.
+    words: [],
+    when: (asked) =>
+      / (?:liquide|espece) /.test(asked) &&
+      / (?:salarie|salariee|extra|serveur|serveuse|employe|employee|salaire|paie|equipe) /.test(asked),
+    unless: ["pourboire", "pourboires", "acompte"],
+    text: "C'est permis jusqu'à 1 500 € par mois, si le salarié le demande. Il faut quand même le déclarer, lui donner sa fiche de paie et lui faire signer un reçu. Au-dessus, payez par virement ou par chèque.",
+  },
+  {
+    // justice.fr, bail commercial : hausse encadrée, commission de conciliation gratuite.
+    words: [
+      "augmente le loyer",
+      "augmenter le loyer",
+      "augmentation du loyer",
+      "hausse du loyer",
+      "payer mon loyer",
+      "payer le loyer",
+    ],
+    unless: ["note", "noter", "ajouter", "saisir", "automatique"],
+    text: "La hausse d'un bail commercial suit un indice, et votre bail dit quand. Relisez-le avant de payer plus. Pas d'accord, ou trop cher ? Écrivez au bailleur, puis saisissez la commission de conciliation, gratuite. Continuez à payer le loyer prévu.",
+    guide: "ajouter-une-charge-fixe",
+  },
+  {
+    words: ["enceinte", "grossesse"],
+    unless: ["planning", "absence", "congé", "cliente", "client"],
+    text: "Elle est protégée : pas de licenciement à cause de sa grossesse, et ses examens obligatoires sont payés. Évitez-lui les charges lourdes, les produits forts et les longues heures debout. Le médecin du travail peut demander un autre poste.",
+    guide: "poser-une-absence",
+  },
+  {
+    // code.travail.gouv.fr : contre-visite ; code de la sécurité sociale pour le travail pendant l'arrêt.
+    words: ["faux arrêt", "arrêt bidon", "arrêt de complaisance"],
+    when: (asked) =>
+      / arret /.test(asked) &&
+      / (?:controler|contre visite|travaille ailleur|travailler ailleur|verifier) /.test(asked),
+    text: "Vous pouvez demander une contre-visite à un organisme de médecins, sauf en Alsace-Moselle. Si l'arrêt n'est pas justifié, vous pouvez arrêter le complément de salaire. Prévenez l'Assurance maladie, et ne le sanctionnez pas sans l'avis d'un avocat.",
+    guide: "poser-une-absence",
+  },
+  {
+    words: ["se sont battus", "se sont battues", "se sont frappés", "en sont venus aux mains"],
+    text: "Séparez-les et ne les laissez pas finir le service ensemble. Quelqu'un est blessé ? Appelez le 15, puis déclarez l'accident sous 48 heures. Écoutez chacun seul, notez les faits et les témoins, puis voyez un avocat avant toute sanction.",
+    guide: "faire-un-avertissement",
+  },
+  {
+    // Mission de lutte contre les drogues (drogues.gouv.fr) : 7 500 euros, preuve de majorité obligatoire.
+    words: [],
+    when: (asked) =>
+      / (?:mineur|mineure|moin de 18|1[4-7] an) /.test(asked) && / (?:alcool|biere|vin|cocktail|boire) /.test(asked),
+    text: "C'est interdit avant 18 ans, même une bière et même avec les parents. Demandez une pièce d'identité à chaque doute, et refusez sans elle. L'amende va jusqu'à 7 500 €, et le restaurant peut être fermé. L'affiche est obligatoire.",
+    guide: "imprimer-laffichage-obligatoire",
+  },
+  {
+    words: [
+      "client raciste",
+      "propos racistes",
+      "refuser un client",
+      "refuser de servir",
+      "interdire un client",
+      "mettre un client dehors",
+    ],
+    unless: ["réservation", "avis"],
+    text: "Vous pouvez refuser un client agressif, ivre ou qui insulte votre équipe. Vous ne pouvez jamais refuser quelqu'un pour son origine, sa religion, son handicap ou son apparence : c'est puni. Il ne part pas ou menace ? Appelez le 17.",
+  },
+  {
+    words: ["rembourser un client", "demande le remboursement", "demande un remboursement", "veut être remboursé"],
+    unless: ["avoir", "fournisseur"],
+    text: "Écoutez-le, puis proposez de refaire le plat, de l'offrir ou de ne pas le compter : c'est vous qui décidez. Le remboursement se fait dans votre caisse, avec un ticket. Il dit être malade ? Notez son nom, l'heure et les plats.",
+    guide: "declarer-une-intoxication",
+  },
+  {
+    words: [
+      "filmé la cuisine",
+      "filme la cuisine",
+      "nous filme",
+      "me filme",
+      "fait le buzz",
+      "bad buzz",
+      "vidéo de mon restaurant",
+    ],
+    text: "Restez calme et ne lui prenez pas son téléphone. Chez vous, vous pouvez demander d'arrêter de filmer. La vidéo est en ligne ? Gardez une copie et l'adresse, signalez-la au réseau, et répondez une seule fois, poliment, avec des faits.",
+    guide: "repondre-a-un-avis",
+  },
+  {
+    // justice.fr, travail illégal ; la déclaration se fait avant le premier jour.
+    words: ["au black", "au noir", "sans le déclarer", "sans déclarer", "non déclaré", "pas déclaré"],
+    unless: ["chocolat", "café", "beurre", "poivre"],
+    text: "Ne le faites pas, même pour un soir : jusqu'à 45 000 € d'amende, et le restaurant peut être fermé 3 mois. Un extra se déclare en quelques minutes avant qu'il commence, et signe un contrat court.",
+    guide: "envoyer-la-dpae",
+  },
+  {
+    words: ["fait grève", "faire grève", "en grève", "la grève"],
+    unless: ["train", "métro", "transport", "livreur", "livraison", "fournisseur"],
+    text: "La grève est un droit : ne menacez personne et ne sanctionnez personne. Écoutez ce que l'équipe demande et répondez vite. Le temps de grève n'est pas payé. Vous pouvez servir avec ceux qui viennent, ou réduire la carte.",
+    guide: "voir-qui-travaille",
+  },
+  {
+    words: [
+      "vendre mon restaurant",
+      "vendre mon affaire",
+      "vendre le restaurant",
+      "trouvé un repreneur",
+      "vendre mon fonds",
+    ],
+    text: "ALTAIR ne vend pas votre restaurant, mais il aide à le montrer : chiffre d'affaires, charges, contrats et contrôles sont déjà rangés. Sous 50 salariés, prévenez l'équipe au moins un mois avant : c'est la loi. Voyez un notaire ou un avocat.",
+    guide: "faire-un-dossier-pour-la-banque",
+  },
+  {
+    // F19030 : 15 jours calendaires, puis 15 jours ouvrables.
+    words: ["rupture conventionnelle"],
+    text: "Elle se signe à deux, après au moins un entretien. Chacun a 15 jours pour changer d'avis. Puis la demande part sur le site TéléRC, et l'administration a 15 jours ouvrables pour répondre. Une fois acceptée, notez le départ ici.",
+    guide: "enregistrer-un-depart",
+  },
+  {
+    // justice.fr, abandon de poste.
+    words: ["abandonné son poste", "abandon de poste"],
+    when: (asked) =>
+      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|il|elle) (?:ne |n )?(?:vient|donne|est) (?:plu|pas) (?:venu |venue |revenu |revenue |travailler |bosser |au travail |de nouvelle |signe de vie )?(?:depui|du tout|(?<= plu )$)/.test(
+        asked,
+      ),
+    unless: ["planning", "commande", "livraison"],
+    text: "Appelez-le d'abord : il est peut-être malade ou blessé. Sans réponse, écrivez-lui en recommandé de justifier son absence et de revenir, avec au moins 15 jours de délai. Il ne revient pas ? La loi peut le considérer comme démissionnaire.",
+    guide: "enregistrer-un-depart",
+  },
+  {
+    // F2839 : 5 jours ouvrables avant l'entretien ; F2234 : deux mois pour agir.
+    words: ["faute grave", "faute lourde", "mettre à pied", "mise à pied"],
+    when: (asked) => / (?:licencier|licenciement|virer) /.test(asked),
+    unless: ["économique", "indemnité", "combien", "calculer"],
+    text: "ALTAIR ne fait pas cette procédure. Il faut une lettre de convocation, 5 jours ouvrables, un entretien, puis 2 jours ouvrables avant d'écrire. Vous avez 2 mois après les faits pour agir. Voyez un avocat avant la première lettre.",
+    guide: "enregistrer-un-depart",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:sent l alcool|a (?:trop )?bu(?! (?:un |une |de |du |son )?(?:cafe|eau|the|coca|jus|the))|(?:est|arrive|arrivee|venu|venue) (?:ivre|bourre|bourree|saoul|soul|drogue|droguee|defonce|alcoolise)|boit (?:pendant|au|en|sur)|se drogue\w*|fume (?:du|de la) (?:shit|cannabi\w*|joint)|prend de la (?:drogue|cocaine|coke)) /.test(
+        asked,
+      ) &&
+      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti) /.test(
+        asked,
+      ),
+    text: "Retirez-le de son poste sans dispute, surtout s'il touche aux couteaux ou au feu, et ne le laissez pas conduire. Notez les faits et l'heure. Il va mal ? Appelez le 15. Demandez ensuite une visite au médecin du travail.",
+    guide: "faire-un-avertissement",
+  },
+  {
+    // justice.fr : déclaration dans les 45 jours ; AGS.
+    words: ["déposer le bilan", "dépôt de bilan", "cessation des paiements", "redressement judiciaire", "faillite"],
+    when: (asked) =>
+      / (?:plu|pas|peux|peut) (?:\w+ ){0,3}(?:payer|verser) (?:\w+ ){0,2}(?:salaire|salarie|equipe|paye|paie) /.test(
+        asked,
+      ) &&
+      / (?:n arrive|ne peux|ne peut|peux plu|peut plu|peux pas|pas de quoi|plu de quoi|arrive plu|arrive pas|pourrai) /.test(
+        asked,
+      ),
+    unless: ["fournisseur", "client"],
+    text: "Appelez votre comptable aujourd'hui. Si la caisse ne suffit plus à payer ce qui est dû, la loi donne 45 jours pour le déclarer au tribunal. Plus tôt, il peut vous aider discrètement. Vos salariés peuvent être payés par une garantie, l'AGS.",
+  },
+  {
+    // justice.fr : la part des salariés doit être payée ; réponse sous 48 h en ligne.
+    words: [],
+    when: (asked) =>
+      / urssaf /.test(asked) &&
+      / (?:peux pas|peux plu|pas payer|plu payer|delai|echeancier|en retard|etaler) /.test(asked),
+    unless: ["contrôle", "dpae"],
+    text: "Demandez un délai avant l'échéance, dans votre compte sur urssaf.fr : la réponse arrive en général sous 48 heures. Il faut avoir envoyé vos déclarations et payé la part retenue sur les salaires. Notez ensuite les dates ici.",
+    guide: "noter-une-depense-a-venir",
+  },
+  {
+    words: ["fermeture administrative"],
+    when: (asked) =>
+      / (?:hygiene|prefet|prefecture|inspecteur|police|mairie|ddpp) (?:\w+ ){0,3}(?:fermer|ferme|fermeture) /.test(
+        asked,
+      ),
+    text: "Lisez l'arrêté : il dit quoi corriger. Faites les travaux, gardez photos et factures, puis demandez une nouvelle visite. Déjà fermé ? N'ouvrez pas sans l'accord écrit de la préfecture. Pour contester, vous avez 2 mois : voyez vite un avocat.",
+    guide: "traiter-une-action-corrective",
+  },
+  {
+    // R4121-5 : inspection du travail sous 12 heures.
+    words: [],
+    when: (asked) =>
+      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|collegue|chef) (?:est |vient de )?(?:mort|morte|decede|decedee|mourir) /.test(
+        asked,
+      ),
+    text: "Nous sommes désolés. Cela vient d'arriver ? Appelez le 15. Au travail, prévenez l'inspection du travail sous 12 heures et déclarez l'accident sous 48 heures. Pour la paie et la famille, votre comptable vous guide. Entourez l'équipe.",
+  },
+  {
+    words: ["dans son plat", "dans son assiette", "dans le plat", "dans l'assiette", "dans sa salade", "dans sa soupe"],
+    when: (asked) =>
+      / (?:trouve|trouvee|tombe sur|avait|avec) (?:\w+ )?(?:un |une |du |des |bout de |morceau de |eclat de )*(?:cheveu|verre|plastique|insecte|metal|vis|caillou|mouche|cafard|ongle|pansement|agrafe) /.test(
+        asked,
+      ),
+    unless: ["trop de sel", "recette", "fiche", "avis", "allergène", "combien"],
+    text: "Excusez-vous, reprenez l'assiette et changez le plat. Il s'est coupé, l'a avalé ou va mal ? Appelez le 15. Gardez ce qui a été trouvé et l'étiquette du produit. Cherchez d'où ça vient, et arrêtez de servir ce plat en attendant.",
+    guide: "traiter-une-action-corrective",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:voisin|voisine|voisinage|riverain) /.test(asked) &&
+      / (?:bruit|musique|odeur|plaint|plainte|tapage) /.test(asked),
+    unless: ["avis", "google"],
+    text: "Allez le voir et cherchez une solution : musique plus basse, porte fermée, terrasse rangée plus tôt. Notez la date et ce que vous avez fait. La mairie propose souvent un médiateur gratuit. Musique amplifiée ? Une étude de bruit peut être demandée.",
+  },
+  {
+    // justice.fr, accessibilité des établissements recevant du public.
+    words: ["fauteuil roulant", "accessibilité", "registre d'accessibilité", "handicapé", "handicapés", "pmr"],
+    unless: ["salarié", "embaucher", "recruter", "lecteur d'écran", "altair"],
+    text: "Votre restaurant doit être accessible, ou avoir une dérogation demandée à la mairie. Un registre d'accessibilité doit être à l'accueil : il dit ce que chacun peut faire chez vous. Gardez une copie dans vos papiers.",
+    guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    // Service-Public F160 ; terrasses : arrêté du 21 juillet 2025 (abords des écoles, parcs, plages).
+    words: [],
+    when: (asked) => / (?:fumer|fume|cigarette|fumeur|vapoter) /.test(asked) && / terrasse /.test(asked),
+    text: "En salle, c'est interdit, comme sur une terrasse fermée et couverte. Sur une terrasse ouverte, c'est permis en général, sauf dans un parc, sur une plage ou, sur le trottoir, à moins de 10 mètres d'une école. L'affiche est obligatoire.",
+    guide: "imprimer-laffichage-obligatoire",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:chien|chat|animal|animaux) /.test(asked) &&
+      / (?:restaurant|salle|terrasse|client|cliente|accepter|refuser|interdire|entrer|droit) /.test(asked),
+    unless: ["cuisine", "réserve"],
+    text: "Un chien guide ou d'assistance entre toujours : le refuser est puni par la loi. Pour les autres animaux, c'est vous qui décidez : dites-le à l'entrée. Aucun animal en cuisine ni dans la réserve.",
+  },
+  {
+    words: ["en justice", "aux prud'hommes", "prud'hommes", "assignation"],
+    unless: ["avis"],
+    text: "Ne répondez rien à chaud. Gardez la lettre et l'enveloppe, notez la date de réception, puis prévenez votre assurance : la protection juridique paie parfois l'avocat. Rassemblez tout ce qui prouve les faits. Une date d'audience ne se manque jamais.",
+    guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    words: [
+      "mail bizarre",
+      "email bizarre",
+      "faux mail",
+      "mail suspect",
+      "email suspect",
+      "message suspect",
+      "arnaque",
+    ],
+    text: "Ne touchez aucun lien et ne donnez jamais votre mot de passe ni un code. Un doute ? Ouvrez ALTAIR vous-même, comme d'habitude, et regardez vos notifications. Vous avez déjà cliqué ? Changez votre mot de passe tout de suite.",
+    guide: "changer-son-mot-de-passe",
+  },
   {
     words: [],
     when: asksRecipe,
@@ -740,6 +993,224 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  // Tour 145 : les coups durs du salarié. Règles relues sur Service-Public, justice.fr et code.travail.gouv.fr (12/2026).
+  {
+    // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
+    words: ["pointé deux fois", "pointé trop tard", "plus de batterie", "téléphone déchargé"],
+    when: (asked) => / oublie (?:de |d )?(?:pointer|badger|depointer|debadger|repointer)/.test(asked),
+    text: "Dites à votre responsable l'heure exacte de votre arrivée et de votre départ : il corrige votre journée. Plus de batterie ? Pointez sur la borne du restaurant. Vérifiez ensuite dans « Mes pointages ».",
+    guide: "prevenir-dun-retard",
+  },
+  {
+    words: ["géolocalisation", "localisation", "position refusée", "pas ma position", "trop loin du restaurant"],
+    text: "Allez dans les réglages de votre téléphone, puis Applications, et autorisez la position pour ALTAIR ou votre navigateur. Restez près de l'entrée et réessayez. Toujours rien ? Pointez sur la borne et prévenez votre responsable.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [
+      "page blanche",
+      "écran blanc",
+      "appli blanche",
+      "appli bug",
+      "appli bloquée",
+      "appli marche pas",
+      "application marche pas",
+      "ça bug",
+    ],
+    text: "Fermez l'application complètement, puis rouvrez-la. Vérifiez que vous avez du réseau. Toujours pareil ? Mettez-la à jour dans l'App Store ou Google Play. En attendant, pointez sur la borne et demandez vos horaires au restaurant.",
+  },
+  {
+    // F2278 : 3 jours pour un parent, un conjoint, un frère ou une sœur.
+    words: [],
+    when: (asked) =>
+      / (?:mort|morte|decede|decedee|deces|enterrement|obseque) /.test(asked) &&
+      / (?:pere|mere|frere|soeur|mari|femme|conjoint|fil|fille|enfant|grand|papy|mamie|oncle|tante|beau|belle|proche|famille|enterrement|obseque) /.test(
+        asked,
+      ),
+    text: "Toutes nos condoléances. Prévenez votre responsable, même par message. La loi donne au moins 3 jours payés pour un parent, un conjoint, un frère ou une sœur, et 12 jours pour un enfant. Pour un grand-parent, demandez : la convention peut en donner.",
+    guide: "demander-une-absence",
+  },
+  {
+    // F12803 : pas de changement moins d'un mois avant.
+    words: [
+      "refuse mes congés",
+      "congés refusés",
+      "congé refusé",
+      "refusé mon congé",
+      "refusé mes congés",
+      "refuse mon congé",
+    ],
+    when: (asked) => / conge /.test(asked) && / (?:refuse|refusee?|rien n est valide|pas valide|annule) /.test(asked),
+    unless: ["disparu"],
+    text: "Votre responsable peut refuser une date, s'il y a trop de travail par exemple. Demandez-lui une autre date tout de suite. Des congés déjà acceptés ne se changent plus moins d'un mois avant, sauf cas exceptionnel. Sans réponse, ne partez pas.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["fait trop chaud", "canicule", "trop chaud en cuisine", "chaleur en cuisine"],
+    when: (asked) => / il fait (?:3|4)\d (?:degre)? ?/.test(asked),
+    text: "Buvez souvent et faites des pauses au frais. Votre employeur doit donner de l'eau fraîche et adapter le travail. Tête qui tourne, nausées, peau brûlante ? Arrêtez tout, allez au frais et prévenez. Quelqu'un perd connaissance ? Appelez le 15.",
+  },
+  {
+    // INRS : équipements de protection fournis gratuitement.
+    words: [
+      "chaussures de sécurité",
+      "chaussures antidérapantes",
+      "pas de gants",
+      "sol glisse",
+      "sol glissant",
+      "ma tenue",
+      "mon tablier",
+    ],
+    unless: ["rendre", "perdu"],
+    text: "Le matériel qui vous protège, comme les chaussures ou les gants, est fourni gratuitement par votre employeur : demandez-le. Un sol glisse ? Essuyez, posez le panneau et prévenez avant que quelqu'un tombe.",
+  },
+  {
+    words: [
+      "racisme",
+      "raciste",
+      "se moque de moi",
+      "se moquent de moi",
+      "discrimination",
+      "humilié",
+      "humiliée",
+      "peur de venir travailler",
+      "peur d'aller travailler",
+    ],
+    text: "Ce n'est pas normal, et ce n'est pas votre faute. Notez les mots, les dates et les témoins. Parlez-en à une personne de confiance, au médecin du travail ou à l'inspection du travail. Discrimination : appelez le 3928, gratuit. En danger : le 17.",
+  },
+  {
+    words: [
+      "ma fiche de paie est fausse",
+      "erreur sur ma paie",
+      "erreur sur ma fiche de paie",
+      "paie est fausse",
+      "manque une prime",
+    ],
+    text: "Notez ce qui ne va pas et comparez avec vos heures, puis montrez-le à votre responsable. Une vraie erreur se corrige sur la paie suivante, ou tout de suite si vous le demandez. Vous avez 3 ans pour réclamer un salaire.",
+    guide: "voir-mes-heures",
+  },
+  {
+    // justice.fr : 12 mois après la rupture.
+    words: ["on m'a viré", "on m'a virée", "je suis viré", "je suis virée", "licencié", "licenciée", "licenciement"],
+    when: (asked) =>
+      / (?:chef|patron|responsable|il|elle|ils) (?:m a|m ont|veut me|veulent me|va me) (?:vire|viree|virer|licencie|licencier) /.test(
+        asked,
+      ),
+    text: "Un renvoi se fait par écrit, avec une raison. Ne signez rien sans avoir lu, et gardez vos plannings et vos messages. Vous avez 12 mois pour aller aux prud'hommes. L'inspection du travail peut vous renseigner gratuitement.",
+    guide: "telecharger-mes-donnees",
+  },
+  {
+    // F2234 ; deux ans devant les prud'hommes.
+    words: ["avertissement", "blâme", "mise à pied"],
+    text: "Lisez-le calmement : le signer veut dire que vous l'avez reçu, pas que vous êtes d'accord. Vous pouvez répondre par lettre avec votre version. Il vous paraît injuste ? Les prud'hommes peuvent l'annuler.",
+  },
+  {
+    words: ["rupture conventionnelle"],
+    text: "Elle ne se demande pas dans ALTAIR. Parlez-en à votre responsable : il peut refuser, et vous aussi. Vous la signez ensemble, puis chacun a 15 jours pour changer d'avis. Elle ouvre droit au chômage, si vous avez assez travaillé.",
+  },
+  {
+    // F1643.
+    words: ["période d'essai", "periode d'essai"],
+    text: "Pendant l'essai, vous pouvez partir sans donner de raison. Prévenez par écrit 48 heures avant, ou 24 heures si vous êtes là depuis moins de 8 jours. La date de fin de l'essai est dans votre contrat.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["trouvé un autre travail", "trouvé un autre boulot", "trouvé du travail ailleurs", "trouvé ailleurs"],
+    text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre. Attendez de connaître la durée de votre préavis avant de donner une date au nouvel employeur.",
+  },
+  {
+    // code.travail.gouv.fr : CDD et temps partiel écrits ; sinon copie de la déclaration d'embauche.
+    words: [
+      "pas de contrat",
+      "pas signé de contrat",
+      "sans contrat",
+      "jamais eu de contrat",
+      "travaille au noir",
+      "pas déclaré",
+      "pas déclarée",
+      "au black",
+    ],
+    text: "Demandez votre contrat à votre responsable. Un CDD ou un temps partiel doit être écrit, et vous devez être déclaré avant le premier jour. Pas de réponse ? Notez vos heures. L'inspection du travail vous renseigne sans dire votre nom.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["jamais eu de copie", "copie de mon contrat", "copie du contrat"],
+    text: "Vos papiers signés dans ALTAIR restent dans vos documents : vous pouvez les télécharger. Signé sur papier ? Demandez la copie à votre responsable, elle vous est due.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    // Rappel de salaire : trois ans (justice.fr).
+    words: ["on me doit", "moins que le smic", "sous le smic", "enlevé des heures", "retiré des heures"],
+    when: (asked) =>
+      / (?:heure|sup|supplementaire) (?:\w+ ){0,4}(?:pas|jamai|non) (?:ete )?(?:payee?|comptee?) /.test(asked),
+    text: "Comparez vos heures ici avec votre fiche de paie, puis montrez l'écart à votre responsable : c'est souvent une erreur. Rien ne change ? Vous avez 3 ans pour réclamer un salaire. L'inspection du travail peut vous aider.",
+    guide: "voir-mes-heures",
+  },
+  {
+    // F2234 : aucune sanction en argent.
+    words: [
+      "retirer de mon salaire",
+      "retirer sur mon salaire",
+      "enlever de mon salaire",
+      "déduire de mon salaire",
+      "retenir sur mon salaire",
+      "me la retirer",
+    ],
+    when: (asked) =>
+      / (?:rembourser|payer) /.test(asked) && / (?:caisse|casse|cassee|trou|perdu|manque|assiette|verre) /.test(asked),
+    unless: ["transport", "navigo", "titre", "mutuelle"],
+    text: "Non : la loi interdit les amendes et les sanctions en argent. Une assiette cassée ou un écart de caisse ne se retire pas de votre salaire. Refusez poliment, demandez-le par écrit, et parlez-en à l'inspection du travail si on insiste.",
+  },
+  {
+    words: [
+      "pendant mon repos",
+      "sur mon repos",
+      "mon jour de repos",
+      "pendant mes vacances",
+      "pendant mes congés",
+      "pendant mes jours de repos",
+    ],
+    when: (asked) =>
+      / (?:venir|appelle|appele|travailler|deranger|message|repondre|rappelle) /.test(asked) &&
+      / (?:repo|vacance|conge) /.test(asked),
+    unless: ["demander", "poser", "combien", "reste", "fiche", "notification", "notifications"],
+    text: "Votre repos et vos congés sont à vous : vous n'êtes pas obligé de répondre ni de venir. Vous acceptez ? Demandez que l'heure soit ajoutée au planning avant, pour être payé. Cela arrive souvent ? Parlez-en à votre responsable.",
+  },
+  {
+    // L3123-24 et L3123-31 : délai du temps partiel, comme dans `team/planning.ts`.
+    words: ["la veille", "au dernier moment", "le jour même"],
+    unless: ["absence", "congé", "malade", "retard"],
+    text: "Regardez d'abord le planning : il montre toujours la dernière version. À temps partiel, vous devez être prévenu à l'avance, 7 jours en général. Vous ne pouvez pas venir ? Dites-le tout de suite à votre responsable, par écrit.",
+    guide: "voir-mon-planning",
+  },
+  {
+    // F15898 : au plus tard deux mois avant la fin.
+    words: ["titre de séjour", "carte de séjour", "récépissé"],
+    text: "Demandez le renouvellement en ligne, au plus tard 2 mois avant la date de fin. Donnez ensuite le nouveau titre ou le récépissé à votre responsable : sans lui, il ne peut plus vous faire travailler.",
+    guide: "envoyer-un-papier-a-mon-responsable",
+  },
+  {
+    words: ["temps partiel", "que mes week-ends", "que le week-end", "moins d'heures", "temps plein"],
+    unless: ["pause"],
+    text: "Vos heures sont fixées par votre contrat : les changer demande un avenant signé par vous deux. Faites la demande par écrit à votre responsable, avec les jours que vous voulez garder.",
+    guide: "donner-mes-disponibilites",
+  },
+  {
+    words: ["pointé à ma place", "pointé pour moi", "pointer à ma place", "pointer pour un collègue"],
+    when: (asked) => / (?:pointe|pointer|badge|badger) (?:\w+ ){0,3}avant (?:de|d) /.test(asked),
+    text: "Chacun pointe pour soi, à l'heure vraie : c'est ce qui fait votre paie. On vous demande autre chose ? Notez vos vraies heures avec la date, et montrez-les à votre responsable ou à la direction. L'inspection du travail peut aider.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["collègue vole", "collègue qui vole", "vu quelqu'un voler", "vole dans la caisse"],
+    text: "N'accusez personne devant les autres. Dites à votre responsable, en privé, ce que vous avez vu, avec le jour et l'heure. C'est lui qui s'en occupe.",
+  },
+  {
+    words: ["repas du personnel", "repas gratuit", "manger au travail", "manger gratuit"],
+    when: (asked) =>
+      / (?:allergique|allergie|intolerant|intolerante|vegetarien|vegetarienne) /.test(asked) && / je /.test(asked),
+    text: "Le repas se voit avec votre responsable : gratuit ou non, il est compté sur votre fiche de paie. Une allergie ? Dites-le-lui, et au cuisinier, avant de manger, et lisez l'étiquette des produits.",
+  },
   {
     // Tour 142 : souffrir au travail ne donnait rien. Visite à la demande du salarié : Code du travail, R4624-34.
     words: [

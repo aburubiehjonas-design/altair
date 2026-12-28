@@ -13,6 +13,9 @@ import { importSalesFile } from "@/lib/services/finance/sales";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;

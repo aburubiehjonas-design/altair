@@ -21,6 +21,9 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { createReservation, setReservationStatus, updateReservation } from "@/lib/services/reservations/reservations";
 import { addToWaitlist, convertWaitlist, removeFromWaitlist } from "@/lib/services/reservations/waitlist";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 vi.mock("server-only", () => ({}));
 

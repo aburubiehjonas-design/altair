@@ -34,6 +34,7 @@ import { imageLooksWhole, addDaysIso, isHHMM, parisDay, parisInstant } from "@/l
 import { isoWeekday, photoSubject } from "@/lib/google-posts/rules";
 import { openingHours } from "@/lib/seo/rules";
 import { loadImageSafe } from "@/lib/images/safe-image";
+import { CLOSED_THAT_DAY } from "@/lib/services/marketing/social-insights";
 import { asText, asTexts, withoutInvisible } from "@/lib/web/action-args";
 import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
@@ -1272,6 +1273,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   return { n, held };
 }
 
+const CLOSED_TODAY = "Le restaurant est fermé aujourd'hui.";
 const GONE_FROM_INSTAGRAM = "La publication d'origine a été retirée d'Instagram.";
 /** Publication toujours visible sur Instagram, d'après la dernière lecture des statistiques (`refreshSocialStats`). */
 const stillOnInstagram = sql`${schema.socialPosts.external} -> 'instagram' ->> 'retiree' IS NULL`;
@@ -1314,7 +1316,36 @@ async function changedSince(
       .where(and(eq(S.organizationId, p.org), eq(S.id, p.sourceKey)));
     if (from && !from.kept) return GONE_FROM_INSTAGRAM;
   }
-  return closed.includes(today) ? "Le restaurant est fermé aujourd'hui." : null;
+  return closed.includes(today) ? CLOSED_TODAY : null;
+}
+
+/**
+ * Points à relire de la liste, à côté de « Valider » et « Publier » : ce qui retiendrait la sonnerie, et un jour noté fermé
+ * même pour une publication écrite ou validée par une personne (C04-373). Le texte est en chinois, l'erreur ne se voit pas.
+ */
+export async function xhsWarnings(
+  ctx: AccessContext,
+  establishmentId: string,
+  posts: readonly (typeof P.$inferSelect)[],
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<Map<string, string>> {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const out = new Map<string, string>();
+  const open = posts.filter((p) => p.establishmentId === e.id && (p.status === "a_valider" || p.status === "prete"));
+  if (!open.length) return out;
+  /** Heure passée : elle paraîtrait aujourd'hui. */
+  const when = (p: { scheduledAt: Date }) => (p.scheduledAt > now ? p.scheduledAt : now);
+  const last = open.reduce((max, p) => (when(p) > max ? when(p) : max), now);
+  const shut = new Set(await closedDays(ctx.organizationId, e.id, parisDay(now), parisDay(last), dbx));
+  for (const p of open) {
+    const why = await changedSince({ ...p, org: ctx.organizationId, est: e.id }, when(p), dbx);
+    if (why && why !== CLOSED_TODAY) out.set(p.id, why);
+    else if (p.kind !== "fermeture" && shut.has(parisDay(when(p))))
+      out.set(p.id, p.scheduledAt > now ? CLOSED_THAT_DAY : CLOSED_TODAY);
+  }
+  return out;
 }
 
 /** Sonneries dues : « C'est l'heure de publier » et « Regardez les commentaires ». Chacune ne sonne qu'une fois. */

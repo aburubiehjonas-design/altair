@@ -6,7 +6,7 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { addDaysIso } from "@/lib/reports/period";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { IntentionId } from "@/lib/ialtair/intentions";
-import { produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
+import { lotCherche, produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listCorrectiveActions, openGaps } from "@/lib/services/haccp/haccp-corrective";
@@ -19,6 +19,8 @@ import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { datesLimites } from "@/lib/services/steering/ialtair-achats";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+import * as controle from "@/lib/services/steering/ialtair-registres-controle";
+import * as equipe from "@/lib/services/steering/ialtair-registres-equipe";
 import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
 import type { Cloture, Echange } from "@/lib/services/steering/ialtair-echange";
 import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
@@ -283,13 +285,16 @@ const ALERTES =
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
-  if (l.ordre || l.ouComment || e.personnes?.cites.length || sujetPermis(ctx, vue.view, "haccp") !== "oui") return null;
+  // « Où est le lot L-T33 ? » demande le lot lui-même, pas le chemin de la page.
+  const numero = lotCherche(e.brut, e.ditBrut);
+  if (l.ordre || (l.ouComment && !numero) || e.personnes?.cites.length) return null;
+  if (sujetPermis(ctx, vue.view, "haccp") !== "oui") return null;
   const ferme = (id: IntentionId) => sujetPermis(ctx, vue.view, id) !== "oui";
   // Un cuisinier n'a ni les achats ni les chiffres : « les réceptions », « des alertes ? » lisent alors le HACCP (tour 135).
   const lu = registreDemande(e.ditBrut) ?? (ALERTES.test(e.ditBrut) && ferme("anomalies") ? ("ecarts" as const) : null);
   const registre = lu === "receptions" && !ferme("livraisons") ? null : lu;
-  const article = registre ? null : produitEtiquete(e.ditBrut);
-  if (!registre && !article) return null;
+  const article = registre || numero ? null : produitEtiquete(e.ditBrut);
+  if (!registre && !article && !numero) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
   // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
@@ -323,6 +328,10 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     nettoyes: async () => [await suivis.nettoyes(d)],
     receptions: async () => [await suivis.receptions(d)],
     analyses: async () => [await suivis.analyses(d)],
+    pret: async () => [await controle.pret(d)],
+    pms: async () => [await controle.pms(d)],
+    personnel: async () => [await equipe.personnel(d)],
+    sondes: async () => [await equipe.sondes(d)],
     thermometres: async () => [await suivis.thermometres(d)],
     listes: async () => [await suivis.listes(d)],
     decongelations: async () => [await suivis.decongelations(d)],
@@ -330,13 +339,21 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     etiquettes: async () => [await suivis.etiquettes(d)],
     releves: async () => [await temperatures({ ...d, texte: "temperatures", ecrit: "temperatures" })],
   };
-  const fiche = article ? await suivis.produit(d, article.nom, article.quoi) : null;
+  const fiche = numero
+    ? await controle.lot(d, numero)
+    : article
+      ? await suivis.produit(d, article.nom, article.quoi)
+      : null;
   if (!registre && !fiche) return null;
-  return c.fin(registre ? await REPONSES[registre]() : [fiche!], ["Que reste-t-il à faire en HACCP aujourd'hui ?"], {
-    sujets: ["haccp"],
-    periode: null,
-    precision: null,
-    question: e.ditBrut,
-    etablissement: site.id,
-  });
+  return c.fin(
+    fiche || !registre ? [fiche!] : await REPONSES[registre](),
+    ["Que reste-t-il à faire en HACCP aujourd'hui ?"],
+    {
+      sujets: ["haccp"],
+      periode: null,
+      precision: null,
+      question: e.ditBrut,
+      etablissement: site.id,
+    },
+  );
 }

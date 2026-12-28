@@ -30,6 +30,7 @@ import {
 import { maintenanceCostReport } from "@/lib/services/compliance/maintenance-couts";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -858,7 +859,7 @@ describe("audit 360°, chantier 06, tour 15", () => {
       await saveEquipment(A.ctx, null, { establishmentId: est, name: "Tireuse", kind: "autre", tempTracked: false })
     ).id;
     const { id } = await reportIssue(A.ctx, { equipmentId: e, title: "Ne tire plus", severity: "genant" }, null);
-    const bill = await pennylaneInvoice(est, A.org.id, "Tirage Fictif", "96", "2026-12-28", "80");
+    const bill = await pennylaneInvoice(est, A.org.id, "Tirage Fictif", "96", todayParis(), "80");
     expect((await issueRepairs(A.ctx, id)).suggestions).toEqual([]);
     await recordIntervention(
       A.ctx,

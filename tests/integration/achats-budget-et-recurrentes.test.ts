@@ -22,6 +22,9 @@ import { createProduct, setProductArchived, updateProduct } from "@/lib/services
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Audit 360° Achats, tour 6 : budget de la semaine et commandes récurrentes. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>;

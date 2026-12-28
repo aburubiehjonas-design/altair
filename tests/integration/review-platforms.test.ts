@@ -1,5 +1,5 @@
 /** « Mes notes partout » v0.396 : notes recopiées, liens, QR code équilibré (page publique), isolation entre organisations. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveSettings } from "@/lib/services/marketing/reputation";
@@ -36,6 +36,9 @@ afterAll(async () => {
 });
 
 describe("mes notes partout", () => {
+  // Les notes de ce fichier sont datées de décembre 2026 : le jour aussi, sinon elles vieillissent avec l'horloge (tour 95).
+  beforeAll(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-14T10:00:00Z") }));
+  afterAll(() => void vi.useRealTimers());
   it("note recopiée par plateforme, tendance sur une semaine, note globale pondérée", async () => {
     await recordRating(A.ctx, est, "tripadvisor", { rating: "4,2", count: "100" }, "2026-12-01");
     await recordRating(A.ctx, est, "tripadvisor", { rating: "4,4", count: "110" }, "2026-12-10");

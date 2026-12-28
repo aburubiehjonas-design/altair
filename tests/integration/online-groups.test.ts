@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
@@ -217,4 +217,15 @@ describe("demandes de groupe en ligne", () => {
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(5);
     expect((await listLeads(A.ctx, est, NOW)).length - avant).toBe(5);
   });
+});
+
+it("double appui sur « Envoyer » : une seule demande, une seule alerte (C16-324)", async () => {
+  const t = (await saveOnlineSettings(A.ctx, settings())).onlineToken!;
+  const twice = { ...META, ip: "198.51.100.77" };
+  const both = await Promise.all(
+    [1, 2, 3].map(() => publicGroupRequest(t, request({ contactName: "Double Appui" }), twice, NOW)),
+  );
+  expect(new Set(both.map((r) => r.leadId)).size).toBe(1);
+  expect(await db.$count(schema.leads, eq(schema.leads.contactName, "Double Appui"))).toBe(1);
+  expect(await db.$count(schema.notifications, like(schema.notifications.body, "Double Appui%"))).toBe(1);
 });

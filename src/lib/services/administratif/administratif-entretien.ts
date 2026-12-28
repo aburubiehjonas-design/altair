@@ -3,8 +3,9 @@
  * charge, panne qui dure, devis à valider, facture attendue après une réparation, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
  * Les pannes d'un équipement archivé ne sont plus rappelées.
  */
+import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { chacun } from "@/lib/ops/chacun";
-import { and, asc, eq, gt, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -194,12 +195,19 @@ async function remindersOf(
       ...rest,
     });
   };
+  // Un passage déjà passé n'est plus « attendu » : personne ne viendra (C06-317).
+  const suivi = (visit: string | undefined, at: Date) =>
+    !visit
+      ? `signalée le ${fr(todayParis(at))}`
+      : visitMoment(visit, today) === "passe"
+        ? `passage prévu ${dayWords(visit)}, rien de noté depuis`
+        : `dépanneur attendu ${dayWords(visit)}`;
   const waiting = issues
     .filter((i) => old(i.at))
     .map((i) => ({
       ...i,
       visit: issueVisits.get(i.id),
-      detail: `${i.title}, ${issueVisits.has(i.id) ? `dépanneur attendu ${dayWords(issueVisits.get(i.id)!)}` : `signalée le ${fr(todayParis(i.at))}`}`,
+      detail: `${i.title}, ${suivi(issueVisits.get(i.id), i.at)}`,
       href: `/maintenance/pannes/${i.id}`,
     }));
   add(
@@ -345,8 +353,8 @@ export async function maintenanceTodos(
 export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
   if (hour < 8 || hour >= 20) return 0; // 8 h : avec les autres rappels du jour
   const today = todayParis(now);
-  const T = schema.establishments,
-    D = schema.notificationDeliveries;
+  const waiting = await unreadReminders(dbx, "entretien_a_suivre", now);
+  const T = schema.establishments;
   const ests = await dbx
     .select({ id: T.id, org: T.organizationId, name: T.name })
     .from(T)
@@ -354,34 +362,32 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
       and(
         // Accès arrêté : rien ne part, le rappel non lu ne doit donc pas être remplacé par rien (C16-190).
         organisationOuverte(T.organizationId),
-        sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`,
+        or(
+          sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`,
+          // Dernier équipement retiré : son rappel non lu est à éteindre (C16-323).
+          inArray(T.id, restaurantsRappeles(waiting, "entretien")),
+        ),
       ),
     );
   let sent = 0;
   const suite = chacun("rappels d'entretien");
-  const waiting = await unreadReminders(dbx, "entretien_a_suivre", now);
   for (const e of ests) {
     try {
       const title = `${e.name} : pannes et entretien à suivre`.slice(0, 200);
+      const rappel = cleDeRappel("entretien", e.id);
       const before = new Date(now.getTime() - QUIET_DAYS * DAY);
       const due = () => remindersOf(e.org, e.id, today, { follow: true, quotes: true, before }, dbx);
       // Tout est fait depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
-      if (waiting.some((w) => w.org === e.org && w.title === title) && !(await due()).length) {
-        await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title });
+      if (waiting.some((w) => w.org === e.org && estCeRappel(w, { rappel, title })) && !(await due()).length) {
+        await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title, rappel });
         continue;
       }
-      const [recent] = await dbx
-        .select({ id: D.id })
-        .from(D)
-        .where(
-          and(
-            eq(D.organizationId, e.org),
-            eq(D.category, "maintenance"),
-            eq(D.title, title),
-            gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * DAY)),
-          ),
-        )
-        .limit(1);
+      const recent = await rappelEnvoye(dbx, e.org, {
+        rappel,
+        title,
+        category: "maintenance",
+        since: new Date(now.getTime() - REMIND_EVERY_DAYS * DAY),
+      });
       if (recent) continue;
       const all = await due();
       if (!all.length) continue;
@@ -399,12 +405,13 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
       const told = await ifSomeoneTold(dbx, async (tx) => {
         let last: DispatchResult | null = null,
           reached = false;
-        await settleNotifications(tx, e.org, { kinds: ["entretien_a_suivre"], title });
+        await settleNotifications(tx, e.org, { kinds: ["entretien_a_suivre"], title, rappel });
         for (const { who, list } of messages) {
           last = await dispatchNotification(tx, e.org, who, {
             category: "maintenance",
             kind: "entretien_a_suivre",
             title,
+            rappel,
             body: `${list.map((r) => `${r.title} (${r.detail})`).join(", ")}.`,
             href: list.length === 1 ? list[0]!.href : `/administratif/pannes?e=${e.id}`,
           });

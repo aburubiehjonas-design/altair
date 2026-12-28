@@ -3,7 +3,7 @@
  * newsletters et publications. Chacune a sa page, mais son numéro ou son nom ne donnait rien. Mêmes règles que les autres
  * familles : le droit de la page du résultat, les restaurants accessibles, lecture seule.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { hasPermission } from "@/lib/auth/permissions";
 import { contientMots } from "@/lib/db/contient";
@@ -12,6 +12,7 @@ import { EXPENSE_CATEGORIES, Money, formatEUR, recurrenceLabel } from "@/lib/fin
 import { trouveMots } from "@/lib/format/sans-accent";
 import { statusInfo } from "@/lib/google-posts/rules";
 import { codeSerre } from "@/lib/search/numbers";
+import { STATUSES, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { SOCIAL_STATUSES } from "@/lib/social/rules";
 import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
 import { CREDIT_STATUS_LABELS } from "@/lib/services/finance/credit-requests";
@@ -234,7 +235,8 @@ function receptions({ dbx, org, ids, q, memeCode }: Demande): MoreFamily {
 function communications({ dbx, org, ids, q, can }: Demande): MoreFamily {
   const M = schema.marketingCampaigns,
     P = schema.socialPosts,
-    G = schema.googlePosts;
+    G = schema.googlePosts,
+    X = schema.xiaohongshuPosts;
   return {
     key: "communications",
     label: "Newsletters et publications",
@@ -324,9 +326,42 @@ function communications({ dbx, org, ids, q, can }: Demande): MoreFamily {
           detail: parts("Google", statusInfo(x.status).label.toLowerCase(), frDate(x.day)),
           href: `/reputation/actualites/${x.id}`,
         }));
+      const xiaohongshu = async (): Promise<Row[]> =>
+        (
+          await dbx
+            .select({
+              id: X.id,
+              est: X.establishmentId,
+              label: X.label,
+              status: X.status,
+              day: parisDay(X.scheduledAt),
+            })
+            .from(X)
+            .where(
+              and(
+                eq(X.organizationId, org),
+                inArray(X.establishmentId, ids),
+                // Une note annulée n'est plus dans la page.
+                ne(X.status, "annulee"),
+                contientMots([X.label, X.title, X.body, X.french], q),
+              ),
+            )
+            .orderBy(desc(X.scheduledAt), asc(X.id))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          est: x.est,
+          day: x.day,
+          off: false,
+          title: titre(x.label) || "Publication",
+          detail: parts("Xiaohongshu", STATUSES[x.status as XhsStatus]?.label.toLowerCase(), frDate(x.day)),
+          // Prête : l'écran où elle se publie. Sinon la liste, où elle se valide ou se relit (C08-290).
+          href: can("marketing.manage") && x.status === "prete" ? `/xiaohongshu/publier/${x.id}` : "/xiaohongshu",
+        }));
       const rows = await Promise.all([
         can("marketing.view") ? newsletters() : [],
         can("marketing.view") ? social() : [],
+        can("marketing.view") ? xiaohongshu() : [],
         can("reviews.view") ? google() : [],
       ]);
       // Les plus récentes d'abord ; annulées, expirées ou retirées en dernier.

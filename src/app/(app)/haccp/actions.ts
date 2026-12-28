@@ -16,6 +16,7 @@ import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-
 import { HaccpError } from "@/lib/haccp/errors";
 import { messageHeures } from "@/lib/haccp/now";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { congesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
 import {
   cancelReceptionControl,
   createReceptionControl,
@@ -964,8 +965,13 @@ export async function saveClosureAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const from = str(f, "from");
-    await saveClosure(ctx, str(f, "establishmentId"), { from, to: str(f, "to") || from, label: str(f, "label") });
-    return "Fermeture notée : rien ne sera attendu ces jours-là.";
+    const establishmentId = str(f, "establishmentId");
+    await saveClosure(ctx, establishmentId, { from, to: str(f, "to") || from, label: str(f, "label") });
+    // Fermeture notée après coup : les écarts ouverts entre-temps se closent ensemble, encore faut-il savoir où.
+    const gaps = (await congesOublies(ctx, establishmentId)).filter((p) => p.noted).reduce((n, p) => n + p.gaps, 0);
+    return gaps
+      ? `Fermeture notée. ${pluriel(gaps, "écart de ces jours reste", "écarts de ces jours restent")} à clore d'un geste dans Actions correctives.`
+      : "Fermeture notée : rien ne sera attendu ces jours-là.";
   });
 }
 

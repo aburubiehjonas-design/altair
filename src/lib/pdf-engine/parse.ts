@@ -196,6 +196,23 @@ export function parsePageRanges(input: string, total: number): { pages: number[]
   return { pages };
 }
 
+/** Part de signes sans lettre connue à partir de laquelle le texte d'une page ne se lit plus. */
+const GARBLED_SHARE = 0.05;
+/** Signes de commande, signe de remplacement, et suites de signes « privés » (un seul est une puce ou un pictogramme). */
+const NO_LETTER = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ufffd]|[\ue000-\uf8ff]{3,}/g;
+
+/**
+ * La page montre des mots, mais sa police ne dit pas quelles lettres elle dessine : le texte tiré du fichier n'est qu'une
+ * suite de signes sans sens (« 3WCPF » pour « Quand », espaces comprises). Seule l'image se lit. Règle pure.
+ */
+export function isGarbled(text: string): boolean {
+  const all = text.replace(/\s+/g, "").length;
+  if (all < 20) return false;
+  let odd = 0;
+  for (const m of text.matchAll(NO_LETTER)) odd += m[0].length;
+  return odd > GARBLED_SHARE * all;
+}
+
 /** Une page dont les images couvrent au moins cette part est un scan (ticket compris), sauf si elle porte aussi un vrai texte. */
 const SCAN_SHARE = 0.25;
 

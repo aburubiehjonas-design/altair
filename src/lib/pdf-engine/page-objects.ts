@@ -12,6 +12,7 @@ import {
   PDFDocument,
   PDFName,
   PDFHexString,
+  type PDFObject,
   PDFRawStream,
   PDFRef,
   PDFStream,
@@ -387,8 +388,12 @@ interface Spot extends Placement {
   path: Placement[];
   /** Cadre des blocs dans la page : ce qui en sort ne s'affiche pas. */
   room: Rect | null;
+  /** L'image elle-même (sa référence, si elle en a une). */
+  image?: PDFObject;
 }
 
+/** Part de la page qu'une image de fond couvre au moins. */
+export const FULL_PAGE = 0.8;
 const MAX_BLOCK_DEPTH = 5;
 const MAX_BLOCKS = 500;
 
@@ -418,7 +423,7 @@ function imageSpots(page: PDFPage, bytes: Uint8Array): Spot[] {
         const seen = up.room && overlap(framed(ctm), up.room);
         if (!invert(ctm) || (seen && (seen.w <= 0 || seen.h <= 0))) continue;
         const clipped = p.clipped || up.path.some((b) => b.clipped);
-        (up.path.length ? inner : own).push({ ...p, ctm, clipped, ...up });
+        (up.path.length ? inner : own).push({ ...p, ctm, clipped, ...up, image: x.get(PDFName.of(p.name)) });
       } else if (isType(o, "Form") && up.path.length < MAX_BLOCK_DEPTH && blocks++ < MAX_BLOCKS) {
         const list = (key: string) =>
           o.dict
@@ -465,6 +470,18 @@ export const bounds = (pts: [number, number][]) => {
   const y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
+
+/** Première image qui remplit la page, ou presque : son fond. */
+export function fullPageImage(page: PDFPage): { image: PDFRef; ctm: Matrix } | null {
+  const { box } = pageView(page);
+  const paper: Rect = { x: box.x, y: box.y, w: box.width, h: box.height };
+  for (const { ctm, image } of imageSpots(page, pageContentBytes(page))) {
+    const seen = overlap(framed(ctm), paper);
+    if (image instanceof PDFRef && seen.w > 0 && seen.h > 0 && seen.w * seen.h >= FULL_PAGE * paper.w * paper.h)
+      return { image, ctm };
+  }
+  return null;
+}
 
 /** Images de la page que l'on peut déplacer, remplacer ou retirer, avec leur cadre affiché. */
 export function listImages(page: PDFPage): PageImage[] {

@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, not, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift, shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
@@ -103,12 +103,15 @@ async function periodContent(dbx: DB, organizationId: string, employeeId: string
       )
       .orderBy(asc(schema.planningAbsences.date)),
   ]);
-  return { shifts, absences, hash: weekContentHash(shifts, absences) };
+  const days = [...shifts, ...absences].map((x) => x.date);
+  return { shifts, absences, days, hash: weekContentHash(shifts, absences) };
 }
 
 interface PeriodContent {
   shifts: (ShiftLike & { id: string })[];
   absences: AbsenceLike[];
+  /** Jours à signer : sans ceux restés posés après un départ. */
+  days: string[];
   hash: string;
 }
 type ContentOf = (employeeId: string, start: string, end: string) => Promise<PeriodContent>;
@@ -135,6 +138,7 @@ async function contentLoader(
             startTime: schema.shifts.startTime,
             endTime: schema.shifts.endTime,
             breakMinutes: schema.shifts.breakMinutes,
+            gone: sql<boolean>`${shiftAfterLeaving()}`,
           })
           .from(schema.shifts)
           .where(
@@ -152,6 +156,7 @@ async function contentLoader(
             date: schema.planningAbsences.date,
             kind: schema.planningAbsences.kind,
             part: schema.planningAbsences.part,
+            gone: sql<boolean>`${not(absenceWhileEmployed())}`,
           })
           .from(schema.planningAbsences)
           .where(
@@ -174,7 +179,9 @@ async function contentLoader(
       return periodContent(dbx, organizationId, employeeId, start, end);
     const sh = (shiftsBy.get(employeeId) ?? []).filter((x) => x.date >= start && x.date <= end);
     const ab = (absencesBy.get(employeeId) ?? []).filter((x) => x.date >= start && x.date <= end);
-    return { shifts: sh, absences: ab, hash: weekContentHash(sh, ab) };
+    // Jours restés posés après un départ : gardés dans l'empreinte (une signature reste valable), jamais à signer (C02-282).
+    const days = [...sh, ...ab].filter((x) => !x.gone).map((x) => x.date);
+    return { shifts: sh, absences: ab, days, hash: weekContentHash(sh, ab) };
   };
 }
 /** Plage qui couvre une période et les mois qu'elle touche (signatures au mois). */
@@ -534,7 +541,7 @@ export interface SignatureState {
   via: SignPeriod | null;
 }
 
-/** Salariés de l'établissement avec au moins un shift ou une absence sur la période. */
+/** Salariés de l'établissement avec au moins un shift ou une absence sur la période, avant leur départ (C02-282). */
 async function periodEmployees(ctx: AccessContext, establishmentId: string, start: string, end: string, dbx: DB) {
   const [sh, ab, transfers] = await Promise.all([
     dbx
@@ -545,6 +552,7 @@ async function periodEmployees(ctx: AccessContext, establishmentId: string, star
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, establishmentId),
           isNotNull(schema.shifts.employeeId),
+          not(shiftAfterLeaving()),
           gte(schema.shifts.date, start),
           lte(schema.shifts.date, end),
         ),
@@ -560,6 +568,7 @@ async function periodEmployees(ctx: AccessContext, establishmentId: string, star
       .where(
         and(
           eq(schema.planningAbsences.organizationId, ctx.organizationId),
+          absenceWhileEmployed(),
           gte(schema.planningAbsences.date, start),
           lte(schema.planningAbsences.date, end),
         ),
@@ -786,7 +795,7 @@ export async function monthSignatures(
     const mine = sigs.filter((x) => x.employeeId === id);
     const monthSig = mine.find((x) => x.period === "mois");
     const content = await contentOf(id, start, end);
-    if (!content.shifts.length && !content.absences.length) {
+    if (!content.days.length) {
       out.set(id, { status: "aucun", png: null, signedAt: null, weeksSigned: 0, weeksTotal: 0, periods: [] });
       continue;
     }
@@ -806,11 +815,7 @@ export async function monthSignatures(
     const fresh: typeof mine = [];
     for (const m of mondays) {
       // Semaine sans aucune journée au planning ce mois-ci : rien à signer.
-      if (
-        !content.shifts.some((x) => x.date >= m && x.date <= addDays(m, 6)) &&
-        !content.absences.some((x) => x.date >= m && x.date <= addDays(m, 6))
-      )
-        continue;
+      if (!content.days.some((d) => d >= m && d <= addDays(m, 6))) continue;
       total++;
       const w = mine.find((x) => x.period === "semaine" && x.start === m);
       if (!w) continue;

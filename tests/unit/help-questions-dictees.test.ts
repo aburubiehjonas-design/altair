@@ -740,6 +740,69 @@ describe("aide : questions dictées", () => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });
 
+  // Tours 145 et 146 : les coups durs. Une phrase de chaque réponse, dite comme au téléphone.
+  it.each([
+    ["comment faire une rupture conventionnelle", "TéléRC"],
+    ["un salarié a abandonné son poste", "15 jours"],
+    ["ma serveuse ne donne plus signe de vie depuis lundi", "Appelez-le d'abord"],
+    ["licencier pour faute grave", "5 jours ouvrables"],
+    ["un salarié sent l'alcool", "ne le laissez pas conduire"],
+    ["je n'arrive plus à payer les salaires", "45 jours"],
+    ["je vais déposer le bilan", "45 jours"],
+    ["je ne peux pas payer l'urssaf ce mois-ci", "part retenue"],
+    ["j'ai reçu un avis de fermeture administrative", "accord écrit"],
+    ["un salarié est mort", "12 heures"],
+    ["un client a trouvé un cheveu dans son plat", "changez le plat"],
+    ["le voisin se plaint du bruit", "médiateur"],
+    ["client en fauteuil roulant accès", "registre d'accessibilité"],
+    ["fumer en terrasse c'est permis", "terrasse ouverte"],
+    ["un chien dans le restaurant", "chien guide"],
+    ["un client veut nous attaquer en justice", "assurance"],
+    ["j'ai reçu un mail bizarre d'altair", "mot de passe"],
+    ["mon bailleur veut augmenter le loyer", "commission de conciliation"],
+    ["ma serveuse est enceinte", "protégée"],
+    ["un salarié en arrêt travaille ailleurs", "contre-visite"],
+    ["deux employés se sont battus", "Séparez-les"],
+    ["un mineur veut de l'alcool", "pièce d'identité"],
+    ["refuser un client c'est légal", "origine"],
+    ["un client demande le remboursement", "refaire le plat"],
+    ["un client a filmé la cuisine", "téléphone"],
+    ["payer un extra au black", "45 000"],
+    ["mon équipe menace de faire grève", "un droit"],
+    ["je veux vendre mon affaire", "un mois avant"],
+    ["j'ai servi un plat avec allergène par erreur", "15 ou le 112"],
+    ["payer en liquide un salarié", "1 500 €"],
+  ])("gérant : « %s » reçoit une vraie réponse", (q, part) => expect(searchHelp(q, manager).missing).toContain(part));
+  it.each([
+    "le chef a bu un café",
+    "combien coûte un licenciement",
+    "le livreur ne vient plus",
+    "il y a un chat dans la cuisine",
+    "mon fournisseur a fait faillite",
+    "noter mon loyer",
+  ])("gérant : « %s » n'est pas un coup dur", (q) => expect(searchHelp(q, manager).missing).toBeNull());
+  it.each([
+    ["on m'a viré du jour au lendemain", "12 mois"],
+    ["je veux contester mon avertissement", "Prud'hommes"],
+    ["je suis en période d'essai je veux partir", "48 heures"],
+    ["je travaille au noir", "avant le premier jour"],
+    ["mes heures sup ne sont pas payées", "3 ans"],
+    ["j'ai cassé une assiette on peut me la retirer de mon salaire", "interdit"],
+    ["la caisse a un trou on me demande de rembourser", "interdit"],
+    ["on m'appelle pendant mes vacances", "pas obligé"],
+    ["on a changé mes horaires la veille", "7 jours"],
+    ["mon titre de séjour expire", "2 mois"],
+    ["quelqu'un a pointé à ma place", "Chacun pointe pour soi"],
+    ["mon collègue vole", "en privé"],
+    ["mon père est mort", "3 jours"],
+    ["on refuse mes congés", "un mois avant"],
+    ["il fait 40 degrés en cuisine", "eau fraîche"],
+    ["je n'ai pas de chaussures de sécurité", "gratuitement"],
+    ["je suis victime de racisme", "3928"],
+    ["ma fiche de paie est fausse", "3 ans"],
+  ])("salarié : « %s » reçoit une vraie réponse", (q, part) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing?.toLowerCase()).toContain(part.toLowerCase()),
+  );
   it.each([
     "mon salaire est en retard",
     "on m'a pas payé",
@@ -750,7 +813,7 @@ describe("aide : questions dictées", () => {
   );
   it.each(["je vais arriver en retard", "mes heures sup n'ont pas été payées", "où est ma fiche de paie"])(
     "« %s » n'est pas un salaire en retard",
-    (q) => expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toBeNull(),
+    (q) => expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing ?? "").not.toContain("date du virement"),
   );
 
   it.each([
@@ -907,4 +970,21 @@ describe("aide : chercher un mot du lexique (tour 49)", () => {
         t.term,
       ).toContain(t.slug);
   });
+});
+
+describe("aide : questions très courtes du salarié (tour 148)", () => {
+  const ask = (q: string) => searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS);
+  it.each([
+    ["mdp", "changer-mon-mot-de-passe"],
+    ["solde congés", "voir-mes-heures"],
+    ["combien il me reste de congés", "voir-mes-heures"],
+    ["numéro du chef", "voir-la-liste-de-mes-collegues"],
+  ])("« %s » → %s", (q, slug) => expect(ask(q).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["j'ai oublié de pointer hier", "l'heure exacte"],
+    ["j'ai pointé deux fois", "il corrige"],
+    ["j'ai plus de batterie pour pointer", "borne"],
+    ["la géolocalisation marche pas", "position"],
+    ["appli blanche", "rouvrez-la"],
+  ])("« %s » reçoit une réponse", (q, said) => expect(ask(q).missing).toContain(said));
 });

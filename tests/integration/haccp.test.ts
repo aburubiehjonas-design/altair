@@ -134,7 +134,7 @@ describe("relevés de température", () => {
     ).rejects.toThrow(/au moins une/);
   });
   it("historique, tournée du jour et annulation tracée", async () => {
-    const rows = await listReadings(A.ctx, [est], { from: "2026-01-01", to: "2027-12-31" });
+    const rows = await listReadings(A.ctx, [est], { from: "2026-01-01", to: "2099-12-31" });
     expect(rows).toHaveLength(3);
     expect(rows.filter((r) => !r.reading.conform)).toHaveLength(1);
     const round = await todayRound(A.ctx, est);
