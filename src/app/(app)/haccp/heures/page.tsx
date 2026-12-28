@@ -7,7 +7,14 @@ import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
-import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, heure, readingSlots } from "@/lib/haccp/now";
+import {
+  avisHeures,
+  DEFAULT_DUE_BY,
+  DEFAULT_READING_TIMES,
+  effectiveDueBy,
+  heure,
+  readingSlots,
+} from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
 import { buttonClass, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -63,7 +70,12 @@ export default async function HaccpHoursPage({
   const autoOther = auto.filter((a) => a.due !== fallback);
   const times = settings?.readingTimes.length
     ? settings.readingTimes
-    : DEFAULT_READING_TIMES[Math.max(1, ...tracked.map((e) => e.readingsPerDay))]!;
+    : // Compte neuf : les équipements proposés demandent deux relevés par jour (C07-204).
+      DEFAULT_READING_TIMES[tracked.length ? Math.max(...tracked.map((e) => e.readingsPerDay)) : 2]!;
+  const avis = avisHeures(
+    settings?.readingTimes ?? [],
+    tracked.map((e) => e.readingsPerDay),
+  );
   const alert = settings?.alertAfterMinutes === null ? "off" : String(settings?.alertAfterMinutes ?? 30);
   return (
     <>
@@ -250,6 +262,11 @@ export default async function HaccpHoursPage({
           </Card>
           <Card>
             <CardTitle>Par équipement</CardTitle>
+            {avis && (
+              <p className="mb-3 text-sm text-warning" data-avis-heures>
+                À vérifier&nbsp;: {avis}
+              </p>
+            )}
             {tracked.length ? (
               <ul className="divide-y divide-border/60 text-sm">
                 {tracked.map((e) => (
