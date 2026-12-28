@@ -15,7 +15,7 @@ import { SignupForm } from "./signup-form";
 export const metadata: Metadata = sitePageMeta({
   title: "Créer un compte",
   description:
-    "Créez le compte ALTAIR de votre restaurant : HACCP, planning, achats, marketing et finance. Sans carte bancaire.",
+    "Créez le compte ALTAIR de votre restaurant : HACCP, planning, achats, marketing et finance. Sans paiement.",
   path: "/inscription",
 });
 export const dynamic = "force-dynamic";

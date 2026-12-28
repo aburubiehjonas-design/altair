@@ -87,7 +87,7 @@ export async function requestAccountClosure(
     .limit(1);
   if (altair)
     throw new AccountClosureError(
-      "Un administrateur ALTAIR est membre de ce compte : retirez-le des accès (Réglages › Accès), puis demandez la fermeture.",
+      "Un administrateur ALTAIR est membre de ce compte : retirez-le des accès (Réglages › Équipe et accès), puis demandez la fermeture.",
     );
   await assertNoSubscription(dbx, org.id, (m) => new AccountClosureError(m), undefined, now);
   await assertRecentExport(org.id, dbx);

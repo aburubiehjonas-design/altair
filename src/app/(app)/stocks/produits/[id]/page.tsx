@@ -191,7 +191,7 @@ export default async function ProductPage({
           incoming={incoming?.get(id)}
           canManage={canManage}
         />
-        <Mouvements moves={moves} central={isCentralPurchasing(s.user)} />
+        <Mouvements moves={moves} central={isCentralPurchasing(s.user)} achats={canPurchases} />
       </div>
       {canManage && est && (
         <Card className="mt-6 max-w-2xl">

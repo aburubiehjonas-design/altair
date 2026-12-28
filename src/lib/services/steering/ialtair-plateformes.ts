@@ -75,7 +75,7 @@ export async function repondrePlateforme(e: Echange, c: Cloture): Promise<Repons
     value: montant.toFixed(),
     unit: "EUR",
     formula: "Ventes de la plateforme × taux noté dans Commissions, plus le forfait du mois s'il y en a un",
-    sources: ["Finance › Commissions", "Ventes de caisse"],
+    sources: ["Finance › Commissions et redevances", "Ventes de caisse"],
     period: p.period,
     status: "estimated",
     reliability: "low",

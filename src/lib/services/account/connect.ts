@@ -94,7 +94,7 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
       note: "Reliées aux fiches techniques : consommation théorique des stocks et coût matière.",
     },
     { from: "Paiements (moyen, montant)", to: "Paiements du ticket", note: "Gardés si leur somme égale le ticket." },
-    { from: "Journée en cours (live_data)", to: "Ventes › Caisse, en direct", note: "Affichée, jamais enregistrée." },
+    { from: "Journée en cours (live_data)", to: "Caisse en direct", note: "Affichée, jamais enregistrée." },
   ],
   [MAIL_PROVIDER]: [
     {
@@ -117,7 +117,7 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
     {
       from: "Avis Google",
       to: "Marketing › Google › Avis",
-      note: "Réponse publiée sur Google seulement si la publication automatique est activée pour la note (Réglages › Réponses aux avis).",
+      note: "Réponse publiée sur Google seulement si la publication automatique est activée pour la note (Réglages › Modules, « Réponses aux avis »).",
     },
   ],
 };

@@ -64,32 +64,51 @@ export async function listReceptionControls(
   period: Period,
   dbx: DB = defaultDb,
   limit = 2000,
+  offset = 0,
 ) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const c = schema.receptionControls;
-  return dbx
-    .select({
-      control: c,
-      by: schema.users.displayName,
-      establishmentName: schema.establishments.name,
-      lines: sql<number>`(select count(*)::int from ${schema.receptionControlLines} l where l.control_id = ${c.id})`,
-      nonConformLines: sql<number>`(select count(*)::int from ${schema.receptionControlLines} l where l.control_id = ${c.id} and not l.conform)`,
-    })
-    .from(c)
-    .innerJoin(schema.users, eq(schema.users.id, c.recordedBy))
-    .innerJoin(schema.establishments, eq(schema.establishments.id, c.establishmentId))
-    .where(
-      and(
-        eq(c.organizationId, ctx.organizationId),
-        inArray(c.establishmentId, establishmentIds),
-        serviceDayBetween(c.receivedAt, period.from, period.to),
-      ),
-    )
-    .orderBy(desc(c.receivedAt))
-    .limit(limit);
+  return (
+    dbx
+      .select({
+        control: c,
+        by: schema.users.displayName,
+        establishmentName: schema.establishments.name,
+        lines: sql<number>`(select count(*)::int from ${schema.receptionControlLines} l where l.control_id = ${c.id})`,
+        nonConformLines: sql<number>`(select count(*)::int from ${schema.receptionControlLines} l where l.control_id = ${c.id} and not l.conform)`,
+      })
+      .from(c)
+      .innerJoin(schema.users, eq(schema.users.id, c.recordedBy))
+      .innerJoin(schema.establishments, eq(schema.establishments.id, c.establishmentId))
+      .where(receptionsWhere(ctx, establishmentIds, period))
+      // Deux livraisons notées à la même seconde : toujours le même ordre, sinon l'une manquerait d'une page à l'autre.
+      .orderBy(desc(c.receivedAt), desc(c.id))
+      .limit(limit)
+      .offset(offset)
+  );
 }
+
+/** Nombre de contrôles à réception de la période, pour les pages de la liste. */
+export async function countReceptionControls(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return 0;
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  return dbx.$count(schema.receptionControls, receptionsWhere(ctx, establishmentIds, period));
+}
+
+const receptionsWhere = (ctx: AccessContext, establishmentIds: string[], period: Period) =>
+  and(
+    eq(schema.receptionControls.organizationId, ctx.organizationId),
+    inArray(schema.receptionControls.establishmentId, establishmentIds),
+    serviceDayBetween(schema.receptionControls.receivedAt, period.from, period.to),
+  );
 
 const ID_BATCH = 5000;
 

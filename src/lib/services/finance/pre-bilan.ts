@@ -290,7 +290,7 @@ export async function getPreBilan(
     method === "dernier_prix"
       ? {
           ok: false,
-          text: "Stock valorisé au dernier prix d'achat : pour les comptes annuels, les marchandises interchangeables s'évaluent en principe au coût moyen pondéré (CUMP) ou au premier entré, premier sorti. Les achats consommés peuvent donc différer de la comptabilité : choisissez la méthode avec l'expert-comptable (Stocks › Méthode de valorisation).",
+          text: "Stock valorisé au dernier prix d'achat : pour les comptes annuels, les marchandises interchangeables s'évaluent en principe au coût moyen pondéré (CUMP) ou au premier entré, premier sorti. Les achats consommés peuvent donc différer de la comptabilité : choisissez la méthode avec l'expert-comptable (Stocks › Inventaires, « Méthode de valorisation du stock »).",
         }
       : {
           ok: true,

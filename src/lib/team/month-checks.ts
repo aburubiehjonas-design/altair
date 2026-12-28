@@ -1,6 +1,7 @@
 /** Fin de mois : contrôles avant l'envoi à la comptable, famille par famille. Fonctions pures (pas de base). */
 import { lesJours, pluriel } from "@/lib/format/pluriel";
 import { overText, type LegalOver } from "@/lib/team/heures-legales";
+import { fmtHours } from "@/lib/team/planning";
 
 export type CheckSeverity = "rouge" | "orange" | "bleu";
 export type MonthCheck = {
@@ -28,7 +29,9 @@ export type CheckInput = {
   /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
   mixedWeeks?: { name: string; days: string[] }[];
   /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
-  legalOvers?: { id: string; name: string; overs: LegalOver[] }[];
+  /** Jours où deux services faits se chevauchent. */
+  doubled?: { name: string; days: { date: string; minutes: number }[] }[];
+  legalOvers?: { id: string; name: string; overs: LegalOver[]; across?: boolean }[];
   /** Services longs sans la pause légale notée (C02-221). */
   withoutBreak?: { name: string; days: string[] }[];
   /** Congés familiaux au-delà de leur durée légale (C02-242) ; absent quand le motif est réservé. */
@@ -198,6 +201,24 @@ function oversText(overs: readonly LegalOver[]): string {
 function hoursChecks(i: CheckInput): MonthCheck[] {
   const e = `?e=${i.establishmentId}`;
   const out: MonthCheck[] = [];
+  const doubled = (i.doubled ?? []).filter((x) => x.days.length);
+  if (doubled.length)
+    out.push({
+      key: "heures-double",
+      severity: "rouge",
+      title: "Heures comptées deux fois",
+      detail: `${doubled
+        .slice(0, 6)
+        .map(
+          (x) =>
+            `${x.name} : ${fmtHours(x.days[0]!.minutes)} le ${fr(x.days[0]!.date)}${x.days.length > 1 ? ` et ${pluriel(x.days.length - 1, "autre jour", "autres jours")}` : ""}`,
+        )
+        .join(
+          " ; ",
+        )}${doubled.length > 6 ? ` ; et ${pluriel(doubled.length - 6, "autre")}` : ""}. Deux services se chevauchent : corrigez l'heure de fin du premier ou de début du second`,
+      href: `/pointeuse/emargement${e}&d=${doubled.flatMap((x) => x.days.map((d) => d.date)).sort()[0]}`,
+      action: "Émargement",
+    });
   const habit = (i.legalOvers ?? []).flatMap((x) => {
     const o = x.overs.find((y) => y.kind === "partiel_habituel");
     return o ? [{ ...x, o }] : [];
@@ -209,7 +230,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       title: "Temps partiel dépassé depuis 12 semaines",
       detail: `${habit
         .slice(0, 6)
-        .map((x) => `${x.name} : ${overText(x.o)}`)
+        .map((x) => `${x.name}${x.across ? " (tous restaurants compris)" : ""} : ${overText(x.o)}`)
         .join(
           " ; ",
         )}${habit.length > 6 ? ` ; et ${pluriel(habit.length - 6, "autre")}` : ""}. À partir de 2 h de plus par semaine, le contrat doit passer à la durée faite, avec 7 jours de préavis, sauf si le salarié s'y oppose (C. trav. L3123-13)`,
@@ -226,7 +247,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       title: "Durée maximale ou repos non respecté",
       detail: `${over
         .slice(0, 6)
-        .map((x) => `${x.name} : ${oversText(x.overs)}`)
+        .map((x) => `${x.name}${x.across ? " (tous restaurants compris)" : ""} : ${oversText(x.overs)}`)
         .join(
           " ; ",
         )}${over.length > 6 ? ` ; et ${pluriel(over.length - 6, "autre")}` : ""}. Vérifiez les heures ; si elles sont justes, allégez les prochaines semaines`,

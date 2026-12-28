@@ -31,7 +31,8 @@ import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-ancie
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { renewalText } from "@/lib/social/renouvellement";
 import { parisDay } from "@/lib/social/rules";
-import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
+import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { googlePostQueue, isStoppedGooglePost, waitingGooglePosts } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
@@ -326,10 +327,11 @@ async function reservationAlerts(
   today: string,
   toValidate: number | null,
   gone: readonly string[],
+  now: Date,
   dbx: DB,
 ): Promise<TodayAlert[]> {
   const alerts: TodayAlert[] = [];
-  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx);
+  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx, now);
   if (waiting.firstDay)
     alerts.push({
       tone: waiting.firstDay === today ? "danger" : "warning",
@@ -499,6 +501,18 @@ async function newsAlerts(ctx: AccessContext, establishmentId: string, now: Date
           ? `/reputation/actualites/${stuckPosts[0]!.id}`
           : `/reputation/actualites?e=${establishmentId}#en-echec`,
     });
+  // Heure passée et toujours pas partie : elle expire un jour après, il reste ce temps pour lever ce qui la retient.
+  const waiting = await waitingGooglePosts(ctx, establishmentId, now, dbx);
+  const ready = waiting.length ? publishReadiness(await accessState(ctx.organizationId, establishmentId, dbx)) : null;
+  if (ready && !ready.ready && ready.code !== "demo")
+    alerts.push({
+      tone: "danger",
+      text: `${pluriel(waiting.length, "actualité")} Google en attente d'envoi, abandonnée${waiting.length > 1 ? "s" : ""} 24 h après l'heure prévue. ${ready.text}`,
+      href:
+        waiting.length === 1
+          ? `/reputation/actualites/${waiting[0]!.id}`
+          : `/reputation/actualites?e=${establishmentId}#en-attente`,
+    });
 
   return alerts;
 }
@@ -580,7 +594,7 @@ export async function marketingToday(
   const viewsPrev = insights ? insights.prev28.views : null;
 
   const posts = social ? await nextPosts(ctx, est.id, today, now, dbx) : { shown: [], more: 0, moreOn: [] };
-  const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
+  const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx, now) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
   // D'où viennent les réservations (v0.636, estimation) : 30 derniers jours, droit Réservations.
@@ -591,7 +605,9 @@ export async function marketingToday(
   const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx) : null;
 
   const alerts: TodayAlert[] = [];
-  alerts.push(...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], dbx)));
+  alerts.push(
+    ...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], now, dbx)),
+  );
   if (hasPermission(ctx, "reservations.view")) alerts.push(...(await bookingAlerts(ctx, est.id, today, now, dbx)));
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk)

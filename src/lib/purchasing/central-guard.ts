@@ -1,6 +1,10 @@
 import { suiteIci } from "@/lib/web/suite-ici";
 import { redirect } from "next/navigation";
-import { requirePage, requestPath } from "@/lib/auth/session";
+import { headers } from "next/headers";
+import { hasPermission } from "@/lib/auth/permissions";
+import { requirePage, requestPathAndSearch } from "@/lib/auth/session";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { isCentralPurchasing, reservedPageFallback } from "./central";
 
 /**
@@ -9,6 +13,13 @@ import { isCentralPurchasing, reservedPageFallback } from "./central";
  */
 export async function requireCentralPurchasingPage() {
   const s = await requirePage();
-  if (!isCentralPurchasing(s.user)) redirect(await suiteIci(reservedPageFallback(await requestPath())));
+  if (!isCentralPurchasing(s.user)) {
+    const factures =
+      !s.tablet &&
+      hasPermission(s.ctx, "finance.view") &&
+      !pathHidden("/finance/factures", viewOf(s.org)) &&
+      !storeAppFromUserAgent((await headers()).get("user-agent"));
+    redirect(await suiteIci(reservedPageFallback(await requestPathAndSearch(), factures)));
+  }
   return s;
 }

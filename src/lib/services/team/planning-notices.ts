@@ -18,7 +18,14 @@ import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
 import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
-import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLine } from "@/lib/team/planning-notices";
+import {
+  NOTICE_QUIET_MINUTES,
+  changedDays,
+  changesLabel,
+  firstShiftLabel,
+  weekLines,
+  type NoticeLine,
+} from "@/lib/team/planning-notices";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { authorOrTeam } from "@/lib/services/core/notification-reglages";
@@ -227,8 +234,8 @@ export async function sendWeekNotice(
       bellOnly: past ? [e.userId] : [],
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
-        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${daysLabel(o.changedDays)}. ${planned}`
-        : planned,
+        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}`
+        : [planned, firstShiftLabel(o.lines, today)].filter(Boolean).join(" "),
       href,
       nightOk: (o.changedDays.length ? o.changedDays : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(o.monday, i))).some(
         (d) => nightDays(new Date()).includes(d),

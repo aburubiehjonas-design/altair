@@ -55,6 +55,25 @@ describe("import des fiches techniques : fichiers de cuisine", () => {
     ]);
   });
 
+  it.each([
+    "Totaux",
+    "Total poids",
+    "Total brut",
+    "Poids net total",
+    "Coût matière total",
+    "Coût matière",
+    "Total : HT",
+    "Sous-total",
+  ])("« %s » est un total (CA03-22)", (label) => {
+    const [r] = extractRecipes([HEAD, ["Tarte", "Farine", "1", "kg"], ["", label, "1", "kg"]]).recipes;
+    expect(r!.lines.map((l) => l.ingredient)).toEqual(["Farine"]);
+  });
+
+  it("un vrai ingrédient n'est jamais pris pour un total", () => {
+    for (const name of ["Farine totale", "Matière grasse", "Net de porc", "Fromage total 0 %"])
+      expect(extractRecipes([HEAD, ["Tarte", name, "1", "kg"]]).recipes[0]!.lines).toHaveLength(1);
+  });
+
   it("un rendement en % est une perte, un rendement en kg reste la production (C03-396)", () => {
     const read = (head: string, v: string) =>
       extractRecipes([

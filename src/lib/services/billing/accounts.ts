@@ -41,7 +41,7 @@ export async function debitStaysNote(dbx: DB | Tx, organizationId: string, now =
     .orderBy(asc(M.signedAt));
   if (!mandates.length) return "";
   const from = mandates.map((m) => `${m.name}, IBAN ···· ${m.last4}`).join(" ; ");
-  return ` L'abonnement ALTAIR reste prélevé sur le même compte bancaire (${from}) : le nouveau propriétaire le change dans Administration › Abonnement. Si la société change aussi, prévenez l'équipe ALTAIR.`;
+  return ` L'abonnement ALTAIR reste prélevé sur le même compte bancaire (${from}) : le nouveau propriétaire le change dans Réglages › Abonnement. Si la société change aussi, prévenez l'équipe ALTAIR.`;
 }
 
 /** Ces abonnements couvrent encore ce jour : un restaurant dont l'arrêt est prévu avant ne compte plus pour la remise. */
@@ -204,6 +204,8 @@ export async function subscriptionBlock(
   establishmentIds?: readonly string[],
   now = new Date(),
 ): Promise<string | null> {
+  // Offre masquée : rien n'est facturé et la page Abonnement est fermée, elle ne peut pas être la sortie demandée (C07-196).
+  if (!offerShown()) return null;
   const live = (await liveSubscriptions(dbx, organizationId, now)).filter(
     (s) => !establishmentIds || establishmentIds.includes(s.establishmentId),
   );

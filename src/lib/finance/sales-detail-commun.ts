@@ -200,7 +200,7 @@ export interface SalesDetail {
 }
 
 export const V2_MISSING = (col: string) =>
-  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (Ventes › Formats acceptés).`;
+  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (page « Import des ventes »).`;
 /** Motif d'une part absente : la répartition n'a de sens que sur des ventes positives. */
 export const PART_IMPOSSIBLE = "Part non calculable : le total est nul, ou l'une des lignes est négative.";
 export const pct2 = (d: D) => d.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);

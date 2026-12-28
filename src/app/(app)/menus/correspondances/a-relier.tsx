@@ -58,11 +58,13 @@ export function SansFiche({
   unmapped,
   showAmounts,
   canMap,
+  canCreate,
   recipes,
 }: {
   unmapped: SoldProductRow[];
   showAmounts: boolean;
   canMap: boolean;
+  /** Peut ouvrir « Nouvelle fiche » (elle lit aussi le stock). */ canCreate: boolean;
   recipes: Fiche[];
 }) {
   return (
@@ -101,14 +103,14 @@ export function SansFiche({
                     <td>
                       {recipes.length ? (
                         <Association label={r.label} uid={`u${i}`} recipes={recipes} code={r.code} />
-                      ) : (
+                      ) : canCreate ? (
                         <Link
                           href="/menus/nouvelle"
                           className="inline-flex items-center text-xs font-medium text-accent hover:underline"
                         >
                           Créer une fiche
                         </Link>
-                      )}
+                      ) : null}
                     </td>
                   )}
                 </tr>

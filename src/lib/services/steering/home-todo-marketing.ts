@@ -102,7 +102,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
             groups ? listGroupBookings(ctx, e.id, today) : null,
             publish ? listXhsPosts(ctx, e.id, now) : null,
             reply ? googlePostQueue(ctx, [e.id]) : [],
-            answer ? waitingCustomers(ctx, e.id, today) : null,
+            answer ? waitingCustomers(ctx, e.id, today, undefined, now) : null,
             publish ? unsentCampaigns(ctx, e.id, now) : [],
             answer && can("reservations.manage") ? bookingsWhileClosed(ctx, e.id, today) : null,
             groups && can("quotes.view") ? acceptedNotBooked(ctx, e.id, now) : [],

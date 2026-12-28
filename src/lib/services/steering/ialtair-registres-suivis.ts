@@ -12,7 +12,7 @@ import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lec
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
-import { sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
+import { listSorties, sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
@@ -394,6 +394,40 @@ export async function nettoyes(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Qu'est-ce qu'on a jeté hier ? » : les produits notés « Jeté » ou « Fini » en cuisine, sur 7 jours sans date (C01-456). */
+export async function sortis(d: Demande): Promise<Bloc> {
+  const fini = /(?<= |^)finie?s?(?= |$)/.test(d.texte);
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -6), to: d.today };
+  const sites = lus(d);
+  const xs = await listSorties(
+    d.ctx,
+    sites.map((s) => s.id),
+    p,
+    fini ? "fini" : "jete",
+  );
+  const etat = fini ? "fini" : "jeté";
+  return blocChiffres("haccp", d, null, {
+    titre: fini ? "Produits finis" : "Produits jetés en cuisine",
+    texte: xs.length
+      ? `${pluriel(xs.length, `produit noté ${etat}`, `produits notés ${etat}s`)} : ${periodeTexte(p)}.`
+      : `Aucun produit entamé ou préparé n'est noté ${etat} dans HACCP : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["HACCP › produits entamés"],
+    ...lignesDe(
+      xs.map((x) => [
+        avecSite(d, sites.find((s) => s.id === x.establishmentId)!.name, x.nom),
+        quand(x.at),
+        x.dlc ? jour(x.dlc) : "Donnée manquante",
+      ]),
+      ["Produit", "Noté le", "Date limite"],
+      "produits",
+    ),
+    aSavoir: ["Un produit retiré sans être noté n'y est pas.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/historique", "Voir l'historique")],
+  });
+}
+
 /** « C'est quand la DLC de la crème ? » : les étiquettes de ce produit, de l'étiqueteuse et de la traçabilité. */
 export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" | "lot"): Promise<Bloc | null> {
   const depuis = { from: addDaysIso(d.today, -90), to: d.today };
@@ -416,6 +450,7 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
         ? []
         : [
             {
+              id: t.id as string | null,
               s: site(t.establishmentId),
               nom: t.productionName ?? t.productLabel,
               at: t.takenAt,
@@ -428,6 +463,7 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
       r
         .filter((x) => !x.cancelledAt)
         .map((x) => ({
+          id: x.traceLabelId,
           s: s.name,
           nom: x.productLabel,
           at: x.producedAt,
@@ -439,7 +475,16 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
   // Sans étiquette, « le restaurant est ouvert quand ? » n'est pas un produit et « quelle DLC pour la mayonnaise ? » demande
   // une règle : la question suit son chemin habituel.
   if (!xs.length && quoi !== "lot" && !(quoi === "date" && /(?:^| )quand /.test(d.texte))) return null;
-  const x = xs[0];
+  // Un pot noté « Fini » ou « Jeté » n'est plus au frigo : la réponse porte sur ce qui reste, sinon elle le dit (C01-457).
+  const sorties = await sortiesNotees(
+    d.ctx,
+    xs.map((y) => y.id),
+  );
+  const sortie = (y: (typeof xs)[number]) => (y.id ? sorties.get(y.id) : undefined);
+  const x = xs.find((y) => !sortie(y)) ?? xs[0];
+  const parti = x ? sortie(x) : undefined;
+  const dernierSorti = [...sorties.values()].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+  const mot = parti?.kind === "jete" ? "Jeté" : "Fini";
   // Donner la date d'un lot rappelé sans le dire laisserait croire que le produit est bon à servir.
   const rappeles = await recalledLots(
     d.ctx,
@@ -449,15 +494,25 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
   const depassee = !!x?.dlc && x.dlc < todayParis(d.now);
   const dit = !x
     ? `Aucune étiquette des 90 derniers jours ne porte le nom « ${nom} ».`
-    : quoi === "lot"
-      ? `Lot ${x.lot ?? "non noté"}`
-      : quoi === "ouvert"
-        ? `Étiquette faite le ${quand(x.at)}`
-        : x.dlc
-          ? depassee
-            ? `Date dépassée depuis le ${jour(x.dlc)}, ne l'utilisez pas`
-            : `À utiliser avant le ${jour(x.dlc)}`
-          : "Date limite non notée";
+    : parti && quoi !== "lot"
+      ? `${mot} le ${quand(parti.at)}, il n'en reste pas d'autre étiqueté`
+      : quoi === "lot"
+        ? `Lot ${x.lot ?? "non noté"}`
+        : quoi === "ouvert"
+          ? `Étiquette faite le ${quand(x.at)}`
+          : x.dlc
+            ? depassee
+              ? `Date dépassée depuis le ${jour(x.dlc)}, ne l'utilisez pas`
+              : `À utiliser avant le ${jour(x.dlc)}`
+            : "Date limite non notée";
+  const points = [
+    ...(rappeles.length
+      ? [`Lot rappelé par le fournisseur : ${rappeles.join(", ")}. Ne l'utilisez pas, mettez-le à part.`]
+      : []),
+    ...(dernierSorti && !parti
+      ? [`Dernier noté ${dernierSorti.kind === "jete" ? "jeté" : "fini"} : le ${quand(dernierSorti.at)}.`]
+      : []),
+  ];
   return blocChiffres("haccp", d, null, {
     titre: "Étiquettes de ce produit",
     texte: x
@@ -465,15 +520,13 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
       : dit,
     chiffres: [],
     certitude: x ? "partielle" : "absente",
-    ...(rappeles.length
-      ? { points: [`Lot rappelé par le fournisseur : ${rappeles.join(", ")}. Ne l'utilisez pas, mettez-le à part.`] }
-      : {}),
+    ...(points.length ? { points } : {}),
     sources: ["HACCP › étiquettes et traçabilité"],
     ...lignesDe(
       xs.map((y) => [
         avecSite(d, y.s, y.nom),
         quand(y.at),
-        y.dlc ? jour(y.dlc) : "Donnée manquante",
+        `${y.dlc ? jour(y.dlc) : "Donnée manquante"}${sortie(y) ? (sortie(y)!.kind === "jete" ? ", jeté" : ", fini") : ""}`,
         y.lot ?? "Donnée manquante",
       ]),
       ["Produit", "Étiquette du", "Date limite", "Lot"],

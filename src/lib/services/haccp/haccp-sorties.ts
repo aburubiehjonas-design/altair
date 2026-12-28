@@ -3,9 +3,10 @@
  * Avant, seule l'annulation de son étiquette le retirait, avec un motif et les droits d'un responsable, et le registre perdait
  * une étiquette pourtant juste. Ici l'étiquette reste intacte ; une erreur se retire sans rien effacer.
  */
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { fmtLabelTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import type { Sortie } from "@/lib/haccp/etat-etiquette";
@@ -126,6 +127,40 @@ export async function sortiesNotees(
     .innerJoin(schema.users, eq(schema.users.id, O.recordedBy))
     .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.traceLabelId, ids), isNull(O.removedAt)));
   return new Map(rows.map((r) => [r.id, { kind: r.kind as Sortie, at: r.at, by: r.by }]));
+}
+
+/** Produits notés « Fini » ou « Jeté » sur ces journées HACCP, du plus récent au plus ancien (C01-456). */
+export async function listSorties(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  period: { from: string; to: string },
+  kind: Sortie,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  return dbx
+    .select({
+      id: O.id,
+      establishmentId: O.establishmentId,
+      nom: sql<string>`coalesce(${T.productionName}, ${T.productLabel})`,
+      dlc: T.dlc,
+      lot: T.lotNumber,
+      at: O.createdAt,
+    })
+    .from(O)
+    .innerJoin(T, eq(T.id, O.traceLabelId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        inArray(O.establishmentId, [...establishmentIds]),
+        eq(O.kind, kind),
+        isNull(O.removedAt),
+        serviceDayBetween(O.createdAt, period.from, period.to),
+      ),
+    )
+    .orderBy(desc(O.createdAt), desc(O.id));
 }
 
 /** « jeté le 28/12/2026 09:12, Paul » : la même phrase au registre, au dossier remis au contrôleur et dans la recherche d'un lot. */

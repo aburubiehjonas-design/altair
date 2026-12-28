@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Client } from "pg";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -18,6 +19,7 @@ import {
   saveServicePeriod,
   setFamilyRule,
 } from "@/lib/services/finance/sales-settings";
+import { listTickets } from "@/lib/services/finance/sales-detail";
 import { getSalesMetrics } from "@/lib/services/steering/reporting";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -441,7 +443,16 @@ describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à lig
     );
     const t0 = process.memoryUsage().rss;
     await expect(listSales(A.ctx, [est2], jan)).rejects.toBeInstanceOf(SalesVolumeError);
+    // Refus avant de lire les paiements, qui ne serviraient à rien (C10-139).
+    const lectures = vi.spyOn(Client.prototype, "query");
     await expect(getSalesMetrics(A.ctx, [est2], jan)).rejects.toThrow(/Réduisez la période/);
+    await expect(listTickets(A.ctx, [est2], jan)).rejects.toThrow(/Réduisez la période/);
+    const textes = lectures.mock.calls.map(([q]) =>
+      typeof q === "string" ? q : ((q as unknown as { text?: string })?.text ?? ""),
+    );
+    lectures.mockRestore();
+    expect(textes.filter((t) => t.includes('"sales_payments"."amount_ttc"'))).toEqual([]);
+    expect(textes.length).toBeGreaterThan(0);
     const r = await getOperatingResult(A.ctx, [est2], jan);
     expect(r.revenueHt.value).toBe(
       new Intl.NumberFormat("en-US", { useGrouping: false, minimumFractionDigits: 2 }).format(

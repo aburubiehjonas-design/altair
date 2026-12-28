@@ -316,7 +316,14 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     const { reservedPageFallback } = await import("@/lib/purchasing/central");
     expect(reservedPageFallback("/stocks/rotation?e=1")).toBe("/stocks/inventaires?reservee=1");
     expect(reservedPageFallback("/achats/factures/nouvelle")).toBe("/achats/avoirs?reservee=1");
-    expect(reservedPageFallback("/achats")).toBe("/achats/accueil?reservee=1");
+    // C11-181 : « Voir les factures », « Voir le stock » ouvrent la page du restaurant, sans parler de page réservée.
+    expect(reservedPageFallback("/achats")).toBe("/achats/accueil");
+    expect(reservedPageFallback("/stocks?e=1")).toBe("/stocks/inventaires");
+    expect(reservedPageFallback("/achats/factures?from=2026-12-01&to=2026-12-31", true)).toBe(
+      "/finance/factures?from=2026-12-01&to=2026-12-31",
+    );
+    expect(reservedPageFallback("/achats/factures")).toBe("/achats/avoirs?reservee=1");
+    expect(reservedPageFallback("/achats/factures/nouvelle", true)).toBe("/achats/avoirs?reservee=1");
     expect([
       isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }),
       isCentralPurchasing({ platformAdmin: false, platformPurchasing: true }),

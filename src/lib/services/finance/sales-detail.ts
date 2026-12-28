@@ -18,7 +18,13 @@ import {
   type SalesDetailFilters,
   type TicketQuery,
 } from "@/lib/finance";
-import { listSalePayments, listSales, listSalesForAnalysis, salesPrint } from "@/lib/services/finance/sales";
+import {
+  listSalePayments,
+  listSales,
+  listSalesAndPayments,
+  listSalesForAnalysis,
+  salesPrint,
+} from "@/lib/services/finance/sales";
 import { servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -257,10 +263,7 @@ async function ticketsPage(
   servicePeriods: Awaited<ReturnType<typeof servicePeriodsForMetrics>>,
   dbx: DB,
 ) {
-  const [sales, payments] = await Promise.all([
-    listSales(ctx, establishmentIds, period, dbx),
-    listSalePayments(ctx, establishmentIds, period, dbx),
-  ]);
+  const [sales, payments] = await listSalesAndPayments(ctx, establishmentIds, period, dbx);
   await auTourSuivant();
   const lines = sales.map(toLine);
   const tickets = await ticketsByDay(lines, payments.map(toPayment), servicePeriods);

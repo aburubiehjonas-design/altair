@@ -308,7 +308,7 @@ export const ventesDetail: Reponseur = async (d) => {
           : nomme
             ? dit < 0
               ? `Aucune vente le ${nomme} sur ces semaines : je ne peux pas juger ce jour.`
-              : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.${
+              : `${/ pris en exemple$/.test(d.texte) ? "Je prends un jour proche, pour comparer. " : ""}Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.${
                   !jour
                     ? ""
                     : /(?<= |^)avant le cout de l equipe(?= |$)/.test(d.texte)

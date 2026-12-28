@@ -483,7 +483,8 @@ export async function listXhsPosts(ctx: AccessContext, establishmentId: string, 
       .select()
       .from(P)
       .where(and(mine, inArray(P.status, ["a_valider", "prete", "programmee"])))
-      .orderBy(asc(P.scheduledAt))
+      // Les plus lointaines d'abord : jamais confirmées, 200 anciennes cachaient toutes les nouvelles (tour 181).
+      .orderBy(desc(P.scheduledAt))
       .limit(200),
     dbx
       .select()
@@ -492,7 +493,7 @@ export async function listXhsPosts(ctx: AccessContext, establishmentId: string, 
       .orderBy(desc(P.publishedAt))
       .limit(200),
   ]);
-  return { waiting, published };
+  return { waiting: waiting.reverse(), published };
 }
 
 export interface XhsPostInput {
@@ -681,7 +682,8 @@ async function move(
     const r = await loadPost(ctx, id, tx, true);
     // Ligne tenue : l'état lu ici est encore le bon à l'écriture. Dire ce qui s'est passé, pas « a changé d'état ».
     if (!from.includes(r.status as XhsStatus)) throw new XiaohongshuError(dejaFait("publication", r.status));
-    const set = change(r, await loadProfile(ctx.organizationId, r.establishmentId, tx));
+    const profile = await loadProfile(ctx.organizationId, r.establishmentId, tx);
+    const set = change(r, profile);
     await tx
       .update(P)
       .set({ ...set, updatedAt: now })
@@ -695,7 +697,7 @@ async function move(
       before: { status: r.status },
       after: { status: set.status ?? r.status, remindAt: set.remindAt?.toISOString() ?? null },
     });
-    return r;
+    return { ...r, remindComments: profile.remindComments };
   });
 }
 const needAccount = (p: XhsProfile) => {
@@ -882,7 +884,7 @@ export async function xhsCommentsSeen(ctx: AccessContext, id: string, now = new 
   );
 }
 
-/** Publications dont les commentaires sont à regarder maintenant. */
+/** Publications dont les commentaires sont à regarder maintenant, les plus récentes d'abord : ce sont elles qui en reçoivent. */
 export async function xhsCommentsToSee(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
@@ -897,7 +899,7 @@ export async function xhsCommentsToSee(ctx: AccessContext, establishmentId: stri
         inArray(P.status, ["publiee", "programmee"]),
       ),
     )
-    .orderBy(asc(P.scheduledAt))
+    .orderBy(desc(P.scheduledAt))
     .limit(50);
 }
 
@@ -1260,7 +1262,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
         ),
       )
       .orderBy(asc(S.publishedAt))
-      .limit(20);
+      .limit(200);
     for (const s of recent) {
       const first = queue.find((q) => q.id === s.mediaIds[0]);
       if (!first || known.has(`instagram|${s.id}`)) continue;
@@ -1367,6 +1369,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
     status: P.status,
     step: P.commentsStep,
     at: P.scheduledAt,
+    remindAt: P.remindAt,
     publishedAt: P.publishedAt,
     source: P.source,
     sourceKey: P.sourceKey,
@@ -1435,7 +1438,8 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
           sent++;
           return;
         }
-        if (p.remindPublish === false) return;
+        // Rappels coupés : ceux de l'heure prévue se taisent, pas celui demandé par « Me le rappeler dans une heure ».
+        if (p.remindPublish === false && p.remindAt?.getTime() === p.at.getTime()) return;
         await notify(tx, p.org, await managers(p.org, p.est, tx), {
           kind: "xiaohongshu_publier",
           title: "C'est l'heure de publier",

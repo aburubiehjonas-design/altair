@@ -5,12 +5,13 @@ import { ControleReception } from "./details-controle";
 import { ProduitsCommandes, TotauxCommande } from "./details-produits";
 import { SuiviCommande } from "./details-suivi";
 
-/** Détail d'une commande envoyée ou reçue : lignes, contrôle, avoirs, recommande. */
+/** Détail d'une commande envoyée ou reçue, ou d'un brouillon en lecture : lignes, contrôle, avoirs, recommande. */
 export function OrderDetails({ v }: { v: OrderView }) {
-  const { status, control, gapPct, o } = v;
+  const { status, canCompose, control, gapPct, o } = v;
   return (
     <>
-      {status !== "draft" && (
+      {/* Un brouillon que ce compte ne peut pas modifier se lit ici : la page restait vide (CMD-380). */}
+      {(status !== "draft" || !canCompose) && (
         <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
           <Card>
             <CardTitle
@@ -22,7 +23,11 @@ export function OrderDetails({ v }: { v: OrderView }) {
             >
               Produits
             </CardTitle>
-            <ProduitsCommandes v={v} />
+            {v.lines.length ? (
+              <ProduitsCommandes v={v} />
+            ) : (
+              <p className="text-sm text-muted">Aucun produit pour le moment.</p>
+            )}
             <TotauxCommande v={v} />
             {o.comment && <p className="mt-3 text-sm text-muted">Commentaire : {o.comment}</p>}
             {o.receptionComment && <p className="mt-1 text-sm text-muted">Réception : {o.receptionComment}</p>}

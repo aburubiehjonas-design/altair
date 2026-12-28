@@ -167,7 +167,7 @@ export default async function SalesHistoryPage({
           <EmptyState title="Aucun export importé pour cet établissement">
             Dans le back-office Cashpad, exportez en Excel «&nbsp;Chiffre d'affaire - Synthèse&nbsp;», «&nbsp;Ventes
             produits - Synthèse&nbsp;», «&nbsp;TVA&nbsp;» ou «&nbsp;Règlements - Synthèse&nbsp;» avec
-            «&nbsp;Regroupement : Par mois&nbsp;», puis déposez le fichier dans Ventes › Importer.
+            «&nbsp;Regroupement : Par mois&nbsp;», puis déposez le fichier dans la page «&nbsp;Import des ventes&nbsp;».
           </EmptyState>
         </div>
       ) : (

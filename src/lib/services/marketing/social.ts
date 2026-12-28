@@ -9,6 +9,7 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
  */
+import { stillToApprove } from "@/lib/services/marketing/social-suivi";
 import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { type PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { and, eq, sql, inArray, gte, isNull, ne, or, lt, asc } from "drizzle-orm";
@@ -647,6 +648,7 @@ export async function pendingApprovalCount(
   ctx: AccessContext,
   establishmentIds: string[],
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ): Promise<number> {
   assertPermission(ctx, "marketing.view");
   if (!establishmentIds.length) return 0;
@@ -654,11 +656,7 @@ export async function pendingApprovalCount(
     .select({ n: sql<number>`count(*)::int` })
     .from(P)
     .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        inArray(P.establishmentId, establishmentIds),
-        eq(P.status, "a_valider"),
-      ),
+      and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds), stillToApprove(now)),
     );
   return r?.n ?? 0;
 }

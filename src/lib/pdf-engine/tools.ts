@@ -142,7 +142,7 @@ import {
   parseSetting,
   plainDashes,
   splitPages,
-  dotted,
+  bareText,
 } from "./parse";
 import {
   isOwnerPassword,
@@ -1482,16 +1482,19 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
-  const text = dotted(r.stdout.toString("utf8"));
+  const text = bareText(r.stdout.toString("utf8"));
   const out = join(dir, "texte.txt");
   await writeFile(out, text);
   const garbled = p.info.garbledPages.length;
   const empty = p.info.pages - p.info.textPages.length - garbled;
+  const signs = text.replace(/\s/g, "").length;
   const checks: QcCheck[] = [
     {
       label: "Texte extrait",
-      status: text.replace(/\s/g, "").length ? "ok" : "echec",
-      detail: pluriel(text.replace(/\s/g, "").length, "caractère"),
+      status: signs ? "ok" : "echec",
+      detail: signs
+        ? pluriel(signs, "caractère")
+        : "Aucune lettre lisible dans ce PDF : utilisez « Lire le texte » (OCR), qui les lit dans l'image.",
     },
   ];
   if (empty)

@@ -3,9 +3,9 @@
  * Module pur (sans base) : testé seul, lu par le service `notification-center` et par les pages.
  */
 
+import { offerShown } from "@/lib/billing/switch";
 import { cutText } from "@/lib/format/couper";
 import type { Permission } from "@/lib/auth/permissions";
-import { offerShown } from "@/lib/billing/switch";
 
 export const CHANNELS = [
   { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },

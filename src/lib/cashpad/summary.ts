@@ -11,6 +11,7 @@ export function cashpadSummary(r: CashpadSyncResult): FormState {
     ...(r.closures ? [`${pluriel(r.closures, "clôture lue", "clôtures lues")}`] : []),
     `${pluriel(r.tickets, "ticket ajouté", "tickets ajoutés")} aux ventes`,
   ];
-  if (r.refused) parts.push(`${pluriel(r.refused, "ticket refusé", "tickets refusés")} (détail dans Ventes › Caisse)`);
+  if (r.refused)
+    parts.push(`${pluriel(r.refused, "ticket refusé", "tickets refusés")} (détail dans la page « Caisse Cashpad »)`);
   return { status: "success", message: `Cashpad lu : ${parts.join(", ")}.` };
 }
