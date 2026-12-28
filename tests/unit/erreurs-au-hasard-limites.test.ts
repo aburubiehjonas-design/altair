@@ -66,14 +66,14 @@ const societe = (ventes: string | null, avant: string | null, impot: string | nu
 
 describe("bénéfice de plusieurs sociétés (C12-329)", () => {
   const soumise = societe("1000.00", "200.00", "30.00", "170.00");
-  const nonSoumise = societe("3000.00", "600.00", null, null);
+  const sansTaux = societe("3000.00", "600.00", null, null);
   it("impôt d'une société inconnu : pas de bénéfice après impôt pour l'ensemble, ni de marge", () => {
-    const somme = sumProfitLines([soumise, nonSoumise]);
+    const somme = sumProfitLines([soumise, sansTaux]);
     const bloc = societe("4000.00", "800.01", "120.00", "680.01");
     for (const l of [somme, alignOnWhole(somme, bloc)]) {
       expect(l.profitAfterTax).toMatchObject({ value: null, status: "missing", reliability: "none" });
       expect(l.netMargin).toMatchObject({ value: null, status: "missing", reliability: "none" });
-      expect(l.profitAfterTax.warnings[0]).toMatch(/^1 société sans impôt estimé/);
+      expect(l.profitAfterTax.warnings[0]).toMatch(/^1 société sans taux d'impôt connu/);
       expect(l.tax.value).toBe("30.00");
     }
     // Le bénéfice avant impôt reste celui de l'ensemble.
@@ -95,7 +95,7 @@ describe("bénéfice de plusieurs sociétés (C12-329)", () => {
         { key: "revenue", amount: chiffre("4000.00") },
       ],
     } as unknown as Parameters<typeof afterTaxCard>[0];
-    const partielle = afterTaxCard(cartes, sumProfitLines([soumise, nonSoumise]), null);
+    const partielle = afterTaxCard(cartes, sumProfitLines([soumise, sansTaux]), null);
     expect([partielle?.cur.value, partielle?.cur.status, partielle?.share]).toEqual([null, "missing", null]);
     const entiere = afterTaxCard(cartes, sumProfitLines([soumise, soumise]), null);
     expect([entiere?.cur.value, entiere?.share?.value]).toEqual(["740.00", "18.5"]);
@@ -103,7 +103,7 @@ describe("bénéfice de plusieurs sociétés (C12-329)", () => {
   it("aucune société, une seule, impôts tous inconnus", () => {
     expect(() => sumProfitLines([])).toThrow("Aucune ligne");
     expect(sumProfitLines([soumise])).toBe(soumise);
-    expect(sumProfitLines([nonSoumise, nonSoumise]).profitAfterTax.warnings).toEqual([]);
+    expect(sumProfitLines([sansTaux, sansTaux]).profitAfterTax.warnings).toEqual([]);
   });
 });
 

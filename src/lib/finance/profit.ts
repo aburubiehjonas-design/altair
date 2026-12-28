@@ -522,8 +522,8 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
       ],
     };
   }
-  // Le bénéfice d'une société est connu, pas son impôt (non soumise à l'IS, taux inconnu) : l'ajouter tel quel, ou l'oublier,
-  // donnerait un faux bénéfice après impôt pour l'ensemble (C12-329).
+  // Le bénéfice d'une société est connu, pas son taux d'impôt (aucune vente sur l'exercice qui commence) : l'ajouter tel quel,
+  // ou l'oublier, donnerait un faux bénéfice après impôt pour l'ensemble (C12-329).
   const sansImpot = lines.filter((l) => l.profitBeforeTax.value !== null && l.profitAfterTax.value === null).length;
   if (sansImpot && sansImpot < lines.length)
     out.profitAfterTax = {
@@ -532,7 +532,7 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
       status: "missing",
       reliability: "none",
       warnings: [
-        `${pluriel(sansImpot, "société")} sans impôt estimé : le bénéfice après impôt de l'ensemble n'est pas calculé. Affichez une société à la fois pour voir le sien.`,
+        `${pluriel(sansImpot, "société")} sans taux d'impôt connu : le bénéfice après impôt de l'ensemble n'est pas calculé.`,
         ...new Set(lines.flatMap((l) => l.profitAfterTax.warnings)),
       ],
     };

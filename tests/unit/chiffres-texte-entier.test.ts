@@ -17,8 +17,11 @@ import {
   DEFAULT_CORPORATE_TAX,
   effectiveTaxRate,
   computeHourlyProfit,
+  missingTaxRate,
+  notSubjectTaxRate,
   profitLineFromResult,
   staffMinutesByHour,
+  sumProfitLines,
 } from "@/lib/finance/profit";
 import { computeShiftCostStrip } from "@/lib/finance/shift-cost";
 
@@ -230,6 +233,54 @@ describe("résultat opérationnel estimé", () => {
     });
     expect([interne.costOfGoods.value, melange.costOfGoods.value]).toEqual([null, "5.00"]);
     await expect(texte({ interne, melange })).toMatchFileSnapshot(fichier("resultat-transferts"));
+  });
+});
+
+describe("lignes de bénéfice", () => {
+  const exercice = { from: "2026-01-01", to: "2026-11-10" };
+  const mois = (ventes: string | null, achats: string, salaires: string | null) =>
+    resultat({
+      sales: ventes === null ? [] : [vente("2026-11-02", ventes)],
+      expenses: [
+        charge("a", "food", achats),
+        ...(salaires === null ? [] : [charge("s", "payroll", salaires)]),
+        charge("x", "insurance", "100.00"),
+      ],
+    });
+  it("exercice couvert en partie, perte, taux inconnu, société sans IS, puis leur somme", async () => {
+    // 36 500 € en 100 jours, ramenés à 365 : 133 225 € ; impôt 42 500 × 15 % + 90 725 × 25 % = 29 056,25, soit 21,81 %.
+    const partiel = effectiveTaxRate(Money.of("36500"), 100, DEFAULT_CORPORATE_TAX, exercice, {
+      from: "2026-08-03",
+      to: "2026-11-10",
+    });
+    const arrete = effectiveTaxRate(Money.of("36500"), 100, { ...DEFAULT_CORPORATE_TAX, isDefault: false }, exercice, {
+      from: "2026-01-01",
+      to: "2026-04-10",
+    });
+    const lignes = {
+      gain: profitLineFromResult(mois("1000.00", "250.00", "300.00"), partiel),
+      perte: profitLineFromResult(mois("200.00", "250.00", null), arrete),
+      sansVente: profitLineFromResult(mois(null, "250.00", "300.00"), arrete),
+      sansTaux: profitLineFromResult(
+        mois("1000.00", "250.00", "300.00"),
+        missingTaxRate(DEFAULT_CORPORATE_TAX, exercice),
+      ),
+      sansIs: profitLineFromResult(
+        mois("1000.00", "250.00", "300.00"),
+        notSubjectTaxRate(DEFAULT_CORPORATE_TAX, exercice),
+      ),
+    };
+    // Gain : 1 000 − 250 − 300 − 100 = 350, dont 21,81 % = 76,33 d'impôt. Perte : 200 − 250 − 100 = − 150, sans impôt.
+    expect([lignes.gain, lignes.perte, lignes.sansTaux, lignes.sansIs].map((l) => l.profitAfterTax.value)).toEqual([
+      "273.67",
+      "-150.00",
+      null,
+      "350.00",
+    ]);
+    const somme = sumProfitLines([lignes.gain, lignes.perte, lignes.sansVente]);
+    // 273,67 − 150 = 123,67 pour 1 200 de ventes : 10,31 %.
+    expect([somme.profitAfterTax.value, somme.netMargin.value]).toEqual(["123.67", "10.31"]);
+    await expect(texte({ ...lignes, somme })).toMatchFileSnapshot(fichier("lignes-de-benefice"));
   });
 });
 
