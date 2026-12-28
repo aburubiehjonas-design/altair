@@ -135,6 +135,29 @@ describe("congés jamais notés", () => {
     await closeCorrectiveAction({ ...A.ctx, role: "cuisine" }, du21.id, "Sonde cassée, relevé noté sur papier");
     expect(await congesOublies(A.ctx, est)).toEqual([{ from: "2026-01-22", to: "2026-01-24", gaps: 3, noted: false }]);
   });
+
+  it("C11-172 : un jour déjà expliqué au milieu coupe la période, il n'est pas déclaré fermé", async () => {
+    const days = Array.from({ length: 9 }, (_, i) => `2026-03-${String(2 + i).padStart(2, "0")}`);
+    await passes(days);
+    await db
+      .insert(HS)
+      .values({ establishmentId: est, organizationId: A.ctx.organizationId, openDays: ["2026-03-01"] });
+    const du6 = (await ouverts()).find((a) => a.dedupKey!.endsWith("2026-03-06"))!;
+    await closeCorrectiveAction(A.ctx, du6.id, "Ouvert ce jour-là, relevé noté sur papier");
+    const periodes = [
+      { from: "2026-03-07", to: "2026-03-10", gaps: 4, noted: false },
+      { from: "2026-03-02", to: "2026-03-05", gaps: 4, noted: false },
+    ];
+    expect((await congesOublies(A.ctx, est)).filter((p) => p.from >= "2026-03")).toEqual(periodes);
+    await expect(solderCongesOublies(A.ctx, est, { from: "2026-03-02", to: "2026-03-10" })).rejects.toThrow(/changé/);
+    // La même chose quand c'est un collègue qui propose sa raison.
+    const du4 = (await ouverts()).find((a) => a.dedupKey!.endsWith("2026-03-04"))!;
+    await closeCorrectiveAction({ ...A.ctx, role: "cuisine" }, du4.id, "Sonde cassée, relevé noté sur papier");
+    expect((await congesOublies(A.ctx, est)).filter((p) => p.from >= "2026-03")).toEqual([periodes[0]]);
+    expect(await solderCongesOublies(A.ctx, est, periodes[0]!)).toBe(4);
+    const [st] = await db.select().from(HS).where(eq(HS.establishmentId, est));
+    expect(st!.closures!.map((c) => [c.from, c.to])).toEqual([["2026-03-07", "2026-03-10"]]);
+  });
 });
 
 describe("jour travaillé", () => {

@@ -2,7 +2,7 @@
 import type { MyClockDay } from "@/lib/services/team/my-clock-days";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { fmtHours } from "@/lib/team/planning";
-import { DireDepart } from "./dire-depart";
+import { DireHeure } from "./dire-depart";
 import { dateFr } from "@/lib/format/premier-du-mois";
 import { punchNotes } from "./format";
 
@@ -38,7 +38,8 @@ export function MesPointages({ days }: { days: MyClockDay[] }) {
                 </p>
               )}
               {notes.length > 0 && <p className="text-xs text-muted">{notes.join(" · ")}</p>}
-              {d.missingOut && <DireDepart d={d} />}
+              {d.missingOut && <DireHeure d={d} kind="out" told={d.toldOut} />}
+              {d.missingBreakEnd && <DireHeure d={d} kind="break_end" told={d.toldBreakEnd} />}
             </li>
           );
         })}

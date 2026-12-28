@@ -13,7 +13,9 @@ import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
 import { PdfEngineError } from "@/lib/pdf-engine/exec";
+import { copyablePdf } from "@/lib/pdf-engine/copyable";
 import { openPdf } from "@/lib/pdf-engine/open-pdf";
+import { logged } from "@/lib/fallback";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { open as openSecret } from "@/lib/auth/secret-box";
@@ -78,6 +80,15 @@ async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
   }
 }
 
+/** Le PDF à découper : ce qui est écrit dans des champs (cachet, signature) est dessiné dans les pages, sinon il se perdrait. */
+async function splittable(bytes: Uint8Array): Promise<Uint8Array> {
+  const ready = await copyablePdf(bytes).catch(logged("bulletins, champs du PDF", null));
+  if (ready) return ready;
+  throw new PayslipBatchError(
+    "Ce PDF contient des champs (cachet, signature ou cases remplies) qui disparaîtraient en séparant les bulletins : ouvrez-le, imprimez-le « en PDF », puis déposez ce nouveau fichier.",
+  );
+}
+
 /** Salariés que la personne peut voir (tous ses établissements, sortis compris : le dernier bulletin arrive après le départ). */
 async function candidatesFor(ctx: AccessContext, dbx: DB) {
   const E = schema.employees;
@@ -128,6 +139,8 @@ export async function createPayslipBatch(
   if (!count) throw new PayslipBatchError("Le PDF ne contient aucune page.");
   if (count > MAX_BATCH_PAGES)
     throw new PayslipBatchError(`Plus de ${MAX_BATCH_PAGES} pages : déposez le fichier en plusieurs fois.`);
+  const bytes = await splittable(input.bytes);
+  // Noms cherchés dans le fichier d'origine : un cachet dessiné se colle au dernier mot de la page, un nom n'était plus reconnu.
   const texts = await pageTexts(input.bytes, count);
   const people = await candidatesFor(ctx, dbx);
   const candidates: SplitCandidate[] = people.map((p) => ({
@@ -153,7 +166,7 @@ export async function createPayslipBatch(
         size: input.bytes.length,
         sha256,
         pageCount: count,
-        data: sealFileData(input.bytes),
+        data: sealFileData(bytes),
         pages,
         createdBy: ctx.userId,
       })
@@ -284,7 +297,7 @@ export async function payslipBatchPage(
     );
   if (!Number.isInteger(page) || page < 1 || page > b.pageCount)
     throw new PayslipBatchError("Page introuvable.", { code: "introuvable" });
-  const src = await loadPdf(new Uint8Array(openFileData(b.data)));
+  const src = await loadPdf(await splittable(new Uint8Array(openFileData(b.data))));
   const out = await PDFDocument.create();
   const [p] = await out.copyPages(src, [page - 1]);
   out.addPage(p!);
@@ -343,7 +356,7 @@ export async function distributePayslipBatch(
   });
   const groups = groupPages(pages);
   if (!groups.size) throw new PayslipBatchError("Aucune page n'est rattachée à un salarié.");
-  const src = await loadPdf(new Uint8Array(openFileData(b.data)));
+  const src = await loadPdf(await splittable(new Uint8Array(openFileData(b.data))));
   const files: { employeeId: string; bytes: Uint8Array; pages: number[] }[] = [];
   for (const [employeeId, nums] of groups) {
     const out = await PDFDocument.create();

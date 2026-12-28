@@ -1,10 +1,10 @@
 /** « Quel mois j'ai le plus dépensé en énergie ? » (IA.LTAIR) : les mois classés sur un poste, et non sur les ventes. Lecture seule. */
-import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
+import { D, Money, NO_PAYMENT_METHOD, formatEUR, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { lirePeriode } from "@/lib/ialtair/periode";
+import { type PeriodeLue, lirePeriode } from "@/lib/ialtair/periode";
 import type { MoisClasses } from "@/lib/ialtair/precision";
 import { valeur, type Bloc } from "@/lib/ialtair/reponse";
-import { normaliser } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import type { Period } from "@/lib/finance";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import {
@@ -186,5 +186,124 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
         ? { href: "/ventes", label: "Voir les ventes" }
         : { href: "/finance/resultat", label: "Voir le résultat" },
     ],
+  });
+}
+
+/** Les encaissements d'une période, par moyen de paiement ; `null` quand la caisse ne dit pas comment les clients ont payé. */
+async function encaissements(d: Demande, periode: Period) {
+  const m = await metriques(d, periode);
+  const lignes = m.paymentSplit.flatMap((r) =>
+    r.ttc.value === null ? [] : [{ nom: r.method, ttc: Money.of(r.ttc.value) }],
+  );
+  if (!lignes.length || m.paymentCoverage.value === null) return null;
+  // « Mixte » ou sans moyen : une partie peut avoir été payée avec le moyen demandé (C19-311).
+  const flou = lignes.filter(
+    (r) => (r.nom === NO_PAYMENT_METHOD || /mixte/.test(normaliser(r.nom))) && !r.ttc.isZero(),
+  );
+  return { lignes, flou: Money.sum(flou.map((r) => r.ttc)), sources: m.paymentCoverage.sources };
+}
+type Moyen = { dit: string; libelle: RegExp };
+const du = (e: NonNullable<Awaited<ReturnType<typeof encaissements>>>, libelle: RegExp) =>
+  Money.sum(e.lignes.filter((r) => libelle.test(normaliser(r.nom))).map((r) => r.ttc));
+const enEuros = (n: D) => formatEUR(Money.of(n.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)));
+const partFloue = (m: Money, dit: string) =>
+  m.isZero()
+    ? []
+    : [`${formatEUR(m)} sont notés « Mixte » ou sans moyen de paiement par la caisse : ${dit} n'y est pas connue.`];
+
+/** « Espèces par mois », « moyens de paiement par mois » : une ligne par mois, et non le seul mois en cours (C19-446). */
+export async function paiementsParMois(d: Demande, moyen: Moyen | null): Promise<Bloc> {
+  const longue = d.periode && moisDe(d.periode.period).length > 1 ? d.periode : null;
+  const p = longue ?? lirePeriode("12 derniers mois", d.today)!;
+  const xs = await Promise.all(
+    moisDe(p.period)
+      .slice(-MOIS_MAX)
+      .map(async (m) => ({
+        nom: nomMois(m.from),
+        plein: m.from.endsWith("-01") && m.to === monthOf(m.from).to,
+        e: await encaissements(d, m),
+      })),
+  );
+  const connus = xs.flatMap((x) => (x.plein && x.e ? [{ nom: x.nom, e: x.e }] : []));
+  // Sans moyen nommé : une colonne pour chacun des plus utilisés.
+  const totaux = new Map<string, Money>();
+  for (const x of xs)
+    for (const r of x.e?.lignes ?? []) totaux.set(r.nom, (totaux.get(r.nom) ?? Money.zero()).add(r.ttc));
+  const noms = [...totaux].sort((a, b) => b[1].compare(a[1])).map(([nom]) => nom);
+  const colonnes = moyen ? [majuscule(moyen.dit)] : noms.slice(0, 4);
+  const vrais = noms.filter((n) => n !== NO_PAYMENT_METHOD);
+  const tete = vrais.find((n) => !/mixte/.test(normaliser(n))) ?? vrais[0];
+  const cases = (e: (typeof xs)[number]["e"]) =>
+    colonnes.map((nom) => {
+      if (!e) return "Donnée manquante";
+      const lignes = e.lignes.filter((r) => (moyen ? moyen.libelle.test(normaliser(r.nom)) : r.nom === nom));
+      return lignes.length ? formatEUR(Money.sum(lignes.map((r) => r.ttc))) : "Aucun";
+    });
+  const montants = moyen
+    ? connus.map((x) => ({ nom: x.nom, n: du(x.e, moyen.libelle) })).sort((a, b) => b.n.compare(a.n))
+    : [];
+  const haut = montants[0],
+    bas = montants.at(-1);
+  const jamais = moyen !== null && montants.every((x) => x.n.isZero());
+  const flou = Money.sum(connus.map((x) => x.e.flou));
+  // La part se lit sur tous les encaissements des mêmes mois ; un remboursement la rend fausse, elle n'est alors pas dite.
+  const part = (e: readonly NonNullable<(typeof xs)[number]["e"]>[]) => {
+    const tout = Money.sum(e.flatMap((x) => x.lignes.map((r) => r.ttc)));
+    const ici = moyen ? Money.sum(e.map((x) => du(x, moyen.libelle))) : Money.zero();
+    return tout.amount.gt(0) && !ici.isNegative() && ici.amount.lte(tout.amount)
+      ? `${ici.amount.div(tout.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`
+      : null;
+  };
+  const partTotale = part(connus.map((x) => x.e));
+  return blocChiffres("paiements", d, p, {
+    titre: `${moyen ? `Encaissements en ${moyen.dit}` : "Moyens de paiement"}, mois par mois`,
+    texte: !connus.length
+      ? "Aucun mois complet ne dit comment les clients ont payé."
+      : !moyen
+        ? `Voici vos encaissements TTC de chaque mois. Le moyen le plus utilisé : ${tete}.`
+        : jamais
+          ? `Aucun encaissement en ${moyen.dit} n'est connu sur ces mois.`
+          : `${enEuros(D.sum(...montants.map((x) => x.n.amount)).div(montants.length))} TTC en ${moyen.dit} par mois en moyenne, sur ${pluriel(montants.length, "mois fini", "mois finis")}${partTotale ? `, soit ${partTotale} des encaissements` : ""}.${
+              haut && bas && haut !== bas
+                ? ` Le mois le plus haut : ${haut.nom}, ${formatEUR(haut.n)}. Le plus bas : ${bas.nom}, ${formatEUR(bas.n)}.`
+                : ""
+            }`,
+    chiffres: [],
+    certitude:
+      !connus.length || jamais ? "absente" : connus.length < xs.length || !flou.isZero() ? "partielle" : "sure",
+    sources: connus[0]?.e.sources ?? [],
+    tableau: {
+      colonnes: ["Mois", ...colonnes.map((c) => `${c} TTC`), ...(moyen ? ["Part"] : [])],
+      nombres: moyen ? [1, 2] : colonnes.map((_, i) => i + 1),
+      lignes: xs.map((x) => [
+        `${x.nom}${x.plein ? "" : " (incomplet)"}`,
+        ...cases(x.e),
+        ...(moyen ? [(x.e && part([x.e])) ?? "Donnée manquante"] : []),
+      ]),
+    },
+    aSavoir: [
+      ...(longue ? [] : ["Pas de période dans votre question : j'ai pris les 12 derniers mois."]),
+      ...partFloue(flou, moyen ? `la part en ${moyen.dit}` : "la part de chaque moyen"),
+      ...(connus.length < xs.length ? ["Un mois en cours ou sans moyen de paiement connu n'est pas compté."] : []),
+    ],
+    liens: [{ href: "/ventes", label: "Voir les ventes" }],
+  });
+}
+
+/** « Combien d'espèces en moyenne par jour ? » : le total divisé par les jours de vente ; `null` sans ce moyen (C19-446). */
+export async function paiementParJour(d: Demande, p: PeriodeLue, moyen: Moyen): Promise<Bloc | null> {
+  const [e, v] = await Promise.all([encaissements(d, p.period), ventes(d, p.period)]);
+  const jours = v.parJour.size;
+  if (!e || !jours) return null;
+  const total = du(e, moyen.libelle);
+  if (total.isZero()) return null;
+  return blocChiffres("paiements", d, p, {
+    titre: `Encaissements en ${moyen.dit}, par jour`,
+    texte: `${enEuros(total.amount.div(jours))} TTC en ${moyen.dit} par jour en moyenne, sur ${pluriel(jours, "jour")} de vente (${formatEUR(total)} au total).`,
+    chiffres: [],
+    certitude: e.flou.isZero() ? "sure" : "partielle",
+    sources: e.sources,
+    aSavoir: partFloue(e.flou, `la part en ${moyen.dit}`),
+    liens: [{ href: "/ventes", label: "Voir les ventes" }],
   });
 }

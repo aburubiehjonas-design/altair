@@ -1,5 +1,6 @@
 import { LienIci } from "@/components/ui/lien-ici";
 import { ActionForm } from "@/components/ui/action-form";
+import { hasPermission } from "@/lib/auth/permissions";
 import { cn } from "@/components/ui/cn";
 import { Card, Input } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
@@ -52,7 +53,7 @@ export function Verrou({ m }: { m: FinDeMois }) {
 
 /** Où en est l'envoi : reçu, ouvert, bulletins déposés, mois verrouillé. */
 function Suivi({ m }: { m: FinDeMois }) {
-  const { follow, slips, q } = m;
+  const { follow, slips, q, ctx } = m;
   if (!follow.sent) return null;
   return (
     <ol className="mb-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4" data-month-follow>
@@ -82,7 +83,8 @@ function Suivi({ m }: { m: FinDeMois }) {
           detail: !slips?.missing.length
             ? "Tous dans le dossier des salariés"
             : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${pluriel(slips.missing.length - 3, "autre")}` : ""}`,
-          href: `/rh/bulletins?${q}`,
+          // La page des bulletins montre des salaires : sans ce droit, le lien menait à « Accès refusé » (C11-175).
+          href: hasPermission(ctx, "team.sensitive") ? `/rh/bulletins?${q}` : undefined,
         },
         {
           key: "verrou",

@@ -2,10 +2,11 @@
  * Congés jamais notés (appli HACCP, tour 163). Un restaurant fermé trois semaines sans l'avoir dit retrouvait deux écarts par
  * jour, relevés et nettoyage, à clore un par un ; noter la fermeture après coup n'en fermait aucun.
  *
+ * Un jour déjà expliqué à la main (« relevé noté sur papier ») coupe la période : le registre dirait ouvert et fermé à la fois.
  * Une période n'est proposée que si, ces jours-là, personne n'a rien noté, pointé ni vendu, et n'a touché « On est ouvert ».
  * Le responsable confirme ; les écarts restent au registre, clos à son nom avec l'explication.
  */
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -34,20 +35,18 @@ export type CongesOublies = { from: string; to: string; gaps: number; noted: boo
 type Periode = CongesOublies & { ids: string[]; days: string[] };
 
 async function trouver(dbx: DB, organizationId: string, establishmentId: string): Promise<Periode[]> {
+  const jour = sql<string>`split_part(${CA.dedupKey}, ':', 3)`;
+  const oublis = and(
+    eq(CA.organizationId, organizationId),
+    eq(CA.establishmentId, establishmentId),
+    inArray(CA.source, ["releves_manquants", "nettoyage_manquant"]),
+    sql`${CA.dedupKey} ~ '^[a-z_]+:[^:]+:[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
+  );
   // La proposition d'un collègue attend sa réponse : elle n'est pas close avec le reste.
   const gaps = await dbx
-    .select({ id: CA.id, day: sql<string>`split_part(${CA.dedupKey}, ':', 3)` })
+    .select({ id: CA.id, day: jour })
     .from(CA)
-    .where(
-      and(
-        eq(CA.organizationId, organizationId),
-        eq(CA.establishmentId, establishmentId),
-        inArray(CA.source, ["releves_manquants", "nettoyage_manquant"]),
-        isNull(CA.closedAt),
-        isNull(CA.proposedAt),
-        sql`${CA.dedupKey} ~ '^[a-z_]+:[^:]+:[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
-      ),
-    );
+    .where(and(oublis, isNull(CA.closedAt), isNull(CA.proposedAt)));
   if (!gaps.length) return [];
   const [st] = await dbx
     .select({ closures: HS.closures, openOn: HS.openOn, openDays: HS.openDays })
@@ -60,6 +59,21 @@ async function trouver(dbx: DB, organizationId: string, establishmentId: string)
   const oldest = addDaysIso(sorted.at(-1)!, -RECUL_JOURS);
   for (let d = sorted[0]! > oldest ? sorted[0]! : oldest; d <= sorted.at(-1)!; d = addDaysIso(d, 1)) days.push(d);
   const worked = await joursTravailles(dbx, establishmentId, days);
+  // C11-172 : un jour dont quelqu'un a déjà donné la raison, close ou proposée, n'est pas déclaré fermé par-dessus.
+  const explained = new Set(
+    (
+      await dbx
+        .select({ day: jour })
+        .from(CA)
+        .where(
+          and(
+            oublis,
+            sql`${jour} >= ${days[0]!}`,
+            or(and(isNotNull(CA.closedAt), ne(CA.actionTaken, CLOSED_GAP_TEXT)), isNotNull(CA.proposedAt)),
+          ),
+        )
+    ).map((r) => r.day),
+  );
   const saidOpen = new Set([st?.openOn, ...(st?.openDays ?? [])]);
 
   const out: Periode[] = [];
@@ -77,7 +91,7 @@ async function trouver(dbx: DB, organizationId: string, establishmentId: string)
     out.push({ from: kept[0]!, to: kept.at(-1)!, gaps: ids.length, noted, ids, days: kept });
   };
   for (const d of days) {
-    if (worked.has(d) || saidOpen.has(d)) close();
+    if (worked.has(d) || saidOpen.has(d) || explained.has(d)) close();
     else {
       if (run.length === JOURS_MAX) close();
       run.push(d);

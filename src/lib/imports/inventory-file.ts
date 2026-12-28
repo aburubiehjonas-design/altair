@@ -208,13 +208,58 @@ const QUANTITY_TEXT = /^([0-9][0-9\s.,]*)(?!e[+-]?\d)([a-zà-ÿ].*)$/i;
 const FREE_LINE =
   /^(.*?[a-zà-ÿ].*?)\s+((?:[0-9]{1,3}(?:\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?)\s*([a-zà-ÿ]{1,14})?\.?\s*$/i;
 
+/** Quantité écrite d'abord : « 3 cartons coca », « 2,5 kg farine », « 12 citrons ». */
+const QUANTITY_FIRST = /^((?:[0-9]{1,3})(?:[.,][0-9]{1,3})?)\s*([a-zà-ÿœ].*)$/i;
+const NOT_A_PRODUCT =
+  /^(?:rue|avenue|av|boulevard|bd|place|impasse|chemin|route|quai|cours|pages?|bis|ter|h|heures?|min|janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|sur|€|euros?|produits?|articles?|lignes?|r[eé]f[eé]rences?)(?![a-zà-ÿ])/i;
+function quantityFirst(l: string): { quantity: string; unit: string | null; name: string } | null {
+  const m = QUANTITY_FIRST.exec(l);
+  if (!m || NOT_A_PRODUCT.test(m[2]!)) return null;
+  // « 4 Coca 33cl » : quatre canettes, et non 33 cl de « 4 Coca ».
+  if (/^[a-zà-ÿœ][^\d]*\s\d{1,3}(?:cl|ml)$/i.test(m[2]!)) return { quantity: m[1]!, unit: null, name: m[2]! };
+  const words = m[2]!.split(" ");
+  const unit = words.length > 1 && readFileUnit(words[0]!) ? words[0]! : null;
+  const name = (unit ? words.slice(1).join(" ") : m[2]!).replace(/^(?:de |d['’])/i, "");
+  // « 3 sacs » : de quoi ? Les œufs, eux, sont un produit.
+  if (!unit && words.length === 1 && readFileUnit(name) && !/^(?:œ|oe)ufs?$/i.test(name)) return null;
+  // Un autre nombre dans la ligne (prix, contenance, date) : on ne sait plus lequel est compté.
+  return /\d/.test(name) || !/[a-zà-ÿœ]{3}/i.test(name) ? null : { quantity: m[1]!, unit, name };
+}
+/** « Whisky 1/2 bouteille », « Rhum 2 1/2 bouteilles » : une bouteille entamée compte pour une demie. */
+const halves = (l: string): string =>
+  l
+    .replace(/(\d{1,3}) ?½/g, "$1,5")
+    .replace(/½/g, "0,5")
+    .replace(
+      /(^|[^\d/])(?:(\d{1,3}) )?1\/2(?= [a-zà-ÿ]{1,14}\.?$)/i,
+      (_, before: string, n?: string) => `${before}${n ?? "0"},5`,
+    );
+
 /** Lignes libres d'un PDF sans tableau : « Beurre doux 2,5 kg ». */
 export function extractFreeLines(text: string): InventoryFile {
   const rows: InventoryFileRow[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {
-    const l = raw.replace(/\s+/g, " ").trim();
-    if (l.length > 300) return;
-    const m = FREE_LINE.exec(l);
+    const l = halves(raw.slice(0, 301).replace(/\s+/g, " ").trim());
+    if (raw.length > 300) return;
+    // « 28 décembre 2026 » : la date de l'inventaire.
+    if (/^\d{1,2}(?:er)? [a-zéû]{3,9} 20\d{2}$/i.test(l)) return;
+    // Ces lignes disparaissaient sans un mot (C03-392).
+    const first = quantityFirst(l);
+    const m = first ? null : FREE_LINE.exec(l);
+    if (first) {
+      const read = inCentilitres(first.quantity, parseQuantityCell(first.quantity), first.unit);
+      rows.push({
+        line: i + 1,
+        ref: null,
+        name: first.name,
+        rawQuantity: read.raw,
+        quantity: read.quantity,
+        unit: read.unit,
+        category: null,
+        price: null,
+      });
+      return;
+    }
     if (!m || /^(sous-?total|total|page|date|inventaire|t[eé]l|t[eé]l[eé]phone|siret|siren|fax|n° tva)\b/i.test(m[1]!))
       return;
     // Une unité que les autres fichiers connaissent (« 3 sacs », « 2 boîtes ») : sans elle, la ligne disparaissait (C03-365).

@@ -17,7 +17,9 @@ export function lireLignes(input: PayrollTrackingInput) {
   const extras = (input.extras ?? []).filter((x) => inWin(x.date) && new D(x.gross).gt(0));
   const actualKeys = new Set(actual.map((r) => `${r.employeeId}|${r.date}`));
   // C19-075 : le réel est connu personne par personne. Un seul pointage (ou une prime) ne rend pas toute la journée comparable.
-  const knownRows = new Set<TrackingRow>(planned.filter((r) => actualKeys.has(`${r.employeeId}|${r.date}`)));
+  const knownRows = new Set<TrackingRow>(
+    planned.filter((r) => r.confirmed ?? actualKeys.has(`${r.employeeId}|${r.date}`)),
+  );
   const known = (r: TrackingRow) => knownRows.has(r);
   const plannedOn = groupBy(planned, (r) => r.date),
     actualOn = groupBy(actual, (r) => r.date);

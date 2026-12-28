@@ -7,7 +7,7 @@
 import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { SUMMARY_MAX } from "@/lib/google-posts/rules";
 import { texteTropLong } from "@/lib/format/trop-long";
-import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -28,6 +28,8 @@ import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
 import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
+import { encoreVisible } from "@/lib/services/marketing/deja-annonce";
+import { announcesClosure } from "@/lib/social/deja-dit";
 import { closedDays } from "@/lib/services/marketing/post-facts";
 import { MAX_CAPTION, parisDay } from "@/lib/social/rules";
 import { draftCampaignSocialPost } from "@/lib/services/marketing/social";
@@ -107,7 +109,10 @@ export async function createGroupCampaign(
   // Même date pour tous, autre calendrier : le siège et l'établissement l'apprenaient trop tard (C04-343).
   const day = parisDay(at),
     shut = new Set<string>();
-  for (const { e } of sites) if ((await closedDays(ctx.organizationId, e.id, day, day, dbx)).length) shut.add(e.id);
+  // La campagne annonce elle-même la fermeture : rien à signaler (C04-389).
+  const says = [googleText, socialCaption].every((x) => !x || announcesClosure(x));
+  for (const { e } of says ? [] : sites)
+    if ((await closedDays(ctx.organizationId, e.id, day, day, dbx)).length) shut.add(e.id);
   const google = googleText
     ? new Set(
         (await establishmentConnections(ctx.organizationId, dbx))
@@ -304,8 +309,13 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
     .select({
       s: GS,
       name: schema.establishments.name,
-      google: schema.googlePosts.status,
-      social: schema.socialPosts.status,
+      // Parue puis retirée, d'ici ou directement chez Google ou Meta : le siège la croyait encore en ligne (C04-387).
+      google: sql<
+        string | null
+      >`case when ${schema.googlePosts.status} = 'publie' and ${schema.googlePosts.googleState} = 'DELETED' then 'retire' else ${schema.googlePosts.status} end`,
+      social: sql<
+        string | null
+      >`case when ${schema.socialPosts.status} in ('publie', 'partiel') and not ${encoreVisible} then 'retire' else ${schema.socialPosts.status} end`,
     })
     .from(GS)
     .innerJoin(schema.establishments, eq(schema.establishments.id, GS.establishmentId))
@@ -353,6 +363,7 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
           partiel: count("partiel"),
           echec: count("echec"),
           expire: count("expire"),
+          retire: count("retire"),
           annule: count("annule"),
         },
         budget: canBudget ? campaignBudget(sites.map((s) => s.budget)) : null,

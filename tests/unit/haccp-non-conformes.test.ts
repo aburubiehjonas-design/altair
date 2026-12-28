@@ -15,7 +15,7 @@ describe("non-conformités des 7 derniers jours (C01-132)", () => {
     expect(nonConformLink({ temperatures: 2, receptions: 0 }, est, "2027-01-02")).toEqual({
       total: 2,
       hint: "Relevés 2",
-      href: "/haccp/temperatures?e=e1&from=2026-12-26&to=2027-01-02&nc=1",
+      href: "/haccp/temperatures?e=e1&from=2026-12-27&to=2027-01-02&nc=1",
     });
   });
   it("une livraison ou une huile ouvre son registre, pas les températures", () => {
@@ -40,6 +40,6 @@ describe("écrans HACCP (tour 15)", () => {
     expect(page("checklists/page.tsx")).toContain("haccpNow(s.ctx, est.id)");
   });
   it("la tablette montre les produits à DLC (C01-134)", () => {
-    expect(page("tablet-home.tsx")).toContain("<OpenedCard opened={opened} query={q} />");
+    expect(page("tablet-home.tsx")).toContain("<OpenedCard opened={opened} query={q} canRecord=");
   });
 });

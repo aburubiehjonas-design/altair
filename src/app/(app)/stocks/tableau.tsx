@@ -77,7 +77,7 @@ export function TableauDuStock({
   /** Au moins un seuil réglé. */ withLevels: boolean;
 }) {
   return (
-    <table className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
+    <table className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1 md:max-xl:[&_th]:px-1`}>
       <thead>
         <tr>
           <th>Produit</th>

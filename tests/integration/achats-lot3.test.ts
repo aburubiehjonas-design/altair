@@ -306,6 +306,11 @@ describe("Inventaire express de la semaine", () => {
     expect(await expressDoneThisWeek(A.ctx, est, undefined, new Date("2026-12-28T10:00:00Z"))).toBe(false);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "express_count.create"));
     expect(audit).toHaveLength(1);
+    // C11-173 : dimanche 27 après la fermeture, à 0 h 40, c'est encore la semaine du 21.
+    const nuit = new Date("2026-12-27T23:40:00Z");
+    const tard = await saveExpressCount(A.ctx, est, [{ itemId: first.itemId, quantity: "2" }], undefined, nuit);
+    expect(tard.countDate).toBe("2026-12-27");
+    expect(await expressDoneThisWeek(A.ctx, est, undefined, new Date("2026-12-28T09:00:00Z"))).toBe(false);
   });
 
   it("un produit sorti de la feuille pendant le comptage reste accepté ; une unité changée est refusée", async () => {

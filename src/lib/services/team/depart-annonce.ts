@@ -120,11 +120,15 @@ export async function runExitNotices(
   return n;
 }
 
-/** Accès sur le point d'être retiré (sortie immédiate) : à appeler avant de supprimer l'appartenance. */
+/**
+ * Accès sur le point d'être retiré : à appeler avant de supprimer l'appartenance. `parLaMain` : retiré par un responsable sans fin
+ * de contrat (C16-346). Le motif n'est jamais dit, seulement comment garder ses fiches de paie.
+ */
 export async function tellAccessClosed(
   dbx: DB | Tx,
   organizationId: string,
   employee: { id: string; userId: string },
+  parLaMain = false,
   now = new Date(),
 ) {
   const [e] = await dbx
@@ -138,13 +142,14 @@ export async function tellAccessClosed(
     .where(eq(C.employeeId, employee.id))
     .orderBy(desc(sql`coalesce(${C.endDate}, '9999-12-31')`))
     .limit(1);
-  if (!last?.end || last.end < addDays(last.start, LONG_ENOUGH)) return;
+  if (!parLaMain && (!last?.end || last.end < addDays(last.start, LONG_ENOUGH))) return;
   const [u] = await dbx
     .select({ email: schema.users.email })
     .from(schema.users)
     .where(eq(schema.users.id, employee.userId));
   const cfg = await teamMailConfig(organizationId, dbx);
   if (!u || !cfg) return;
+  // Boîte ALTAIR en secours : une réponse n'arriverait pas au restaurant (C16-347).
   // Hors du centre de notifications (C16-341) : l'accès part aussitôt après, et une alerte d'un ancien membre est effacée de la file.
   await enqueueMail(
     dbx,
@@ -153,7 +158,7 @@ export async function tellAccessClosed(
       kind: KIND,
       to: u.email,
       subject: `${START} est fermé`,
-      text: `Bonjour ${e.firstName},\n\nVotre contrat est terminé et votre accès à ALTAIR est fermé. Vos fiches de paie et vos documents restent dans votre dossier : s'il vous en manque, répondez à cet e-mail pour les demander.\n\n${cfg.senderName}`,
+      text: `Bonjour ${e.firstName},\n\n${parLaMain ? "Votre" : "Votre contrat est terminé et votre"} accès à ALTAIR est fermé. Vos fiches de paie et vos documents restent dans votre dossier : s'il vous en manque, ${cfg.via ? "demandez-les à votre responsable" : "répondez à cet e-mail pour les demander"}.\n\n${cfg.senderName}`,
       notBefore: untilMorning(KIND, now),
     },
     cfg,

@@ -1,6 +1,7 @@
 import { StagedRows } from "@/components/ui/staged-rows";
 import { lotDuCode } from "@/lib/stock/gs1";
 import { badgeEtiquette } from "@/lib/haccp/etat-etiquette";
+import { sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
 import { HACCP_DAY_CUTOFF_HOUR, serviceDay } from "@/lib/haccp/service-time";
@@ -87,6 +88,10 @@ export default async function LabelsPage({
   const fiche = typeof sp.fiche === "string" && choices?.recipes.some((r) => r.id === sp.fiche) ? sp.fiche : "";
   const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
   const shown = rows.slice(debut, debut + PAGE_SIZE);
+  const sorties = await sortiesNotees(
+    s.ctx,
+    shown.map((r) => r.traceLabelId),
+  );
   const todayIds = rows.filter((r) => !r.cancelledAt && serviceDay(r.producedAt) === service).map((r) => r.id);
   // Une impression porte 100 étiquettes au plus : le bouton le dit au lieu d'en oublier en silence.
   const reprintIds = todayIds.slice(0, PRINT_MAX_LABELS);
@@ -200,7 +205,11 @@ export default async function LabelsPage({
                   <StagedRows
                     first={20}
                     rows={shown.map((r) => {
-                      const depasse = badgeEtiquette(r, today, rappel);
+                      const depasse = badgeEtiquette(
+                        { ...r, sortie: (r.traceLabelId && sorties.get(r.traceLabelId)?.kind) || null },
+                        today,
+                        rappel,
+                      );
                       return (
                         <li
                           key={r.id}

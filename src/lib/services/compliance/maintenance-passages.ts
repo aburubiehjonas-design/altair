@@ -8,6 +8,7 @@ import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -26,6 +27,8 @@ export function visitDay(value: string, today: string = todayParis()): string {
   if (!isCalendarDay(on))
     throw new MaintenanceError("Date du passage incomplète : choisissez le jour, le mois et l'année.");
   if (on < today) throw new MaintenanceError("Ce jour est déjà passé : notez plutôt l'intervention.");
+  const far = yearTooFar(today, on, 1);
+  if (far) throw new MaintenanceError(far);
   return on;
 }
 

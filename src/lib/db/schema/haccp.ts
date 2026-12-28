@@ -1279,6 +1279,45 @@ export const traceLabelPhotos = pgTable(
   ],
 );
 
+/**
+ * Fin de vie d'un produit entamé, décongelé ou préparé (appli HACCP, tour 167) : « Fini » ou « Jeté », d'un geste. L'étiquette
+ * n'est ni modifiée ni annulée, elle reste la preuve. Une erreur se retire (removed_at) sans s'effacer.
+ */
+export const traceLabelOutcomes = pgTable(
+  "trace_label_outcomes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "restrict" }),
+    traceLabelId: uuid("trace_label_id")
+      .notNull()
+      .references(() => traceLabels.id, { onDelete: "restrict" }),
+    /** fini, jete */
+    kind: text("kind").notNull(),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removedBy: uuid("removed_by").references(() => users.id),
+  },
+  (t) => [
+    uniqueIndex("trace_label_outcomes_live_uq")
+      .on(t.traceLabelId)
+      .where(sql`${t.removedAt} IS NULL`),
+    index("trace_label_outcomes_label_idx").on(t.traceLabelId),
+    index("trace_label_outcomes_est_idx").on(t.establishmentId),
+    index("trace_label_outcomes_org_idx").on(t.organizationId),
+    index("trace_label_outcomes_recorded_by_fkx").on(t.recordedBy),
+    index("trace_label_outcomes_removed_by_fkx").on(t.removedBy),
+    check("trace_label_outcomes_kind_ck", sql`${t.kind} IN ('fini', 'jete')`),
+  ],
+);
+
 /** Méthodes de refroidissement rapide de l'établissement (v0.325) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
 export const coolingMethods = pgTable(
   "cooling_methods",

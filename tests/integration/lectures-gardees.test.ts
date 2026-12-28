@@ -13,6 +13,8 @@ import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldM
 import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
+import { listTickets } from "@/lib/services/finance/sales-detail";
+import { getServerProductivity } from "@/lib/services/team/server-productivity";
 import { importSalesFile, listSalesTotals, revertImport } from "@/lib/services/finance/sales";
 import { jourParis } from "@/lib/format/date-heure";
 import { debutDuCourant, morceaux } from "@/lib/cache/morceaux";
@@ -102,8 +104,8 @@ async function suivre(lire: (dbx?: DB) => Promise<unknown>, etapes: [string, () 
 const vente = (org: string, user: string, e: string, day: string, ht: number) =>
   sql`WITH b AS (INSERT INTO sales_import_batches (organization_id, establishment_id, source, file_name, file_sha256, row_count, total_ht, total_ttc, period_from, period_to, status, imported_by)
       VALUES (${org}, ${e}, 'csv', 'essai.csv', ${`v${e}${day}${ht}`}, 1, ${ht}, ${ht}, ${day}, ${day}, 'completed', ${user}) RETURNING id)
-    INSERT INTO sales_entries (organization_id, establishment_id, batch_id, ticket_ref, business_date, amount_ht, vat_amount, amount_ttc, vat_rate, row_hash, data_status, category, sold_time)
-    SELECT ${org}, ${e}, id, 'T1', ${day}, ${ht}, 0, ${ht}, 0, ${`v${e}${day}${ht}`}, 'real_unvalidated', 'Plats', '12:30' FROM b`;
+    INSERT INTO sales_entries (organization_id, establishment_id, batch_id, ticket_ref, business_date, amount_ht, vat_amount, amount_ttc, vat_rate, row_hash, data_status, category, sold_time, server_name)
+    SELECT ${org}, ${e}, id, 'T1', ${day}, ${ht}, 0, ${ht}, 0, ${`v${e}${day}${ht}`}, 'real_unvalidated', 'Plats', '12:30', 'Marc' FROM b`;
 
 /** Lectures des lignes elles-mêmes (la requête d'empreinte ne compte pas). */
 async function lecturesDe(table: string, f: () => Promise<unknown>) {
@@ -657,6 +659,60 @@ describe("heures à confirmer du mois (C10-130)", () => {
   });
 });
 
+describe("serveurs et productivité (tour 117)", () => {
+  it("suit ventes, heures, associations et salariés, et n'est refait que si une ligne change", async () => {
+    const org = A.ctx.organizationId,
+      user = A.ctx.userId,
+      AVRIL = { from: "2026-04-01", to: "2026-04-30" };
+    const lire = (dbx?: DB) => getServerProductivity(A.ctx, [est, est2], AVRIL, dbx);
+    await createEmployee(A.ctx, {
+      establishmentId: est2,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Modèle",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const qui = sql`(SELECT id FROM employees WHERE organization_id = ${org} AND first_name IN ('Zoé', 'Marc') AND birth_name = 'Modèle')`;
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-05-02T10:00:00Z") });
+    try {
+      await suivre(
+        lire,
+        [
+          ["vente", () => vente(org, user, est2, "2026-04-07", 300)],
+          ["vente de l'autre restaurant", () => vente(org, user, est, "2026-04-08", 90)],
+          [
+            "serveur associé",
+            () => sql`INSERT INTO sales_server_links (organization_id, establishment_id, server_key, server_label, employee_id, created_by)
+              VALUES (${org}, ${est2}, 'marc', 'Marc', ${qui}, ${user})`,
+          ],
+          [
+            "heures faites",
+            () => sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, validated_at, created_by)
+              VALUES (${org}, ${est2}, ${qui}, 'Salle', '2026-04-07', '10:00', '15:00', now(), ${user})`,
+          ],
+          [
+            "heures corrigées",
+            () => sql`UPDATE shifts SET end_time = '18:00' WHERE date = '2026-04-07' AND employee_id = ${qui}`,
+          ],
+          ["nom corrigé", () => sql`UPDATE employees SET first_name = 'Marc' WHERE id = ${qui}`],
+          [
+            "« pas un salarié »",
+            () => sql`UPDATE sales_server_links SET employee_id = NULL WHERE establishment_id = ${est2}`,
+          ],
+          ["association retirée", () => sql`DELETE FROM sales_server_links WHERE establishment_id = ${est2}`],
+          ["vente retirée", () => sql`DELETE FROM sales_entries WHERE business_date = '2026-04-07'`],
+        ],
+        horsMemoire,
+      );
+      expect(await lecturesDe("sales_entries", lire)).toBe(0);
+      // Un seul des deux restaurants : jamais le tableau gardé du groupe.
+      expect((await getServerProductivity(A.ctx, [est2], AVRIL)).rows).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("suivi de la masse salariale (tour 110)", () => {
   it("suit chaque table lue, et n'est refait que si une ligne change", async () => {
     const org = A.ctx.organizationId,
@@ -871,7 +927,11 @@ describe("ventes et derniers prix", () => {
 
   it("indicateurs de ventes : suivent ventes, paiements, familles et horaires de service (tour 110)", async () => {
     const MAI = { from: "2026-05-01", to: "2026-05-31" };
-    const lire = (dbx?: DB) => getSalesMetrics(A.ctx, [est], MAI, dbx);
+    // Page de tickets : mêmes lignes lues, donc mêmes étapes (tour 115).
+    const lire = async (dbx?: DB) => [
+      await getSalesMetrics(A.ctx, [est], MAI, dbx),
+      await listTickets(A.ctx, [est], MAI, { sort: "amount_desc" }, dbx),
+    ];
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-02T10:00:00Z") });
     try {
       await suivre(
@@ -907,6 +967,11 @@ describe("ventes et derniers prix", () => {
       );
       expect(await lecturesDe("sales_entries", lire)).toBe(0);
       expect(await lecturesDe("sales_payments", lire)).toBe(0);
+      // Une recherche, un tri ou une personne sans accès à l'équipe : jamais la page gardée d'une autre demande.
+      expect((await listTickets(A.ctx, [est], MAI, { search: "introuvable" })).total).toBe(0);
+      expect((await listTickets(A.ctx, [est], MAI)).rows[0]!.servers).toEqual(["Marc"]);
+      const caisse: typeof A.ctx = { ...A.ctx, role: "manager", permissions: new Set(["sales.view"]) };
+      expect((await listTickets(caisse, [est], MAI)).rows[0]!.servers).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

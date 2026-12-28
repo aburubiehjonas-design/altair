@@ -15,6 +15,7 @@ import {
   FAMILIES,
   PIECES,
   concerned,
+  pieceLabel,
   type Activity,
   type FamilyCode,
   type PieceDef,
@@ -31,6 +32,7 @@ import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/
 import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { notedControls, registerDigest, registerOverdue } from "./administratif-registre";
+import { siteAnswers } from "./administratif-site";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
@@ -391,12 +393,14 @@ export async function loadActivity(
     })
     .from(R)
     .where(and(eq(R.establishmentId, establishmentId), eq(R.organizationId, ctx.organizationId)));
+  const site = await siteAnswers(ctx.organizationId, establishmentId, dbx);
   return {
     terrace: p?.terrace ?? null,
     alcohol: p?.licence ? p.licence !== "aucune" : null,
     music: p?.music ?? null,
     cameras: p?.cameras ?? null,
     fryer: p?.fryer ?? null,
+    ...site,
   };
 }
 
@@ -562,7 +566,9 @@ export async function adminBoard(
     const toStart = d.code === "secu" && !kept && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
     const notedOn = !isLive && !kept ? notedSince(d, docs, noted) : null;
     let verdict: Verdict;
-    if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
+    // Hotte déposée : son ancien certificat ne demande plus rien, même s'il est toujours rangé (C06-342).
+    if (!concerned(d.flag, activity) && (d.recurring || !docs.length))
+      verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
     else if (kept)
       // Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite.
@@ -593,7 +599,7 @@ export async function adminBoard(
     } else if (d.code === "fact" && modules.achats && !docs.length && !canReadPurchases(ctx)) verdict = RESERVED;
     return {
       code: d.code,
-      label: d.label,
+      label: pieceLabel(d, activity),
       hint: d.hint,
       family: d.family,
       source,

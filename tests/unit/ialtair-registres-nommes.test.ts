@@ -21,6 +21,9 @@ describe("IA.LTAIR : ce qu'une question HACCP nomme (C01-412 à 424)", () => {
     ["Le contrat de dératisation expire quand ?", { quoi: "contrat", de: "nuisibles" }],
     ["Lina est formée à l'hygiène ?", { quoi: "formation" }],
     ["Lina a signé les règles d'hygiène ?", { quoi: "signature" }],
+    ["Combien de temps a mis la blanquette à refroidir ?", { quoi: "refroidi", nom: "blanquette" }],
+    ["Quels lots de saumon j'ai reçus ?", { quoi: "origine", nom: "saumon" }],
+    ["Quel est le numéro de certibiocide ?", { quoi: "contrat", de: "nuisibles" }],
     ["Le nettoyage de la trancheuse est fait ?", { quoi: "poste", nom: "trancheuse" }],
   ])("%s", (q, attendu) => {
     expect(lu(q)).toEqual(attendu);
@@ -47,6 +50,23 @@ describe("IA.LTAIR : ce qu'une question HACCP nomme (C01-412 à 424)", () => {
     ["Dernière vérification des thermomètres ?", "thermometres"],
     ["Le PMS date de quand ?", "pms"],
     ["Quels lots expirent demain ?", "entames"],
+    ["Des malades signalés ?", "malades"],
+    ["Quel frigo a eu le plus de relevés hors limites ?", "releves"],
+    ["La vitrine a dépassé 4 degrés cette semaine ?", null],
+    ["Quels écarts de température de caisse ?", null],
+    ["Combien d'étiquettes ce mois-ci ?", "etiquettes"],
+    ["Combien de salariés malades cette semaine ?", null],
+    ["Le bilan du mois", null],
+    ["Le bilan HACCP du mois", "bilan"],
+    ["Je ne reçois plus le résumé HACCP du lundi", null],
+    ["Combien de contrôles URSSAF cette année ?", null],
+    ["Quels plats témoins on a gardés ?", "temoins"],
+    ["Les plats témoins sont obligatoires ?", null],
+    ["On a oublié des relevés la semaine dernière ?", "oublis"],
+    ["Quels jours on a oublié de pointer ?", null],
+    ["Quels jours je manque de personnel ?", null],
+    ["Quels jours on n'a pas fait le nettoyage ?", "oublis"],
+    ["Quels écarts entre la commande et la livraison ?", null],
   ])("%s : %s", (q, attendu) => {
     expect(registreDemande(normaliser(q))).toBe(attendu);
   });

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import { addDays } from "@/lib/team/planning";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { depositPiece } from "@/lib/services/administratif/administratif-documents";
@@ -69,7 +70,8 @@ describe("rappels de sécurité", () => {
 
   it("ancien rapport et action dépassée : deux tâches, l'action en urgent, et le dossier n'est plus complet à tort", async () => {
     await deposit("ext", "2019-03-10");
-    await deposit("elec", "2019-03-10", "2098-01-01");
+    // Ancien, mais sa date de fin, plausible (C06-344), n'est pas passée.
+    await deposit("elec", addDays(todayParis(), -800), addDays(todayParis(), 800));
     await loadDuerpTemplate(A.ctx, est.id);
     const r = (await getDuerp(A.ctx, est.id)).units[0]!.risks[0]!;
     await saveDuerpRisk(A.ctx, {

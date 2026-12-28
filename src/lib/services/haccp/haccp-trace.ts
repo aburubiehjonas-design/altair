@@ -3,9 +3,10 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
-import { minutesEntamees } from "@/lib/haccp/service-time";
+import { nonConformFrom } from "@/lib/haccp/non-conform";
+import { minutesEntamees, serviceDay } from "@/lib/haccp/service-time";
 import { rangerParNom } from "@/lib/format/ordre";
-import { serviceDayBetween } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
@@ -839,7 +840,7 @@ export async function traceStats(
   await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.traceLabels,
     p = schema.productTemperatures;
-  const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const since = serviceDayStart(nonConformFrom(serviceDay(now)));
   const pt = schema.productTemperaturePoints;
   const cooledInTime = sql`exists (select 1 from ${pt} where ${pt.productTemperatureId} = ${p.id} and ${pt.cancelledAt} is null and ${pt.temperature} < coalesce(${p.targetTemp}, 10) and ${pt.measuredAt} <= ${p.startAt} + make_interval(mins => coalesce(${p.maxMinutes}, 120)))`;
   const [ts] = await dbx

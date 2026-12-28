@@ -19,6 +19,7 @@ import {
 import { addMonths, type BillingState } from "@/lib/billing/state";
 import { canSubscribe, memberBilling } from "@/lib/services/billing/subscription";
 import { monthlyHt } from "@/lib/services/billing/billing-admin";
+import { ReserveAuRestaurant } from "@/components/admin/reserve-au-restaurant";
 import { SettingsPage } from "@/components/ui/settings-list";
 import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -97,131 +98,134 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
   return (
     <div className="w-full max-w-5xl space-y-6" data-abonnement={state.kind}>
       <PageHeader title="Abonnement" />
-      {signed && live.length > 0 && (
-        <Alert tone="success" title="Merci, votre abonnement est signé.">
-          {owed.length
-            ? "Il reste le premier paiement à faire par virement, juste en dessous. Le document signé et la facture arrivent par e-mail."
-            : "Vous n'avez plus rien à faire. Le document signé arrive par e-mail, et chaque facture vous prévient avant le prélèvement."}
-        </Alert>
-      )}
-      {state.kind === "coupe" && (
-        <Alert tone="danger" title={CUT[state.reason].title}>
-          Rien n&apos;est effacé. {CUT[state.reason].how}, ou{" "}
-          <Link href="/administration/journal" className="underline">
-            téléchargez vos données
-          </Link>
-          .
-        </Alert>
-      )}
-      {state.kind === "impaye" && (
-        <Alert
-          tone="warning"
-          title={state.why === "facture" ? "Une facture est à régler." : "Un restaurant n'a pas encore d'abonnement."}
-        >
-          {state.why === "etablissement" && "Abonnez-le, ou supprimez-le s'il ne sert pas. "}
-          Sans cela, l&apos;accès de votre équipe se ferme le {day(state.until)}.
-        </Alert>
-      )}
-      {b.payTo && <ToPay owed={owed} iban={b.payTo} />}
+      <ReserveAuRestaurant assistance={!!s.assistance} className="space-y-6">
+        {signed && live.length > 0 && (
+          <Alert tone="success" title="Merci, votre abonnement est signé.">
+            {owed.length
+              ? "Il reste le premier paiement à faire par virement, juste en dessous. Le document signé et la facture arrivent par e-mail."
+              : "Vous n'avez plus rien à faire. Le document signé arrive par e-mail, et chaque facture vous prévient avant le prélèvement."}
+          </Alert>
+        )}
+        {state.kind === "coupe" && (
+          <Alert tone="danger" title={CUT[state.reason].title}>
+            Rien n&apos;est effacé. {CUT[state.reason].how}, ou{" "}
+            <Link href="/administration/journal" className="underline">
+              téléchargez vos données
+            </Link>
+            .
+          </Alert>
+        )}
+        {state.kind === "impaye" && (
+          <Alert
+            tone="warning"
+            title={state.why === "facture" ? "Une facture est à régler." : "Un restaurant n'a pas encore d'abonnement."}
+          >
+            {state.why === "etablissement" && "Abonnez-le, ou supprimez-le s'il ne sert pas. "}
+            Sans cela, l&apos;accès de votre équipe se ferme le {day(state.until)}.
+          </Alert>
+        )}
+        {b.payTo && <ToPay owed={owed} iban={b.payTo} />}
 
-      {live.length > 0 ? (
-        <Hero
-          label="Mon abonnement"
-          badge={free ? "Période gratuite" : state.kind === "abonne" ? "À jour" : "À compléter"}
-          title={centsLabel(ht).replace(",00", "")}
-          unit="HT par mois"
-          text={`Tous les modules pour ${pluriel(live.length, "restaurant")}. Chaque mois se paie d'avance, par prélèvement.`}
-          facts={[
-            ["Premier jour payant", dayFr(starts!)],
-            ["Prochain prélèvement", next ? `${centsLabel(next.ttcCents)} le ${dayFr(next.dueOn)}` : "Le 15 du mois"],
-            ["Engagement", `Jusqu'au ${dayFr(live.map((x) => x.engagedUntil).sort()[0]!)}`],
-          ]}
-        />
-      ) : (
-        state.kind === "gratuit" && (
+        {live.length > 0 ? (
           <Hero
-            label={OFFER_LABEL[account.offer]}
-            badge="Gratuit"
-            title={String(state.daysLeft)}
-            unit={state.daysLeft > 1 ? "jours gratuits restants" : "jour gratuit restant"}
-            text={OFFER_TEXT[account.offer]}
-            progress={Math.min(100, Math.max(2, gone))}
+            label="Mon abonnement"
+            badge={free ? "Période gratuite" : state.kind === "abonne" ? "À jour" : "À compléter"}
+            title={centsLabel(ht).replace(",00", "")}
+            unit="HT par mois"
+            text={`Tous les modules pour ${pluriel(live.length, "restaurant")}. Chaque mois se paie d'avance, par prélèvement.`}
             facts={[
-              ["Gratuit jusqu'au", `${lastDay(state.until)} compris`],
-              ["Ensuite", `${priceLabel(monthQuote().ht)} HT par mois et par restaurant`],
-              ["Sans abonnement", "L'accès se ferme, rien n'est prélevé"],
+              ["Premier jour payant", dayFr(starts!)],
+              ["Prochain prélèvement", next ? `${centsLabel(next.ttcCents)} le ${dayFr(next.dueOn)}` : "Le 15 du mois"],
+              ["Engagement", `Jusqu'au ${dayFr(live.map((x) => x.engagedUntil).sort()[0]!)}`],
             ]}
           />
-        )
-      )}
+        ) : (
+          state.kind === "gratuit" && (
+            <Hero
+              label={OFFER_LABEL[account.offer]}
+              badge="Gratuit"
+              title={String(state.daysLeft)}
+              unit={state.daysLeft > 1 ? "jours gratuits restants" : "jour gratuit restant"}
+              text={OFFER_TEXT[account.offer]}
+              progress={Math.min(100, Math.max(2, gone))}
+              facts={[
+                ["Gratuit jusqu'au", `${lastDay(state.until)} compris`],
+                ["Ensuite", `${priceLabel(monthQuote().ht)} HT par mois et par restaurant`],
+                ["Sans abonnement", "L'accès se ferme, rien n'est prélevé"],
+              ]}
+            />
+          )
+        )}
 
-      {b.blockedByDebt && !live.length ? (
-        <Alert tone="warning" title="Nous devons vérifier un point avant d'abonner cette société.">
-          <Link href="/assistance" className="underline">
-            Écrivez à l&apos;assistance
-          </Link>{" "}
-          pour vous abonner.
-        </Alert>
-      ) : offer && contract ? (
-        <Card data-souscription>
-          <CardTitle
-            hint={
-              live.length
-                ? "Les mêmes conditions que pour vos autres restaurants."
-                : "Deux minutes, avec votre IBAN. Aucun papier à renvoyer."
-            }
-          >
-            {live.length ? `Abonner ${offer.places.map((p) => p.name).join(", ")}` : "M'abonner"}
-          </CardTitle>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="space-y-3 text-sm">
-              <p>
-                <span className="num text-3xl font-bold">{priceLabel(monthQuote(offer.group).ht)}</span>{" "}
-                <span className="text-muted">HT par mois et par restaurant</span>
-              </p>
-              <p className="text-muted">
-                Soit {centsLabel(offer.monthTtcCents)} TTC. Tous les modules, pour toute votre équipe.
-              </p>
-              <ul className="space-y-2">
-                {offer.places.map((p) => (
-                  <li key={p.id} className="rounded-tile bg-surface-2 px-4 py-3">
-                    <p className="font-semibold">{p.name}</p>
-                    <p className="text-muted">
-                      Premier paiement de {centsLabel(p.firstTtcCents)} TTC{" "}
-                      {offer.first.by === "prelevement"
-                        ? `prélevé vers le ${dayFr(offer.first.collectOn)}`
-                        : "par virement, dès la signature"}
-                      , du {dayFr(p.from)} au {dayFr(p.to)}.
-                    </p>
+        {b.blockedByDebt && !live.length ? (
+          <Alert tone="warning" title="Nous devons vérifier un point avant d'abonner cette société.">
+            <Link href="/assistance" className="underline">
+              Écrivez à l&apos;assistance
+            </Link>{" "}
+            pour vous abonner.
+          </Alert>
+        ) : offer && contract ? (
+          <Card data-souscription>
+            <CardTitle
+              hint={
+                live.length
+                  ? "Les mêmes conditions que pour vos autres restaurants."
+                  : "Deux minutes, avec votre IBAN. Aucun papier à renvoyer."
+              }
+            >
+              {live.length ? `Abonner ${offer.places.map((p) => p.name).join(", ")}` : "M'abonner"}
+            </CardTitle>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div className="space-y-3 text-sm">
+                <p>
+                  <span className="num text-3xl font-bold">{priceLabel(monthQuote(offer.group).ht)}</span>{" "}
+                  <span className="text-muted">HT par mois et par restaurant</span>
+                </p>
+                <p className="text-muted">
+                  Soit {centsLabel(offer.monthTtcCents)} TTC. Tous les modules, pour toute votre équipe.
+                </p>
+                <ul className="space-y-2">
+                  {offer.places.map((p) => (
+                    <li key={p.id} className="rounded-tile bg-surface-2 px-4 py-3">
+                      <p className="font-semibold">{p.name}</p>
+                      <p className="text-muted">
+                        Premier paiement de {centsLabel(p.firstTtcCents)} TTC{" "}
+                        {offer.first.by === "prelevement"
+                          ? `prélevé vers le ${dayFr(offer.first.collectOn)}`
+                          : "par virement, dès la signature"}
+                        , du {dayFr(p.from)} au {dayFr(p.to)}.
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <ul className="list-disc space-y-1 pl-5 text-muted">
+                  <li>
+                    Engagement d&apos;un an, jusqu&apos;au {dayFr(offer.places[0]!.engagedUntil)}, puis repris pour un
+                    an.
                   </li>
-                ))}
-              </ul>
-              <ul className="list-disc space-y-1 pl-5 text-muted">
-                <li>
-                  Engagement d&apos;un an, jusqu&apos;au {dayFr(offer.places[0]!.engagedUntil)}, puis repris pour un an.
-                </li>
-                <li>Un e-mail deux mois avant la fin ; arrêt en un bouton jusqu&apos;à un mois avant.</li>
-                <li>Chaque mois se paie d&apos;avance. Sans paiement, l&apos;accès se ferme.</li>
-              </ul>
+                  <li>Un e-mail deux mois avant la fin ; arrêt en un bouton jusqu&apos;à un mois avant.</li>
+                  <li>Chaque mois se paie d&apos;avance. Sans paiement, l&apos;accès se ferme.</li>
+                </ul>
+              </div>
+              <SignForm key={contract.terms} offer={offer} sections={contract.sections} terms={contract.terms} />
             </div>
-            <SignForm key={contract.terms} offer={offer} sections={contract.sections} terms={contract.terms} />
-          </div>
-        </Card>
-      ) : !b.places.length ? (
-        <Alert tone="info" title="Créez d'abord votre restaurant dans Mes restaurants." />
-      ) : !b.open ? (
-        <p className="text-sm text-muted">
-          Les abonnements ne sont pas encore ouverts. Rien ne vous est demandé et votre accès continue.
-        </p>
-      ) : null}
+          </Card>
+        ) : !b.places.length ? (
+          <Alert tone="info" title="Créez d'abord votre restaurant dans Mes restaurants." />
+        ) : !b.open ? (
+          <p className="text-sm text-muted">
+            Les abonnements ne sont pas encore ouverts. Rien ne vous est demandé et votre accès continue.
+          </p>
+        ) : null}
 
-      {live.length > 0 && (
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <Places places={b.places} live={live} reminders={account.reminders} today={parisDay(now)} />
-          <BankAccounts mandates={b.mandates} />
-        </div>
-      )}
-      {(live.length > 0 || b.invoices.length > 0) && <Invoices rows={b.invoices} />}
+        {live.length > 0 && (
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <Places places={b.places} live={live} reminders={account.reminders} today={parisDay(now)} />
+            <BankAccounts mandates={b.mandates} />
+          </div>
+        )}
+        {(live.length > 0 || b.invoices.length > 0) && <Invoices rows={b.invoices} />}
+      </ReserveAuRestaurant>
     </div>
   );
 }

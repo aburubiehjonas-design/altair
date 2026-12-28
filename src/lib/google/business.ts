@@ -50,6 +50,10 @@ export class GoogleError extends Error {
   }
 }
 
+/** Coupure ou panne pendant une écriture : Google a pu la faire quand même. À relire avant de dire qu'elle a échoué. */
+export const peutEtreFait = (e: unknown) =>
+  e instanceof GoogleError && e.retryable && (e.status === null || e.status >= 500);
+
 /** Transport réel ; refusé pendant les tests (aucune requête vers Google depuis Vitest ou la CI). */
 export function defaultFetcher(): GoogleFetcher {
   if (process.env.VITEST || process.env.ALTAIR_ENV === "test")

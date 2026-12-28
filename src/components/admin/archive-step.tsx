@@ -11,7 +11,16 @@ import { Download, CheckCircle2 } from "lucide-react";
 const EVERY_MS = 4000;
 const FOR_MS = 15 * 60_000;
 
-export function ArchiveStep({ archivedAt, ancienne = false }: { archivedAt: string | null; ancienne?: boolean }) {
+export function ArchiveStep({
+  archivedAt,
+  ancienne = false,
+  assistance = false,
+}: {
+  archivedAt: string | null;
+  ancienne?: boolean;
+  /** Assistance ALTAIR : l'archive ne sort que chez le restaurant, le bouton menait à un refus (C07-192). */
+  assistance?: boolean;
+}) {
   const router = useRouter();
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const waiting = startedAt !== null && !archivedAt;
@@ -37,21 +46,27 @@ export function ArchiveStep({ archivedAt, ancienne = false }: { archivedAt: stri
             : "Gardez une copie : registre du personnel, paie et HACCP se conservent plusieurs années."}
         </p>
       )}
-      {ancienne && (
+      {ancienne && !assistance && (
         <p className="text-sm text-warning" data-archive-ancienne>
           Ce qui a été saisi depuis n&apos;est pas dedans : téléchargez-la à nouveau pour tout garder.
         </p>
       )}
-      <a
-        href="/administration/donnees/export"
-        download
-        onClick={() => setStartedAt(Date.now())}
-        className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-btn border border-border bg-surface px-4 py-2 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
-        data-archive-download
-      >
-        <Download className="h-4 w-4 shrink-0" aria-hidden />
-        {archivedAt ? "Télécharger à nouveau" : "Télécharger toutes mes données (ZIP)"}
-      </a>
+      {assistance ? (
+        <p className="text-sm text-muted" data-archive-reservee>
+          Seul le restaurant peut télécharger son archive.
+        </p>
+      ) : (
+        <a
+          href="/administration/donnees/export"
+          download
+          onClick={() => setStartedAt(Date.now())}
+          className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-btn border border-border bg-surface px-4 py-2 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
+          data-archive-download
+        >
+          <Download className="h-4 w-4 shrink-0" aria-hidden />
+          {archivedAt ? "Télécharger à nouveau" : "Télécharger toutes mes données (ZIP)"}
+        </a>
+      )}
     </div>
   );
 }

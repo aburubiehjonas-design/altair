@@ -427,7 +427,7 @@ describe("deux sujets et limites dites (C15-204, C15-205)", () => {
       ["livraison refusée", "Livraisons refusées"],
       ["pertes de novembre", "Pertes et gaspillage"],
       ["quel abonnement je peux résilier", "Abonnements"],
-      ["qui a la formation HACCP", "Formations de l'équipe"],
+      ["qui a la formation HACCP", "Formation à l'hygiène"],
     ])
       expect((await un(q!)).titre, q).toBe(titre);
   });
