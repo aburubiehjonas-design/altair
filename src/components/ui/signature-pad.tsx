@@ -1,6 +1,7 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
+import { mouvements } from "@/lib/web/mouvements";
 import { pageZoom } from "@/lib/web/page-zoom";
 
 /**
@@ -68,9 +69,10 @@ export function SignaturePad({
     return () => seen.disconnect();
   }, []);
 
-  const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(),
-      z = pageZoom(e.currentTarget);
+  const point = (e: { clientX: number; clientY: number }) => {
+    const c = canvas.current!,
+      r = c.getBoundingClientRect(),
+      z = pageZoom(c);
     return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
   };
   const grow = (x: number, y: number) => {
@@ -92,11 +94,13 @@ export function SignaturePad({
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current || doigt.current !== e.pointerId) return;
-    const p = point(e),
-      g = e.currentTarget.getContext("2d")!;
-    g.lineTo(p.x, p.y);
+    const g = e.currentTarget.getContext("2d")!;
+    for (const m of mouvements(e.nativeEvent)) {
+      const p = point(m);
+      g.lineTo(p.x, p.y);
+      grow(p.x, p.y);
+    }
     g.stroke();
-    grow(p.x, p.y);
   };
   const up = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current || doigt.current !== e.pointerId) return;

@@ -1,6 +1,6 @@
 "use client";
 /** Ce que l'éditeur dessine sur la page : ajouts, zones de saisie, cadre de signature. */
-import { useRef, useState, type Dispatch, type PointerEvent as RPointerEvent, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Trash2, type Type } from "lucide-react";
 import { Alert, Button } from "@/components/ui/primitives";
 import type { Edit } from "@/lib/pdf-engine/annotate";
@@ -8,6 +8,7 @@ import type { PageField } from "@/lib/pdf-engine/form-fields";
 import type { PageImage } from "@/lib/pdf-engine/page-objects";
 import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { CSS, cssFont, lineKey } from "./editor-commun";
+import { mouvements, prolonge } from "@/lib/web/mouvements";
 
 export function ItemAction({ label, Icon, onClick }: { label: string; Icon: typeof Type; onClick: () => void }) {
   return (
@@ -194,7 +195,7 @@ export function SignaturePad({
   const drawing = useRef(false);
   const W = 300,
     H = 120;
-  const pt = (e: RPointerEvent): [number, number] => {
+  const pt = (e: { clientX: number; clientY: number }): [number, number] => {
     const b = ref.current!.getBoundingClientRect();
     return [
       Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)),
@@ -216,14 +217,9 @@ export function SignaturePad({
         }}
         onPointerMove={(e) => {
           if (!drawing.current || !e.isPrimary) return;
-          const p = pt(e);
+          const points = mouvements(e.nativeEvent).map(pt);
           // À partir du tracé le plus récent, pas de celui déjà à l'écran : un geste vif perdait des points (C11-191).
-          setStrokes((l) => {
-            const cur = l.at(-1);
-            const last = cur?.at(-1);
-            if (!cur || !last || Math.hypot(p[0] - last[0], p[1] - last[1]) <= 0.01) return l;
-            return [...l.slice(0, -1), [...cur, p]];
-          });
+          setStrokes((l) => [...l.slice(0, -1), prolonge(l.at(-1) ?? [], points, 0.01)]);
         }}
         onPointerUp={(e) => e.isPrimary && (drawing.current = false)}
         onPointerCancel={(e) => e.isPrimary && (drawing.current = false)}

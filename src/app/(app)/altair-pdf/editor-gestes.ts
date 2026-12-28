@@ -7,6 +7,7 @@ import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { DRAWS, lineKey, measure, sampleFill } from "./editor-commun";
 import { answerLabel, boxOf, nearestLine, newImageBox, type EditorImage, type ItemBox } from "./editor-items";
 import type { EtatEditeur } from "./editor-etat";
+import { mouvements, prolonge } from "@/lib/web/mouvements";
 
 /** Le point touché, en fractions de la page affichée. */
 const pointDans = (el: HTMLElement, e: { clientX: number; clientY: number }): [number, number] => {
@@ -212,8 +213,7 @@ export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart 
     const p = at(e);
     const draft = trace.current;
     if (mode === "dessin" && draft?.t === "dessin") {
-      const last = draft.pts[0]!.at(-1)!;
-      if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.003) tracer({ ...draft, pts: [[...draft.pts[0]!, p]] });
+      tracer({ ...draft, pts: [prolonge(draft.pts[0]!, mouvements(e.nativeEvent).map(at), 0.003)] });
       return;
     }
     const b = rectOf(start.current, p);
