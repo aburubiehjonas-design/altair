@@ -5,29 +5,16 @@
  * et dans la vue Jour la barre d'un shift se fait glisser pour changer ses horaires (bord gauche = début, bord droit = fin).
  * Chaque dépôt passe par une action serveur qui refait tous les contrôles ; la page se met à jour ensuite.
  */
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
-import { moveShiftDnd, type DndResult } from "./actions";
+import { moveShiftDnd } from "./actions";
 import { ValidatedMark } from "./validated-mark";
-import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { decalagePermis } from "@/lib/team/frise";
+import { useRun } from "./grille/gestes";
 
 const TEMPLATE_MIME = "application/x-altair-template";
 const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
-
-function useDrop() {
-  const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<DndResult | null>(null);
-  const run = (p: Promise<DndResult>) =>
-    start(async () => {
-      const r = await gesteSansCoupure(p);
-      setMsg(r);
-      // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
-      // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.
-      window.setTimeout(() => setMsg(null), r.ok ? 1500 : 5000);
-    });
-  return { pending, msg, run };
-}
 
 export function DraggableTemplate({
   id,
@@ -126,7 +113,8 @@ export function TimelineBar({
   const router = useRouter();
   const [delta, setDelta] = useState<{ s: number; e: number } | null>(null);
   const drag = useRef<{ x: number; mode: "move" | "start" | "end"; width: number; moved: boolean } | null>(null);
-  const { pending, msg, run } = useDrop();
+  // Même mémoire que la grille : « Annuler » remet les horaires d'avant (C11-189).
+  const { pending, run } = useRun();
   const width = to - from;
   const clamp = (m: number) => Math.min(Math.max(m, from), to);
   const s0 = start + (delta?.s ?? 0),
@@ -134,39 +122,44 @@ export function TimelineBar({
   const left = `${((clamp(s0) - from) / width) * 100}%`,
     w = `${((clamp(e0) - clamp(s0)) / width) * 100}%`;
   const onDown = (mode: "move" | "start" | "end", ev: React.PointerEvent) => {
-    if (!canEdit) return;
+    if (!canEdit || ev.button !== 0) return;
     ev.stopPropagation();
     const track = ref.current?.parentElement;
     if (!track) return;
     (ev.target as Element).setPointerCapture(ev.pointerId);
     drag.current = { x: ev.clientX, mode, width: track.getBoundingClientRect().width, moved: false };
   };
+  const decalage = (d: NonNullable<typeof drag.current>, clientX: number) =>
+    decalagePermis(d.mode, Math.round((((clientX - d.x) / d.width) * width) / 15) * 15, { start, end });
   const onMove = (ev: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    const minutes = Math.round((((ev.clientX - d.x) / d.width) * width) / 15) * 15;
-    if (minutes !== 0) d.moved = true;
-    setDelta(
-      d.mode === "move"
-        ? { s: minutes, e: minutes }
-        : d.mode === "start"
-          ? { s: Math.min(minutes, end - start - 15), e: 0 }
-          : { s: 0, e: Math.max(minutes, 15 - (end - start)) },
-    );
+    // Bouton lâché sans que la page le sache : rien n'est enregistré, la barre ne reste pas collée au curseur (C11-190).
+    if (!ev.buttons) {
+      drag.current = null;
+      setDelta(null);
+      return;
+    }
+    const to = decalage(d, ev.clientX);
+    if (to.s || to.e) d.moved = true;
+    setDelta(to);
   };
-  const onUp = () => {
+  const onUp = (ev: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
-    if (!d.moved || !delta || (delta.s === 0 && delta.e === 0)) {
+    // Lu au lâcher : un geste vif finissait avant que l'écran ait suivi, et n'était pas enregistré (C11-191).
+    const to = decalage(d, ev.clientX);
+    if (to.s === 0 && to.e === 0) {
       setDelta(null);
       if (!d.moved) router.push(href);
       return;
     }
-    const ns = toHHMM(start + delta.s),
-      ne = toHHMM(end + delta.e);
+    setDelta(to);
+    const ns = toHHMM(start + to.s),
+      ne = toHHMM(end + to.e);
     // Réseau coupé compris : la barre revient aux horaires enregistrés, elle restait à l'endroit du dépôt.
-    run(moveShiftDnd({ id, startTime: ns, endTime: ne }).finally(() => setDelta(null)));
+    run(moveShiftDnd({ id, startTime: ns, endTime: ne }), () => setDelta(null));
   };
   return (
     <div
@@ -214,14 +207,6 @@ export function TimelineBar({
           onPointerDown={(ev) => onDown("end", ev)}
           className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md bg-fg/10 hover:bg-fg/25"
         />
-      )}
-      {msg && !msg.ok && (
-        <span
-          role="status"
-          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-tile border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop"
-        >
-          {msg.message}
-        </span>
       )}
     </div>
   );

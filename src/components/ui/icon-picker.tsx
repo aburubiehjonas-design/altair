@@ -49,6 +49,7 @@ export function IconPicker({
         ref={button}
         type="button"
         aria-label={label}
+        aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen(!open)}

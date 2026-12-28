@@ -321,6 +321,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await p.evaluate(() => window.history.back());
       await menu.waitFor({ state: "detached" });
       assert.equal(new URL(p.url()).pathname, "/achats/accueil", "retour : la page reste ouverte");
+      // C11-187 : le menu du compte aussi.
+      const compte = p.locator('button[aria-haspopup="menu"]');
+      await compte.click();
+      await p.locator('[role="menu"]').waitFor();
+      await p.waitForFunction(() => window.history.state?.fenetreOuverte);
+      await p.evaluate(() => window.history.back());
+      await p.locator('[role="menu"]').waitFor({ state: "detached" });
+      assert.equal(new URL(p.url()).pathname, "/achats/accueil", "retour : le menu du compte se ferme seul");
       await p.locator("[data-module-more]").click();
       await p.locator('aside a[href="/fournisseurs"]').first().click();
       await p.waitForURL((u) => u.pathname === "/fournisseurs");
