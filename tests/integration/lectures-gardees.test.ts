@@ -32,6 +32,9 @@ import {
   operatingResultFromInputs,
   validatedInventorySnapshots,
 } from "@/lib/services/steering/reporting";
+import { orderControlBoard } from "@/lib/services/purchasing/order-control";
+import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
+import { payrollToConfirm } from "@/lib/services/team/payroll";
 import { platformPaidSales } from "@/lib/services/purchasing/fee-rules";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
@@ -576,6 +579,55 @@ describe("heures gardées par salarié", () => {
   });
 });
 
+describe("heures à confirmer du mois (C10-130)", () => {
+  it("suivent le planning, les pointages, les absences, le contrat et le nom", async () => {
+    const org = A.ctx.organizationId,
+      user = A.ctx.userId;
+    const lire = (dbx?: DB) => payrollToConfirm(A.ctx, est2, "2026-09", dbx);
+    const qui = sql`(SELECT id FROM employees WHERE organization_id = ${org} AND first_name = 'Zoé')`;
+    await createEmployee(A.ctx, {
+      establishmentId: est2,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Chef", weeklyHours: "39", hourlyRateGross: "14" },
+    });
+    const service = (jour: string) =>
+      sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, created_by)
+        VALUES (${org}, ${est2}, ${qui}, 'Salle', ${jour}, '10:00', '14:00', ${user})`;
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-20T10:00:00Z") });
+    try {
+      await suivre(lire, [
+        ["service prévu", () => service("2026-09-07")],
+        ["deuxième service", () => service("2026-09-08")],
+        [
+          "arrivée pointée, à valider",
+          () => sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, day, kind, at, source, status, created_by)
+            VALUES (${org}, ${est2}, ${qui}, '2026-09-08', 'in', '2026-09-08T08:00:00Z', 'manuel', 'a_valider', ${user})`,
+        ],
+        ["pointage validé", () => sql`UPDATE clock_events SET status = 'ok' WHERE day = '2026-09-08'`],
+        [
+          "absence",
+          () => sql`INSERT INTO planning_absences (organization_id, employee_id, date, kind, created_by)
+            VALUES (${org}, ${qui}, '2026-09-07', 'maladie', ${user})`,
+        ],
+        ["absence retirée", () => sql`DELETE FROM planning_absences WHERE date = '2026-09-07'`],
+        ["nom corrigé", () => sql`UPDATE employees SET last_name = 'Modèle' WHERE id = ${qui}`],
+        ["service déplacé hors du mois", () => sql`UPDATE shifts SET date = '2026-11-08' WHERE date = '2026-09-08'`],
+      ]);
+      expect(await lecturesDe("shifts", lire)).toBe(0);
+      // Un service du 21 n'est « à confirmer » que le lendemain : le résultat gardé la veille ne sert plus.
+      await run(service("2026-09-21"));
+      const veille = await lire();
+      vi.setSystemTime(new Date("2026-09-22T10:00:00Z"));
+      expect((await lire())[0]!.plannedPast).toBe(veille[0]!.plannedPast + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+    await run(sql`DELETE FROM shifts WHERE establishment_id = ${est2}`);
+  });
+});
+
 describe("achats d'une année", () => {
   const lire = (dbx: DB = db) => queryPurchaseLines(A.ctx, [est], YEAR, dbx);
   const org = () => A.ctx.organizationId,
@@ -785,6 +837,153 @@ describe("ventes et derniers prix", () => {
       ],
     ]);
     expect(await lecturesDe("purchase_order_lines", lire)).toBe(0);
+  });
+
+  it("contrôle des commandes : suit chaque table du rapprochement (C10-130)", async () => {
+    const dans = (table: string, nom: string) =>
+      sql`(SELECT id FROM ${sql.raw(table)} WHERE organization_id = ${org()} AND name = ${nom})`;
+    const sup = dans("suppliers", "Marée Exemple"),
+      item = dans("purchase_items", "Saumon frais"),
+      cmd = sql`(SELECT id FROM purchase_orders WHERE organization_id = ${org()} AND number = 'BC-130')`;
+    await run(
+      sql`INSERT INTO suppliers (organization_id, name, created_by) VALUES (${org()}, 'Marée Exemple', ${user()})`,
+    );
+    await run(
+      sql`INSERT INTO purchase_items (organization_id, name, category, unit) VALUES (${org()}, 'Saumon frais', 'food', 'kg')`,
+    );
+    const facture = (label: string, prix: string, ht: string) =>
+      JSON.stringify([
+        { label, reference: null, quantity: "10", unit: "kg", unitPriceHt: prix, lineHt: ht, vatRate: "5.5" },
+      ]);
+    const PERIODE = { from: "2026-08-01", to: "2026-08-31" };
+    const lire = (dbx?: DB) => orderControlBoard(A.ctx, [est, est2], PERIODE, {}, dbx);
+    await suivre(
+      lire,
+      [
+        [
+          "commande envoyée",
+          () => sql`WITH o AS (INSERT INTO purchase_orders (organization_id, establishment_id, supplier_id, number, expected_date, status, created_by)
+            VALUES (${org()}, ${est}, ${sup}, 'BC-130', '2026-08-30', 'sent', ${user()}) RETURNING id)
+            INSERT INTO purchase_order_lines (organization_id, order_id, item_id, position, quantity, unit_price_ht, line_ht)
+            SELECT ${org()}, id, ${item}, 1, 10, 2, 20 FROM o`,
+        ],
+        [
+          "quantité commandée",
+          () =>
+            sql`UPDATE purchase_order_lines SET quantity = 10.5, received_quantity = 10, received_unit_price_ht = 2 WHERE order_id = ${cmd}`,
+        ],
+        [
+          "Pennylane relié",
+          () => sql`INSERT INTO integration_connections (organization_id, establishment_id, provider)
+            VALUES (${org()}, ${est}, 'pennylane')`,
+        ],
+        // Une facture arrive jusqu'à 45 jours après la livraison, donc après la fin de la période.
+        [
+          "facture Pennylane",
+          () => sql`INSERT INTO pennylane_records (organization_id, establishment_id, kind, external_id, number, third_party, date, amount, lines)
+            VALUES (${org()}, ${est}, 'supplier_invoice', 'f-130', 'M-130', 'Marée Exemple', '2026-10-10', 22.16, ${facture("Saumon frais", "2.1", "21")}::jsonb)`,
+        ],
+        [
+          "commande reçue",
+          () => sql`UPDATE purchase_orders SET status = 'received', received_date = '2026-08-30' WHERE id = ${cmd}`,
+        ],
+        [
+          "tolérance de prix",
+          () =>
+            sql`INSERT INTO purchase_control_settings (organization_id, price_tolerance_pct, updated_by) VALUES (${org()}, 10, ${user()})`,
+        ],
+        [
+          "facture relue",
+          () =>
+            sql`UPDATE pennylane_records SET lines = ${facture("Filet ZX 40", "2.5", "25")}::jsonb WHERE external_id = 'f-130'`,
+        ],
+        [
+          "libellé du catalogue du fournisseur",
+          () => sql`INSERT INTO supplier_offers (organization_id, item_id, supplier_id, price_ht, content_quantity, content_unit, label, created_by)
+            VALUES (${org()}, ${item}, ${sup}, 2, 1, 'kg', 'Filet ZX 40', ${user()})`,
+        ],
+        ["offre retirée", () => sql`DELETE FROM supplier_offers WHERE label = 'Filet ZX 40'`],
+        ["article renommé", () => sql`UPDATE purchase_items SET name = 'Filet ZX 40' WHERE id = ${item}`],
+        [
+          "avoir demandé",
+          () => sql`INSERT INTO credit_requests (organization_id, establishment_id, supplier_id, purchase_order_id, number, request_date, total_ht, created_by)
+            VALUES (${org()}, ${est}, ${sup}, ${cmd}, 'AV-130', '2026-10-11', 5, ${user()})`,
+        ],
+        [
+          "bon de livraison photographié",
+          () => sql`INSERT INTO delivery_note_scans (organization_id, establishment_id, order_id, content, mime, size, status, created_by)
+            VALUES (${org()}, ${est}, ${cmd}, '\\x00', 'image/jpeg', 1, 'echec', ${user()})`,
+        ],
+        ["restaurant renommé", () => sql`UPDATE establishments SET name = 'Gardées 130' WHERE id = ${est}`],
+        ["facture supprimée", () => sql`DELETE FROM pennylane_records WHERE external_id = 'f-130'`],
+        ["fournisseur renommé", () => sql`UPDATE suppliers SET name = 'Marée 130' WHERE id = ${sup}`],
+      ],
+      horsMemoire,
+    );
+    for (const table of ["purchase_order_lines", "pennylane_records", "supplier_offers"])
+      expect(await lecturesDe(table, lire)).toBe(0);
+    // Un autre périmètre ou un autre fournisseur ne reçoit jamais le tableau gardé pour le premier.
+    expect((await orderControlBoard(A.ctx, [est2], PERIODE)).rows).toEqual([]);
+    expect((await orderControlBoard(A.ctx, [est], PERIODE, { supplierId: est })).rows).toEqual([]);
+    expect((await orderControlBoard(B.ctx, [estB], PERIODE)).rows).toEqual([]);
+  });
+
+  it("notes des fournisseurs : suivent commandes, réceptions, factures, avoirs et réglages (C10-132)", async () => {
+    const JOUR = "2026-08-31";
+    await run(
+      sql`INSERT INTO suppliers (organization_id, name, created_by) VALUES (${org()}, 'Note Exemple', ${user()})`,
+    );
+    await run(
+      sql`INSERT INTO purchase_items (organization_id, name, category, unit) VALUES (${org()}, 'Citron noté', 'food', 'kg')`,
+    );
+    const sup = sql`(SELECT id FROM suppliers WHERE organization_id = ${org()} AND name LIKE 'Note%')`,
+      item = sql`(SELECT id FROM purchase_items WHERE organization_id = ${org()} AND name = 'Citron noté')`,
+      cmd = sql`(SELECT id FROM purchase_orders WHERE organization_id = ${org()} AND number = 'BC-132')`;
+    const facture = (numero: string, jour: string, prix: string) =>
+      sql`WITH i AS (INSERT INTO purchase_invoices (organization_id, establishment_id, supplier_id, invoice_number, invoice_date, total_ht, total_vat, total_ttc, created_by)
+        VALUES (${org()}, ${est}, ${sup}, ${numero}, ${jour}, 10, 0.55, 10.55, ${user()}) RETURNING id)
+        INSERT INTO purchase_invoice_lines (organization_id, invoice_id, position, label, category, quantity, unit, unit_price_ht, vat_rate, line_ht, item_id)
+        SELECT ${org()}, id, 1, 'Citron', 'food', 1, 'kg', ${prix}, 5.5, 10, ${item} FROM i`;
+    const lire = async (dbx?: DB) => [...(await supplierRatings(A.ctx, [est], JOUR, {}, dbx))];
+    // Une seule facture ne dit rien du prix : il en faut deux pour voir une hausse.
+    await run(facture("N-1", "2026-08-01", "10"));
+    const recue = sql`UPDATE purchase_order_lines SET quantity = 10, received_quantity = 5 WHERE order_id = ${cmd}`;
+    await suivre(
+      lire,
+      [
+        [
+          "commande en retard",
+          () => sql`WITH o AS (INSERT INTO purchase_orders (organization_id, establishment_id, supplier_id, number, expected_date, status, created_by)
+            VALUES (${org()}, ${est}, ${sup}, 'BC-132', '2026-08-20', 'sent', ${user()}) RETURNING id)
+            INSERT INTO purchase_order_lines (organization_id, order_id, item_id, position, quantity, unit_price_ht, line_ht)
+            SELECT ${org()}, id, ${item}, 1, 10, 2, 20 FROM o`,
+        ],
+        [
+          "commande reçue",
+          () => sql`WITH l AS (${recue} RETURNING order_id)
+            UPDATE purchase_orders SET status = 'received', received_date = '2026-08-20' WHERE id IN (SELECT order_id FROM l)`,
+        ],
+        ["facture plus chère", () => facture("N-2", "2026-08-15", "15")],
+        [
+          "réglages",
+          () =>
+            sql`UPDATE purchase_control_settings SET rise_threshold_pct = 90, reception_tolerance_pct = 50 WHERE organization_id = ${org()}`,
+        ],
+        [
+          "avoir demandé",
+          () => sql`INSERT INTO credit_requests (organization_id, establishment_id, supplier_id, number, request_date, total_ht, created_by)
+            VALUES (${org()}, ${est}, ${sup}, 'AV-132', '2026-08-21', 5, ${user()})`,
+        ],
+        ["fournisseur renommé", () => sql`UPDATE suppliers SET name = 'Note 132' WHERE id = ${sup}`],
+      ],
+      horsMemoire,
+    );
+    for (const table of ["purchase_order_lines", "purchase_invoice_lines"])
+      expect(await lecturesDe(table, lire)).toBe(0);
+    // Un seul fournisseur demandé, un autre restaurant ou un autre jour : jamais la note gardée pour la page entière.
+    expect((await supplierRatings(A.ctx, [est], JOUR, { supplierIds: [] })).size).toBe(0);
+    expect(JSON.stringify([...(await supplierRatings(A.ctx, [est2], JOUR))])).not.toBe(JSON.stringify(await lire()));
+    expect([...(await supplierRatings(A.ctx, [est], "2027-12-31")).values()][0]!.period.to).toBe("2027-12-31");
   });
 
   it("quantités achetées et premier achat : suivent factures et réceptions", async () => {

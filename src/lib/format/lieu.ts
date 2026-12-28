@@ -41,6 +41,17 @@ export function chezLieu(nom: string): string {
 }
 
 /**
+ * Nom qui finit par un point (« Café & Co. », « Maison M. ») ou par « ! » : la phrase qui se termine sur lui n'en reçoit pas un
+ * second (« Merci pour votre visite à Café & Co.. »). Les points de suspension restent.
+ */
+export function unSeulPoint(texte: string, nom: string): string {
+  const fin = /[^\s'’]*[.!?…]$/u.exec(nom.trim())?.[0];
+  if (!fin) return texte;
+  const mot = fin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return texte.replace(new RegExp(`(^|[\\s'’])(${mot})\\.(?!\\.)`, "giu"), "$1$2");
+}
+
+/**
  * Remplace un marqueur ({restaurant}, {etablissement}, {ville}) par un nom, accordé au petit mot qui le précède :
  * « Ce soir chez {restaurant} » → « Ce soir au Bistrot du Port », « à {ville} » → « au Mans ». La majuscule de début de phrase est
  * gardée ; « au {restaurant} » reste écrit ainsi quand le nom n'a pas d'article (« au Bistrot du Port »).
@@ -50,7 +61,7 @@ export function placerNom(texte: string, marqueur: string, nom: string): string 
   // « Chez Paul » porte sa préposition : « au {restaurant} » donne « chez Paul », jamais « au Chez Paul » (ni « au La Table »).
   const article = /^(?:(?:les?|la)\s+|l['’]\s*)\S/i.test(n) || OWN_PLACE.test(n);
   const m = marqueur.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return texte
+  const place = texte
     .replace(
       new RegExp(`(^|[\\s("«'’])(à|aux?|de|du|des|chez)([ \\t\\u00a0]+)${m}`, "giu"),
       (_, avant: string, mot: string, espace: string) => {
@@ -68,6 +79,7 @@ export function placerNom(texte: string, marqueur: string, nom: string): string 
       },
     )
     .replace(new RegExp(m, "giu"), () => n);
+  return unSeulPoint(place, n);
 }
 
 const LOWER_WORDS = new Set([

@@ -11,11 +11,20 @@ import { closedDays } from "@/lib/services/marketing/post-facts";
 import { CLOSED_THAT_DAY } from "@/lib/services/marketing/social-insights";
 import { announcesClosure } from "@/lib/social/deja-dit";
 import { alerteDatePassee } from "@/lib/social/date-passee";
+import { requestNow } from "@/lib/request-now";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
-import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
+import {
+  EDITABLE,
+  LATE_NEWS_CONFIRM,
+  TOPIC_LABELS,
+  sourceLabel,
+  statusInfo,
+  type GooglePostStatus,
+} from "@/lib/google-posts/rules";
 import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import {
   OUTSIDE_MAX,
+  QUEUE_MAX,
   googlePostQueue,
   googlePostsOutside,
   isStoppedGooglePost,
@@ -53,6 +62,8 @@ function PostCard({
 }) {
   const st = statusInfo(p.status);
   const editable = EDITABLE.includes(p.status as GooglePostStatus);
+  // Retenue à son heure, une actualité à valider reste un jour de plus : validée, elle part aussitôt (C04-375).
+  const late = p.status === "brouillon" && p.scheduledFor < requestNow();
   const past = editable ? alerteDatePassee(p.summary, p.day, today) : null;
   // Congé noté après la préparation : dit ici aussi, pas seulement une fois l'actualité ouverte (C04-370).
   const closed =
@@ -97,6 +108,11 @@ function PostCard({
           {p.lastError}
         </p>
       )}
+      {late && (
+        <p className="mt-1 text-xs font-medium text-warning" data-gpost-late>
+          Heure passée : validée, elle part dans les 15 minutes, entre 8 h et 22 h.
+        </p>
+      )}
       {closed && !(p.status === "brouillon" && p.lastError) && (
         <p className="mt-1 text-xs font-medium text-warning" data-gpost-shut>
           {CLOSED_THAT_DAY}
@@ -117,6 +133,7 @@ function PostCard({
             hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
+            confirm={late ? LATE_NEWS_CONFIRM : undefined}
             buttonClass={small}
             className="space-y-0"
           />
@@ -171,6 +188,9 @@ function PostLines({
     </ul>
   );
 }
+
+/** Nombre d'une liste ; à sa limite de lecture, il dit que d'autres existent (« les 100 dernières »). */
+const many = (n: number, which: string, max = QUEUE_MAX) => (n < max ? n : `les ${max} ${which}`);
 
 /** « dim. 27 » : les jours libres tiennent sur une ligne ou deux. */
 const shortDay = (day: string) =>
@@ -272,7 +292,7 @@ export default async function GooglePostsPage({
       {toApprove.length > 0 && (
         <Card className="mb-4" data-gpost-to-approve>
           <CardTitle hint="Préparées par ALTAIR : rien ne part sans votre accord (sauf publication automatique activée).">
-            À valider ({toApprove.length})
+            À valider ({many(toApprove.length, "prochaines")})
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {toApprove.map((p) => (
@@ -284,7 +304,7 @@ export default async function GooglePostsPage({
       {problems.length > 0 && (
         <Card id="en-echec" className="mb-4 scroll-mt-20" data-gpost-problems>
           <CardTitle hint="Rien n'est publié tant qu'elles ne sont pas corrigées ou relancées.">
-            En échec ou bloquées ({problems.length})
+            En échec ou bloquées ({many(problems.length, "dernières")})
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {problems.map((p) => (
@@ -362,14 +382,14 @@ export default async function GooglePostsPage({
       )}
       {outside.later.length > 0 && (
         <Card className="mt-6" data-gpost-later>
-          <CardTitle>Prévues plus tard ({outside.later.length})</CardTitle>
+          <CardTitle>Prévues plus tard ({many(outside.later.length, "prochaines", OUTSIDE_MAX)})</CardTitle>
           <PostLines posts={outside.later} showEst={showEst} today={today} />
         </Card>
       )}
       {outside.dropped.length > 0 && (
         <Card id="non-publiees" className="mt-6 scroll-mt-20" data-gpost-dropped>
           <CardTitle hint={manage ? "Ouvrez-en une pour reprendre son texte." : undefined}>
-            Non publiées ou retirées ces 30 derniers jours ({outside.dropped.length})
+            Non publiées ou retirées ces 30 derniers jours ({many(outside.dropped.length, "dernières", OUTSIDE_MAX)})
           </CardTitle>
           <PostLines posts={outside.dropped} showEst={showEst} today={today} withStatus />
         </Card>

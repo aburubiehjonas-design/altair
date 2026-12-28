@@ -5,6 +5,7 @@ import { fromMarketingWaiting } from "@/lib/home/todo-waiting";
 import { fromMarketingStopped } from "@/lib/home/todo-marketing";
 import { adsWhileClosed, pausedAutomatics, socialAutoStopped, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { closedDays } from "@/lib/services/marketing/post-facts";
+import { monthlyReportSetting } from "@/lib/services/marketing/monthly-report";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { closedStatus } from "@/lib/seo/opening-ld";
@@ -94,7 +95,9 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
               toApprove,
               broken: broken.length,
               stuckNews: news.filter(isStoppedGooglePost),
-              newsToApprove: news.filter((p) => p.status === "brouillon"),
+              newsToApprove: news
+                .filter((p) => p.status === "brouillon")
+                .map((p) => ({ id: p.id, late: p.scheduledFor < now })),
               waiting: wait && { ...wait, href: reservationNoticeHref(e.id, wait.firstDay ?? today) },
               whileClosed: closed && { ...closed, href: reservationNoticeHref(e.id, closed.firstDay ?? today) },
               toBook: {
@@ -129,7 +132,7 @@ export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs
         // Page fermée ou coupée : aucun client ne réserve, il n'y a pas de jour à fermer.
         const online = book || reopen ? await getOnlineSettings(ctx, e.id) : null;
         const open = !!online?.enabled && !!online.token && (await isPublicBookingOpen(online.token));
-        const [bookable, weekdays, shortfalls, paused, auto, xhs, ads, listing, meta] = await Promise.all([
+        const [bookable, weekdays, shortfalls, paused, auto, xhs, ads, listing, meta, report] = await Promise.all([
           book && open ? closedElsewhere(ctx, e.id, today) : [],
           book && open ? closedWeekdaysBookable(ctx, e.id) : [],
           book && open ? groupShortfalls(ctx, e.id, today) : [],
@@ -139,6 +142,7 @@ export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs
           publish ? adsWhileClosed(ctx, e.id, today, now) : null,
           publish && reply ? googleListingInfo(ctx.organizationId, e.id) : null,
           relink ? getMetaStatus(ctx, e.id, undefined, now) : null,
+          publish ? monthlyReportSetting(ctx, e.id) : null,
         ]);
         const said = closedStatus(listing?.openStatus);
         // « Fermé temporairement » pendant les congés notés dans ALTAIR : c'est voulu.
@@ -157,6 +161,7 @@ export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs
             renewal: meta?.renewal ?? null,
             refused: meta?.refused ?? null,
             auto,
+            reportLost: !!report?.by && !report.receives,
             xhs,
           },
           today,

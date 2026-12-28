@@ -3,7 +3,7 @@ import { eq, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
-import { PUBLISH_HOURS } from "@/lib/google/publishing";
+import { OUT_OF_HOURS, PUBLISH_HOURS } from "@/lib/google/publishing";
 import { isHHMM } from "@/lib/social/rules";
 import { trackedBookingLink } from "@/lib/services/reservations/booking-channels";
 import { notify } from "@/lib/services/core/feedback";
@@ -42,7 +42,7 @@ export const hhmm = z
   // Hors de cette plage, l'actualité du jour attendrait le lendemain et expirerait sans jamais partir.
   .refine(
     (v) => !isHHMM(v) || (Number(v.slice(0, 2)) >= PUBLISH_HOURS.from && Number(v.slice(0, 2)) < PUBLISH_HOURS.to),
-    "Les actualités partent entre 8 h et 22 h : choisissez une heure dans cette plage.",
+    OUT_OF_HOURS,
   );
 export const bool = z
   .union([z.boolean(), z.literal("on"), z.literal("")])

@@ -202,3 +202,47 @@ describe("santé au travail, locaux et évacuation (C06-318 à C06-321)", () => 
     "Commission Uber",
   ])("laisse sa réponse à : %s", (q) => expect(titre(q)).toBeNull());
 });
+
+describe("locaux et santé au travail (C06-327 à C06-331)", () => {
+  it.each([
+    ["Salariée enceinte port de charge", "Une salariée enceinte et les charges"],
+    ["Une femme enceinte peut-elle porter des cartons ?", "Une salariée enceinte et les charges"],
+    ["Port de charge maximum", "Porter des charges"],
+    ["Contrôle légionelle obligatoire ?", "La légionelle"],
+    ["Diagnostic amiante obligatoire ?", "L'amiante dans le local"],
+    ["Un salarié est déclaré inapte, que faire ?", "Un salarié déclaré inapte"],
+    ["Contrôle étanchéité chambre froide", "Le contrôle des fluides de vos appareils froids"],
+    ["Contrat de maintenance froid obligatoire ?", "Un contrat d'entretien, obligatoire ou non"],
+    ["Peut-on nettoyer la hotte nous-mêmes ?", "Nettoyer la hotte vous-mêmes"],
+    ["Caméra de surveillance obligation", "Des caméras dans le restaurant"],
+    ["Alcool au travail", "L'alcool pendant le travail"],
+    ["Un cuisinier peut boire une bière pendant le service ?", "L'alcool pendant le travail"],
+    ["Canicule que faire", "Une canicule au travail"],
+    ["Porte automatique contrôle", "Une porte ou un rideau automatique"],
+    ["Monte-charge contrôle", "Un monte-charge ou un ascenseur"],
+    ["Médecin du travail obligatoire ?", "S'inscrire à la médecine du travail"],
+    ["Le salarié peut-il déclarer lui-même son accident ?", "Quand le salarié déclare lui-même l'accident"],
+    ["Attestation de vigilance c'est quoi ?", "L'attestation de vigilance"],
+    ["Combien de temps garder le registre ?", "Combien de temps garder le registre de sécurité"],
+  ])("%s", (q, attendu) => expect(titre(q)).toBe(attendu));
+
+  it("ne conseille jamais un diable à une femme enceinte", () => {
+    const x = regleSecurite(normaliser("Ma serveuse est enceinte, peut-elle porter les fûts ?"))!;
+    expect(x.texte).toContain("ne lui faites jamais utiliser un diable");
+  });
+
+  it.each([
+    "Ma serveuse est enceinte, quel congé ?",
+    "Table pour une femme enceinte",
+    "Les clients boivent plus de bière pendant la canicule ?",
+    "Combien de bières vendues ?",
+    "Combien de couverts pendant la canicule ?",
+    "La porte automatique est bloquée",
+    "Quelles attestations de vigilance manquent ?",
+    "Combien de temps garder le registre du personnel ?",
+    "Prix du contrat d'entretien de la clim",
+    "Le monte-charge est en panne",
+    "Mon serveur boit pendant le service",
+    "Je veux installer des caméras",
+  ])("laisse sa réponse à : %s", (q) => expect(titre(q)).toBeNull());
+});

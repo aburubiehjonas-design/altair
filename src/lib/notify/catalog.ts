@@ -93,11 +93,12 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document que vous aviez envoyé supprimé, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document que vous aviez envoyé supprimé, fin de votre accès après votre dernier jour, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
     kinds: [
       "bulletin_disponible",
       "document_disponible",
       "document_supprime",
+      "fin_acces",
       "document_a_signer",
       "document_signe",
       "document_refuse",
@@ -449,6 +450,7 @@ export const CATEGORIES: readonly Category[] = [
       "fermeture_demandee",
       "fermeture_annulee",
       "fermeture_rappel",
+      "fermeture_equipe",
       "restaurant_supprime",
       "societe_supprimee",
       "direction_transferee",

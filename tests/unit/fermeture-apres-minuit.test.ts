@@ -1,6 +1,7 @@
 /** C11-173 : perte ou inventaire noté à la fermeture, à 0 h 40 : la date proposée est celle du service qui finit. */
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import { serviceDay } from "@/lib/team/clock";
 
 it("à 0 h 40, le stock du 31 décembre reste au 31, à 6 h c'est un autre jour", () => {
@@ -19,4 +20,10 @@ it.each([
   ["inventaires/importer/page.tsx", "defaultDate={serviceDay("],
 ])("%s propose la date du service", (file, code) => {
   expect(readFileSync(`src/app/(app)/stocks/${file}`, "utf8")).toContain(code);
+});
+
+it("C11-174 : 22 h pile est refusé pour une actualité Google, et la phrase le dit", () => {
+  expect(inPublishHours(new Date("2026-12-29T22:00:00+01:00"))).toBe(false);
+  expect(inPublishHours(new Date("2026-12-29T21:59:00+01:00"))).toBe(true);
+  expect(OUT_OF_HOURS).toContain("22 h non compris");
 });

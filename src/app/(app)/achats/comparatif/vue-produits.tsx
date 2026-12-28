@@ -170,7 +170,9 @@ export function VueProduits({
         <EmptyState
           title={data.products.length ? "Aucun produit pour ce filtre" : "Aucun produit vendu par deux fournisseurs"}
         >
-          Importez la mercuriale de chaque fournisseur : un produit proposé par deux fournisseurs apparaît ici.
+          {data.products.length
+            ? "Changez le nom ou la famille pour en voir d'autres."
+            : "Importez la mercuriale de chaque fournisseur : un produit proposé par deux fournisseurs apparaît ici."}
         </EmptyState>
       ) : (
         <>

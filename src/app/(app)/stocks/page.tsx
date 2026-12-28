@@ -8,6 +8,7 @@ import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-libra
 import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { productVocabulary } from "@/lib/services/purchasing/products";
 import { todayParis } from "@/lib/web/scope";
@@ -44,10 +45,11 @@ export default async function StockPage({
       </>
     );
   const today = todayParis();
-  const [all, vocab, own] = await Promise.all([
+  const [all, vocab, own, incoming] = await Promise.all([
     stockLevels(s.ctx, est, { theoretical: true }),
     productVocabulary(s.ctx),
     itemDisplayPhotos(s.ctx),
+    incomingQuantities(s.ctx, est, todayParis()),
   ]);
   const filter = stockFilter(one);
   const { famille: fam, zone, vue: view } = filter;
@@ -139,7 +141,14 @@ export default async function StockPage({
           <p className="py-6 text-center text-sm text-muted">Aucun produit ne correspond aux filtres.</p>
         ) : (
           <div className="overflow-x-auto">
-            <TableauDuStock est={est} rows={shown} own={own} noInventory={noInventory} withLevels={withLevels} />
+            <TableauDuStock
+              est={est}
+              rows={shown}
+              own={own}
+              incoming={incoming}
+              noInventory={noInventory}
+              withLevels={withLevels}
+            />
             <Pager page={page} pages={pages} href={pageHref} />
             <p className="mt-3 text-xs text-muted">
               {rows.length} produit{rows.length > 1 ? "s" : ""} · stock au {day(today)} · « cat. » = prix catalogue

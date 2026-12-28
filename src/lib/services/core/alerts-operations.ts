@@ -128,7 +128,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       });
     // Registre des actions correctives retiré de l'HACCP à la demande du porteur (v0.249) : plus d'alerte vers une page cachée.
     const opened = (await openedProductsWatch(ctx, h.establishmentId, new Date(), dbx)).filter(
-      (o) => o.status !== "demain",
+      (o) => o.status !== "demain" && o.status !== "fermeture",
     );
     if (opened.length)
       out.push({

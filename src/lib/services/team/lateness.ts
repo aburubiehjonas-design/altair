@@ -1,13 +1,15 @@
 /**
  * Retards et shifts non faits du mois, par salarié (audit 360°, C02-014). Un retard se lit à l'arrivée pointée, rattachée à
  * son shift comme dans l'Émargement, avec la même tolérance de 5 minutes. Si un responsable a validé d'autres heures, sa
- * correction l'emporte sur le pointage. Un salarié absent au début du service (matinée de congé, par exemple) n'est pas en retard,
- * et un shift « Pas venu » couvert par une absence posée n'est pas un shift manqué. Information seulement : aucune retenue n'est calculée ici.
+ * correction l'emporte sur le pointage. Un salarié absent au début du service (matinée de congé, par exemple) n'est attendu qu'à
+ * 14 h si son service va jusqu'au soir, comme à la borne (C02-284), et n'est pas en retard sinon ;
+ * un shift « Pas venu » couvert par une absence posée n'est pas un shift manqué. Information seulement : aucune retenue n'est calculée ici.
  */
 import { and, asc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { awaited } from "@/lib/services/team/emargement";
 import { awayAtStart, excusedShift } from "@/lib/services/team/expected-shifts";
 import { LATE_TOLERANCE_MINUTES, buildSessions, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import { assignSessions, minutesApart, minutesLate } from "@/lib/team/emargement";
@@ -100,7 +102,8 @@ export async function latenessOfMonth(
     excused = new Set(rows.filter((r) => r.excused).map((r) => r.s.id));
   const ids = [...new Set(shifts.map((s) => s.employeeId!))];
   if (!ids.length) return [];
-  const [emps, events] = await Promise.all([
+  const A = schema.planningAbsences;
+  const [emps, events, halves] = await Promise.all([
     dbx
       .select()
       .from(schema.employees)
@@ -119,7 +122,23 @@ export async function latenessOfMonth(
         ),
       )
       .orderBy(asc(schema.clockEvents.at)),
+    dbx
+      .select({ who: A.employeeId, date: A.date, part: A.part })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          inArray(A.employeeId, ids),
+          gte(A.date, first),
+          lte(A.date, last),
+        ),
+      ),
   ]);
+  /** Absent le matin seulement : attendu l'après-midi. */
+  const morningOnly = (id: string, date: string) => {
+    const parts = halves.filter((h) => h.who === id && h.date === date).map((h) => h.part);
+    return parts.length > 0 && parts.every((p) => p === "matin");
+  };
   const group = <T extends { employeeId: string | null }>(rows: T[], day: (r: T) => string) => {
     const m = new Map<string, T[]>();
     for (const r of rows) {
@@ -143,8 +162,9 @@ export async function latenessOfMonth(
         if (!excused.has(s.id)) line.noShows.push(date);
         continue;
       }
-      if (away.has(s.id)) continue;
-      const planned = s.startTime.slice(0, 5);
+      const due = awaited(s, away).startTime;
+      if (away.has(s.id) && (due === s.startTime || !morningOnly(id, date))) continue;
+      const planned = due.slice(0, 5);
       const start = [...(byShift.get(s.id) ?? [])].sort((a, b) => a.start.getTime() - b.start.getTime())[0]?.start;
       const corrected = s.validatedAt && s.actualStart ? s.actualStart.slice(0, 5) : null;
       if (!corrected && !start) continue;

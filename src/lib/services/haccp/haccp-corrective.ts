@@ -5,6 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import {
   fermeturesPassees,
   reglagesPasses,
@@ -119,7 +120,9 @@ export async function openRecordedNcTx(
     createdBy: ctx.userId,
   });
   const who = await membersWith(tx, ctx.organizationId, "haccp.manage", o.establishmentId, ctx.userId);
-  const late = o.detectedAt ? lateAlertNote(o.detectedAt, new Date()) : null; // C16-325
+  const late = o.detectedAt
+    ? lateAlertNote(o.detectedAt, new Date(), o.source === "liste_controle" ? "Contrôlé" : "Mesuré")
+    : null; // C16-325
   await dispatchNotification(tx, ctx.organizationId, who, {
     category: "hygiene",
     kind: `${o.source}_non_conforme`,
@@ -643,6 +646,18 @@ export async function openDaysOf(
   establishmentIds: readonly string[],
   days: readonly string[],
 ): Promise<Set<string>> {
+  // Une page HACCP pose cinq fois la même question (C12-318) ; chaque appelant reçoit sa propre liste.
+  const jours = await parAffichage(dbx, ["jours ouverts", ...establishmentIds, "", ...days], () =>
+    lireJoursOuverts(dbx, establishmentIds, days),
+  );
+  return new Set(jours);
+}
+
+async function lireJoursOuverts(
+  dbx: DB,
+  establishmentIds: readonly string[],
+  days: readonly string[],
+): Promise<Set<string>> {
   const out = new Set<string>();
   if (!establishmentIds.length || !days.length) return out;
   // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les fermetures exceptionnelles (HACCP-01)
@@ -698,9 +713,12 @@ async function openByPlanning(dbx: DB, unset: { est: string; day: string }[], ou
     );
   const onDay = new Set(planned.map((p) => `${p.est}|${p.day}`)),
     inWeek = new Set(planned.map((p) => `${p.est}|${weekOf(p.day)}`));
+  // Une lecture par établissement pour tous ses jours hors planning, et non une par jour.
+  const libres = new Map<string, string[]>();
   for (const { est, day } of unset)
-    if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`) || (await activityOnDay(dbx, est, day)))
-      out.add(`${est}|${day}`);
+    if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`)) out.add(`${est}|${day}`);
+    else libres.set(est, [...(libres.get(est) ?? []), day]);
+  for (const [est, jours] of libres) for (const day of await joursTravailles(dbx, est, jours)) out.add(`${est}|${day}`);
 }
 
 /** Une privatisation ferme les réservations un jour ou deux, cuisine ouverte ; à partir de trois jours de suite, ce sont des congés. */

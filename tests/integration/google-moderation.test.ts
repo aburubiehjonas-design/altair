@@ -424,6 +424,34 @@ describe("actualités Google relues après l'envoi", () => {
     expect(await recheckPublished(B.ctx.organizationId, NOW, db, fake)).toEqual({ checked: 0, rejected: 0, gone: 0 });
   });
 
+  it("actualité de deux semaines corrigée en ligne, puis refusée par Google : relue et signalée (C16-327)", async () => {
+    const id = await addPost();
+    await db
+      .update(G)
+      .set({ publishedAt: at("2026-12-07T11:30:00Z"), googleState: "LIVE" })
+      .where(eq(G.id, id));
+    postState = "REJECTED";
+    const before = (await notices(/Actualité refusée/)).length;
+    // Jamais corrigée : hors des 7 jours, elle n'est plus relue.
+    await recheckPublished(A.ctx.organizationId, NOW, db, fake);
+    expect((await post(id)).status).toBe("publie");
+    await db.insert(schema.auditLog).values({
+      organizationId: A.ctx.organizationId,
+      userId: A.userId,
+      action: "google_post.correct",
+      entityType: "google_post",
+      entityId: id,
+      createdAt: at("2026-12-21T11:40:00Z"),
+    });
+    await db
+      .update(G)
+      .set({ googleState: "PROCESSING", updatedAt: at("2026-12-21T11:40:00Z") })
+      .where(eq(G.id, id));
+    await recheckPublished(A.ctx.organizationId, NOW, db, fake);
+    expect((await post(id)).status).toBe("echec");
+    expect(await notices(/Actualité refusée/)).toHaveLength(before + 1);
+  });
+
   it("fiche changée depuis : ses anciennes publications ne prennent pas la place des nouvelles", async () => {
     for (let i = 0; i < 20; i++)
       await db

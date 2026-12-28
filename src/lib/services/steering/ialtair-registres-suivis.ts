@@ -407,6 +407,8 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
     d.ctx,
     xs.map((y) => y.lot),
   );
+  // Date limite d'une étiquette : le vrai jour du calendrier, comme sur la page. Passée, elle est dite avant tout (C01-423).
+  const depassee = !!x?.dlc && x.dlc < todayParis(d.now);
   const dit = !x
     ? `Aucune étiquette des 90 derniers jours ne porte le nom « ${nom} ».`
     : quoi === "lot"
@@ -414,7 +416,9 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
       : quoi === "ouvert"
         ? `Étiquette faite le ${quand(x.at)}`
         : x.dlc
-          ? `À utiliser avant le ${jour(x.dlc)}`
+          ? depassee
+            ? `Date dépassée depuis le ${jour(x.dlc)}, ne l'utilisez pas`
+            : `À utiliser avant le ${jour(x.dlc)}`
           : "Date limite non notée";
   return blocChiffres("haccp", d, null, {
     titre: "Étiquettes de ce produit",

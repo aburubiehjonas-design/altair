@@ -8,6 +8,8 @@ export const MAX_ATTEMPTS = 5;
 export const RETRY_DELAYS_MIN = [15, 60, 240, 720];
 /** Fenêtre de publication (heure de Paris) : 8 h – 22 h. */
 export const PUBLISH_HOURS = { from: 8, to: 22 };
+export const OUT_OF_HOURS =
+  "Les actualités Google partent entre 8 h et 22 h, 22 h non compris : choisissez une autre heure.";
 /** Heure à Paris (0-23). */
 export const parisHourOf = (now: Date) =>
   Number(

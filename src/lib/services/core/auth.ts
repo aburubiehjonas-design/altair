@@ -170,6 +170,8 @@ export async function clearAccountFailures(
   userId: string,
   dbx: DB | Tx = defaultDb,
   logins: (string | null | undefined)[] = [],
+  /** Essais par le lien reçu : gardés quand le lien n'a pas encore servi. */
+  garderEssaisDuLien = false,
 ): Promise<void> {
   const t = schema.authThrottle;
   await effacerEssais(
@@ -177,7 +179,7 @@ export async function clearAccountFailures(
     or(
       and(eq(t.ip, globalAccountKey(userId, "")), eq(t.kind, "login_global")),
       and(eq(t.ip, passwordCheckKey(userId)), eq(t.kind, "account_password")),
-      and(eq(t.ip, resetCheckKey(userId)), eq(t.kind, "account_password")),
+      garderEssaisDuLien ? undefined : and(eq(t.ip, resetCheckKey(userId)), eq(t.kind, "account_password")),
       // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
       // reçoit ses e-mails peut se reconnecter tout de suite.
       ...logins
@@ -192,16 +194,86 @@ export async function clearAccountFailures(
   );
 }
 
+export type AccountLock = "verrou" | "protection" | "reseau";
+
+/**
+ * Personnes refusées parce que leur connexion Internet (Wi-Fi du restaurant) est bloquée par les essais ratés des autres,
+ * avec les adresses IP encore bloquées (C14-279). Sans cela, l'administrateur ne voyait rien : le compte, lui, va bien.
+ */
+export async function refusParReseau(userIds: string[], dbx: DB = defaultDb): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!userIds.length) return out;
+  const l = schema.auditLog;
+  const rows = await dbx
+    .selectDistinct({ userId: l.userId, ip: l.ip })
+    .from(l)
+    .where(
+      and(
+        eq(l.action, "auth.throttled"),
+        gt(l.createdAt, new Date(Date.now() - 24 * 3_600_000)),
+        inArray(l.userId, userIds),
+      ),
+    );
+  const blocked = new Map<string, boolean>();
+  for (const { userId, ip } of rows) {
+    if (!userId || !ip) continue;
+    if (!blocked.has(ip)) blocked.set(ip, await isThrottled(ip, dbx));
+    if (blocked.get(ip)) out.set(userId, [...(out.get(userId) ?? []), ip]);
+  }
+  return out;
+}
+
+/** Écrit le refus au journal, une fois par quart d'heure pour la même personne et la même connexion. */
+async function noterRefusReseau(userId: string, ip: string, dbx: DB): Promise<void> {
+  const l = schema.auditLog;
+  const [recent] = await dbx
+    .select({ id: l.id })
+    .from(l)
+    .where(
+      and(
+        eq(l.action, "auth.throttled"),
+        eq(l.userId, userId),
+        eq(l.ip, ip),
+        gt(l.createdAt, new Date(Date.now() - THROTTLE_WINDOW_MINUTES * 60_000)),
+      ),
+    )
+    .limit(1);
+  if (recent) return;
+  await writeAudit(dbx, {
+    organizationId: null,
+    userId,
+    action: "auth.throttled",
+    entityType: "user",
+    entityId: userId,
+    ip,
+  });
+}
+
+/** Débloque des connexions Internet : efface leurs échecs récents, ceux que compte `isThrottled`. */
+export async function debloquerReseaux(ips: string[], dbx: DB | Tx = defaultDb): Promise<void> {
+  if (!ips.length) return;
+  const t = schema.authThrottle;
+  await effacerEssais(dbx, and(inArray(t.ip, ips), inArray(t.kind, FAILURE_KINDS)));
+}
+
 /**
  * Connexion bloquée en ce moment, par compte (Admin ALTAIR › Comptes) : « verrou » après trop d'essais depuis une même
- * connexion, « protection » quand le compte est visé depuis plusieurs adresses IP. Mêmes compteurs et seuils que `login`.
+ * connexion, « protection » quand le compte est visé depuis plusieurs adresses IP, « reseau » quand la connexion Internet
+ * de la personne est bloquée par les essais des autres. Mêmes compteurs et seuils que `login`.
  */
 export async function accountLocks(
   users: { id: string; email: string; username: string | null }[],
   dbx: DB = defaultDb,
-): Promise<Map<string, "verrou" | "protection">> {
-  const out = new Map<string, "verrou" | "protection">();
+): Promise<Map<string, AccountLock>> {
+  const out = new Map<string, AccountLock>();
   if (!users.length) return out;
+  for (const id of (
+    await refusParReseau(
+      users.map((u) => u.id),
+      dbx,
+    )
+  ).keys())
+    out.set(id, "reseau");
   const t = schema.authThrottle;
   const rows = await dbx
     .select({ key: t.ip, kind: t.kind, n: sql<number>`count(*)::int` })
@@ -564,6 +636,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   // personnes, un appareil déjà utilisé par ce compte (témoin « appareil ») passe encore ; un inconnu reste bloqué.
   if (throttled && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx)))) {
     await release();
+    if (user) await noterRefusReseau(user.id, meta.ip!, dbx);
     return { ok: false, reason: "throttled", delayMs: TARPIT_MAX_MS };
   }
   const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) - 1 >= MAX_FAILED_LOGINS;

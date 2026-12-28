@@ -39,7 +39,7 @@ const cloche = async (userId: string) => {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Droits");
+  A = await makeTenant("Droits", "owner", ["haccp", "rh", "achats", "finance"]);
   const co = await createCompany(A.ctx, { legalName: "Droits SAS" });
   quai = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Quai" })).id;
   port = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Port" })).id;
@@ -125,4 +125,27 @@ it("chercher qui prévenir : trois lectures au plus, quel que soit le nombre de 
   expect(reads).toBe(3);
   expect(who).toHaveLength(7);
   expect(who).not.toContain(max);
+});
+
+it("module masqué par le restaurant : ses alertes quittent la cloche, et reviennent avec lui (C16-334)", async () => {
+  const packs = (modulePacks: string[]) =>
+    db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, A.org.id));
+  const waiting = { organizationId: A.org.id, userId: max, payload: { href: null } };
+  await db
+    .insert(N)
+    .values({ organizationId: A.org.id, userId: max, kind: "reservation_annulee_client", title: "Table" });
+  await packs(["rh", "achats", "finance"]);
+  expect(await cloche(max)).toEqual([
+    "Absence de Zoé",
+    "Acompte de Zoé",
+    "Table",
+    "Trésorerie basse",
+    "Votre acompte",
+    "Votre planning",
+  ]);
+  // Gardée pour la fin de la nuit : elle ne part plus non plus.
+  expect(await controleDesAlertes(db)({ ...waiting, category: "hygiene" })).toBe(false);
+  expect(await controleDesAlertes(db)({ ...waiting, category: "planning" })).toBe(true);
+  await packs(["haccp", "rh", "achats", "finance"]);
+  expect(await cloche(max)).toHaveLength(8);
 });

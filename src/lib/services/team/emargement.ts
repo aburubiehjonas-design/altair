@@ -18,7 +18,7 @@ import {
   buildSessions,
   parisHHMM,
   serviceDay,
-  allowedNext,
+  phoneNext,
   punchDayCandidates,
   resolvePunchDay,
   type ClockKind,
@@ -68,6 +68,8 @@ export type KioskCard = {
   /** Début d'un shift du jour déjà fini sans aucun pointage (AP-12), sinon null. */
   missed: string | null;
   next: ClockKind[];
+  /** Départ d'hier jamais pointé (appli Planning, tour 129) : l'arrivée du jour est proposée aussi. */
+  eve: boolean;
   mealTaken: boolean | null;
 };
 
@@ -181,7 +183,7 @@ export async function kioskBoard(
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
       }),
-      next: allowedNext((last?.kind ?? null) as ClockKind | null),
+      ...phoneNext((last?.kind ?? null) as ClockKind | null, myDay, now),
       mealTaken: lastOut?.mealTaken ?? null,
     });
   }
@@ -209,7 +211,7 @@ const toPlanned = (s: typeof schema.shifts.$inferSelect): PlannedShift => ({
  * de la demi-journée. Avant, la borne et l'Émargement le disaient en retard dès l'heure prévue (C02-075).
  */
 const HALF_DAY = "14:00";
-const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
+export const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
   away.has(s.id) && s.startTime < HALF_DAY && (s.endTime > HALF_DAY || s.endTime <= s.startTime)
     ? { ...toPlanned(s), startTime: HALF_DAY }
     : toPlanned(s);

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { itemOpenOrdersText } from "@/lib/services/purchasing/supplier-usage";
+import { incomingQuantities, itemOpenOrdersText } from "@/lib/services/purchasing/supplier-usage";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 import { getProduct, productVocabulary } from "@/lib/services/purchasing/products";
@@ -55,7 +55,7 @@ export default async function ProductPage({
   const canOffers = hasPermission(s.ctx, "purchases.manage");
   const canDelete = await coversAllEstablishments(s.ctx);
   const openOffer = typeof sp.offre === "string" ? sp.offre : null;
-  const [levels, moves, vocab, suppliers, own, cmp, logos, usedIn] = await Promise.all([
+  const [levels, moves, vocab, suppliers, own, cmp, logos, usedIn, incoming] = await Promise.all([
     est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
     productMovements(
       s.ctx,
@@ -70,6 +70,7 @@ export default async function ProductPage({
     canManage && canDelete && !item.archivedAt && hasPermission(s.ctx, "recipes.view")
       ? recipesUsingItem(s.ctx, id)
       : [],
+    est ? incomingQuantities(s.ctx, est, todayParis(), { itemId: id }) : null,
   ]);
   // v0.366 : `lib:<id>` = photo de la photothèque ALTAIR (pas une photo du restaurant).
   const ownPhoto = own.get(id) ?? null;
@@ -176,7 +177,14 @@ export default async function ProductPage({
         </div>
       )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.3fr]">
-        <StockEnContinu item={item} r={r} est={est} estName={estName} canManage={canManage} />
+        <StockEnContinu
+          item={item}
+          r={r}
+          est={est}
+          estName={estName}
+          incoming={incoming?.get(id)}
+          canManage={canManage}
+        />
         <Mouvements moves={moves} central={isCentralPurchasing(s.user)} />
       </div>
       {canManage && est && (

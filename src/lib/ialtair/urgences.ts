@@ -485,11 +485,23 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        `(?:${PERSONNES}|je|j|on|nous) (?:\\w+ ){0,5}?(?:ecraser?|ecrasee?s?|coincee?s?|bloquee?s?|prise?s?|ensevelie?s?|enfouie?s?) (?:par (?:\\w+ )?(?:${LOURD})|(?:sous|contre|entre)(?! (?:pression|controle|contrat|deux (?:services?|feux|clients?|rendez vous)|midi|les charges?|la paperasse)))|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus) (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:\\w+ )?(?:${UNE_PERSONNE}|lui|elle|moi|nous|eux|elles)|(?:${LOURD}) (?:\\w+ ){0,3}?(?:ecrase|coince)e? (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:${UNE_PERSONNE})`,
+        `(?:${PERSONNES}|je|j|on|nous) (?:\\w+ ){0,5}?(?:ecraser?|ecrasee?s?|coincee?s?|bloquee?s?|prise?s?|ensevelie?s?|enfouie?s?) (?:par (?:\\w+ )?(?:${LOURD})|(?:sous|contre|entre)(?! (?:pression|controle|contrat|deux (?:services?|feux|clients?|rendez vous)|midi|les charges?|la paperasse)))|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus) (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:\\w+ )?(?:${UNE_PERSONNE}|lui|elle|moi|nous|eux|elles)|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus)(?= ).*(?<= )(?:coincee?s?|ecrasee?s?|bloquee?s?|dessous)|(?:${PERSONNES}|je) (?:\\w+ ){0,3}?(?:coincee?s?|ecrasee?s?|bloquee?s?) (?:en )?dessous|(?:${LOURD}) (?:\\w+ ){0,3}?(?:ecrase|coince)e? (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:${UNE_PERSONNE})`,
       ),
     ],
     sauf: mots("combien|prix|planning|chiffres?|charges? de travail"),
     dit: ECRASEE,
+  },
+  // « Une caisse de vin est tombée sur le pied de Karim » : une blessure, et non un matériel en panne (CA15-234).
+  {
+    si: [
+      mots(
+        "(?:(?:re)?tombee?s?|(?:re)?tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|chute) (?:sur|contre) (?:le |la |les |l |son |sa |ses |mon |ma |mes |un |une )(?:mains?|doigts?|pouces?|poignets?|bras|coudes?|epaules?|cou|nuque|tete|crane|front|visage|nez|oeil|yeux|dos|ventre|poitrine|hanches?|jambes?|cuisses?|genoux?|tibias?|mollets?|chevilles?|pieds?|orteils?)",
+      ),
+    ],
+    sauf: mots(
+      "combien|eau|pluie|gouttes?|nappes?|serviettes?|charges?|impots?|dettes?|ca (?:me |nous )?(?:tombe|est tombe)|tout (?:me |nous )?(?:tombe|est tombe)",
+    ),
+    dit: PERSONNE_BLESSEE,
   },
   // Une partie du corps prise dans une machine (CA15-76) : la machine d'abord.
   {
@@ -713,7 +725,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
       ),
     ],
     sauf: mots(
@@ -814,7 +826,7 @@ const ABIME = mots(
   "(?:doigts?|mains?|bras|pouces?|poignets?|jambes?|chevilles?|genoux?|tete|crane|nez|dents?|visage|peau) (?:\\w+ )?(?:coince\\w*|bloque\\w*|casse\\w*|coupe\\w*|ecrase\\w*|gonfle\\w*|brule\\w*|ouverte?s?|tordue?s?|demis\\w*)",
 );
 const PAS_UNE_BLESSURE = mots(
-  "combien|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
+  "combien|nappes? (?:est |a )?tombee?|eau (?:qui )?(?:tombe|goutte|coule)|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
 );
 
 /** « Un serveur parle mal aux clients » : un manque de respect, et non une douleur. */

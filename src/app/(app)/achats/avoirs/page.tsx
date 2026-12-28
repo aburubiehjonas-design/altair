@@ -56,7 +56,10 @@ export default async function CreditRequestsPage({
       remaining: left.isZero() ? "" : formatEUR(left),
       tone: creditTone[r.status as CreditStatus],
       status: CREDIT_STATUS_LABELS[r.status as CreditStatus],
-      waiting: waitingDays !== null && waitingDays >= 7 ? `sans réponse depuis ${waitingDays} jours` : null,
+      waiting:
+        waitingDays !== null && waitingDays >= 7
+          ? `${r.status === "partial" ? "reste attendu" : "sans réponse"} depuis ${waitingDays} jours`
+          : null,
     };
   });
   return (

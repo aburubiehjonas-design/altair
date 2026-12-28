@@ -10,6 +10,10 @@ describe("numéros WhatsApp", () => {
   });
   it("refuse ce qui n'est pas un numéro", () => {
     expect(waNumber("")).toBeNull();
+    // Copié d'une page web, ou écrit sans le zéro (tour 149).
+    expect(waNumber("06‑12–34 56 78")).toBe("33612345678");
+    expect(waNumber("6 12 34 56 78")).toBe("33612345678");
+    expect(waNumber("+61 412 345 678")).toBe("61412345678");
     expect(waNumber("123")).toBeNull();
     expect(waNumber("abc0612345678")).toBeNull();
   });

@@ -1,4 +1,5 @@
 /** Semaine du planning : lectures en base (salariés, services, absences, historique). Voir `planning-semaine.ts`. */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { ordreNom } from "@/lib/db/contient";
 import { LectureParPortee } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
@@ -14,6 +15,42 @@ const empOrder = [
   asc(ordreNom(schema.employees.lastName)),
   asc(ordreNom(schema.employees.firstName)),
 ];
+
+/**
+ * Veille et lendemain de la semaine : repos de 11 h de chaque côté (C02-026). Toute la société : l'accueil, qui lit la semaine de
+ * chaque restaurant, le demandait autant de fois qu'il y a de restaurants (C12-318). Ligne partagée dans la page : ne pas la modifier.
+ */
+const bordsDeSemaine = (ctx: AccessContext, monday: string, dbx: DB) =>
+  parAffichage(dbx, ["bords de semaine", ctx.organizationId, monday], async () =>
+    dbx
+      .select()
+      .from(schema.shifts)
+      .where(
+        and(
+          eq(schema.shifts.organizationId, ctx.organizationId),
+          inArray(schema.shifts.date, [addDays(monday, -1), addDays(monday, 7)]),
+        ),
+      ),
+  );
+
+/**
+ * Services d'un salarié absent : affichés avec leur alerte, mais pas comptés (C02-048). Veille, lendemain et autres restaurants
+ * compris : les alertes de durée et de repos les lisent aussi (C02-057).
+ */
+const servicesAbsents = (ctx: AccessContext, monday: string, dbx: DB) =>
+  parAffichage(dbx, ["services absents", ctx.organizationId, monday], async () =>
+    dbx
+      .select({ id: schema.shifts.id })
+      .from(schema.shifts)
+      .where(
+        and(
+          eq(schema.shifts.organizationId, ctx.organizationId),
+          gte(schema.shifts.date, addDays(monday, -1)),
+          lte(schema.shifts.date, addDays(monday, 7)),
+          not(expectedShift()),
+        ),
+      ),
+  );
 
 export async function lireSemaine(ctx: AccessContext, establishmentId: string, monday: string, dbx: DB) {
   const sunday = addDays(monday, 6);
@@ -42,17 +79,7 @@ export async function lireSemaine(ctx: AccessContext, establishmentId: string, m
           ),
         )
         .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
-    () =>
-      dbx
-        .select()
-        .from(schema.shifts)
-        // Veille et lendemain de la semaine : repos de 11 h de chaque côté (C02-026).
-        .where(
-          and(
-            eq(schema.shifts.organizationId, ctx.organizationId),
-            inArray(schema.shifts.date, [addDays(monday, -1), addDays(monday, 7)]),
-          ),
-        ),
+    () => bordsDeSemaine(ctx, monday, dbx),
     () =>
       dbx
         .select({
@@ -63,20 +90,7 @@ export async function lireSemaine(ctx: AccessContext, establishmentId: string, m
         .where(
           and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
         ),
-    // Services d'un salarié absent : affichés avec leur alerte, mais pas comptés (C02-048). Veille, lendemain et autres
-    // restaurants compris : les alertes de durée et de repos les lisent aussi (C02-057).
-    () =>
-      dbx
-        .select({ id: schema.shifts.id })
-        .from(schema.shifts)
-        .where(
-          and(
-            eq(schema.shifts.organizationId, ctx.organizationId),
-            gte(schema.shifts.date, addDays(monday, -1)),
-            lte(schema.shifts.date, addDays(monday, 7)),
-            not(expectedShift()),
-          ),
-        ),
+    () => servicesAbsents(ctx, monday, dbx),
   ]);
   const idleShifts = new Set(idleRows.map((x) => x.id));
   const noteRows = await dbx

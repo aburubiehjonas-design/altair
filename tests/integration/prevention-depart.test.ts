@@ -166,9 +166,11 @@ describe("IA.LTAIR dit où en est la prévention (C06-217)", () => {
       new RegExp(`1 formation à renouveler, dont 1 à une date dépassée, la première le ${fr(ago(10))}`),
     );
     expect(JSON.stringify([s, f])).not.toContain("Alix");
-    // Sans le droit, la réponse d'avant.
+    // Sans le droit : aucun nombre, à qui demander et quoi faire si quelqu'un est blessé (C06-326).
     const sans = await bloc("Qui est secouriste ?", { ...A.ctx, role: "cuisine" });
-    expect(sans.titre).not.toBe("Secouristes");
+    expect(sans.sujet).toBe("definition");
+    expect(sans.texte).toContain("demandez à la direction");
+    expect(sans.texte).not.toContain("à jour");
   });
 });
 

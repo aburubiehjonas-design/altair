@@ -2,6 +2,7 @@
  * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { sql, and, eq, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -84,10 +85,7 @@ export async function routineStats(
   // C01-146 : un jour fermé, rien n'est attendu ; et une liste sans heure a son heure automatique, comme « À faire maintenant ».
   const open = await openOnDay(dbx, establishmentId, serviceDay(now));
   const closedBetween = await closuresOf(dbx, establishmentId);
-  const [day] = await dbx
-    .select({ defaultDueBy: schema.haccpDaySettings.defaultDueBy })
-    .from(schema.haccpDaySettings)
-    .where(eq(schema.haccpDaySettings.establishmentId, establishmentId));
+  const day = await reglagesJour(dbx, establishmentId);
   const expectedTasks = open ? tasks : [];
   const expectedLists = open
     ? templates

@@ -2,7 +2,7 @@
 import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { useActionState, useEffect, useId, useRef, useState, useTransition, type RefObject } from "react";
 import { Search, X } from "lucide-react";
-import { CONTACT_TRADES, TRADE_GROUPS, siretStillFits, tradeOf } from "@/lib/administratif/directory";
+import { CONTACT_TRADES, TRADE_GROUPS, siretStillFits, tradeOf, tradeOnChoice } from "@/lib/administratif/directory";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { OpenedSince } from "@/components/ui/opened-since";
@@ -59,6 +59,9 @@ export function ContactDialog({
   const [v, setV] = useState(draft);
   /** Nom auquel le SIRET appartient. */
   const [found, setFound] = useState(draft.name);
+  /** Métier rempli par la société choisie, et case « En urgence » touchée à la main (toujours, sur un contact déjà noté). */
+  const [filledTrade, setFilledTrade] = useState("");
+  const [urgentByHand, setUrgentByHand] = useState(!!draft.id);
   const siret = v.siret && siretStillFits(v.name, found) ? v.siret : "";
   const [rows, setRows] = useState<Company[]>([]);
   const [info, setInfo] = useState<string | null>(null);
@@ -95,15 +98,15 @@ export function ContactDialog({
       setInfo(r.error ?? (r.rows.length ? null : "Aucune société à ce nom : remplissez la fiche à la main."));
     });
   const choose = (c: Company) => {
-    const trade = v.trade || c.trade || "";
+    const next = tradeOnChoice(v, c.trade, { filledTrade, urgent: urgentByHand });
+    if (next.trade !== v.trade) setFilledTrade(next.trade);
     set({
       name: c.name,
       siret: c.siret,
       addressLine: c.addressLine ?? "",
       postalCode: c.postalCode ?? "",
       city: c.city ?? "",
-      trade,
-      urgent: v.trade ? v.urgent : trade ? tradeOf(trade).urgent : v.urgent,
+      ...next,
     });
     setFound(c.name);
     setRows([]);
@@ -201,9 +204,10 @@ export function ContactDialog({
                 name="trade"
                 required
                 value={v.trade}
-                onChange={(e) =>
-                  set({ trade: e.target.value, ...(v.id ? {} : { urgent: tradeOf(e.target.value).urgent }) })
-                }
+                onChange={(e) => {
+                  setFilledTrade("");
+                  set({ trade: e.target.value, ...(urgentByHand ? {} : { urgent: tradeOf(e.target.value).urgent }) });
+                }}
               >
                 <option value="">Choisir…</option>
                 {TRADE_GROUPS.map((g) => (
@@ -239,7 +243,10 @@ export function ContactDialog({
               type="checkbox"
               name="urgent"
               checked={v.urgent}
-              onChange={(e) => set({ urgent: e.target.checked })}
+              onChange={(e) => {
+                setUrgentByHand(true);
+                set({ urgent: e.target.checked });
+              }}
               className="h-5 w-5 accent-[var(--accent)]"
             />
             Afficher dans « En urgence » et sur la fiche à imprimer

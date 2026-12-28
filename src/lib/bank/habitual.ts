@@ -166,12 +166,10 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
       const amount = mean([last.total, byMonth.get(m2)!.total]);
       const slots = slotsOf(last.payments, last.total, amount);
       for (let key = start; key <= end; key = addMonths(key, 1, 1)) {
-        let left = amount;
-        if (key <= current) {
-          const paid = byMonth.get(key)?.total ?? Money.zero();
-          if (paid.compare(amount.mul("0.8")) >= 0) continue;
-          left = amount.sub(paid);
-        }
+        // Mois à venir compris : un loyer de janvier déjà payé le 30 décembre était encore annoncé jusqu'au 31 (C12-320).
+        const paid = byMonth.get(key)?.total ?? Money.zero();
+        if (paid.compare(amount.mul("0.8")) >= 0) continue;
+        let left = amount.sub(paid);
         // Le reste du mois va d'abord aux dernières échéances : un acompte déjà payé ne revient pas.
         const open: { on: string; due: Money }[] = [];
         for (const slot of [...slots].reverse()) {

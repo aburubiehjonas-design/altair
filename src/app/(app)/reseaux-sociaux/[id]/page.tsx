@@ -50,12 +50,16 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const copyable = manage && p.status !== "annule" && p.kind !== "reel" && !p.visualId && p.mediaIds.length > 0;
   // Une publication à venir ne part pas tant que le compte n'est pas relié : le dire ici aussi.
   const waiting = p.status === "planifie" || p.status === "a_valider";
-  const warnings = waiting ? await postWarnings(s.ctx, p) : [];
+  // En échec, « Nouvel essai » la fait partir aujourd'hui : les mêmes points à relire, comme sur Google (C04-380).
+  const toRead = waiting || p.status === "echec";
+  const warnings = toRead ? await postWarnings(s.ctx, p) : [];
   const metaState = waiting ? (await getMetaStatus(s.ctx, p.establishmentId)).state : "connected";
   // Annoncer une fermeture ce jour-là est normal ; pour tout le reste, le dire avant que les clients se déplacent (C04-307).
-  const day = parisDay(p.scheduledAt);
+  // Date déjà passée : elle partirait aujourd'hui.
+  const planned = parisDay(p.scheduledAt),
+    day = planned < today ? today : planned;
   const closed =
-    waiting && p.source !== "fermeture"
+    toRead && p.source !== "fermeture"
       ? (await closedDays(s.ctx.organizationId, p.establishmentId, day, day, db)).length > 0
       : false;
   const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];
@@ -75,7 +79,11 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         {p.status === "planifie" && p.lastError === AWAITING_ACCESS && <Badge>en attente d&apos;accès Meta</Badge>}
       </div>
       <NotLinked network={p.networks[0] === "facebook" ? "facebook" : "instagram"} state={metaState} />
-      <Avertissements p={p} warnings={warnings} closed={closed} />
+      <Avertissements
+        p={p}
+        warnings={warnings}
+        closed={closed ? (planned < today ? "aujourd'hui" : "ce jour-là") : null}
+      />
       {manage && <ImageRenderer items={pending} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Visuel p={p} online={online} />

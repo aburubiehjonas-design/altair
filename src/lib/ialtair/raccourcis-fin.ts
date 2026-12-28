@@ -8,6 +8,32 @@ export const raccourcisEvolutions = (texte: string): string =>
       /^(?:il |ca )(?:me |nous )?(?:reste|laisse) combien (?=(?:hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce mois|cette semaine|le mois|la semaine|en \w+)(?= |$))/,
       "resultat ",
     )
+    // « De combien mon loyer a augmenté en un an », « mon CA a-t-il doublé en un an » : l'année face à la précédente (C19-430).
+    .replace(
+      /^(?:de combien )?(?:est ce que )?(?:mon |ma |mes |le |la |les |l )?(ca|chiffre d affaires|ventes|loyer|electricite|energie|assurances?|charges|depenses|masse salariale|salaires|benefice|resultat|couverts) (?:a|ont)(?: t (?:il|elle|ils|elles))? (?:augmente|baisse|diminue|progresse|double|bouge|evolue|change)(?: de combien)? (?:en|sur|depuis) (?:un|1) an$/,
+      "$1 cette annee par rapport a l an dernier",
+    )
+    .replace(
+      /^(?:est ce que )?(?:mon |ma |mes )(ca|chiffre d affaires|ventes|benefice|resultat) (?:a|ont)(?: t (?:il|elle|ils|elles))? double$/,
+      "$1 cette annee par rapport a l an dernier",
+    )
+    // « Commissions moyennes par mois » : cette charge, et non les couverts ni le résultat (C19-433).
+    .replace(
+      /^(?:charges de |mes |les )?commissions (?:moyennes |en moyenne )?par mois(?: en moyenne)?$/,
+      "frais bancaires moyens par mois",
+    )
+    .replace(/^(?:charges de |mes |les )?commissions mois par mois$/, "frais bancaires mois par mois")
+    // « Coût du personnel par heure travaillée » (C19-434).
+    .replace(
+      /^(?:quel est le |le |mon )?cout (?:moyen )?(?:du personnel|de l equipe|salarial|des salaries) (?:par heure|de l heure|a l heure|par heure travaillee)(?= |$)(?: travaillee(?= |$))?/,
+      "cout horaire moyen de l equipe",
+    )
+    // « Évolution de la fréquentation depuis septembre » : les couverts, et non le chiffre d'affaires (C19-429).
+    .replace(
+      /^(comment (?:evoluent|evolue|ont evolue|a evolue) (?:mes |mon |ma |les |le |la |l )?|(?:quelle est )?(?:l |la )?evolution (?:de |du |des )(?:mes |mon |ma |les |la |l )?)(?:frequentation|affluence|clientele|clients|nombre de (?:clients|couverts))(?= (?:sur|depuis|cette annee|en 20\d\d)(?= |$)|$)/,
+      "$1couverts",
+    )
+    .replace(/^(?:la |ma )?(?:frequentation|affluence) (?=mois par mois(?= |$))/, "couverts ")
     // « Évolution du ticket moyen » : mois par mois, et non le seul mois en cours.
     .replace(
       /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(ticket moyen|masse salariale|couverts|marge|charges)$/,

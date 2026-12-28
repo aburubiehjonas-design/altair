@@ -22,6 +22,13 @@ import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
+import {
+  dropWaitingMails,
+  membersOf,
+  stillExpected,
+  tellMembersGone,
+  type NotTold,
+} from "@/lib/services/account/establishment-deletion-suites";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -459,6 +466,8 @@ export interface DeletionPreview {
   blockers: string[];
   /** Abonnement en cours : dit avant l'archive et le mot de passe, pas après (C07-117). */
   subscription: string | null;
+  /** Clients attendus et livraisons commandées : la suppression ne les prévient pas (C16-329). */
+  notTold: NotTold;
 }
 
 interface Fk {
@@ -747,6 +756,7 @@ export async function previewEstablishmentDeletion(
     total: p.total,
     accessesRemoved: p.accessesRemoved,
     subscription: await subscriptionBlock(dbx, ctx.organizationId, [e.id]),
+    notTold: await stillExpected(dbx, ctx.organizationId, [e.id]),
   };
 }
 
@@ -768,6 +778,8 @@ export async function deleteEstablishment(
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
     // HX-22 : registres HACCP figés en PDF (lecture seule) avant l'effacement ; impossible = rien n'est effacé.
     const haccpArchives = await archiveHaccpBeforePurge(tx as unknown as DB, ctx, [e.id]);
+    const lost = await membersOf(tx, ctx, [e.id]);
+    await dropWaitingMails(tx, ctx.organizationId, [e.id]);
     const { counts, blockers } = await purgeScope(
       tx,
       { table: "establishments", id: e.id, organizationId: ctx.organizationId },
@@ -804,6 +816,7 @@ export async function deleteEstablishment(
       body: "Toutes ses données ont été effacées. Si ce n'était pas voulu, changez votre mot de passe et prévenez l'équipe ALTAIR.",
       href: "/administration",
     });
+    await tellMembersGone(tx, ctx.organizationId, lost);
     return { name: e.name, haccpArchives, ...s };
   });
   await refreshAfterDeletion(ctx.organizationId, undefined, dbx);

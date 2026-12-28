@@ -27,6 +27,7 @@ import {
 } from "@/lib/services/haccp/haccp-corrective";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
+import { saveClosure } from "@/lib/services/haccp/haccp-now";
 import { openedProductsWatch, openedStatus } from "@/lib/services/haccp/haccp-opened";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { POST } from "@/app/api/haccp/sondes/route";
@@ -456,5 +457,35 @@ describe("DLC des entamés et préparations maison", () => {
     await expect(openedProductsWatch(B.ctx, est, now)).rejects.toThrow();
     expect(openedStatus("2026-12-02", "2026-12-01")).toBe("demain");
     expect(openedStatus("2026-12-05", "2026-12-01")).toBeNull();
+  });
+  it("tour 165 : la veille d'une fermeture, les DLC qui tombent pendant sont annoncées, pas celles d'après", async () => {
+    // Dates fixes et lointaines : aucune étiquette des autres essais n'y tombe.
+    const now = new Date("2031-06-13T10:00:00+02:00");
+    const label = (productLabel: string, dlc: string) =>
+      db.insert(schema.traceLabels).values({
+        organizationId: cuisine.organizationId,
+        establishmentId: est,
+        productLabel,
+        usage: "ouverture",
+        dlc,
+        recordedBy: cuisine.userId,
+      } as typeof schema.traceLabels.$inferInsert);
+    await label("Pesto", "2031-06-14");
+    await label("Coulis", "2031-06-20");
+    await label("Moutarde", "2031-06-30");
+    const vus = async (d = now) =>
+      (await openedProductsWatch(cuisine, est, d)).filter((o) => o.dlc > "2031").map((o) => [o.productLabel, o.status]);
+    expect(await vus()).toEqual([["Pesto", "demain"]]);
+    await saveClosure(A.ctx, est, { from: "2031-06-14", to: "2031-06-29" });
+    expect(await vus()).toEqual([
+      ["Pesto", "demain"],
+      ["Coulis", "fermeture"],
+    ]);
+    // Au retour, le 30 : les deux sont à jeter, la moutarde est au dernier jour.
+    expect(await vus(new Date("2031-06-30T10:00:00+02:00"))).toEqual([
+      ["Pesto", "depassee"],
+      ["Coulis", "depassee"],
+      ["Moutarde", "aujourdhui"],
+    ]);
   });
 });

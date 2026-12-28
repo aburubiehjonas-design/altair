@@ -46,7 +46,7 @@ import {
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
-import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
+import { avecPanneBase, accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
 process.env.GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret";
@@ -806,6 +806,8 @@ describe("validation et publication", () => {
     });
     await db.update(G).set({ photoMediaId: null }).where(eq(G.id, p!.id));
     await publishGooglePostNow(A.ctx, p!.id, day);
+    // La raison qui la retenait ne reste pas affichée « en attente d'accès » (C04-376).
+    expect((await postOf(p!.id)).lastError).toBeNull();
     const pub = await publishDueGooglePosts(later(1, day), null, db, fake);
     expect(pub.published).toBe(1);
     expect((await postOf(p!.id)).status).toBe("publie");
@@ -1270,6 +1272,22 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     ).resolves.toBeTruthy();
   });
 
+  it("heure où Google ne reçoit rien : refusée à l'enregistrement et au déplacement (C04-378)", async () => {
+    const soir = MANUAL("2027-04-02T22:30", "Ce soir, concert dès 23 h.");
+    await expect(createGooglePost(E.ctx, est, soir, NOW)).rejects.toThrow(/entre 8 h et 22 h/);
+    await expect(createGooglePost(E.ctx, est, { ...soir, scheduledFor: "2027-04-02T07:59" }, NOW)).rejects.toThrow(
+      /entre 8 h et 22 h/,
+    );
+    const id = await createGooglePost(E.ctx, est, { ...soir, scheduledFor: "2027-04-02T21:59" }, NOW);
+    await expect(updateGooglePost(E.ctx, id, soir, NOW)).rejects.toThrow(/entre 8 h et 22 h/);
+    // Ancienne actualité déjà prévue la nuit : son texte se corrige sans devoir changer l'heure.
+    await db
+      .update(schema.googlePosts)
+      .set({ scheduledFor: new Date("2027-04-02T20:30:00Z") })
+      .where(eq(schema.googlePosts.id, id));
+    await expect(updateGooglePost(E.ctx, id, { ...soir, summary: "Concert ce soir." }, NOW)).resolves.toBeUndefined();
+  });
+
   it("fermeture de plusieurs jours : une seule actualité, sans la raison ; avis importé ancien ignoré", async () => {
     for (const d of ["2027-03-09", "2027-03-10", "2027-03-11"]) await close(d);
     await db.insert(schema.reviews).values({
@@ -1335,16 +1353,17 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     const a = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:00", "Première actualité de la semaine."), NOW);
     const b = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:05", "Deuxième actualité de la semaine."), NOW);
     let sent = 0;
-    // PostgreSQL refuse le caractère nul : l'enregistrement échoue après l'envoi réussi.
+    // La base refuse l'enregistrement après l'envoi réussi.
     const broken: GoogleFetcher = async (url, init) => {
       const r = await fake(url, init);
       if (init.method !== "POST" || ++sent > 1) return r;
       const body = JSON.parse(await r.text()) as object;
-      return res(200, { ...body, searchUrl: "https://g.test/\u0000" });
+      return res(200, { ...body, searchUrl: "https://g.test/panne" });
     };
     // Le faux Google date ses actualités de l'horloge : elle est mise au jour de l'essai (tour 95).
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-01T09:10:00Z") });
-    const out = await publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken).finally(() =>
+    const send = () => publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken);
+    const out = await avecPanneBase("google_posts", "search_url", "https://g.test/panne", send).finally(() =>
       vi.useRealTimers(),
     );
     expect(out).toMatchObject({ published: 1, failed: 1 });

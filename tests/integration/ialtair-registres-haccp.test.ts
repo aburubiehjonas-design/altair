@@ -1,4 +1,6 @@
 /** IA.LTAIR répond d'après les registres de l'appli HACCP (tour 132). */
+import { saveLabContract } from "@/lib/services/haccp/lab-sampling";
+import { saveContract } from "@/lib/services/haccp/pest-control";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -409,6 +411,118 @@ describe("registres remplis", () => {
       expect(await a("2026-12-23T20:00:00Z")).toContain("1 produit décongelé");
       expect(await a("2026-12-24T00:30:00Z")).toContain("Aucune décongélation");
     });
+  });
+  describe("un produit, un fournisseur, un poste, une personne ou un contrat nommé (C01-412 à 418)", () => {
+    beforeAll(async () => {
+      await db.insert(schema.haccpCorrectiveActions).values({
+        ...org(),
+        source: "huile",
+        title: "Huile changée",
+        dedupKey: "huile:clos",
+        detectedAt: new Date("2026-12-10T09:00:00Z"),
+        closedAt: new Date("2026-12-22T09:00:00Z"),
+        closedBy: A.userId,
+        actionTaken: "Huile changée",
+      });
+      await db.insert(schema.traceLabels).values({
+        ...org(),
+        productLabel: "Mozzarella",
+        usage: "reception",
+        supplierName: "Halles",
+        dlc: "2026-12-30",
+        takenAt: new Date("2026-12-23T10:00:00Z"),
+        recordedBy: A.userId,
+      });
+      const contratFictif = (providerName: string, contactPhone: string, endsOn: string) => ({
+        establishmentId: est,
+        providerName,
+        contactPhone,
+        startsOn: "2026-01-01",
+        endsOn,
+        visitsPerYear: "4",
+      });
+      await saveContract(A.ctx, null, contratFictif("Anti Fictif", "0102030405", "2027-01-31") as never);
+      await saveLabContract(A.ctx, null, contratFictif("Labo Fictif", "0102030406", "2027-02-28") as never);
+    });
+
+    it("les écarts clos à leur date de clôture, et le plus ancien encore ouvert (C01-412)", async () => {
+      const b = await dire("Les écarts clos cette semaine");
+      expect(b.texte).toMatch(/^1 écart clos/);
+      expect(b.tableau!.lignes).toEqual([["Huile changée", expect.any(String), "10/12/2026", "22/12/2026"]]);
+      expect((await dire("Quel est l'écart le plus ancien ?")).texte).toContain("Le plus ancien date du 23/12/2026");
+      expect((await dire("Combien d'écarts ce mois-ci ?")).titre).toBe("Écarts notés");
+    });
+    it("ce qui reste à relever, et non la valeur du stock (C01-413)", async () => {
+      const b = await dire("Qu'est-ce qui reste à relever ?");
+      expect(b.sujet).toBe("haccp");
+      expect(b.titre).toBe("Relevés de température aujourd'hui");
+    });
+    it("les refroidissements d'un jour, ou ceux d'un seul plat (C01-414)", async () => {
+      expect((await dire("Les plats refroidis hier")).titre).toBe("Refroidissements");
+      const b = (await repondre(A.ctx, "La blanquette a refroidi ?", vue, null, new Date())).blocs[0]!;
+      expect(b.texte).toMatch(/^Blanquette : refroidissement encore en cours/);
+    });
+    it("le fournisseur d'un produit et les réceptions d'un fournisseur (C01-415)", async () => {
+      for (const q of ["Quel fournisseur a livré la mozzarella ?", "On a reçu la mozzarella quand ?"])
+        expect((await dire(q)).texte).toContain("Mozzarella : Halles, étiquette faite le 23/12/2026");
+      const b = await dire("La dernière livraison de Halles");
+      expect(b.texte).toContain("La dernière : Halles, le 23/12/2026");
+      expect((await dire("Quelle température avait la livraison de Marée ?")).texte).toContain(
+        "aucune température n'est notée",
+      );
+      // Un produit jamais noté suit son chemin habituel : rien n'est inventé.
+      expect((await dire("Quel fournisseur a livré le caviar ?")).titre).not.toBe("Fournisseur de ce produit");
+    });
+    it("la fin et le contact d'un contrat (C01-416)", async () => {
+      expect((await dire("Le contrat du labo se termine quand ?")).texte).toBe(
+        "Labo Fictif : contrat jusqu'au 28/02/2027, contact 01 02 03 04 06.",
+      );
+      expect((await dire("Le contrat nuisibles se termine quand ?")).texte).toContain("31/01/2027");
+      expect((await dire("Quel est le numéro du labo ?")).texte).toContain("01 02 03 04 06");
+    });
+    it("la formation et la signature d'une seule personne (C01-417)", async () => {
+      expect((await dire("Lina est formée à l'hygiène ?")).texte).toBe(
+        "Lina Fictif : formation à l'hygiène notée le 10/03/2025, attestation manquante.",
+      );
+      expect((await dire("Marc a une attestation d'hygiène ?")).texte).toContain("aucune formation");
+      expect((await dire("Lina a signé les règles d'hygiène ?")).texte).toContain("n'a pas encore signé");
+      // Sans nom, la réponse porte toujours sur toute l'équipe.
+      expect((await dire("Qui est formé à l'hygiène ?")).texte).toContain("sur 2");
+    });
+    it("le nettoyage d'un seul poste (C01-418)", async () => {
+      expect((await dire("Le nettoyage du plan de travail est fait ?")).texte).toMatch(/^Non, .*Plan de travail/);
+    });
+  });
+  it("la même question sur un autre nom, puis son lot et sa date (C01-422)", async () => {
+    await db.insert(schema.traceLabels).values({
+      ...org(),
+      productLabel: "Cabillaud",
+      usage: "reception",
+      supplierName: "Marée",
+      lotNumber: "SA-120",
+      dlc: "2026-12-22",
+      takenAt: new Date("2026-12-20T09:00:00Z"),
+      recordedBy: A.userId,
+    });
+    const suite = async (questions: string[]) => {
+      let r = await repondre(A.ctx, questions[0]!, vue, null, NOW);
+      for (const q of questions.slice(1)) r = await repondre(A.ctx, q, vue, r.contexte, NOW);
+      return r.blocs[0]!.texte;
+    };
+    const cabillaud = ["Quel fournisseur a livré la mozzarella ?", "et le cabillaud ?"];
+    expect(await suite(cabillaud)).toContain("Cabillaud : Marée");
+    expect(await suite([...cabillaud, "et son lot ?"])).toContain("lot SA-120");
+    expect(await suite(["Lina est formée à l'hygiène ?", "et Marc ?"])).toContain("Marc Fictif : aucune formation");
+    expect(await suite(["Le contrat du labo se termine quand ?", "et celui des nuisibles ?"])).toContain("Anti Fictif");
+    expect(await suite(["La dernière livraison de Halles", "et Marée ?"])).toContain("La dernière : Marée");
+    expect(await suite(["Les écarts clos cette semaine", "et le mois dernier ?"])).toContain(
+      "Aucun écart n'a été clos",
+    );
+    // Une date dépassée est dite avant tout, au lieu des paiements en « liquide » (C01-423).
+    expect((await dire("Je peux servir le cabillaud ?")).texte).toContain(
+      "date dépassée depuis le 22/12/2026, ne l'utilisez pas",
+    );
+    expect((await dire("Je peux servir la crème liquide ?")).texte).toContain("à utiliser avant le 24/12/2026");
   });
   it("rien d'un autre restaurant", async () => {
     const B = await makeTenant("Voisin");

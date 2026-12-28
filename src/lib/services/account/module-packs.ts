@@ -12,15 +12,18 @@ export class ModulePacksError extends DomainError {}
 
 /** Packs choisis par l'organisation (tous pour un compte d'avant v0.194). */
 export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): Promise<PackCode[]> {
-  // Relu cinq fois pour un seul accueil (C08-220).
-  const packs = await parAffichage(dbx, ["packs", ctx.organizationId], async () => {
+  return [...(await packsOuverts(ctx.organizationId, dbx))];
+}
+
+/** Même lecture à partir de l'organisation seule, une fois par page (C08-220, C12-318). Ne pas modifier le résultat. */
+export function packsOuverts(organizationId: string, dbx: DB): Promise<readonly PackCode[]> {
+  return parAffichage(dbx, ["packs", organizationId], async () => {
     const [o] = await dbx
       .select({ p: schema.organizations.modulePacks })
       .from(schema.organizations)
-      .where(eq(schema.organizations.id, ctx.organizationId));
+      .where(eq(schema.organizations.id, organizationId));
     return normalizePacks(o?.p);
   });
-  return [...packs];
 }
 
 /** Ce qu'il faut ranger quand un module masqué revient : avec Finance, les paiements faits entre-temps (C07-184). */

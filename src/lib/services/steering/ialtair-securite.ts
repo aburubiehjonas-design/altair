@@ -30,6 +30,17 @@ const etat = (l: Ligne) =>
           : l.last?.nextDueOn
             ? "À jour"
             : "Sans date prévue";
+/** « Lesquels sont en retard ? » : ce qui a dépassé sa date se dit à part de ce qui n'a jamais été noté (C06-325). */
+function detailler(xs: readonly Ligne[]): string {
+  const retard = xs.filter((l) => l.state === "expired").length,
+    jamais = xs.filter((l) => l.state === "never").length,
+    reprendre = xs.length - retard - jamais;
+  return [
+    retard ? `${retard} en retard` : "aucun en retard",
+    ...(reprendre ? [`${reprendre} à reprendre`] : []),
+    ...(jamais ? [pluriel(jamais, "jamais noté", "jamais notés")] : []),
+  ].join(", ");
+}
 const phrase = (l: Ligne) => {
   const suite = l.last?.nextDueOn;
   // « Qui a fait le dernier contrôle des extincteurs ? », « combien de personnes à l'exercice ? » (C06-265).
@@ -78,7 +89,7 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
       : xs.length === 1
         ? phrase(xs[0]!.l)
         : reste.length
-          ? `${pluriel(reste.length, "contrôle")} à faire ou à reprendre sur ${xs.length}.`
+          ? `${pluriel(reste.length, "contrôle")} à faire ou à reprendre sur ${xs.length} : ${detailler(reste.map(({ l }) => l))}.`
           : `${xs.length} contrôles suivis, aucun en retard.`,
     chiffres: [],
     certitude: notes.length ? "sure" : "absente",

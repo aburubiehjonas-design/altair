@@ -16,6 +16,8 @@ export function ChiffresDuStock({
   /** Produits laissés vides au dernier inventaire. */ uncounted: number;
 }) {
   const totalValue = Money.sum(known.map((r) => r.value ?? Money.zero()));
+  // Au-delà de 100 000 €, le montant sortait de sa case sur un petit téléphone.
+  const wide = totalValue.amount.gte(100_000);
   const alerts = all.filter((r) => r.status === "rupture" || r.status === "sous_minimum").length;
   const noPrice = known.filter((r) => r.value === null && r.quantity!.gt(0)).length;
   const coverage = all[0]?.theoretical?.coverage ?? null;
@@ -24,7 +26,7 @@ export function ChiffresDuStock({
       <Card>
         <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Valeur du stock HT</p>
         <p
-          className={`num mt-2 font-bold ${known.length ? "whitespace-nowrap text-h2 leading-none tracking-[-0.035em]" : "text-body"}`}
+          className={`num mt-2 font-bold ${known.length ? `whitespace-nowrap leading-none tracking-[-0.035em] ${wide ? "text-lead sm:text-h2" : "text-h2"}` : "text-body"}`}
         >
           {known.length ? formatEUR(totalValue) : "Donnée manquante"}
         </p>

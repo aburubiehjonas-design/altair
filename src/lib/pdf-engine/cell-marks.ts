@@ -69,13 +69,18 @@ const apart = (a: Piece, b: Piece) => Math.abs(b.x0 - a.x1) > JOINED * b.tall;
 /** Deux nombres écrits chacun d'un geste : jamais un seul montant, même sur une ligne unique. */
 const amounts = (a: Piece, b: Piece) => a.n > 3 && b.n > 3 && /\d$/.test(a.text) && /^[-−+(€$£]*\d/.test(b.text);
 
+/** « MARC|O », « M|ENU » : une majuscule seule, serrée contre un mot en majuscules, en est la fin ou le début. */
+const loneCapital = (a: Piece, b: Piece) =>
+  (a.n === 1) !== (b.n === 1) && b.x0 - a.x1 < 2 * SPACE * b.tall && [a, b].every((p) => /^\p{Lu}+$/u.test(p.text));
+
 /**
  * La suite du même mot, jamais une autre case : une minuscule, une apostrophe ou un point après une lettre (« A|vicenna »,
  * « Verzweifl|ung »), ou le petit « th » d'un « 25th ». La police resserre certaines lettres, le mot n'est pas coupé pour autant.
  */
 const goesOn = (a: Piece, b: Piece) =>
   (/\p{L}$/u.test(a.text) && /^[\p{Ll}\p{M}’'.,;:!?)»-]/u.test(b.text)) ||
-  (/\d$/.test(a.text) && /^(?:st|nd|rd|th|er|re|e|ème)\b/.test(b.text));
+  (/\d$/.test(a.text) && /^(?:st|nd|rd|th|er|re|e|ème)\b/.test(b.text)) ||
+  loneCapital(a, b);
 
 /** Texte de la page où les mots coupés par `cellWords` le sont aussi : le contrôle n'y cherche plus « 98300 ». */
 export const cutInText = (text: string, cuts: Map<string, string>) =>

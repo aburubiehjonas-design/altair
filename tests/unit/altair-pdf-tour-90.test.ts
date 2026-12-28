@@ -5,33 +5,44 @@ import { docx, type Backdrop, type Section } from "@/lib/pdf-engine/docx";
 import { garbledNote } from "@/lib/pdf-engine/helpers";
 import type { OcrWord } from "@/lib/pdf-engine/helpers";
 import type { Raster } from "@/lib/pdf-engine/page-raster";
-import { isGarbled } from "@/lib/pdf-engine/parse";
+import { garble } from "@/lib/pdf-engine/parse";
 import { certainWords, readWords } from "@/lib/pdf-engine/scan-words";
 import { fadesOut } from "@/lib/pdf-engine/word";
 
 describe("texte aux signes sans sens", () => {
   it("reconnaît une police qui ne dit pas quelles lettres elle dessine", () => {
-    expect(isGarbled("$FWH\u0003GX\u0003SULQWHPSV\u0003HW\u0003$QLNL")).toBe(true);
+    expect(garble("$FWH\u0003GX\u0003SULQWHPSV\u0003HW\u0003$QLNL")).toBe("all");
     expect(
-      isGarbled(
+      garble(
         "\uE012\uE013\uE014\uE015 \uE016\uE017\uE018 \uE019\uE01A\uE01B \uE01C\uE01D\uE01E\uE01F \uE020\uE021\uE022\uE023 \uE024\uE025\uE026\uE027",
       ),
-    ).toBe(true);
-    expect(isGarbled("\uFFFD\uFFFD\uFFFD total 12,50 € facture")).toBe(true);
+    ).toBe("all");
+    expect(garble("\uFFFD\uFFFD\uFFFD total 12,50 € facture")).toBe("all");
   });
 
   it("laisse un texte ordinaire, ses puces et ses pictogrammes", () => {
-    expect(isGarbled("Facture n° 12\n\tTotal TTC : 1 234,50 €\r\n\fPage 2")).toBe(false);
-    expect(isGarbled("\uF0B7 Farine\n\uF0B7 Beurre\n\uF0B7 Sucre glace\n\uF0B7 Œufs")).toBe(false);
-    expect(isGarbled("請求書 合計 金額 الفاتورة رقم المبلغ חשבונית סכום")).toBe(false);
-    expect(isGarbled("\u0003\u0004")).toBe(false);
-    expect(isGarbled("")).toBe(false);
+    expect(garble("Facture n° 12\n\tTotal TTC : 1 234,50 €\r\n\fPage 2")).toBeNull();
+    expect(garble("\uF0B7 Farine\n\uF0B7 Beurre\n\uF0B7 Sucre glace\n\uF0B7 Œufs")).toBeNull();
+    expect(garble("請求書 合計 金額 الفاتورة رقم المبلغ חשבונית סכום")).toBeNull();
+    expect(garble("\u0003\u0004")).toBeNull();
+    expect(garble("")).toBeNull();
+  });
+
+  it("signale quelques passages seulement, sans relire la page", () => {
+    const text = "Il aime se promener au bord de la rivière et cueillir des fleurs. ".repeat(12);
+    expect(
+      garble(`${text} BGD\u0003QHFT@QC@\u0003HK\u0003BNMBDSSN\u0003CH\u0003RNBHDS\u0003ODQ\u0003KD\u0003RTD`),
+    ).toBe("some");
+    // Signes isolés d'une formule, cases à cocher d'un formulaire.
+    expect(garble(`${text} ${"\u0002 x \u0004 + ".repeat(6)} ${"\u007F".repeat(30)}`)).toBeNull();
   });
 
   it("dit ce qui a été lu dans l'image et ce qui ne l'a pas été", () => {
-    expect(garbledNote([])).toEqual([]);
-    expect(garbledNote([2])).toHaveLength(1);
-    expect(garbledNote([1, 2], new Set([2])).join(" ")).toMatch(
+    const pages = (garbledPages: number[], oddPages: number[] = []) => ({ garbledPages, oddPages });
+    expect(garbledNote(pages([]))).toEqual([]);
+    expect(garbledNote(pages([2]))).toHaveLength(1);
+    expect(garbledNote(pages([], [3, 5])).join(" ")).toContain("pages 3 et 5");
+    expect(garbledNote(pages([1, 2]), new Set([2])).join(" ")).toMatch(
       /lues dans l'image par OCR.*texte repris y est illisible/,
     );
   });

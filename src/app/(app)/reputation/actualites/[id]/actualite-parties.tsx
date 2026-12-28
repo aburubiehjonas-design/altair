@@ -1,9 +1,17 @@
 /** Parties de la page d'une actualité Google. */
+import { requestNow } from "@/lib/request-now";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { versionActualite, versionTexte } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import Link from "next/link";
-import { CTA_LABELS, REPRISES, factLines, type GooglePostStatus, type PostFacts } from "@/lib/google-posts/rules";
+import {
+  CTA_LABELS,
+  LATE_NEWS_CONFIRM,
+  REPRISES,
+  factLines,
+  type GooglePostStatus,
+  type PostFacts,
+} from "@/lib/google-posts/rules";
 import { publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import { getGooglePost } from "@/lib/services/marketing/google-posts";
 import { postStateLabel } from "@/lib/google/moderation";
@@ -51,14 +59,17 @@ export function Gestes({ p, editable, ready }: { p: Actu; editable: boolean; rea
 
 /** Valider, ou publier tout de suite. */
 function Envoi({ p, ready }: { p: Actu; ready: Etat }) {
+  // Heure passée : valider suffit à la faire partir, un seul bouton le dit (C04-375).
+  const leaves = p.status === "brouillon" && ready.ready && p.scheduledFor < requestNow();
   return (
     <>
       {p.status === "brouillon" && (
         <ActionForm
           action={approveGooglePostAction}
           hidden={{ id: p.id, vue: versionActualite(p) }}
-          submit="Valider"
+          submit={leaves ? "Valider et publier maintenant" : "Valider"}
           pending="Validation…"
+          confirm={leaves ? LATE_NEWS_CONFIRM : undefined}
           buttonClass={small}
           className="space-y-0"
         >
@@ -66,6 +77,7 @@ function Envoi({ p, ready }: { p: Actu; ready: Etat }) {
         </ActionForm>
       )}
       {(p.status === "brouillon" || p.status === "planifie") &&
+        !leaves &&
         (ready.ready ? (
           <ActionForm
             action={publishGooglePostNowAction}
@@ -230,6 +242,11 @@ export function Contenu({ p, library, correct }: { p: Actu; library: PhotoLibrar
           hidden={{ id: p.id, vue: versionActualite(p) }}
           submit="Enregistrer"
         >
+          {p.status === "echec" && (
+            <p className="text-sm text-muted" data-gpost-again>
+              Enregistrée, elle repart : à sa date si elle est à venir, sinon dans les 15 minutes, entre 8 h et 22 h.
+            </p>
+          )}
           {/* Texte régénéré : le champ le reprend, sinon « Enregistrer » remettait l'ancien. */}
           <PostFields key={versionActualite(p)} v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
           <PhotoField

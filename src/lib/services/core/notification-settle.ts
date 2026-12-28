@@ -361,8 +361,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-134 : fermeture du compte annulée, plus rien ne sera effacé.
-    kinds: ["fermeture_demandee", "fermeture_rappel"],
+    kinds: ["fermeture_demandee", "fermeture_rappel", "fermeture_equipe"],
     open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
+  },
+  {
+    // C16-337 : contrat prolongé, renouvelé, ou date de fin corrigée. Le titre porte le dernier jour annoncé.
+    kinds: ["fin_acces"],
+    open: sql`select 1 from ${schema.employees} e join ${schema.employeeContracts} x on x.employee_id = e.id
+      where ${mine(sql`e`)} and (e.archived_at is not null or (${N}.title like '%' || to_char(x.end_date, 'DD/MM/YYYY')
+        and not exists (select 1 from ${schema.employeeContracts} y where y.employee_id = e.id
+          and coalesce(y.end_date, '9999-12-31') > x.end_date)))`,
   },
   {
     // C16-142 : invitation renvoyée, adresse corrigée, ou accès retiré.

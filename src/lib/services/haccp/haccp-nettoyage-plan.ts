@@ -1,3 +1,4 @@
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { serviceDayIs } from "@/lib/db/service-day";
 import { and, eq, sql, inArray, isNull, asc, desc } from "drizzle-orm";
 import { z } from "zod";
@@ -536,10 +537,7 @@ export async function cleaningPlan(
   // C01-169 : un poste sans heure a son heure automatique, et un jour fermé n'a pas de retard, comme « À faire maintenant ».
   // L'une après l'autre : le plan de maîtrise sanitaire appelle cette lecture dans sa transaction.
   const open = await openOnDay(dbx, establishmentId, today);
-  const [settings] = await dbx
-    .select({ defaultDueBy: schema.haccpDaySettings.defaultDueBy })
-    .from(schema.haccpDaySettings)
-    .where(eq(schema.haccpDaySettings.establishmentId, establishmentId));
+  const settings = await reglagesJour(dbx, establishmentId);
   const l = new Map(last.map((x) => [x.id, x])),
     c = new Map(counts.map((x) => [x.id, Number(x.n)]));
   return zones.map((zone) => ({

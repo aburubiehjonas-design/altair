@@ -132,7 +132,7 @@ export function allowedNext(last: ClockKind | null): ClockKind[] {
 }
 
 /**
- * Ce que propose le téléphone, et si la période encore ouverte date de la veille (tour 100). Passé 5 h, un départ oublié la
+ * Ce que proposent le téléphone et la borne, et si la période encore ouverte date de la veille (tour 100). Passé 5 h, un départ oublié la
  * veille laissait seulement « Départ » : le salarié qui reprend à 10 h ne pouvait pas pointer son arrivée. Elle est
  * proposée en plus, car un service de nuit peut aussi être encore en cours.
  */
