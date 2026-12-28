@@ -360,6 +360,9 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
         r.shiftsLeft
           ? `Encore ${pluriel(r.shiftsLeft.count, "shift prévu", "shifts prévus")} après cette date, à partir du ${r.shiftsLeft.first.split("-").reverse().join("/")} : à supprimer ou à confier à quelqu'un d'autre au planning.`
           : "",
+        r.absencesLeft
+          ? `Encore ${pluriel(r.absencesLeft.count, "jour d'absence posé", "jours d'absence posés")} après cette date, à partir du ${r.absencesLeft.first.split("-").reverse().join("/")} : à retirer au planning, sinon la préparation de la paie les compte jusqu'au départ.`
+          : "",
         gear ? `À récupérer : ${gear.titles.join(", ")}.` : "",
       ]
         .filter(Boolean)
