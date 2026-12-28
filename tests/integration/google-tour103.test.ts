@@ -148,6 +148,18 @@ describe("Tour 103 : Google a fait le geste mais répond en panne", () => {
     expect(await lue(p.id)).toMatchObject({ status: "publie", googleName: enLigne[0]!.name, lastError: null });
   });
 
+  it("texte réécrit entre la panne et le nouvel essai : corrigé sur place, jamais une seconde actualité (C21-268)", async () => {
+    const p = await actualite({});
+    panne = { status: 503, fait: true };
+    await publishDueGooglePosts(plusTard(1), null, db, google);
+    panne = null;
+    const summary = "Ce midi, la fondue maison est à 24 € par personne.";
+    await db.update(G).set({ summary }).where(eq(G.id, p.id));
+    await publishDueGooglePosts(plusTard(20), null, db, google);
+    expect(enLigne.map((x) => x.summary)).toEqual([summary]);
+    expect(await lue(p.id)).toMatchObject({ status: "publie", googleName: enLigne[0]!.name, summary });
+  });
+
   it("503 sans création : renvoyée, même si une autre actualité d'ALTAIR porte le même texte (C21-265)", async () => {
     const autre = await publiee();
     enLigne[0]!.createTime = new Date().toISOString();

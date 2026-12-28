@@ -11,6 +11,7 @@ import {
   type GoogleFetcher,
   listLocalPosts,
   createLocalPost,
+  updateLocalPostText,
   GoogleError,
 } from "@/lib/google/business";
 import { inPublishHours, MAX_ATTEMPTS, retryAt } from "@/lib/google/publishing";
@@ -499,12 +500,13 @@ type Issue = "published" | "failed" | "waiting" | "blocked" | "stop" | null;
  * « publiée » (avec son nom Google) pour pouvoir être retirée. Renvoie false si l'actualité avait été annulée.
  */
 async function finir(
-  { p, claimed: { attempts }, actor, dbx }: Essai,
+  { p, claimed, actor, dbx }: Essai,
   status: GooglePostStatus,
   extra: Partial<typeof P.$inferInsert>,
   /** Alerte écrite avec le statut (C16-225) : l'une ne part pas sans l'autre. */
   tell?: { title: string; body: string },
 ) {
+  const { attempts } = claimed;
   return dbx.transaction(async (tx) => {
     const from: GooglePostStatus[] = status === "publie" ? ["publishing", "annule"] : ["publishing"];
     const done = await tx
@@ -525,6 +527,8 @@ async function finir(
             error: extra.lastError ?? null,
             googleName: extra.googleName ?? null,
             blockedWords: extra.blockedWords ?? null,
+            // Texte de cet essai : Google l'a peut-être mis en ligne (voir `dejaEnLigne`).
+            ...(status === "echec" ? { summary: claimed.summary } : {}),
           }
         : { status: "annule", attempts, cancelledDuringSend: true, error: extra.lastError ?? null },
     });
@@ -627,8 +631,8 @@ async function envoiRate(essai: Essai, e: unknown): Promise<Issue> {
  */
 async function dejaEnLigne({ claimed, dbx }: Essai, token: string, loc: string, f?: GoogleFetcher) {
   const J = schema.auditLog;
-  const [avant] = await dbx
-    .select({ id: J.id })
+  const avant = await dbx
+    .select({ after: J.after })
     .from(J)
     .where(
       and(
@@ -637,12 +641,18 @@ async function dejaEnLigne({ claimed, dbx }: Essai, token: string, loc: string, 
         eq(J.entityId, claimed.id),
         eq(J.action, "google_post.publish"),
       ),
-    )
-    .limit(1);
-  if (!avant) return null;
+    );
+  if (!avant.length) return null;
+  // Texte réécrit depuis la panne : c'est l'ancien qui est peut-être en ligne (C21-268).
+  const textes = [
+    claimed.summary,
+    ...avant
+      .map((a) => (a.after as { summary?: unknown } | null)?.summary)
+      .filter((t): t is string => typeof t === "string"),
+  ];
   const since = claimed.createdAt.getTime() - 5 * 60_000;
   const memes = (await listLocalPosts(token, loc, f)).filter(
-    (x) => x.name && sameText(x.summary, claimed.summary) && (!x.createTime || x.createTime.getTime() >= since),
+    (x) => x.name && textes.some((t) => sameText(x.summary, t)) && (!x.createTime || x.createTime.getTime() >= since),
   );
   if (!memes.length) return null;
   // Une autre actualité d'ALTAIR au même texte n'est pas celle-ci.
@@ -686,6 +696,8 @@ async function publishOne(
   try {
     const trouvee = await dejaEnLigne(essai, token, loc, f);
     if (trouvee) {
+      if (!sameText(trouvee.summary, claimed.summary))
+        await updateLocalPostText(token, trouvee.name!, claimed.summary, f);
       await finir(essai, "publie", {
         googleName: trouvee.name,
         googleState: trouvee.state,
