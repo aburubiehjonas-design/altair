@@ -10,7 +10,7 @@
  */
 import { rangerParNom } from "@/lib/format/ordre";
 import { parisDayBetween } from "@/lib/db/paris-day";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
@@ -211,6 +211,48 @@ export async function retireThermometer(ctx: AccessContext, id: string, dbx: DB 
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "thermometer.retire",
+      entityType: "haccp_thermometer",
+      entityId: id,
+      after: { name: t.name },
+    });
+  });
+}
+
+/** Thermomètres retirés de l'établissement, du plus récent au plus ancien : un retrait par erreur se rattrape (tour 159). */
+export async function listRetiredThermometers(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: H.id, name: H.name, kind: H.kind, archivedAt: H.archivedAt })
+    .from(H)
+    .where(
+      and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId), isNotNull(H.archivedAt)),
+    )
+    .orderBy(desc(H.archivedAt))
+    .limit(20);
+}
+
+/** Remet un thermomètre retiré dans la liste, avec ses vérifications : retiré non fiable, il revient non fiable. */
+export async function restoreThermometer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  if (!isUuid(id)) throw new HaccpError("Thermomètre introuvable.", { code: "introuvable" });
+  const [t] = await dbx
+    .select()
+    .from(H)
+    .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)));
+  if (!t) throw new HaccpError("Thermomètre introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(H)
+      .set({ archivedAt: null })
+      .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId), isNotNull(H.archivedAt)))
+      .returning({ id: H.id });
+    if (!done) return;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "thermometer.restore",
       entityType: "haccp_thermometer",
       entityId: id,
       after: { name: t.name },
