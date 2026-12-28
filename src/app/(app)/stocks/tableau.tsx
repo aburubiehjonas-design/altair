@@ -1,12 +1,13 @@
 /** Page Stock : le tableau des produits. */
 import { priceOrigin } from "@/lib/purchasing/price-origin";
+import { orderNeed } from "@/lib/purchasing/order-need";
 import { unitCount } from "@/lib/format/quantite";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
 import type { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import type { StockRow } from "@/lib/services/purchasing/stocks-niveaux";
-import { formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { formatEUR, formatQuantity, formatUnitPrice, type D } from "@/lib/finance";
 import { Badge, tableClass } from "@/components/ui/primitives";
 import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { day } from "./commun";
@@ -64,12 +65,14 @@ export function TableauDuStock({
   est,
   rows,
   own,
+  incoming,
   noInventory,
   withLevels,
 }: {
   est: string;
   rows: StockRow[];
   own: Awaited<ReturnType<typeof itemDisplayPhotos>>;
+  /** Déjà en livraison, par produit. */ incoming: Map<string, D>;
   /** Aucun inventaire validé : les colonnes de quantité disparaissent. */ noInventory: boolean;
   /** Au moins un seuil réglé. */ withLevels: boolean;
 }) {
@@ -101,6 +104,7 @@ export function TableauDuStock({
             est={est}
             r={r}
             photo={own.get(r.item.id)}
+            incoming={incoming.get(r.item.id)}
             noInventory={noInventory}
             withLevels={withLevels}
           />
@@ -115,15 +119,18 @@ function LigneDuStock({
   est,
   r,
   photo,
+  incoming,
   noInventory,
   withLevels,
 }: {
   est: string;
   r: StockRow;
   photo: Parameters<typeof productImage>[3];
+  incoming: D | undefined;
   noInventory: boolean;
   withLevels: boolean;
 }) {
+  const need = orderNeed(r.toOrder, incoming);
   return (
     <tr>
       <td className="case-large -order-2">
@@ -174,8 +181,15 @@ function LigneDuStock({
         </td>
       )}
       {!noInventory && (
-        <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
-          {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
+        <td data-label="À commander" className={`num text-right ${vide(!need.left?.gt(0) && !need.incoming)}`}>
+          <span className="min-w-0">
+            {need.left?.gt(0) ? unitCount(need.left, r.item.unit) : "—"}
+            {need.incoming && (
+              <span className="block text-xs text-muted" data-stock-incoming>
+                {unitCount(need.incoming, r.item.unit)} en livraison
+              </span>
+            )}
+          </span>
         </td>
       )}
       <td data-label="Dernier prix HT" className="num text-right">

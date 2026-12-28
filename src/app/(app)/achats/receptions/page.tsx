@@ -110,7 +110,7 @@ export default async function ReceptionsPage({
           {stale} commande{stale > 1 ? "s" : ""} en retard de plus de {STALE_DAYS} jours, jamais réceptionnée
           {stale > 1 ? "s" : ""} :{" "}
           <LienIci
-            href="/achats/commandes?statut=a_recevoir"
+            href={`/achats/commandes?statut=a_recevoir${scope.selection !== "all" ? `&e=${scope.selection}` : ""}`}
             className="font-medium text-primary underline-offset-2 hover:underline"
           >
             les voir dans Commandes
