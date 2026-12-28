@@ -6689,7 +6689,7 @@ const APRES_UNE_REGLE: readonly {
       "(?:et )?(?:je |on )?(?:le |la )?(?:vends|vend|vendre) (?:a )?combien|(?:et )?(?:a )?(?:quel prix|combien)(?: (?:je |on )?(?:le |la )?(?:vends|vend|vendre))",
     ),
     dite: /(?<= |^)(?:coute|cout|revient)(?= ).*(?<= )(?:plat|dessert|entree|menu|formule)(?= |$)/,
-    question: "fixer le prix d un plat",
+    question: "comment fixer le prix d un plat",
   },
   {
     mots: seule(
@@ -6707,7 +6707,7 @@ const APRES_UNE_REGLE: readonly {
   },
   {
     mots: seule(
-      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |puis je )?(?:le |la |les )?(?:fais|fait|faire) (?:payer|rembourser)(?: (?:par |a |au |la |le |l )?(?:la |l )?(?:serveu\\w+|equipe|salariee?|employee?|note|addition))*",
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |puis je )?(?:le |la |les )?(?:fais|fait|faire) (?:payer|rembourser)(?: (?:par |a |au )?(?:la |le |l )?(?:serveu\\w+|equipe|salariee?|employee?))?",
     ),
     dite: /(?<= |^)(?:sans payer|impayee?)(?= |$)/,
     question: "retenir une perte sur le salaire d un serveur",

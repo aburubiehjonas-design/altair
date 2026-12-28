@@ -23,8 +23,8 @@ const PAS_UN_PRODUIT =
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
   // Tour 131. « Combien de salariés ont plus de 35 heures cette semaine ? » : les heures de chacun, et non la masse salariale.
   [
-    /^combien (?:de |d )(?:salaries|personnes|employes|serveu\w+|gens|cuisinie\w+) (?:ont |font |ont fait |depassent |sont a |ont travaille |travaillent )?(?:a )?(?:plus de )?(\d{2}) ?(?:h|heures?)((?: (?:cette semaine|la semaine derniere|ce mois ci|le mois dernier))?)$/,
-    (m) => `qui a fait plus de ${m[1]} heures${m[2] || " cette semaine"}`,
+    /^combien (?:de |d )(?:salaries|personnes|employes|serveu\w+|gens|cuisinie\w+) (?:ont |font |ont fait |depassent |sont a |ont travaille |travaillent )?(?:a )?(?:plus de )?(\d{2}) ?(?:h|heures?)( (?:cette semaine|la semaine derniere|ce mois ci|le mois dernier))$/,
+    (m) => `qui a fait plus de ${m[1]} heures${m[2]}`,
   ],
   // « Je dois mettre combien de côté pour les impôts ? » : l'impôt sur les bénéfices, et non la TVA.
   [
@@ -37,8 +37,8 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     (m) => `combien de ${m[1]}`,
   ],
   [
-    /^(?:comment (?:je |on )?(?:peux |peut )?)?(?:fixer|fixe|decider|choisir|choisis) (?:le |un |mon |les )?prix (?:de vente )?(?:de |d |du )(?:un |une |mon |ma |mes |la )?(?:plats?|desserts?|entrees?|menus?|formules?)$/,
-    "fixer le prix d un plat",
+    /^(?:comment (?:je |on )?(?:peux |peut )?)?(?:fixer|fixe|decider|choisir|choisis) (?:le |un |mon |les )?prix de vente (?:de |d |du )(?:un |une |mon |ma |mes |la )?(?:plats?|desserts?|entrees?|menus?|formules?)$/,
+    "comment fixer le prix d un plat",
   ],
   // « Quelles sont les règles pour les toilettes ? »
   [

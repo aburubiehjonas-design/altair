@@ -148,22 +148,6 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      mots(
-        "(?:fixer|calculer|trouver|decider|choisir) (?:le |un |mon |son |les |mes )?prix(?: de vente)?|je le vends combien",
-      ),
-      mots("plats?|dessert|entree|menu|formule|carte"),
-    ],
-    sauf: mots("combien coute|fournisseurs?|achat|vins?|\\d+"),
-    dit: {
-      titre: "Fixer le prix d'un plat",
-      texte:
-        "Partez du coût des ingrédients pour une assiette, garniture et sauce comprises. Beaucoup de restaurants visent 30 % de coût : divisez alors le coût hors taxe par 0,30, puis ajoutez la TVA. Demandez-moi par exemple « Quel prix pour un plat qui me coûte 4 euros ? ». Comparez ensuite avec deux restaurants voisins et avec vos autres plats : le bon prix est aussi celui que vos clients acceptent.",
-      page: { href: "/menus", label: "Ouvrir les menus" },
-      certitude: "partielle",
-    },
-  },
-  {
     si: [mots("cautions?|depots? de garantie"), mots("local|locaux|bail|proprietaire|bailleur|loyers?|murs")],
     sauf: mots("appartement|logement|salariee?s?|materiel|bouteilles?|futs?|consignes?"),
     dit: {

@@ -364,7 +364,7 @@ describe("tour 131", () => {
     [["Un client dit qu'il a été malade après avoir mangé chez nous", "je garde quoi comme preuve ?"], /malade/],
     [["Je peux ouvrir jusqu'à quelle heure ?", "et la terrasse ?"], /terrasse/],
     [["Mon apprenti rate les cours", "l'école m'a appelé"], /apprenti absent/],
-    [["Combien coûte mon plat du jour ?", "je le vends combien ?"], /Fixer le prix/],
+    [["Combien coûte mon plat du jour ?", "je le vends combien ?"], /Calculer le prix/],
     [["Je veux faire une carte plus courte"], /longueur de la carte/],
     [["Je veux faire une carte plus courte", "j'enlève quoi ?"], /moins vendus/],
     [["Ma terrasse est vide"], /terrasse vide/],
