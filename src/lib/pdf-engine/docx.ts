@@ -54,6 +54,8 @@ export type Picture = {
   left: number;
   before: number;
 };
+/** Image qui remplit la page, derrière le texte. */
+export type Backdrop = Pick<Picture, "bytes" | "ext">;
 export type TableCell = {
   span: number;
   /** « start » : première case d'une fusion vers le bas, « more » : la suite. */
@@ -78,6 +80,8 @@ export type Section = {
   h: number;
   margin: { top: number; right: number; bottom: number; left: number };
   pages: Item[][];
+  /** Image de fond de chaque page, derrière le texte. Partout la même, elle est mise dans l'en-tête. */
+  backs?: (Backdrop | null)[];
   top?: Repeated;
   bottom?: Repeated;
   /** Numéro de la première page, quand il ne suit pas celui des pages d'avant. */
@@ -201,7 +205,7 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     return `<w:p><w:pPr>${p.title ? `<w:pStyle w:val="Titre${p.title}"/>` : ""}${extra}${p.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>` : ""}<w:spacing w:before="${tw(before * fit)}" w:after="0"${line}/><w:ind w:left="${tw(p.left)}" w:right="${tw(p.right)}"${first}/><w:jc w:val="${p.align}"/></w:pPr>`;
   };
   const para = (p: Para) => `${paraStart(p)}${p.runs.map(run).join("")}</w:p>`;
-  const picture = (m: Picture, extra: string) => {
+  const mediaOf = (m: Backdrop) => {
     let name = media.get(m.bytes);
     if (!name) {
       name = `image${media.size + 1}.${m.ext}`;
@@ -210,9 +214,22 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     }
     const id = `rI${/\d+/.exec(name)![0]}`;
     part.add(`<Relationship Id="${id}" Type="${REL}/image" Target="media/${name}"/>`);
-    const n = ++drawings;
+    return { id, name, n: ++drawings };
+  };
+  const graphic = ({ id, name, n }: ReturnType<typeof mediaOf>, size: string) =>
+    `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+  /** Fond de page, dans un paragraphe minuscule. */
+  const backdrop = (b: Backdrop, w: number, h: number, extra = "") => {
+    const at = mediaOf(b);
+    const size = `cx="${emu(w)}" cy="${emu(h)}"`;
+    const place = (axis: "H" | "V") =>
+      `<wp:position${axis} relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:position${axis}>`;
+    return `<w:p><w:pPr>${extra}<w:spacing w:before="0" w:after="0" w:line="${tw(1)}" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>${place("H")}${place("V")}<wp:extent ${size}/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="${at.n}" name="Fond ${at.n}"/><wp:cNvGraphicFramePr/>${graphic(at, size)}</wp:anchor></w:drawing></w:r></w:p>`;
+  };
+  const picture = (m: Picture, extra: string) => {
+    const at = mediaOf(m);
     const size = `cx="${emu(m.w * fit)}" cy="${emu(m.h * fit)}"`;
-    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before * fit)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before * fit)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${at.n}" name="Image ${at.n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/>${graphic(at, size)}</wp:inline></w:drawing></w:r></w:p>`;
   };
   /** Paragraphe vide et minuscule : Word en demande un après un tableau, et avant lui pour changer de page. */
   const gap = (height: number, extra = "") =>
@@ -257,13 +274,18 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
       `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[...list].join("")}</Relationships>`,
     );
   /** En-tête ou pied écrit dans son propre fichier. Vide, il empêche celui de la section d'avant de se répéter. */
-  const repeat = (kind: "header" | "footer", what: Item[] | undefined, page: "default" | "even" | "first") => {
+  const repeat = (
+    kind: "header" | "footer",
+    what: Item[] | undefined,
+    page: "default" | "even" | "first",
+    behind?: () => string,
+  ) => {
     const name = `${kind}${repeated.length + 1}.xml`;
     repeated.push(name);
     const tag = kind === "header" ? "hdr" : "ftr";
     part = new Set();
     fit = 1;
-    const xml = what?.map(itemXml).join("");
+    const xml = (behind?.() ?? "") + (what?.map(itemXml).join("") ?? "");
     fit = tight;
     files[`word/${name}`] = strToU8(`${HEAD}<w:${tag} ${NS}>${xml || gap(1)}</w:${tag}>`);
     if (part.size) files[`word/_rels/${name}.rels`] = partRels(part);
@@ -271,7 +293,12 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     rels.add(`<Relationship Id="rH${repeated.length}" Type="${REL}/${kind}" Target="${name}"/>`);
     return `<w:${kind}Reference w:type="${page}" r:id="rH${repeated.length}"/>`;
   };
-  const anyTop = sections.some((s) => s.top);
+  /** Le fond commun à toutes les pages de la section. */
+  const shared = (s: Section) => {
+    const [first] = s.backs ?? [];
+    return first && s.backs!.every((b) => b?.bytes === first.bytes) ? first : null;
+  };
+  const anyTop = sections.some((s) => s.top || shared(s));
   const anyBottom = sections.some((s) => s.bottom);
   // Réglage de tout le document : chaque section dit alors ce que portent ses pages paires.
   const facing = sections.some((s) => s.top?.even || s.bottom?.even);
@@ -282,13 +309,15 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     const { margin: m } = s;
     k = Math.min(1, PAGE_MOST / Math.max(s.w, s.h));
     const cover = !!(s.top?.cover || s.bottom?.cover);
+    const same = shared(s);
     const both = (kind: "header" | "footer", what: Repeated | undefined) => {
       const even = what?.even ?? what?.items;
       const opening = what?.cover ? undefined : s.opensEven ? even : what?.items;
+      const behind = kind === "header" && same ? () => backdrop(same, s.w, s.h) : undefined;
       return [
-        repeat(kind, what?.items, "default"),
-        facing ? repeat(kind, even, "even") : "",
-        cover ? repeat(kind, opening, "first") : "",
+        repeat(kind, what?.items, "default", behind),
+        facing ? repeat(kind, even, "even", behind) : "",
+        cover ? repeat(kind, opening, "first", behind) : "",
       ].join("");
     };
     const refs = `${anyTop ? both("header", s.top) : ""}${anyBottom ? both("footer", s.bottom) : ""}`;
@@ -296,7 +325,10 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     const props = `<w:sectPr>${refs}<w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.top?.edge ?? 0)}" w:footer="${tw(s.bottom?.edge ?? 0)}" w:gutter="0"/>${extras}</w:sectPr>`;
     for (const [pi, items] of s.pages.entries()) {
       yield;
-      const fresh = pi ? "<w:pageBreakBefore/>" : "";
+      const own = same ? null : s.backs?.[pi];
+      const turn = pi ? "<w:pageBreakBefore/>" : "";
+      if (own) body.push(backdrop(own, s.w, s.h, turn));
+      const fresh = own ? "" : turn;
       if (!items.length) body.push(gap(1, fresh));
       for (const [i, it] of items.entries()) {
         const extra = i ? "" : fresh;

@@ -13,7 +13,7 @@ import { plainXml } from "./parse";
 import type { Panel } from "./drawings";
 import { findRules, type Rule } from "./ruled";
 import { columnOf, columnsOf, rowGroups } from "./tables";
-import type { Picture, Run } from "./docx";
+import type { Backdrop, Picture, Run } from "./docx";
 
 export type Style = Omit<Run, "text">;
 export type StyledZone = { x0: number; y0: number; x1: number; y1: number; style: Style };
@@ -34,6 +34,8 @@ export type WordPage = {
   blocks: PlacedWord[][][];
   zones: StyledZone[];
   images: PlacedImage[];
+  /** Image de fond, derrière tout le reste. */
+  back?: Backdrop;
   panels?: Panel[];
   /** Page lue par OCR. */
   scan?: boolean;

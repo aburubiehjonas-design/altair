@@ -13,6 +13,7 @@ import { PdfEngineError, qpdfArgFile, runEngine } from "./exec";
 import {
   parsePdfFonts,
   imageShares,
+  isGarbled,
   nativeTextPages,
   scanActiveContent,
   scanByPieces,
@@ -48,6 +49,8 @@ export interface PdfInspection {
   permissions: PdfPermissions;
   /** Pages (numérotées à partir de 1) qui contiennent du texte natif sélectionnable. */
   textPages: number[];
+  /** Pages dont le texte n'est qu'une suite de signes sans sens : à lire dans l'image, comme un scan. */
+  garbledPages: number[];
   /** Caractères de texte natif par page. */
   textChars: number[];
   fonts: FontInfo[];
@@ -115,6 +118,7 @@ export async function inspectPdf(
     encryption: null,
     permissions: { ...PERM_NONE },
     textPages: [],
+    garbledPages: [],
     textChars: [],
     fonts: [],
     imagesCount: 0,
@@ -181,6 +185,7 @@ export async function inspectPdf(
   const pagesCount = json.pages?.length ?? 0;
   const pageTexts = splitPages(txt.stdout.toString("utf8"), pagesCount);
   opts.onText?.(pageTexts);
+  const garbledPages = pageTexts.flatMap((t, i) => (isGarbled(t) ? [i + 1] : []));
   const textChars = pageTexts.map((t) => t.replace(/\s+/g, "").length);
   // Peu de texte : c'est la place prise par les images qui dit si la page est un scan.
   let shares: number[] = [];
@@ -202,7 +207,8 @@ export async function inspectPdf(
       : null,
     permissions,
     textChars,
-    textPages: nativeTextPages(textChars, shares),
+    textPages: nativeTextPages(textChars, shares).filter((n) => !garbledPages.includes(n)),
+    garbledPages,
     fonts: parsePdfFonts(fontsOut.stdout.toString("utf8")),
     imagesCount: (json.pages ?? []).reduce((s, p) => s + (p.images?.length ?? 0), 0),
     attachments: Object.values(json.attachments ?? {}).map((a) => a.preferredname ?? a.filespec ?? "pièce jointe"),
