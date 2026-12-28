@@ -13,6 +13,7 @@
  * - Avis dans une autre langue : réponse écrite dans cette langue et envoyée sans relecture, sauf fait grave (25/12/2026).
  */
 
+import { memoize } from "@/lib/cache/memo";
 import { graveAnywhere, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
 import { foreignGrave, otherGrave } from "./replies-foreign";
@@ -471,14 +472,14 @@ const SLOW_BILL =
 const ABSENT_STAFF =
   /\b(?:waiters?|waitress(?:es)?|servers?|staff|he|she|they|everyone|owner|manager|bartender) (?:just |then |simply |completely )?(?:disappeared|went missing)\b(?! with\b)/g;
 
-/** Contrôles d'une réponse avant publication sans relecture. */
-export function checkAutoReply(
-  review: { rating: number; text: string | null; translation?: string | null },
-  reply: string,
-  establishment?: string,
-): AutoReplyCheck {
-  const markers = leftoverMarkers(reply);
-  const wrongRatings = ratingMismatch(reply, review.rating, establishment);
+interface ReviewToCheck {
+  rating: number;
+  text: string | null;
+  translation?: string | null;
+}
+
+/** Ce que l'avis dit à lui seul, quelle que soit la réponse : sujets graves, mots inhabituels, langue. */
+function readReview(review: ReviewToCheck) {
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
   // « rất » veut dire « très » en vietnamien : ce n'est pas un rat.
   const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");
@@ -514,6 +515,25 @@ export function checkAutoReply(
   // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
   const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;
   const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
+  return { low, language, other, topics, unusual };
+}
+
+/**
+ * Des centaines de tournures sont cherchées dans chaque avis, et les mêmes avis sont relus à chaque ouverture de l'accueil et du
+ * rapport marketing : une lecture est gardée tant que la note, le texte et la traduction sont les mêmes (C10-147).
+ */
+const keptReading = memoize((review: string) => {
+  const [rating, text, translation] = JSON.parse(review) as [number, string | null, string | null];
+  return readReview({ rating, text, translation });
+}, 5000);
+
+/** Contrôles d'une réponse avant publication sans relecture. */
+export function checkAutoReply(review: ReviewToCheck, reply: string, establishment?: string): AutoReplyCheck {
+  const markers = leftoverMarkers(reply);
+  const wrongRatings = ratingMismatch(reply, review.rating, establishment);
+  const { low, language, other, topics, unusual } = keptReading(
+    JSON.stringify([review.rating, review.text, review.translation ?? null]),
+  );
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
   if (wrongRatings.length)
@@ -528,7 +548,7 @@ export function checkAutoReply(
     hold.push(
       `${low ? `avis ${review.rating === 3 ? "mitigé" : "négatif"}` : "avis positif qui contient peut-être un reproche"}, mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
     );
-  return { hold, markers, wrongRatings, topics, language };
+  return { hold, markers, wrongRatings, topics: [...topics], language };
 }
 
 /**

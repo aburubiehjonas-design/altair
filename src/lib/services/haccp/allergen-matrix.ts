@@ -5,6 +5,7 @@
  * L'information reste sous la responsabilité de l'exploitant. Un produit sans allergène déclaré et non vérifié est « à vérifier » :
  * en interne il est nommé ; sur la page publique, le plat n'est jamais présenté comme convenant (« demandez au personnel »).
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -30,17 +31,36 @@ export type MatrixDish = {
   undeclared: string[];
 };
 
-/** Calcul sans contrôle de droits (l'appelant le fait) : carte vendue, hors préparations de base et fiches archivées. */
-export async function allergenDishesUnchecked(
-  organizationId: string,
-  dbx: DB = defaultDb,
-): Promise<{
-  dishes: MatrixDish[];
-  unpriced: string[];
-  updatedAt: Date | null;
+export interface AllergenDishes {
+  readonly dishes: readonly MatrixDish[];
+  readonly unpriced: readonly string[];
+  readonly updatedAt: Date | null;
   /** Produits aux allergènes non vérifiés utilisés par la carte, pour les ouvrir d'un clic (C03-266). */
-  toVerify: { id: string; name: string }[];
-}> {
+  readonly toVerify: readonly { id: string; name: string }[];
+}
+
+/**
+ * Calcul sans contrôle de droits (l'appelant le fait) : carte vendue, hors préparations de base et fiches archivées. Refait
+ * seulement quand une fiche, une de ses lignes ou un produit change (C10-148) : l'accueil le relit à chaque ouverture.
+ */
+export async function allergenDishesUnchecked(organizationId: string, dbx: DB = defaultDb): Promise<AllergenDishes> {
+  if (dbx !== defaultDb) return readAllergenDishes(organizationId, dbx);
+  return KEPT_DISHES.lire(
+    organizationId,
+    () =>
+      empreinteDe(
+        dbx,
+        [schema.recipes, schema.recipeLines, schema.recipeVersions, schema.purchaseItems].map((table) => ({
+          table,
+          where: eq(table.organizationId, organizationId),
+        })),
+      ),
+    () => readAllergenDishes(organizationId, dbx),
+  );
+}
+const KEPT_DISHES = new LectureGardee<AllergenDishes>((v) => v.dishes.length + v.unpriced.length + v.toVerify.length);
+
+async function readAllergenDishes(organizationId: string, dbx: DB): Promise<AllergenDishes> {
   const ctx = { organizationId } as AccessContext;
   const graph = await loadRecipeGraphUnchecked(ctx, dbx);
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
