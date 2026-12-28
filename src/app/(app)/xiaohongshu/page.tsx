@@ -7,7 +7,13 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
-import { getXhsProfile, listXhsCancelled, listXhsOlder, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
+import {
+  getXhsProfile,
+  listXhsCancelled,
+  listXhsOlder,
+  listXhsPosts,
+  xhsWarnings,
+} from "@/lib/services/marketing/xiaohongshu";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { ActionForm } from "@/components/ui/action-form";
@@ -34,6 +40,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
     manage ? listXhsCancelled(s.ctx, est.id, now) : Promise.resolve([]),
     listXhsOlder(s.ctx, est.id, now),
   ]);
+  const toCheck = await xhsWarnings(s.ctx, est.id, waiting, now);
   const monday = addDaysIso(today, -weekdayOf(today));
   const week = DAYS.map((l, i) => ({ l, day: addDaysIso(monday, i) }));
   const dayOf = (p: { publishedAt: Date | null; scheduledAt: Date }) => parisDay(p.publishedAt ?? p.scheduledAt);
@@ -127,6 +134,11 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
                     {p.source !== "manuel" && ", préparée par ALTAIR"}
                     {late && p.status !== "programmee" && <strong className="text-warning"> · heure passée</strong>}
                   </p>
+                  {toCheck.has(p.id) && (
+                    <p className="text-sm font-medium text-warning" data-xhs-check>
+                      {toCheck.get(p.id)}
+                    </p>
+                  )}
                   {past && (
                     <p className="text-sm font-medium text-warning" data-xhs-past>
                       {past}
