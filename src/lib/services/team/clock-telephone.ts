@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { randomBytes } from "node:crypto";
 import { eq, and, or, exists, sql, inArray, isNull, asc } from "drizzle-orm";
 import { z } from "zod";
@@ -207,7 +208,8 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
         isNull(schema.employees.archivedAt),
       ),
     )
-    .orderBy(asc(schema.establishments.name));
+    .orderBy(asc(schema.establishments.name))
+    .then((l) => rangerParNom(l, (x) => x.est));
   const out = [];
   // Même journée et mêmes pointages que `record` : service de nuit fini après 5 h, pointages hors ligne en attente compris.
   // Sinon l'écran propose « Arrivée » et le serveur la refuse.

@@ -7,6 +7,7 @@ import { punchQr } from "@/lib/services/team/clock-qr";
 import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures";
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
+import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { updateMyContact } from "@/lib/services/team/employee-space";
 import { uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-fichiers";
 import { saveMyAvailability } from "@/lib/services/team/employee-file";
@@ -41,6 +42,7 @@ const gestes: Record<string, (...a: never[]) => Promise<unknown>> = {
   withdrawMyFile,
   requestAbsence,
   requestProfileCorrection,
+  tellMissingOut,
   cancelAbsenceRequest,
   saveMyAvailability,
   requestAdvance,

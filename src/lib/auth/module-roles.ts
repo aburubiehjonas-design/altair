@@ -209,3 +209,12 @@ export function moduleAccessOf(
     return { code: d.code, label: d.label, tone: d.tone, level };
   });
 }
+
+/**
+ * Cet accès n'ouvre aucun des modules affichés du compte (C07-187) : la personne ne verrait presque rien. « Mon espace »
+ * (planning, absences) vient avec RH & Planning et suffit à un salarié ; Administratif est toujours affiché.
+ */
+export const sansModuleAffiche = (perms: ReadonlySet<string>, packs: readonly PackCode[]): boolean =>
+  moduleAccessOf(perms, packs).every((m) => m.level === "aucun") &&
+  !perms.has("compliance.view") &&
+  !(packs.includes("rh") && perms.has("self.view"));

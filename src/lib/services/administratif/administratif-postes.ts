@@ -3,6 +3,7 @@
  * concernés se retrouvent par l'intitulé de leur contrat (RH) : rien n'est saisi deux fois. La signature passe par les demandes de
  * signature existantes (Mon espace › Documents) et ne vaut que pour la version signée.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { openPdf } from "@/lib/pdf-engine/open-pdf";
@@ -101,7 +102,14 @@ export async function staffOf(
     .from(E)
     .innerJoin(K, eq(K.employeeId, E.id))
     .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)))
-    .orderBy(asc(E.lastName), asc(E.firstName), asc(K.startDate));
+    .orderBy(asc(E.lastName), asc(E.firstName), asc(K.startDate))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
   const by = new Map<string, (typeof rows)[number]>();
   for (const r of rows) {
     // Terminé, ou dirigeant non salarié : pas de fiche de poste.
@@ -261,7 +269,14 @@ async function movedAway(ctx: AccessContext, sheet: Sheet, all: Sheet[], today: 
         isNull(E.archivedAt),
       ),
     )
-    .orderBy(asc(E.lastName), asc(E.firstName));
+    .orderBy(asc(E.lastName), asc(E.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
   const still = new Set(
     rows.filter((r) => (!r.end || r.end >= today) && sheetFor(r.position, all)?.id === sheet.id).map((r) => r.id),
   );

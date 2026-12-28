@@ -1250,6 +1250,44 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Votre responsable a pu le retirer ou le déplacer. Regardez l'état de votre demande dans Absences et vos notifications, puis parlez-lui avant de partir.",
   },
   {
+    // Tour 142 : souffrir au travail ne donnait rien. Visite à la demande du salarié : Code du travail, R4624-34.
+    words: [
+      "je suis épuisé",
+      "je suis épuisée",
+      "burn out",
+      "mal au dos",
+      "je craque",
+      "je n'en peux plus du travail",
+      "trop de stress",
+      "je dors plus",
+    ],
+    unless: ["glissé", "tombé", "tombée", "accident", "blessé", "blessée", "chute"],
+    text: "Ne restez pas seul avec ça : parlez-en à votre médecin. Vous pouvez aussi demander une visite à la médecine du travail, à tout moment. Son numéro est dans « Affichage du restaurant », dans Documents.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    // Service-Public F1688 et `team/planning.ts` (R3163-2).
+    words: [],
+    when: (asked) =>
+      / (?:mineur|mineure|1[4-7] an) /.test(asked) && / (?:nuit|minuit|soir|tard|heure|finir|fini|22|23) /.test(asked),
+    unless: ["pause"],
+    text: "À 16 ou 17 ans, pas de travail entre 22 h et 6 h. Dans un restaurant, l'inspection du travail peut autoriser jusqu'à 23 h 30, jamais plus tard. Avant 16 ans, la limite est 20 h. Un horaire dépasse ? Dites-le à votre responsable.",
+  },
+  {
+    words: ["7 jours sur 7", "travailler 7 jours", "travaille 7 jours", "sept jours sur sept", "travailler sept jours"],
+    text: "La loi interdit de faire travailler quelqu'un plus de 6 jours par semaine. Montrez votre planning à votre responsable. Rien ne change ? L'inspection du travail peut vous aider.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    words: ["acompte a été annulé", "acompte annulé", "versement annulé", "versement a été annulé"],
+    text: "Votre responsable a annulé ce versement : l'argent n'arrivera pas. Demandez-lui pourquoi, puis refaites une demande si besoin.",
+    guide: "demander-un-acompte",
+  },
+  {
+    words: ["congé a disparu", "congés ont disparu", "congé a été enlevé", "congé a été retiré", "enlevé mon congé"],
+    text: "Votre responsable a pu le retirer ou le déplacer. Regardez l'état de votre demande dans Absences et vos notifications, puis parlez-lui avant de partir.",
+  },
+  {
     words: [
       "payé en retard",
       "payée en retard",

@@ -4,6 +4,7 @@
  * correction) est borné, motivé et tracé ; la remise d'une récompense retire N visites du solde.
  * Rien n'est envoyé au client ; aucune valeur monétaire n'est attribuée aux récompenses.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { allFor } from "@/lib/db/concurrency";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -333,7 +334,8 @@ export async function customerLoyalty(ctx: AccessContext, customerId: string, to
     .from(lp)
     .innerJoin(schema.establishments, eq(schema.establishments.id, lp.establishmentId))
     .where(and(eq(lp.organizationId, ctx.organizationId), inArray(lp.establishmentId, ests)))
-    .orderBy(schema.establishments.name);
+    .orderBy(schema.establishments.name)
+    .then((l) => rangerParNom(l, (x) => x.establishment));
   const out = [];
   for (const { p, establishment } of programs) {
     const x = (await counts(ctx.organizationId, p, today, [customerId], dbx)).get(customerId) ?? {

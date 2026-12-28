@@ -43,7 +43,7 @@ export function EstablishmentScope({
   }, []);
 
   const key = searchKey(q);
-  const montre = (name: string) => !key || searchKey(name).includes(key);
+  const montre = (name: string) => key.split(" ").every((m) => searchKey(name).includes(m));
   const cocher = (oui: boolean) => {
     const cases = [...(cadre.current?.querySelectorAll<HTMLInputElement>('input[name="establishmentIds"]') ?? [])];
     const noms = new Map(ests.map((e) => [e.id, e.name]));

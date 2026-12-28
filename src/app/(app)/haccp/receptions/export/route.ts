@@ -49,6 +49,7 @@ export async function GET(req: Request) {
     "Emballage",
     "Étiquetage",
     "Produit conforme",
+    "Note du produit",
     "Décision",
     "Action corrective",
     "Commentaire",
@@ -91,8 +92,9 @@ export async function GET(req: Request) {
                   l.packagingOk ? "ok" : "abîmé",
                   l.labelOk ? "ok" : "absent",
                   l.conform ? "oui" : "non",
+                  cell(l.note),
                 ]
-              : ["", "", "", "", "", "", "", "", c.conform ? "oui" : "non"]),
+              : ["", "", "", "", "", "", "", "", c.conform ? "oui" : "non", ""]),
             cell(decisionLabel(c.decision)),
             cell(c.correctiveAction),
             cell(c.comment),

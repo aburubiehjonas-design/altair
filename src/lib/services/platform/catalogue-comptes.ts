@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { inArray, and, isNull, eq, sql, asc } from "drizzle-orm";
 import { z } from "zod";
@@ -90,7 +91,7 @@ export async function supplierAccountsUnscoped(userId: string, supplierId: strin
         sql`${schema.organizations.modulePacks} ? 'achats'`,
       ),
     )
-    .orderBy(asc(sql`lower(${schema.organizations.name})`));
+    .orderBy(asc(ordreNom(schema.organizations.name)));
   const used = await accountsBySupplier(
     dbx,
     [supplierId],
@@ -345,7 +346,7 @@ export async function listOrganizationSuppliersUnscoped(
     .select({ id: S().id, name: S().name, family: S().family, hiddenAt: S().hiddenAt })
     .from(S())
     .where(isNull(S().archivedAt))
-    .orderBy(asc(sql`lower(coalesce(${S().family}, 'zzz'))`), asc(sql`lower(${S().name})`));
+    .orderBy(asc(ordreNom(sql`coalesce(${S().family}, 'zzz')`)), asc(ordreNom(S().name)));
   const assigned = await dbx
     .select({ id: schema.platformSupplierAssignments.supplierId })
     .from(schema.platformSupplierAssignments)

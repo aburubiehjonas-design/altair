@@ -22,6 +22,10 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   // « Sucre glace » était rangé avec les glaces, « Fond de veau » avec les viandes (C03-252).
   ["sucre glace", "candy"],
   ["fonds? de (?:veau|volaille|boeuf|canard)|fumet de poisson", "jar"],
+  // « Araignée de porc » est un morceau de viande, pas un crabe (C03-387).
+  ["araignees? de (?:porc|boeuf|veau|cochon)", "cut-of-meat"],
+  // Il ne se mange pas : rangé en épicerie à cause du mot « sel ».
+  ["sels? (?:pour |d |de )?(?:lave[ -]vaisselle|adoucisseur|regenerant)", "soap"],
   ["glacon|glace pilee", "ice"],
   ["glace|sorbet|creme glacee", "soft-ice-cream"],
   ["champagne|cremant|prosecco|cava|mousseux", "bottle-with-popping-cork"],
@@ -167,6 +171,16 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
     "jack daniels?|absolut|havana club|bombay sapphire|bacardi|smirnoff|grey goose|hendricks?|tanqueray|johnnie walker|chivas|ballantines?|jameson|captain morgan|chartreuse|suze|pernod|malibu|kahlua|disaronno|jose cuervo|patron silver",
     "tumbler-glass",
   ],
+  // Noms courants encore sans famille (C03-387).
+  ["rosette|salami|speck|guanciale|cervelas|knack|pastrami|lard|mettwurst", "meat-on-bone"],
+  ["nugget(?!s? (?:vegeta|vegan|de fromage|de ble))|cordons? bleus?|poularde|poule", "chicken"],
+  ["bar (?:entier|sauvage|d elevage|portion)", "fish"],
+  ["potatoes|rostis?", "potato"],
+  ["combava", "lemon"],
+  ["ras el hanout|zaatar|sumac|garam masala|colombo|bicarbonate|pectine|herbes de provence", "jar"],
+  ["deca|decafeine", "hot-beverage"],
+  ["(?:pastilles?|poudre) (?:pour )?lave[ -]vaisselle", "soap"],
+  ["pics? (?:a|en|de) (?:brochettes?|bois|bambou)|cure[ -]dents?", "takeout-box"],
 ];
 
 /** Mot entier, pluriel en s ou x accepté (« tomates », « choux ») ; « gin » ne prend pas « gingembre ». */

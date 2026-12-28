@@ -541,6 +541,14 @@ describe("lecture d'un document déposé", () => {
       ],
       ["Certificat de dégraissage\nCertificat valable jusqu'au 03/03/2028", "hotte", null, "2028-03-03"],
       [
+        "Permis d'exploitation\nOrganisme, agrément préfectoral valable jusqu'au 01/01/2026\nPermis valable dix ans\nFait à Paris, le 06/03/2025",
+        "permis",
+        "2025-03-06",
+        "2035-03-06",
+      ],
+      ["Certificat huiles usagées\nCollecte le 02/11/2026", "huile", "2026-11-02", null],
+      ["Rapport extincteurs\nProchain passage le 02/11/2027", "ext", null, "2027-11-02"],
+      [
         "Bail commercial. Le preneur fournit une assurance valable pour un an\nFait à Paris, le 15 mars 2024",
         "bail",
         "2024-03-15",

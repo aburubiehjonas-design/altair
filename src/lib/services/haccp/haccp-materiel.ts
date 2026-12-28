@@ -231,6 +231,7 @@ async function settleIssuesOf(tx: Parameters<Parameters<DB["transaction"]>[0]>[0
 export async function setEquipmentArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const before = await loadEquipment(ctx, id, dbx);
+  if (!!before.archivedAt === archived) return;
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.equipment)

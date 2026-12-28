@@ -4,7 +4,15 @@ import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
-import { ABSENCE_KINDS, addDays, freeParts, overlapsPart, blocksLeave, postedAbsencesText } from "@/lib/team/planning";
+import {
+  ABSENCE_KINDS,
+  addDays,
+  freeParts,
+  overlapsPart,
+  blocksLeave,
+  maxAbsenceDays,
+  postedAbsencesText,
+} from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -19,7 +27,7 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 import { absenceRequestMail, absenceDecisionMail, keptDaysText } from "@/lib/mail/messages";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { contractEndedBefore } from "@/lib/team/hr";
-import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
+import { holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
 import {
   isoDate,
@@ -130,7 +138,10 @@ export async function requestAbsence(
   if (v.startDate > `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`)
     throw new SpaceError(`Le ${frDay(v.startDate)} est dans plus de deux ans : vérifiez l'année.`);
   const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
-  if (days > MAX_REQUEST_DAYS) throw new SpaceError(`${MAX_REQUEST_DAYS} jours au maximum par demande.`);
+  // Même durée que la pose par le responsable : un congé sans solde peut durer plus de deux mois (C02-279).
+  const max = maxAbsenceDays(v.kind);
+  if (days > max)
+    throw new SpaceError(max > 62 ? "Un an au maximum par demande." : `${max} jours au maximum par demande.`);
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
   // Après la fin du contrat, le planning refuse déjà les shifts : la demande n'avait plus de sens et restait à trier.
   const ended = contractEndedBefore(await contractDates(ctx.organizationId, me.id, dbx), end);
@@ -457,6 +468,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
         .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
         .from(P)
         .where(and(during, inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))])))
+        .orderBy(asc(P.date), desc(P.part))
     : [];
   const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
     withVisibleKinds(

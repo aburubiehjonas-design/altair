@@ -76,6 +76,9 @@ const FR_DAY = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "di
 /** Rang du jour de la semaine, 0 = lundi. */
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 export const zhDate = (day: string) => `${Number(day.slice(5, 7))}月${Number(day.slice(8, 10))}日`;
+/** Dates d'une fermeture telles qu'écrites dans le texte chinois : « 12月24日至12月26日 ». */
+export const closureDates = (from: string, to: string) =>
+  from === to ? zhDate(from) : `${zhDate(from)}至${zhDate(to)}`;
 /** « 24 décembre », et « 1er janvier » pour le premier du mois. */
 export const frDate = (day: string) =>
   new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })
@@ -226,7 +229,7 @@ export function propose(s: Subject, f: XhsFacts, turn = 0): Proposal {
     own = [{ zh: e.tag, fr: e.fr }];
   } else if (s.kind === "fermeture") {
     const one = s.from === s.to;
-    const days = one ? zhDate(s.from) : `${zhDate(s.from)}至${zhDate(s.to)}`;
+    const days = closureDates(s.from, s.to);
     const daysFr = one ? `le ${frDate(s.from)}` : `du ${frDate(s.from)} au ${frDate(s.to)}`;
     label = `fermeture ${one ? "du" : ""} ${one ? frDate(s.from) : daysFr}`.replace(/\s+/g, " ");
     title = fit(`通知｜${days}${one ? "休息一天" : "休息"}`, `通知｜${zhDate(s.from)}起休息`);

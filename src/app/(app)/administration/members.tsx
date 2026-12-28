@@ -4,7 +4,7 @@ import "./roles.css";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { waitingFirst } from "@/lib/auth/members-order";
-import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
+import { effectivePermissions, ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/account/members";
 import { sensitiveAdded } from "@/lib/auth/permission-catalog";
 import {
@@ -15,6 +15,7 @@ import {
   MODULE_ACCESS_LABEL,
   describeModuleRoles,
   moduleAccessOf,
+  sansModuleAffiche,
   type ModuleRoles,
 } from "@/lib/auth/module-roles";
 import type { PackCode } from "@/lib/modules/packs";
@@ -117,6 +118,8 @@ function ModuleRolesField({
   allowedLevels?: Record<string, readonly string[]>;
 }) {
   const defs = MODULE_ROLES.filter((d) => packs.includes(d.code));
+  // Un module masqué n'a pas de carte : son niveau repart tel quel, sinon l'enregistrement le retirait sans le dire (C07-186).
+  const masques = MODULE_ROLES.filter((d) => !packs.includes(d.code) && roles[d.code]);
   // Audit rôles RO-01 (21/12) : seuls les rôles qui ne dépassent pas les droits de l'appelant sont proposés (le serveur refuse les autres).
   const full = allowedRoles ?? GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
   const choix = (
@@ -157,6 +160,11 @@ function ModuleRolesField({
               </li>
             ))}
           </ul>
+          {sansModuleAffiche(new Set(ROLE_PERMISSIONS[r]), packs) && (
+            <p className="mt-2 font-semibold text-warning" data-role-sans-module>
+              Ce rôle n&apos;ouvre aucun de vos modules affichés : la personne ne verrait presque rien.
+            </p>
+          )}
           <p className="mt-2 text-muted">
             Pour choisir module par module, choisissez « Aucun : rôles par module » dans Rôle complet.
           </p>
@@ -214,6 +222,12 @@ function ModuleRolesField({
             </div>
           ))}
         </div>
+        {masques.map((d) => (
+          <p key={d.code} className="mt-2 text-xs text-muted" data-module-masque={d.code}>
+            <input type="hidden" name={`mr_${d.code}`} value={roles[d.code]} />
+            {d.label} est masqué pour tout le compte : l&apos;accès de cette personne à ce module est gardé.
+          </p>
+        ))}
       </fieldset>
       {role === null && (
         <details className="text-sm">
@@ -374,6 +388,14 @@ export function MembersCard({
                 )}
                 {m.self && <span className="text-xs text-muted">(vous)</span>}
                 <FineBadges member={m} />
+                {sansModuleAffiche(
+                  effectivePermissions(m.role, m.permissionsAdded ?? [], m.permissionsRemoved ?? []),
+                  packs,
+                ) && (
+                  <Badge tone="warning" className="max-sm:whitespace-normal">
+                    n&apos;ouvre aucun module affiché
+                  </Badge>
+                )}
                 {m.viaGroup && (
                   <Badge tone="info" data-via-group>
                     gérant du groupe, réglé par l&apos;équipe ALTAIR

@@ -19,12 +19,16 @@ export const SALAIRE_DE = "Salaire d'une personne";
 export const sansRedite = (b: Bloc): Bloc => (b.aSavoir ? { ...b, aSavoir: uniquesTexte(b.aSavoir) } : b);
 
 /** « Combien la brasserie a fait hier » : « hier », la plus longue suite de mots qui ne dit qu'une période. */
+/** « Premier semestre », « T2 » : aussi des mots de période, que l'on déplace en entier et jamais à moitié (C19-425). */
+const RANG_DE_PERIODE =
+  /(?<= |^)(?:(?:premiere?|deuxieme|seconde?|troisieme|quatrieme|\d(?:er|e|eme)) )?(?:semestre|trimestre)(?= |$)|(?<= |^)t[1-4](?= |$)/g;
+export const queDesMotsDePeriode = (texte: string) => seulementPeriode(texte.replace(RANG_DE_PERIODE, "trimestre"));
 export function motsDePeriode(texte: string, today: string): string {
   const mots = normaliser(texte).split(" ");
   for (let n = mots.length; n > 0; n--)
     for (let i = 0; i + n <= mots.length; i++) {
       const bout = mots.slice(i, i + n).join(" ");
-      if (seulementPeriode(bout) && lirePeriode(bout, today)) return bout;
+      if (queDesMotsDePeriode(bout) && lirePeriode(bout, today)) return bout;
     }
   return "";
 }

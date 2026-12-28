@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { allFor } from "@/lib/db/concurrency";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
@@ -184,7 +185,7 @@ export async function listSuppliers(
         opts.includeArchived && opts.includeDeleted ? undefined : isNull(schema.suppliers.deletedAt),
       ),
     )
-    .orderBy(asc(sql`lower(${schema.suppliers.name})`));
+    .orderBy(asc(ordreNom(schema.suppliers.name)));
 }
 
 export async function getSupplier(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

@@ -42,7 +42,7 @@ export default async function ProductionSheetPage({
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <PrintButton pdf={`/menus/${r.id}/fabrication/pdf?portions=${wanted.toString()}`} />
-              <Link href={`/menus/${r.id}`} className="text-sm text-muted hover:text-fg">
+              <Link href={`/menus/${r.id}`} className="text-sm text-muted hover:text-fg max-sm:hidden">
                 ← Fiche technique
               </Link>
             </div>

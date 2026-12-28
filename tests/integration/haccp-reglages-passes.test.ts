@@ -115,6 +115,21 @@ describe("réglages d'un jour passé", () => {
     expect((await attendus("2026-12-16"))[1]).toBe(1);
   });
 
+  it("C01-401 : un poste supprimé n'est plus attendu le jour de son retrait", async () => {
+    await vide();
+    const t = await saveCleaningTask(A.ctx, null, { zoneId: zone, name: "Four", frequency: "jour" });
+    const row = await depuis(T, t.id);
+    await db
+      .update(T)
+      .set({ archivedAt: new Date("2026-12-10T10:00:00Z") })
+      .where(eq(T.id, t.id));
+    // « Supprimer » n'écrit que la fiche d'avant au journal.
+    await change(t.id, "2026-12-10T10:00:00Z", row, null as never, "cleaning_task.archive");
+    const vus = [];
+    for (const d of ["09", "10", "11"]) vus.push((await attendus(`2026-12-${d}`))[1]);
+    expect(vus).toEqual([1, 0, 0]);
+  });
+
   it("C01-202 : le jour de fermeture change : les semaines d'avant gardent l'ancien, le premier réglage vaut pour le passé", async () => {
     const S = schema.haccpDaySettings;
     const ouverts = async () =>

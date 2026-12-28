@@ -26,6 +26,7 @@ const CONTAINERS: Record<string, string> = {
   cse: "caisse",
   pack: "pack",
   packs: "pack",
+  pk: "pack",
   ctn: "carton",
   cart: "carton",
   cartons: "carton",
@@ -45,6 +46,8 @@ const CONTAINERS: Record<string, string> = {
   barquette: "barquette",
   barquettes: "barquette",
   barq: "barquette",
+  bq: "barquette",
+  bqt: "barquette",
   plateau: "plateau",
   plateaux: "plateau",
   palette: "palette",
@@ -99,6 +102,11 @@ const PACKS = new Set([
 const MEASURES: Record<string, readonly [unit: string, times: string]> = {
   kgs: ["kg", "1"],
   grs: ["g", "1"],
+  // Codes d'unité internationaux des fichiers de grossistes et des factures électroniques.
+  kgm: ["kg", "1"],
+  grm: ["g", "1"],
+  mlt: ["ml", "1"],
+  clt: ["cl", "1"],
   kilogrammes: ["kg", "1"],
   t: ["kg", "1000"],
   tonne: ["kg", "1000"],

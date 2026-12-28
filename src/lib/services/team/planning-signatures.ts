@@ -8,6 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
@@ -581,7 +582,14 @@ async function periodEmployees(ctx: AccessContext, establishmentId: string, star
     .from(schema.employees)
     .leftJoin(schema.users, eq(schema.users.id, schema.employees.userId))
     .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids)))
-    .orderBy(asc(schema.employees.lastName), asc(schema.employees.firstName));
+    .orderBy(asc(schema.employees.lastName), asc(schema.employees.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
 }
 
 /** État d'un salarié pour une période : sa signature, sinon (semaine) celles des mois qui la couvrent, sinon l'envoi. */

@@ -46,7 +46,7 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
         title={`Tarifs ${sup.name}`}
         description={`Photo, PDF ou Excel du fournisseur : ALTAIR reconnaît vos produits et signale toute hausse de plus de ${fmtThreshold(threshold)} % avant d'appliquer les prix.`}
         actions={
-          <Link href={`/fournisseurs/${id}`} className="text-sm text-muted hover:text-fg">
+          <Link href={`/fournisseurs/${id}`} className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← {sup.name}
           </Link>
         }

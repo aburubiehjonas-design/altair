@@ -1089,6 +1089,7 @@ export const groupReceivedPriceLists = (adminUserId: string, groupId: string, db
             mailId: schema.priceListMailResults.mailId,
             status: schema.priceListMailResults.status,
             applied: schema.priceListMailResults.applied,
+            reviewedAt: schema.priceListMailResults.reviewedAt,
             org: schema.organizations.name,
           })
           .from(schema.priceListMailResults)

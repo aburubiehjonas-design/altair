@@ -3,12 +3,14 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { toldOuts } from "@/lib/services/team/tell-missing-out";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { buildSessions, NIGHT_SERVICE_MAX_MS, parisHHMM, workedMinutes, type ClockKind } from "@/lib/team/clock";
 import { addDays } from "@/lib/team/planning";
 
 export interface MyClockDay {
   day: string;
+  establishmentId: string;
   /** Restaurant du pointage, seulement si le mois en compte plusieurs. */
   place: string | null;
   sessions: { start: string; end: string | null; breakMinutes: number }[];
@@ -22,6 +24,10 @@ export interface MyClockDay {
   /** Pointés sans réseau, pas encore acceptés : ils ne comptent pas dans les heures. */
   waiting: number;
   removed: number;
+  /** Un seul départ manque : le salarié peut dire son heure (tour 125). */
+  missingOut: boolean;
+  /** Heure de départ déjà dite au responsable, pas encore ajoutée. */
+  toldOut: string | null;
 }
 
 export async function myClockDays(
@@ -56,7 +62,7 @@ export async function myClockDays(
   const several = new Set(rows.map((r) => r.est)).size > 1;
   const groups = new Map<string, typeof rows>();
   for (const r of rows) groups.set(`${r.day}|${r.est}`, [...(groups.get(`${r.day}|${r.est}`) ?? []), r]);
-  return [...groups.values()]
+  const days = [...groups.values()]
     .map((ev) => {
       const valid = ev.filter((x) => x.status !== "annule");
       const { sessions, issues } = buildSessions(valid.map((x) => ({ kind: x.kind as ClockKind, at: x.at })));
@@ -66,6 +72,7 @@ export async function myClockDays(
       const open = sessions.filter((x) => !x.end).length;
       return {
         day: ev[0]!.day,
+        establishmentId: ev[0]!.est,
         place: several ? ev[0]!.place : null,
         sessions: sessions.map((x) => ({
           start: parisHHMM(x.start),
@@ -78,7 +85,16 @@ export async function myClockDays(
         added: valid.filter((x) => x.source === "manuel").length,
         waiting: valid.filter((x) => x.status === "a_valider").length,
         removed: ev.length - valid.length,
+        missingOut: !running && open === 1,
+        toldOut: null as string | null,
       };
     })
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  const told = await toldOuts(
+    ctx.organizationId,
+    me.id,
+    days.filter((d) => d.missingOut).map((d) => d.day),
+    dbx,
+  );
+  return days.map((d) => (d.missingOut ? { ...d, toldOut: told.get(`${d.day}|${d.establishmentId}`) ?? null } : d));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 
@@ -31,7 +31,7 @@ export function SupplierDrawer({
 }) {
   const [ids, setIds] = useState(selected);
   const [q, setQ] = useState("");
-  const list = suppliers.filter((x) => !q.trim() || trouve(x.name, q));
+  const list = suppliers.filter((x) => !q.trim() || trouveMots(x.name, q));
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"

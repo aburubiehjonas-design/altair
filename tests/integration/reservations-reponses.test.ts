@@ -146,6 +146,18 @@ describe("répondre à une réservation", () => {
     await act(p.id, "arrivee");
     expect((await row(p.id)).arrivedAt).toEqual(p.startsAt);
     expect((await upcomingReservations(A.ctx, est, TODAY)).toRecord).toEqual([]);
+    // Notée par erreur après coup : la ligne reste visible, « Corriger » la remet dans les venues à noter (tour 142).
+    const list = () => upcomingReservations(A.ctx, est, TODAY);
+    expect((await list()).recorded.map((r) => [r.id, r.status])).toEqual([[p.id, "arrivee"]]);
+    expect(await act(p.id, "confirmee")).toMatchObject({ status: "success" });
+    expect((await list()).recorded).toEqual([]);
+    await act(p.id, "no_show");
+    expect((await list()).recorded.map((r) => [r.id, r.status])).toEqual([[p.id, "no_show"]]);
+    expect((await list()).toRecord).toEqual([]);
+    await act(p.id, "confirmee");
+    expect((await list()).toRecord.map((r) => r.id)).toEqual([p.id]);
+    expect(await mails("hier@example.com")).toEqual([]);
+    await act(p.id, "arrivee");
   });
 
   it("une demande au-delà de 14 jours se voit et compte dans « À confirmer »", async () => {

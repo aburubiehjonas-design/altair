@@ -116,6 +116,8 @@ describe("banque", () => {
 
   it("classement à la main, règle appliquée aux opérations à classer, rapprochement manuel puis retrait", async () => {
     const { rows } = await listTransactions(A.ctx, { establishmentId: est, q: "CHQ" });
+    const mots = await listTransactions(A.ctx, { establishmentId: est, q: "opération  ancienne" });
+    expect(mots.rows.map((x) => x.label)).toEqual(["ANCIENNE OPERATION"]);
     await setCategory(A.ctx, rows[0]!.id, "entretien", "Plombier");
     const r = await addRule(
       A.ctx,

@@ -6,7 +6,7 @@ import { and, isNull, sql } from "drizzle-orm";
 import { groupBy } from "@/lib/cache/memo";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { fmtDateTime, frDate } from "@/lib/format/date-heure";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
 import {
@@ -87,7 +87,7 @@ export async function clientList(
     ? all.filter(
         (x) =>
           [x.name, x.ownerEmail ?? "", ...x.cities, ...x.groups, ...x.emails, ...x.companies].some((v) =>
-            trouve(v, q),
+            trouveMots(v, q),
           ) || matchesNumber(q, x.phones, x.numbers),
       )
     : all;

@@ -1,6 +1,6 @@
 "use client";
 /** Formulaire « Nouvelle absence » du volet. */
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { HolidayHint } from "../holiday-hint";
 import { useState } from "react";
 import { cn } from "@/components/ui/cn";
@@ -23,7 +23,7 @@ export function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () =>
   const [until, setUntil] = useState(cell.date);
   const [part, setPart] = useState("journee");
   const [note, setNote] = useState("");
-  const match = (k: { label: string }) => !q || trouve(k.label, q);
+  const match = (k: { label: string }) => !q || trouveMots(k.label, q);
   const frequent = FREQUENT_ABSENCE_KINDS.map((c) => ABSENCE_KINDS.find((k) => k.code === c)!).filter(match);
   const others = [...ABSENCE_KINDS]
     .filter((k) => !(FREQUENT_ABSENCE_KINDS as readonly string[]).includes(k.code))

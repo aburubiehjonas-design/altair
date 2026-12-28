@@ -166,6 +166,28 @@ export const ABSENT_ALL_DAY_KINDS: ReadonlySet<string> = new Set(
       ].includes(c),
   ),
 );
+/**
+ * Jours posés en une fois. 62 au plus, contre une année tapée de travers ; un an pour les motifs qui durent : un congé maternité
+ * (16 semaines) ou un long arrêt se posait en plusieurs fois (C02-279).
+ */
+export const maxAbsenceDays = (kind: string): number =>
+  [
+    "maladie",
+    "maladie_pro",
+    "accident_travail",
+    "accident_trajet",
+    "conge_maternite",
+    "conge_adoption",
+    "conge_parental",
+    "conge_naissance_supp",
+    "presence_parentale",
+    "proche_aidant",
+    "sans_solde",
+    "temps_partiel_therapeutique",
+    "chomage_partiel",
+  ].includes(kind)
+    ? 366
+    : 62;
 /** Une demande acceptée remplace un repos hebdomadaire ou une indisponibilité, jamais une autre absence déjà posée (C02-074). */
 export const blocksLeave = (existing: string, requested: string): boolean =>
   ![requested, "repos_hebdo", "indisponibilite"].includes(existing);
@@ -176,6 +198,9 @@ export const absenceCoversShift = (part: string, s: { startTime: string; endTime
     ? s.startTime < "14:00" && s.endTime <= "16:00" && s.endTime > s.startTime
     : part === "apres_midi" && s.startTime >= "14:00");
 export const overlapsPart = (a: string, b: string): boolean => a === b || a === "journee" || b === "journee";
+/** Absent toute la journée : d'un bloc, ou un matin et un après-midi de motifs différents (C02-278). */
+export const absentAllDay = (parts: readonly string[]): boolean =>
+  parts.includes("journee") || (parts.includes("matin") && parts.includes("apres_midi"));
 /** Parties de la journée encore libres pour une absence `part`, une fois retirées celles déjà prises. */
 export function freeParts<P extends "journee" | "matin" | "apres_midi">(
   part: P,
@@ -568,7 +593,9 @@ export function checkEmployeeWeek(
       });
   }
   // Audit RH v0.631 : absence d'une demi-journée et shift le même jour, à vérifier (pas de chevauchement connu des heures).
-  for (const a of absences.filter((x) => x.employeeId === employeeId && x.part !== "journee" && days.includes(x.date)))
+  const ownAbsences = absences.filter((x) => x.employeeId === employeeId && days.includes(x.date));
+  const allDay = new Set(days.filter((d) => absentAllDay(ownAbsences.filter((x) => x.date === d).map((x) => x.part))));
+  for (const a of ownAbsences.filter((x) => !allDay.has(x.date)))
     if (mine.some((x) => x.date === a.date))
       out.push({
         employeeId,
@@ -576,9 +603,7 @@ export function checkEmployeeWeek(
         level: "warning",
         message: `Shift le ${shortDate(a.date)} et ${absenceLabel(a.kind).toLowerCase()} (${a.part === "matin" ? "matin" : "après-midi"}) : vérifiez que les horaires ne se recouvrent pas`,
       });
-  for (const a of absences.filter(
-    (x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date),
-  )) {
+  for (const a of ownAbsences.filter((x) => allDay.has(x.date))) {
     if (mine.some((x) => x.date === a.date))
       out.push({
         employeeId,

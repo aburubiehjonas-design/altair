@@ -2,7 +2,7 @@
 /** Fenêtre « Générer un document » de la fiche salarié : choix du modèle, champs propres au modèle, aperçu et envoi. */
 import { suggestedDocTitle } from "@/lib/team/contract-checks";
 import { MonthInput } from "@/components/ui/month-input";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { openAppFile } from "@/components/shell/store-app-files";
 import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -262,7 +262,7 @@ export const modelesAffiches = <T extends Pick<DocModel, "value" | "label" | "de
   models: T[],
   q: string,
   value: string,
-) => models.filter((x) => x.value === value || trouve(`${x.label} ${x.detail}`, q));
+) => models.filter((x) => x.value === value || trouveMots(`${x.label} ${x.detail}`, q));
 
 export function GenerateDocumentForm({
   employeeId,

@@ -4,7 +4,7 @@
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
 import { HIDDEN_ABSENCE, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { LectureParPortee } from "@/lib/cache/empreinte";
@@ -309,7 +309,9 @@ export async function leaveCounters(
       and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.establishmentId, allowed)),
     );
   const q = (input.search ?? "").trim().toLowerCase();
-  const found = q ? people.filter((p) => trouve(`${p.firstName} ${p.lastName} ${p.birthName} ${p.team}`, q)) : people;
+  const found = q
+    ? people.filter((p) => trouveMots(`${p.firstName} ${p.lastName} ${p.birthName} ${p.team}`, q))
+    : people;
   const rows = await computeFor(ctx, found, today, dbx);
   const filter = input.filter ?? "en_cours";
   return rows

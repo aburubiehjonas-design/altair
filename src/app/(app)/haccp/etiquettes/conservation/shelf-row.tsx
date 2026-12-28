@@ -1,4 +1,5 @@
 "use client";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 import { deNom } from "@/lib/format/lieu";
 import { memo, startTransition, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { FormState } from "@/components/ui/action-form";
@@ -159,7 +160,7 @@ const ShelfRow = memo(function ShelfRow({
         </button>
         {s.message && (
           <span
-            className={`text-xs ${s.status === "success" ? "text-success" : "text-danger"}`}
+            className={`text-xs ${{ success: "text-success", warning: "text-warning", danger: "text-danger" }[tonReponse(s.status, s.message)]}`}
             role={s.status === "error" ? "alert" : "status"}
           >
             {s.message}

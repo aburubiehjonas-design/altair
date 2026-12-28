@@ -84,6 +84,7 @@ export default async function GooglePostPage({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Contenu
           p={p}
+          correct={manage && ready.ready && p.status === "publie" && !!p.googleName}
           library={
             library && {
               ...library,

@@ -43,6 +43,8 @@ function cellLabel(r: MonthViewRow, c: MonthViewCell) {
     return `${day} : ${c.text}${c.times.length ? ` (${hours(c.times)})` : ""}${c.half ? `, ${gridStyle(c.half).label.toLowerCase()} une demi-journée` : ""}`;
   if (c.style === "off") return `${day} : hors contrat`;
   if (c.style === "rest") return c.text ? `${day} : repos` : `${day} : rien de prévu`;
+  if (c.half)
+    return `${day} : ${gridStyle(c.style).label.toLowerCase()} le matin, ${gridStyle(c.half).label.toLowerCase()} l'après-midi`;
   return `${day} : ${gridStyle(c.style).label.toLowerCase()}${c.halfDay ? " (demi-journée)" : ""}`;
 }
 
@@ -280,7 +282,10 @@ function Cell({ r, c, team, href }: { r: MonthViewRow; c: MonthViewCell; team: s
   );
   const style =
     g && c.text && c.style !== "off"
-      ? { background: g.bg, color: g.fg }
+      ? {
+          background: c.half ? `linear-gradient(90deg, ${g.bg} 50%, ${gridStyle(c.half).bg} 50%)` : g.bg,
+          color: c.half ? undefined : g.fg,
+        }
       : c.half
         ? { background: `linear-gradient(90deg, ${gridStyle(c.half).bg} 50%, transparent 50%)` }
         : undefined;

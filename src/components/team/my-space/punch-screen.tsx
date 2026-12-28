@@ -13,8 +13,12 @@ import { PhonePunch } from "@/app/(app)/moi/pointer/phone";
 /** Arrivée d'hier sans départ : quoi toucher selon que le service est fini ou non. */
 const EveNotice = () => (
   <p className="mt-3 text-sm" data-eve>
-    Votre départ d&apos;hier n&apos;est pas pointé. Vous commencez un nouveau service ? Touchez « Arrivée » : votre
-    responsable corrigera l&apos;heure d&apos;hier.
+    Votre départ d&apos;hier n&apos;est pas pointé. Vous commencez un nouveau service ? Touchez « Arrivée », puis dites
+    votre heure d&apos;hier dans{" "}
+    <Link href="/mon-planning/heures" className="text-accent underline">
+      Mes heures
+    </Link>
+    .
   </p>
 );
 

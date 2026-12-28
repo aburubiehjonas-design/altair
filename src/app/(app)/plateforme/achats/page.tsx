@@ -1,4 +1,4 @@
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
@@ -54,7 +54,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
     a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr"),
   );
   const matching = items.filter(
-    (i) => (!q || trouve(`${i.name} ${i.family ?? ""}`, q)) && (sp.masques === "1" || !i.hiddenAt),
+    (i) => (!q || trouveMots(`${i.name} ${i.family ?? ""}`, q)) && (sp.masques === "1" || !i.hiddenAt),
   );
   const shown = matching.filter((i) => !sp.famille || (i.family ?? NO_FAMILY) === sp.famille);
   // Catégories (familles) avec leur nombre de produits, pour naviguer d'un clic (demande du porteur, 06/12/2026).
