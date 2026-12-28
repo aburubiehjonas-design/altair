@@ -98,7 +98,7 @@ beforeEach(() => {
 describe("commande groupée", () => {
   it("envoi interrompu : le dit, ne propose plus une date refusée, et n'affirme pas que rien n'est parti (C12-261)", async () => {
     const html = await groupPage(group("draft", [order("Un", "sent"), order("Deux", "draft")]));
-    expect(html).toContain("Envoi interrompu : 1 bon est déjà validé");
+    expect(html).toContain("Envoi interrompu\u00a0: 1 bon est déjà validé");
     expect(html).not.toContain("[dater|");
     expect(html).toContain("Annuler le reste");
     expect(html).not.toContain("Rien n&#x27;a encore été envoyé");
@@ -112,7 +112,9 @@ describe("commande groupée", () => {
   it("restaurant fermé le jour livré : signalé aussi après l'envoi, plus une fois reçu (C12-262)", async () => {
     h.closed = ["2027-01-09"];
     const html = await groupPage(group("sent", [order("Un", "sent", "2027-01-09"), order("Deux", "sent")]));
-    expect(html).toContain("Restaurant noté fermé le jour de la livraison : Un le 09/01/2027. Demandez un autre jour");
+    expect(html).toContain(
+      "Restaurant noté fermé le jour de la livraison\u00a0: Un le 09/01/2027. Demandez un autre jour",
+    );
     expect(await groupPage(group("sent", [order("Un", "received", "2027-01-09")]))).not.toContain("noté fermé");
   });
   it("tous les bons annulés : ne demande plus de compléter des bons (C12-264)", async () => {
