@@ -103,8 +103,9 @@ describe("C06-363 : les questions sur le registre ont leur réponse, et non les 
     ["Combien de temps garder le registre des accidents ?", "Garder les accidents notés"],
     ["On n'a pas de gaz, comment l'enlever ?", "Pas de gaz ou pas de hotte ici"],
     ["Les issues de secours doivent faire quelle largeur ?", "La largeur des sorties"],
+    // Un relevé d'hygiène a sa propre réponse depuis le tour 159 (C06-367).
+    ["J'ai mis la mauvaise date sur le contrôle de température", "Corriger un relevé de température"],
     // Ces phrases gardent leur réponse d'avant.
-    ["J'ai mis la mauvaise date sur le contrôle de température", null],
     ["Combien de temps garder un poulet cuit ?", null],
     ["Combien de sorties d'argent ce mois ?", null],
     ["Le technicien a une réservation", null],

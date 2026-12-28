@@ -11,6 +11,23 @@ const HYGIENE =
 
 export const REGLES_REGISTRE: readonly RegleDite[] = [
   {
+    // « J'ai mal noté la date du contrôle des frigos » : un relevé d'hygiène, et non une ligne du registre de sécurité.
+    si: [
+      mots(
+        "(?:mal|pas bien) (?:note|ecrit|mis|saisi|tape|rempli)|trompee? (?:de |d |dans |sur )|erreur (?:de|sur|dans)|mauvaise? (?:date|jour|heure)",
+      ),
+      mots("date|jour|heure"),
+      mots("frigos?|temperatures?|chambres? froides?|congelateurs?"),
+    ],
+    dit: {
+      titre: "Corriger un relevé de température",
+      texte:
+        "Un relevé garde l'heure où il a été noté : sa date ne se change pas. S'il est faux, ouvrez l'historique des températures, touchez « Annuler » à côté du relevé et écrivez le motif, puis notez la bonne température dans les relevés du jour. Le relevé annulé reste visible.",
+      page: { href: "/haccp/temperatures", label: "Ouvrir l'historique des températures" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [
       mots(
         "(?:rapports?|electriciens?|controleurs?|techniciens?|verificateurs?|commission|bureau de controle) (?:\\w+ ){0,7}(?:non conformes?|pas conformes?|non conformites?|reserves?|avis defavorable)",

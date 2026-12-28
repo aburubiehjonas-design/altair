@@ -8,10 +8,12 @@ import { db } from "@/lib/db/pool";
 import { dueState } from "@/lib/business-docs/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { type Reponse } from "@/lib/ialtair/reponse";
+import { estPointSecurite } from "@/lib/ialtair/securite-dites";
 import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { trainingsDigest, trainingsDue } from "@/lib/services/administratif/administratif-formations";
+import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
 import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
-import { SITES_MAX } from "@/lib/services/steering/ialtair-commun";
+import { LIGNES_MAX, SITES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
 import { bloc, blocDefinition, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 
@@ -52,7 +54,8 @@ const A_REFAIRE = lire(
 const HYGIENE = lire("hygiene|haccp|alimentaire|sanitaire");
 
 /** La question porte sur l'état du document unique, ou sur les personnes formées ; `null` pour tout le reste. */
-export function preventionDemandee(texte: string): "duerp" | "secouristes" | "formations" | null {
+export function preventionDemandee(texte: string): "point" | "duerp" | "secouristes" | "formations" | null {
+  if (estPointSecurite(texte)) return "point";
   // « Qui doit repasser la formation incendie ? » : ce qui est à renouveler, et non la règle.
   if (FORMATIONS.test(texte) && A_REFAIRE.test(texte) && !HYGIENE.test(texte)) return "formations";
   if (DUERP.test(texte) && DERNIERE_VERSION.test(texte) && !/(?<= |^)(?:faut|doit|dois)(?= |$)/.test(texte))
@@ -110,6 +113,51 @@ async function formes(e: Echange, id: string, secouristes: boolean): Promise<str
     : dits;
 }
 
+/**
+ * « La sécurité, on en est où ? » : les points de la carte « À faire » du registre, les plus pressés d'abord. La question donnait
+ * le compte rendu des ventes, le stock ou rien (C06-365).
+ */
+async function pointSecurite(e: Echange, c: Cloture, sites: { id: string; name: string }[], total: number) {
+  const lus = await Promise.all(
+    sites.map(async (s) => ({
+      nom: s.name,
+      points: await safetyPoints(e.ctx, s.id, { rh: e.vue.view.packs.includes("rh"), today: e.today }),
+    })),
+  );
+  const seul = lus.length === 1;
+  const tous = lus
+    .flatMap((x) => x.points.map((p) => ({ ...p, nom: x.nom })))
+    .sort((a, b) => Number(b.late) - Number(a.late));
+  const retard = tous.filter((p) => p.late).length;
+  return c.fin(
+    [
+      bloc({
+        sujet: "documents",
+        titre: "Point sécurité",
+        portee: seul ? sites[0]!.name : total > SITES_MAX ? `${SITES_MAX} établissements` : "tous les établissements",
+        texte: tous.length
+          ? `${pluriel(tous.length, "point")} à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
+          : "Rien à faire en ce moment, d'après le registre de sécurité, les documents et les pannes notés dans ALTAIR.",
+        ...(tous.length
+          ? {
+              points: tous
+                .slice(0, LIGNES_MAX)
+                .map((p) => `${seul ? "" : `${p.nom} : `}${p.label}, ${p.detail}${p.late ? " (en retard)" : ""}`),
+            }
+          : {}),
+        certitude: "sure",
+        sources: ["Administratif › Registre de sécurité"],
+        aSavoir: [
+          ...(tous.length > LIGNES_MAX ? [`${tous.length - LIGNES_MAX} autres points sont dans le registre.`] : []),
+          ...(total > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${total}.`] : []),
+        ],
+        liens: [{ href: "/administratif/securite#a-faire", label: "Ouvrir la liste À faire" }],
+      }),
+    ],
+    [],
+  );
+}
+
 export async function repondrePrevention(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, compte } = e;
   const regle = regleSecurite(e.ditBrut) ?? regleSecurite(l.texte);
@@ -133,6 +181,9 @@ export async function repondrePrevention(e: Echange, c: Cloture): Promise<Repons
   const choisis = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!choisis.length) return null;
   const sites = choisis.slice(0, SITES_MAX);
+  // Sans le droit d'ouvrir le registre, la question suit son chemin habituel.
+  if (quoi === "point")
+    return hasPermission(ctx, "compliance.view") ? pointSecurite(e, c, sites, choisis.length) : null;
   const lus = await Promise.all(
     sites.map(async (s) => ({
       nom: s.name,

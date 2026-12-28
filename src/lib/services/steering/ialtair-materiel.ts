@@ -89,7 +89,7 @@ const REMPLACER = lire(
 );
 /** Une pièce se change sans remplacer l'appareil. */
 const PIECE = lire("huiles?|filtres?|joints?|ampoules?|produits?|sel|bacs?|temperature|reglages?");
-const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|combien|emplacements?|nombre");
+const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|(?:est|sont) ou|combien|emplacements?|nombre");
 const REGLE = lire("obligatoires?|oblige\\w*|faut|doit|dois|tous les|cout\\w*|prix|acheter|loi|norme|m2|panne");
 const SECOURS: readonly (readonly [RegExp, string])[] = [
   [lire("extincteurs?"), "extincteur"],
