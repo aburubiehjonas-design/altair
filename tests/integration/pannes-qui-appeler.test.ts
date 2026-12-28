@@ -89,6 +89,29 @@ describe("qui appeler pour une panne (C06-130)", () => {
       { name: "Froid Fictif SAS", phone: "01 99 00 45 99", why: "Devis validé" },
     ]);
   });
+  it("dépanneur noté sans numéro : la dernière société venue est proposée aussi (C06-364)", async () => {
+    await saveEquipmentDetails(A.ctx, fridge, { servicePartner: "Glace Fictive" });
+    const visit = await recordIntervention(
+      A.ctx,
+      {
+        equipmentId: fridge,
+        performedOn: "2026-12-02",
+        kind: "preventive",
+        provider: "Froid Fictif",
+        description: "Entretien",
+      },
+      now,
+    );
+    expect((await call()).map((c) => [c.name, c.phone])).toEqual([
+      ["Glace Fictive", null],
+      ["Froid Fictif", "01 99 00 45 10"],
+    ]);
+    // Le dépanneur a un numéro : lui seul, comme avant.
+    await saveEquipmentDetails(A.ctx, fridge, { servicePartner: "Glace Fictive", servicePhone: "0199004598" });
+    expect((await call()).map((c) => c.name)).toEqual(["Glace Fictive"]);
+    await cancelIntervention(A.ctx, visit.id, "Saisie par erreur");
+    await saveEquipmentDetails(A.ctx, fridge, { servicePartner: "Froid Fictif", servicePhone: "0199004599" });
+  });
   it("un autre compte n'y accède pas", async () => {
     await expect(whoToCall(B.ctx, await getIssue(A.ctx, issueId))).rejects.toThrow();
   });
