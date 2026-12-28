@@ -80,7 +80,7 @@ export function GapCard({
   canManage,
 }: {
   row: Row;
-  /** Sonde hors plage : durée et température extrême, pour décider de garder ou de jeter. */
+  /** Écart de température : ce qu'il a duré et jusqu'où, pour décider de garder ou de jeter. */
   panne?: string;
   estId: string;
   gap?: Gap;
