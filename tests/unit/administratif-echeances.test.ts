@@ -6,6 +6,7 @@ import {
   reminderText,
   remindersOf,
   stillCurrent,
+  alreadyFiled,
   stillValid,
   type DatedDoc,
 } from "@/lib/administratif/echeances";
@@ -93,6 +94,22 @@ describe("renouvellement en avance (C05-105)", () => {
     expect(stillValid(docs, "2027-02-01")).toEqual([{ until: "2027-01-14" }]);
     expect(stillValid(docs, "2027-01-14")).toEqual([]);
     expect(stillValid(docs, "")).toEqual([]);
+  });
+});
+
+describe("papier déjà là (C05-167)", () => {
+  const docs = [{ issued: "2027-01-05", expires: "2028-01-04" }];
+  const none = { same: [], newer: [] };
+  it("mêmes dates : peut-être le même papier ; plus ancien : le bon reste en place", () => {
+    expect(alreadyFiled(docs, { issuedOn: "2027-01-05", expiresOn: "2028-01-04" })).toEqual({ same: docs, newer: [] });
+    expect(alreadyFiled(docs, { issuedOn: "2027-01-05", expiresOn: "" }).same).toEqual(docs);
+    expect(alreadyFiled(docs, { issuedOn: "2026-01-05", expiresOn: "2027-01-04" })).toEqual({ same: [], newer: docs });
+    expect(alreadyFiled([{ issued: "2027-01-05" }], { issuedOn: "2025-03-01", expiresOn: "" }).newer).toHaveLength(1);
+  });
+  it("papier plus récent, ou dates inconnues : rien à dire", () => {
+    expect(alreadyFiled(docs, { issuedOn: "2028-01-02", expiresOn: "2029-01-04" })).toEqual(none);
+    expect(alreadyFiled(docs, { issuedOn: "", expiresOn: "" })).toEqual(none);
+    expect(alreadyFiled([{}], { issuedOn: "2027-01-05", expiresOn: "" })).toEqual(none);
   });
 });
 
