@@ -17,13 +17,10 @@ import {
   updateEmployer,
 } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
-import {
-  requestSignature,
-  runSignatureReminders,
-  sendSignatureCode,
-  signDocument,
-  SignatureError,
-} from "@/lib/services/team/signatures";
+import { requestSignature } from "@/lib/services/team/signatures";
+import { runSignatureReminders } from "@/lib/services/team/signatures-rappels";
+import { sendSignatureCode, signDocument } from "@/lib/services/team/signatures-signataire";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { testPng, testPngDataUrl } from "../fixtures/png";

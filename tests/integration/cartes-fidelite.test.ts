@@ -3,14 +3,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { and, asc, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  anonymizeCustomer,
-  createCustomer,
-  getCustomer,
-  listCustomers,
-  mergeCustomers,
-  setConsent,
-} from "@/lib/services/reservations/customers";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
+import { createCustomer, getCustomer, listCustomers, setConsent } from "@/lib/services/reservations/customers";
+import { mergeCustomers } from "@/lib/services/reservations/customers-doublons";
 import { knownClients } from "@/lib/services/marketing/lead-clients";
 import { runAccountClosures } from "@/lib/services/account/account-closure";
 import { customerLoyalty, loyaltyOverview, saveProgram } from "@/lib/services/marketing/loyalty";

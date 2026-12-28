@@ -29,7 +29,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
-import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { openDaysOf } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { makeTenant, resetTestDatabase } from "./helpers";

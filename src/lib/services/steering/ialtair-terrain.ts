@@ -33,7 +33,7 @@ import { goodsHt } from "@/lib/finance/purchases-check";
 import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
 import { purchasesSummary, priceHistory } from "@/lib/services/purchasing/purchases-analyse";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
-import { offerComparison } from "@/lib/services/purchasing/supplier-offers";
+import { offerComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";

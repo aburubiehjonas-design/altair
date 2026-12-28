@@ -8,7 +8,8 @@ import { createCustomer, updateCustomer } from "@/lib/services/reservations/cust
 import { createEmployee } from "@/lib/services/team/team";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
-import { requestSignature, resendSignature, sendSignatureCode } from "@/lib/services/team/signatures";
+import { requestSignature, resendSignature } from "@/lib/services/team/signatures";
+import { sendSignatureCode } from "@/lib/services/team/signatures-signataire";
 import { createPayslipBatch, distributePayslipBatch } from "@/lib/services/team/payslip-batches";
 import { approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { cancelRegisterEntry } from "@/lib/services/compliance/registers";

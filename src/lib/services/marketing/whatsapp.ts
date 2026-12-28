@@ -14,7 +14,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isFrenchLandline, waNumber } from "@/lib/whatsapp/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers-effacement";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";

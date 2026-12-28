@@ -16,7 +16,8 @@ import { holesOf, lateSalesNotice, missingSales, salesHolesNotice, salesRhythm }
 import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { getOperatingResult, loadOperatingInputs } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { loadOperatingInputs } from "@/lib/services/steering/reporting-entrees";
 import { monthsShortOfPurchases } from "@/lib/services/finance/purchases-short";
 import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";

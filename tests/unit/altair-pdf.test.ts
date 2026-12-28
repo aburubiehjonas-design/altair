@@ -25,7 +25,7 @@ import { inkRatio, qcVerdict, samplePages } from "@/lib/pdf-engine/qc";
 import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
-import { applyEdits } from "@/lib/pdf-engine/tools";
+import { applyEdits } from "@/lib/pdf-engine/tools-edit";
 import { parseBbox, redactionHits } from "@/lib/pdf-engine/redact";
 import { parseTesseractTsv } from "@/lib/pdf-engine/helpers";
 import type { PreparedPdf } from "@/lib/pdf-engine/prepare";

@@ -27,12 +27,14 @@ import {
 } from "@/lib/services/administratif/administratif-postes";
 import {
   addAccident,
-  addSafetyDevice,
-  archiveSafetyDevice,
   cancelAccident,
   eraseOldAccidents,
+} from "@/lib/services/administratif/administratif-registre-accidents";
+import {
+  addSafetyDevice,
+  archiveSafetyDevice,
   updateSafetyDevice,
-} from "@/lib/services/administratif/administratif-registre";
+} from "@/lib/services/administratif/administratif-registre-equipements";
 import { controlByCode } from "@/lib/administratif/catalogue";
 import { fillPostingFields, listPostings, markPostingsPosted } from "@/lib/services/compliance/compliance-postings";
 import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";

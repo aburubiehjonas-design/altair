@@ -16,7 +16,7 @@ import { nonConformFrom, nonConformLink, type NonConformCounts } from "@/lib/hac
 import { dueBeforeCreation, openSlots, readingSlots, toMinutes } from "@/lib/haccp/now";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { openDaysOf } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 

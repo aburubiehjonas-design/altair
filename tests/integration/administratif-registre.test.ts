@@ -11,23 +11,24 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
 import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
 import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import { accidentsPdf, safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import {
-  accidentsPdf,
   accidentsToErase,
   eraseOldAccidents,
   addAccident,
-  addSafetyDevice,
-  archiveSafetyDevice,
   cancelAccident,
   listAccidents,
   correctAccident,
   restoreAccident,
+} from "@/lib/services/administratif/administratif-registre-accidents";
+import {
+  addSafetyDevice,
+  archiveSafetyDevice,
   restoreSafetyDevice,
   retiredSafetyDevices,
-  safetyRegister,
-  safetyRegisterPdf,
   updateSafetyDevice,
-} from "@/lib/services/administratif/administratif-registre";
+} from "@/lib/services/administratif/administratif-registre-equipements";
+import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import {
   addRegisterEntry,

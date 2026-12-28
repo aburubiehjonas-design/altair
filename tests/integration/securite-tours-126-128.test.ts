@@ -13,7 +13,8 @@ import {
   saveDuerpRisk,
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
-import { recordIntervention, reportIssue } from "@/lib/services/compliance/maintenance";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";

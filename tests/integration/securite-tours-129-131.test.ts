@@ -9,7 +9,7 @@ import {
   alreadyTrained,
   updateSafetyTraining,
 } from "@/lib/services/administratif/administratif-formations";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addIssueNote, addPrecision, issueNotes } from "@/lib/services/compliance/maintenance-suivi";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createEmployee } from "@/lib/services/team/team";

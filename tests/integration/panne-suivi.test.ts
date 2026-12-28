@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { reportIssue, setIssueStatus } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addIssueNote, issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";

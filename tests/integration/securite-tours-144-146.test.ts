@@ -11,7 +11,8 @@ import { depositPiece, editDocument, setDocumentDates } from "@/lib/services/adm
 import { addSafetyTraining } from "@/lib/services/administratif/administratif-formations";
 import { addDocumentDetailed } from "@/lib/services/finance/business-docs";
 import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
-import { recordIntervention, saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { visitDay } from "@/lib/services/compliance/maintenance-passages";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { addStarterEquipment } from "@/lib/services/haccp/haccp-materiel";

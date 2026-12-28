@@ -28,7 +28,7 @@ import {
 import { servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { lastSalesImport } from "@/lib/services/steering/reporting";
+import { lastSalesImport } from "@/lib/services/steering/reporting-commun";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 /**

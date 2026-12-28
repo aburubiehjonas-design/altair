@@ -37,7 +37,7 @@ import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { liveBookingText } from "@/lib/services/reservations/booking-channels";
-import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers-effacement";
 import { NO_DELIVERY, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
 import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
 import { STAMP_LABEL, STAMP_VISIT_HOURS, stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";

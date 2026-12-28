@@ -24,11 +24,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  closeForCancelledSourceTx,
-  openCorrectiveActionTx,
-  closeForSettledLotsTx,
-} from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { HaccpError } from "@/lib/haccp/errors";

@@ -16,10 +16,10 @@ import {
   closeForCancelledSourceTx,
   closeCorrectiveAction,
   decideCorrectiveAction,
-  openCorrectiveActionTx,
   reportCorrectiveAction,
-  runCorrectiveReminders,
 } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
 import { recordLabVisit, setLabResult } from "@/lib/services/haccp/lab-sampling";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

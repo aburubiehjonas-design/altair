@@ -18,7 +18,8 @@ import {
   DoubleCountDecisionError,
   setDoubleCountDecision,
 } from "@/lib/services/finance/expenses";
-import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";

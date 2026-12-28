@@ -8,13 +8,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  grantableRolesFor,
-  inviteMember,
-  listMembers,
-  removeMember,
-  updateMember,
-} from "@/lib/services/account/members";
+import { grantableRolesFor, listMembers, removeMember, updateMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

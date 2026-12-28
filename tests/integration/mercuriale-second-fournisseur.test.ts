@@ -11,7 +11,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { createProduct, getProduct } from "@/lib/services/purchasing/products";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { applyPriceList, previewPriceList, recentPriceChanges } from "@/lib/services/purchasing/price-import";
-import { offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { parisToday } from "@/lib/services/purchasing/stock";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -12,13 +12,9 @@ import { saveCompetitors } from "@/lib/services/marketing/social-engagement";
 import { changeSocialSettings, rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { marketingToday } from "@/lib/services/marketing/today";
-import {
-  linkXhsAccount,
-  listXhsPosts,
-  prepareXhsPosts,
-  saveXhsSettings,
-  xhsPhotosManquantes,
-} from "@/lib/services/marketing/xiaohongshu";
+import { linkXhsAccount, saveXhsSettings, xhsPhotosManquantes } from "@/lib/services/marketing/xiaohongshu";
+import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu-publications";
+import { prepareXhsPosts } from "@/lib/services/marketing/xiaohongshu-auto";
 import { setPaused } from "@/lib/services/steering/automations";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

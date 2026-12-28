@@ -36,7 +36,7 @@ import {
   supplierLink,
 } from "@/lib/services/purchasing/price-requests";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
-import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

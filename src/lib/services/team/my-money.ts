@@ -23,7 +23,8 @@ import {
   type ProfitCompareMode,
   type ProfitGranularity,
 } from "@/lib/finance";
-import { getOperatingResult, getTicketMetrics } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getTicketMetrics } from "@/lib/services/steering/reporting-ventes";
 import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 import { priceRiseRecipes } from "@/lib/services/purchasing/price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/finance/profit";

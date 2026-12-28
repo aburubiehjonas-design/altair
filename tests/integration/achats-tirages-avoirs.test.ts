@@ -7,7 +7,7 @@ import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { creditLineAmount, suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
-import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
+import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
 import { Money } from "@/lib/finance";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";

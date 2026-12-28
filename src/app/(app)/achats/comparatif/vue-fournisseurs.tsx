@@ -1,7 +1,7 @@
 /** Comparatif des achats, vue « Par fournisseur ». */
 import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import Link from "next/link";
-import { supplierComparison } from "@/lib/services/purchasing/supplier-offers";
+import { supplierComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { cn } from "@/components/ui/cn";

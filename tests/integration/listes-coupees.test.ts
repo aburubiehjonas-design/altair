@@ -6,7 +6,7 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
 import { readingsByEquipment } from "@/lib/services/haccp/haccp-temperatures";
-import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
 import { establishmentProducts } from "@/lib/services/haccp/product-recalls";
 import { listItemRefs, listTrackedItemNames } from "@/lib/services/purchasing/purchases-read";
 import { repondre } from "@/lib/services/steering/ialtair";

@@ -6,9 +6,14 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addAccident, correctAccident, sameAccident } from "@/lib/services/administratif/administratif-registre";
+import {
+  addAccident,
+  correctAccident,
+  sameAccident,
+} from "@/lib/services/administratif/administratif-registre-accidents";
 import { workGearPdf } from "@/lib/services/administratif/administratif-remises";
-import { correctIssue, reportIssue, saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { correctIssue, reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { addRegisterEntry, alreadyThatDay, correctRegisterEntry } from "@/lib/services/compliance/registers";
 import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { createEmployee } from "@/lib/services/team/team";

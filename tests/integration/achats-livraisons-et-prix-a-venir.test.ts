@@ -11,7 +11,8 @@ import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { parisToday } from "@/lib/services/purchasing/stock";
-import { offerComparison, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { parseMappingScope } from "@/lib/services/purchasing/sales-recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

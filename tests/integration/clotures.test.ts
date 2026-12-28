@@ -32,7 +32,8 @@ import {
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { monthBounds } from "@/lib/services/finance/period-guard";
 import { monthsShortOfPurchases, yearPurchasesGap } from "@/lib/services/finance/purchases-short";
-import { getOperatingResult, loadOperatingInputs } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { loadOperatingInputs } from "@/lib/services/steering/reporting-entrees";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

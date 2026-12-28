@@ -1,11 +1,7 @@
 /** Parties de la page Pannes et entretien (découpée au tour 126 de l'audit 360°, chantier 12). */
 import Link from "next/link";
-import type {
-  equipmentRegister,
-  listInterventions,
-  listIssues,
-  retiredEquipment,
-} from "@/lib/services/compliance/maintenance";
+import type { equipmentRegister, retiredEquipment } from "@/lib/services/compliance/maintenance";
+import type { listInterventions, listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import type { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
 import { interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";

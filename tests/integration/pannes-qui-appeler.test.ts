@@ -3,13 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
-import {
-  cancelIntervention,
-  getIssue,
-  recordIntervention,
-  reportIssue,
-  saveEquipmentDetails,
-} from "@/lib/services/compliance/maintenance";
+import { cancelIntervention, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { getIssue } from "@/lib/services/compliance/maintenance-lecture";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { archiveContact, contactDirectory, saveContact } from "@/lib/services/administratif/administratif-annuaire";
