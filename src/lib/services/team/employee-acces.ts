@@ -86,6 +86,13 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     role: m?.role ?? null,
     parts: m ? partsOfMembership(m) : null,
     active: !!m && !u?.disabledAt,
+    /** Son propre accès : ni le retirer ni y changer son mot de passe depuis la fiche (C11-177). */
+    mine: e.userId === ctx.userId,
+    /** Accès qui donne plus de droits que ceux du responsable : aucun bouton, le service le refuserait (C11-177). */
+    outOfReach:
+      !!m &&
+      isAccessKind(m.role) &&
+      [...effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved)].some((p) => !hasPermission(ctx, p)),
     /** Fin de la dernière invitation jamais ouverte, dépassée ou non : l'écran dit quand il faut la renvoyer (C07-069). */
     inviteUntil: inv?.expiresAt ?? null,
     shared,

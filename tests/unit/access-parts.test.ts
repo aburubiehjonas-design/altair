@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ROLE_PERMISSIONS,
@@ -10,6 +11,7 @@ import {
   OFFERED_PARTS,
   accessForParts,
   formParts,
+  givableParts,
   describeParts,
   isPlanningOnly,
   partsOfKind,
@@ -148,5 +150,18 @@ describe("Accès salarié par modules exacts (v0.337)", () => {
     expect(visibleParts([], (p) => p === "/marketing-aujourdhui")).not.toContain("marketing");
     expect(visibleParts(["marketing"], (p) => p === "/marketing-aujourdhui")).toContain("marketing");
     expect(OFFERED_PARTS).not.toContain("espace");
+  });
+
+  it("cases proposées à un responsable : seulement celles que le service lui laisse donner (C11-177)", () => {
+    const ctx = (role: AccessContext["role"]) => ({ role, permissions: null }) as unknown as AccessContext;
+    expect(givableParts(ctx("rh"))).toEqual(["planning", "pointeuse", "rh"]);
+    expect(givableParts(ctx("manager"))).not.toContain("rh");
+    expect(givableParts(ctx("director"))).toEqual([...OFFERED_PARTS]);
+  });
+
+  it("invitation depuis la liste Équipe : Mon planning, jamais l'ancien « Espace salarié » avec l'HACCP (C11-176)", () => {
+    const src = readFileSync("src/app/(app)/equipe/invite-button.tsx", "utf8");
+    expect(src).toContain('name="parts" value="planning"');
+    expect(src).not.toContain('name="kind"');
   });
 });
