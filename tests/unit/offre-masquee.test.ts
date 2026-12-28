@@ -35,6 +35,16 @@ describe("offre payante masquée", () => {
     const page = readFileSync("src/app/inscription/page.tsx", "utf8");
     expect(page.slice(0, page.indexOf("export default"))).not.toMatch(/carte bancaire|gratuit/i);
   });
+  it("notifications et aide des réglages : aucun titre ne parle d'un abonnement à ALTAIR (C07-196)", async () => {
+    const catalog = await import("@/lib/notify/catalog");
+    const text = JSON.stringify(catalog);
+    expect(text).toContain("Tests et messages d'ALTAIR");
+    expect(text).not.toMatch(/votre abonnement|s'abonne\b/);
+    const { themesOf } = await import("@/lib/help/themes");
+    const { HELP_GUIDES } = await import("@/lib/help");
+    const titles = themesOf("reglages", HELP_GUIDES).map((t) => t.title);
+    expect(titles).toContain("Mes restaurants");
+  });
   it("chaque page d'abonnement est fermée, même par son adresse", () => {
     const pages = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

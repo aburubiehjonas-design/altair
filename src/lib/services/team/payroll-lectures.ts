@@ -163,27 +163,31 @@ export async function lireMoisDePaie(
     .where(
       and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.id, establishmentId)),
     );
-  const siblings = own0
-    ? (
-        await dbx
-          .select({ id: schema.establishments.id })
-          .from(schema.establishments)
-          .where(
-            and(
-              eq(schema.establishments.organizationId, ctx.organizationId),
-              eq(schema.establishments.companyId, own0.companyId),
-              ne(schema.establishments.id, establishmentId),
-            ),
-          )
-      ).map((x) => x.id)
+  const others0 = own0
+    ? await dbx
+        .select({ id: schema.establishments.id, companyId: schema.establishments.companyId })
+        .from(schema.establishments)
+        .where(
+          and(
+            eq(schema.establishments.organizationId, ctx.organizationId),
+            ne(schema.establishments.id, establishmentId),
+          ),
+        )
     : [];
+  const siblings = others0.filter((x) => x.companyId === own0!.companyId).map((x) => x.id);
+  // Durées maximales et repos : tous employeurs confondus (L8261-1), comme au planning. Un salarié prêté au restaurant d'une
+  // autre société du groupe pouvait faire 51 h sans aucune alerte (C02-295). Jamais dans le seuil des heures supplémentaires.
+  const otherCompanies = others0
+    .filter((x) => x.companyId !== own0!.companyId && canAccessEstablishment(ctx, x.id))
+    .map((x) => x.id);
+  const elsewhere = [...siblings, ...otherCompanies];
   const hourBank = own0?.hourBank ?? false;
   const cpUnit: LeaveUnit = own0?.cpUnit === "ouvres" ? "ouvres" : "ouvrables";
   // Réglage en vigueur ce mois-là : le changer aujourd'hui ne modifie pas la paie des mois passés (C02-098).
   const overtimeAsRest = (await restRules(ctx.organizationId, dbx)).restOn(establishmentId, month);
   const peopleIds = people.map((p) => p.id);
   const [otherShifts, otherEvents] =
-    siblings.length && peopleIds.length
+    elsewhere.length && peopleIds.length
       ? await Promise.all([
           dbx
             .select(SHIFT_COLUMNS)
@@ -191,7 +195,7 @@ export async function lireMoisDePaie(
             .where(
               and(
                 org,
-                inArray(schema.shifts.establishmentId, siblings),
+                inArray(schema.shifts.establishmentId, elsewhere),
                 inArray(schema.shifts.employeeId, peopleIds),
                 expectedShift(),
                 gte(schema.shifts.date, from),
@@ -204,7 +208,7 @@ export async function lireMoisDePaie(
             .where(
               and(
                 eq(schema.clockEvents.organizationId, ctx.organizationId),
-                inArray(schema.clockEvents.establishmentId, siblings),
+                inArray(schema.clockEvents.establishmentId, elsewhere),
                 inArray(schema.clockEvents.employeeId, peopleIds),
                 gte(schema.clockEvents.day, from),
                 lte(schema.clockEvents.day, to),
@@ -259,7 +263,7 @@ export async function lireMoisDePaie(
   const halfDays = new Set(halfDayRows.map((a) => `${a.employeeId}|${a.date}`));
 
   // Restaurant hors du périmètre de l'utilisateur : ses heures ne sont montrées nulle part.
-  const ownSites = [establishmentId, ...siblings.filter((x) => canAccessEstablishment(ctx, x))];
+  const legalSites = [establishmentId, ...siblings.filter((x) => canAccessEstablishment(ctx, x)), ...otherCompanies];
   return {
     from,
     to,
@@ -274,7 +278,7 @@ export async function lireMoisDePaie(
     cpUnit,
     weekLeave,
     halfDays,
-    ownSites,
+    legalSites,
     servicesDe: (est: string, employeeId: string, day: string) => shiftsBy.get(cell(est, employeeId, day)) ?? [],
     pointagesDe: (est: string, employeeId: string, day: string) => eventsBy.get(cell(est, employeeId, day)) ?? [],
   };

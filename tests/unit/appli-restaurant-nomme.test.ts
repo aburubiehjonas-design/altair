@@ -13,3 +13,9 @@ it("le bandeau dit toujours s'il est sur « Tous »", () => {
     'data-current-all={current === "e:all" ? "true" : "false"}',
   );
 });
+
+it("téléphone couché : la liste des restaurants laisse sa place au nom du module (C07-195)", () => {
+  expect(readFileSync("src/components/shell/restaurant-switcher.tsx", "utf8")).toContain(
+    "max-w-36 md:max-w-56 sm:flex",
+  );
+});

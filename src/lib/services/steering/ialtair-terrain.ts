@@ -1393,14 +1393,27 @@ export async function haccpBilan(d: Demande, lue: PeriodeLue): Promise<Bloc> {
   const total = [...par.values()].reduce((n, x) => n + x.total, 0),
     ecarts = [...par.values()].reduce((n, x) => n + (x.ecarts ?? 0), 0),
     ouvertes = tous.reduce((n, r) => n + r.corrective.open, 0);
+  // Le taux ne porte que sur les registres jugés, et s'arrondit vers le bas : jamais 100 % avec un écart (C01-453).
+  const juges = [...par.values()].reduce((n, x) => n + (x.ecarts === null ? 0 : x.total), 0);
+  const taux = juges
+    ? toDecimal(juges - ecarts)
+        .div(juges)
+        .times(100)
+        .toDecimalPlaces(1, D.ROUND_DOWN)
+    : null;
+  const part = taux ? `${taux.toString().replace(".", ",")} % des contrôles jugés sont conformes` : null;
+  const tauxDemande = part && /(?<= |^)taux(?= |$)/.test(d.texte);
   return blocChiffres("haccp", d, p, {
     titre: "Bilan HACCP",
     texte: total
-      ? `${pluriel(total, "contrôle enregistré", "contrôles enregistrés")}, ${ecarts ? pluriel(ecarts, "écart") : "aucun écart"}.`
+      ? `${tauxDemande ? `${part} : ` : ""}${pluriel(total, "contrôle enregistré", "contrôles enregistrés")}, ${ecarts ? pluriel(ecarts, "écart") : "aucun écart"}.`
       : "Aucun contrôle enregistré sur cette période.",
-    points: ouvertes
-      ? [`${pluriel(ouvertes, "action corrective reste ouverte", "actions correctives restent ouvertes")}.`]
-      : [],
+    points: [
+      ...(part && !tauxDemande ? [`${part}.`] : []),
+      ...(ouvertes
+        ? [`${pluriel(ouvertes, "action corrective reste ouverte", "actions correctives restent ouvertes")}.`]
+        : []),
+    ],
     chiffres: [],
     certitude: total ? "sure" : "absente",
     sources: ["HACCP › registres"],

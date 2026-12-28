@@ -4,6 +4,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireOwnEstablishment } from "@/lib/services/core/scope";
 import { toldOuts, type ToldKind } from "@/lib/services/team/tell-missing-out";
+import { realWorkedMinutes } from "@/lib/team/planning";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import {
   buildSessions,
@@ -38,6 +39,8 @@ export interface MyClockDay {
   /** Une seule fin de pause manque : le salarié peut dire quand il a repris (tour 135). */
   missingBreakEnd: boolean;
   toldBreakEnd: string | null;
+  /** Heures retenues par le responsable quand elles ne sont pas celles des pointages (tour 136), sinon null. */
+  validated: { minutes: number; breakMinutes: number; hours: string[] } | null;
 }
 
 export async function myClockDays(
@@ -53,22 +56,37 @@ export async function myClockDays(
   await requireOwnEstablishment(ctx, me, dbx);
   const E = schema.clockEvents;
   const to = addDays(`${addDays(`${ym}-01`, 31).slice(0, 7)}-01`, -1);
-  const rows = await dbx
-    .select({
-      day: E.day,
-      kind: E.kind,
-      at: E.at,
-      status: E.status,
-      source: E.source,
-      est: E.establishmentId,
-      place: schema.establishments.name,
-    })
-    .from(E)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
-    .where(
-      and(eq(E.organizationId, ctx.organizationId), eq(E.employeeId, me.id), gte(E.day, `${ym}-01`), lte(E.day, to)),
-    )
-    .orderBy(asc(E.at));
+  const S = schema.shifts;
+  const [rows, shifts] = await Promise.all([
+    dbx
+      .select({
+        day: E.day,
+        kind: E.kind,
+        at: E.at,
+        status: E.status,
+        source: E.source,
+        est: E.establishmentId,
+        place: schema.establishments.name,
+      })
+      .from(E)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
+      .where(
+        and(eq(E.organizationId, ctx.organizationId), eq(E.employeeId, me.id), gte(E.day, `${ym}-01`), lte(E.day, to)),
+      )
+      .orderBy(asc(E.at)),
+    dbx
+      .select()
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          eq(S.employeeId, me.id),
+          gte(S.date, `${ym}-01`),
+          lte(S.date, to),
+        ),
+      )
+      .orderBy(asc(S.startTime)),
+  ]);
   const several = new Set(rows.map((r) => r.est)).size > 1;
   const groups = new Map<string, typeof rows>();
   for (const r of rows) groups.set(`${r.day}|${r.est}`, [...(groups.get(`${r.day}|${r.est}`) ?? []), r]);
@@ -80,6 +98,11 @@ export async function myClockDays(
       const running = !!last && !last.end && now.getTime() - last.start.getTime() < NIGHT_SERVICE_MAX_MS;
       // Période en cours : un seul départ manque, et c'est normal.
       const open = sessions.filter((x) => !x.end).length;
+      const minutes = sessions.length ? workedMinutes(sessions) : null;
+      // Coupure validée à moitié : la journée n'est pas encore fixée, rien n'est annoncé.
+      const planned = shifts.filter((x) => x.date === ev[0]!.day && x.establishmentId === ev[0]!.est);
+      const settled = planned.length > 0 && planned.every((x) => x.validatedAt);
+      const kept = planned.reduce((n, x) => n + (realWorkedMinutes(x) ?? 0), 0);
       return {
         day: ev[0]!.day,
         establishmentId: ev[0]!.est,
@@ -89,16 +112,30 @@ export async function myClockDays(
           end: x.end ? parisHHMM(x.end) : null,
           breakMinutes: x.breakMinutes,
         })),
-        minutes: sessions.length ? workedMinutes(sessions) : null,
+        minutes,
         running,
         issues: running && open === 1 ? [] : issues,
         added: valid.filter((x) => x.source === "manuel").length,
         waiting: valid.filter((x) => x.status === "a_valider").length,
         removed: ev.length - valid.length,
-        missingOut: !running && open === 1,
+        // Heures déjà validées à la main : il n'y a plus rien à demander au salarié.
+        missingOut: !running && open === 1 && !settled,
         toldOut: null as string | null,
-        missingBreakEnd: sessions.filter(missesBreakEnd).length === 1,
+        missingBreakEnd: sessions.filter(missesBreakEnd).length === 1 && !settled,
         toldBreakEnd: null as string | null,
+        validated:
+          settled && kept !== minutes
+            ? {
+                minutes: kept,
+                breakMinutes: planned.reduce(
+                  (n, x) => n + (x.noShow ? 0 : (x.actualBreakMinutes ?? x.breakMinutes)),
+                  0,
+                ),
+                hours: planned
+                  .filter((x) => !x.noShow)
+                  .map((x) => `${x.actualStart ?? x.startTime} – ${x.actualEnd ?? x.endTime}`),
+              }
+            : null,
       };
     })
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));

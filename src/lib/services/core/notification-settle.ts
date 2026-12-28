@@ -56,13 +56,15 @@ const missedShift = (whose: SQL) => sql`exists (select 1 from ${schema.shifts}
       and c.at >= ((${schema.shifts.date} + ${schema.shifts.startTime}::time) at time zone 'Europe/Paris') - interval '2 hours')
     and ${schema.shifts.missedClockAlertAt} between ${N}.created_at - interval '30 minutes' and ${N}.created_at + interval '30 minutes')`;
 
-/** `after` pointé ce jour-là, et `missing` toujours pas ajouté depuis l'alerte. */
+/** `after` pointé ce jour-là, et `missing` toujours pas ajouté depuis l'alerte, ni les heures validées à la main (tour 136). */
 function toldStillMissing(after: "in" | "break_start", missing: "out" | "break_end") {
   return sql`select 1 from ${schema.clockEvents} x where x.organization_id = ${N}.organization_id and x.status <> 'annule'
       and x.kind = ${after} and ${HREF} = '/pointeuse?e=' || x.establishment_id || '&d=' || x.day || '&s=' || x.employee_id
       and not exists (select 1 from ${schema.clockEvents} o where o.organization_id = x.organization_id
         and o.employee_id = x.employee_id and o.establishment_id = x.establishment_id and o.day = x.day and o.kind = ${missing}
-        and o.status <> 'annule' and o.created_at >= ${N}.created_at)`;
+        and o.status <> 'annule' and o.created_at >= ${N}.created_at)
+      and not exists (select 1 from ${schema.shifts} s where s.organization_id = x.organization_id and s.employee_id = x.employee_id
+        and s.establishment_id = x.establishment_id and s.date = x.day and s.validated_at >= ${N}.created_at)`;
 }
 
 const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [

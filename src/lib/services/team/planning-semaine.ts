@@ -1,8 +1,8 @@
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
-import { type AccessContext, canReadPayroll, assertPermission } from "@/lib/auth/permissions";
+import { type AccessContext, canAccessEstablishment, canReadPayroll, assertPermission } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
-import { mondayOf, weekDates } from "@/lib/team/planning";
+import { mondayOf, weekDates, workedMinutes } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { employeeForOthers, contractForOthers } from "@/lib/services/team/team-commun";
 import { isoDate } from "@/lib/services/team/planning-commun";
@@ -65,12 +65,33 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
         !r.shifts.length && !r.absences.length && !r.employee.archivedAt && r.contract && r.employee.planningHidden,
     )
     .map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
-  const rows = all.filter(
+  const shown = all.filter(
     (r) => r.shifts.length || r.absences.length || (!r.employee.archivedAt && r.contract && !r.employee.planningHidden),
   );
-  const rowIds = rows.map((r) => r.employee.id);
+  const rowIds = shown.map((r) => r.employee.id);
   const previousWeeks = await semainesAvant(ctx, monday, rowIds, dbx);
   const elsewhere = await servicesAilleurs(ctx, establishmentId, monday, rowIds, dbx);
+  // Même contrat dans tous les restaurants : l'écart compte aussi les heures prévues ailleurs, comme le cumul et les alertes.
+  // Un salarié prêté 4 h affichait « −35 h » ici, et son restaurant ne voyait pas ces 4 h (C02-296).
+  const away = new Map<string, { minutes: number; hidden: boolean }>();
+  for (const s of elsewhere) {
+    if (!s.employeeId || idleShifts.has(s.id)) continue;
+    const g = away.get(s.employeeId) ?? { minutes: 0, hidden: false };
+    // Restaurant hors du périmètre du compte : compté dans l'écart, jamais détaillé, comme à la préparation de paie.
+    away.set(s.employeeId, {
+      minutes: g.minutes + workedMinutes(s),
+      hidden: g.hidden || !canAccessEstablishment(ctx, s.establishmentId),
+    });
+  }
+  const rows = shown.map((r) => {
+    const g = away.get(r.employee.id);
+    return {
+      ...r,
+      /** Heures prévues ailleurs ; null : il y en a, dans un restaurant que ce compte ne voit pas. */
+      elsewhereMinutes: g?.hidden ? null : (g?.minutes ?? 0),
+      diffMinutes: r.diffMinutes === null ? null : r.diffMinutes + (g?.minutes ?? 0),
+    };
+  });
   const weekShifts = [...edgeShifts, ...shiftRows, ...elsewhere];
   const availabilityRows = await indisponibilites(ctx, rowIds, dbx);
   const alerts = alertesSemaine(rows, {

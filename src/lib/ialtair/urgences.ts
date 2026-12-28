@@ -840,7 +840,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "pot au feu|feux? (?:rouge|vert|tricolore|d artifice)|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
+      "nappes?|bougies?|sapin|guirlandes?|pot au feu|feux? (?:rouge|vert|tricolore|d artifice)|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
     ),
     dit: FEU_EN_CUISINE,
   },
@@ -957,7 +957,7 @@ const URGENCES: readonly RegleDite[] = [
     si: [
       mots("bougies?|bougeoirs?|photophores?|nappes?|serviettes?|rideaux?|guirlandes?|sapin|torchons?|cartons?"),
       mots(
-        "(?:ca |cela |qui |se |s )?(?:brul(?:e|ent)|enflamm\\w*|cram(?:e|ent))|en feu|prend feu|a pris feu|flammes?",
+        "(?:ca |cela |qui |se |s )?(?:brul(?:e|ent)|enflamm\\w*|cram(?:e|ent))|en feu|prend feu|(?:a|ont) pris feu|flammes?|au feu|y a (?:le |un )?feu|(?:debut|depart) (?:de |d )(?:feu|incendie)",
       ),
     ],
     sauf: mots(

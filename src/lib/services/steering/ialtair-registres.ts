@@ -19,7 +19,7 @@ import { badProductsRefused } from "@/lib/services/haccp/reception-haccp";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { datesLimites } from "@/lib/services/steering/ialtair-achats";
+import { datesLimites, pertes } from "@/lib/services/steering/ialtair-achats";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
 import * as controle from "@/lib/services/steering/ialtair-registres-controle";
@@ -35,6 +35,10 @@ const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
 /** Lignes d'écarts lues au plus sur une période. */
 const ECARTS_LUS = 500;
+/** Pour compter par mois ou par origine : au-delà, la réponse dit « au moins ». */
+const ECARTS_COMPTES = 5000;
+const nomDuMois = (mois: string) =>
+  new Date(`${mois}-01T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** « Les écarts sur les frigos » : les origines que ce mot désigne (C01-435). */
 const ORIGINES: readonly [RegExp, readonly CorrectiveSource[]][] = [
@@ -93,6 +97,52 @@ async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise
       ["Écart", "Origine", "Constaté le", "État"],
       "écarts",
     ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/actions-correctives", "Voir les écarts")],
+  });
+}
+
+/** « Les écarts les plus fréquents », « combien d'écarts par mois » : comptés par origine sur 90 jours, ou par mois sur 6 mois (C01-454). */
+async function ecartsComptes(d: Demande, parMois: boolean): Promise<Bloc> {
+  const debut = new Date(`${d.today.slice(0, 7)}-01T12:00:00Z`);
+  debut.setUTCMonth(debut.getUTCMonth() - 5);
+  const p = { from: parMois ? debut.toISOString().slice(0, 10) : addDaysIso(d.today, -89), to: d.today };
+  const lignes = await listCorrectiveActions(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    { status: "toutes", period: p, limit: ECARTS_COMPTES },
+  );
+  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from);
+  const par = new Map<string, number>();
+  if (parMois)
+    for (let i = 0; i < 6; i++) {
+      const m = new Date(debut);
+      m.setUTCMonth(m.getUTCMonth() + i);
+      par.set(m.toISOString().slice(0, 7), 0);
+    }
+  for (const { action: a } of xs) {
+    const cle = parMois ? serviceDay(a.detectedAt).slice(0, 7) : correctiveSourceLabel(a.source);
+    par.set(cle, (par.get(cle) ?? 0) + 1);
+  }
+  const rangs = [...par].sort((a, b) => (parMois ? b[0].localeCompare(a[0]) : b[1] - a[1]));
+  const partiel = lignes.length === ECARTS_COMPTES;
+  return blocChiffres("haccp", d, null, {
+    titre: parMois ? "Écarts par mois" : "Écarts les plus fréquents",
+    texte: !xs.length
+      ? `Aucun écart n'est noté : ${periodeTexte(p)}.`
+      : `${partiel ? "Au moins " : ""}${pluriel(xs.length, "écart noté", "écarts notés")} : ${periodeTexte(p)}.${parMois ? "" : ` Le plus fréquent : ${rangs[0]![0]} (${rangs[0]![1]}).`}`,
+    chiffres: [],
+    certitude: partiel ? "partielle" : "sure",
+    sources: ["HACCP › actions correctives"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: [parMois ? "Mois" : "Origine", "Écarts"],
+            nombres: [1],
+            lignes: rangs.map(([cle, n]) => [parMois ? nomDuMois(cle) : cle, String(n)]),
+          },
+        }
+      : {}),
     aSavoir: nonLus(d),
     liens: [lienSite(d, "/haccp/actions-correctives", "Voir les écarts")],
   });
@@ -489,12 +539,37 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   };
   const REPONSES: Record<Registre, () => Promise<Bloc[]>> = {
     ecarts: async () => [
-      /(?<= |^)dernier ecart(?= |$)/.test(d.texte) ? await ecartsRecents(d, "dernier") : await ecarts(d),
+      /(?<= |^)dernier ecart(?= |$)/.test(d.texte)
+        ? await ecartsRecents(d, "dernier")
+        : /(?<= )(?:par|chaque) mois$/.test(d.texte)
+          ? await ecartsComptes(d, true)
+          : /(?<= )plus (?:frequent|courant|souvent)/.test(d.texte)
+            ? await ecartsComptes(d, false)
+            : await ecarts(d),
     ],
     malades: async () => [await ecartsRecents(d, "malades")],
-    bilan: async () => [await haccpBilan(d, d.periode ?? lirePeriode("cette semaine", jourHaccp)!)],
+    bilan: async () => {
+      // « Mieux que le mois dernier ? » : les deux bilans, l'un après l'autre, sans conclure à leur place (C01-453).
+      const compare = /(?<= )(?:mieux|pire|moins bien)(?= )/.test(d.texte);
+      const semaine = /(?<= )semaine derniere(?= |$)/.test(d.texte);
+      const quand = (dit: string) => lirePeriode(dit, jourHaccp)!;
+      if (compare)
+        return [
+          await haccpBilan(d, quand(semaine ? "cette semaine" : "ce mois ci")),
+          await haccpBilan(d, quand(semaine ? "la semaine derniere" : "le mois dernier")),
+        ];
+      const large = /(?<= |^)(?:taux|non conformes?|pas conformes?)(?= |$)/.test(d.texte);
+      return [await haccpBilan(d, d.periode ?? quand(large ? "ce mois ci" : "cette semaine"))];
+    },
     oublis: async () => [await haccpOublis(d, d.periode ?? lirePeriode("7 derniers jours", jourHaccp)!)],
     temoins: async () => [await suivis.temoins(d)],
+    // Les pertes du stock en plus, pour qui peut les voir : les deux saisies ne se recouvrent pas toujours.
+    sortis: async () => {
+      const notes = await suivis.sortis(d);
+      if (/(?<= |^)finie?s?(?= |$)/.test(d.texte) || sujetPermis(ctx, vue.view, "stock") !== "oui") return [notes];
+      const perdus = await pertes({ ...d, today, periode: d.periode ?? lirePeriode("7 derniers jours", today) });
+      return perdus.certitude === "absente" ? [notes] : [notes, perdus];
+    },
     huiles: async () => [await huiles(d)],
     clos: async () => [await ecartsClos(d)],
     a_relever: async () => [await haccp({ ...d, texte: "temperatures", ecrit: "temperatures", periode: null })],

@@ -26,7 +26,7 @@ import {
 } from "@/lib/social/meta";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
-import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { HELD_FOR, noLongerTrue } from "@/lib/services/marketing/post-facts";
 import { socialByHand } from "@/lib/services/marketing/deja-annonce";
 import { ALREADY_TOLD, mentionsMoment } from "@/lib/social/deja-dit";
 import { liveBookingText } from "@/lib/services/reservations/booking-channels";
@@ -231,7 +231,7 @@ async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
       entityId: p.id,
       after: {
         status: "a_valider",
-        reason: told ? "told" : why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
+        reason: told ? "told" : (HELD_FOR[why] ?? "calendar"),
       },
     });
     await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {

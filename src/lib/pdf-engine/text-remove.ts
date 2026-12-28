@@ -21,6 +21,8 @@ type Word = { x0: number; y0: number; x1: number; y1: number; text: string };
 /** Mots à cheval sur le bord d'une ligne corrigée, au plus. */
 const CUT_MAX = 1000;
 
+const keyOf = (w: Word) => `${w.text}|${Math.round(w.x0 * 2)}|${Math.round(w.y0 * 2)}`;
+
 /**
  * Les mots restés sont-ils exactement ceux d'avant, moins ceux des lignes retirées ? Un mot à cheval (« Modèle, » dont seul
  * « Modèle » est dans la ligne) doit garder juste ce qui dépasse. `inside` : part du mot, de 0 à 1, couverte par une ligne,
@@ -31,9 +33,8 @@ export function onlyLinesGone(
   after: Word[],
   inside: (w: Word) => { share: number; from: "debut" | "fin" },
 ): boolean {
-  const key = (w: Word) => `${w.text}|${Math.round(w.x0 * 2)}|${Math.round(w.y0 * 2)}`;
   const left = new Map<string, number>();
-  for (const w of after) left.set(key(w), (left.get(key(w)) ?? 0) + 1);
+  for (const w of after) left.set(keyOf(w), (left.get(keyOf(w)) ?? 0) + 1);
   let gone = 0;
   let rest = after.length;
   const cut: { w: Word; share: number; from: "debut" | "fin" }[] = [];
@@ -45,9 +46,9 @@ export function onlyLinesGone(
       cut.push({ w, share, from });
       continue;
     }
-    const n = left.get(key(w)) ?? 0;
+    const n = left.get(keyOf(w)) ?? 0;
     if (!n) return false;
-    left.set(key(w), n - 1);
+    left.set(keyOf(w), n - 1);
     rest--;
   }
   // Une ligne corrigée coupe quelques mots, jamais des milliers : la comparaison deux à deux bloquerait le serveur (C13-116).
@@ -58,14 +59,15 @@ export function onlyLinesGone(
     const edge = from === "debut" ? w.x0 + share * (w.x1 - w.x0) : w.x0;
     const found = after.find(
       (a) =>
-        Math.abs(a.y0 - w.y0) < 1 &&
+        // Ce qui reste d'un mot peut être d'une autre police, au cadre moins haut autour de la même ligne.
+        (Math.abs(a.y0 - w.y0) < 1 || Math.abs(a.y0 + a.y1 - w.y0 - w.y1) < 2) &&
         Math.abs(a.x0 - edge) < slack &&
         a.text.length < w.text.length &&
         (from === "debut" ? w.text.endsWith(a.text) : w.text.startsWith(a.text)) &&
-        (left.get(key(a)) ?? 0) > 0,
+        (left.get(keyOf(a)) ?? 0) > 0,
     );
     if (!found) return false;
-    left.set(key(found), left.get(key(found))! - 1);
+    left.set(keyOf(found), left.get(keyOf(found))! - 1);
     rest--;
   }
   return rest === 0;
@@ -109,6 +111,7 @@ export async function removeLines<T extends Line>(
     });
     if (!cut) return false;
     const after = await wordsOf(dir, next, n);
+    const kept = new Set(after?.words.map(keyOf));
     const inside = (w: Word) => {
       const [y0, y1] = [w.y0 / shown.h, w.y1 / shown.h];
       const [x0, x1] = [w.x0 / shown.w, w.x1 / shown.w];
@@ -120,6 +123,9 @@ export async function removeLines<T extends Line>(
         const common = Math.min(y1, l.y + l.h) - Math.max(y0, l.y);
         if ((middle < l.y || middle > l.y + l.h) && (y1 - y0 < 1.5 * l.h || common < 0.95 * l.h)) continue;
         const share = (Math.min(x1, l.x + l.w) - Math.max(x0, l.x)) / Math.max(1e-9, x1 - x0);
+        // Un cadre très haut contient plusieurs lignes : ce mot est de celle-ci s'il est parti avec elle et qu'elle le dit.
+        const alien = share >= 0.97 && !(l.o ?? w.text).includes(w.text);
+        if (y1 - y0 >= 1.5 * l.h && (alien || kept.has(keyOf(w)))) continue;
         if (share > 0) sum += share;
         if (share > best.share) best = { share, from: l.x <= x0 + 0.03 * (x1 - x0) ? "debut" : "fin" };
       }

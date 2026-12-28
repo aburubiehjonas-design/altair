@@ -7,11 +7,17 @@ export const signedHours = (min: number) => (min > 0 ? `+${fmtHours(min)}` : fmt
 
 /** Ce que le salarié doit savoir de cette journée, en phrases. */
 export function punchNotes(d: MyClockDay): string[] {
-  const breaks = d.sessions.reduce((n, x) => n + x.breakMinutes, 0);
+  const breaks = d.validated ? d.validated.breakMinutes : d.sessions.reduce((n, x) => n + x.breakMinutes, 0);
   return [
     ...(breaks ? [`Pause : ${fmtHours(breaks)}`] : []),
     ...(d.running ? ["En cours"] : []),
-    ...d.issues,
+    ...(d.validated
+      ? [
+          d.validated.hours.length
+            ? `Validé par votre responsable : ${d.validated.hours.join(" et ").replaceAll(":", "h")}`
+            : "Absence constatée par votre responsable",
+        ]
+      : d.issues),
     ...(d.waiting
       ? [`${pluriel(d.waiting, "pointage fait", "pointages faits")} sans réseau, à valider par votre responsable`]
       : []),
