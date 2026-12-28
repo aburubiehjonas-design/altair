@@ -161,6 +161,15 @@ export const seuil: Reponseur = async (d) => {
   const p = unJour ? { ...periodeParDefaut("mois", d.today), parDefaut: false } : periodeDe(d, "seuil");
   const { breakEven: s, result, salesLate } = await profitability(d.ctx, d.ids, p.period, {}, undefined, d.today);
   const connu = !absent(s.breakEvenRevenue);
+  // « Quand je serai rentable en février ? » : pas encore de ventes, le dernier mois fini sert de repère (C19-490).
+  if (!connu && (aVenir(d, p) || (p.enCours && absent(result.revenueHt)))) {
+    const repere = await seuil({ ...d, periode: moisFini(d), contre: null });
+    if (repere && !Array.isArray(repere) && repere.certitude !== "absente")
+      return {
+        ...repere,
+        texte: `Il n'y a pas encore de ventes sur cette période. Pour situer, ${moisFini(d).dit} : ${minuscule(repere.texte)}`,
+      };
+  }
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
     connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
@@ -238,7 +247,16 @@ export const seuil: Reponseur = async (d) => {
 /** « Est-ce que je serai dans le rouge en février ? » : les ventes prévues face au seuil du dernier mois fini. */
 export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
   const p = d.periode;
-  if (!p || !aVenir(d, p) || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  if (!p || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  // « Combien je vais gagner en janvier ? », le 4 janvier, sans aucune vente reçue : le mois entier est à prévoir (C19-488).
+  const vierge =
+    p.enCours &&
+    (p.nature === "mois" || p.nature === "annee") &&
+    /(?<= |^)(?:gagner(?:ai|a|ons)|(?:vais|va|allons) gagner|(?:serai|sera|serons|(?:vais|va|allons) etre) (?:\w+ ){0,3}(?:rouge|vert|perte|benefices?|rentables?))(?= |$)/.test(
+      d.texte,
+    ) &&
+    absent((await ventes(d, p.period)).ca);
+  if (!vierge && !aVenir(d, p)) return null;
   const titre = "Résultat d'une période à venir";
   const liens = [lienSite(d, "/finance/previsions", "Voir les prévisions")];
   const dernier = moisFini(d);
