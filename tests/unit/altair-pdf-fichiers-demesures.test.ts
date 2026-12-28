@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_GLYPHS, scanShows } from "@/lib/pdf-engine/page-objects";
 import { docFonts, parseToUnicode, refineLines } from "@/lib/pdf-engine/text-edit";
 import { onlyLinesGone } from "@/lib/pdf-engine/text-remove";
-import { pageItems } from "@/lib/pdf-engine/word-layout";
+import { pageItems } from "@/lib/pdf-engine/word-page";
 
 const LIMIT_MS = 2_500;
 function vite<T>(work: () => T): T {
