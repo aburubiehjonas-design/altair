@@ -103,7 +103,7 @@ export function suiviDevis(t: string): "refuses" | "sans_devis" | "sans_facture"
   if (mots("pannes? (?:\\w+ ){0,3}(?:sans|pas (?:de|encore de|recu de)) devis").test(t)) return "sans_devis";
   // « Quelles réparations n'ont pas de facture ? » donnait les factures à payer (C06-256).
   return mots(
-    "factures? (?:de |du |des |d un |d une )?(?:reparations?|depannages?|reparateurs?|depanneurs?) (?:\\w+ ){0,3}(?:pas (?:encore )?recues?|attendues?|manquent|manquantes?)|(?:attends?|attendons|manque) (?:\\w+ ){0,3}factures? (?:de |du |des |d un |d une )?(?:reparations?|depannages?|reparateurs?|depanneurs?)|(?:reparations?|depannages?) (?:\\w+ ){0,3}(?:sans|pas (?:encore )?(?:de|la|leur)) factures?|reparations? engagees?",
+    "factures? (?:de |du |des |d un |d une )?(?:reparations?|depannages?|reparateurs?|depanneurs?) (?:\\w+ ){0,3}(?:pas (?:encore )?recues?|attendues?|manquent|manquantes?)|(?:attends?|attendons|manque) (?:\\w+ ){0,3}factures? (?:de |du |des |d un |d une )?(?:reparations?|depannages?|reparateurs?|depanneurs?)|factures? (?:de |du |des )?(?:reparations?|depannages?|reparateurs?|depanneurs?) (?:\\w+ ){0,3}(?:attend\\w*|manque\\w*)|(?:reparations?|depannages?) (?:\\w+ ){0,3}(?:sans|pas (?:encore )?(?:de|la|leur)) factures?|reparations? engagees?",
   ).test(t)
     ? "sans_facture"
     : null;
@@ -117,6 +117,7 @@ export const vigilanceDemandee = (t: string) =>
 
 const PANNES = { href: "/administratif/pannes", label: "Pannes et entretien" };
 const REPARATEUR = "(?:reparateur|depanneur|technicien|frigoriste|plombier|electricien)";
+const RANGER = "depos\\w*|mettre|mets|met|rang\\w*|ajout\\w*|rattach\\w*|joindre|scann\\w*|enregistr\\w*|saisi\\w*";
 const REGLES: readonly RegleDite[] = [
   {
     si: [
@@ -143,6 +144,46 @@ const REGLES: readonly RegleDite[] = [
       titre: "Une facture de réparation trop élevée",
       texte:
         "Comparez-la d'abord au devis que vous avez validé : il est sur la fiche de la panne, avec son montant. Si la facture le dépasse, demandez par écrit le détail des heures, des pièces et du déplacement avant de payer, et gardez la réponse. Sans devis validé, demandez le même détail. Pour la prochaine panne, faites ajouter un devis dans ALTAIR et validez-le avant les travaux.",
+      page: PANNES,
+    },
+  },
+  // Ces trois questions donnaient les charges, ou la liste des devis à valider (C06-306).
+  {
+    si: [mots(`${REPARATEUR}s?|reparations?|depannages?|pannes?`), mots("factures?"), mots("ou|comment"), mots(RANGER)],
+    sauf: mots("fournisseurs?|combien|detach\\w*|pas la bonne|mauvaise"),
+    dit: {
+      titre: "Ajouter la facture d'une réparation",
+      texte:
+        "Ouvrez la panne et, dans « Facture », touchez « Déposer ou saisir la facture ». Choisissez le PDF ou la photo, puis touchez « Rattacher la facture » : ALTAIR lit les montants d'un PDF, ceux d'une photo se tapent. Si Pennylane est relié, la facture y est peut-être déjà proposée : touchez « Rattacher ». Pour un entretien sans panne, passez par la fiche de l'équipement.",
+      page: PANNES,
+    },
+  },
+  {
+    si: [
+      mots("factures?"),
+      mots("detach\\w*|(?:pas la bonne|mauvaise) facture|facture (?:\\w+ ){0,4}(?:pas la bonne|mauvaise)"),
+      mots(`detach\\w*|${REPARATEUR}s?|reparations?|depannages?|pannes?`),
+    ],
+    sauf: mots("fournisseurs?|clients?|banque|combien"),
+    dit: {
+      titre: "Une facture rattachée à la mauvaise panne",
+      texte:
+        "Ouvrez la panne et sa carte « Facture », touchez « Ce n'est pas la bonne facture », écrivez pourquoi, puis touchez « Détacher ». Son montant ne compte plus dans les coûts et ALTAIR ne la rattachera plus toute seule. Ajoutez ensuite la bonne facture au même endroit. Rien ne change dans Pennylane.",
+      page: PANNES,
+    },
+  },
+  {
+    si: [
+      mots("devis"),
+      mots(
+        "(?:valide|accepte)\\w* (?:\\w+ ){0,3}(?:mauvais|erreur|trompe\\w*)|mauvais devis|(?:annuler|abandonner|revenir sur|retirer) (?:\\w+ ){0,3}devis (?:\\w+ ){0,2}(?:valide|accepte)",
+      ),
+    ],
+    sauf: mots("fournisseurs?|clients?|groupes?|traiteurs?|combien"),
+    dit: {
+      titre: "Un devis de réparation validé par erreur",
+      texte:
+        "La direction ouvre la panne, touche « Ce devis ne tient plus » sous le devis validé, écrit pourquoi, puis touche « Abandonner ce devis ». Les autres devis écartés à cause de lui redeviennent à valider. Si une facture est déjà rattachée, détachez-la d'abord. Appelez aussi le réparateur : ALTAIR ne lui écrit pas.",
       page: PANNES,
     },
   },

@@ -49,6 +49,14 @@ const APPELER = lire(
 );
 const COUT = lire("cout\\w*|depens\\w*|cher|frais");
 const REPARATION = lire("reparateurs?|depanneurs?|reparations?|reparer|depannages?|pannes?|entretiens?");
+/** « Combien a coûté le four cette année ? » : ses frais, et non son prix d'achat (C06-308). */
+const COUT_DATE = lire(
+  "(?:combien|cout\\w*) (?:\\w+ ){0,8}(?:cette annee|ce mois|l an dernier|annee derniere|mois dernier|depuis|sur (?:un an|12 mois)|en 20\\d\\d)",
+);
+/** « Quelle est la panne la plus ancienne ? » n'était pas compris (C06-309). */
+const ANCIENNE = lire(
+  "pannes? (?:\\w+ ){0,3}plus (?:ancienne|vieille)s?|plus (?:ancienne|vieille)s? pannes?|pannes? (?:\\w+ ){0,4}(?:traine\\w*|depuis (?:le plus )?longtemps)",
+);
 /** Des réparations en général : « mes dépenses d'entretien » compte aussi le ménage, dans les charges. */
 const REPARATIONS = lire("reparateurs?|depanneurs?|reparations?|depannages?|pannes?");
 const PAR_REPARATEUR = lire("quels? (?:reparateurs?|depanneurs?)|par (?:reparateur|depanneur)");
@@ -56,6 +64,7 @@ const PAR_REPARATEUR = lire("quels? (?:reparateurs?|depanneurs?)|par (?:reparate
 const IDENTITE = lire(
   "(?:quel )?age|marques?|modeles?|(?:quand|date) (?:\\w+ ){0,5}(?:achete\\w*|installe\\w*|achat|mise en service)|(?:prix|combien) (?:\\w+ ){0,4}(?:achat|achete\\w*)|combien (?:(?:m|t|nous|vous|l) )?(?:a|ont|avait) coute|depuis quand (?:\\w+ ){0,2}(?:a|ai|avons)",
 );
+const ACHAT = lire("achat|achete\\w*|age|marques?|modeles?");
 const LISTE = lire(
   "(?:liste|quels sont|combien (?:de|d)) (?:\\w+ ){0,2}(?:equipements|appareils)|combien (?:de|d) (?:\\w+ ){1,3}(?:j ai|ai je|on a|a t on|avons nous|y a t il)|(?:j ai|on a) combien (?:de|d)",
 );
@@ -116,6 +125,7 @@ export type Materiel =
         | "cout"
         | "remplacer"
         | "graves"
+        | "ancienne"
         | "service"
         | "remarche"
         | "identite"
@@ -137,6 +147,7 @@ export function materielDemande(t: string): Materiel | null {
   if (DEPUIS.test(t) && ARRETE.test(t)) return { quoi: "depuis" };
   if (lire("qui (?:a|avait) (?:signale\\w*|declare\\w*)").test(t) && PANNES.test(t)) return { quoi: "signalee" };
   if (APPELER.test(t)) return { quoi: "appeler" };
+  if (ANCIENNE.test(t) && !REPAREES.test(t)) return { quoi: "ancienne" };
   if (REMPLACER.test(t) && !PIECE.test(t)) return { quoi: "remplacer" };
   if (
     PANNES.test(t) &&
@@ -146,6 +157,8 @@ export function materielDemande(t: string): Materiel | null {
     return { quoi: "historique", reparees: REPAREES.test(t) };
   if ((COUT.test(t) && REPARATION.test(t)) || PLUS_CHERS.test(t)) return { quoi: "cout" };
   if (LISTE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "liste" };
+  if (IDENTITE.test(t) && COUT_DATE.test(t) && COUT.test(t) && !ACHAT.test(t) && !LIVRAISON.test(t))
+    return { quoi: "cout" };
   if (IDENTITE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "identite" };
   if (PANNES.test(t) && GRAVE.test(t) && !REPAREES.test(t)) return { quoi: "graves" };
   if (HORS_SERVICE.test(t)) return { quoi: "graves" };
@@ -259,6 +272,39 @@ async function graves(e: Echange, sites: Site[]): Promise<Lu> {
   };
 }
 
+/** La panne en cours depuis le plus longtemps, et les suivantes. */
+async function anciennes(e: Echange, sites: Site[]): Promise<Lu> {
+  const xs = (
+    await Promise.all(
+      sites.map(async (s) =>
+        (await listIssues(e.ctx, s.id, { openOnly: true })).map((p) => ({
+          ...p,
+          nom: sites.length > 1 ? `${s.name} : ${p.equipmentName}` : p.equipmentName,
+        })),
+      ),
+    )
+  )
+    .flat()
+    .sort((a, b) => a.reportedAt.getTime() - b.reportedAt.getTime());
+  const [x] = xs;
+  return {
+    titre: "Panne la plus ancienne",
+    texte: x
+      ? `« ${x.nom} » attend depuis le ${fr(todayParis(x.reportedAt))} : ${x.title}.${xs.length > 1 ? ` ${pluriel(xs.length, "panne")} en cours en tout.` : ""}`
+      : "Aucune panne n'est en cours.",
+    ...(xs.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Équipement", "Problème", "Depuis"],
+            lignes: xs.slice(0, LIGNES_MAX).map((p) => [p.nom, p.title, fr(todayParis(p.reportedAt))]),
+            ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres pannes.` } : {}),
+          },
+        }
+      : {}),
+    ...(x ? { liens: [{ href: `/maintenance/pannes/${x.id}`, label: "Ouvrir la panne" }] } : {}),
+  };
+}
+
 /** « Combien j'ai dépensé en réparations cette année ? » : les lignes de la page des coûts, et non toutes les charges (C06-231). */
 async function depenses(e: Echange, sites: Site[]): Promise<Lu | null> {
   const lue = lirePeriode(e.l.texte, e.today)?.period;
@@ -269,12 +315,13 @@ async function depenses(e: Echange, sites: Site[]): Promise<Lu | null> {
       sites.map(async (s) => (await costLines(e.ctx, s.id, du, au)).map((x) => ({ ...x, site: s.name }))),
     )
   ).flat();
-  // Rien n'est noté ici : les charges venues des factures peuvent encore répondre.
-  if (!lignes.length) return null;
+  const parReparateur = PAR_REPARATEUR.test(e.l.texte);
+  // Rien n'est noté ici : les charges venues des factures peuvent encore répondre, sauf pour un classement. « Quel réparateur
+  // coûte le plus cher ? » disait alors « Aucune hausse de prix chez vos fournisseurs » (C06-307).
+  if (!lignes.length && !parReparateur && !PLUS_CHERS.test(e.l.texte)) return null;
   const ht = lignes.filter((x) => x.amountHt !== null);
   const sansHt = lignes.length - ht.length;
   const total = (xs: typeof ht) => xs.reduce((n, x) => n.add(Money.of(x.amountHt!)), Money.zero());
-  const parReparateur = PAR_REPARATEUR.test(e.l.texte);
   const par = new Map<string, typeof ht>();
   for (const x of ht) {
     const nom = parReparateur
@@ -291,7 +338,9 @@ async function depenses(e: Echange, sites: Site[]): Promise<Lu | null> {
     titre: "Réparations et entretien",
     texte: ht.length
       ? `${formatEUR(total(ht))} HT ${quand}, pour ${pluriel(ht.length, "dépense notée", "dépenses notées")}.${
-          PLUS_CHERS.test(e.l.texte) ? ` Le plus cher : « ${rangs[0]!.nom} », ${formatEUR(rangs[0]!.ht)} HT.` : ""
+          PLUS_CHERS.test(e.l.texte) || (parReparateur && rangs.length > 1 && lire("plus cher").test(e.l.texte))
+            ? ` Le plus cher : « ${rangs[0]!.nom} », ${formatEUR(rangs[0]!.ht)} HT.`
+            : ""
         }`
       : `Aucun montant hors taxes n'est connu ${quand}.`,
     certitude: !ht.length ? "absente" : sansHt ? "partielle" : "sure",
@@ -675,12 +724,16 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
               ? await accidents(e, sites, vue.view.packs.includes("rh"))
               : m.quoi === "graves"
                 ? await graves(e, sites)
-                : m.quoi === "liste"
-                  ? await inventaire(e, sites)
-                  : ((await fiches(e, sites, m.quoi)) ??
-                    (m.quoi === "cout" && (REPARATIONS.test(l.texte) || PLUS_CHERS.test(l.texte)) && !typeEcrit(l.texte)
-                      ? await depenses(e, sites)
-                      : null));
+                : m.quoi === "ancienne"
+                  ? await anciennes(e, sites)
+                  : m.quoi === "liste"
+                    ? await inventaire(e, sites)
+                    : ((await fiches(e, sites, m.quoi)) ??
+                      (m.quoi === "cout" &&
+                      (REPARATIONS.test(l.texte) || PLUS_CHERS.test(l.texte)) &&
+                      !typeEcrit(l.texte)
+                        ? await depenses(e, sites)
+                        : null));
   if (!lu) return null;
   return c.fin(
     [
