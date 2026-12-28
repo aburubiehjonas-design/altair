@@ -94,7 +94,7 @@ export default async function PlatformSitePage({
                             <li key={i} className="text-xs text-muted">
                               <Link
                                 href={`/plateforme/${x.organizationId}`}
-                                className="inline-flex min-h-6 items-center font-medium text-accent hover:underline"
+                                className="inline-flex min-h-8 items-center font-medium text-accent hover:underline"
                               >
                                 {x.label}
                               </Link>{" "}
