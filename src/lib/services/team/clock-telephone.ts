@@ -1,10 +1,13 @@
 import { rangerParNom } from "@/lib/format/ordre";
 import { randomBytes } from "node:crypto";
-import { eq, and, or, exists, sql, inArray, isNull, asc } from "drizzle-orm";
+import { eq, and, or, exists, isNotNull, not, sql, inArray, isNull, asc } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { punchDayCandidates, type ClockKind, longBreakSince, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
+import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
+import { forgottenArrival } from "@/lib/team/emargement";
+import { mondayOf } from "@/lib/team/planning";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -215,6 +218,26 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
   const out = [];
   // Même journée et mêmes pointages que `record` : service de nuit fini après 5 h, pointages hors ligne en attente compris.
   // Sinon l'écran propose « Arrivée » et le serveur la refuse.
+  const publishedShifts = (employeeId: string, establishmentId: string, day: string) => {
+    const S = schema.shifts,
+      W = schema.planningWeeks;
+    return dbx
+      .select({ id: S.id, startTime: S.startTime, endTime: S.endTime, breakMinutes: S.breakMinutes })
+      .from(S)
+      .innerJoin(W, and(eq(W.establishmentId, S.establishmentId), eq(W.weekStart, mondayOf(day))))
+      .where(
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          eq(S.establishmentId, establishmentId),
+          eq(S.employeeId, employeeId),
+          eq(S.date, day),
+          isNotNull(W.publishedAt),
+          sql`(${W.publishedTeams} is null or ${S.team} = any(${W.publishedTeams}))`,
+          expectedShift(),
+          not(awayAtStart()),
+        ),
+      );
+  };
   const stateOf = async (employeeId: string, establishmentId: string) => {
     const scoped = { ...ctx, establishmentIds: [establishmentId] };
     const day = await punchDay(scoped, establishmentId, employeeId, now, null, dbx);
@@ -226,6 +249,15 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
       ...phoneNext(last, day, now),
       since: lastEvent ? parisHHMM(lastEvent.at) : null,
       longBreak: last && lastEvent ? longBreakSince({ kind: last, at: lastEvent.at }, now) : null,
+      // Rien d'ouvert : son service publié a-t-il commencé depuis longtemps ?
+      forgottenIn:
+        last && last !== "out"
+          ? null
+          : forgottenArrival({
+              shifts: await publishedShifts(employeeId, establishmentId, day),
+              last: last && lastEvent ? { kind: last, at: lastEvent.at } : null,
+              now,
+            }),
       today: ev.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
     };
   };

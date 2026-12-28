@@ -45,6 +45,7 @@ type Card = {
   /** Départ d'hier jamais pointé ; absent d'un tableau gardé par une ancienne version. */
   eve?: boolean;
   breakSince?: string | null;
+  forgottenIn?: string | null;
 };
 
 /** Cartes telles qu'elles seront une fois les pointages de la tablette envoyés : la suite proposée est toujours la bonne. */
@@ -58,6 +59,7 @@ export function withQueued<C extends Card>(cards: C[], queue: readonly Queued[])
         ...card,
         next: allowedNext(q.kind),
         eve: false,
+        forgottenIn: null,
         breakSince: q.kind === "break_start" ? q.at : null,
         missed: null,
         status: q.kind === "out" ? "termine" : q.kind === "break_start" ? "en_pause" : "en_cours",
@@ -85,6 +87,7 @@ export function forToday<C extends Card>(cards: C[], boardDay: string, now: Date
         ...c,
         planned: [],
         missed: null,
+        forgottenIn: null,
         ...(open
           ? { next: c.next.includes("in") ? c.next : [...c.next, "in" as const], eve: true }
           : {

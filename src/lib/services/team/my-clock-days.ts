@@ -3,9 +3,16 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { toldOuts } from "@/lib/services/team/tell-missing-out";
+import { toldOuts, type ToldKind } from "@/lib/services/team/tell-missing-out";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { buildSessions, NIGHT_SERVICE_MAX_MS, parisHHMM, workedMinutes, type ClockKind } from "@/lib/team/clock";
+import {
+  buildSessions,
+  missesBreakEnd,
+  NIGHT_SERVICE_MAX_MS,
+  parisHHMM,
+  workedMinutes,
+  type ClockKind,
+} from "@/lib/team/clock";
 import { addDays } from "@/lib/team/planning";
 
 export interface MyClockDay {
@@ -28,6 +35,9 @@ export interface MyClockDay {
   missingOut: boolean;
   /** Heure de départ déjà dite au responsable, pas encore ajoutée. */
   toldOut: string | null;
+  /** Une seule fin de pause manque : le salarié peut dire quand il a repris (tour 135). */
+  missingBreakEnd: boolean;
+  toldBreakEnd: string | null;
 }
 
 export async function myClockDays(
@@ -87,14 +97,29 @@ export async function myClockDays(
         removed: ev.length - valid.length,
         missingOut: !running && open === 1,
         toldOut: null as string | null,
+        missingBreakEnd: sessions.filter(missesBreakEnd).length === 1,
+        toldBreakEnd: null as string | null,
       };
     })
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
-  const told = await toldOuts(
-    ctx.organizationId,
-    me.id,
-    days.filter((d) => d.missingOut).map((d) => d.day),
-    dbx,
-  );
-  return days.map((d) => (d.missingOut ? { ...d, toldOut: told.get(`${d.day}|${d.establishmentId}`) ?? null } : d));
+  const told = (kind: ToldKind, missing: (d: MyClockDay) => boolean) =>
+    toldOuts(
+      ctx.organizationId,
+      me.id,
+      days.filter(missing).map((d) => d.day),
+      kind,
+      dbx,
+    );
+  const [outs, returns] = await Promise.all([
+    told("out", (d) => d.missingOut),
+    told("break_end", (d) => d.missingBreakEnd),
+  ]);
+  return days.map((d) => {
+    const key = `${d.day}|${d.establishmentId}`;
+    return {
+      ...d,
+      toldOut: (d.missingOut && outs.get(key)) || null,
+      toldBreakEnd: (d.missingBreakEnd && returns.get(key)) || null,
+    };
+  });
 }
