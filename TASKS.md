@@ -4,6 +4,7 @@
 
 - [x] Audit 360°, chantier 04 Marketing, tours 105 à 107 (v0.3038.0) : auteur des publications automatiques, mots interdits à la validation, résumé du mois et compte bloqué (C04-361 à C04-364, CA04-14).
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.3047.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
+- [x] Audit 360°, chantier 08, tours 127 à 129 (v0.3060.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom (C08-282).
 - [x] Audit 360°, chantier 08, tours 124 à 126 (v0.3049.0) : ventes de « ce week-end » le lundi, fautes sur les mots courts (C08-280, C08-281).
 - [x] v0.3055.0 : Achats, tours 92 à 94 de l'audit 360° (C03-372 à C03-377)
 - [x] v0.3058.0 : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
