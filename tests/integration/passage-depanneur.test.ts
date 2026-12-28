@@ -4,13 +4,10 @@ import { pool } from "@/lib/db/pool";
 import { dayWords, newsText, visitMoment } from "@/lib/maintenance/passage";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
-import {
-  cancelIntervention,
-  recordIntervention,
-  reportIssue,
-  saveEquipmentDetails,
-  setIssueStatus,
-} from "@/lib/services/compliance/maintenance";
+import { cancelIntervention, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { planEquipmentVisit, plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { addIssueNote, issueNotes } from "@/lib/services/compliance/maintenance-suivi";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";

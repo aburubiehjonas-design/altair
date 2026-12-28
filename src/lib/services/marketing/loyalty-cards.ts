@@ -23,7 +23,7 @@ import {
   redeemRewardChecked,
   type Program,
 } from "@/lib/services/marketing/loyalty";
-import { loadCustomer } from "@/lib/services/reservations/customers";
+import { loadCustomer } from "@/lib/services/reservations/customers-commun";
 import { STAMP_LABEL, STAMP_VISIT_HOURS, visitNotStamped } from "@/lib/services/reservations/visits";
 import { VISIT_STATUSES } from "@/lib/loyalty/rules";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";

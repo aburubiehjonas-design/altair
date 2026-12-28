@@ -11,7 +11,9 @@ import { cancelReceptionControl, createReceptionControl } from "@/lib/services/h
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
-import { closeForCancelledSourceTx, openOnDay, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx } from "@/lib/services/haccp/haccp-corrective";
+import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
+import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective-auto";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
 import { haccpNow, saveClosedWeekdays } from "@/lib/services/haccp/haccp-now";

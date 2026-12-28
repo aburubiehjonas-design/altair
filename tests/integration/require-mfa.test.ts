@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { getMfaPolicy, listMembers, setRequireMfa } from "@/lib/services/account/members";
+import { getMfaPolicy, setRequireMfa } from "@/lib/services/account/members-transfert";
+import { listMembers } from "@/lib/services/account/members";
 import { mfaAvailable, PermissionDeniedError, mfaSetupRequired } from "@/lib/auth/permissions";
 import { hashPassword, login, validatePasswordPolicy } from "@/lib/services/core/auth";
 import { beginTotpEnrollment, completeMfaLogin } from "@/lib/services/account/account";

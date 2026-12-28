@@ -1,6 +1,6 @@
 /** Fiche client : fusion des doublons et effacement RGPD. */
 import Link from "next/link";
-import { possibleDuplicates } from "@/lib/services/reservations/customers";
+import { possibleDuplicates } from "@/lib/services/reservations/customers-doublons";
 import { formatPhone } from "@/lib/reservations/rules";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";

@@ -8,18 +8,20 @@ import type { FormState } from "@/components/ui/action-form";
 import {
   approveXhsPost,
   cancelXhsPost,
-  linkXhsAccount,
   markXhsPublished,
   markXhsScheduledThere,
   reopenXhsPost,
   restoreXhsPost,
   saveXhsPost,
-  saveXhsSettings,
   saveXhsStats,
   snoozeXhsPost,
-  unlinkXhsAccount,
   xhsCommentsSeen,
   type XhsPostInput,
+} from "@/lib/services/marketing/xiaohongshu-publications";
+import {
+  linkXhsAccount,
+  saveXhsSettings,
+  unlinkXhsAccount,
   type XhsSettings,
 } from "@/lib/services/marketing/xiaohongshu";
 import { casesChangees, champsInchanges } from "@/lib/web/saisie-fusion";

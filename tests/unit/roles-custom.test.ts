@@ -10,7 +10,7 @@ import {
   PermissionDeniedError,
 } from "@/lib/auth/permissions";
 import { PERMISSION_GROUPS } from "@/lib/auth/permission-catalog";
-import { normalizeCustom } from "@/lib/services/account/members";
+import { normalizeCustom } from "@/lib/services/account/members-droits";
 
 describe("rôles ALTAIR (v0.95)", () => {
   it("les rôles demandés existent avec des libellés en français", () => {

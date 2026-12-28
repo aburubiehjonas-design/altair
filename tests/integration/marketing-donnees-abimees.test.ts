@@ -15,7 +15,10 @@ import * as gpBase from "@/lib/services/marketing/google-posts";
 import * as gpBrouillons from "@/lib/services/marketing/google-posts-brouillons";
 import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
 import * as gpVisuels from "@/lib/services/marketing/google-posts-visuels";
-import * as xhs from "@/lib/services/marketing/xiaohongshu";
+import * as xhsBase from "@/lib/services/marketing/xiaohongshu";
+import * as xhsCommun from "@/lib/services/marketing/xiaohongshu-commun";
+import * as xhsPublications from "@/lib/services/marketing/xiaohongshu-publications";
+import * as xhsAuto from "@/lib/services/marketing/xiaohongshu-auto";
 import * as soBase from "@/lib/services/marketing/social";
 import * as el from "@/lib/services/marketing/social-en-ligne";
 import * as goEl from "@/lib/services/marketing/google-posts-en-ligne";
@@ -34,6 +37,8 @@ import * as lp from "@/lib/services/marketing/google-listing-photos";
 import * as mf from "@/lib/services/marketing/marketing-files";
 import * as rc from "@/lib/services/marketing/review-card";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+const xhs = { ...xhsBase, ...xhsCommun, ...xhsPublications, ...xhsAuto };
 
 // Services répartis en plusieurs fichiers : chaque geste garde un seul nom d'accès dans ce test.
 const gp = { ...gpBase, ...gpBrouillons, ...gpReglages, ...gpVisuels };

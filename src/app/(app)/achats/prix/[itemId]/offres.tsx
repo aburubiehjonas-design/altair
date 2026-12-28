@@ -1,7 +1,8 @@
 /** Prix d'un article : offres des fournisseurs, comparées à la même unité. */
 import { unitCount } from "@/lib/format/quantite";
 import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
-import { offerPriceHistory, PRICE_KIND_LABELS, type PriceKind } from "@/lib/services/purchasing/supplier-offers";
+import { offerPriceHistory } from "@/lib/services/purchasing/supplier-offers-prix";
+import { PRICE_KIND_LABELS, type PriceKind } from "@/lib/services/purchasing/supplier-offers-commun";
 import { D, formatUnitPrice } from "@/lib/finance";
 import { Badge, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";

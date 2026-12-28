@@ -21,7 +21,7 @@ import {
 } from "@/lib/loyalty/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
-import { loadCustomer } from "@/lib/services/reservations/customers";
+import { loadCustomer } from "@/lib/services/reservations/customers-commun";
 import { visitNotStamped } from "@/lib/services/reservations/visits";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";

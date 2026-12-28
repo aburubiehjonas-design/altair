@@ -8,7 +8,7 @@ vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: {} }) })
 vi.mock("@/lib/team/access-parts", () => ({ isPlanningOnly: () => false }));
 vi.mock("@/app/(app)/request-cache", () => ({ requestMyEmployee: async () => ({ firstName: "Ana" }) }));
 vi.mock("@/lib/web/scope", () => ({ todayParis: () => "2026-12-24" }));
-vi.mock("@/lib/services/team/signatures", () => ({
+vi.mock("@/lib/services/team/signatures-signataire", () => ({
   mySignatures: async () =>
     Array.from({ length: etat.aSigner }, () => ({ status: "en_attente", expiresAt: new Date("2999-01-01") })),
 }));

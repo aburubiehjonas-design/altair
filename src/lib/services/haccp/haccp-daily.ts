@@ -11,7 +11,7 @@ import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { openDaysOf } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { cleaningDueOn } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { attenduParJour } from "@/lib/services/haccp/haccp-daily-attendu";

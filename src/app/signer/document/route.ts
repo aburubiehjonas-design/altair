@@ -1,6 +1,7 @@
 import { readForm } from "@/lib/web/read-form";
 import { routeSession, requestMeta } from "@/lib/auth/session";
-import { SignatureError, signatureDocument, type Locator } from "@/lib/services/team/signatures";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
+import { signatureDocument, type Locator } from "@/lib/services/team/signatures-signataire";
 
 /** Le document à signer (ou l'exemplaire signé), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {

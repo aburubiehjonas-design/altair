@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
-import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { buildMercurialeExport, parseExportRequest, renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { csvTable } from "@/lib/web/csv";

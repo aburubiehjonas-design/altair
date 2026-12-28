@@ -17,7 +17,7 @@ import { qcVerdict } from "@/lib/pdf-engine/qc";
 import { deleteOwnerResults, listOwnerResults, readResult, type RecentResult } from "@/lib/pdf-engine/results";
 import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
-import { previewTextEdits } from "@/lib/pdf-engine/tools";
+import { previewTextEdits } from "@/lib/pdf-engine/tools-edit";
 import {
   previewPages,
   previewPhoto,

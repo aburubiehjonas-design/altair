@@ -1,7 +1,7 @@
 /**
  * Reprise des anciens avis Google (v0.303) : une lecture s'arrête à 1 000 avis (20 pages de 50) ; chaque synchronisation
  * suivante reprend 1 000 avis plus loin grâce au jeton de page Google, jusqu'au dernier. Une fiche lue avant la v0.303
- * (sans jeton) relit une fois depuis le début. Erreur sur la reprise : 3 essais puis arrêt, nouveaux avis toujours lus.
+ * (sans jeton) relit une fois depuis le début. Refus de la reprise : 3 essais, puis relue depuis le début 6 heures après.
  * Google n'est JAMAIS appelé : un faux Google paginé (fetcher injecté) répond.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -25,7 +25,10 @@ process.env.APP_URL = "https://altair.test";
 const SCOPE = "https://www.googleapis.com/auth/business.manage";
 const ACCESS = "ya29.access-token-SECRET";
 const LOC10 = "accounts/1/locations/10",
-  LOC11 = "accounts/1/locations/11";
+  LOC11 = "accounts/1/locations/11",
+  LOC12 = "accounts/1/locations/12",
+  LOC13 = "accounts/1/locations/13",
+  LOC14 = "accounts/1/locations/14";
 type GReview = {
   name: string;
   reviewId: string;
@@ -38,9 +41,15 @@ type GReview = {
 const store = new Map<string, GReview[]>([
   [LOC10, []],
   [LOC11, []],
+  [LOC12, []],
+  [LOC13, []],
+  [LOC14, []],
 ]);
+/** Avis que Google compte sans les montrer. */
+let hidden = 0;
 const listCalls: string[] = [];
-let failTokens = 0;
+let failTokens = 0,
+  failStatus = 400;
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
   status,
   headers: { get: () => null },
@@ -71,6 +80,9 @@ const fake: GoogleFetcher = async (url, init) => {
           },
         },
         { name: "locations/11", title: "Autre fiche" },
+        { name: "locations/12", title: "Fiche 12" },
+        { name: "locations/13", title: "Fiche 13" },
+        { name: "locations/14", title: "Fiche 14" },
       ],
     });
   const m = u.pathname.match(/^\/v4\/(accounts\/1\/locations\/\d+)\/reviews$/);
@@ -79,7 +91,7 @@ const fake: GoogleFetcher = async (url, init) => {
     listCalls.push(`${m[1]} ${token ?? "-"}`);
     if (token && failTokens > 0) {
       failTokens--;
-      return res(400, { error: { status: "INVALID_ARGUMENT" } });
+      return res(failStatus, { error: { status: "REFUS" } });
     }
     const list = [...(store.get(m[1]!) ?? [])].sort((a, b) => b.updateTime.localeCompare(a.updateTime));
     const size = Number(u.searchParams.get("pageSize") ?? "50"),
@@ -87,7 +99,7 @@ const fake: GoogleFetcher = async (url, init) => {
     const next = from + size < list.length ? `p${from + size}` : undefined;
     return res(200, {
       reviews: list.slice(from, from + size),
-      totalReviewCount: list.length,
+      totalReviewCount: list.length + hidden,
       averageRating: 4.5,
       ...(next ? { nextPageToken: next } : {}),
     });
@@ -124,7 +136,14 @@ function fill(loc: string, n: number, start: Date) {
 }
 const T0 = new Date("2026-12-10T16:00:00Z");
 const later = (min: number) => new Date(T0.getTime() + min * 60_000);
-let A: Awaited<ReturnType<typeof makeTenant>>, est1: string, est2: string;
+let A: Awaited<ReturnType<typeof makeTenant>>, est1: string, est2: string, companyId: string;
+/** Un restaurant de plus, sa fiche reliée, avec `n` avis chez Google. */
+async function autreFiche(loc: string, n: number) {
+  const est = (await createEstablishment(A.ctx, { companyId, name: `Restaurant ${loc}` })).id;
+  await setEstablishmentLocation(A.ctx, est, loc, T0, db, fake);
+  fill(loc, n, new Date("2026-12-10T12:00:00Z"));
+  return est;
+}
 const stored = async (est: string) =>
   Number(
     (
@@ -146,6 +165,7 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Reprise");
   const co = await createCompany(A.ctx, { legalName: "Reprise SAS" });
+  companyId = co.id;
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Grand restaurant" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Ancien restaurant" })).id;
   const { url, cookie } = beginGoogleConnect(A.ctx, T0);
@@ -211,7 +231,7 @@ describe("reprise des anciens avis Google", () => {
     expect(await cfgOf(est2)).toMatchObject({ backfillDone: true });
   }, 30_000); // 1 500 avis insérés : près de 5 s en local, plus sur la CI chargée
 
-  it("jeton de reprise refusé : erreur gardée, nouvel essai, arrêt après 3 échecs ; les nouveaux avis restent lus", async () => {
+  it("jeton de reprise refusé : erreur gardée, nouvel essai, arrêt après 3 refus ; les nouveaux avis restent lus", async () => {
     const [c] = await db
       .select()
       .from(schema.integrationConnections)
@@ -238,9 +258,60 @@ describe("reprise des anciens avis Google", () => {
     expect((await cfgOf(est2)).backfillError).toBeTruthy();
     await syncGoogleReviews(A.ctx, est2, later(150), db, fake);
     expect(await syncGoogleReviews(A.ctx, est2, later(180), db, fake)).toMatchObject({ error: null, truncated: false });
-    expect(await cfgOf(est2)).toMatchObject({ backfillToken: null, backfillDone: true, backfillFailures: 3 });
+    expect(await cfgOf(est2)).toMatchObject({ backfillToken: null, backfillDone: true, backfillFailures: 0 });
     expect(await stored(est2)).toBe(1501);
   });
+
+  it("tour 111 : Google saturé pendant l'import, les anciens avis arrivent quand même tous", async () => {
+    const est = await autreFiche(LOC12, 2500);
+    expect(await syncGoogleReviews(A.ctx, est, T0, db, fake)).toMatchObject({ added: 1000, truncated: true });
+    failStatus = 429;
+    failTokens = 5;
+    for (let i = 1; i <= 5; i++) await syncGoogleReviews(A.ctx, est, later(i), db, fake);
+    // La panne dure plus de 3 lectures : rien n'est abandonné, et l'écran le dit.
+    expect(await cfgOf(est)).toMatchObject({ backfillToken: "p1000", backfillDone: false });
+    expect((await cfgOf(est)).backfillError).toContain("Trop de requêtes");
+    await syncGoogleReviews(A.ctx, est, later(6), db, fake);
+    await syncGoogleReviews(A.ctx, est, later(7), db, fake);
+    expect(await stored(est)).toBe(2500);
+    expect(await cfgOf(est)).toMatchObject({ backfillDone: true, backfillError: null });
+  }, 30_000);
+
+  it("tour 111 : jeton refusé pour de bon, l'écran le dit encore après, puis l'import repart du début et se termine", async () => {
+    const est = await autreFiche(LOC13, 1500);
+    await syncGoogleReviews(A.ctx, est, T0, db, fake);
+    failStatus = 400;
+    failTokens = 3;
+    for (let i = 1; i <= 4; i++) await syncGoogleReviews(A.ctx, est, later(i), db, fake);
+    expect(await cfgOf(est)).toMatchObject({ backfillToken: null, backfillDone: true });
+    expect((await cfgOf(est)).backfillError).toBeTruthy();
+    // Pas de relecture complète à chaque minute en attendant.
+    listCalls.length = 0;
+    await syncGoogleReviews(A.ctx, est, later(60), db, fake);
+    expect(listCalls).toHaveLength(1);
+    await syncGoogleReviews(A.ctx, est, later(6 * 60 + 5), db, fake);
+    await syncGoogleReviews(A.ctx, est, later(6 * 60 + 6), db, fake);
+    expect(await stored(est)).toBe(1500);
+    expect(await cfgOf(est)).toMatchObject({ backfillDone: true, backfillError: null });
+  }, 30_000);
+
+  it("tour 111 : avis comptés par Google mais jamais montrés, la liste n'est relue qu'une fois par semaine", async () => {
+    const est = await autreFiche(LOC14, 60);
+    await syncGoogleReviews(A.ctx, est, T0, db, fake);
+    hidden = 4;
+    const full = async (at: Date) => {
+      listCalls.length = 0;
+      await syncGoogleReviews(A.ctx, est, at, db, fake);
+      return listCalls.some((c) => !c.endsWith(" -"));
+    };
+    await full(later(1));
+    expect(await full(later(2))).toBe(false);
+    expect(await full(later(24 * 60))).toBe(false);
+    expect(await full(later(8 * 24 * 60))).toBe(true);
+    expect(await full(later(8 * 24 * 60 + 1))).toBe(false);
+    hidden = 0;
+    expect(await stored(est)).toBe(60);
+  }, 30_000);
 
   it("lien « laisser un avis » : repris de la fiche Google reliée, prioritaire sur un lien collé ; sans fiche, le lien collé", async () => {
     await saveSettings(A.ctx, est1, { reviewUrl: "https://g.page/r/ancien/review", signature: null });

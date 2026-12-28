@@ -7,13 +7,9 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
-import {
-  getXhsProfile,
-  listXhsCancelled,
-  listXhsOlder,
-  listXhsPosts,
-  xhsWarnings,
-} from "@/lib/services/marketing/xiaohongshu";
+import { getXhsProfile } from "@/lib/services/marketing/xiaohongshu";
+import { listXhsCancelled, listXhsOlder, listXhsPosts } from "@/lib/services/marketing/xiaohongshu-publications";
+import { xhsWarnings } from "@/lib/services/marketing/xiaohongshu-auto";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { ActionForm } from "@/components/ui/action-form";

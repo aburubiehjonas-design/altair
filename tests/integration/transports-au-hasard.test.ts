@@ -11,7 +11,8 @@ import { transferEmployee } from "@/lib/services/team/employee-transfer";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { createEmployee } from "@/lib/services/team/team";
-import { addPass, myTransport, transportBoard } from "@/lib/services/team/transport";
+import { addPass, transportBoard } from "@/lib/services/team/transport";
+import { myTransport } from "@/lib/services/team/transport-salarie";
 import { monthLast } from "@/lib/team/transport";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

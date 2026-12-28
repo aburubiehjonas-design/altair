@@ -11,7 +11,8 @@ import { passagesDemandes, suiviDevis, vigilanceDemandee } from "@/lib/ialtair/r
 import { dayWords } from "@/lib/maintenance/passage";
 import { type Bloc } from "@/lib/ialtair/reponse";
 import { supplierVigilance } from "@/lib/services/administratif/administratif-remises";
-import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
+import { equipmentRegister } from "@/lib/services/compliance/maintenance";
+import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { amountText, costAwaited } from "@/lib/services/compliance/maintenance-repairs-commun";

@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createSensor, ingestSensorReading } from "@/lib/services/haccp/haccp-sensors";
-import { closeCorrectiveAction, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
+import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective-auto";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

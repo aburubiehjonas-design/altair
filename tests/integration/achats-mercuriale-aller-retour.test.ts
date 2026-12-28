@@ -9,7 +9,8 @@ import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/pric
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { listAllOffers, offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { listAllOffers, offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { csvTable } from "@/lib/web/csv";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -3,7 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { parisDay } from "@/lib/social/rules";
-import { listXhsPosts, xhsFigures } from "@/lib/services/marketing/xiaohongshu";
+import { listXhsPosts, xhsFigures } from "@/lib/services/marketing/xiaohongshu-publications";
 import { METRICS } from "@/lib/xiaohongshu/rules";
 import { XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { FigureCard } from "@/components/finance/figure";

@@ -141,7 +141,8 @@ it("responsable sans téléphone : demande d'acompte puis rappel par e-mail, san
     "Demande d'acompte de Lina Exemple",
     "Demande d'acompte de Lina Exemple",
   ]);
-  expect(got.join()).not.toContain("319");
+  // Les liens portent un identifiant au hasard, où « 319 » peut tomber.
+  expect(got.join().replace(/avis=[\w-]+/g, "")).not.toContain("319");
   expect(got[0]).toContain("/rh/acomptes");
 });
 

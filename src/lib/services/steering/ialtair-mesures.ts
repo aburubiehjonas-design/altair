@@ -30,7 +30,8 @@ import {
 } from "@/lib/services/steering/ialtair-commun";
 import { chargeDite } from "@/lib/services/steering/ialtair-postes";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
-import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 
 type De<G extends Mesure["genre"]> = Extract<Mesure, { genre: G }>;
 const frDate = (d: string) => d.split("-").reverse().join("/");

@@ -6,7 +6,8 @@
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { loadOperatingInputs } from "@/lib/services/steering/reporting-entrees";
+import { operatingResultFromInputs } from "@/lib/services/steering/reporting-resultat";
 import { listExpenses } from "@/lib/services/finance/expenses";
 import { pennylaneChargeLines, replacedByPennylane } from "@/lib/pennylane/categories";
 import {

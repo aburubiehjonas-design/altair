@@ -9,7 +9,8 @@ import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { leadShown, type LeadStage } from "@/lib/commercial/rules";
 import { normalizePhone } from "@/lib/reservations/rules";
-import { clientDici, loadCustomer, memesCoordonnees } from "@/lib/services/reservations/customers";
+import { clientDici, loadCustomer } from "@/lib/services/reservations/customers-commun";
+import { memesCoordonnees } from "@/lib/services/reservations/customers-effacement";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { todayParis } from "@/lib/web/scope";
 

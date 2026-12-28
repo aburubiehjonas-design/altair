@@ -31,7 +31,7 @@ import {
 } from "@/lib/services/marketing/google-connection";
 import { readingComplete } from "@/lib/reputation/trend";
 import { themeStats } from "@/lib/reputation/rules";
-import { clientDici } from "@/lib/services/reservations/customers";
+import { clientDici } from "@/lib/services/reservations/customers-commun";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
 import { seriousTopics } from "@/lib/reputation/avis-grave";
 import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";

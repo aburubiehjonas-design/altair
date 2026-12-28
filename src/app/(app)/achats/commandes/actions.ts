@@ -7,13 +7,9 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import {
-  SupplierControlError,
-  acknowledgeSupplierGaps,
-  removeDeliveryNoteScan,
-  PhotoTurnedError,
-  scanDeliveryNote,
-} from "@/lib/services/purchasing/supplier-control";
+import { SupplierControlError, PhotoTurnedError } from "@/lib/services/purchasing/supplier-control-commun";
+import { acknowledgeSupplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
+import { removeDeliveryNoteScan, scanDeliveryNote } from "@/lib/services/purchasing/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/finance/credit-auto";
 import { dlcDuRegistre, lotsSansDate, temperatureIllisible } from "@/lib/purchasing/reception-registre";
 import { recordReceptionTemperatures } from "@/lib/services/haccp/reception-haccp";
