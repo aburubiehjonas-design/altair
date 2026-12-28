@@ -80,10 +80,13 @@ describe("qui appeler pour une panne (C06-130)", () => {
     expect((await call("Clim Fictive")).map((c) => [c.name, c.phone])).toEqual([
       ["Clim Fictive", null],
       ["Froid Fictif", "01 99 00 45 99"],
+      // L'annuaire a un autre numéro pour la même société : il est proposé aussi (C06-381).
+      ["Froid Fictif", "01 99 00 45 10"],
     ]);
-    // Même société sur le devis : une seule ligne, avec le numéro de la fiche.
+    // Même société sur le devis : une seule fois, avec le numéro de la fiche, puis celui de l'annuaire.
     expect(await call("Froid Fictif SAS")).toEqual([
       { name: "Froid Fictif SAS", phone: "01 99 00 45 99", why: "Devis validé" },
+      { name: "Froid Fictif", phone: "01 99 00 45 10", why: "Autre numéro, noté dans l'annuaire" },
     ]);
   });
   it("dépanneur noté sans numéro : la dernière société venue est proposée aussi (C06-364)", async () => {
