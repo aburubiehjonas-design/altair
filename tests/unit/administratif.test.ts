@@ -495,6 +495,59 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
   });
 
+  it("un papier qui nomme une pièce sans l'être ne prend pas sa place (C05-170)", () => {
+    const none: [string, string][] = [
+      ["DEVIS N° D-204\nNettoyage complet hotte et gaine\nDate 02/10/2026", "scan.pdf"],
+      ["FROID FICTIF SAS\n12 rue Fictive\nDevis n° 44\nContrat d'entretien extincteurs", "scan.pdf"],
+      ["BON DE LIVRAISON\nExtincteur 6L x2", "scan.pdf"],
+      ["COMMANDE N° 44\nHotte inox", "scan.pdf"],
+      ["MISE EN DEMEURE\nSauf erreur la facture n° 88 du 10/10/2026 reste impayée", "scan.pdf"],
+      ["RELEVE DE COMPTE BANCAIRE\nPériode du 01/11/2026 au 30/11/2026\nPRLV SACEM", "scan.pdf"],
+      ["QUITTANCE DE LOYER\nPériode du 01/11/2026 au 30/11/2026\nlocaux commerciaux", "scan.pdf"],
+      ["CONTRAT DE CREDIT-BAIL MOBILIER\nLe bailleur met à disposition du preneur un four mixte", "scan.pdf"],
+      ["CONTRAT DE LOCATION LONGUE DUREE\nLave-vaisselle\nBailleur LOCATION FICTIVE", "scan.pdf"],
+      ["", "devis hotte.jpg"],
+      ["", "credit bail four.jpg"],
+    ];
+    for (const [text, file] of none)
+      expect(guessDocument(text, file), text || file).toMatchObject({ piece: null, expiresOn: null });
+    // Une facture qui cite son devis, un bail où du matériel est en crédit-bail : chacun reste ce qu'il est.
+    const kept: [string, string][] = [
+      ["FACTURE N° F-12\nDate : 04/12/2026\nDevis n° 44 du 02/11/2026 accepté", "fact"],
+      ["CERTIFICAT DE RAMONAGE\nConduit de hotte\nSelon devis 44", "hotte"],
+      ["CESSION\nMatériel en crédit-bail repris. Bailleur des locaux : SCI FICTIVE, preneur : DEMO", "bail"],
+    ];
+    for (const [text, piece] of kept) expect(guessDocument(text, "scan.pdf").piece, text).toBe(piece);
+  });
+
+  it("titres de séjour, relevés, récépissés et formations : pièce et dates lues (C05-171)", () => {
+    const cases: [string, string, string | null, string | null][] = [
+      ["REPUBLIQUE FRANCAISE\nCARTE DE RESIDENT\nvalable jusqu'au 09/04/2031", "titres", null, "2031-04-09"],
+      ["Relevés de températures\nPériode du 01/11/2026 au 30/11/2026", "rel", null, null],
+      ["Récépissé de déclaration\nLicence IV\nDéclaration du 14 juin 2018", "licence", "2018-06-14", null],
+      ["CERFA 13984\nDenrées animales\nRécépissé du 2 mars 2015", "ddpp", "2015-03-02", null],
+      ["TICKET Z\nN° 1204\nClôture du 19/12/2026 23:58", "z", "2026-12-19", null],
+      ["MAIRIE\nArrêté du 4 avril 2025\nAutorisation d'enseigne", "enseigne", "2025-04-04", null],
+      ["MAIRIE\nAutorisation de terrasse\nVu l'arrêté du 11 juin 2021", "terr", null, null],
+      ["Attestation d'accessibilité du 9 septembre 2022", "access", "2022-09-09", null],
+      ["PROCES-VERBAL DE L'ASSEMBLEE GENERALE\nDu 30 juin 2026\nComptes 2025", "statuts", "2026-06-30", null],
+      [
+        "Attestation de suivi\nVisite d'information et de prévention du 02/10/2026\nA revoir au plus tard le 02/10/2031",
+        "med",
+        "2026-10-02",
+        "2031-10-02",
+      ],
+      [
+        "Formation HACCP hygiène alimentaire\nPériode du 21/01/2026 au 22/01/2026\nFait à Paris, le 22 janvier 2026",
+        "hyg",
+        "2026-01-22",
+        null,
+      ],
+    ];
+    for (const [text, piece, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
+  });
+
   it("les dates citées par un papier long ne passent pas avant les siennes (C05-166)", () => {
     const cases: [string, string | null, string | null, string | null][] = [
       [

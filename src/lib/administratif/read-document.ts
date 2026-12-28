@@ -63,6 +63,7 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["pms", [/plan de maitrise sanitaire/]],
   ["nuis", [/deratisation/, /desinsectisation/, /nuisibles/, /\brongeurs?\b/, /\b(?:blattes|cafards)\b/]],
   ["caisse", [/logiciel.{0,30}caisse/, /systeme de caisse/, /\bnf ?525\b/]],
+  ["rel", [/\breleves? (?:de |des )?temperatures?\b/]],
   ["z", [/cloture de caisse/, /ticket z\b/]],
   ["compta", [/liasse fiscale/, /grand.?livre/, /\bbilan\b/, /compte de resultat/]],
   ["paie", [/bulletin de (paie|salaire)/, /declaration sociale nominative/]],
@@ -70,6 +71,7 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["rup", [/registre unique du personnel/]],
   ["dpae", [/declaration prealable a l'embauche/, /\bdpae\b/]],
   ["contrats", [/contrat de travail/]],
+  ["titres", [/^(?:republique francaise )?(?:titre de sejour|carte de (?:sejour|resident)|autorisation de travail)\b/]],
   [
     "med",
     [
@@ -95,7 +97,7 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
 const NAME_WORDS: readonly [piece: string, pattern: RegExp][] = [
   ["fact", /\bfactures?\b/],
   ["assur", /\bassurances?\b|\brc pro\b/],
-  ["bail", /\bbail\b/],
+  ["bail", /(?<!\bcredit )\bbail\b/],
   ["statuts", /\bpv (?:d.?)?(?:ag|age|ago|assemblee)\b|\bstatuts\b/],
   ["licence", /\blicence ?[34]\b/],
   ["permis", /\bpermis (?:d.?)?exploit/],
@@ -229,7 +231,7 @@ const PLACED = new RegExp(
   String.raw`^(?!.*\b(?:nee?|naissance)\b)(?:\d{5} )?[a-z][a-z' -]{1,30}(?: \d{1,2})? ?, le ${DATE}\.?$`,
 );
 /** « Le 30 juin 2027 » seul sur sa ligne : un procès-verbal de décisions. */
-const ALONE = new RegExp(String.raw`^le ${DATE}\.?$`);
+const ALONE = new RegExp(String.raw`^(?:le|du|(?:seance|reunion) du) ${DATE}\.?$`);
 function placedDate(text: string): string | null {
   for (const line of text.split(/\r?\n/)) {
     if (line.length > 80) continue;
@@ -257,6 +259,25 @@ function nextMonth(text: string): string | null {
 /** Ce que le document dit être : le reste du texte cite souvent d'autres pièces (C06-135). */
 const TITLE =
   /\b(?:rapport|recepisse|certificat|attestation|proces.?verbal|registre (?!du commerce)|compte.?rendu|bon d'|document unique|contrat|bail commercial|statuts|facture|extrait|bulletin)/;
+/**
+ * Devis, relance, quittance : ils nomment la pièce sans l'être. Le devis d'un nettoyage de hotte se rangeait comme le certificat
+ * demandé au contrôle (C05-170). Le premier intitulé décide : une facture qui cite son devis reste une facture.
+ */
+const NOT_A_PIECE =
+  /^(?:devis|proposition commerciale|(?:(?:bon|confirmation|accuse de reception) de )?(?:votre )?commande|bon de livraison|mise en demeure|(?:lettre de )?relance|rappel de paiement|quittance de loyer|releve (?:de compte|bancaire)|constat amiable)\b/;
+function onlyNames(text: string, name: string): boolean {
+  if (!text.trim()) return NOT_A_PIECE.test(name);
+  for (const line of text.split(/\r?\n/).slice(0, 15)) {
+    const l = legible(line).trim();
+    if (NOT_A_PIECE.test(l)) return true;
+    if (l.length < 100 && TITLE.test(l)) return false;
+  }
+  return false;
+}
+/** Matériel loué ou en crédit-bail : « bailleur » et « preneur » y sont écrits, ce n'est pas le bail du local (C05-170). */
+const LEASED = /\b(?:credit.?bail|location (?:longue duree|financiere|de materiels?|d'equipements?))\b/;
+const PREMISES = /\bbail commercial\b|\blocaux\b/;
+
 /** Pièce citée la première dans un extrait. */
 function firstPiece(extract: string): string | null {
   let first: { piece: string; at: number } | null = null;
@@ -277,7 +298,7 @@ function titlePiece(body: string): string | null {
 const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio", "med"]);
 const ACT =
   "(?:verification|visite|controle|entretien|passage|intervention|prestation|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte|examen)s?";
-const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s?(?: par [a-z.' -]{2,30})? (?:le|les|du)\b|\bprocede (?:au|aux|a la|a l'|a)\b|\b${ACT}(?: [a-z]{5,}){0,2} (?:n ?[°o] ?\d+ )?(?:du|le)\b`;
+const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s?(?: par [a-z.' -]{2,30})? (?:le|les|du)\b|\bprocede (?:au|aux|a la|a l'|a)\b|\bvisite d'information et de prevention (?:du|le)\b|\b${ACT}(?: [a-z]{5,}){0,2} (?:n ?[°o] ?\d+ )?(?:du|le)\b`;
 /** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
 const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");
 function controlDate(body: string, raw: string): string | null {
@@ -337,8 +358,22 @@ function endOfDuration(body: string, issuedOn: string | null, yearly: boolean): 
   return n > 0 ? new Date(Date.UTC(y, months, Math.min(d, last))).toISOString().slice(0, 10) : null;
 }
 
+/** « Récépissé du … », « Clôture du … », « Arrêté du … » en tête de ligne : la date du papier quand rien d'autre ne la donne. */
+const DECREE = new RegExp(String.raw`^arrete (?:municipal )?(?:n ?[°o] ?[\w/-]+ )?du ${DATE}`);
+function ownDate(piece: string | undefined, body: string, raw: string): string | null {
+  if (piece === "z") return dateAfter(body, String.raw`\bcloture(?: de caisse)? (?:du|le)\b`);
+  if (piece === "access") return dateAfter(body, String.raw`\battestation d.?accessibilite du\b`);
+  if (piece === "licence" || piece === "ddpp") return dateAfter(body, String.raw`\b(?:recepisse|declaration) du\b`);
+  if (piece !== "terr" && piece !== "enseigne" && piece !== "voirie") return null;
+  for (const line of raw.split(/\r?\n/)) {
+    const m = legible(line).trim().match(DECREE);
+    if (m) return dateOf(m, 1);
+  }
+  return null;
+}
+
 /** Une période de paie ou de caisse n'est pas une échéance. */
-const NEVER_EXPIRES = new Set(["paie", "z"]);
+const NEVER_EXPIRES = new Set(["paie", "z", "rel"]);
 /** « Vérification du 25 au 26 août 2027 » : le dernier jour porte la date. */
 const DAY_RANGE = new RegExp(String.raw`\bdu \d{1,2}(?:er)? au (?=\d{1,2} (?:${MONTHS.join("|")}) \d{4})`, "g");
 
@@ -356,7 +391,10 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
   const title = titlePiece(body),
     named = NAME_WORDS.find(([, p]) => p.test(name))?.[0];
   let best: { piece: string; score: number } | null = null;
+  const leased = LEASED.test(body) && !PREMISES.test(body);
+  if (onlyNames(text, name)) return { piece: null, issuedOn: placedDate(text) ?? labelledDate(body), expiresOn: null };
   for (const [piece, patterns] of WORDS) {
+    if (piece === "bail" && leased) continue;
     const score = patterns.reduce(
       (a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0),
       (piece === title ? 5 : 0) + (piece === named ? 4 : 0),
@@ -367,11 +405,13 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
     bill = best?.piece === "fact",
     // Un bail et un contrat de travail disent leur fin en toutes lettres ; une durée y est celle d'une assurance ou d'un essai.
     counted = !best || !["fact", "bail", "contrats"].includes(best.piece);
-  const about = best ? body.replace(OTHERS_RIGHT, " ; ") : body,
+  const about = best && best.piece !== "titres" ? body.replace(OTHERS_RIGHT, " ; ") : body,
     rights = yearly || bill ? about.replace(GUARANTEE, " ; ") : about;
   // « Prochain contrôle » d'abord : sur un rapport, l'autre date est souvent celle de l'entreprise (C05-166).
   const next = yearly ? (dateAfter(rights, NEXT) ?? nextMonth(rights)) : null;
-  const written = next ?? dateAfter(rights, EXPIRY) ?? endOfPeriod(rights) ?? nextMonth(rights);
+  // Formation hygiène : « période du … au … » est celle du stage, l'attestation ne finit pas avec lui (C05-171).
+  const written =
+    next ?? dateAfter(rights, EXPIRY) ?? (best?.piece === "hyg" ? null : endOfPeriod(rights)) ?? nextMonth(rights);
   const issuedOn =
     best && CONTROLS.has(best.piece)
       ? controlDate(body, text)
@@ -381,6 +421,7 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
         labelledDate(body) ??
         // Accusé de réception d'une déclaration.
         dateAfter(body, "\\brecue le") ??
+        ownDate(best?.piece, body, text) ??
         (best?.piece === "fact" ? dateAfter(body, String.raw`\bfacture (?:n ?[°o] ?[\w/-]+ )?du\b`) : null) ??
         // Pièce inconnue : au moins la date de la visite ou de l'intervention.
         (best ? null : controlDate(body, text)));
