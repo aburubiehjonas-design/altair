@@ -141,9 +141,23 @@ export async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Blo
     ? blocs.map((b, i) => (i ? b : sansPrecision(b, [jour])))
     : blocs;
 }
+/** Ce que la réponse ne sépare pas du total, et doit dire. */
+const nonIsoles = (texte: string, sujet: IntentionId) =>
+  nonPrisEnCompte(texte, sujet).filter(
+    (m) =>
+      // « Frais bancaires » : la réponse donne déjà cette charge à part, sous ce nom (C19-165).
+      (sujet !== "charges" || !finance.chargeDite(m)?.[1].test(m)) &&
+      // « Combien de bénéfice cette année ? » : c'est le résultat lui-même, et non une part à isoler (C15-1506).
+      !(sujet === "resultat" && /^(?:benefices?|benef|profits?|gains?|pertes?)$/.test(m)),
+  );
 async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const mois = moisAClasser(d.texte);
-  if (mois?.sujet === id) return [await moisClasses(d, mois)];
+  if (mois?.sujet === id) {
+    const b = await moisClasses(d, mois);
+    // « … en moyenne par semaine en terrasse » : le tableau compte tout, et le dit (C19-435).
+    const ignores = nonIsoles(d.texte, id);
+    return [ignores.length ? sansPrecision(b, ignores) : b];
+  }
   const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
   if (bougent) return [await produitsQuiBougent(d, bougent)];
   const prise = id === "meilleures_ventes" ? priseDemandee(d.texte) : null;
@@ -221,13 +235,7 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   const blocs = Array.isArray(r) ? r : [r];
   // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
   const dit = blocs[0]?.sujet;
-  // « Frais bancaires » : la réponse donne déjà cette charge à part, sous ce nom (C19-165).
-  const ignores = nonPrisEnCompte(d.texte, dit && connu(INTENTION, dit) ? dit : id).filter(
-    (m) =>
-      (dit !== "charges" || !finance.chargeDite(m)?.[1].test(m)) &&
-      // « Combien de bénéfice cette année ? » : c'est le résultat lui-même, et non une part à isoler (C15-1506).
-      !(dit === "resultat" && /^(?:benefices?|benef|profits?|gains?|pertes?)$/.test(m)),
-  );
+  const ignores = nonIsoles(d.texte, dit && connu(INTENTION, dit) ? dit : id);
   if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
   // Les factures appliquent la leur.
   const limite =

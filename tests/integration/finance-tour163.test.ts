@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 19, tour 163 : hausses « en un an », part d'une charge, TVA par taux, commissions (C19-430 à C19-434). */
+/** Audit 360°, chantier 19, tour 163 : hausses « en un an », part d'une charge, TVA par taux, commissions (C19-430 à C19-434), et ce qu'un tableau ne sépare pas (C19-435, tour 164). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -95,10 +95,29 @@ it.each(["TVA par taux en octobre", "Ventilation de la TVA en octobre"])(
   },
 );
 
-it.each(["Commissions moyennes par mois", "Commissions en moyenne par mois"])("%s (C19-433)", async (q) => {
-  expect((await poser(q)).texte).toMatch(/^60,00 € HT par mois en moyenne/);
-});
+it.each(["Commissions moyennes par mois", "Commissions carte moyennes par mois", "Commissions en moyenne par mois"])(
+  "%s (C19-433)",
+  async (q) => {
+    expect((await poser(q)).texte).toMatch(/^60,00 € HT par mois en moyenne/);
+  },
+);
 
 it("« Coût du personnel par heure travaillée » : l'heure, et non la masse salariale (C19-434)", async () => {
   expect((await poser("Coût du personnel par heure travaillée")).titre).toBe("Coût d'une heure de travail");
+});
+
+describe("Un tableau par semaine ou par mois dit ce qu'il ne sépare pas (C19-435)", () => {
+  it.each([
+    ["Combien je gagne en moyenne par semaine en terrasse ?", "terrasse"],
+    ["Mes charges moyennes par semaine en terrasse", "terrasse"],
+    ["Combien je dépense en moyenne chaque semaine le midi", "midi"],
+    ["Couverts mois par mois en terrasse", "terrasse"],
+  ])("%s", async (q, mot) => {
+    const b = await poser(q);
+    expect(b.titre).toMatch(/, (?:mois par mois|semaine par semaine)$/);
+    expect(b.texte).toContain(`je ne sais pas isoler « ${mot} »`);
+  });
+  it.each(["Énergie mois par mois", "Bénéfice moyen par semaine"])("%s : rien à signaler", async (q) => {
+    expect((await poser(q)).texte).not.toContain("isoler");
+  });
 });
