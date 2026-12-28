@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contentFromName } from "@/lib/finance";
-import { supplierPriceStats } from "@/lib/finance/supplier-offers";
+import { normalizedOfferPrice, offerUnitPrice, supplierPriceStats } from "@/lib/finance/supplier-offers";
+import { teamAnswer, type TeamDish } from "@/lib/haccp/allergens";
 import { hygieneTrainingState, renewalDate } from "@/lib/haccp/personnel";
 import { createPrintToken, readPrintToken } from "@/lib/haccp/print-link";
 import { readFileUnit } from "@/lib/purchasing/file-unit";
@@ -11,6 +12,18 @@ import { employeeMonthState, type TransportPass } from "@/lib/team/transport";
 
 /** Suite du relevé d'erreurs plantées au hasard (tour 162) : cas limites calculés à la main. Données fictives. */
 describe("achats", () => {
+  it("prix ramené à l'unité : jamais divisé par un contenu nul", () => {
+    const offre = (priceHt: string, contentQuantity: string, contentUnit = "kg") => ({
+      priceHt,
+      contentQuantity,
+      contentUnit,
+    });
+    expect(normalizedOfferPrice(offre("10", "0"), "kg")).toEqual({ value: null, reason: "contenu nul" });
+    expect(normalizedOfferPrice(offre("10", "4"), "kg").value?.toFixed()).toBe("2.5");
+    expect(normalizedOfferPrice(offre("10", "4", "L"), "kg").reason).toBe("unité incompatible : L ↔ kg");
+    expect([offerUnitPrice(offre("10", "0"), "kg"), offerUnitPrice(offre("0", "4"), "kg")]).toEqual([null, null]);
+    expect(offerUnitPrice(offre("10", "3"), "kg")?.toFixed()).toBe("3.333333");
+  });
   it("contenance lue dans le nom : jamais nulle", () => {
     expect([contentFromName("Vin 0 cl", "bouteille"), contentFromName("Vin 0,5 cl", "bouteille")?.quantity]).toEqual([
       null,
@@ -60,6 +73,26 @@ describe("achats", () => {
 });
 
 describe("hygiène", () => {
+  it("allergènes : réponse à dire au client, prudente si la fiche est incomplète", () => {
+    const dit = (o: Partial<TeamDish>, ...evite: string[]) =>
+      teamAnswer({ contains: [], traces: [], undeclared: [], ...o } as TeamDish, evite);
+    const inconnu = ["Sauce"] as unknown as TeamDish["undeclared"];
+    expect([
+      dit({ contains: ["gluten"], traces: ["gluten"] }, "gluten"),
+      dit({ traces: ["gluten"] }, "gluten"),
+      dit({ traces: ["gluten"], undeclared: inconnu }, "gluten"),
+      dit({ contains: ["gluten"] }, "lait"),
+      dit({ undeclared: inconnu }, "lait"),
+      dit({}),
+    ]).toEqual([
+      "Contient Gluten",
+      "Traces de Gluten : prévenir le client",
+      "Traces de Gluten, fiche incomplète : demander au chef",
+      "Peut être servi",
+      "Fiche incomplète : demander au chef",
+      "Fiche complète",
+    ]);
+  });
   it("rappel de formation : sans date, à jour ; 60 jours avant, à renouveler", () => {
     const etat = (d: string | null) => hygieneTrainingState(d, "2026-12-01");
     expect([etat(null), etat("2026-11-30"), etat("2026-12-01"), etat("2027-01-30"), etat("2027-01-31")]).toEqual([
