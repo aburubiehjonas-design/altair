@@ -12,12 +12,16 @@ export function ReglagesModules({
   packs,
   home,
   reservations = 0,
+  tablettes = {},
 }: {
   packs: readonly PackCode[];
   home: string;
   /** Tables déjà prises, à venir : elles se suivent dans Marketing. */
   reservations?: number;
+  /** Appareils partagés en service, par module. */
+  tablettes?: Partial<Record<PackCode, number>>;
 }) {
+  const avecTablettes = PACKS.filter((p) => packs.includes(p.code) && tablettes[p.code]);
   return (
     <Card className="mb-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
       <CardTitle
@@ -86,6 +90,12 @@ export function ReglagesModules({
             <span className="block font-semibold text-fg" data-reservations-a-venir>
               {pluriel(reservations, "réservation")} à venir : sans Marketing, cette liste n&apos;est plus visible et la
               réservation en ligne se ferme.
+            </span>
+          )}
+          {avecTablettes.length > 0 && (
+            <span className="block font-semibold text-fg" data-tablettes-en-service>
+              Tablettes en service : {avecTablettes.map((p) => `${p.label} (${tablettes[p.code]})`).join(", ")}. Elles
+              s&apos;arrêtent si leur module est masqué.
             </span>
           )}
         </p>

@@ -14,7 +14,7 @@ const FAMILIES: [RegExp, string][] = [
   [/^(times|nimbusrom|liberationserif|texgyretermes(?!math)|stixtwotext)/, "Times New Roman"],
   // Polices de LaTeX : Office n'a pas les siennes, Times est la plus proche en largeur.
   [/^(cm(r|bx|b|ti|sl|csc|bxti)|sf(rm|bx|ti|sl|bi)|lmroman)\d|^computermodern/, "Times New Roman"],
-  [/^(courier|nimbusmon|liberationmono|texgyrecursor|cmtt|sftt|lmmono)/, "Courier New"],
+  [/^(courier|nimbusmon|liberationmono|texgyrecursor|[a-z]{2,4}courier\d|cmtt|sftt|lmmono)/, "Courier New"],
   [/^(calibri|carlito)/, "Calibri"],
   [/^(cambria|caladea)/, "Cambria"],
   [/^(texgyrepagella|urwpalladio|palatino)/, "Palatino Linotype"],
@@ -56,9 +56,10 @@ function looks(base: string): { bold: boolean; italic: boolean } {
   };
 }
 
-/** Nom de code donné par un logiciel d'édition (« AdvOT1ef757c0 », « TT10F6t00 », « F1 ») : il ne dit rien de la police. */
+/** Nom de code donné par un logiciel d'édition (« AdvOT1ef757c0 », « TT10F6t00 », « F1 », « CCHNormal8 ») : il ne dit rien de la police. */
 export const isCode = (name: string) =>
-  /^(?:adv(?:ot|ps?|tt)[0-9a-f]{4}|tt[0-9a-f]+t\d|t\d_\d|f\d+$|cidfont)/i.test(name);
+  /^(?:adv(?:ot|ps?|tt)[0-9a-f]{4}|tt[0-9a-f]+t\d|t\d_\d|f\d+$|cidfont)/i.test(name) ||
+  /^[A-Z]{2,5}(?:Normal|Condensed|Bold|Italic)+\d+$/.test(name);
 
 /** Police qu'Office a, sous ce nom ou sous un autre. */
 const inOffice = (name: string) =>
@@ -98,17 +99,21 @@ export function fontOf(name: string): { font: string; bold: boolean; italic: boo
 /**
  * Polices des cadres de Word (« Même mise en page ») : même règle, un réglage de texte (`w:rPr`) à la fois.
  */
-export function wordFonts(props: string, chosen?: (name: string) => string | undefined): string {
-  const name = /<w:rFonts\b[^>]*\bw:ascii="([^"&]*)"/.exec(props)?.[1];
-  if (!name) return props;
+export function wordFonts(given: string, chosen?: (name: string) => string | undefined): string {
+  const name = /<w:rFonts\b[^>]*\bw:ascii="([^"&]*)"/.exec(given)?.[1];
+  if (!name) return given;
   const { bold, italic, font: spelled } = fontOf(name);
   const font = chosen?.(name) ?? spelled;
-  if (font === name) return props;
+  if (font === name) return given;
+  // LibreOffice écrit « pas gras » pour un nom qu'il ne connaît pas (« CCHBold8 ») : le nom, lui, le dit.
+  const props = given.replace(/<w:([bi]) w:val="(?:false|0)"\/>/g, (all, k: string) =>
+    (k === "b" ? bold : italic) ? "" : all,
+  );
   const flags =
     (bold && !/<w:b(?:\/| )/.test(props) ? "<w:b/>" : "") + (italic && !/<w:i(?:\/| )/.test(props) ? "<w:i/>" : "");
   return props
-    .replace(/(\bw:(?:ascii|hAnsi|eastAsia|cs)=")([^"]*)"/g, (all, at: string, given: string) =>
-      given === name ? `${at}${font}"` : all,
+    .replace(/(\bw:(?:ascii|hAnsi|eastAsia|cs)=")([^"]*)"/g, (all, at: string, was: string) =>
+      was === name ? `${at}${font}"` : all,
     )
     .replace(/<w:rFonts\b[^>]*>/, (tag) => tag + flags);
 }

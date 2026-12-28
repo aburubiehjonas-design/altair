@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { deNom } from "@/lib/format/lieu";
 import { monthName } from "@/lib/team/transport";
 import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
@@ -15,7 +16,6 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
-import { deNom } from "@/lib/format/lieu";
 import { pointerMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";

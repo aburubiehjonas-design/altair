@@ -1,6 +1,6 @@
 /** Mêmes données relues, même objet rendu (C10-098) : la moindre différence doit donner un nouvel objet. */
 import { describe, expect, it } from "vitest";
-import { MemesEntrees, contenuDe } from "@/lib/cache/memes-entrees";
+import { CalculsGardes, MemesEntrees, contenuDe } from "@/lib/cache/memes-entrees";
 
 const lecture = (plus: Record<string, unknown> = {}) => ({
   charges: [{ id: "a", montant: "12.00", fin: null }],
@@ -67,6 +67,16 @@ describe("mêmes entrées", () => {
     const v = { o: new Opaque() };
     expect(m.rendre("k", v)).toBe(v);
     expect(m.size).toBe(0);
+  });
+
+  it("calcul long : fait une fois par lecture, une erreur n'est pas gardée (tour 110)", async () => {
+    const g = new CalculsGardes<readonly string[]>(2);
+    const l = {};
+    await expect(g.lireLong(l, "k", () => Promise.reject(new Error("coupé")))).rejects.toThrow("coupé");
+    const premier = await g.lireLong(l, "k", () => Promise.resolve(["2026-09"]));
+    expect(await g.lireLong(l, "k", () => Promise.resolve(["autre"]))).toBe(premier);
+    expect(await g.lireLong({}, "k", () => Promise.resolve(["autre"]))).toEqual(["autre"]);
+    expect(Object.isFrozen(premier)).toBe(true);
   });
 
   it("taille bornée : les plus anciennement servies sortent", () => {

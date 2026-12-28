@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import type { ClubReader } from "@/lib/integrations/club-groupes";
-import { connectClub, syncClub } from "@/lib/services/marketing/group-bookings";
+import { connectClub, getGroupBooking, listGroupBookings, syncClub } from "@/lib/services/marketing/group-bookings";
 import { DISH_RETIRED, noLongerTrue } from "@/lib/services/marketing/post-facts";
 import { getSeo } from "@/lib/services/marketing/seo";
 import { marketingToday } from "@/lib/services/marketing/today";
@@ -124,6 +124,31 @@ it("groupe du Club reçu pour un jour fermé : dit dans l'alerte et dans l'appli
   const [a] = await about(/groupes du Club un jour de fermeture/);
   expect(a).toMatchObject({ tone: "danger", href: `/groupes?e=${est}` });
   expect(a!.text).toMatch(/^2 groupes du Club un jour de fermeture, le premier le .*21 janvier/);
+});
+
+it("groupe disparu du site du Club sans annulation : dit après un jour, jamais annulé par ALTAIR (C04-381)", async () => {
+  const at = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+  const lire = (h: number, ...groups: ReturnType<typeof group>[]) =>
+    syncClub(A.ctx, est, at(h), db, { read: async () => ({ groups, pdfs: [] }) }, "auto");
+  const reste = ["EX-1", "EX-4", "EX-5"].map((r, i) => group(r, `2027-02-0${i + 2}`));
+  const partis = async () =>
+    (await listGroupBookings(A.ctx, est, TODAY)).items.filter((g) => g.goneSince).map((g) => g.externalRef);
+  await lire(2, ...reste, group("EX-2", "2027-01-21"), group("EX-3", "2027-01-22"));
+  await lire(20, ...reste, group("EX-2", "2027-01-21"));
+  expect(await partis()).toEqual([]);
+  await lire(27, ...reste, group("EX-2", "2027-01-21"));
+  expect(await partis()).toEqual(["EX-3"]);
+  const { items } = await listGroupBookings(A.ctx, est, TODAY);
+  const seul = items.find((g) => g.externalRef === "EX-3")!;
+  expect(seul.state).toBe("confirmee");
+  expect((await getGroupBooking(A.ctx, seul.id)).goneSince).toEqual(at(2));
+  expect(await about(/plus sur le site du Club/)).toMatchObject([
+    { text: expect.stringMatching(/^1 groupe à venir n'est plus/), href: `/groupes/${seul.id}` },
+  ]);
+  // Annulé par le Club : sa propre alerte suffit.
+  await lire(28, ...reste, group("EX-2", "2027-01-21"), { ...group("EX-3", "2027-01-22"), state: "annulee" as never });
+  expect(await partis()).toEqual([]);
+  expect(await about(/plus sur le site du Club/)).toEqual([]);
 });
 
 it("page de réservation coupée sans que le restaurant l'ait voulu : dite dans l'appli (C04-347)", async () => {

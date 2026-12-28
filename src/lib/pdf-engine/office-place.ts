@@ -13,7 +13,7 @@ import { strFromU8, strToU8 } from "fflate";
 import { balises } from "@/lib/files/balises";
 import { type Morceaux, parMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
-import { plainXml } from "./parse";
+import { dotted, plainXml } from "./parse";
 import type { PlacedWord } from "./rows";
 
 const EMU = 12_700;
@@ -196,6 +196,83 @@ const DOC = "word/document.xml";
 const RELS = "word/_rels/document.xml.rels";
 const TYPES = "[Content_Types].xml";
 
+/** Lettres seules dans leur cadre à partir desquelles une page est dite écrite lettre par lettre. */
+const LONE_LETTERS = 100;
+/** Blanc le plus large entre deux lettres d'un même texte, et recouvrement permis, en part du corps. */
+const LETTER_GAP = 0.45;
+
+/** Cadre d'une seule ligne de texte ; `same` : tout ce que deux lettres d'un même texte ont en commun. */
+function letterOf(block: string) {
+  const texts = [...balises(block, "w:t")].map((t) => t.contenu ?? "");
+  if (texts.length !== 2 || texts[0] !== texts[1] || / rot="| vert="|<w:bidi w:val="1"/.test(block)) return null;
+  const x = Number(/<wp:positionH\b[^>]*><wp:posOffset>(-?\d+)</.exec(block)?.[1] ?? NaN);
+  const wide = Number(/<wp:extent cx="(\d+)"/.exec(block)?.[1] ?? NaN);
+  const size = (Number(/<w:sz w:val="(\d+)"/.exec(block)?.[1] ?? NaN) / 2) * EMU;
+  if (![x, wide, size].every(Number.isFinite)) return null;
+  const same = block
+    .replace(/<w:t\b[^>]*>[^<]*</g, "<w:t><")
+    .replace(/(<wp:positionH\b[^>]*><wp:posOffset>)-?\d+/, "$1")
+    .replace(/(<(?:wp:extent|a:ext) cx=")\d+/g, "$1")
+    // Le débord d'une lettre penchée ou pointue, et la forme type que seul le premier cadre d'une page annonce.
+    .replace(/<wp:effectExtent\b[^>]*>/, "")
+    .replace(/<v:shapetype\b.*?<\/v:shapetype>/s, "")
+    .replace(/ (?:relativeHeight|ID|id|name)="[^"]*"/g, "")
+    .replace(/margin-left:[^;]*;|;width:[^;]*/g, "");
+  return { x, end: x + wide, size, text: texts[0]!, same };
+}
+
+/** Une lettre, ou un signe écrit par son code (« &amp; »). */
+const isLetter = (text: string) => /^(?:[^&]|&[^;]{1,8};)$/u.test(text);
+
+/**
+ * Page écrite lettre par lettre : LibreOffice en fait un cadre par lettre, que personne ne peut corriger et qui met deux minutes
+ * à s'ouvrir. Les lettres qui se suivent, dans la même écriture et sur la même ligne, reviennent dans un seul cadre. Règle pure.
+ */
+export function* joinedLetters(xml: string): Morceaux<string> {
+  const blocks: { debut: number; fin: number; letter: ReturnType<typeof letterOf> }[] = [];
+  let lone = 0;
+  for (const b of balises(xml, "mc:AlternateContent")) {
+    const letter = letterOf(xml.slice(b.debut, b.fin));
+    if (letter && isLetter(letter.text)) lone++;
+    blocks.push({ debut: b.debut, fin: b.fin, letter });
+    if (blocks.length % 200 === 0) yield;
+  }
+  if (lone < LONE_LETTERS) return xml;
+  const parts: string[] = [];
+  let from = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const { debut, fin, letter: first } = blocks[i]!;
+    parts.push(xml.slice(from, debut));
+    from = fin;
+    let last = i;
+    const texts = [first?.text ?? ""];
+    if (first && isLetter(first.text))
+      for (let next = blocks[i + 1]; next?.letter && next.debut === blocks[last]!.fin; next = blocks[last + 1]) {
+        const [a, b] = [blocks[last]!.letter!, next.letter];
+        const near = b.x > a.x && Math.abs(b.x - a.end) < LETTER_GAP * a.size;
+        if (!near || b.same !== first.same || !isLetter(b.text)) break;
+        texts.push(b.text);
+        last++;
+      }
+    const block = xml.slice(debut, fin);
+    if (last > i) {
+      const wide = blocks[last]!.letter!.end - first!.x;
+      const text = dotted(texts.join(""));
+      from = blocks[last]!.fin;
+      i = last;
+      parts.push(
+        block
+          .replace(/<w:t\b[^>]*>[^<]*</g, () => `<w:t xml:space="preserve">${text}<`)
+          .replace(/(<(?:wp:extent|a:ext) cx=")\d+/g, `$1${wide}`)
+          .replace(/;width:[^;]*/, `;width:${Math.round((wide / EMU) * 100) / 100}pt`),
+      );
+    } else parts.push(block);
+    if (parts.length % 400 === 0) yield;
+  }
+  parts.push(xml.slice(from));
+  return parts.join("");
+}
+
 /** Cadres d'une page, comptés et annoncés depuis le bord de la page. `lines` : ses lignes de mots, lues par Poppler. */
 function* framed(xml: string, lines: PlacedWord[][], fits: Fits): Morceaux<string> {
   const places = placesOf(lines);
@@ -360,7 +437,10 @@ function* everyPage(
     const files = openZip(bytes);
     if (!files[DOC] || !files[RELS]) return null;
     const xml = yield* sharedAnchors(
-      yield* strokesPlaced(yield* framed(strFromU8(files[DOC]), sizes[i]!.blocks?.flat() ?? [], fits), ranks[i]),
+      yield* strokesPlaced(
+        yield* framed(yield* joinedLetters(strFromU8(files[DOC])), sizes[i]!.blocks?.flat() ?? [], fits),
+        ranks[i],
+      ),
     );
     const [start, end] = [xml.indexOf("<w:body>"), xml.lastIndexOf("<w:sectPr")];
     if (start < 0 || end < start) return null;

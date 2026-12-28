@@ -3,6 +3,7 @@
  * en retard ? », « on a un secouriste ? ». IA.LTAIR donnait la définition, les retards de l'équipe ou rien. Lecture seule ;
  * une conversation se garde, donc aucun nom de salarié n'y est écrit.
  */
+import { hasPermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db/pool";
 import { dueState } from "@/lib/business-docs/rules";
 import { pluriel } from "@/lib/format/pluriel";
@@ -112,6 +113,20 @@ export async function repondrePrevention(e: Echange, c: Cloture): Promise<Repons
   const regle = regleSecurite(e.ditBrut) ?? regleSecurite(l.texte);
   if (regle) return c.fin([blocDefinition(regle, vue.view)], []);
   const quoi = compte || l.ordre || (l.ouComment && !VERSIONS.test(l.texte)) ? null : preventionDemandee(l.texte);
+  // « Qui est secouriste ? » restait sans réponse pour une personne de la cuisine ou de la salle (C06-326).
+  if (quoi === "secouristes" && !hasPermission(ctx, "compliance.view"))
+    return c.fin(
+      [
+        bloc({
+          sujet: "definition",
+          titre: "Secouristes",
+          texte:
+            "Je ne peux pas vous montrer cette liste : demandez à la direction qui est formé pendant votre service. Si quelqu'un est blessé ou se sent mal maintenant, appelez le 15, le 18 ou le 112 sans attendre.",
+          certitude: "partielle",
+        }),
+      ],
+      [],
+    );
   if (!quoi || sujetPermis(ctx, vue.view, "documents") !== "oui") return null;
   const choisis = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!choisis.length) return null;

@@ -19,7 +19,7 @@ import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { moduleOuvert, organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
-import { addDays, normalizePhone, parisInstant, toMinutes } from "@/lib/reservations/rules";
+import { addDays, normalizePhone, parisInstant, phoneProblem, toMinutes } from "@/lib/reservations/rules";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
 import { manageLink } from "@/lib/reservations/self-cancel";
@@ -44,6 +44,12 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 export const ONLINE_IP_LIMIT = 5;
 const ONLINE_IP_WINDOW_MINUTES = 60;
 type Meta = { ip: string | null; userAgent: string | null };
+
+/** Le restaurant doit pouvoir rappeler : le client apprend tout de suite qu'il manque un chiffre. */
+const telephoneJoignable = (v: string | null | undefined, c: z.RefinementCtx) => {
+  const message = v ? phoneProblem(v) : null;
+  if (message) c.addIssue({ code: "custom", message });
+};
 
 export const onlineSettingsSchema = z.object({
   establishmentId: z.string().uuid(),
@@ -468,12 +474,7 @@ export const publicBookingSchema = z.object({
     .nullable()
     .transform((v) => (v ? surUneLigne(v) : null))
     .refine((v) => !v || !contientUnLien(v), "Écrivez votre prénom sans adresse de site"),
-  phone: z
-    .string()
-    .trim()
-    .min(1, "Indiquez votre téléphone")
-    .max(30)
-    .refine((v) => !v || normalizePhone(v) !== null, "Numéro de téléphone incomplet."),
+  phone: z.string().trim().min(1, "Indiquez votre téléphone").max(30).superRefine(telephoneJoignable),
   email: z
     .string()
     .trim()
@@ -760,7 +761,7 @@ export const publicGroupSchema = z
       .max(30)
       .optional()
       .nullable()
-      .refine((v) => !v || normalizePhone(v) !== null, "Numéro de téléphone incomplet.")
+      .superRefine(telephoneJoignable)
       .transform((v) => v || null),
     email: z
       .string()

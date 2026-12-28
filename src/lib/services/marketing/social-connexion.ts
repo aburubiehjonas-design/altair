@@ -1,3 +1,4 @@
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
@@ -66,17 +67,19 @@ function metaPending(cfg: unknown, userId: string, now: Date): MetaPending | nul
 }
 
 async function metaRow(organizationId: string, establishmentId: string, dbx: DB) {
-  const [c] = await dbx
-    .select()
-    .from(IC)
-    .where(
-      and(
-        eq(IC.organizationId, organizationId),
-        eq(IC.provider, META_PROVIDER),
-        eq(IC.establishmentId, establishmentId),
-      ),
-    );
-  return c ?? null;
+  return parAffichage(dbx, ["connexion Meta", organizationId, establishmentId], async () => {
+    const [c] = await dbx
+      .select()
+      .from(IC)
+      .where(
+        and(
+          eq(IC.organizationId, organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      );
+    return c ?? null;
+  });
 }
 
 /** État affichable de la connexion Meta (jamais le jeton). « awaiting » : aucun accès Meta enregistré. */

@@ -98,6 +98,7 @@ const MOST_FONTS = 200;
 export function closest(name: string, fits: Fits): string | undefined {
   const seen = isCode(name) ? fits.get(name) : undefined;
   if (!seen?.own) return undefined;
+  if (/Condensed/.test(name)) return "Arial Narrow";
   const off = (width: number) => Math.abs(Math.log(width / seen.own));
   return (
     [

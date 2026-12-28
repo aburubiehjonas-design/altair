@@ -12,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays } from "@/lib/finance";
 import { allFor } from "@/lib/db/concurrency";
-import { lateSalesNotice, missingSales, salesHoles, salesHolesNotice } from "@/lib/home/late-sales";
+import { holesOf, lateSalesNotice, missingSales, salesHolesNotice, salesRhythm } from "@/lib/home/late-sales";
 import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -20,6 +20,7 @@ import { getOperatingResult, loadOperatingInputs } from "@/lib/services/steering
 import { monthsShortOfPurchases } from "@/lib/services/finance/purchases-short";
 import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { groupBy } from "@/lib/cache/memo";
 
 export { PeriodClosedError, monthLabel } from "@/lib/services/finance/period-guard";
 
@@ -278,13 +279,21 @@ export async function periodCloseOverview(
     () => dailyActuals(ctx, establishmentIds, { from: period.from, to: addDays(today, -1) }, dbx),
     () => enteredClosures(ctx, establishmentIds, period, dbx),
   ]);
+  // Ventes et rythme d'ouverture de chaque restaurant, préparés une fois pour ses douze mois (vitesse, tour 110).
+  const salesOf = new Map(
+    [...groupBy(sold, (r) => r.establishmentId)].map(([id, mine]) => [
+      id,
+      { mine, rhythm: salesRhythm(mine.map((r) => r.date)) },
+    ]),
+  );
   const salesGap = (id: string, month: string) => {
+    const known = salesOf.get(id);
     // Mois sans aucune vente de caisse : chiffre du comptable ou « Donnée manquante », déjà dit ailleurs.
-    if (!sold.some((r) => r.establishmentId === id && r.date.startsWith(month))) return null;
+    if (!known?.mine.some((r) => r.date.startsWith(month))) return null;
     const b = monthBounds(month);
-    const holes = salesHolesNotice(salesHoles(sold, [id], b, noted), new Map());
+    const holes = salesHolesNotice(holesOf(id, known.rhythm, b, noted), new Map());
     return (
-      [lateSalesNotice(missingSales(sold, [id], b, noted), new Map()), holes && `Aucune vente ${holes}`]
+      [lateSalesNotice(missingSales(known.mine, [id], b, noted), new Map()), holes && `Aucune vente ${holes}`]
         .filter(Boolean)
         .join(" ") || null
     );

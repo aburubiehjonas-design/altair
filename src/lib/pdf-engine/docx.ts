@@ -6,6 +6,7 @@ import { strToU8, zipSync, type Zippable } from "fflate";
 import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { zipHorsDuFil } from "@/lib/files/zip-hors-du-fil";
 import { isRtl } from "./right-to-left";
+import { dotted } from "./parse";
 
 export type Run = {
   text: string;
@@ -113,7 +114,7 @@ const PAGE_MOST = 1584;
 
 /** Texte sûr en XML : les caractères de commande, interdits, sont retirés. */
 const esc = (s: string) =>
-  s
+  dotted(s)
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

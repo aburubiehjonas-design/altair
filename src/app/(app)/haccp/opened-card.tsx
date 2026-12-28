@@ -10,6 +10,7 @@ const STATUS = {
   depassee: { label: "DLC dépassée", ink: "text-danger" },
   aujourdhui: { label: "DLC aujourd'hui", ink: "text-warning" },
   demain: { label: "DLC demain", ink: "text-muted" },
+  fermeture: { label: "DLC pendant la fermeture", ink: "text-warning" },
 } as const;
 const LOTS_MONTRES = 3;
 

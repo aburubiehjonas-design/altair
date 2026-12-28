@@ -298,3 +298,11 @@ export function pushTag(
     .digest("hex")
     .slice(0, 16)}`;
 }
+
+/** Exemples de ce qui sonne la nuit, selon les modules affichés (C07-190) : un compte Achats lisait « pointage oublié ». */
+export const urgencesDeNuit = (packs: readonly string[]): string[] => [
+  ...(packs.includes("haccp") ? ["température hors plage", "suspicion d'intoxication", "rappel d'un fournisseur"] : []),
+  "panne",
+  "alerte de sécurité",
+  ...(packs.includes("rh") ? ["pointage oublié", "horaires changés pour le lendemain"] : []),
+];

@@ -24,6 +24,7 @@ describe("Réglages : une saisie commencée attend le retour sur la page", () =>
   it("les réglages du compte n'ont pas de restaurant", () => {
     expect(gardeReglage("/administration", "")).toBe(true);
     expect(gardeReglage("/profil", "")).toBe(true);
+    expect(gardeReglage("/equipe/emails", "")).toBe(true); // C07-191
   });
 
   it("jamais les accès, l'abonnement, la fermeture ni une suppression", () => {

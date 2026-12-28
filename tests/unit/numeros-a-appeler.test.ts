@@ -10,3 +10,19 @@ describe("numéros à toucher sous une réponse de l'aide", () => {
     ["Avant le 1er mai, au plus tard 2 mois avant.", []],
   ])("« %s »", (text, numbers) => expect(callNumbers(text)).toEqual(numbers));
 });
+
+it("les consignes proposent leurs numéros", () => {
+  expect(callNumbers("Appelez le 15 ou le 112 maintenant.")).toEqual(["15", "112"]);
+  expect(callNumbers("En danger, appelez le 17. Pour parler : le 3114, gratuit.")).toEqual(["17", "3114"]);
+  expect(callNumbers("Sortez, puis appelez le 18 de dehors.")).toEqual(["18"]);
+});
+
+it("C11-171 : une date ou un taux n'est jamais un numéro d'urgence", () => {
+  for (const t of [
+    "Elle est due au 15 décembre, avec un acompte au 15 juin.",
+    "Payez l'URSSAF le 5 ou le 15 du mois, avant le 17/12.",
+    "La taxe passe au 18 %, au 17,5 %.",
+    "La cuisine ferme le 18 août.",
+  ])
+    expect(callNumbers(t), t).toEqual([]);
+});

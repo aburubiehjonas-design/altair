@@ -87,11 +87,20 @@ export class CalculsGardes<T> {
   constructor(private readonly max: number) {}
 
   lire(lecture: object, cle: string, calculer: () => T): T {
+    const deja = this.parLecture.get(lecture)?.get(cle);
+    return deja ? deja.v : this.garder(lecture, cle, calculer());
+  }
+
+  /** Le même, pour un calcul long qui rend la main au serveur entre deux étapes. Un calcul en erreur n'est pas gardé. */
+  async lireLong(lecture: object, cle: string, calculer: () => Promise<T>): Promise<T> {
+    const deja = this.parLecture.get(lecture)?.get(cle);
+    return deja ? deja.v : this.garder(lecture, cle, await calculer());
+  }
+
+  private garder(lecture: object, cle: string, calcul: T): T {
     let faits = this.parLecture.get(lecture);
     if (!faits) this.parLecture.set(lecture, (faits = new Map()));
-    const deja = faits.get(cle);
-    if (deja) return deja.v;
-    const v = figer(calculer());
+    const v = figer(calcul);
     if (faits.size >= this.max) faits.clear();
     faits.set(cle, { v });
     return v;

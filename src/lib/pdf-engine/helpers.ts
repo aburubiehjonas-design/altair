@@ -13,6 +13,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
+import { pageList } from "./parse";
 import { blockOrientation, webpAsStored, ensureSize, jpegOrientation } from "./geometry";
 import {
   IMAGE_MAX_PIXELS,
@@ -116,7 +117,10 @@ export async function pdfOut(
 }
 
 /** Ce qu'il faut dire des pages dont le texte n'est qu'une suite de signes sans sens. `read` : celles lues dans l'image. */
-export function garbledNote(pages: number[], read: ReadonlySet<number> = new Set(pages)): string[] {
+export function garbledNote(
+  { garbledPages: pages, oddPages }: Pick<PreparedPdf["info"], "garbledPages" | "oddPages">,
+  read: ReadonlySet<number> = new Set(pages),
+): string[] {
   const seen = pages.filter((n) => read.has(n));
   const left = pages.length - seen.length;
   return [
@@ -128,6 +132,11 @@ export function garbledNote(pages: number[], read: ReadonlySet<number> = new Set
     ...(left
       ? [
           `Sur ${pluriel(left, "page", "pages")}, ce PDF ne dit pas quelles lettres il montre : le texte repris y est illisible. Divisez le document en morceaux de ${OCR_MAX_PAGES_PER_JOB} pages pour qu'elles soient lues dans l'image.`,
+        ]
+      : []),
+    ...(oddPages.length
+      ? [
+          `Quelques passages ressortent en signes sans sens (${pageList(oddPages)}) : ce PDF ne dit pas quelles lettres il y montre. Recopiez-les depuis l'original.`,
         ]
       : []),
   ];

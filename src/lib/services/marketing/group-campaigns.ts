@@ -4,6 +4,7 @@
  * valider » dans ses files habituelles, la relit, l'adapte et la valide ou la refuse. Rien ne part sans cette validation.
  * Le budget est un montant PRÉVU par établissement, additionné pour le groupe : ALTAIR ne dépense rien.
  */
+import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { SUMMARY_MAX } from "@/lib/google-posts/rules";
 import { texteTropLong } from "@/lib/format/trop-long";
 import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/marketing/campaign";
 import { establishmentConnections, locationOf } from "@/lib/services/marketing/google-connection";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
 import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
 import { closedDays } from "@/lib/services/marketing/post-facts";
@@ -87,6 +89,9 @@ export async function createGroupCampaign(
   }
   if (at.getTime() < now.getTime() + 15 * 60_000)
     throw new CampaignError("Laissez au moins 15 minutes aux établissements pour valider.");
+  // Google n'envoie rien la nuit : l'actualité paraîtrait le lendemain, ou jamais (C04-378).
+  if (googleText && !inPublishHours(at)) throw new CampaignError(OUT_OF_HOURS);
+  if (publicationTropLoin(at, now)) throw new CampaignError(PUBLICATION_TROP_LOIN);
   const sites: { e: Awaited<ReturnType<typeof requireEstablishment>>; budget: string | null }[] = [];
   for (const id of siteIds) {
     const e = await requireEstablishment(ctx, id, dbx);

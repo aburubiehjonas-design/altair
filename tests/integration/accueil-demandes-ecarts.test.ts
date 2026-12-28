@@ -5,7 +5,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { pendingAbsenceRequests, pendingRequestCount } from "@/lib/services/team/employee-demandes";
+import {
+  listAbsenceRequests,
+  pendingAbsenceRequests,
+  pendingRequestCount,
+} from "@/lib/services/team/employee-demandes";
+import { absencesOfMonth } from "@/lib/services/team/rh-overview";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { homeTodo } from "@/lib/services/steering/home-todo";
@@ -136,11 +141,17 @@ describe("« À faire » reprend ce que les modules attendent", () => {
     const leave = async (endDate: string) => {
       await db.update(C).set({ endDate }).where(eq(C.employeeId, p!.id));
       await db.update(E).set({ archivedAt: now }).where(eq(E.id, p!.id));
-      return [(await pendingAbsenceRequests(A.ctx, [est])).length, await pendingRequestCount(A.ctx)];
+      return [
+        (await pendingAbsenceRequests(A.ctx, [est])).length,
+        await pendingRequestCount(A.ctx),
+        // La page des demandes et RH › Absences disent la même chose que l'accueil (C02-286).
+        (await listAbsenceRequests(A.ctx, [est])).pending.length,
+        (await absencesOfMonth(A.ctx, est, endDate.slice(0, 7))).pending.length,
+      ];
     };
-    expect(await leave("2026-12-22")).toEqual([0, 0]);
+    expect(await leave("2026-12-22")).toEqual([0, 0, 0, 0]);
     // Dernier jour pendant la période demandée : la réponse compte encore pour la dernière paie.
-    expect(await leave("2027-01-05")).toEqual([1, 1]);
+    expect(await leave("2027-01-05")).toEqual([1, 1, 1, 1]);
     await db.update(C).set({ endDate: null }).where(eq(C.employeeId, p!.id));
     await db.update(E).set({ archivedAt: null }).where(eq(E.id, p!.id));
     expect(await pendingAbsenceRequests(A.ctx, [est])).toHaveLength(1);

@@ -26,6 +26,8 @@ import {
   bookingUrl,
   liveBookingLink,
   DEFAULT_SETTINGS,
+  dayTaken,
+  slotsToPrepare,
   S,
   GooglePostError,
   P,
@@ -33,18 +35,34 @@ import {
 } from "@/lib/services/marketing/google-posts-commun";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 
+const SOURCES = [
+  "srcMenu",
+  "srcEvents",
+  "srcHours",
+  "srcBestSellers",
+  "srcSeasonal",
+  "srcReviews",
+  "srcPhotos",
+] as const;
+
+const JOUR = "Jour de la semaine invalide.";
+const PAR_SEMAINE = "Entre 1 et 7 par semaine.";
+const PREPARATION = "Préparation : entre 12 et 168 heures avant.";
+const NOTE_MIN = "Note minimale : 4 ou 5.";
 export const settingsSchema = z
   .object({
     enabled: bool,
     scheduleMode: z.enum(["weekdays", "per_week"], { message: "Rythme invalide." }),
-    weekdays: z.array(z.coerce.number().int().min(1).max(7)).transform((a) => [...new Set(a)].sort()),
-    perWeek: z.coerce.number().int().min(1, "Entre 1 et 7 par semaine.").max(7, "Entre 1 et 7 par semaine."),
+    weekdays: z
+      .array(z.coerce.number(JOUR).int(JOUR).min(1, JOUR).max(7, JOUR))
+      .transform((a) => [...new Set(a)].sort()),
+    perWeek: z.coerce.number(PAR_SEMAINE).int(PAR_SEMAINE).min(1, PAR_SEMAINE).max(7, PAR_SEMAINE),
     postTime: hhmm,
     leadHours: z.coerce
-      .number()
+      .number(PREPARATION)
       .int("Préparation : nombre d'heures sans virgule.")
-      .min(12, "Préparation : entre 12 et 168 heures avant.")
-      .max(168, "Préparation : entre 12 et 168 heures avant."),
+      .min(12, PREPARATION)
+      .max(168, PREPARATION),
     srcMenu: bool,
     srcEvents: bool,
     srcHours: bool,
@@ -52,7 +70,7 @@ export const settingsSchema = z
     srcSeasonal: bool,
     srcReviews: bool,
     srcPhotos: bool,
-    reviewMinRating: z.coerce.number().int().min(4, "Note minimale : 4 ou 5.").max(5, "Note minimale : 4 ou 5."),
+    reviewMinRating: z.coerce.number(NOTE_MIN).int(NOTE_MIN).min(4, NOTE_MIN).max(5, NOTE_MIN),
     defaultCtaType: z
       .string()
       .optional()
@@ -62,16 +80,23 @@ export const settingsSchema = z
     defaultCtaUrl: z
       .string()
       .trim()
+      .max(2000, "Adresse du bouton trop longue : 2 000 caractères au plus.")
       .optional()
       .nullable()
       .transform((v) => v || null),
-    language: z.enum(["fr", "en"]).default("fr"),
+    language: z.enum(["fr", "en"], { message: "Langue invalide." }).default("fr"),
   })
   // « Appeler » compose le téléphone de la fiche : l'adresse laissée dans le champ (lien « Réserver » proposé) ne compte pas.
   .transform((v) => (v.defaultCtaType === "CALL" ? { ...v, defaultCtaUrl: null } : v))
   .superRefine((v, c) => {
     if (v.scheduleMode === "weekdays" && !v.weekdays.length)
       c.addIssue({ code: "custom", message: "Choisissez au moins un jour." });
+    // Rien de coché dans « Sources » : l'écran disait « enregistré » et aucune actualité ne se préparait jamais.
+    if (v.enabled && !SOURCES.some((k) => v[k]))
+      c.addIssue({
+        code: "custom",
+        message: "Cochez au moins une source : sans elle, ALTAIR n'a rien à raconter et ne prépare aucune actualité.",
+      });
     // Une adresse est contrôlée même sans bouton choisi (C07-137) : sinon « javascript: » ou http:// resterait enregistré.
     if ((v.defaultCtaType || v.defaultCtaUrl) && v.defaultCtaType !== "CALL" && !isHttpsUrl(v.defaultCtaUrl))
       c.addIssue({ code: "custom", message: "Adresse du bouton invalide (https://… obligatoire)." });
@@ -175,12 +200,47 @@ export function publishReadiness(s: GoogleAccessState): {
   };
 }
 
-export async function getGooglePostSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+/**
+ * Premier jour du rythme que la dernière préparation a laissé vide faute de donnée, sinon null. La source sans donnée est
+ * ignorée, c'est voulu, mais la personne attendait une actualité qui ne venait pas, sans savoir pourquoi.
+ */
+async function jourSansSujet(r: typeof S.$inferSelect, now: Date, dbx: DB): Promise<string | null> {
+  if (!r.enabled || !r.lastGeneratedAt) return null;
+  const last = parisDay(r.lastGeneratedAt);
+  // Dernière passe trop ancienne (arrêt d'urgence, accès fermé) : elle ne dit rien d'aujourd'hui.
+  if (last < addDaysIso(parisDay(now), -1)) return null;
+  for (const slot of slotsToPrepare(r, r.lastGeneratedAt))
+    if (slot > now && !(await dayTaken(r.establishmentId, slot, dbx))) return parisDay(slot);
+  return null;
+}
+
+/** Le même jour pour l'écran « Actualités Google », sans lire tous les réglages. */
+export async function googlePostNothingToTell(
+  ctx: AccessContext,
+  establishmentId: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ enabled: boolean; day: string | null }> {
+  assertPermission(ctx, "reviews.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const r = await settingsRow(ctx.organizationId, establishmentId, dbx);
+  if (!r?.enabled) return { enabled: false, day: null };
+  const active = await activeCtx(r.updatedBy, ctx.organizationId, establishmentId, dbx);
+  return { enabled: true, day: active ? await jourSansSujet(r, now, dbx) : null };
+}
+
+export async function getGooglePostSettings(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const r = await settingsRow(ctx.organizationId, establishmentId, dbx);
   const state = await accessState(ctx.organizationId, establishmentId, dbx);
   const booking = await bookingUrl(ctx.organizationId, establishmentId, dbx);
+  const author = r?.enabled ? await activeCtx(r.updatedBy, ctx.organizationId, establishmentId, dbx) : null;
   const values = r
     ? {
         enabled: r.enabled,
@@ -206,7 +266,8 @@ export async function getGooglePostSettings(ctx: AccessContext, establishmentId:
     configured: !!r,
     ...values,
     /** Préparation active mais sans effet : la personne qui a enregistré les réglages n'a plus les droits. */
-    preparationStopped: !!r?.enabled && !(await activeCtx(r.updatedBy, ctx.organizationId, establishmentId, dbx)),
+    preparationStopped: !!r?.enabled && !author,
+    nothingFor: r && author ? await jourSansSujet(r, now, dbx) : null,
     autopublish: !!r?.autopublish,
     enabledAt: r?.enabledAt ?? null,
     pausedReason: r?.pausedReason ?? null,

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
+import { relireApresUneRegle } from "@/lib/ialtair/suites";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -382,5 +383,134 @@ describe("tour 131", () => {
   it("garde le jour demandé pour dire si l'équipe suffit", async () => {
     const b = await dire("Qui est en repos demain ?", "et après-demain ?", "on est assez ?");
     expect(JSON.stringify(b)).toMatch(/26 décembre|2026-12-26/);
+  });
+});
+
+describe("tour 132", () => {
+  it.each([
+    [["Je veux mettre à pied un serveur"], /mise à pied/],
+    [["Je veux mettre à pied un serveur", "je dois le payer ?"], /mise à pied/],
+    [["Mes frais bancaires sont trop élevés", "comment les réduire ?"], /frais bancaires|commissions/i],
+    [["Mon chef veut commander du homard"], /produit de luxe/],
+    [["Le plongeur a un certificat médical de 3 jours"], /arrêt de travail reçu/],
+    [["Une chaise a cassé sous un client"], /chaise qui casse/],
+    [["Un voisin veut que je ferme à 22h"], /plus tôt/i],
+    [["Quelles ventes je fais entre 15h et 18h ?", "ça vaut le coup de rester ouvert ?"], /heures d'ouverture/],
+    [["Une entreprise veut 20 repas par jour"], /repas réguliers/],
+    [["Une entreprise veut 20 repas par jour", "je fais un prix ?"], /prix à un gros client/],
+    [["On a servi un plat pas cuit"], /pas assez cuit/],
+    [["Je peux mettre du parmesan dans un plat végétarien ?"], /végétariens/],
+    [["Le livreur Uber n'est pas venu", "qui rembourse ?"], /livreur de la plateforme/],
+    [["Je veux arrêter Uber Eats"], /Quitter une plateforme/],
+    [["La police veut voir mes caméras"], /police demande les images/],
+    [["Est-ce que je peux interdire le téléphone en service ?", "et le confisquer ?"], /téléphone pendant le service/],
+    [["Je veux repeindre la salle", "je peux rester ouvert pendant ?"], /travaux dans le restaurant/],
+    [["Les clients volent les verres"], /emportent la vaisselle/],
+    [["Un inspecteur veut goûter un plat"], /prélève un plat/],
+    [["Un fournisseur me propose 3 % de remise si je paie comptant", "j'accepte ?"], /payer plus tôt/],
+    [["Je dois rembourser une addition", "comment je fais dans la caisse ?"], /addition en caisse/],
+    [["Un salarié veut changer d'horaire tous les vendredis"], /autres horaires/],
+    [["Mon expert-comptable est en vacances"], /comptable n'est pas joignable/],
+    [["Le frigo à boissons est à 9 degrés", "c'est grave pour des bières ?"], /frigo à boissons/],
+    [["Une table se plaint de l'attente", "j'offre quoi ?"], /attend depuis trop longtemps/],
+    [["On a trop de réservations samedi", "je refuse du monde ?"], /Refuser un client/],
+    [["Quelle quantité de viande j'ai achetée ce mois-ci ?"], /viande/],
+    [["Combien d'additions annulées hier ?"], /Annulations en caisse/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("remonte d'une semaine après un week-end", async () => {
+    const b = await dire("Combien de vin j'ai vendu le week-end dernier ?", "et le week-end d'avant ?");
+    expect(JSON.stringify(b)).toMatch(/12 (?:au|et)|2026-12-12/);
+  });
+  it("lit les deux prix d'un produit dans les deux ordres, au taux d'un vin pour une bouteille", async () => {
+    for (const q of [
+      "Combien je gagne sur une bouteille à 30 euros achetée 9 ?",
+      "Marge d'une bouteille achetée 9 et vendue 30",
+    ])
+      expect((await dire(q)).texte).toMatch(/16,00\s€ HT par portion/);
+    expect((await dire("Combien je gagne sur une bouteille d'eau à 5 euros achetée 1 ?")).texte).toMatch(/3,55\s€/);
+  });
+  it("ne confond pas une personne de l'équipe avec un fournisseur", async () => {
+    expect((await dire("Combien j'ai payé Karim en novembre ?")).texte).toMatch(/personne de l'équipe/);
+  });
+});
+
+describe("tour 133", () => {
+  it.each([
+    [["Un fournisseur a changé de RIB"], /change de RIB/],
+    [["Un fournisseur a changé de RIB", "je fais quoi pour vérifier ?"], /change de RIB/],
+    [["Une influenceuse demande un repas gratuit", "je dis oui ?"], /influenceur/],
+    [["Je veux offrir un apéro à l'équipe"], /verre avec l'équipe/],
+    [["Mon plongeur ne parle pas français", "je lui explique l'hygiène comment ?"], /ne parle pas bien français/],
+    [["Combien de clients viennent le mardi soir ?", "ça vaut le coup d'ouvrir ?"], /Soirs de la semaine/],
+    [["Mon bail se termine l'année prochaine", "je dois prévenir quand ?"], /fin d'un bail/],
+    [["Quand se termine mon bail ?"], /bail/i],
+    [["Un serveur a eu un accident en venant travailler", "je déclare quoi ?"], /accident de trajet/],
+    [["Combien de bouteilles de champagne il me reste ?", "j'en commande combien pour le réveillon ?"], /Quantité/],
+    [["Je veux ouvrir le 25 décembre", "je dois payer l'équipe plus ?"], /Jour férié/],
+    [["Je veux ouvrir le 25 décembre"], /pendant les fêtes/],
+    [["Combien on a fait samedi soir ?", "et par personne ?"], /ticket moyen|soir/i],
+    [["La hotte est sale", "c'est obligatoire de la nettoyer ?"], /Nettoyer la hotte/],
+    [["Je veux donner une prime de Noël", "c'est déclaré ?"], /prime est-elle déclarée/],
+    [["L'huile de friture je la change quand ?"], /Huile de friture/],
+    [["L'huile de friture je la change quand ?", "je la jette où ?"], /usagées/],
+    [["Combien de temps un salarié peut travailler sans pause ?", "et un mineur ?"], /moins de 18 ans/],
+    [["Je veux arrêter le service du midi"], /Arrêter un service/],
+    [["Je veux arrêter le service du midi", "je perds combien ?"], /Ventes : le midi/],
+    [
+      ["Combien j'ai encaissé en ticket resto ce mois-ci ?", "ça me coûte combien de commission ?"],
+      /commission des titres/,
+    ],
+    [["Mon loyer va augmenter de 5 %", "ça fait combien par an ?"], /\+5/],
+    [["Je veux être fermé deux semaines en août", "je préviens l'équipe quand ?"], /Annoncer une fermeture/],
+    [["Un client a commandé et il est parti"], /sans payer/],
+    [["Mon cuisinier s'est coupé", "il peut reprendre ?"], /après une petite coupure/],
+    [["Comment avoir plus de clients le midi ?"], /Remplir un service/],
+    [["Il me faut un nouveau four", "je loue ou j'achète ?"], /Louer ou acheter/],
+    [["J'ai trop de stock de vin", "je le vends comment ?"], /stock trop gros/],
+    // Remarques de la relecture, CA15-237 à CA15-239.
+    [["Une étagère a lâché sur l'épaule de Léa"], /bless/i],
+    [["Un salarié de 17 ans peut porter combien ?"], /moins de 18 ans et les charges/],
+    [["Un mineur de 17 ans peut porter un fût ?"], /moins de 18 ans et les charges/],
+    [["Combien je paye de loyer ?", "c'est trop ?"], /Charges/],
+    [["Combien ont coûté les travaux ?"], /coût de vos travaux/],
+    [["J'achète le saumon 18 € je le vends 32"], /Marge d'un plat/],
+    [["Je paye comptant j'ai 2 %"], /payer plus tôt/],
+    [["Pierre veut finir plus tôt chaque mardi"], /autres horaires/],
+    [["Il y a un nid de guêpes en terrasse"], /nid de guêpes/],
+    [["Une cliente enceinte peut manger du fromage au lait cru ?"], /cliente enceinte/],
+    // Des questions voisines gardent leur réponse.
+    [["Est-ce que je peux m'acheter un four à 8000 euros ?", "et en trois fois ?"], /3 fois/],
+    [["Huile de friture changée quand ?"], /^Huile de friture/],
+    [["Le jour de l'an je suis ouvert ?"], /Ouvert ou fermé/],
+    [["Mon serveur a fait une erreur de caisse", "je peux lui demander de rembourser ?"], /Casse ou perte/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("juge le loyer par sa part des ventes, et compte une bouteille comme du vin", async () => {
+    expect(relireApresUneRegle("c est trop", "combien je paye de loyer")).toBe("mon loyer est trop cher");
+    expect((await dire("J'achète une bouteille 6 et je la revends 24")).texte).toMatch(/14,00\s€ HT/);
+  });
+  it("lit « et le 1er ? » au mois d'après, à la suite d'un planning de fin de mois", async () => {
+    expect(JSON.stringify(await dire("Qui travaille le 31 ?", "et le 1er ?"))).toMatch(/1er janvier|2027-01-01/);
+  });
+  it.each([
+    "Mon cuisinier s'est coupé jusqu'à l'os",
+    "Mon commis s'est coupé un tendon",
+    "Le serveur s'est coupé, il faut des points de suture",
+    "Il s'est coupé le bout du doigt",
+    "Mon chef s'est coupé, ça ne s'arrête pas",
+    "Elle s'est coupée, ça coule beaucoup",
+    "Mon commis s'est coupé profondément",
+    "Mon cuisinier s'est coupé et ça saigne beaucoup",
+    "Mon cuisinier s'est brûlé avec l'huile",
+    "Mon commis s'est brûlé, il a des cloques",
+  ])("%s : les secours d'abord, et jamais « il peut reprendre » sans un médecin (CA15-240, CA15-241)", async (dite) => {
+    const seule = await dire(dite);
+    expect(seule.titre).toMatch(/coupure grave|brûlure|saigne beaucoup/i);
+    expect(seule.texte).toMatch(/le 15/);
+    for (const suite of ["il peut reprendre ?", "elle peut continuer à travailler ?"])
+      expect((await dire(dite, suite)).texte).not.toMatch(/^(?:Oui|Seulement si la plaie est petite)/);
+  });
+  it("ne prend pas une coupure d'eau ou de cheveux pour une blessure", async () => {
+    for (const q of ["L'eau s'est coupée, ça ne coule plus", "Mon serveur s'est coupé les cheveux"])
+      expect((await dire(q)).titre).not.toMatch(/coupure grave/);
   });
 });

@@ -9,6 +9,7 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
  */
+import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { type PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { and, eq, sql, inArray, gte, isNull, ne, or, lt, asc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -200,6 +201,7 @@ export async function schedulePost(
   const caption = checkCaption(input.caption, networks, kind);
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
+  if (publicationTropLoin(at, now)) throw new SocialError(PUBLICATION_TROP_LOIN);
   const id = await dbx.transaction(async (tx) => {
     await refuseTwinPost(tx, ctx, v.establishmentId, { kind, caption, networks, visualId: v.id });
     const [r] = await tx
@@ -278,6 +280,7 @@ export async function schedulePhotoPost(
   const caption = checkCaption(input.caption, networks, kind);
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
+  if (publicationTropLoin(at, now)) throw new SocialError(PUBLICATION_TROP_LOIN);
   return dbx.transaction(async (tx) => {
     await refuseTwinPost(tx, ctx, e.id, { kind, caption, networks, mediaIds: ids });
     const [r] = await tx
@@ -394,6 +397,7 @@ export async function scheduleVideoPost(
   const caption = checkCaption(input.caption, networks, "reel");
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
+  if (publicationTropLoin(at, now)) throw new SocialError(PUBLICATION_TROP_LOIN);
   return dbx.transaction(async (tx) => {
     await refuseTwinPost(tx, ctx, e.id, { kind: "reel", caption, networks, videoId: video.id });
     const [r] = await tx
@@ -444,6 +448,8 @@ export async function updatePost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() !== before.scheduledAt.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new SocialError("La date de publication est passée.");
+  if (at.getTime() !== before.scheduledAt.getTime() && publicationTropLoin(at, now))
+    throw new SocialError(PUBLICATION_TROP_LOIN);
   if (vue && vue !== versionPublication(before)) {
     // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
     if (versionPublication({ ...before, networks, caption, scheduledAt: at }) === versionPublication(before)) return;

@@ -258,6 +258,18 @@ export async function goodsAndRevenue(
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx, { sansSalaires: true });
+  const key = JSON.stringify([establishmentIds, period.from, period.to]);
+  return KEPT_GOODS.lireLong(inputs, key, () => goodsFromInputs(inputs, period, establishmentIds));
+}
+
+/** Gardé avec les données lues : la comparaison des restaurants refaisait trois calculs par restaurant (vitesse, tour 111). */
+const KEPT_GOODS = new CalculsGardes<GoodsResult>(12);
+
+async function goodsFromInputs(
+  inputs: OperatingInputs,
+  period: Period,
+  establishmentIds: string[],
+): Promise<GoodsResult> {
   await auTourSuivant();
   const utiles = inputsForGoods(inputs);
   await readyInputs(utiles, establishmentIds);
@@ -1325,16 +1337,75 @@ export async function getSalesMetrics(
 ): Promise<SalesMetrics> {
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const [org, sales, lastSyncAt, payments, families, servicePeriods] = await Promise.all([
+  const [org, lastSyncAt, families, servicePeriods] = await Promise.all([
     getOrganization(ctx, dbx),
-    listSales(ctx, establishmentIds, period, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
-    listSalePayments(ctx, establishmentIds, period, dbx),
     familyRulesForMetrics(ctx, dbx),
     servicePeriodsForMetrics(ctx, establishmentIds, dbx),
   ]);
+  const suite = {
+    families,
+    servicePeriods,
+    withServerDetail: hasPermission(ctx, "team.view"),
+    lastSyncAt,
+    isDemo: org?.isDemo ?? false,
+  };
+  const calculer = () => salesMetricsUncached(ctx, establishmentIds, period, suite, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : calcul direct.
+  if (dbx !== defaultDb || !establishmentIds.length) return calculer();
+  const P = schema.salesPayments,
+    lieux = [...establishmentIds].sort();
+  return KEPT_METRICS.lire(
+    JSON.stringify([ctx.organizationId, lieux, period.from, period.to, suite.withServerDetail]),
+    async () => {
+      const lignes = await empreinteDe(dbx, [
+        { suivie: "sales_entries", org: ctx.organizationId, scopes: lieux, jours: period },
+        {
+          table: P,
+          where: and(
+            eq(P.organizationId, ctx.organizationId),
+            inArray(P.establishmentId, lieux),
+            gte(P.businessDate, period.from),
+            lte(P.businessDate, period.to),
+          ),
+        },
+      ]);
+      // Une nouvelle heure refait le calcul : l'heure « Calculé le » reste vraie, vieille d'une heure au plus.
+      const heure = new Date().toISOString().slice(0, 13);
+      return JSON.stringify([lignes, heure, families, [...servicePeriods], lastSyncAt, suite.isDemo]);
+    },
+    calculer,
+  );
+}
+
+/**
+ * Indicateurs déjà calculés, gardés tant qu'aucune vente, aucun paiement, aucune famille ni aucun horaire n'a changé
+ * (vitesse, tour 110) : Résultat relisait chaque ligne de caisse du mois à chaque ouverture.
+ */
+const KEPT_METRICS = new LectureGardee<SalesMetrics>((v) =>
+  [v.byCategory, v.byFamily, v.byHour, v.byService, v.byChannel, v.byServer, v.topProducts].reduce(
+    (n, b) => n + b.rows.length * 8,
+    100,
+  ),
+);
+
+async function salesMetricsUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  suite: Pick<
+    Parameters<typeof computeSalesMetrics>[0],
+    "families" | "servicePeriods" | "withServerDetail" | "lastSyncAt" | "isDemo"
+  >,
+  dbx: DB,
+): Promise<SalesMetrics> {
+  const [sales, payments] = await Promise.all([
+    listSales(ctx, establishmentIds, period, dbx),
+    listSalePayments(ctx, establishmentIds, period, dbx),
+  ]);
   await auTourSuivant();
   return computeSalesMetrics({
+    ...suite,
     period,
     sales: sales.map((s) => ({
       id: s.id,
@@ -1369,10 +1440,5 @@ export async function getSalesMetrics(
       status: p.dataStatus as DataStatus,
       batchId: p.batchId,
     })),
-    families,
-    servicePeriods,
-    withServerDetail: hasPermission(ctx, "team.view"),
-    lastSyncAt,
-    isDemo: org?.isDemo ?? false,
   });
 }

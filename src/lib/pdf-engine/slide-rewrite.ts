@@ -20,6 +20,7 @@ import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
 import { lettersDrawn, parseLayout } from "./word-layout";
+import { dotted } from "./parse";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** Au-delà, la réécriture ligne à ligne prendrait trop longtemps. */
@@ -196,7 +197,8 @@ export async function rewrittenText(dir: string, path: string, pages: number): P
     const box = page.getMediaBox();
     const [sx, sy] = [box.width / read.w, box.height / read.h];
     for (const p of lookedLines(read, await readTextLines(dir, flat, i + 1))) {
-      const text = p.text.normalize("NFC");
+      const text = dotted(p.text.normalize("NFC"));
+      if (!text.trim()) continue;
       const name = standardFont(p.look.font);
       let font = standard.get(name) ?? null;
       if (!font) standard.set(name, (font = await doc.embedFont(name)));
