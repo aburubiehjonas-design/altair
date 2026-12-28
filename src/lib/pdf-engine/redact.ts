@@ -67,7 +67,7 @@ import { pageByPage } from "./page-by-page";
 import { normalizedWords, pageList, plainXml } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 
-type BboxWord = { x0: number; y0: number; x1: number; y1: number; text: string };
+export type BboxWord = { x0: number; y0: number; x1: number; y1: number; text: string };
 
 /** Mots (positions) d'une page, depuis `pdftotext -bbox`. Règle pure. */
 export function parseBbox(html: string): { width: number; height: number; words: BboxWord[] }[] {

@@ -54,6 +54,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
+- [x] v0.3292.0 (audit 360°, chantier 20, tours 109 et 110) : AltairPDF, texte d'une page penchée lisible, filigrane d'un très long document sombre (CA20-253, CA20-254)
 - [x] v0.3278.0 (audit 360°, chantier 20, tours 107 et 108) : AltairPDF, numéro de page et filigrane lisibles sur un fond sombre et sur une page très basse (CA20-251, CA20-252)
 - [x] v0.3268.0 (audit 360°, chantier 20, tours 105 et 106) : AltairPDF, texte ajouté au bord d'une page gardé en entier, taille d'un champ rendue à une réponse plus courte (CA20-249, CA20-250)
 - [x] v0.3252.0 (audit 360°, chantier 20, tours 102 à 104) : AltairPDF, réponse longue ou case trop basse lisible en entier dans un formulaire rempli (CA20-247, CA20-248)
