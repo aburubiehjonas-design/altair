@@ -1171,6 +1171,18 @@ const CONSTATS: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « La clim ne marche plus » : la salle et l'équipe, et non un appareil de cuisson (tour 149).
+  {
+    si: [new RegExp(`(?<= |^)(?:clim|climatisation|climatiseur)(?: \\w+){0,3} (?:${EN_PANNE})(?= |$)`)],
+    sauf: mots("appel\\w*|contact\\w*|numero|signaler|noter|combien|cout\\w*|facture|derniere?|chambre froide"),
+    dit: {
+      titre: "La climatisation est en panne",
+      texte:
+        "Regardez d'abord le réglage, les piles de la télécommande, le disjoncteur et les filtres : un filtre plein arrête l'appareil. S'il fait sauter le courant, ne le rallumez pas. En attendant, aérez tôt, baissez les stores, proposez de l'eau et placez les clients loin des vitres. Pour l'équipe : de l'eau fraîche et des pauses plus longues. Surveillez les frigos, qui peinent quand il fait chaud. Appelez l'entreprise d'entretien, puis signalez la panne dans ALTAIR.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       new RegExp(

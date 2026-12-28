@@ -54,6 +54,7 @@ import {
   nomsDuCatalogue,
   achatsFiltres,
   filtreAchats,
+  nomsDe,
   fournisseurInconnu,
   stockDuProduit,
 } from "@/lib/services/steering/ialtair-achats";
@@ -202,16 +203,22 @@ export function produitEnHausse(texte: string): string | null {
 export const hausses: Reponseur = async (d) => {
   const produit = produitEnHausse(d.texte);
   if (produit) return prixProduit({ ...d, texte: `prix du ${produit} evolution` });
-  const { alerts, total } = await priceRiseAlerts(d.ctx, d.today);
+  const [lues, filtre] = await Promise.all([priceRiseAlerts(d.ctx, d.today), filtreAchats(d)]);
+  // « Le boucher a changé ses prix ? » : ce fournisseur, et non tous.
+  const chez = new Set(filtre?.fournisseurs);
+  const { total } = lues;
+  const alerts = chez.size ? lues.alerts.filter((x) => chez.has(x.row.measure.current!.supplier ?? "")) : lues.alerts;
   const top = [...alerts].sort((a, b) =>
     toDecimal(b.row.impact.value ?? "0").comparedTo(toDecimal(a.row.impact.value ?? "0")),
   );
   return blocChiffres("hausses", d, null, {
     portee: null,
     texte: top.length
-      ? `${pluriel(top.length, "produit")} en hausse. Le plus coûteux : ${top[0]!.row.item.name}, ${top[0]!.row.measure.pct ? `+${nb(top[0]!.row.measure.pct)} %` : "prix relevé"}.`
-      : "Aucune hausse de prix notable chez vos fournisseurs.",
-    chiffres: total.value !== null && top.length ? [{ figure: total }] : [],
+      ? `${pluriel(top.length, "produit")} en hausse${chez.size ? ` chez ${nomsDe({ fournisseurs: [...chez], inconnu: null, mot: null })}` : ""}. Le plus coûteux : ${top[0]!.row.item.name}, ${top[0]!.row.measure.pct ? `+${nb(top[0]!.row.measure.pct)} %` : "prix relevé"}.`
+      : chez.size
+        ? `Aucune hausse de prix notable chez ${nomsDe({ fournisseurs: [...chez], inconnu: null, mot: null })}, d'après ses factures, réceptions et tarifs.`
+        : "Aucune hausse de prix notable chez vos fournisseurs.",
+    chiffres: total.value !== null && top.length && !chez.size ? [{ figure: total }] : [],
     certitude: "sure",
     sources: ["Factures, réceptions et tarifs de vos fournisseurs"],
     ...(top.length

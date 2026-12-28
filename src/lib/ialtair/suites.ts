@@ -8097,6 +8097,83 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)visites? medicales?(?= |$)/,
     question: "delai de la visite medicale",
   },
+  // Tour 149. « Le frigo affiche 9 degrés », puis « depuis une heure » : quoi jeter (donnait le chiffre d'affaires).
+  {
+    mots: seule(
+      "(?:c est comme ca |ca dure )?depuis (?:au moins |environ |plus d |plus de )?(?:une?|deux|trois|quatre|cinq|\\w+|\\d+) ?(?:h|heures?|minutes?|jours?|nuit)|depuis (?:ce matin|hier(?: soir)?|cette nuit|longtemps)",
+    ),
+    dite: /(?=.*(?<= |^)(?:frigos?|chambres? froides?|congelateurs?|vitrines?|refrigerateurs?)(?= |$)).*(?:degres?|°|trop chaud|\d)/,
+    question: "je jette tout ce qu il y a dans le frigo",
+  },
+  {
+    mots: seule("(?:meme )?(?:s il |si il |s elle |si elle )?(?:il |elle )?(?:a|n a que) (1[2-7]) ans"),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|faire travailler)(?= |$)/,
+    question: (m) => `je peux embaucher un jeune de ${m[1]} ans`,
+  },
+  {
+    mots: seule(
+      "(?:je |on )?(?:le |la |les )?(?:relance|appelle|dis quoi|fais quoi)(?: comment| quand)?|comment (?:je )?(?:le |la )?relancer?",
+    ),
+    dite: /(?=.*(?<= |^)(?:fournisseurs?|livreurs?|livraisons?|commande)(?= |$)).*(?:pas livre|pas encore livre|pas arrive|pas venu|pas passe|en retard)/,
+    question: "ma livraison n est pas arrivee",
+  },
+  {
+    mots: seule(
+      "(?:a partir de |jusqu a )(?:combien|quelle temperature|quel degre|combien de degres)(?: \\w+){0,4}|(?:c est quoi |quelle est )?la (?:limite|temperature maximale|temperature max)",
+    ),
+    dite: /(?<= |^)(?:chaud|chaleur|canicule)(?= |$)(?!.*(?:frigo|plat|bain))/,
+    question: "il fait trop chaud en cuisine",
+  },
+  {
+    mots: seule("comment (?:je |on |faire pour )?(?:la |l )?(?:remonter?|ameliorer?|augmenter?|monter?)"),
+    dite: /(?=.*(?<= |^)(?:note|avis|etoiles?)(?= |$))(?!.*(?<= |^)(?:hygiene|salariee?s?)(?= |$))/,
+    question: "comment ameliorer ma note google",
+  },
+  {
+    mots: seule(
+      "(?:je (?:le |la |les |l )?(?:paie|paye|dois payer|verse) )?(?:quand|a quelle date|avant quand)(?: (?:ca|c est))?",
+    ),
+    dite: /(?<= |^)impots?(?= |$)(?!.*locaux)/,
+    question: "quand payer l impot sur les societes",
+  },
+  {
+    mots: seule(
+      "(?:est ce qu )?(?:ils? |elles? )?(?:les |va les |vont les |peut les |peuvent les )?(?:perd|perdent|perdre|perdus?|sont perdus?|reporte\\w*)(?: (?:a la fin|sinon|apres))?",
+    ),
+    dite: /(?<= |^)conges?(?= |$)/,
+    question: "les conges non pris sont perdus",
+  },
+  {
+    mots: seule("(?:a |chez )qui(?: (?:je |on )?(?:le |la |les |l )?(?:commande|achete|prends))?"),
+    dite: /combien (?:de |d )([a-z]+) (?:est ce que )?(?:je |on |il faut )(?:commande|achete|prends|dois commander|commander)/,
+    question: (_m, d) => `chez qui j achete le ${/combien (?:de |d )([a-z]+) /.exec(d)![1]}`,
+  },
+  {
+    mots: seule(
+      "(?:je |on |il )?(?:dois |doit |faut )?(?:lui )?(?:donner |donne |remettre |faut )?(?:quoi comme papiers?|quels? (?:papiers?|documents?)(?: \\w+){0,3})",
+    ),
+    dite: /(?<= |^)extras?(?= |$)/,
+    question: "les papiers d un extra",
+  },
+  {
+    mots: seule("(?:comment )?(?:je |on )?(?:lui )?(?:fais|faire|fait) (?:lui )?signer (?:son|le|un) contrat"),
+    dite: /(?<= |^)(?:ajout\w*|embauch\w*|recrut\w*|nouveau|nouvelle) (?:\w+ ){0,2}(?:salariee?|serveu\w+|cuisini\w+|employee?|extra|personne)(?= |$)/,
+    question: "comment faire signer un contrat",
+  },
+  {
+    mots: seule(
+      "(?:je |on )?(?:peux |peut )?(?:le |la |les )?(?:mets|met|mettre|propose|proposer|vends|vendre|sers|servir) (?:a la carte )?au verre",
+    ),
+    dite: /(?<= |^)(?:vins?|champagne)(?= |$)/,
+    question: "proposer du vin au verre a la carte",
+  },
+  {
+    mots: seule(
+      "(?:je |on )?(?:peux |peut )?(?:quand meme )?(?:le |la |les )?(?:cuire|cuisiner|cuis|garder)(?: quand meme| bien| longtemps)?(?: (?:ca|c est) (?:suffit|bon))?",
+    ),
+    dite: /(?=.*(?<= |^)(?:viandes?|poissons?|poulets?|volailles?|produits?|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau)(?= |$)).*(?<= |^)(?:sent|sentent|odeur|pue|douteu\w+|bizarre|couleur)(?= |$)/,
+    question: "cuire quand meme un produit douteux",
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

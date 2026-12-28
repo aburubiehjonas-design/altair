@@ -2410,6 +2410,36 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?!.*(?<= |^)(?:temperatures?|stocks?|allergenes?|combien)(?= |$))(?=.*(?<= |^)(?:notifications?|alertes?)(?= |$))(?=.*(?<= |^)(?:trop|couper?|desactiver|arreter|stop|enlever|moins|supprimer|plus recevoir|reduire)(?= |$)).+$/,
     "comment choisir mes notifications",
   ],
+  // Relecture du 28/12 (CA15-254).
+  [
+    /^(?:comment |je peux |on peut )?(?:forcer|debloquer) (?:la |une )?cloture(?: (?:de |de la )?caisse)?$|^(?:la |ma )?caisse (?:refuse de|ne veut pas|veut pas) (?:se )?cloturer$/,
+    "comment cloturer la caisse",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|dois|doit) (?:facturer|faire payer|compter|vendre) (?:de )?l eau(?: (?:aux clients?|au client|en salle|a table))?$/,
+    "je peux faire payer l eau",
+  ],
+  [
+    /^(?:quand (?:etait|est|a eu lieu) |c etait quand |de quand date )?(?:le |notre |mon )dernier controle(?: (?:c etait|c est|etait|date de|a eu lieu|remonte a) quand)?$/,
+    "quel est notre niveau alim confiance",
+  ],
+  // Tour 149. « Un extra me réclame sa paie » : comment le payer, et non où sont les bulletins.
+  [
+    /^(?:un |mon |l |une )?(?:extra|extras) (?:me |nous )?(?:reclame|demande|veut|attend) (?:sa paie|sa paye|son salaire|son argent|a etre paye|ses heures)$/,
+    "comment payer un extra",
+  ],
+  [
+    /^(?:c est quoi |quelle est |quel est )?(?:la |le )?(?:taux de )?tva (?:sur |de |pour )(?:l alcool|le vin|la biere|les alcools|les boissons alcoolisees)(?: (?:a emporter|en livraison|sur place))?$/,
+    "taux de tva de l alcool a emporter",
+  ],
+  [
+    /^(?:quelqu un|on|une personne|des gens) (?:fume|vapote|a fume|ont fume)(?:nt)? (?:dans |aux )(?:les )?(?:toilettes|wc)$/,
+    "un client fume dans les toilettes",
+  ],
+  [
+    /^(?=.*(?:\d+(?:,\d+)? ?(?:€|euros?)|caisse)$)(?:le |la |un |une |mon |ma )?(?:serveu\w+|caissie\w+|equipe|barman|barmaid) (?:a fait|s est trompee?|a tape)(?: (?:d une |une |de ))?(?: ?erreur)?(?: (?:de |d ))?(?: ?\d+(?:,\d+)? ?(?:€|euros?))?(?: (?:sur |a |en )(?:la )?caisse)?$/,
+    "corriger une erreur de caisse",
+  ],
   // Tour 148. « Croissance depuis l'année dernière » : cette année face à l'autre, et non les deux additionnées.
   [
     /^(?:quelle est )?(?:ma |la )?croissance depuis (?:l annee derniere|l an dernier|l annee passee|un an)$/,
@@ -2470,7 +2500,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "je peux refuser un chien",
   ],
   [
-    /^(?:(?:un|une|mon|ma) (?:salariee?|serveu(?:r|se)|cuisiniere?|employee?) )(?:se marie|va se marier|se pacse|va se pacser)(?: .+)?$/,
+    /^(?:(?:un|une|mon|ma) (?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|apprentie?|pizzaiolo|patissi(?:er|ere)|extra|equipiere?|manager) )(?:se marie|va se marier|se pacse|va se pacser)(?: .+)?$/,
     "conge mariage combien de jours",
   ],
   [
