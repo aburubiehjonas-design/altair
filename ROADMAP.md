@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.16840.0)** : Achats, audit 360° chantier 03, tours 100 à 102 : libellés abrégés et produits remplacés au contrôle des livraisons, alcools reconnus à l'import (C03-388 à C03-391).
+**28/12/2026 (v0.3121.0)** : Achats, audit 360° chantier 03, tours 100 à 102 : libellés abrégés et produits remplacés au contrôle des livraisons, alcools reconnus à l'import (C03-388 à C03-391).
 
 **28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
 **28/12/2026 (v0.3095.0)** : HACCP, tours 105 à 107 : motif d'une livraison refusée dit partout, note du produit au dossier et à l'export, poste supprimé plus compté non fait, document jamais rangé dans un contrat remplacé (C01-399 à C01-403).
