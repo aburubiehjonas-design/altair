@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { hashPassword } from "@/lib/services/core/auth";
 import { deleteMyAccount } from "@/lib/services/account/my-account";
-import { inviteMember, removeMember, updateMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { removeMember, updateMember } from "@/lib/services/account/members";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   createTablet,

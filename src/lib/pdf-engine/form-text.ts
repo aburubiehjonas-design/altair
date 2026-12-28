@@ -90,6 +90,11 @@ export interface Fit {
 const SMALLEST = 4;
 /** Place gardée à droite : pdf-lib, qui remesure la ligne entière, ne la recoupe pas. */
 const SPARE = 0.5;
+/** Hauteur d'une majuscule et de ce qui descend sous la ligne, pour une police de taille 1. */
+const INK = 0.93;
+
+/** Taille voulue, baissée quand le cadre est si bas que les lettres y seraient tranchées ; le bord mord sinon à peine. */
+const lowered = (set: number, height: number) => (set * INK > height + 2 ? (height + 1) / INK : set);
 
 /**
  * Taille et lignes d'un texte qui doit tenir dans tous les cadres du champ : la taille voulue par le formulaire (`set`, 0 =
@@ -102,8 +107,9 @@ export function* fitText(text: string, multiline: boolean, rooms: Room[], set: n
   const smallest = Math.min(SMALLEST, set || SMALLEST);
   if (!multiline) {
     const wide = pen.widthOf(text);
-    if (set && wide * set <= room.width + 2 * SPARE) return { size: set, text, fits: true };
-    const free = Math.min((room.width + SPARE) / Math.max(wide, 1e-6), set || room.height / pen.line);
+    const asked = set && lowered(set, room.height);
+    if (set && asked === set && wide * set <= room.width + 2 * SPARE) return { size: set, text, fits: true };
+    const free = Math.min((room.width + SPARE) / Math.max(wide, 1e-6), asked || room.height / pen.line);
     const size = Math.min(500, Math.max(smallest, Math.floor(free * 2) / 2));
     return { size, text, fits: wide * size <= room.width + 2 * SPARE };
   }

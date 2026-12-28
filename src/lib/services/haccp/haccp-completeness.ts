@@ -19,7 +19,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { openDaysOf } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { enService, reglagesPasses, relevesAttendus, rythmeQuotidien } from "@/lib/services/haccp/reglages-passes";
 import { eveningServiceDays } from "@/lib/services/haccp/evening-service";
 import { countsAsRound } from "@/lib/db/reading-rounds";

@@ -31,7 +31,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { lireGs1 } from "@/lib/stock/gs1";
 import { pluriel } from "@/lib/format/pluriel";
 import { lotPattern } from "@/lib/haccp/lot-number";
-import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";

@@ -2,16 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
 import {
-  anonymizeCustomer,
   createCustomer,
   customerTags,
   getCustomer,
   listCustomers,
-  mergeCustomers,
   setConsent,
   updateCustomer,
 } from "@/lib/services/reservations/customers";
+import { mergeCustomers } from "@/lib/services/reservations/customers-doublons";
 import { createCampaign, segmentCounts } from "@/lib/services/marketing/marketing";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

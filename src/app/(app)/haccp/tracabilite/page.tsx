@@ -159,6 +159,7 @@ export default async function TracePage({
             </CardTitle>
             <form method="get" action="/haccp/tracabilite" className="mb-4 flex gap-2" role="search">
               <input type="hidden" name="e" value={est.id} />
+              {mode === "detaillee" && <input type="hidden" name="mode" value={mode} />}
               <input
                 name="q"
                 {...SEARCH_INPUT}

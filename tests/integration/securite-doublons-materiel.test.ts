@@ -6,12 +6,13 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   addAccident,
-  addSafetyDevices,
-  alreadyPlaced,
   cancelAccident,
   sameAccident,
-} from "@/lib/services/administratif/administratif-registre";
-import { recordIntervention, reportIssue, setIssueStatus } from "@/lib/services/compliance/maintenance";
+} from "@/lib/services/administratif/administratif-registre-accidents";
+import { addSafetyDevices, alreadyPlaced } from "@/lib/services/administratif/administratif-registre-equipements";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { repondre } from "@/lib/services/steering/ialtair";

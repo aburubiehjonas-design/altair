@@ -27,7 +27,34 @@ const POINT = mots(
 
 /** [ce qui est dit, ce qui l'écarte, question entière ou remplacement] : la première ligne qui convient. */
 const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: string | ((t: string) => string)])[] = [
+  // « Je me suis coupé, je fais quoi ? » donnait la déclaration à faire, et non les premiers gestes (C06-369).
+  [
+    /^(?:je me suis|j ai|je viens de me) (?:\w+ )?(?:coupee?|couper|brulee?|bruler|blessee?|blesser)(?: \w+){0,5} (?:je fais quoi|que faire|quoi faire|je dois faire quoi|qu est ce que je (?:fais|dois faire)|on fait quoi)$/,
+    mots("courant|gaz|eau|electricite|plats?|viande|sauce|accident du travail|declar\\w*"),
+    (t) => `quelqu un s est ${/coup/.test(t) ? "coupe" : /brul/.test(t) ? "brule" : "blesse"}`,
+  ],
   [POINT, AUTRE_SECURITE, POINT_SECURITE],
+  [/^(?:et )?(?:la |notre |ma )?securite$/, null, POINT_SECURITE],
+  [
+    mots("(?:moins|plus|mieux) en regle|compar\\w* (?:\\w+ ){0,3}securite"),
+    mots("fournisseurs?|salariee?s?|contrats?|haccp|hygiene|paie"),
+    POINT_SECURITE,
+  ],
+  [
+    /^(?:la |notre |le nettoyage de la )?hotte (?:\w+ ){0,3}(?:date|remonte) (?:de|a) quand$/,
+    null,
+    "dernier nettoyage de la hotte",
+  ],
+  [
+    /^(?:est ce que )?(?:je peux|on peut|puis je|j ai le droit de) (?:\w+ )?(?:signaler|declarer) une panne$/,
+    null,
+    "comment signaler une panne",
+  ],
+  [
+    /^(?:est ce que )?(?:quelqu un|un depanneur|un technicien) (?:vient|passe|va venir|doit venir) (?:\w+ )?(?:reparer|voir|depanner) (?:le |la |l |les |notre )[\w ]+$/,
+    null,
+    (t) => `passage prevu pour ${/ (?:reparer|voir|depanner) (.+)$/.exec(t)![1]}`,
+  ],
   [/^(?:les |des |mes |nos )?gants? (?:de )?(?:anti )?coupures?$/, null, "qui a recu des gants anti coupure"],
   [
     /(?<= |^)(?:combien|nombre) (?:\w+ ){0,5}(?:brulures?|blessures?|coupures? en cuisine)(?= |$)/,

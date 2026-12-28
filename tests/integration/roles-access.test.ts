@@ -10,14 +10,9 @@ import {
   revokeEmployeeAccess,
 } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
-import {
-  getMemberAccess,
-  inviteMember,
-  listMembers,
-  resetMemberPermissions,
-  setMemberPermissions,
-  updateMember,
-} from "@/lib/services/account/members";
+import { getMemberAccess, resetMemberPermissions, setMemberPermissions } from "@/lib/services/account/members-droits";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { listMembers, updateMember } from "@/lib/services/account/members";
 import { hasPermission, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { makeTenant, resetTestDatabase } from "./helpers";

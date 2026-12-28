@@ -10,6 +10,12 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "members-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'un accès",
+  "haccp-corrective-rappels.ts": "rappel envoyé aux responsables, l'action corrective elle-même ne change pas",
+  "haccp-jours-ouverts.ts": "aucune écriture en base : les seuls « delete » retirent un jour d'un ensemble en mémoire",
+  "supplier-offers-prix.ts":
+    "historique de prix écrit dans la transaction de l'enregistrement de l'offre, déjà journalisé",
+  "transport-commun.ts": "justificatif et relance écrits dans la transaction d'un geste déjà journalisé",
   "avis-paiement-reprise.ts":
     "brique appelée dans la transaction d'un geste déjà contrôlé et journalisé (modules, abonnement, réactivation)",
   "notification-center.ts":

@@ -6,7 +6,7 @@ import { orderFamilies } from "@/lib/purchasing/family-settings";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
-import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";

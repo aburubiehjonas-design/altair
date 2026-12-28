@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { DomainError } from "@/lib/errors";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { readXhsPhoto } from "@/lib/services/marketing/xiaohongshu";
+import { readXhsPhoto } from "@/lib/services/marketing/xiaohongshu-publications";
 
 /** Photo n d'une publication Xiaohongshu, recadrée en 1080 × 1440, à enregistrer ou partager. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; n: string }> }) {

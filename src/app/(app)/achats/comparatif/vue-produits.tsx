@@ -3,7 +3,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import Link from "next/link";
-import { supplierComparison } from "@/lib/services/purchasing/supplier-offers";
+import { supplierComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { D } from "@/lib/finance";
 import { FigureInline } from "@/components/finance/figure";
 import { Pager } from "@/components/ui/pager";

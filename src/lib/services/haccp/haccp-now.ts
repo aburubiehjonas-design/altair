@@ -18,7 +18,7 @@ import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from
 import { addClosure, addOpenDay, type Closure } from "@/lib/haccp/opening";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { writeAudit } from "@/lib/services/core/audit";
-import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";

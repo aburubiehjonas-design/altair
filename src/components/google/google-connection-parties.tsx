@@ -262,7 +262,9 @@ function FicheEtablissement({
       )}
       {e.lastError && <Alert tone="danger" title={e.lastError} />}
       {!e.lastError && e.backfillError && (
-        <Alert tone="warning" title={`Import des anciens avis interrompu : ${e.backfillError}`} />
+        <Alert tone="warning" title={`Import des anciens avis interrompu : ${e.backfillError}`}>
+          ALTAIR reprend tout seul. Les nouveaux avis continuent d&apos;arriver.
+        </Alert>
       )}
       <div className="flex flex-wrap items-end gap-3">
         {canConnect && connected && !locError && <ChoixFiche e={e} locations={locations} />}

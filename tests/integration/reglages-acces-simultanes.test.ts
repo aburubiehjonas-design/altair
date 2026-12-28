@@ -3,17 +3,11 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { viewNeededBy } from "@/lib/auth/permission-catalog";
 import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
-import {
-  MemberError,
-  accessFingerprint,
-  getMemberAccess,
-  inviteMember,
-  listMembers,
-  removeMember,
-  setMemberPermissions,
-  transferOwnership,
-  updateMember,
-} from "@/lib/services/account/members";
+import { MemberError, accessFingerprint } from "@/lib/services/account/members-commun";
+import { getMemberAccess, setMemberPermissions } from "@/lib/services/account/members-droits";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { listMembers, removeMember, updateMember } from "@/lib/services/account/members";
+import { transferOwnership } from "@/lib/services/account/members-transfert";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° du 24/12/2026, chantier 07 (Réglages), C07-023 et 024 : deux gestes au même instant sur le même accès.

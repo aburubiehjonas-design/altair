@@ -23,7 +23,8 @@ import { saveMailSettings } from "@/lib/services/core/mail";
 import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { payslipMonthStatus } from "@/lib/services/team/payslip-batches";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
-import { requestSignature, sendSignatureCode, signatureDocument, signatureView } from "@/lib/services/team/signatures";
+import { requestSignature } from "@/lib/services/team/signatures";
+import { sendSignatureCode, signatureDocument, signatureView } from "@/lib/services/team/signatures-signataire";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

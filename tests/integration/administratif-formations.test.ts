@@ -14,7 +14,7 @@ import {
   setSafetyTrainingCancelled,
   updateSafetyTraining,
 } from "@/lib/services/administratif/administratif-formations";
-import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre";
+import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";

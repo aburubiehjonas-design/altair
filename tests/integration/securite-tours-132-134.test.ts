@@ -5,7 +5,7 @@ import { HELP_GUIDES } from "@/lib/help";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { repondre } from "@/lib/services/steering/ialtair";

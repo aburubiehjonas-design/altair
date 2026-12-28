@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { inviteMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import { createEmployee } from "@/lib/services/team/team";
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { authorOrTeam } from "@/lib/services/core/notification-reglages";

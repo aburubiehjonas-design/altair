@@ -4,7 +4,7 @@ import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addQuote, decideQuote, releaseQuote } from "@/lib/services/compliance/maintenance-devis";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { disconnectCashpad, saveCashpadAccess, syncCashpad } from "@/lib/services/finance/cashpad";
 import {
   disconnectPennylane,

@@ -28,7 +28,7 @@ import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-libra
 import { productImage } from "@/lib/purchasing/product-images";
 import { ProductPhoto } from "./product-photo";
 import { ProductOffers } from "./product-offers";
-import { offerComparison } from "@/lib/services/purchasing/supplier-offers";
+import { offerComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { Avis, CompterEn } from "./avis";
 import { FicheProduit } from "./fiche";

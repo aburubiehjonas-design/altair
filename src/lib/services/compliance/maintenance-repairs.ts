@@ -8,7 +8,8 @@ import { sql, eq, desc, and, isNull, isNotNull, inArray, ne } from "drizzle-orm"
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, hasPermission, assertPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { scoreCandidates, issueStage } from "@/lib/maintenance/rules";
-import { getIssue, MaintenanceError } from "@/lib/services/compliance/maintenance";
+import { getIssue } from "@/lib/services/compliance/maintenance-lecture";
+import { MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { Q, I, V, parisDay, isUuid, P, costAwaited } from "@/lib/services/compliance/maintenance-repairs-commun";
 import { pennylaneCandidates, usedRecordIds } from "@/lib/services/compliance/maintenance-factures";

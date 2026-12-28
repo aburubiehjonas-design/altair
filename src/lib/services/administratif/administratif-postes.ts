@@ -27,12 +27,8 @@ import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
-import {
-  SignatureError,
-  cancelSheetSignatures,
-  sendForSignature,
-  signatureMailReady,
-} from "@/lib/services/team/signatures";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
+import { cancelSheetSignatures, sendForSignature, signatureMailReady } from "@/lib/services/team/signatures";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 

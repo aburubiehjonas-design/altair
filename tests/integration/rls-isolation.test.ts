@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { bindTenant, currentTenant, withTenant, withoutTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { inviteMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import { createEmployee } from "@/lib/services/team/team";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import {

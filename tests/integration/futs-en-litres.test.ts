@@ -4,7 +4,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { offerComparison, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
 import { contentUnitPlan, convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { db, pool, schema } from "@/lib/db/pool";

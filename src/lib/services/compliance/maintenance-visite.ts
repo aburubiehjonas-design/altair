@@ -8,12 +8,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import {
-  MaintenanceError,
-  detailsSchema,
-  recordIntervention,
-  type interventionSchema,
-} from "@/lib/services/compliance/maintenance";
+import { MaintenanceError, detailsSchema } from "@/lib/services/compliance/maintenance";
+import { recordIntervention, type interventionSchema } from "@/lib/services/compliance/maintenance-interventions";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const E = schema.equipment;

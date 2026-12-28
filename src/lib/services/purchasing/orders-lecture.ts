@@ -24,7 +24,7 @@ import { D, packsFor } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
-import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { type PriceSource } from "@/lib/services/purchasing/stock";
 import {
   today,

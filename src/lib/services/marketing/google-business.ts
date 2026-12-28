@@ -353,7 +353,7 @@ export async function syncGoogleReviews(
       dbx,
       f,
     );
-    const { items, rating, insights, insightsError, backfillToken, backfillDone, backfillError, backfillFailures } = lu;
+    const { items, rating, insights, insightsError, backfillToken } = lu;
     let { insightsRefresh } = lu;
     result.truncated = !!backfillToken;
     const mapped = items.map(mapReview);
@@ -419,9 +419,10 @@ export async function syncGoogleReviews(
             insightsError,
             insightsRefresh,
             backfillToken,
-            backfillDone,
-            backfillError,
-            backfillFailures,
+            backfillDone: lu.backfillDone,
+            backfillError: lu.backfillError,
+            backfillFailures: lu.backfillFailures,
+            backfillCheckedAt: lu.backfillCheckedAt,
             accessAlertAt: null,
             // Fiche renommée ou déplacée sur Google (tour 81) : ALTAIR gardait le nom et l'adresse du jour de la liaison.
             ...(insights?.info?.title ? { title: insights.info.title } : {}),

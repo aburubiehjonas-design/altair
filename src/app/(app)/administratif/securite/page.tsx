@@ -19,11 +19,8 @@ import {
   resultLabel,
   safetyTrainingLabel,
 } from "@/lib/admin/safety";
-import {
-  retiredSafetyDevices,
-  safetyRegister,
-  type SafetyRegister,
-} from "@/lib/services/administratif/administratif-registre";
+import { retiredSafetyDevices } from "@/lib/services/administratif/administratif-registre-equipements";
+import { safetyRegister, type SafetyRegister } from "@/lib/services/administratif/administratif-registre";
 import {
   supplierVigilance,
   workGear,

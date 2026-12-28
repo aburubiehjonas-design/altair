@@ -9,13 +9,9 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays, addMonthsClamped, type Period } from "@/lib/finance";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { goodsHt, purchasesGap, type PurchasesGap } from "@/lib/finance/purchases-check";
-import {
-  goodsAndRevenue,
-  inputsForGoods,
-  operatingResultFromInputs,
-  readyInputs,
-  type OperatingInputs,
-} from "@/lib/services/steering/reporting";
+import { goodsAndRevenue, inputsForGoods } from "@/lib/services/steering/reporting";
+import { operatingResultFromInputs, readyInputs } from "@/lib/services/steering/reporting-resultat";
+import { type OperatingInputs } from "@/lib/services/steering/reporting-entrees";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 
 type Result = {

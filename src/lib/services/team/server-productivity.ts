@@ -13,7 +13,7 @@ import { toLine } from "@/lib/services/finance/sales-detail";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { getOrganization } from "@/lib/services/account/structure";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
-import { lastSalesImport } from "@/lib/services/steering/reporting";
+import { lastSalesImport } from "@/lib/services/steering/reporting-commun";
 import { CalculsGardes } from "@/lib/cache/memes-entrees";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
