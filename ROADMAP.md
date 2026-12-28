@@ -1,7 +1,7 @@
 # Feuille de route
 
-**28/12/2026 (v0.18600.0)** : Marketing, tours 135 à 137 : l'accueil et la page Avis ne réclament que les avis qui attendent une personne, avis supprimés de Google compris.
-**28/12/2026 (v0.18600.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
+**28/12/2026 (v0.3190.0)** : Marketing, tours 135 à 137 : l'accueil et la page Avis ne réclament que les avis qui attendent une personne, avis supprimés de Google compris.
+**28/12/2026 (v0.3190.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3161.0)** : Marketing, tours 129 à 131 : une publication ou une réponse retirée des réseaux ou de Google n'est plus comptée comme en ligne.
 **28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
