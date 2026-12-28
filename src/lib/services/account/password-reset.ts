@@ -28,6 +28,7 @@ import {
   hashToken,
   isThrottled,
   recordFailure,
+  reserverPlace,
   resetCheckKey,
   validatePasswordPolicy,
   verifyPassword,
@@ -48,6 +49,8 @@ export class MotDePasseDejaBon extends ResetError {
 export const RESET_EMAIL_MINUTES = 60;
 export const RESET_ADMIN_HOURS = 24;
 export const RESET_MAX_PER_HOUR = 3;
+/** Demandes de lien par heure depuis une connexion Internet bloquée par des essais ratés (Wi-Fi d'un restaurant). */
+export const RESET_MAX_PER_BLOCKED_IP_HOUR = 10;
 /** Limite globale des liens envoyés par la boîte de la plateforme (protège cette boîte contre l'envoi en masse). */
 export const PLATFORM_RESET_MAX_PER_HOUR = 30;
 type Meta = { ip: string | null; userAgent: string | null };
@@ -198,7 +201,13 @@ export async function requestPasswordReset(
   meta: Meta,
   dbx: DB = defaultDb,
 ): Promise<{ ok: true; sent: boolean; organizationId?: string }> {
-  if (await isThrottled(meta.ip, dbx)) return { ok: true, sent: false };
+  // Connexion Internet bloquée par des essais ratés : la page de connexion renvoie ici, le lien part donc encore, avec une
+  // limite propre. Avant, l'écran annonçait un e-mail qui ne partait jamais (C14-280).
+  if (
+    (await isThrottled(meta.ip, dbx)) &&
+    !(await reserverPlace(meta.ip, "reset_bloque", 60, RESET_MAX_PER_BLOCKED_IP_HOUR, dbx))
+  )
+    return { ok: true, sent: false };
   const normalized = identifiant.trim().toLowerCase().slice(0, 200);
   const [user] = normalized
     ? await dbx
@@ -233,18 +242,26 @@ export async function requestPasswordReset(
     const orgs = await tx
       .select({ organizationId: schema.memberships.organizationId, role: schema.memberships.role })
       .from(schema.memberships)
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
       .where(eq(schema.memberships.userId, user.id))
-      .orderBy(asc(schema.memberships.createdAt), asc(schema.memberships.id));
+      // Un restaurant suspendu en dernier : il n'envoie rien, alors que la personne travaille aussi dans un autre (C14-282).
+      .orderBy(
+        sql`${schema.organizations.suspendedAt} is not null`,
+        asc(schema.memberships.createdAt),
+        asc(schema.memberships.id),
+      );
     // Une seule boîte possible : celle de sa seule organisation, sinon celle d'une organisation dont la personne est propriétaire.
-    // Sinon rien n'est envoyé (la personne demande un lien à son administrateur).
-    const home = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
+    const propre = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
+    // Gérant de plusieurs sociétés sans en posséder une : la boîte d'ALTAIR seulement. Celle d'un restaurant ne convient pas, on y
+    // lirait le lien d'un compte qui ouvre aussi les autres. Avant, rien ne partait et personne ne pouvait l'aider (C14-281).
+    const home = propre ?? orgs[0];
     if (home) {
       const { organizationId } = home;
       // Propriétaire ou administrateur : la boîte d'ALTAIR seulement, tant qu'elle existe (limite de l'heure comprise).
-      const direction = home.role === "owner" || home.role === "admin";
+      const direction = !propre || home.role === "owner" || home.role === "admin";
       const platform = await platformResetMailbox(tx, organizationId, user, direction);
       if (platform === "limite" && direction) return { ok: true, sent: false };
-      const own = platform && platform !== "limite" ? null : await activeMailConfig(organizationId, tx);
+      const own = !propre || (platform && platform !== "limite") ? null : await activeMailConfig(organizationId, tx);
       const box: { organizationId: string; cfg: MailConfig; kind: string; via: "organisation" | "plateforme" } | null =
         platform && platform !== "limite"
           ? platform

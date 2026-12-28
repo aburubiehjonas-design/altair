@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 123 à 125 (v0.3140.0) : actualité Google la nuit, publication en échec corrigée (C04-378 à C04-380).
 - [x] v0.3145.0 (audit 360°, chantier 08, tours 139 à 141) : recherche, pages ouvertes à tous trouvées par chaque rôle, bonne page gardée pendant la frappe, titres des pages (C08-295 à C08-297).
 - [x] v0.3149.0 : aide, nouveautés 0.3081 à 0.3131 et guides rejoués (tours 152 à 154)
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 145 à 147 (v0.3151.0) : lien de mot de passe pour un gérant de plusieurs sociétés et depuis un Wi-Fi bloqué, raison dite quand rien ne part (C14-281 à C14-283).
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).

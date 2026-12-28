@@ -7,6 +7,7 @@ import {
   correctAccountEmail,
   sendAccountResetLink,
   unlockAccount,
+  type LienNonParti,
 } from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
@@ -113,20 +114,25 @@ export async function correctAccountEmailAction(_p: FormState, f: FormData): Pro
   });
 }
 
+const POURQUOI: Record<LienNonParti, string> = {
+  suspendu: "Son restaurant est suspendu : réactivez-le d'abord, sinon la personne ne pourrait pas se connecter.",
+  jamais:
+    "Cette personne ne s'est jamais connectée : son restaurant lui renvoie son lien d'invitation, dans Réglages › Équipe et accès.",
+  limite: "Déjà 3 liens demandés dans l'heure : le dernier reçu marche encore. Sinon, réessayez dans une heure.",
+  boite:
+    "La boîte d'envoi d'ALTAIR n'est pas disponible, ou a déjà beaucoup envoyé dans l'heure : réessayez dans une heure.",
+};
+
 export async function sendAccountResetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
   return uneSeuleFois(f, a.userId, async () => {
     try {
       const r = await sendAccountResetLink(a.userId, String(f.get("userId") ?? ""), a.meta);
-      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
+      if (r.sent && r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
       return r.sent
         ? { status: "success", message: "Lien envoyé à la personne par e-mail. Il est valable 1 heure." }
-        : {
-            status: "error",
-            message:
-              "Aucun e-mail n'est parti : déjà 3 liens demandés dans l'heure, ou aucune boîte d'envoi pour ce restaurant. Son administrateur peut lui donner un lien dans Réglages › Équipe et accès.",
-          };
+        : { status: "error", message: `Aucun e-mail n'est parti. ${POURQUOI[r.pourquoi]}` };
     } catch (e) {
       return fail(e);
     }
