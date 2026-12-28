@@ -82,7 +82,7 @@ describe("Avertissement montré en clair (C19-218)", () => {
   it("encadré avec le montant et le lien des factures, rien sans livraison à signaler", () => {
     const html = renderToStaticMarkup(createElement(UninvoicedAlert, { warnings: ["Autre.", one] }));
     expect(html).toContain("10,00 € HT : Metro");
-    expect(html).toContain('href="/achats/factures"');
+    expect(html).toContain('href="/finance/factures"');
     expect(renderToStaticMarkup(createElement(UninvoicedAlert, { warnings: ["Autre."] }))).toBe("");
   });
   it.each(["resultat", "mon-argent", "benefice"])("la page %s l'affiche hors du détail replié", (page) => {
