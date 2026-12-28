@@ -3,7 +3,7 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { morceaux } from "@/lib/cache/morceaux";
 import { groupBy } from "@/lib/cache/memo";
-import { and, asc, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lte, not, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext } from "@/lib/auth/permissions";
@@ -12,7 +12,7 @@ import { addDays, mondayOf } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { CAPPED_LEAVES, capsSince, leavesOverCap } from "@/lib/team/leave-caps";
 
-/** Journée d'un salarié dans un établissement, avec au moins un service non manqué, et ses minutes retenues. */
+/** Journée d'un salarié dans un établissement : un service non manqué ou un pointage, et ses minutes retenues. */
 interface YearDay {
   employeeId: string;
   date: string;
@@ -84,8 +84,22 @@ async function yearDaysUncached(
         lte(S.date, to),
       ),
     );
-  // Pointages des seules journées pas entièrement validées : ils passent avant les heures prévues, comme pour la paie.
+  // Pointages des seules journées pas entièrement validées : ils passent avant les heures prévues, comme pour la paie. Un jour
+  // pointé sans service prévu compte aussi : un extra appelé au dernier moment n'était pas compté (C02-292).
   const CE = schema.clockEvents;
+  const shiftOfDay = (more?: SQL) =>
+    dbx
+      .select({ one: sql`1` })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          eq(S.employeeId, CE.employeeId),
+          eq(S.establishmentId, CE.establishmentId),
+          eq(S.date, CE.day),
+          more,
+        ),
+      );
   const events = await dbx
     .select({
       employeeId: CE.employeeId,
@@ -103,20 +117,7 @@ async function yearDaysUncached(
         eq(CE.status, "ok"),
         gte(CE.day, from),
         lte(CE.day, to),
-        exists(
-          dbx
-            .select({ one: sql`1` })
-            .from(S)
-            .where(
-              and(
-                eq(S.organizationId, ctx.organizationId),
-                eq(S.employeeId, CE.employeeId),
-                eq(S.establishmentId, CE.establishmentId),
-                eq(S.date, CE.day),
-                isNull(S.validatedAt),
-              ),
-            ),
-        ),
+        or(exists(shiftOfDay(isNull(S.validatedAt))), not(exists(shiftOfDay()))),
       ),
     )
     .orderBy(asc(CE.at));
@@ -125,9 +126,9 @@ async function yearDaysUncached(
     shifts.filter((x) => x.employeeId && !x.noShow),
     (x) => `${x.employeeId}|${x.date}|${x.establishmentId}`,
   );
-  return [...dayShifts].map(([key, list]) => {
+  return [...new Set([...dayShifts.keys(), ...eventsBy.keys()])].map((key) => {
     const [employeeId, date] = key.split("|") as [string, string, string];
-    const { minutes } = chooseDayMinutes(list, eventsBy.get(key) ?? [], { plannedFallback: "any" });
+    const { minutes } = chooseDayMinutes(dayShifts.get(key) ?? [], eventsBy.get(key) ?? [], { plannedFallback: "any" });
     return { employeeId, date, minutes };
   });
 }

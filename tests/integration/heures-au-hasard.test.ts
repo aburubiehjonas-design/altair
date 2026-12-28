@@ -21,7 +21,10 @@ import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { setWeekPublished } from "@/lib/services/team/planning";
 import { addContract } from "@/lib/services/team/team-contrats";
+import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
 import { createEmployee } from "@/lib/services/team/team";
+import { workedDays } from "@/lib/services/team/holiday-rights";
+import { yearCounters } from "@/lib/services/finance/month-close-annee";
 import { gridStyle, rowCounts } from "@/lib/team/planning-month-grille";
 import { cpCounted } from "@/lib/team/leave";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
@@ -204,6 +207,9 @@ const sameEverywhere = async (moved: boolean) => {
   const absent = await absencesOfPeriod(A.ctx, est, { from: "2026-06-01", to: "2026-06-30" });
   const cumul = await cumulativeBalances(A.ctx, est, "2026-06-22");
   const leave = await leaveCounters(A.ctx, { establishmentIds: [est], filter: "tous", today: "2026-07-01" });
+  const night = await workedDays(A.ctx, emps, "2026-07-05", { from: "2026-06-01" }, db);
+  const contracts = await db.select().from(schema.employeeContracts).orderBy(schema.employeeContracts.startDate);
+  const year = await yearCounters(A.ctx, emps, [], contracts, "2026-06-30", db);
   const seen = [];
   for (const id of emps) {
     const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, id));
@@ -241,6 +247,18 @@ const sameEverywhere = async (moved: boolean) => {
     for (const [k, v] of days) paid.set(gridStyle(k).code, (paid.get(gridStyle(k).code) ?? 0) + Number(v));
     const total = [...rowCounts(sheet.cells)].filter(([k]) => k !== "R" && k !== "NV").sort();
     expect([e!.firstName, total]).toEqual([e!.firstName, [...paid].sort()]);
+    // Heures de nuit : le droit à repos de l'année et la paie, restaurant par restaurant.
+    const nights = [...(night.get(id)?.values() ?? [])].reduce((t, d) => t + d.nightMin, 0);
+    const paidNights = pays.reduce((t, p) => t + (p.rows.find((r) => r.employee.id === id)?.nightMin ?? 0), 0);
+    expect([e!.firstName, nights]).toEqual([e!.firstName, paidNights]);
+    // Heures au-delà de 35 h depuis janvier (Fin de mois) : les semaines du mois, les mêmes que dans Mon espace (C02-292).
+    if (!moved && Number(CONTRACTS[emps.indexOf(id) % CONTRACTS.length]) >= 35) {
+      const beyond = mine.weeks.reduce((t, w) => t + Math.max(0, w.minutes - 35 * 60), 0);
+      expect([e!.firstName, year.overtimeYear.find((x) => x.id === id)?.hours]).toEqual([
+        e!.firstName,
+        Math.round(beyond / 6) / 10,
+      ]);
+    }
     // Relevé d'heures de la fiche (et du document à signer).
     const [sheetMonth] = await monthlyWorkedHours(A.ctx, id, { months: 1, today: "2026-06-30" });
     seen.push({
@@ -279,6 +297,10 @@ const sameSheet = async () => {
     // Un congé resté après le départ n'est plus compté (C02-180).
     const absences = await db.select().from(schema.planningAbsences).where(absenceWhileEmployed());
     const pay = await payrollMonth(A.ctx, e, "2026-06");
+    // Suivi de la paie (prévu, réel) : le réel est le total de la feuille, heures seulement prévues exclues.
+    const june = { from: "2026-06-01", to: "2026-06-30" };
+    const track = await getPayrollTracking(A.ctx, e, june, "2026-07-05");
+    expect(track.actualMinutes).toBe(sheet.rows.reduce((t, r) => t + r.workedMin, 0));
     for (const r of sheet.rows) {
       const id = r.employee.id;
       // Le dossier de contrôle résume le même mois avec un autre calcul.

@@ -187,13 +187,14 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     const h = visible.length
       ? chooseDayMinutes(visible, events, { plannedFallback: "any" })
       : chooseDayMinutes(all, events, { plannedFallback: "published", published: false });
-    if (!h.method) continue;
-    // Journée en partie validée et sans pointage : les services validés restent dans « Validées ».
-    const real = visible.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
+    // Journée en partie validée et sans pointage : les services validés restent dans « Validées », semaine publiée ou non (C02-293).
+    const kept = visible.length ? visible : all;
+    if (!h.method && !kept.some((s) => s.validatedAt)) continue;
+    const real = kept.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
     days.push({
       date,
-      validated: visible.length && h.method !== "clock" ? real : 0,
-      clocked: h.method === "clock" || !visible.length ? h.minutes : 0,
+      validated: h.method === "clock" ? 0 : real,
+      clocked: h.method === "clock" ? h.minutes : 0,
       planned: h.method === "planning" ? h.minutes - real : 0,
     });
   }
