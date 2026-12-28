@@ -214,6 +214,17 @@ function* pageChanged(a: Raster | undefined, b: Raster | undefined): Morceaux<Pa
   return { changed: true, where: [row, side].filter(Boolean).join(" ") };
 }
 
+/** Fond moyen d'une zone (en points du PDF, depuis le haut) d'une page rendue en gris : 0 noir, 255 blanc ou hors de la page. */
+export function shadeOf(page: Raster, scale: number, b: { x0: number; y0: number; x1: number; y1: number }): number {
+  let [sum, count] = [0, 0];
+  for (let y = Math.max(0, Math.floor(b.y0 * scale)); y < Math.min(page.height, Math.ceil(b.y1 * scale)); y++)
+    for (let x = Math.max(0, Math.floor(b.x0 * scale)); x < Math.min(page.width, Math.ceil(b.x1 * scale)); x++) {
+      sum += page.data[(y * page.width + x) * page.per]!;
+      count++;
+    }
+  return count ? sum / count : 255;
+}
+
 /** Quelque chose est-il déjà dessiné dans cette zone (en points du PDF, depuis le haut) ? Un fond uni ne compte pas. */
 export function hasInk(page: Raster, scale: number, b: { x0: number; y0: number; x1: number; y1: number }): boolean {
   let [low, high] = [255, 0];
