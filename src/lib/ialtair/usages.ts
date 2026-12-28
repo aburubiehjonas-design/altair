@@ -4103,7 +4103,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats"),
+      mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats|cout de la nourriture"),
       mots("trop|baisser|reduire|diminuer|explose\\w*|ameliorer|eleve|haut"),
       mots("quoi|comment|que faire|baisser|reduire|diminuer|aide"),
     ],

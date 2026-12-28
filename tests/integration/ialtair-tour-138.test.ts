@@ -175,5 +175,11 @@ describe("retours de la relecture (CA15-247, CA15-248)", () => {
     ["Une femme enceinte peut porter des charges ?", /salariée enceinte/],
     ["Le saumon est encore bon ?", /encore bon/],
     ["Le thon est toujours bon ?", /encore bon/],
+    ["Le runner s'est coincé les doigts dans la porte", /^(?!Un rideau)/],
+    ["Un feu de poubelle devant la porte", /feu/],
+    ["Comment réduire le coût de la nourriture ?", /coût des marchandises/],
+    ["Je veux m'abonner à ALTAIR", /abonnement ALTAIR/],
+    ["Est-ce qu'ALTAIR est payant ?", /abonnement ALTAIR/],
+    ["Fermer mon compte", /Fermer votre compte/],
   ])("%s", async (q, titre) => expect((await dire(q)).titre).toMatch(titre));
 });

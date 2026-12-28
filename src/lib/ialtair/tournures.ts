@@ -2405,6 +2405,11 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Fermer mon compte » : celui d'ALTAIR, et non l'argent en banque.
+  [
+    /^(?:je veux |je voudrais |comment )?(?:fermer|supprimer|cloturer) (?:mon|le|notre) compte(?: altair| sur altair)?$/,
+    "comment fermer mon compte altair",
+  ],
   // Tour 124. « Quel mois j'ai payé le plus d'électricité ? » : la charge mois par mois, et non une coupure de courant.
   [
     /^(?:quel (?:est le )?mois|en quel mois) (?:ou )?(?:est ce que )?(?:j ai |on a )?(?:paye|depense|consomme) (?:le )?plus (?:d |de |en )(electricite|gaz|energie|eau)$/,

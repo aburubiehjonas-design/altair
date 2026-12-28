@@ -752,7 +752,7 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
-      /^(?:(?:au secours|a l aide|vite|aidez moi|aide|alerte|merde|urgent|urgence) )*(?:au feu$|(?:(?:il y a|ya|y a|on a|j ai) )(?:le |un |du )feu(?= |$)|(?:ca|tout) (?:brule|crame|flambe)(?: (?:en|dans|partout|a la|au|sur|derriere|tout|de partout)(?= |$).*)?$)/,
+      /^(?:(?:au secours|a l aide|vite|aidez moi|aide|alerte|merde|urgent|urgence) )*(?:au feu$|(?:(?:il y a|ya|y a|on a|j ai) )(?:le |un |du )feu(?= |$)|(?:un |le )?(?:debut de )?feu (?:de |dans (?:la |une |les )?)(?:poubelles?|bennes?|cartons?|papiers?|friteuse|cuisine|hotte)(?= |$)|(?:ca|tout) (?:brule|crame|flambe)(?: (?:en|dans|partout|a la|au|sur|derriere|tout|de partout)(?= |$).*)?$)/,
     ],
     sauf: mots(`${PAS_UN_INCENDIE}|yeux|gorge|langue|bouche|estomac|peau|ventre|mains?|doigts?|bois|salles? de feu`),
     dit: FEU_EN_CUISINE,
