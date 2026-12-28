@@ -17,7 +17,7 @@ export type KnownRule = Pick<Definition, "titre" | "texte" | "source"> & {
 /** Réponse écrite pour une conversation (« Demandez-moi… », « Je ne peux pas le savoir ») : dans l'aide, personne ne parle. */
 const PARLE = /(?:^|[\s(«])(?:je|j[’']\S+|[a-z]+-moi)(?=[\s,.])/i;
 /** « … Demandez-moi « Quels contrôles restent à faire ? » pour voir les autres. » : cette phrase de fin seule est retirée. */
-const INVITE = /\s+[^.!?»]*demandez-moi «[^»]*»[^.]*\.$/i;
+const INVITE = /\s(?=\S)[^.!?»]*demandez-moi «[^»]*»[^.]*\.$/i;
 /** La question commence par un geste à faire dans ALTAIR. */
 const GESTE =
   /^(?:(?:comment|ou|je veux|je voudrais|je dois|pour|il faut) (?:on |je )?)?(?:peux |peut )?(?:ajouter|annuler|archiver|bloquer|changer|completer|convertir|corriger|creer|declarer|enregistrer|envoyer|exporter|faire (?:un|une|le|la|l) |fermer|imprimer|importer|installer|masquer|mettre|modifier|noter|publier|remplir|retirer|retrouver|saisir|signer|supprimer|telecharger|voir)/;
