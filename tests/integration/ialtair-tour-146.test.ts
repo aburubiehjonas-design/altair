@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves des tours 146 et 147. */
+/** IA.LTAIR : questions neuves des tours 146 à 148. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -161,6 +161,30 @@ describe("tours 146 et 147", () => {
   });
   it("dit que l'eau du robinet ne se fait pas payer", async () =>
     expect((await dire("Je peux faire payer l'eau ?")).texte).toMatch(/^L'eau du robinet, non/));
+});
+
+describe("tour 148", () => {
+  it.each([
+    [["Combien je perds avec les pertes ?", "sur quel produit ?"], /Pertes/],
+    [["Quand arrive ma prochaine livraison ?", "elle vient de qui ?"], /Livraisons attendues/],
+    [["Le contrat de qui finit bientôt ?"], /Contrats de l'équipe/],
+    [["Mon salarié veut une augmentation", "de 100 € par mois, ça me coûte quoi ?"], /Coût d'une augmentation/],
+    [["Je peux payer au SMIC ?"], /^SMIC$/],
+    [["Je peux payer au SMIC ?", "c'est combien net ?"], /Salaire net estimé/],
+    [["Un salarié a perdu un proche", "combien de jours ?"], /congé pour un décès/],
+    [["Congé pour décès d'un proche"], /congé pour un décès/],
+    [["Un salarié se marie"], /congé pour un mariage/],
+    [["Je dois faire une visite médicale ?", "dans quel délai ?"], /délai de la visite médicale/],
+    [["On me demande le PMS"], /Plan de maîtrise sanitaire/],
+    [["On m'a mis une étoile sans commentaire"], /une étoile sans explication/],
+    [["Je veux faire une promo sur les pizzas", "de 20 %, je gagne encore ?"], /Ventes à retrouver/],
+    [["Combien coûte un site internet ?"], /site internet/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("ne tient pas « deux lignes » pour une donnée", async () => {
+    const b = await dire("Donne-moi les chiffres d'hier en deux lignes");
+    expect(b.sujet).toBe("ca");
+    expect(b.texte).not.toMatch(/pas compris/);
+  });
 });
 
 describe("retours de la relecture (CA15-253)", () => {

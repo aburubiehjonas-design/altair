@@ -182,6 +182,22 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Tour 148. « Combien je perds avec les pertes ? », puis « sur quel produit ? » : ce qui a été jeté.
+  {
+    mots: seule("(?:et )?(?:sur |de |d )?(?:quels?|lesquels?|quoi)(?: produits?| aliments?)?(?: surtout| le plus)?"),
+    apres: ["stock"],
+    question: (a) =>
+      /(?<= |^)(?:pertes?|jete\w*|gaspill\w*)(?= |$)/.test(a.question)
+        ? `quel produit j ai le plus jete ${a.quand}`.trim()
+        : null,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:elle |il |ca |c est |elles )?(?:vient|viennent|arrive|est)? ?(?:de |d |chez )(?:qui|quel fournisseur|ou)",
+    ),
+    apres: ["livraisons"],
+    question: () => "livraisons attendues",
+  },
   // Tour 147. « Mes ventes du 25 décembre ? », puis « j'étais ouvert ? » : les ventes de ce jour-là le disent.
   {
     mots: seule("(?:et )?(?:est ce que )?(?:j |on )?(?:etais|etait|avais|avait) (?:ouvert|ferme)(?: ce jour la)?"),
@@ -8021,6 +8037,45 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:refus\w*|veut pas|veulent pas) .*(?:payer|regler)(?= |$)/,
     question: "un client part sans payer",
+  },
+  // Tour 148.
+  {
+    mots: seule(
+      "(?:et |mais )?(?:de |d |pour |a |si je lui donne )?(\\d+) ?(?:€|euros?)(?: (?:de plus|par mois|brut|net))*(?: (?:ca |cela )?(?:me |nous )?(?:coute|fait|revient a?) ?(?:quoi|combien)?)?",
+    ),
+    dite: /(?<= |^)augmentation(?= |$)/,
+    question: (m) => `combien coute une augmentation de ${m[1]} €`,
+  },
+  {
+    mots: seule("(?:et )?(?:c est |ca fait )?(?:combien )?(?:en )?net|(?:et )?(?:c est |ca fait )combien (?:en )?net"),
+    dite: /(?<= |^)smic(?= |$)/,
+    question: "estimation du net au smic",
+  },
+  {
+    mots: seule(
+      "(?:et |mais )?(?:avec |de |a )?(?:moins |une remise de )?(\\d+) ?(?:%|pour ?cent)(?: de (?:remise|reduction|moins))?(?: (?:est ce que )?(?:je |on )(?:gagne|perds?|m en sors)(?: encore| toujours| de l argent)?)?",
+    ),
+    dite: /(?<= |^)(?:promo\w*|remise|reduction)(?= |$)/,
+    question: (m) => `si je baisse mes prix de ${m[1]} % je dois vendre combien en plus`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |il |elle )?(?:dois |a droit a |prend )?(?:lui |leur )?(?:donner |donne )?combien de jours?(?: de conges?)?",
+    ),
+    dite: /(?<= |^)(?:deces|decede\w*|enterrement|obseques|deuil|perdu un proche)(?= |$)/,
+    question: "un salarie a perdu un proche",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |il |elle )?(?:dois |a droit a |prend )?(?:lui |leur )?(?:donner |donne )?combien de jours?(?: de conges?)?",
+    ),
+    dite: /(?<= |^)(?:mari\w*|pacs\w*)(?= |$)/,
+    question: "conge mariage combien de jours",
+  },
+  {
+    mots: seule("(?:et )?(?:dans |sous |avec )?(?:quel delai|combien de temps)|(?:et )?avant quand"),
+    dite: /(?<= |^)visites? medicales?(?= |$)/,
+    question: "delai de la visite medicale",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

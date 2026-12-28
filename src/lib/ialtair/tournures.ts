@@ -2459,6 +2459,37 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:le |un |son )chien (?:d un |du |de mon )client(?: .+)?$|^un client (?:vient|arrive|entre|veut (?:venir|entrer)) avec (?:son |un )chien$/,
     "je peux refuser un chien",
   ],
+  [
+    /^(?:(?:un|une|mon|ma) (?:salariee?|serveu(?:r|se)|cuisiniere?|employee?) )(?:se marie|va se marier|se pacse|va se pacser)(?: .+)?$/,
+    "conge mariage combien de jours",
+  ],
+  [
+    /^(?:un |le |les )?(?:jours? de )?conges? (?:pour (?:un |le )?|de |en cas de )(?:deces|deuil|enterrement|obseques)(?: .+)?$/,
+    "un salarie a perdu un proche",
+  ],
+  [
+    /^(?:combien (?:fait|vaut|donne) (?:le |un )?smic (?:en )?net|(?:le )?smic (?:ca |il )?(?:fait|donne) combien (?:en )?net)$/,
+    "estimation du net au smic",
+  ],
+  // Tour 148. « Combien je perds avec les pertes ? » : ce qui est jeté, et non le résultat.
+  [
+    /^(?:combien (?:est ce que )?(?:je |on )(?:perds?|jette)|(?:je |on )(?:perds?|jette) combien) (?:avec |a cause (?:de |des )|en |dans )(?:les |mes )?(?:pertes?|dechets?|gaspillage|produits? jetes?)$/,
+    "pertes du mois",
+  ],
+  [
+    /^(?:le |les )?contrats? de qui (?:finit|finissent|se terminent?|s arretent?|arrivent? a (?:la )?fin)(?: bientot)?$/,
+    "quels contrats se terminent bientot",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|dois) (?:le |la |les |l )?(?:payer|embaucher)(?: [a-z ]{3,20})? au smic$/,
+    "quel est le smic",
+  ],
+  [/^on (?:me |nous )(?:demande|reclame) (?:le |mon |notre |un )?pms$/, "c est quoi le pms"],
+  // « Les chiffres d'hier en deux lignes » : la longueur demandée n'est pas une donnée.
+  [
+    /^(?!.*(?:resum|bilan|compte rendu))(?:donne(?:z)? moi |dis moi )?(.{5,60}) en (?:une|deux|trois|quelques|\d) (?:lignes?|phrases?|mots)$/,
+    (m) => m[1]!,
+  ],
   // Tour 147. « Le plus gros achat du mois » : la facture la plus élevée.
   [/^(?:quel est )?(?:mon |le |notre )plus gros achat(?= |$)(.*)$/, (m) => `ma plus grosse facture d achat${m[1]}`],
   [

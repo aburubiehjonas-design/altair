@@ -134,6 +134,73 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 148.
+  {
+    si: [
+      mots(
+        "deces|decedee?s?|obseques|enterrement|deuil|(?:est|etait|vient de) (?:mort|morte|mourir)|perdu (?:un proche|quelqu un|(?:son|sa|ses|un|une) (?:pere|mere|parents?|freres?|soeurs?|enfants?|fils|fille|conjointe?|mari|femme|grand\\w*))",
+      ),
+      mots(
+        "conges?|jours?|absen\\w*|proche|pere|mere|parents?|freres?|soeurs?|enfants?|fils|fille|conjoint|mari|femme|grand\\w*|beaux? \\w+|belle \\w+|droit|salariee?s?|serveu\\w+|cuisini\\w+|equipe",
+      ),
+    ],
+    sauf: mots(
+      "au travail|accident|en plein service|en service|malaise|clients?|clientes?|souris|rats?|combien de salaries|cles?|telephone|carte|papiers?|badge|argent|caisse|nuit morte|saison|heures? mortes?|jours? morts?",
+    ),
+    dit: {
+      titre: "Le congé pour un décès",
+      texte:
+        "Au moins 3 jours pour un conjoint, un parent, un beau-parent, un frère ou une sœur. Pour un enfant : 12 jours ouvrables au moins, 14 s'il avait moins de 25 ans, avec un congé de deuil de 8 jours en plus. Ces jours sont payés comme travaillés et ne se retirent pas des congés. Pour un autre proche, regardez votre convention. Laissez partir la personne tout de suite : l'acte de décès peut venir après.",
+      source: {
+        label: "Justice.fr, congé pour le décès d'un membre de la famille",
+        url: "https://www.justice.fr/fiche/conge-deces-membre-famille-salarie-prive",
+      },
+      page: { href: "/equipe", label: "Noter l'absence" },
+    },
+  },
+  {
+    si: [
+      mots("visites? (?:medicales?|d information)|medecine du travail"),
+      mots("delais?|quand|avant quand|combien de temps|sous combien|tous les combien|renouvel\\w*"),
+    ],
+    sauf: mots("prochaines?|liste|qui|mes|en retard|reprise|arret|maternite|accident"),
+    dit: {
+      titre: "Le délai de la visite médicale",
+      texte:
+        "La première visite a lieu dans les 3 mois après l'arrivée au poste. Avant de commencer si la personne a moins de 18 ans ou travaille de nuit. Dans les 2 mois pour un apprenti majeur. Ensuite, au plus tard tous les 5 ans, ou tous les 3 ans pour un travailleur de nuit ou handicapé : le médecin du travail fixe la date.",
+      source: {
+        label: "Justice.fr, visite d'information et de prévention",
+        url: "https://www.justice.fr/fiche/medecine-travail-visite-information-prevention-vip",
+      },
+      page: { href: "/equipe", label: "Voir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("avis|etoiles?|google"),
+      mots("sans (?:commentaire|texte|explication|rien ecrire|un mot)"),
+      mots("repondre|reponds|mis|laisse|recu|sans|que faire|je fais quoi"),
+    ],
+    sauf: mots("combien|quels?|liste|hotel|michelin|moyenne"),
+    dit: {
+      titre: "Un avis à une étoile sans explication",
+      texte:
+        "Répondez quand même, en deux phrases : remerciez, dites que vous aimeriez comprendre et donnez un moyen de vous joindre. Ceux qui liront verront que vous écoutez. Cherchez s'il s'agit d'un vrai client, avec le nom et la date. Si vous êtes sûr que non, signalez l'avis depuis votre fiche Google. N'accusez personne en public.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("sites? (?:internet|web)"), mots("combien|cout\\w*|prix|faut|besoin|creer|faire|utile")],
+    sauf: mots("payee?|paye|facture|mon site rapporte|panne|marche (?:plus|pas)|commandes?|ventes?|altair"),
+    dit: {
+      titre: "Un site internet pour le restaurant",
+      texte:
+        "Commencez par votre fiche Google : elle est gratuite, et beaucoup de clients s'arrêtent là. Un site simple suffit ensuite : carte à jour, photos, horaires, adresse, téléphone et réservation. Le prix va de presque rien, si vous le faites vous-même, à plusieurs milliers d'euros par une agence : demandez deux devis, avec le coût de chaque année. Gardez le nom du site à votre nom.",
+      page: { href: "/reputation", label: "Voir ma présence en ligne" },
+      certitude: "partielle",
+    },
+  },
   // Relecture du 28/12 (CA15-253).
   {
     si: [
