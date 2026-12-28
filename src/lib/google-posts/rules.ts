@@ -970,6 +970,11 @@ export function parseAiSuggestion(raw: unknown): { summary: string; rationale: s
   return { summary, rationale: rationale || "Proposition de l'IA à partir des faits ci-dessus." };
 }
 
+/** Écartée d'un geste, et non par ALTAIR (rythme changé, fiche déconnectée). */
+export const ECARTEE = "Annulée par une personne.";
+/** Se remet tant que son heure n'est pas passée depuis plus d'un jour : au-delà, elle ne partirait plus. */
+export const canRestore = (p: { status: string; lastError: string | null; scheduledFor: Date }, now: Date) =>
+  p.status === "annule" && p.lastError === ECARTEE && p.scheduledFor.getTime() > now.getTime() - 86_400_000;
 /**
  * Actualité annulée, expirée, retirée ou déjà parue reprise pour en écrire une nouvelle (appli MARKETING, tour 62) : une annulation
  * faite par erreur obligeait à tout récrire. Les dates d'un événement ou d'une offre déjà finis sont à choisir de nouveau.

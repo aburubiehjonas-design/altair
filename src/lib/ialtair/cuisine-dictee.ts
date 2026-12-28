@@ -5,6 +5,7 @@
 const JOUR = "(aujourd hui|d aujourd hui|hier|d hier|ce matin|ce midi|ce soir|cette semaine)";
 const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
+const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   // « Kel produit je doi jeté », « ya quoi a jeter », « montre moi les truc périmé ».
   [
@@ -15,6 +16,93 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [
     /^(?:est ce que )?(?:le |la |les |l )(?!clients?|personnes?|equipe)([a-z]+(?: [a-z]+){0,2}) (?:a|ont) (?:bien |deja )?ete jetee?s?$|^(?:qui|quand (?:est ce qu )?on) a jete (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2})$/,
     (m) => `c est quand la dlc de la ${m[1] ?? m[2]}`,
+  ],
+  // Tour 120 : ces questions donnaient les retards de l'équipe, les tâches du jour ou les pannes (C01-468 à C01-472).
+  [
+    /^(?:qu est ce que? (?:je|on) (?:dois|doit)|(?:je|on) (?:dois|doit)|il faut) (?:nettoyer|laver) (?:quoi )?(?:encore )?(?:ce soir|aujourd hui|maintenant|ce matin)$|^quel(?:le)?s? (?:zones?|postes?|surfaces?) (?:est|sont) en retard$/,
+    () => "quels nettoyages restent a faire",
+  ],
+  [
+    new RegExp(
+      `^(?:est ce que )?(?:le |les )?nettoyages? (?:de |d |du )?${PASSE} (?:est|sont|etait|etaient|a ete|ont ete) (?:(?:bien|tous?|tout) )*complete?s?$`,
+    ),
+    (m) => `on a oublie des nettoyages ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:la |ma |les |mes )?(?:sondes?|capteurs?) (?:du |de la |des |de l |de )[a-z ]+ (?:marche(?:nt)?|fonctionne(?:nt)?|repond(?:ent)?|envoie(?:nt)?)(?: (?:bien|encore|toujours))?$|^(?:(?:quelle est|c est quoi) )?(?:la |les )?(?:piles?|batteries?) (?:de la |des |de mes |du )(?:sondes?|capteurs?)(?: (?:est|sont) (?:faibles?|vides?|bonnes?|a changer))?$/,
+    () => "les sondes marchent",
+  ],
+  [
+    /^(?:il y a |y a t il |est ce qu il y a |on a )(?:des |une )?(?:alertes?|problemes?) (?:de |du |sur le |sur les )?(?:froid|frigos?|temperatures?)$/,
+    () => "quel frigo a eu le plus de releves hors limites",
+  ],
+  [
+    new RegExp(
+      `^(?:qui|quand (?:est ce qu )?on) a (?:ferme|clos|cloture|regle|traite) (?:l |les |le |un |des )ecarts?(?: ${QUAND})?$`,
+    ),
+    (m) => `les ecarts clos${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  [
+    /^(?:les |quels? |combien de )?produits? (?:on a |a t on )?ouverts? (hier|ce matin)$/,
+    (m) => `les etiquettes faites ${m[1]}`,
+  ],
+  [
+    new RegExp(
+      `^(?:combien de |quels? |les )(?:releves?|temperatures?)(?: de temperatures?)? (?:(?:sont|ont ete|etaient) )?(?:non conformes?|pas conformes?|hors (?:des )?(?:limites?|normes?)|mauvaise?s?)(?: ${QUAND})?$`,
+    ),
+    (m) => `quel frigo a eu le plus de releves hors limites${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  // Tour 119 : « quels rappels sont en cours ? » donnait les contrôles du jour, jamais les produits à retirer (C01-458).
+  [
+    new RegExp(
+      `^(?:est ce qu )?(?:il )?(?:quels? |les |des |combien de |y a t il des |y a des |on a (?:eu )?(?:des |combien de )?)rappels?(?: (?:de |des )?produits?)?(?: (?:sont |officiels? |y a t il |il y a |on a |a t on )*(?:en cours|ouverts?|actifs?|a traiter|non traites?|${QUAND}))?( (?:a|au|chez) (?!(?:faire|envoyer|passer|prevoir|regler|payer|relancer|traiter|venir)(?= |$)).+)?$`,
+    ),
+    (m) => `quels lots sont rappeles${m[2] ?? ""}`,
+  ],
+  // « Le contrôle officiel, c'était quand ? » donnait les papiers à déposer (C01-459).
+  [
+    /^(?:c est |c etait )?(?:quand (?:etait |a eu lieu |est |c etait )?)?(?:le |notre |mon )?(?:dernier )?controle (?:officiel|sanitaire|de la ddpp|d hygiene)(?: (?:c etait|c est|etait|date de|a eu lieu|remonte a) quand)?$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  // « Est-ce que les pièges ont été vérifiés ? » donnait les anomalies de gestion (C01-460).
+  [
+    /^(?:est ce que )?(?:quand )?(?:les |nos |des )?(?:pieges?|appats?)(?: (?:a |contre les )?(?:rats?|souris|rongeurs?|cafards?|insectes?|mouches?|nuisibles?))? (?:ont|sont|a|est) (?:(?:ete|bien|deja|encore) )*(?:verifiee?s?|controlee?s?|releves?|changee?s?|en place)(?: quand)?$/,
+    () => "les nuisibles",
+  ],
+  // « Combien de personnes sont formées ? » donnait les couverts (C01-461).
+  [
+    /^combien (?:de |d )(?:personnes?|salaries?|employes?|cuisiniers?|gens) (?:sont |on a |ont ete )?(?:formee?s?|a former)(?: (?:a l |en )?(?:hygiene|haccp))?$/,
+    () => "qui est forme a l hygiene",
+  ],
+  // « Combien de contrôles il reste ? » cherchait un produit du stock (C01-462).
+  [
+    /^combien de controles (?:(?:il )?(?:me |nous )?reste(?:nt)?(?: t il)?|restants?)(?: a faire)?(?: aujourd hui| ce soir| ce matin)?$/,
+    () => "que reste t il a faire en haccp aujourd hui",
+  ],
+  // « Le HACCP d'hier est complet ? » ne disait pas ce qui manque (C01-463).
+  [
+    new RegExp(
+      `^(?:est ce que )?(?:le |l |les )?(?:haccp|hygiene|controles?(?: haccp| d hygiene)?) (?:de |d |du )?${PASSE} (?:est|sont|etait|etaient|a ete|ont ete) (?:(?:bien|tous?|tout) )*(?:complete?s?|faits?|finis?|remplis?)$|^qu est ce qui n a pas ete (?:fait|note|releve|controle) ${PASSE}$`,
+    ),
+    (m) => `on a oublie des controles ${m[1] ?? m[2]}`,
+  ],
+  [
+    new RegExp(
+      `^(?:a )?quelle heure (?:est ce qu )?(?:on a|a t on|ont ete) (?:fait|pris|note|faits|notes|pris) (?:les )?(?:releves?|temperatures?)(?: de temperatures?)? ${QUAND}$`,
+    ),
+    // Le mot « température » reste : sans lui, « aujourd'hui » et « ce matin » donnaient les tâches du jour.
+    (m) => `les releves de temperature de ${m[1]}`,
+  ],
+  // « Combien de fois la hotte a été nettoyée ? » récitait la règle (C01-464).
+  [
+    new RegExp(
+      `^combien de fois (?:est ce qu )?(?:on a nettoye (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2}?)|(?:le |la |les |l )([a-z]+(?: [a-z]+){0,2}) (?:a|ont) ete nettoyee?s?)(?: ${QUAND})?$`,
+    ),
+    (m) => `quand la ${m[1] ?? m[2]} a ete nettoyee`,
+  ],
+  [
+    /^(?:quel jour|quels jours|quand) (?:est ce qu )?(?:on|il faut|on doit|doit on) (?:nettoie|nettoyer|lave|laver) (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `nettoyage des ${m[1]} a quelle frequence`,
   ],
   // Tour 117 (C01-449 à C01-452) : ces questions donnaient les ventes, le planning ou le prix d'un produit.
   [

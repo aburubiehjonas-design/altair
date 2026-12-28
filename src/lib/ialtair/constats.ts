@@ -999,7 +999,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "(?:sort|sortent|ressort|ressortent) (?:encore |toujours )?sales?|assurances?|assureurs?|clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
+      "lave (?:vaisselle|verres?) (?:sent|pue)|(?:sort|sortent|ressort|ressortent) (?:encore |toujours )?sales?|assurances?|assureurs?|clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
     ),
     dit: {
       titre: "Un endroit sale à nettoyer maintenant",
@@ -1050,7 +1050,8 @@ const CONSTATS: readonly RegleDite[] = [
         "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|(?:arrive|marche|fonctionne|vient) (?:plus|pas))|coupures? de gaz|(?:a|ont|avez) coupe (?:le |notre )?gaz|bouteille de gaz (?:\\w+ )?vide",
       ),
     ],
-    sauf: mots("odeur|sent|fuite|facture|contrat|eau"),
+    // « On n'a pas de gaz, comment l'enlever ? » parle du contrôle suivi, et non d'une coupure (C06-363).
+    sauf: mots("odeur|sent|fuite|facture|contrat|eau|enlever|supprimer|masquer|desactiver"),
     dit: {
       titre: "Plus de gaz en cuisine",
       texte:

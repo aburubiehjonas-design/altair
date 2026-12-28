@@ -436,6 +436,18 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
     connus.length > 1 &&
     !!sur &&
     /(?<= |^)(?:gagne\w* (?:\w+ )?le plus|meilleure?s?|plus rentables?)(?= |$)/.test(d.texte);
+  // « Combien de temps pour rembourser 20 000 € ? » : le résultat moyen d'un mois, face à cette somme (tour 140).
+  const somme = /(?<= |^)rembourser (\d{3,7}) ?€/.exec(d.texte)?.[1];
+  const duMois =
+    finis.length > 1 ? Money.sum(finis.map(({ r }) => Money.of(r.operatingResult.value!))).div(finis.length) : null;
+  const enUnMois = !!somme && !!duMois && duMois.compare(Money.of(somme)) >= 0;
+  const retour = !somme
+    ? ""
+    : enUnMois
+      ? `Moins d'un mois de résultat suffit pour retrouver ${formatEUR(Money.of(somme))}, si tout le résultat y passe. `
+      : duMois?.amount.gt(0)
+        ? `Environ ${pluriel(Number(Money.of(somme).amount.div(duMois.amount).toDecimalPlaces(0, D.ROUND_UP).toString()), "mois", "mois")} de résultat pour retrouver ${formatEUR(Money.of(somme))}, si tout le résultat y passe. `
+        : `Je ne peux pas dire quand vous retrouverez ${formatEUR(Money.of(somme))} : le résultat moyen d'un mois n'est pas connu, ou il est en perte. `;
   // « Bénéfice net par mois » : l'impôt se calcule sur l'année, ce tableau est avant impôt et il le dit (C19-437).
   const avantImpot =
     connus.length && /(?<= |^)(?:resultat|benefice) net(?= |$)/.test(d.texte)
@@ -445,7 +457,8 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
     titre: "Résultat estimé, mois par mois",
     texte: !connus.length
       ? "Je ne peux pas estimer le résultat : il manque les ventes ou les charges de cette période."
-      : avantImpot +
+      : retour +
+        avantImpot +
         moyenne +
         (pertes.length
           ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
@@ -457,7 +470,7 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
         .map((x) => `${majuscule(nomMois(x.m.from))} n'est pas classé : des achats manquent.`),
     ],
     chiffres: [],
-    certitude: !connus.length ? "absente" : flous || connus.length < lus.length ? "partielle" : "sure",
+    certitude: !connus.length ? "absente" : somme || flous || connus.length < lus.length ? "partielle" : "sure",
     sources: connus[0]?.r.operatingResult.sources,
     ...(connus.length
       ? {

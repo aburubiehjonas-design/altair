@@ -30,7 +30,7 @@ const MESURES: readonly { sujet: Bloc["sujet"]; mots: RegExp; point: string; nom
   {
     sujet: "ca",
     mots: new RegExp(
-      `${dit("ventes|chiffre(?: d affaires)?|ca|recettes|cela|activite").source}|^(?:et )?(?:la |le |il |elle |mon |ma )?(?:\\w+ )?${BOUGE}(?: depuis quand| ou (?:pas|non))?$|(?<= |^)(?:on|ca|cela) (?:a )?(?:moins bien|mieux) (?:marche|travaille|vendu)(?= |$)|(?<= |^)(?:on|ca|cela) (?:marche|travaille) (?:moins bien|mieux)(?= |$)`,
+      `${dit("ventes|chiffre(?: d affaires)?|ca|recettes|cela|activite").source}|^(?:et )?(?:la |le |il |elle |mon |ma )?(?:\\w+ )?${BOUGE}(?: depuis quand| ou (?:pas|non))?$|(?<= |^)(?:on|ca|cela) (?:a )?(?:moins bien|mieux) (?:marche|travaille|vendu)(?= |$)|(?<= |^)(?:on|ca|cela) (?:marche|travaille) (?:moins bien|mieux)(?= |$)|(?<= |^)(?:je|on) vends? (?:moins|plus) (?:de |d )`,
     ),
     point: "CA HT",
     nom: "Vos ventes",

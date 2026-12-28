@@ -26,6 +26,7 @@ import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 type SiteDay = { shifts: DayShift[]; events: DayClockEvent[] };
+type PastDay = Pick<DoneDay, "date" | "minutes" | "regime">;
 type Contract = {
   kind: string;
   timeMeasure?: string | null;
@@ -33,6 +34,19 @@ type Contract = {
   startDate: string;
   endDate: string | null;
 };
+
+const regimeOn = (date: string, contracts: readonly Contract[]) =>
+  workRegime(contracts.filter((x) => isActiveOn(x, date)).at(-1));
+
+/** Durée et régime d'une journée faite, comme `doneDay` sans la nuit ni les horaires (vitesse, C10-141). */
+export function doneMinutes(date: string, contracts: readonly Contract[], sites: readonly SiteDay[]): PastDay | null {
+  let minutes = 0;
+  for (const x of sites) {
+    const h = chooseDayMinutes(x.shifts, x.events, { plannedFallback: "any" });
+    if (h.minutes > 0 && (h.method === "validated" || h.method === "clock")) minutes += h.minutes;
+  }
+  return minutes > 0 ? { date, minutes, regime: regimeOn(date, contracts) } : null;
+}
 
 /** Journée faite dans un ou plusieurs restaurants : heures validées ou pointées seulement. */
 export function doneDay(date: string, contracts: readonly Contract[], sites: readonly SiteDay[]): DoneDay | null {
@@ -57,7 +71,7 @@ export function doneDay(date: string, contracts: readonly Contract[], sites: rea
         nightMin: parts.reduce((t, x) => t + x.night, 0),
         bounds: parts.every((x) => x.ranges.length) ? mergeBounds(ranges) : null,
         ...(doubled > 0 && { doubled }),
-        regime: workRegime(contracts.filter((x) => isActiveOn(x, date)).at(-1)),
+        regime: regimeOn(date, contracts),
       }
     : null;
 }
@@ -72,15 +86,16 @@ export interface LegalPerson {
   partTime: ReadonlyMap<string, number>;
 }
 
-/** Journées faites avant le mois : `[from, to]`, pour ces personnes, dans ces restaurants. */
-async function doneBefore(
+/** Journées faites avant le mois : `[from, to]`, pour ces personnes, dans ces restaurants ; `lire` : ce qu'on en retient. */
+async function doneBefore<T>(
   organizationId: string,
   sites: string[],
   people: readonly LegalPerson[],
   from: string,
   to: string,
+  lire: (date: string, contracts: readonly Contract[], sites: readonly SiteDay[]) => T | null,
   dbx: DB,
-): Promise<Map<string, DoneDay[]>> {
+): Promise<Map<string, T[]>> {
   const S = schema.shifts,
     C = schema.clockEvents;
   const ids = people.map((p) => p.id);
@@ -88,7 +103,19 @@ async function doneBefore(
   const [shifts, events] = await allFor(dbx, [
     () =>
       dbx
-        .select()
+        .select({
+          employeeId: S.employeeId,
+          establishmentId: S.establishmentId,
+          date: S.date,
+          startTime: S.startTime,
+          endTime: S.endTime,
+          breakMinutes: S.breakMinutes,
+          actualStart: S.actualStart,
+          actualEnd: S.actualEnd,
+          actualBreakMinutes: S.actualBreakMinutes,
+          noShow: S.noShow,
+          validatedAt: S.validatedAt,
+        })
         .from(S)
         .where(
           and(
@@ -102,7 +129,14 @@ async function doneBefore(
         ),
     () =>
       dbx
-        .select()
+        .select({
+          employeeId: C.employeeId,
+          establishmentId: C.establishmentId,
+          day: C.day,
+          kind: C.kind,
+          at: C.at,
+          status: C.status,
+        })
         .from(C)
         .where(
           and(
@@ -123,7 +157,7 @@ async function doneBefore(
     people.map((p) => [
       p.id,
       days.flatMap((day) => {
-        const d = doneDay(
+        const d = lire(
           day,
           p.contracts,
           sites.map((x) => ({
@@ -147,11 +181,11 @@ export async function payrollLegalOvers(
 ): Promise<Map<string, LegalOver[]>> {
   const working = people.filter((p) => p.done.length);
   const eve = addDays(from, -1);
-  const eves = await doneBefore(organizationId, sites, working, eve, eve, dbx);
+  const eves = await doneBefore(organizationId, sites, working, eve, eve, doneDay, dbx);
   const long = working.filter((p) => p.done.some((d) => hasHourLimits(d.regime)));
   // 11 semaines d'avant pour la moyenne ; 14 pour l'habitude d'un temps partiel, lues seulement s'il y en a un.
   const back = long.some((p) => p.partTime.size) ? PART_TIME_WINDOW_WEEKS - 1 : 11;
-  const past = await doneBefore(organizationId, sites, long, addDays(from, -7 * back), eve, dbx);
+  const past = await doneBefore(organizationId, sites, long, addDays(from, -7 * back), eve, doneMinutes, dbx);
   return new Map(
     working.map((p) => {
       const overs = legalOvers(p.team, p.birthDate, p.done, eves.get(p.id)?.[0] ?? null, p.partTime);

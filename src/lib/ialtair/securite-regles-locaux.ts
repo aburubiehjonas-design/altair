@@ -287,7 +287,7 @@ export const REGLES_LOCAUX: readonly RegleDite[] = [
       mots("gard(?:e|er|ons|ez)|conserv\\w*"),
       mots("registres?"),
     ],
-    sauf: mots("personnel|caisse|temperatures?|haccp|hygiene|pointages?|heures"),
+    sauf: mots("accidents?|personnel|caisse|temperatures?|haccp|hygiene|pointages?|heures"),
     dit: {
       titre: "Combien de temps garder le registre de sécurité",
       texte:

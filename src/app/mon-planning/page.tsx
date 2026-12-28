@@ -103,7 +103,7 @@ export default async function MyPlanningApp({
           {w.myChange && (
             <div className="mb-4" data-my-change>
               <Alert tone="warning" title={`Horaires modifiés le ${atParis(w.myChange.at)}`}>
-                {daysLabel(w.myChange.days)}
+                {daysLabel(w.myChange.days).replace(/\. /g, ".\u00a0")}
               </Alert>
             </div>
           )}
@@ -140,6 +140,13 @@ export default async function MyPlanningApp({
                 <CalendarPlus className="h-4 w-4" aria-hidden />
                 Ajouter mes shifts à l&apos;agenda du téléphone
               </a>
+            </p>
+          )}
+          {/* L'agenda garde l'ancienne heure, et son rappel, tant que le fichier n'est pas repris (tour 139). */}
+          {w.myChange && inMyCalendar(monday, today) && (
+            <p className="px-4 text-center text-xs text-muted" data-agenda-refaire>
+              Déjà dans votre agenda ? Ajoutez-les à nouveau : il garde les anciens horaires. Un jour retiré
+              s&apos;efface à la main.
             </p>
           )}
         </>

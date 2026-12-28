@@ -478,12 +478,12 @@ export function usualCodes(codes: FontCodes, line: Map<string, number>, page: Ma
 
 /** Windows-1252 (WinAnsiEncoding) pour 0x80-0x9F ; le reste = Latin-1. */
 const CP1252_HIGH = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
-const winAnsi = (c: number) => (c >= 0x80 && c <= 0x9f ? CP1252_HIGH[c - 0x80]! : String.fromCharCode(c));
+export const winAnsi = (c: number) => (c >= 0x80 && c <= 0x9f ? CP1252_HIGH[c - 0x80]! : String.fromCharCode(c));
 
 /** MacRomanEncoding pour 0x80-0xFF : PDF enregistrés depuis un Mac. */
 const MAC_HIGH =
   "ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø¿¡¬√ƒ≈∆«»…\u00a0ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄¤‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ\uf8ffÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ";
-const macRoman = (c: number) => (c >= 0x80 ? MAC_HIGH[c - 0x80]! : String.fromCharCode(c));
+export const macRoman = (c: number) => (c >= 0x80 ? MAC_HIGH[c - 0x80]! : String.fromCharCode(c));
 
 const GLYPHS: Record<string, string> = {
   space: " ",

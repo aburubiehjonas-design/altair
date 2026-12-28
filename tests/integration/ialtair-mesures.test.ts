@@ -624,7 +624,8 @@ describe("questions de gérant (C15-240 à C15-247)", () => {
     ["combien on fait par serveur", "incompris", "Ventes par serveur"],
     ["si j'ouvre une heure de plus", "incompris", "Changer vos horaires"],
     ["quand dois-je faire l'inventaire", "definition", "Quand faire l'inventaire"],
-    ["combien de temps pour amortir un four à 8000 euros", "seuil", "Ventes pour financer 8 000,00 €"],
+    // Une durée se répond en mois de résultat, et non en ventes à faire (C15-2170).
+    ["combien de temps pour amortir un four à 8000 euros", "resultat", "Résultat estimé, mois par mois"],
     ["combien de temps pour rembourser un prêt de 50000 euros", "incompris", "Emprunts"],
     ["que se passe-t-il si je perds 15 % de clients", "ca", "Simulation"],
     ["si j'embauche un serveur à 2500 euros par mois", "seuil", "Ventes pour financer 2 500,00 €"],

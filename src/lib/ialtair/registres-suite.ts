@@ -96,6 +96,13 @@ function suiteSansRegistre(texte: string, avant: string): string | null {
   // Après la liste des produits rappelés : la consigne du rappel, jamais les tâches du jour (C01-455).
   if (/(?<= |^)rappel(?:s|ee?s?)?(?= |$)/.test(avant))
     return QUE_FAIRE.test(texte) ? "que faire d un lot rappele" : null;
+  // « Quelle note ? » après le contrôle officiel donnait les avis clients (C01-466).
+  if (/(?<= |^)(?:alim ?confiance|controles? (?:sanitaires?|officiels?))(?= |$)/.test(avant))
+    return /^(?:et )?(?:(?:c est|c etait|et c etait) )?(?:quand|quelle note|quel niveau|quel resultat|quelle date|bon|la note|le resultat|la date)(?: c etait| deja)?$/.test(
+      texte,
+    )
+      ? "quel est notre niveau alim confiance"
+      : null;
   if (/(?<= |^)(?:deratis\w*|nuisibles?)(?= |$)/.test(avant)) {
     if (/^(?:et )?(?:(?:c est quoi|quel est) )?(?:son|leur|le) (?:telephone|numero|contact)$/.test(texte))
       return "le contrat nuisibles se termine quand";
@@ -127,7 +134,7 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined,
     // Le classement des frigos et les produits à jeter gardent leur question, à l'autre date (C01-443).
     if (registre === "releves" && /(?<= )le plus(?= )/.test(avant))
       return `quel frigo a eu le plus de releves hors limites ${date}`;
-    if (registre === "entames" && /^(?:cette semaine|(?:la )?semaine prochaine)$/.test(date))
+    if (registre === "entames" && /^(?:cette semaine|ce week end|(?:la )?semaine prochaine)$/.test(date))
       return `quels produits periment ${date}`;
     if (registre === "oublis") {
       const quoi = /oublie (?:les |des )?([a-z]+)/.exec(avant)?.[1];
@@ -153,6 +160,12 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined,
   if (DETAIL.test(texte) && DETAILLES.includes(registre)) return avant;
   // « Et celui d'avant ? » après le dernier écart : les écarts du mois, du plus récent au plus ancien.
   if (registre === "ecarts" && CELUI_D_AVANT.test(texte)) return "les ecarts ce mois ci";
+  // « Comment l'améliorer ? » après « on est prêt ? » donnait les pistes de rentabilité : les points à reprendre (C01-473).
+  if (
+    registre === "pret" &&
+    /^(?:et )?(?:comment|qu est ce qu on peut) (?:\w+ )?(?:ameliorer|corriger|monter|progresser)$/.test(texte)
+  )
+    return avant;
   if (COMMENT.test(texte)) return GESTE[registre] ?? null;
   if (registre === "listes") {
     const moment = /^(?:et )?(?:(?:pour|celle|a|de|d) )*(?:la |l )?(ouverture|fermeture)$/.exec(texte)?.[1];

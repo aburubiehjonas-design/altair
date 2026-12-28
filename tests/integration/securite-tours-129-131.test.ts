@@ -65,7 +65,12 @@ it("C06-312 : une formation corrigée vers une date déjà notée se voit en dou
   await session(addDaysIso(T, -30));
   const [autre] = await session(addDaysIso(T, -10));
   expect(await alreadyTrained(A.ctx, est, [autre!])).toEqual([]);
-  const lieu = await updateSafetyTraining(A.ctx, autre!.id, { category: "incendie", doneOn: addDaysIso(T, -30) }, T);
+  const { establishmentId: lieu } = await updateSafetyTraining(
+    A.ctx,
+    autre!.id,
+    { category: "incendie", doneOn: addDaysIso(T, -30) },
+    T,
+  );
   expect(lieu).toBe(est);
   expect(await alreadyTrained(A.ctx, lieu, [autre!])).toEqual(["Noa Fictif"]);
 });

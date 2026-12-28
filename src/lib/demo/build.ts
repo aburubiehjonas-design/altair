@@ -616,6 +616,7 @@ export async function populateDemoOrganization(
     },
     { rating: 3, author: null, text: "Correct sans plus.", days: 40, source: "thefork" as const },
   ];
+  let avisCite = "";
   for (const r of demoReviews) {
     const added = await addReview(
       ctx,
@@ -629,8 +630,10 @@ export async function populateDemoOrganization(
       },
       today,
     );
-    if (r.rating === 5 && r.source === "google")
+    if (r.rating === 5 && r.source === "google") {
+      avisCite = added.id;
       await saveReply(ctx, added.id, "Merci Claire pour ce joli message, à très bientôt ! L'équipe (démo)");
+    }
   }
   await saveSettings(ctx, brasserie.id, {
     reviewUrl: "https://example.com/avis-demo",
@@ -685,12 +688,12 @@ export async function populateDemoOrganization(
       "Merci à nos clients ! « Accueil chaleureux, blanquette excellente. On reviendra ! » (avis 5 étoiles). Toute l'équipe de la Brasserie vous attend. (démo)",
       {
         source: "avis",
-        sourceKey: "demo-avis",
+        sourceKey: avisCite,
         generator: "modele",
         rationale: "Avis récent de 5 étoiles (extrait anonyme). (Modèle ALTAIR : aucune clé d'IA active.)",
         facts: {
           source: "avis",
-          key: "demo-avis",
+          key: avisCite,
           rating: 5,
           excerpt: "Accueil chaleureux, blanquette excellente. On reviendra !",
         },
