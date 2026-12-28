@@ -142,6 +142,8 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
     }
     if (r.reason === "throttled") return { error: "Code refusé. Réessayez plus tard." };
     const left = r.attemptsLeft ?? 1;
+    if (r.dejaServi)
+      return { error: "Ce code a déjà servi. Attendez le prochain code de votre application (30 secondes au plus)." };
     return {
       error: `Code incorrect. ${left > 1 ? `Encore ${left} essais` : "Dernier essai"} avant de vous reconnecter.`,
     };

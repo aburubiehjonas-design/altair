@@ -79,6 +79,15 @@ export function verifyTotp(
   return null;
 }
 
+/** Bon code, mais déjà utilisé (rejeu refusé) : à dire autrement qu'un code faux, le téléphone l'affiche encore (C14-278). */
+export function codeDejaServi(secretB32: string, code: string, lastStep: number | null, now?: number): boolean {
+  return (
+    lastStep !== null &&
+    verifyTotp(secretB32, code, { now, lastStep }) === null &&
+    verifyTotp(secretB32, code, { now }) !== null
+  );
+}
+
 export function otpauthUri(secretB32: string, account: string, issuer = "ALTAIR"): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   return `otpauth://totp/${label}?secret=${secretB32}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${TOTP_DIGITS}&period=${TOTP_PERIOD}`;

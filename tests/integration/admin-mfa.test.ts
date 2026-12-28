@@ -104,6 +104,22 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
     await db.update(schema.users).set({ totpLastStep: null }).where(eq(schema.users.id, ADMIN.userId));
     const colle = totpAt(secret);
     await confirmAdminCode(ADMIN.userId, `${colle.slice(0, 3)}-${colle.slice(3)}`, meta);
+    // C14-278 : le même code, encore affiché par le téléphone, n'est pas dit « incorrect » ni compté comme un essai faux.
+    const echecs = async () =>
+      (
+        await db
+          .select()
+          .from(schema.auditLog)
+          .where(and(eq(schema.auditLog.userId, ADMIN.userId), eq(schema.auditLog.action, "auth.mfa_failed")))
+      ).length;
+    const avant = await echecs();
+    await expect(confirmAdminCode(ADMIN.userId, colle, meta)).rejects.toThrow(/vient de servir.*prochain code/);
+    expect(await echecs()).toBe(avant);
+    await expect(confirmAdminCode(ADMIN.userId, "000000", meta)).rejects.toThrow(/Code incorrect/);
+    expect(await echecs()).toBe(avant + 1);
+    const r4 = await login(adminEmail, PW, meta);
+    if (r4.ok !== "mfa") throw new Error("code attendu");
+    expect(await completeMfaLogin(r4.challengeToken, colle, meta)).toMatchObject({ ok: false, dejaServi: true });
 
     // Changement de téléphone : désactiver remet l'activation obligatoire, rien n'est contourné.
     await disableTotp(ADMIN.userId, PW, meta);
