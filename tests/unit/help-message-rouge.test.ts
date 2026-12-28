@@ -43,7 +43,38 @@ describe("aide : un message rouge recopié (tour 164)", () => {
     "position introuvable",
     "le loyer apparaît deux fois",
     "ma fiche de paie est introuvable",
+    // Contre-audit de la PR 2729 : des questions ordinaires prises pour des messages.
+    "la date de péremption est passée",
+    "la date du yaourt est passée",
+    "mon échéance urssaf est passée",
+    "erreur technique du four",
+    "indiquez-moi comment faire un inventaire",
+    "donnez-moi la liste des salariés",
+    "ajoutez-moi un produit",
+    "écrivez un mail au fournisseur",
+    "mon loyer est trop grand pour mon chiffre",
+    "la poêle est trop lourde pour elle",
+    "ce salarié est déjà parti",
+    "ces plats ont déjà été servis",
+    "ce fournisseur a déjà livré",
+    "cette table est déjà prise",
+    "le colis est trop lourd",
+    "remplissez le frigo",
   ])("« %s » reste une question", (q) => expect(redMessage(q)).toBeNull());
+});
+
+describe("aide : la règle du métier garde sa place (tour 170)", () => {
+  it.each([
+    ["la date de péremption est passée", "Une date dépassée"],
+    ["la date du yaourt est passée", "Une date dépassée"],
+    ["la dlc de la crème est dépassée", "Une date dépassée"],
+    ["mon échéance urssaf est passée", "Quand payer l'URSSAF"],
+    ["erreur technique du four", "Un appareil"],
+  ])("« %s » → %s", (q, titre) => expect(knownRule(q)?.titre).toContain(titre));
+  it.each(["la date du contrat est passée", "la date de la visite est passée"])(
+    "« %s » ne parle pas d'un produit",
+    (q) => expect(knownRule(q)?.titre ?? "").not.toContain("Une date dépassée"),
+  );
 });
 
 describe("aide : raccourcis du téléphone (tour 168)", () => {

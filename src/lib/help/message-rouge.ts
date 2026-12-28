@@ -1,16 +1,14 @@
 /**
  * « La date de livraison est déjà passée. » : la personne recopie le message rouge d'ALTAIR dans l'aide (tour 164). Il y en a
- * plus de mille ; ils tiennent en quelques familles, chacune avec sa cause et le geste qui débloque. Règles pures, sans base.
+ * plus de mille ; ils tiennent en quelques familles, chacune avec sa cause et le geste qui débloque. Une phrase n'est reconnue que si elle ressemble à un vrai message du code
+ * (`messages-rouges.json`) : « la date du yaourt est passée » est une question (tour 170). Côté serveur : la liste est longue.
  */
 import { normaliser } from "@/lib/ialtair/texte";
+import MESSAGES from "./messages-rouges.json";
 
 export type RedMessage = { titre: string; texte: string };
 
 const mots = (re: string) => new RegExp(`(?:^| )(?:${re})(?: |$)`);
-
-/** « Indiquez pourquoi ce devis est retiré » : personne ne pose une question à l'impératif. */
-const ORDRE =
-  /^(?:indiquez|choisissez|cochez|ecrivez|saisissez|renseignez|precisez|donnez|repondez|tracez|remplissez|comptez|ajoutez) /;
 
 /** La première famille qui correspond gagne : la cause précise passe avant la forme de la phrase. */
 const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
@@ -206,11 +204,57 @@ const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
   },
 ];
 
-/** La famille du message recopié, ou `null` si la phrase n'est pas un message d'ALTAIR. */
+const lire = (x: string) => normaliser(x).trim().replace(/\s+/g, " ");
+const famille = (lu: string) => FAMILLES.find((f) => f.si.test(lu))?.dit;
+/** Mots comparés : sans les nombres, ni la marque du pluriel. */
+const motsDe = (lu: string) =>
+  new Set(lu.split(" ").flatMap((m) => (!m || /^\d/.test(m) ? [] : [m.replace(/s$/, "")])));
+
+type Connu = { mots: Set<string>; trous: boolean; dit: RedMessage };
+let index: { connus: Connu[]; poids: (mot: string) => number } | undefined;
+
+/** Chaque message d'une famille, entier et réduit à sa première phrase : on recopie souvent le début seulement. */
+function connus() {
+  if (index) return index;
+  const vus = new Map<string, number>();
+  const liste: Connu[] = [];
+  for (const m of MESSAGES) {
+    motsDe(lire(m.replaceAll("…", " "))).forEach((x) => vus.set(x, (vus.get(x) ?? 0) + 1));
+    const debut = m.split(/ : |[.!;] /)[0]!;
+    for (const partie of new Set([m, debut])) {
+      const dit = famille(lire(partie.replaceAll("…", " 12 "))) ?? famille(lire(m.replaceAll("…", " 12 ")));
+      const mots = motsDe(lire(partie.replaceAll("…", " ")));
+      if (dit && mots.size >= 2) liste.push({ mots, trous: partie.includes("…"), dit });
+    }
+  }
+  // Un mot rare compte plus que « la » ou « est » ; un mot absent de tous les messages compte le plus.
+  const poids = (mot: string) => Math.log((MESSAGES.length + 1) / ((vus.get(mot) ?? 0) + 0.5));
+  index = { connus: liste, poids };
+  return index;
+}
+
+/** La famille du message recopié, ou `null` si la phrase ne ressemble à aucun message d'ALTAIR. */
 export function redMessage(q: string): RedMessage | null {
-  const asked = normaliser(q).trim().replace(/\s+/g, " ");
-  // Une question ou un geste (« comment… », « je… ») n'est pas un message recopié.
-  if (asked.split(" ").length < (/ introuvables?$/.test(asked) ? 2 : 3)) return null;
-  if (!ORDRE.test(asked) && mots("comment|pourquoi|je|j|on|est ce|combien|que faire").test(asked)) return null;
-  return FAMILLES.find((f) => f.si.test(asked))?.dit ?? null;
+  // « donnez-moi la liste des salariés » : une demande, pas un message.
+  const asked = lire(q);
+  if (/^[a-z]+ez moi /.test(asked)) return null;
+  const dits = motsDe(asked);
+  // Un nom entre guillemets change d'un message à l'autre : il ne compte pas contre la ressemblance.
+  const hors = motsDe(lire(q.replace(/«[^»]*»/g, " ")));
+  if (dits.size < (/ introuvables?$/.test(asked) ? 2 : 3)) return null;
+  const { connus: liste, poids } = connus();
+  const somme = (x: Iterable<string>) => [...x].reduce((t, m) => t + poids(m), 0);
+  const total = somme(hors);
+  let mieux: { note: number; dit: RedMessage } | null = null;
+  for (const c of liste) {
+    const communs = [...c.mots].filter((m) => dits.has(m));
+    if (communs.length < 2) continue;
+    const commun = somme(communs);
+    const message = commun / somme(c.mots);
+    const demande = Math.min(1, commun / total);
+    if (message < 0.8 || demande < (c.trous ? 0.6 : 0.8)) continue;
+    const note = message + demande;
+    if (!mieux || note > mieux.note) mieux = { note, dit: c.dit };
+  }
+  return mieux?.dit ?? null;
 }
