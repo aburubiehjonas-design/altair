@@ -502,7 +502,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Filtrer » : chaque ligne dit ce qui s'est passé, quand et par qui.",
       "Une ligne finit par « à la suite » ? Touchez ces mots pour lire les autres, une par une.",
     ],
-    tip: "Le journal montre ce qui a changé, mais ne remet rien en place.",
+    tip: "Pour garder la liste, touchez « Exporter en CSV ». Le journal montre ce qui a changé, mais ne remet rien en place.",
     href: "/administration/journal",
     open: "Journal des actions",
     needs: ["audit.view"],
@@ -966,6 +966,27 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     needs: ["recipes.view"],
     words: ["envoyer en PDF", "partager un document", "imprimer une page"],
   },
+  {
+    slug: "comparer-les-roles",
+    area: "depart",
+    title: "Savoir ce que chaque rôle peut voir",
+    steps: [
+      "Ouvrez « Comparer les rôles ».",
+      "Lisez la ligne du rôle : chaque colonne est un module.",
+      "« Lecture » : la personne regarde. « Modification » : elle peut aussi changer. Un tiret : elle ne voit rien.",
+    ],
+    tip: "Le rôle ne va pas tout à fait ? Gardez le plus proche, puis ouvrez « Réglage fin » sur l'accès de la personne.",
+    href: "/administration/membres",
+    open: "Équipe et accès",
+    needs: ["members.manage"],
+    words: [
+      "qui a le droit de voir quoi",
+      "comparer les rôles",
+      "quel rôle choisir",
+      "différence entre les rôles",
+      "tableau des droits",
+    ],
+  },
 ];
 
 /** Mon espace : ce que fait un salarié sur son téléphone. */
@@ -1245,6 +1266,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Signez avec le doigt dans le cadre « Signez pour pointer ». Tant que rien n'est tracé, les boutons restent gris.",
       "Touchez « Arrivée » quand vous commencez. Le téléphone demande votre position ? Acceptez.",
+      "Une pause ? Touchez « Début de pause », puis « Fin de pause » quand vous reprenez : sinon tout ce temps compte en pause.",
       "En partant, signez à nouveau, puis touchez « Départ ». Vos pointages du jour s'affichent dessous.",
     ],
     tip: "Départ oublié hier ? Touchez « Arrivée », puis dites votre heure d'hier dans « Mes heures ». La page ne s'ouvre pas ? Pointez sur la borne.",

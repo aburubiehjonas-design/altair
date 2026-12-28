@@ -18,6 +18,7 @@ import { schema, type DB } from "@/lib/db/pool";
 import { CODE_MINUTES, frDate } from "@/lib/mail/messages";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { parisDay } from "@/lib/billing/calendar";
+import { offerShown } from "@/lib/billing/switch";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const O = schema.emailOutbox;
@@ -29,6 +30,7 @@ export const PAST_REASON = {
   planning: "Planning changé avant l'envoi : le salarié reçoit seulement la version la plus récente.",
   planningPast: "Semaine de ce planning déjà finie avant l'envoi.",
   billing: "Facture déjà réglée ou abonnement déjà signé avant l'envoi : rien à réclamer.",
+  offer: "Offre payante masquée avant l'envoi : aucun e-mail d'abonnement ne part.",
   credit: "Avoir reçu, ou demande refusée ou annulée avant l'envoi : le fournisseur n'a pas été relancé pour rien.",
   payment:
     "Une facture n'est plus notée payée : l'avis n'est pas parti. Les autres factures payées en auront un nouveau.",
@@ -191,6 +193,8 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
       ),
       PAST_REASON.billing,
     )) +
+    // Un e-mail resté en file quand l'offre a été masquée réclamait encore un paiement (C16-356).
+    (offerShown() ? 0 : await drop(eq(O.kind, "abonnement"), PAST_REASON.offer)) +
     // Propriétaire de plusieurs comptes : l'e-mail part tant que l'un d'eux n'est pas abonné.
     (await drop(
       and(

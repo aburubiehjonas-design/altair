@@ -56,6 +56,7 @@ vi.mock("@/lib/services/haccp/haccp-corrective", () => ({
   listCorrectiveActions: async () => h.gaps,
 }));
 vi.mock("@/lib/services/haccp/haccp-false-gaps", () => ({ falseReadingGaps: async () => [] }));
+vi.mock("@/lib/services/haccp/haccp-pannes-sonde", () => ({ pannesDeSonde: async () => new Map() }));
 vi.mock("@/lib/services/compliance/maintenance-gaps", () => ({ gapEquipment: async () => new Map() }));
 vi.mock("@/components/ui/ailleurs", () => ({ Ailleurs: () => null }));
 vi.mock("@/components/ui/lien-ici", () => ({ LienIci: () => null }));

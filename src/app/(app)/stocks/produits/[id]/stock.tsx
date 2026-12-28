@@ -136,9 +136,11 @@ function Calcul({
 export function Mouvements({
   moves,
   central,
+  achats,
 }: {
   moves: Awaited<ReturnType<typeof productMovements>>;
   central: boolean;
+  /** Voit les achats : la réception ouvre sa commande. */ achats: boolean;
 }) {
   return (
     <Card>
@@ -163,7 +165,9 @@ export function Mouvements({
                     {day(m.date)}
                   </td>
                   <td>
-                    {m.href && (central || !isCentralPurchasingPath(m.href)) ? (
+                    {m.href &&
+                    (achats || !m.href.startsWith("/achats/")) &&
+                    (central || !isCentralPurchasingPath(m.href)) ? (
                       <Link href={m.href} className="hover:text-accent">
                         {m.label}
                       </Link>

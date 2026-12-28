@@ -44,6 +44,7 @@ describe("registres : périodicités et échéances", () => {
   });
   it("dernière réalisation par type : la plus récente compte, un type attendu jamais fait est signalé", () => {
     const rows = latestByTopic(
+      "exercice_incendie",
       [
         { topic: "evacuation", performedOn: "2026-01-10", nextDueOn: "2026-07-10" },
         { topic: "evacuation", performedOn: "2026-06-20", nextDueOn: "2026-12-20" },
@@ -58,7 +59,12 @@ describe("registres : périodicités et échéances", () => {
     });
     expect(rows.find((r) => r.topic === "consignes")).toMatchObject({ state: "never", last: null });
     expect(
-      latestByTopic([{ topic: "gaz", performedOn: "2025-01-01", nextDueOn: "2026-01-01" }], [], "2026-12-01")[0]!.state,
+      latestByTopic(
+        "controle",
+        [{ topic: "gaz", performedOn: "2025-01-01", nextDueOn: "2026-01-01" }],
+        [],
+        "2026-12-01",
+      )[0]!.state,
     ).toBe("expired");
   });
   it("vigilance : seuil de 5 000 € HT inclus, attestation de 6 mois", () => {

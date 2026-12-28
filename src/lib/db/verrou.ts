@@ -12,13 +12,14 @@
  */
 import { Client } from "pg";
 
-type Etat = { client: Promise<Client> | null; tenus: Set<string>; appels: number };
+type Etat = { client: Promise<Client> | null; tenus: Set<string>; appels: number; file: Promise<unknown> };
 // Partagé par les copies de ce module que Next.js compile dans des paquets différents (même raison que db/tenant.ts).
 const CLE = Symbol.for("altair.verrous");
 const etat: Etat = ((globalThis as unknown as Record<symbol, Etat | undefined>)[CLE] ??= {
   client: null,
   tenus: new Set<string>(),
   appels: 0,
+  file: Promise.resolve(),
 });
 
 function connexion(): Promise<Client> {
@@ -38,10 +39,21 @@ function connexion(): Promise<Client> {
     return c;
   })();
   etat.client = promesse;
+  etat.file = Promise.resolve(); // Une question restée sans réponse sur l'ancienne connexion ne bloque pas la nouvelle.
   promesse.catch(() => {
     if (etat.client === promesse) etat.client = null;
   });
   return promesse;
+}
+
+/**
+ * Une question à la fois sur la connexion partagée : deux verrous demandés au même instant l'interrogeaient ensemble, ce que
+ * le pilote PostgreSQL déconseille et refusera dans sa prochaine version (C12-326).
+ */
+function demander(c: Client, texte: string, nom: string): Promise<{ rows: { ok: boolean }[] }> {
+  const reponse = etat.file.then(() => c.query<{ ok: boolean }>(texte, [nom]));
+  etat.file = reponse.catch(() => undefined);
+  return reponse;
 }
 
 /** Ferme la connexion quand plus aucun verrou n'est tenu ni demandé (rien ne reste ouvert entre deux lectures). */
@@ -65,13 +77,13 @@ export async function siLibre<T>(
   etat.appels++;
   try {
     const c = await connexion();
-    const r = await c.query<{ ok: boolean }>("SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok", [nom]);
+    const r = await demander(c, "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok", nom);
     if (!r.rows[0]?.ok) return { pris: false };
     try {
       return { pris: true, valeur: await travail() };
     } finally {
       // Connexion perdue pendant le travail : le verrou est déjà tombé avec elle.
-      await c.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [nom]).catch(() => undefined);
+      await demander(c, "SELECT pg_advisory_unlock(hashtextextended($1, 0)) AS ok", nom).catch(() => undefined);
     }
   } finally {
     etat.tenus.delete(nom);

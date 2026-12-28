@@ -84,7 +84,7 @@ describe("non-conformités encore à traiter", () => {
         temperature: "9",
         measuredAt: new Date(Date.now() - min * 60_000).toISOString(),
       });
-    expect((await haccpDashboard(A.ctx, [est]))[0]!.nonConform7d).toBeGreaterThan(2);
+    expect((await haccpDashboard(A.ctx, [est]))[0]!.nonConform7d).toBe(2); // le relevé du premier essai et cette panne (tour 171)
     expect(await alerte()).toBe("Brasserie : 1 non-conformité HACCP à traiter");
   });
 

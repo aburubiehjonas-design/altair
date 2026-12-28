@@ -36,6 +36,12 @@ describe("un travail à la fois, toutes copies du serveur confondues", () => {
     expect(r).toEqual({ pris: true, valeur: [{ pris: false }, { pris: true, valeur: 2 }] });
   });
 
+  it("vingt demandes au même instant : une seule par nom, les autres noms passent (C12-326)", async () => {
+    const lent = () => new Promise<number>((ok) => setTimeout(() => ok(1), 30));
+    const r = await Promise.all(Array.from({ length: 20 }, (_, i) => siLibre(`essai:nombreux:${i % 10}`, lent)));
+    expect(r.map((x) => x.pris)).toEqual([...Array(10).fill(true), ...Array(10).fill(false)]);
+  });
+
   it("une erreur remonte et rend le verrou ; aucune connexion ne reste ouverte ensuite", async () => {
     await expect(
       siLibre("essai:d", async () => {

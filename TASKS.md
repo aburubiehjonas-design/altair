@@ -3,8 +3,13 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.18760.0 : audit 360° chantier 11, tours 140 à 142 : après une session expirée, le message nomme les champs secrets à retaper (C11-183), actualité Offre ou Événement retrouvée (C11-184), affiches, durées de conservation et notes du planning (C11-185).
-- [x] v0.18400.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
+- [x] v0.3197.0 : Achats, tours 107 et 108 de l'audit 360° (C03-403 à C03-407, CA03-22)
+- [x] v0.3198.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
+- [x] Audit 360°, chantier 04 Marketing, tours 138 à 140 (v0.3203.0) : publications en retard, fêtes passées, réservations passées (C04-393 à C04-395).
 - [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3182.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
+- [x] Audit 360°, chantier 04 Marketing, tours 135 à 137 (v0.3190.0) : avis à revoir, réponses qui partent seules, avis supprimés de Google (C04-390 à C04-392).
+- [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3190.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
+- [x] v0.3192.0 : aide, exports, QCM, rôles, gratuité (tours 158 à 160)
 - [x] Audit 360°, chantier 04 Marketing, tours 129 à 131 (v0.3161.0) : publications et réponses retirées (C04-383 à C04-386).
 - [x] v0.3163.0 (audit 360°, chantier 08, tours 142 à 144) : produits à finir avant une fermeture sur l'accueil, accueil et pages hors du menu trouvés par la recherche (C08-298 à C08-301).
 - [x] v0.3174.0 : Achats, tours 103 à 106 de l'audit 360° (C03-392 à C03-402)
@@ -54,9 +59,8 @@
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
+- [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - [x] v0.3186.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 144 à 146. Année mal tapée refusée partout où elle éteignait un rappel (C06-344), contrôle en document libre inscrit au registre (C06-345), contrôles en retard et urgences dans IA.LTAIR (C06-346 à C06-352).
-- [x] v0.18050.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
-- [x] v0.17900.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3137.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 135 à 137. Boutons d'IA.LTAIR vers une page interdite retirés (C06-323), questions de sécurité posées par la cuisine et la salle (C06-324 à C06-326), femme enceinte et charges (C06-327), règles de locaux et de santé au travail (C06-328 à C06-331).
 - [x] Audit 360°, chantier 06 Sécurité, tours 129 à 131 (v0.3083.0) : mot redit sur une panne noté, doublon de formation signalé, réponses d'IA.LTAIR sur les échéances et les règles de sécurité.
 - [x] Audit 360°, chantier 06 Sécurité, tours 126 à 128 (v0.3068.0) : HT mal lu écarté, changements du document unique tous dits, risque jamais remis en double, réponses d'IA.LTAIR sur les réparations et les risques.
@@ -985,6 +989,14 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 199 à 201 : dernier téléphone injoignable, accès d'un salarié retiré à la main (C16-345 à C16-347).
 - [ ] Audit 360°, chantier 16, notifications, tours 202 à 204 : alerte de la nuit sur le nouvel appareil, résumé du matin par personne, adresse corrigée qui reçoit la confirmation ou les horaires (C16-348 à C16-351).
 - [ ] Audit 360°, chantier 16, notifications, tours 205 à 207 : semaine simulée, rappels réunis pour plusieurs restaurants, adresse refusée dite pour les rapports (C16-352, C16-353).
+- [ ] Audit 360°, chantier 16, notifications, tours 208 à 210 : autres sociétés du compte annoncées, livraisons en retard et publications réunies (C16-354, C16-355).
+- [ ] Audit 360°, chantier 16, notifications, tours 211 à 213 : offre masquée aussi dans les e-mails en file et les réglages, rappels réunis sans la cloche (C16-356, C16-357).
+- [x] v0.3172.0 : Audit 360°, chantier 16, notifications, tours 199 à 201 : dernier téléphone injoignable, accès d'un salarié retiré à la main (C16-345 à C16-347).
+- [x] v0.3180.0 : Audit 360°, chantier 16, notifications, tours 202 à 204 : alerte de la nuit sur le nouvel appareil, résumé du matin par personne, adresse corrigée qui reçoit la confirmation ou les horaires (C16-348 à C16-351).
+- [x] v0.3185.0 : Audit 360°, chantier 16, notifications, tours 205 à 207 : semaine simulée, rappels réunis pour plusieurs restaurants, adresse refusée dite pour les rapports (C16-352, C16-353).
+- [ ] Audit 360°, chantier 16, notifications, tours 208 à 210 : autres sociétés du compte annoncées, livraisons en retard et publications réunies (C16-354, C16-355).
+- [ ] Audit 360°, chantier 16, notifications, tours 211 à 213 : offre masquée aussi dans les e-mails en file et les réglages, rappels réunis sans la cloche (C16-356, C16-357).
+- [ ] Audit 360°, chantier 16, notifications, tours 214 à 216 : une sonnerie par heure pour les réservations confirmées et les documents signés (C16-358).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).

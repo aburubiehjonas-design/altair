@@ -4,11 +4,12 @@
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
 import { ordreNom } from "@/lib/db/contient";
+import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
 import { rangerParNom } from "@/lib/format/ordre";
 import { sql, and, eq, inArray, isNull, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { serviceDayBetween } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { nonConformFrom } from "@/lib/haccp/non-conform";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { type Freshness, freshness } from "@/lib/haccp/rules";
@@ -88,7 +89,14 @@ export async function haccpDashboard(
     const [nc1] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(r)
-      .where(and(eq(r.establishmentId, e.id), isNull(r.cancelledAt), eq(r.conform, false), recent(r.readAt)));
+      .where(
+        and(
+          eq(r.establishmentId, e.id),
+          isNull(r.cancelledAt),
+          ouvreUnEcart(serviceDayStart(nonConformFrom(today))),
+          recent(r.readAt),
+        ),
+      );
     const [nc2] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(c)

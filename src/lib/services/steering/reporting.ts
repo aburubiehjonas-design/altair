@@ -47,7 +47,7 @@ import {
   type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
-import { listSalePayments, salesPrint, listSales, listSalesTotals } from "@/lib/services/finance/sales";
+import { listSalesAndPayments, listSalesTotals, salesPrint } from "@/lib/services/finance/sales";
 import { familyRulesForMetrics, servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -1387,10 +1387,7 @@ async function salesMetricsUncached(
   >,
   dbx: DB,
 ): Promise<SalesMetrics> {
-  const [sales, payments] = await Promise.all([
-    listSales(ctx, establishmentIds, period, dbx),
-    listSalePayments(ctx, establishmentIds, period, dbx),
-  ]);
+  const [sales, payments] = await listSalesAndPayments(ctx, establishmentIds, period, dbx);
   await auTourSuivant();
   return computeSalesMetrics({
     ...suite,

@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const scope = parseScope(
     sp,
     ests.map((e) => e.e.id),
-    { today: serviceDay(new Date()) },
+    { today: serviceDay(new Date()), trenteJours: true },
   );
   let rows;
   try {

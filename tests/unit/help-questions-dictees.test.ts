@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PHRASE_SLUGS } from "@/lib/help/guide-phrases";
 import { senseOf } from "@/lib/help/sense";
 import {
@@ -1075,4 +1075,35 @@ describe("aide : changer ce qui existe déjà (tours 155 à 157)", () => {
   ])("salarié : « %s »", (q, said) =>
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
   );
+});
+
+describe("aide : prix, pauses et exports (tours 158 à 160)", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+  it.each([
+    ["dupliquer une fiche de poste", "copier-une-fiche-de-poste"],
+    ["voir les résultats du quiz de l'équipe", "voir-les-resultats-du-qcm"],
+    ["un groupe a disparu du site du club", "verifier-un-groupe-disparu"],
+    ["exporter les congés de l'équipe", "exporter-les-conges"],
+    ["exporter les températures des sondes", "exporter-les-temperatures-des-sondes"],
+    ["comparer les rôles", "comparer-les-roles"],
+    ["fin de pause oubliée", "corriger-un-pointage"],
+    ["ma page de réservation ne propose aucune heure", "prendre-des-reservations-en-ligne"],
+    ["ma réponse à un avis a disparu de google", "renvoyer-une-reponse-a-google"],
+  ])("gérant : « %s » → %s", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["ma pause compte trop longtemps", "il corrige la durée"],
+    ["j'ai oublié de dire que j'ai repris", "il corrige la durée"],
+    ["je reviens plus tôt de mes vacances", "nouvelle date de retour"],
+  ])("salarié : « %s »", (q, said) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
+  );
+  it("offre payante masquée : une question sur le paiement reçoit une réponse franche", async () => {
+    vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "");
+    vi.resetModules();
+    const h = await import("@/lib/help");
+    const guides = h.guidesFor({ can: () => true, open: () => true });
+    for (const q of ["altair c'est gratuit", "carte bancaire altair", "période gratuite", "mandat sepa"])
+      expect(h.searchHelp(q, guides).missing, q).toContain("ne facture rien aujourd'hui");
+    vi.unstubAllEnvs();
+  });
 });

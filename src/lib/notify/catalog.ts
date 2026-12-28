@@ -409,8 +409,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "entraide",
     // Reçu par les administrateurs ALTAIR seulement (Admin ALTAIR › Demandes) : montré à eux seuls dans leurs réglages.
     label: "Demandes et clients ALTAIR",
-    description:
-      "Une demande arrive dans Admin ALTAIR, le site a une panne, un restaurant s'inscrit, s'abonne, arrête, annonce un virement ou demande sa fermeture. L'e-mail ne concerne que les demandes.",
+    description: `Une demande arrive dans Admin ALTAIR, le site a une panne, un restaurant s'inscrit${offerShown() ? ", s'abonne, arrête, annonce un virement" : ""} ou demande sa fermeture. L'e-mail ne concerne que les demandes.`,
     kinds: [
       "feedback_nouveau",
       "feedback_commentaire",
@@ -483,7 +482,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "systeme",
     label: "Tests et messages d'ALTAIR",
-    description: `Notifications d'essai envoyées depuis cette page, invitation ou dossier de contrôle que vous avez envoyé sans qu'il arrive${offerShown() ? ", e-mail de votre abonnement non reçu," : ","} et adresse e-mail à corriger.`,
+    // Offre masquée : le réglage ne parle pas d'un abonnement qui n'existe pas (C16-356).
+    description: `Notifications d'essai envoyées depuis cette page, invitation ou dossier de contrôle que vous avez envoyé sans qu'il arrive,${offerShown() ? " e-mail de votre abonnement non reçu," : ""} et adresse e-mail à corriger.`,
     kinds: ["test", "systeme", "invitation_non_remise", "adresse_refusee", "abonnement_non_remis", "dossier_non_remis"],
     channels: { in_app: { mode: "always" }, email: off, push: on, sms: off },
   },

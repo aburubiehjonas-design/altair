@@ -12,6 +12,7 @@ import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import {
   PriceListError,
+  extractPriceRows,
   isTotalRow,
   normalizeLabel,
   parseAmountCell,
@@ -19,7 +20,8 @@ import {
   readSheets,
   scientificCell,
 } from "./price-list";
-import { readFileUnit } from "@/lib/purchasing/file-unit";
+import { isBareContainer, readFileUnit } from "@/lib/purchasing/file-unit";
+import { isMeasureUnit } from "@/lib/finance/stock";
 import { unitFromText } from "@/lib/purchasing/product-images";
 
 export type Sheet = { name: string; rows: string[][] };
@@ -525,6 +527,10 @@ export function readPackaging(
   if (eq && new D(eq).gt(1) && new D(eq).isInteger()) {
     return { unit: "pièce", packLabel: (l || "Colis").slice(0, 40), packSize: new D(eq).toFixed(4) };
   }
+  // « Douzaine », « 12/carton », « 2 douzaines » : le compte est écrit, le prix n'est pas celui d'une pièce (CA03-24).
+  const counted = readFileUnit(l);
+  const n = counted && !counted.each && !isMeasureUnit(counted.unit) ? (counted.count ?? counted.quantity) : "1";
+  if (n !== "1") return { unit: "pièce", packLabel: l.slice(0, 40), packSize: new D(n).toFixed(4) };
   return { unit: direct ?? (normalizeLabel(l) === "litre" ? "L" : "pièce"), packLabel: null, packSize: null };
 }
 
@@ -571,6 +577,81 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
     });
   }
   return out;
+}
+
+/** Mercuriale exportée par ALTAIR : son « Prix HT » est celui du « Contenu ». Lue comme un autre fichier, 19,20 € les 6 L devenait 19,20 € le litre (CMD-385). */
+const isAltairExport = (table: string[][]) =>
+  table.slice(0, 15).some((r) => {
+    const h = headerIndex(r);
+    return h("Prix HT") >= 0 && h("Contenu") >= 0 && h("Prix comparé HT", "Meilleur prix HT") >= 0;
+  });
+
+/** Colonne du fournisseur dans un tableau d'articles. « Nom » seul y est le nom du produit. */
+const ARTICLE_SUPPLIER = ["Nom du fournisseur", "Nom fournisseur", "Fournisseur", "Fournisseurs"];
+
+/**
+ * Tableau tenu à la main (CMD-384) : « Fournisseur | Désignation | Unité | Prix unitaire HT », ou la mercuriale de tous les
+ * fournisseurs exportée par ALTAIR. Seul le titre exact « Prix HT » était reconnu : les fournisseurs étaient créés et leurs
+ * articles oubliés. Titres, unités et prix sont lus comme ceux du tarif d'un fournisseur.
+ */
+export function articlesFromPlainTable(table: string[][]): ArticleCandidate[] {
+  const hi = table.slice(0, 15).findIndex((r) => headerIndex(r)(...ARTICLE_SUPPLIER) >= 0);
+  if (hi < 0) return [];
+  const header = table[hi]!;
+  const cSup = headerIndex(header)(...ARTICLE_SUPPLIER),
+    cFam = headerIndex(header)("Catégorie", "Famille"),
+    cPack = header.findIndex((c) => /^(conditionnement|cond|contenance|format)\b/.test(normalizeLabel(c)));
+  // Une liste de fournisseurs n'a pas de colonne de prix ; la colonne du fournisseur n'est pas le nom d'un produit.
+  const titles = header.map((c, i) => (i === cSup ? "" : c));
+  if (!titles.some((c) => /\b(prix|tarif|pu|puht|prixht|p u)\b/.test(normalizeLabel(c)))) return [];
+  const rows = table.slice(hi + 1);
+  let list;
+  try {
+    list = extractPriceRows([titles, ...rows]);
+  } catch (e) {
+    // Pas de colonne de désignation : ce n'est pas un tableau d'articles.
+    if (e instanceof PriceListError && !/Trop de/.test(e.message)) return [];
+    throw e;
+  }
+  const said = normalizeLabel(list.columns.price);
+  if (!list.columns.name) return [];
+  if (/\b(ttc|vente|public|conseille)\b/.test(said) && !/\bht\b/.test(said))
+    throw new PriceListError(
+      `La colonne « ${list.columns.price} » n'est pas un prix d'achat HT. Ajoutez une colonne « Prix HT » à votre fichier, puis déposez-le de nouveau.`,
+    );
+  return list.rows.flatMap((r): ArticleCandidate[] => {
+    // Deux tableaux côte à côte : la colonne du fournisseur ne dit plus à qui est la ligne.
+    const row = rows[r.line - 2] ?? [];
+    const sup = r.place ? "" : cell(row, cSup);
+    const name = (r.name ?? "").slice(0, 120);
+    if (name.length < 2 || !sup || r.price === null) return [];
+    // « Colis » sans contenu connu : un prix au colis, jamais à la pièce (CA03-24).
+    // Au tarif d'un seul fournisseur, « Carton de 6 » laisse le prix tel quel : chaque ligne s'y vérifie et la base se
+    // choisit. Ici rien ne se vérifie ligne par ligne : le contenu écrit fait le prix, comme sous « Prix HT ».
+    const pack = r.place ? "" : cell(row, cPack);
+    const sold =
+      !r.unit || (isBareContainer(r.unit) && pack && readPackaging(pack, null, name).packSize) ? pack : r.unit;
+    const p = isBareContainer(sold)
+      ? { unit: "colis", packLabel: null, packSize: null }
+      : readPackaging(sold, null, name);
+    const price = new D(r.price);
+    return [
+      {
+        supplierKey: sup,
+        supplierLabel: sup,
+        name,
+        ref: r.ref?.slice(0, 60) || null,
+        unit: p.unit,
+        unitPriceHt: (p.packSize ? price.div(p.packSize) : price).toDecimalPlaces(6).toFixed(6),
+        packLabel: p.packLabel,
+        packSize: p.packSize,
+        packPriceHt: p.packSize ? price.toDecimalPlaces(6).toFixed(6) : null,
+        // « Autres » : ce que l'export écrit pour un produit sans catégorie.
+        family: /^autres?$/i.test(cell(row, cFam)) ? null : fileFamily(cell(row, cFam)),
+        vat: r.vat ?? null,
+      },
+    ];
+  });
 }
 
 /* ───────────── Exports « produits » et « références fournisseurs » d'un autre logiciel d'achats (v0.225) ─────────────
@@ -953,6 +1034,10 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
       planning.push(...plan);
       continue;
     }
+    if (isAltairExport(rows)) {
+      articles.push(...articlesFromPlainTable(rows));
+      continue;
+    }
     const refs = articlesFromReferences(rows);
     if (refs.length) {
       references.push(...refs);
@@ -966,6 +1051,15 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
     const arts = articlesFromTable(rows);
     if (arts.length) {
       articles.push(...arts);
+      continue;
+    }
+    // Un tableau tenu à la main, ou un classeur avec une feuille de fournisseurs et une feuille d'articles (CMD-384).
+    const plain = sheets.map((sh) => articlesFromPlainTable(sh.rows));
+    if (plain.some((x) => x.length)) {
+      articles.push(...plain.flat());
+      for (const [i, sh] of sheets.entries())
+        if (!plain[i]!.length && sh.rows.slice(0, 15).some((r) => headerIndex(r)(...ARTICLE_SUPPLIER) >= 0))
+          suppliers.push(...suppliersFromTable(sh.rows));
       continue;
     }
     suppliers.push(...suppliersFromTable(sheets[0]?.rows ?? []));

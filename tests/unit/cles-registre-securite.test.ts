@@ -11,6 +11,7 @@ const controle = (title: string, performedOn: string, nextDueOn: string | null =
 
 it("tiret, accent ou espace en trop : un seul contrôle, le plus récent compte", () => {
   const suivis = latestByTopic(
+    "controle",
     [
       controle("Monte charge", "2026-06-01", "2027-06-01"),
       controle("Monte-charge", "2025-06-01", "2026-06-01"),

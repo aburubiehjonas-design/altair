@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createReceptionControl, type ReceptionInput } from "@/lib/services/haccp/haccp-livraisons";
 import {
+  countReceptionControls,
   getReceptionControl,
   listReceptionControls,
   receptionChoices,
@@ -244,6 +245,20 @@ describe("isolation et historique", () => {
     await expect(createReceptionControl({ ...A.ctx, role: "viewer" }, base({ goods: ["sec"] }), now)).rejects.toThrow(
       PermissionDeniedError,
     );
+  });
+
+  it("les pages de la liste montrent chaque contrôle une fois, même reçus à la même seconde (C10-138)", async () => {
+    const list = await listReceptionControls(A.ctx, [est, est2], period);
+    // Ces essais partagent l'heure `now` : sans second critère de tri, une page pourrait répéter une ligne et en perdre une.
+    expect(new Set(list.map((r) => r.control.receivedAt.getTime())).size).toBeLessThan(list.length);
+    expect(await countReceptionControls(A.ctx, [est, est2], period)).toBe(list.length);
+    const pages = [];
+    for (let debut = 0; debut < list.length; debut += 2)
+      pages.push(...(await listReceptionControls(A.ctx, [est, est2], period, undefined, 2, debut)));
+    expect(pages.map((r) => r.control.id)).toEqual(list.map((r) => r.control.id));
+    expect(await countReceptionControls(A.ctx, [], period)).toBe(0);
+    await expect(countReceptionControls(B.ctx, [est], period)).rejects.toThrow();
+    await expect(countReceptionControls(staff, [est2], period)).rejects.toThrow();
   });
 
   it("les contrôles d'avant v0.350 (produit par produit) restent lisibles et acceptés", async () => {

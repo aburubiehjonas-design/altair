@@ -5,10 +5,10 @@ import { importRecipesAction, previewRecipeImportAction, type RecipeImportState 
 import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /** État de l'import de fiches : fichier choisi, aperçu lu par le serveur, fiches décochées, envoi. */
-export function useImportFiches() {
+export function useImportFiches(canCreateProducts: boolean) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [createMissing, setCreateMissing] = useState(true);
+  const [createMissing, setCreateMissing] = useState(canCreateProducts);
   const [state, setState] = useState<RecipeImportState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();

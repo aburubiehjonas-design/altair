@@ -8,6 +8,7 @@ import { grantOffer } from "@/lib/services/billing/offer";
 import { saveSettings } from "@/lib/services/billing/settings";
 import { runBilling } from "@/lib/services/billing/billing-run";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
+import { dropPastMails } from "@/lib/services/core/mail-perimes";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 const B = schema.billingAccounts;
@@ -46,6 +47,31 @@ describe("offre payante masquée", () => {
     expect(await accountBillingState(t.org, after)).toBeNull();
     expect(await runBilling(after)).toEqual({ invoices: 0, mails: 0, failed: 0 });
     expect(await runEinvoices(after)).toEqual({ sent: 0, failed: 0 });
+  });
+  it("e-mail d'abonnement resté en file quand l'offre a été masquée : il ne part plus, les autres si (C16-356)", async () => {
+    const O = schema.emailOutbox;
+    const queue = () =>
+      db.insert(O).values(
+        ["abonnement", "planning"].map((kind) => ({
+          organizationId: t.org.id,
+          kind,
+          toEmail: "membre@exemple.test",
+          subject: `Objet ${kind}`,
+          text: "Texte",
+        })),
+      );
+    const kept = async () =>
+      (await db.select().from(O).where(eq(O.organizationId, t.org.id)))
+        .filter((m) => m.status === "en_attente")
+        .map((m) => m.kind)
+        .sort();
+    await queue();
+    vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "1");
+    await dropPastMails(t.org.id, db, new Date());
+    expect(await kept()).toEqual(["abonnement", "planning"]);
+    vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "");
+    await dropPastMails(t.org.id, db, new Date());
+    expect(await kept()).toEqual(["planning"]);
   });
   it("nouvelle inscription : aucune période gratuite n'est ouverte", async () => {
     vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "");
