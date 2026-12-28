@@ -1,6 +1,6 @@
 /** Accueil « À faire » : marketing (avis sans réponse, publications et groupes en attente). */
 import { db } from "@/lib/db/pool";
-import { plural } from "@/lib/home/todo";
+import { plural, type TodoTask } from "@/lib/home/todo";
 import { fromMarketingWaiting } from "@/lib/home/todo-waiting";
 import { fromMarketingStopped } from "@/lib/home/todo-marketing";
 import { adsWhileClosed, pausedAutomatics, socialAutoStopped, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
@@ -30,33 +30,55 @@ import { groupShortfalls } from "@/lib/services/reservations/reservations-groupe
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
-/** Avis clients sans réponse. */
-export function avisSansReponse({ ctx, packs, only, can, jobs, safe }: LectureAccueil): void {
+/** Avis clients sans réponse, et ceux dont la réponse est à refaire. */
+export function avisSansReponse({ ctx, packs, now, only, can, jobs, safe }: LectureAccueil): void {
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(
       safe("marketing", "avis", async () => {
-        const { count, low } = await unansweredReviews(
+        const { count, low, alone, again } = await unansweredReviews(
           ctx,
           // Accueil d'un seul restaurant : ses avis, pas ceux de tout le compte (C08-186).
           only?.length === 1 ? only[0]! : "all",
+          undefined,
+          now,
         );
-        if (!count) return [];
-        return [
-          {
+        const tasks: TodoTask[] = [];
+        // Déjà répondu, mais la réponse a disparu de Google, l'avis est tombé à 1 ou 2 étoiles ou la correction est retenue (C04-390).
+        if (again)
+          tasks.push({
+            key: "marketing-avis-repondus",
+            module: "marketing" as const,
+            level: "semaine" as const,
+            title: again > 1 ? `${again} avis déjà répondus à revoir` : "Avis déjà répondu à revoir",
+            detail: "réponse disparue de Google ou retenue, ou note baissée depuis",
+            date: null,
+            amount: null,
+            minutes: Math.min(2 * again, 30),
+            href: "/reputation?f=a_relire#avis",
+            action: "Revoir",
+          });
+        if (count)
+          tasks.push({
             key: "marketing-avis",
             module: "marketing" as const,
             level: "temps" as const,
             title: count > 1 ? `${count} avis sans réponse` : "Avis sans réponse",
-            detail: low
-              ? `dont ${plural(low, "avis à 1 ou 2 étoiles", "avis à 1 ou 2 étoiles")}`
-              : "réponses prêtes à relire",
+            detail: [
+              low
+                ? `dont ${plural(low, "avis à 1 ou 2 étoiles", "avis à 1 ou 2 étoiles")}`
+                : "réponses prêtes à relire",
+              // La page les montre tous : sans ces mots, les deux nombres se contrediraient (C04-391).
+              alone && plural(alone, "autre réponse partira seule", "autres réponses partiront seules"),
+            ]
+              .filter(Boolean)
+              .join(" · "),
             date: null,
             amount: null,
             minutes: Math.min(2 * count, 30),
             href: "/reputation?f=a_repondre#avis",
             action: "Répondre",
-          },
-        ];
+          });
+        return tasks;
       }),
     );
   }

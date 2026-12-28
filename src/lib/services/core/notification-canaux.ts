@@ -80,8 +80,7 @@ export async function parEmail(
           );
     // La nuit, un e-mail fait sonner le même téléphone : il attend 7 h avec le reste.
     const wait = quietNight(p.id) ? later : null;
-    // Sans ligne dans la cloche, rien ne dirait si elle a été lue pendant l'attente : l'e-mail part tel quel.
-    const together = noticeId ? mailGrouped : null;
+    const together = mailGrouped;
     // Ouvrir la page de l'alerte depuis l'e-mail la marque comme lue dans la cloche.
     const said = href && noticeId ? linksToNotice(m.text, cfg.appUrl, href, noticeId) : m.text;
     const text = `${said}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
@@ -114,7 +113,11 @@ export async function parEmail(
               kind,
               ...(quiet(p.id) ? { quiet: true } : {}),
               ...(n.email ? { own: true } : {}),
-              ...(wait && noticeId ? { night: true } : together ? { grouped: true } : {}),
+              ...(wait && noticeId
+                ? { night: true }
+                : together
+                  ? { grouped: true, ...(noticeId ? {} : { noBell: true }) }
+                  : {}),
             }
           : n.email
             ? { body: "", href, own: true }

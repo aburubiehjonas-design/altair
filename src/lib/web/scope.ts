@@ -12,6 +12,10 @@ export function todayParis(now = new Date()): string {
   return PARIS_DAY.format(now);
 }
 
+/** Premier des 30 derniers jours, aujourd'hui compris. */
+const ilYA29Jours = (today: string) =>
+  new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
+
 export const MAX_PERIOD_DAYS = 366 * 3;
 
 /**
@@ -43,17 +47,20 @@ export function monthToYesterday(month: Period, today: string): Period | null {
 /**
  * Lit e/from/to depuis l'URL avec valeurs par défaut sûres : mois en cours jusqu'à aujourd'hui, ou jours clos seulement
  * (`closedDays`, écrans qui comparent des périodes). `salesDays` (listes de ventes, C19-387) : aujourd'hui compris, sauf le 1er
- * du mois, où la page s'ouvrait vide ; elle montre alors le mois qui vient de finir.
+ * du mois, où la page s'ouvrait vide ; elle montre alors le mois qui vient de finir. `trenteJours` (registres HACCP, tour 172) :
+ * les 30 derniers jours, comme la pastille « 30 jours » ; le 1er janvier, l'Historique ne montrait rien de la veille.
  */
 export function parseScope(
   sp: Record<string, string | string[] | undefined>,
   establishmentIds: string[],
-  opts: { closedDays?: boolean; salesDays?: boolean; today?: string } = {},
+  opts: { closedDays?: boolean; salesDays?: boolean; trenteJours?: boolean; today?: string } = {},
 ): { selection: string; period: Period; error: string | null; defaulted: boolean } {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
   const today = opts.today ?? todayParis();
   const jourClos = opts.closedDays || (opts.salesDays && today.endsWith("-01"));
-  const def: Period = jourClos ? closedDaysPeriod(today) : { from: `${today.slice(0, 8)}01`, to: today };
+  const def: Period = jourClos
+    ? closedDaysPeriod(today)
+    : { from: opts.trenteJours ? ilYA29Jours(today) : `${today.slice(0, 8)}01`, to: today };
   const defaulted = !one("from") && !one("to");
   // Une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos (du 1er du mois de « to », ou jusqu'à aujourd'hui).
   const from = one("from"),
