@@ -265,6 +265,41 @@ describe("préparer, publier, suivre", () => {
     expect(await runXhsReminders(new Date("2026-12-25T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2027-01-10T17:30:00Z"))).toBe(0);
   });
+  it("rappels coupés : l'heure prévue se tait, le rappel demandé à la main sonne quand même (tour 173)", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    const F = schema.xiaohongshuProfiles;
+    await db.update(F).set({ remindPublish: false, remindComments: false }).where(eq(F.establishmentId, est));
+    const due = new Date("2026-12-22T17:30:00Z");
+    expect(await runXhsReminders(due)).toBe(0);
+    await snoozeXhsPost(A.ctx, id, due);
+    expect(await runXhsReminders(new Date(due.getTime() + 3_600_000))).toBe(1);
+    expect(await bells("xiaohongshu_publier")).toHaveLength(1);
+    expect(await markXhsPublished(A.ctx, id, due)).toMatchObject({ remindComments: false });
+  });
+  it("des centaines jamais confirmées ni vues : les nouvelles restent visibles (tour 181)", async () => {
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    const { id: _id, createdAt: _c, updatedAt: _u, ...modele } = (await db.select().from(P).where(eq(P.id, id)))[0]!;
+    const ancienne = (n: number, v: Partial<typeof P.$inferInsert>) => ({
+      ...modele,
+      scheduledAt: new Date(NOW.getTime() - (n + 1) * 86_400_000),
+      ...v,
+    });
+    await db
+      .insert(P)
+      .values([
+        ...Array.from({ length: 205 }, (_, n) => ancienne(n, { status: "programmee" })),
+        ...Array.from({ length: 55 }, (_, n) =>
+          ancienne(n, { status: "publiee", commentsDue: true, label: `vue ${n}` }),
+        ),
+      ]);
+    const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+    expect(waiting).toHaveLength(200);
+    expect(waiting.at(-1)!.id).toBe(id);
+    const due = await xhsCommentsToSee(A.ctx, est);
+    expect(due).toHaveLength(50);
+    expect(due[0]!.label).toBe("vue 0");
+  });
   it("accès arrêté : la sonnerie attend la réouverture au lieu d'être perdue (C16-164)", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     await saveXhsPost(A.ctx, draft(), NOW);

@@ -35,16 +35,18 @@ it("une actualité à valider reste visible derrière cent échecs (C21-255)", a
     nextAttemptAt,
   });
   const now = Date.now();
-  await db
-    .insert(schema.googlePosts)
-    .values([
-      ...Array.from({ length: QUEUE_MAX + 5 }, (_, i) => post(i, now - (i + 2) * DAY, "echec")),
-      post(900, now + 2 * DAY, "brouillon"),
-      post(901, now - DAY, "echec", new Date(now + 3_600_000)),
-    ]);
+  await db.insert(schema.googlePosts).values([
+    ...Array.from({ length: QUEUE_MAX + 5 }, (_, i) => post(i, now - (i + 2) * DAY, "echec")),
+    post(900, now + 2 * DAY, "brouillon"),
+    post(901, now - DAY, "echec", new Date(now + 3_600_000)),
+    // Prévue hier soir, retenue faute d'accès : plus dans le calendrier, elle n'était montrée nulle part (tour 178).
+    post(902, now - 0.9 * DAY, "planifie", new Date(now - 0.9 * DAY)),
+    post(903, now + DAY, "planifie", new Date(now + DAY)),
+  ]);
   const queue = await googlePostQueue(A.ctx, [est]);
   expect(queue.filter((p) => p.status === "brouillon").map((p) => p.summary)).toEqual(["Actualité 900"]);
   expect(queue.filter((p) => p.status === "echec" && p.nextAttemptAt).map((p) => p.summary)).toEqual(["Actualité 901"]);
+  expect(queue.filter((p) => p.status === "planifie").map((p) => p.summary)).toEqual(["Actualité 902"]);
   const stopped = queue.filter(isStoppedGooglePost);
   expect(stopped).toHaveLength(QUEUE_MAX);
   expect(stopped[0]!.summary).toBe("Actualité 0");
