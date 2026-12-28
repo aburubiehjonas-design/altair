@@ -47,6 +47,10 @@ describe("incidents de cuisine", () => {
     expect(temperatureConseillee(normaliser("La sauce est descendue à 9 en 1 heure"))?.texte).toMatch(/^Oui/);
   });
 
+  it("le lavage des mains n'est pas une fréquence de ménage (C01-496)", () => {
+    expect(usageDemande(normaliser("Combien de fois laver les mains par jour ?"))?.titre).toBe("Le lavage des mains");
+  });
+
   it("le produit et la fréquence d'un poste du plan de nettoyage (C01-494)", () => {
     for (const [q, nom] of [
       ["Avec quel produit nettoyer la hotte ?", "hotte"],

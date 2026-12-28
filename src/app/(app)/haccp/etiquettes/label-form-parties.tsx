@@ -72,7 +72,7 @@ export function ResultatImpression({ s, onRelancer }: { s: LabelPrintState; onRe
           data-label-printed
         >
           <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden />
-          <span className="min-w-0 flex-1 font-medium">{s.message}</span>
+          <span className="min-w-0 flex-1 basis-48 font-medium">{s.message}</span>
           {s.pdf && s.format && (
             <button
               type="button"

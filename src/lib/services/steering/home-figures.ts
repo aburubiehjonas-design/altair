@@ -238,15 +238,18 @@ export async function homeFigures(
   );
 
   /* Fin de mois */
+  // Un restaurant sans aucune vente est à part, comme dans Prévisions : il effaçait la fin de mois des autres (C19-478).
   const from = new Map(
-    establishmentIds.map((id) => {
-      const received = rows
-        .filter((r) => r.establishmentId === id && r.date >= month.from && r.date < today)
-        .map((r) => r.date)
-        .sort()
-        .at(-1);
-      return [id, received ? addDaysIso(received, 1) : month.from] as const;
-    }),
+    establishmentIds
+      .filter((id) => !forecast.leftOut.includes(id))
+      .map((id) => {
+        const received = rows
+          .filter((r) => r.establishmentId === id && r.date >= month.from && r.date < today)
+          .map((r) => r.date)
+          .sort()
+          .at(-1);
+        return [id, received ? addDaysIso(received, 1) : month.from] as const;
+      }),
   );
   // Ventes en retard : les jours terminés mais pas encore reçus ont aussi leur prévision.
   const waiting = [...from.values()].sort()[0]!;
@@ -254,13 +257,17 @@ export async function homeFigures(
     waiting < today
       ? (await calendarForecast(ctx, establishmentIds, { from: waiting, to: addDaysIso(today, -1) }, dbx)).days
       : [];
-  const landing = monthLanding({
+  const reached = monthLanding({
     month,
     from,
     actuals: rows,
     forecast: { days: [...notReceived, ...forecast.days], total: forecast.total },
     closed,
   });
+  const landing = forecast.leftOutNote
+    ? { ...reached, warnings: [forecast.leftOutNote, ...reached.warnings] }
+    : reached;
+
   const share = goalShare(landing.value, goals);
   tiles.push({
     key: "fin-mois",

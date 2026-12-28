@@ -41,6 +41,11 @@ export const raccourcisOraux = (texte: string): string =>
       /^combien (?:on |je |nous )?(?:fait|fais|faisons|vend|vends)(?: on)? par (?:serveuse|serveur|employe|salarie|personne en salle)$/,
       "ventes par serveur",
     )
+    // « La TVA de chaque trimestre » : la même question que « TVA par trimestre » (C19-477).
+    .replace(
+      /^((?:la |les |le |ma |mes |mon )?(?:tva|couverts|tickets? moyens?)) (?:de |pour |a )?chaque (mois|trimestre|semestre)(?= |$)/,
+      "$1 par $2",
+    )
     // « Le café vend combien par mois », l'adresse déjà lue ; « combien se vend le café », le produit.
     .replace(/^(?:(?:le|la|l) )?(?:vend|fait) combien par (mois|semaine|jour)$/, "ca moyen par $1")
     .replace(/^combien (?:vend|fait) par (mois|semaine|jour)$/, "ca moyen par $1")

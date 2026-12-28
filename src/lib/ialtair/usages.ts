@@ -5854,7 +5854,7 @@ const USAGES: readonly RegleDite[] = [
       mots("nettoy\\w*|nettoie\\w*|laver|degraiss\\w*|desinfect\\w*|degivr\\w*|ramon\\w*"),
     ],
     // La hotte a sa propre règle, plus précise.
-    sauf: mots("hottes?|hier|semaine derniere|ete|a t on|on a|j ai"),
+    sauf: mots("hottes?|(?<!lave )mains|hier|semaine derniere|ete|a t on|on a|j ai"),
     dit: {
       titre: "Fréquence de nettoyage",
       texte:
@@ -6051,7 +6051,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [mots("mains?"), mots("lave\\w*|laver|lavage|savon|desinfect\\w*")],
-    sauf: mots("combien|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
+    sauf: mots("combien(?! de fois)|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
     dit: {
       titre: "Le lavage des mains",
       texte:
