@@ -323,7 +323,7 @@ async function runPennylaneSyncLocked(
   });
   if (!gardee) return result;
   if (!fatal)
-    await rattacherBiens(c.organizationId, establishmentId, cfg0.companyId ?? null, dbx).catch((e) =>
+    await rattacherBiens(c.organizationId, establishmentId, cfg0.companyId ?? null, by.userId, dbx).catch((e) =>
       console.error("[pennylane] biens du registre", e),
     );
   // Coefficient de charges patronales depuis la balance du comptable (20/12/2026) : jamais bloquant, jamais sur un coefficient

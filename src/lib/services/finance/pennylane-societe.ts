@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
+import { writeAudit } from "@/lib/services/core/audit";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 
 /** Ce qu'une déconnexion laisse au journal pour reconnaître la même société, ou une autre, à la liaison suivante. */
@@ -65,6 +66,7 @@ export async function rattacherBiens(
   organizationId: string,
   establishmentId: string,
   companyId: string | null,
+  userId: string | null,
   dbx: DB,
 ): Promise<number> {
   if (!companyId) return 0;
@@ -97,7 +99,7 @@ export async function rattacherBiens(
         isNull(F.purchaseInvoiceId),
       ),
     );
-  let n = 0;
+  const rendus: string[] = [];
   for (const b of libres) {
     const [r] = await dbx
       .select({ id: R.id })
@@ -118,7 +120,16 @@ export async function rattacherBiens(
       .set({ pennylaneRecordId: r.id, updatedAt: new Date() })
       .where(and(eq(F.id, b.id), isNull(F.pennylaneRecordId), isNull(F.purchaseInvoiceId)))
       .returning({ id: F.id });
-    n += done.length;
+    rendus.push(...done.map((d) => d.id));
   }
-  return n;
+  if (rendus.length)
+    await writeAudit(dbx, {
+      organizationId,
+      userId,
+      action: "pennylane.assets_relinked",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { establishmentId, companyId, assets: rendus },
+    });
+  return rendus.length;
 }
