@@ -591,7 +591,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
+      "(?:salariee?s?|serveu\\w+|cuisini\\w+|chef|commis|barman|plongeu\\w+) (?:a |ont )?insulte\\w* (?:un |une |des |les |mon |mes |le |la )(?:clients?|clientes?|tables?)|menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
     ),
     dit: {
       titre: "Une personne violente",

@@ -152,3 +152,26 @@ describe("tour 125", () => {
     [["Le lave-vaisselle est mort", "j'en rachète un ou je répare ?"], /Réparer ou remplacer/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("tour 126", () => {
+  it.each([
+    [["Je veux installer des caméras"], /Caméras et équipe/],
+    [["Je veux installer des caméras", "je dois prévenir les salariés ?"], /Caméras et équipe/],
+    [["Je veux installer des caméras", "je garde les images combien de temps ?"], /images des caméras/],
+    [["Le CA de la Saint-Sylvestre l'an dernier", "on fera pareil cette année ?"], /Prévision du chiffre/],
+    [["On a perdu combien en gaspillage ce mois ?", "c'est quoi le pire ?"], /Pertes et gaspillage/],
+    [["Mon fournisseur de viande est en rupture", "j'appelle qui d'autre ?"], /Vos fournisseurs/],
+    [["Un salarié a insulté un client"], /désagréable/],
+    [["Un client insulte ma serveuse"], /personne violente/],
+    [["Je peux servir un steak saignant ?", "et à un enfant ?"], /bleue ou saignante/],
+    [["Combien coûte l'ouverture du dimanche ?"], /jour de la semaine/],
+    [["Je peux faire travailler un apprenti le soir ?"], /apprenti le soir/],
+    [["Je peux faire travailler un apprenti le soir ?", "jusqu'à quelle heure ?"], /apprenti le soir/],
+    [["Je veux mettre une alarme"], /alarme contre le vol/],
+    [["Quand passe le contrôle du monte-charge ?"], /^(?!Charges)/],
+    [["La paie est prête ?"], /Heures pour le comptable/],
+    [["La paie est prête ?", "j'envoie à qui ?"], /Heures pour le comptable/],
+    [["Le terminal de paiement est lent"], /terminal de paiement/],
+    [["Je veux ouvrir un compte pour le chef", "il verra les salaires ?"], /accès à vos chiffres/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});

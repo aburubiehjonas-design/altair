@@ -153,7 +153,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots(EMPLOYE),
       mots(
-        "(?:parl\\w*|repond\\w*) (?:tres |si |super )?mal (?:a|au|aux)|impolie?s?|desagreables?|malpolie?s?|insolente?s?|manque de respect|agressi(?:f|ve)s?|grossi(?:er|ere)s?",
+        "(?:parl\\w*|repond\\w*) (?:tres |si |super )?mal (?:a|au|aux)|impolie?s?|desagreables?|malpolie?s?|insolente?s?|insulte\\w* (?:un |une |des |les |mon |mes |le |la )(?:clients?|clientes?|tables?)|manque de respect|agressi(?:f|ve)s?|grossi(?:er|ere)s?",
       ),
     ],
     sauf: mots(
@@ -3058,7 +3058,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cameras?|video ?surveill\\w*|filmer|filme"),
-      mots("droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle"),
+      mots(
+        "droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle|installer|mettre|poser|veux|voudrais|prevenir",
+      ),
     ],
     sauf: mots("prix|coute\\w*|combien"),
     dit: {
@@ -3767,7 +3769,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|cartes? (?:bancaires?|bleues?)|cb"),
-      mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
+      mots(
+        "en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus|(?:est |trop |tres )lente?|rame|lent",
+      ),
     ],
     sauf: mots("combien|hier|encaiss\\w*"),
     dit: {
@@ -4150,6 +4154,16 @@ const USAGES: readonly RegleDite[] = [
       titre: "Prévenir d'une fermeture plus tôt",
       texte:
         "Les clients qui ont réservé, en premier et par téléphone. L'équipe prévue ce soir, avec l'heure de fin : les heures prévues au contrat restent en général payées. Les plateformes de livraison et votre fiche Google, pour l'horaire du jour. Mettez aussi un mot sur la porte.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("alarmes?"), mots("installer|mettre|poser|veux|voudrais|choisir|acheter|prendre")],
+    sauf: mots("incendie|frigos?|congel\\w*|chambres?|temperatures?|sonne\\w*|combien|reveil"),
+    dit: {
+      titre: "Installer une alarme contre le vol",
+      texte:
+        "Demandez d'abord à votre assurance : le contrat peut imposer un modèle ou une surveillance à distance, et baisser le prix si vous l'avez. Faites faire deux devis, avec la pose, l'abonnement et les frais de déplacement. Donnez un code différent à chaque personne et retirez-le au départ d'un salarié. Si elle filme, les règles des caméras s'appliquent.",
       certitude: "partielle",
     },
   },

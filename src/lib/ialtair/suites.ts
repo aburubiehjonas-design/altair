@@ -6147,6 +6147,98 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:midi|soir)(?= |$)/,
     question: (_, d) => `qu est ce que je perds si je ferme le ${/(?<= |^)(?:midi|soir)(?= |$)/.exec(d)![0]}`,
   },
+  // Tour 126.
+  {
+    mots: seule("(?:et )?(?:jusqu a )?(?:quelle heure|quand)(?: (?:au plus tard|maximum|max))?"),
+    dite: /(?<= |^)(?:apprentie?|mineure?|stagiaire)(?= ).*(?<= )(?:soir|nuit|tard)(?= |$)/,
+    question: (_, d) =>
+      /apprenti/.test(d) ? "un apprenti peut travailler le soir" : "un mineur peut travailler jusqu a quelle heure",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:dois |doit )?(?:previens |prevenir |informer )(?:les |mes |l )?(?:salaries|equipe|employes|clients)",
+    ),
+    dite: /(?<= |^)(?:cameras?|film\w+|videosurveillance)(?= |$)/,
+    question: "je dois prevenir les salaries pour les cameras",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:garde|garder|conserve|conserver) (?:les |ces )?(?:images|videos|enregistrements) (?:pendant )?(?:combien de (?:temps|jours)|longtemps)",
+    ),
+    dite: /(?<= |^)(?:cameras?|film\w+|videosurveillance)(?= |$)/,
+    question: "combien de temps garder les images des cameras",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:on |je |ca )(?:fera|ferai|va faire|vais faire|devrait faire) (?:pareil|autant|mieux|combien)(?: cette annee)?",
+    ),
+    dite: /(?<= |^)(?:saint sylvestre|reveillon|nouvel an|noel|24 decembre|25 decembre|31 decembre)(?= |$)/,
+    question: (_, d) =>
+      `combien on va faire le ${/(?<= |^)(?:noel|25 decembre)(?= |$)/.test(d) ? "25" : /(?<= |^)24 decembre(?= |$)/.test(d) ? "24" : "31"} decembre`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est )?(?:quoi |quel est )?(?:le |la )?(?:pire|plus gros|plus grosse|plus jete)(?: produit)?",
+    ),
+    dite: /(?<= |^)(?:gaspill\w*|pertes?|jete\w*|poubelle)(?= |$)/,
+    question: "quel produit je jette le plus",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:j |je |on )(?:appelle|appeler|commande|prends|vais) (?:a |chez )?qui(?: d autre| a la place)?|qui d autre",
+    ),
+    dite: /(?<= |^)fournisseurs?(?= |$)/,
+    question: "quels sont mes fournisseurs",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle )(?:lui )?(?:en )?(?:lui en )?(?:reste|a encore)(?: combien| encore)?|(?:et )?combien il (?:lui )?en reste|(?:et )?il lui en reste(?: combien)?",
+    ),
+    dite: /(?<= |^)(?:conges?|vacances)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:a |pour )(?:un |une |les |des )(enfants?|femmes? enceintes?|personnes? agees?)"),
+    dite: /(?<= |^)(?:steak|viande|saignante?|bleue?|tartare)(?= |$)/,
+    question: (m) => `un steak saignant pour un ${m[1]}`,
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:ca |c est )(?:me )?(?:rapporte|rentable)(?: (?:combien|quoi))?"),
+    dite: /(?<= |^)(?:ouverture|ouvrir)(?= ).*(?<= )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/,
+    question: (_, d) =>
+      `combien rapporte le ${/(?<= )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)![0]}`,
+  },
+  {
+    mots: seule(
+      "et sur (?:les |le |la |l )(?!bieres?|boissons?|nourriture|desserts?|entrees?|plats?|cuisine|vins?)(\\w+)",
+    ),
+    dite: /(?<= |^)marges?(?= ).*(?<= )sur (?:le |la |les |l )/,
+    question: (m) => `ma marge sur le ${m[1]!.replace(/s$/, "")}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il |elle )(?:verra|voit|pourra voir|peut voir) (?:les |mes |tous les )?(?:salaires|chiffres|comptes|ventes|tout)",
+    ),
+    dite: /(?<= |^)(?:comptes?|acces|inviter?)(?= |$)/,
+    question: "qui peut voir les salaires",
+  },
+  {
+    mots: seule("(?:et )?(?:je |j |on )(?:l )?(?:envoie|envoyer) (?:ca )?a qui"),
+    dite: /(?<= |^)(?:paies?|payes?)(?= |$)/,
+    question: "envoyer les heures au cabinet de paie",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:lui dis|le previens|la previens|le dis|fais) (?:quoi|comment)"),
+    dite: /(?<= |^)(?:toujours|souvent|encore|tout le temps) en retard(?= |$)/,
+    question: "un salarie est toujours en retard",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )(?:le |la )(?:virer|licencier|sanctionner|renvoyer)",
+    ),
+    dite: /(?<= |^)insulte\w*(?= |$)/,
+    question: "comment sanctionner un salarie",
+  },
   // Tour 125. « Le plombier a cassé un carreau », « on peut lui retenir ? » : une entreprise (CA15-225).
   {
     mots: seule(

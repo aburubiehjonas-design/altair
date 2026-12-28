@@ -21,6 +21,26 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 126. « Le contrôle du monte-charge » : un appareil, et non les charges.
+  [
+    /^(?=.*(?<= |^)(?:controles?|entretiens?|visites?|revisions?|verifications?|contrat)(?= |$)).*(?<= |^)monte charges?(?= |$).*$/,
+    "le prochain controle de l ascenseur",
+  ],
+  // « Combien coûte l'ouverture du dimanche ? » : ce jour, ses ventes et son équipe, et non la règle du salaire.
+  [
+    /^combien (?:me |nous )?(?:coute|rapporte) (?:l ouverture|d ouvrir|le fait d ouvrir) (?:du |le )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `combien rapporte le ${m[1]}`,
+  ],
+  // « Je peux faire travailler un apprenti le soir ? »
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) faire travailler (?:un |une |mon |ma )(apprentie?|mineure?|stagiaire) (le soir|la nuit)$/,
+    (m) => `un ${m[1]} peut travailler ${m[2]}`,
+  ],
+  // « La paie est prête ? », « préparer la paie » : les heures à envoyer, et non ce qu'elle coûte.
+  [
+    /^(?:est ce que )?(?:la |les |ma )?(?:paies?|payes?) (?:du mois )?(?:est|sont) (?:elle |elles )?(?:pretes?|bonnes?|terminees?|finies?)$|^(?:comment )?(?:je |on )?(?:prepare|preparer|finir|terminer) (?:la|les|ma) (?:paies?|payes?)(?: du mois)?$/,
+    "quand envoyer les heures au comptable",
+  ],
   // Tour 125. « On vient de se faire cambrioler » : un vol, et non les choses à faire (CA15-224).
   [
     /^(?:on |je |nous )(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser|braquer)( .+)?$/,
