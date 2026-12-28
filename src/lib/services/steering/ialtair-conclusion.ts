@@ -95,6 +95,10 @@ export function conclure(
           (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
           // « Mes charges fixes », puis « et en octobre ? » : encore les charges fixes (C19-286).
           (!garde && gardes.includes("charges") && /(?<= |^)(?:fixes?|variables?)(?= |$)/.test(l.texte)) ||
+          // « Résultat net en novembre », puis « et en octobre ? » : encore après l'impôt (C19-437).
+          (!garde &&
+            gardes.includes("resultat") &&
+            /(?<= |^)(?:apres|avant|net d) (?:l )?impots?(?= |$)/.test(l.texte)) ||
           // « Combien d'argent est sorti en novembre », puis « et en octobre ? » : encore les sorties, et non le solde (C19-327).
           (!garde && gardes.includes("tresorerie") && MOUVEMENTS.test(l.texte)) ||
           (gardes.includes("prix_produit") && !garde) ||

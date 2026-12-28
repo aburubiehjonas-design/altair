@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 19, tour 163 : hausses « en un an », part d'une charge, TVA par taux, commissions (C19-430 à C19-434), et ce qu'un tableau ne sépare pas (C19-435, tour 164). */
+/** Audit 360°, chantier 19, tour 163 : hausses « en un an », part d'une charge, TVA par taux, commissions (C19-430 à C19-434), et ce qu'un tableau ne sépare pas (C19-435 à C19-439, tours 164 à 166). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -119,5 +119,39 @@ describe("Un tableau par semaine ou par mois dit ce qu'il ne sépare pas (C19-43
   });
   it.each(["Énergie mois par mois", "Bénéfice moyen par semaine"])("%s : rien à signaler", async (q) => {
     expect((await poser(q)).texte).not.toContain("isoler");
+  });
+});
+
+describe("Le résultat net est après impôt (C19-437)", () => {
+  it.each(["Résultat net en octobre", "Mon bénéfice net en octobre"])("%s", async (q) => {
+    const b = await poser(q);
+    expect(b.titre).toBe("Bénéfice après impôt estimé");
+    expect(b.texte).toContain("11 140,00 € de bénéfice estimé");
+  });
+  it("« et en septembre ? » garde la question", async () => {
+    const jour = new Date("2026-11-11T11:00:00Z");
+    const un = await repondre(T.ctx, "Résultat net en octobre", vue, null, jour);
+    const deux = await repondre(T.ctx, "et en septembre ?", vue, un.contexte, jour);
+    expect(deux.blocs[0]!.titre).toBe("Bénéfice après impôt estimé");
+  });
+  it("« par mois » garde son tableau", async () => {
+    expect((await poser("Résultat net par mois")).titre).toBe("Résultat estimé, mois par mois");
+  });
+});
+
+describe("Des tournures mal lues (C19-438, C19-439)", () => {
+  it("aucun fournisseur ne s'appelle « paiement »", async () => {
+    expect((await poser("Factures en retard de paiement")).texte).not.toContain("« paiement »");
+  });
+  it.each([
+    ["Entrées d'argent en octobre", "tresorerie"],
+    ["Encaissements bancaires en octobre", "tresorerie"],
+    ["Offerts en octobre", "caisse"],
+    ["Mon ratio matière plus personnel en octobre", "prime_cost"],
+  ])("%s", async (q, sujet) => {
+    expect((await poser(q)).sujet).toBe(sujet);
+  });
+  it("« Écart de stock » n'est pas un stock sous son minimum", async () => {
+    expect((await poser("Écart de stock en octobre")).titre).toBe("Écart d'inventaire");
   });
 });
