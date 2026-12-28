@@ -483,7 +483,8 @@ export async function listXhsPosts(ctx: AccessContext, establishmentId: string, 
       .select()
       .from(P)
       .where(and(mine, inArray(P.status, ["a_valider", "prete", "programmee"])))
-      .orderBy(asc(P.scheduledAt))
+      // Les plus lointaines d'abord : jamais confirmées, 200 anciennes cachaient toutes les nouvelles (tour 181).
+      .orderBy(desc(P.scheduledAt))
       .limit(200),
     dbx
       .select()
@@ -492,7 +493,7 @@ export async function listXhsPosts(ctx: AccessContext, establishmentId: string, 
       .orderBy(desc(P.publishedAt))
       .limit(200),
   ]);
-  return { waiting, published };
+  return { waiting: waiting.reverse(), published };
 }
 
 export interface XhsPostInput {
@@ -883,7 +884,7 @@ export async function xhsCommentsSeen(ctx: AccessContext, id: string, now = new 
   );
 }
 
-/** Publications dont les commentaires sont à regarder maintenant. */
+/** Publications dont les commentaires sont à regarder maintenant, les plus récentes d'abord : ce sont elles qui en reçoivent. */
 export async function xhsCommentsToSee(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
@@ -898,7 +899,7 @@ export async function xhsCommentsToSee(ctx: AccessContext, establishmentId: stri
         inArray(P.status, ["publiee", "programmee"]),
       ),
     )
-    .orderBy(asc(P.scheduledAt))
+    .orderBy(desc(P.scheduledAt))
     .limit(50);
 }
 
@@ -1261,7 +1262,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
         ),
       )
       .orderBy(asc(S.publishedAt))
-      .limit(20);
+      .limit(200);
     for (const s of recent) {
       const first = queue.find((q) => q.id === s.mediaIds[0]);
       if (!first || known.has(`instagram|${s.id}`)) continue;

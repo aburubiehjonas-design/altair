@@ -277,6 +277,29 @@ describe("préparer, publier, suivre", () => {
     expect(await bells("xiaohongshu_publier")).toHaveLength(1);
     expect(await markXhsPublished(A.ctx, id, due)).toMatchObject({ remindComments: false });
   });
+  it("des centaines jamais confirmées ni vues : les nouvelles restent visibles (tour 181)", async () => {
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    const { id: _id, createdAt: _c, updatedAt: _u, ...modele } = (await db.select().from(P).where(eq(P.id, id)))[0]!;
+    const ancienne = (n: number, v: Partial<typeof P.$inferInsert>) => ({
+      ...modele,
+      scheduledAt: new Date(NOW.getTime() - (n + 1) * 86_400_000),
+      ...v,
+    });
+    await db
+      .insert(P)
+      .values([
+        ...Array.from({ length: 205 }, (_, n) => ancienne(n, { status: "programmee" })),
+        ...Array.from({ length: 55 }, (_, n) =>
+          ancienne(n, { status: "publiee", commentsDue: true, label: `vue ${n}` }),
+        ),
+      ]);
+    const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+    expect(waiting).toHaveLength(200);
+    expect(waiting.at(-1)!.id).toBe(id);
+    const due = await xhsCommentsToSee(A.ctx, est);
+    expect(due).toHaveLength(50);
+    expect(due[0]!.label).toBe("vue 0");
+  });
   it("accès arrêté : la sonnerie attend la réouverture au lieu d'être perdue (C16-164)", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     await saveXhsPost(A.ctx, draft(), NOW);
