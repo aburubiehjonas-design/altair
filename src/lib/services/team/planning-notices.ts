@@ -32,7 +32,7 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
-import { nightDays } from "@/lib/notify/priority";
+import { nightDays, untilMorning } from "@/lib/notify/priority";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Employee = typeof schema.employees.$inferSelect;
@@ -100,20 +100,29 @@ export async function weekNotices(dbx: DB | Tx, organizationId: string, establis
     );
 }
 
+const weekDays = (monday: string) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i));
+/** Horaires de la nuit en cours ou de la journée qui la suit : à savoir avant de dormir. */
+const touchesTonight = (days: readonly string[]) => nightDays(new Date()).some((d) => days.includes(d));
+
 /** « parti » : e-mail mis en file. « manque » : il fallait un e-mail et il n'est pas entré en file. Null : rien à envoyer par e-mail. */
 export type NoticeMail = "parti" | "manque" | null;
 
-/** E-mail à l'adresse de la fiche, pour un salarié qui n'a pas d'accès à ALTAIR : il n'a aucun autre moyen de savoir. */
+/**
+ * E-mail à l'adresse de la fiche, pour un salarié qui n'a pas d'accès à ALTAIR : il n'a aucun autre moyen de savoir. La nuit, il
+ * attend 7 h comme les alertes des autres (C07-203), sauf si les horaires d'aujourd'hui ou du lendemain sont concernés.
+ */
 async function mailToFile(
   dbx: DB | Tx,
   organizationId: string,
   e: Employee,
   cfg: MailConfig | null,
+  nightOk: boolean,
   mail: (cfg: MailConfig) => { subject: string; text: string },
 ): Promise<NoticeMail> {
   if (!e.email) return null;
+  const notBefore = nightOk ? null : untilMorning("planning", new Date());
   const queued =
-    !!cfg && (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(cfg) }, cfg));
+    !!cfg && (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, notBefore, ...mail(cfg) }, cfg));
   return queued ? "parti" : "manque";
 }
 
@@ -172,6 +181,7 @@ export async function sendWithdrawnNotice(
       sender,
       place: o.place,
     });
+  const nightOk = touchesTonight(weekDays(o.monday));
   if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     await replaceWeekNotice(dbx, organizationId, e, { monday: o.monday, place: o.place, days: [] });
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
@@ -179,12 +189,12 @@ export async function sendWithdrawnNotice(
       title: weekTitle("retiré", o.monday, o.place),
       body: "Les horaires reçus ne sont plus valables. La nouvelle version arrivera dès sa publication.",
       href: weekHref(o.monday),
-      nightOk: [0, 1, 2, 3, 4, 5, 6].some((i) => nightDays(new Date()).includes(addDays(o.monday, i))),
+      nightOk,
       email: ({ cfg }) => mail(cfg.senderName),
     });
     return r.email ? "parti" : null;
   }
-  return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(cfg.senderName));
+  return mailToFile(dbx, organizationId, e, o.cfg, nightOk, (cfg) => mail(cfg.senderName));
 }
 
 /**
@@ -229,6 +239,7 @@ export async function sendWeekNotice(
   // (l'e-mail reste pour un salarié sans accès, qui ne le saurait pas autrement).
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const past = o.changed && o.changedDays.length > 0 && o.changedDays.every((d) => d < today);
+  const nightOk = touchesTonight(o.changedDays.length ? o.changedDays : weekDays(o.monday));
   if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
@@ -238,15 +249,13 @@ export async function sendWeekNotice(
         ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}`
         : [planned, firstShiftLabel(o.lines, today, parisHHMM(new Date()))].filter(Boolean).join(" "),
       href,
-      nightOk: (o.changedDays.length ? o.changedDays : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(o.monday, i))).some(
-        (d) => nightDays(new Date()).includes(d),
-      ),
+      nightOk,
       email: ({ cfg: c }) => mail(`${c.appUrl}${href}`, c.senderName),
     });
     // E-mail coupé par la personne : on n'écrit pas à l'adresse de la fiche à sa place.
     return r.email ? "parti" : null;
   }
-  return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(null, cfg.senderName));
+  return mailToFile(dbx, organizationId, e, o.cfg, nightOk, (cfg) => mail(null, cfg.senderName));
 }
 
 /** Ce que le planning d'une semaine contient pour chaque salarié (minutes prévues et lignes). */

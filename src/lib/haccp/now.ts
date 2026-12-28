@@ -284,11 +284,19 @@ export function lateBanner(tasks: readonly NowTask[]): string {
   return controls > late.length ? `${text}, soit ${controls} contrôles` : text;
 }
 
-/** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */
+/**
+ * Dernier moment de la journée HACCP pour un rappel, 20 minutes avant 4 h (le planificateur passe tous les quarts d'heure).
+ * C07-202 : fermeture à 2 h 30 et « me prévenir 2 heures après » tombaient après 4 h ; la journée changeait, rien ne partait.
+ */
+const DERNIER_RAPPEL = (24 + HACCP_DAY_CUTOFF_HOUR) * 60 - 20;
+
+/** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`, ou journée qui se termine. */
 export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMinutes: number | null): NowTask[] {
   if (afterMinutes === null) return [];
   const n = toMinutes(nowHHMM);
-  return tasks.filter((t) => t.state === "en_retard" && t.dueBy && n - toMinutes(t.dueBy) >= afterMinutes);
+  return tasks.filter(
+    (t) => t.state === "en_retard" && t.dueBy && n >= Math.min(toMinutes(t.dueBy) + afterMinutes, DERNIER_RAPPEL),
+  );
 }
 
 /** « 11 h 00 » → texte de l'heure limite affiché à l'équipe. */
