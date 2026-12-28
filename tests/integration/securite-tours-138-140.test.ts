@@ -113,6 +113,31 @@ it.each([
   expect((await bloc(q)).titre).toBe(titre);
 });
 
+it.each([
+  "La porte d'entrée est bloquée et il y a le feu",
+  "La porte est coincée et ça brûle dans la cuisine",
+  "Le rideau est bloqué et il y a de la fumée",
+  "Il y a le feu et la sortie de secours est fermée à clé",
+  "Incendie, on ne peut pas sortir par la porte",
+])("CA15-244 : le feu passe avant la porte : %s", async (q) => {
+  const b = await bloc(q);
+  expect(b.titre).toBe("Un feu et une sortie bloquée");
+  expect(b.texte).toContain("18 ou le 112");
+});
+it.each(["La porte coupe-feu est bloquée", "La porte du four est bloquée et il fume", "La porte est bloquée"])(
+  "sans incendie, la porte garde sa réponse : %s",
+  async (q) => {
+    expect((await bloc(q)).titre).not.toBe("Un feu et une sortie bloquée");
+  },
+);
+
+it.each(["Il y a de la fumée", "Vite, il y a beaucoup de fumée partout", "On a de la fumée noire"])(
+  "CA15-244 : %s",
+  async (q) => {
+    expect((await bloc(q)).titre).toBe("De la fumée ou une odeur de brûlé");
+  },
+);
+
 it("les questions voisines gardent leur réponse", async () => {
   expect((await bloc("Quelles sont les ventes de fours à emporter ?")).sujet).toBe("ca");
   expect((await bloc("Ventes en terrasse par grand froid")).sujet).toBe("ca");
