@@ -1114,6 +1114,8 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:on|je|nous) ferm(?:e|ons) quand$|^quand (?:est ce qu(?:e| )?)?(?:on|je|nous) ferm(?:e|ons)$/,
     "prevision fermeture des 30 prochains jours",
   ],
+  // « Combien je vais vendre en janvier ? » : la prévision des ventes, comme avec « on va vendre », et non le résultat (C19-487).
+  [/^combien (?:est ce que )?(?:je vais|nous allons) vendre((?! (?:de |d )).*)$/, (m) => `combien on va vendre${m[1]}`],
   // « Combien je gagnerai en 2027 ? » : le résultat à venir, et non les ventes (CA15-140).
   [
     /^combien (?:est ce que )?(?:je |on |nous )(?:gagnerai|gagnera|gagnerons|vais gagner|va gagner|allons gagner)(?: d argent| de benefice)?( (?:en|l|le|au|cet) .+)$/,

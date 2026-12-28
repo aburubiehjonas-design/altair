@@ -16,7 +16,7 @@ import {
   periodeDe,
   references,
 } from "@/lib/services/steering/ialtair-commun";
-import { sortesComparees, ventes } from "@/lib/services/steering/ialtair-ventes";
+import { prevision, sortesComparees, ventes } from "@/lib/services/steering/ialtair-ventes";
 import { moisDe, nomMois, frDate, classement, parRestaurant } from "@/lib/services/steering/ialtair-finance-commun";
 
 /** « Mon panier moyen le week-end » : la moyenne des 8 dernières semaines sur ces jours, et non le dernier week-end seul. */
@@ -263,6 +263,9 @@ export const couverts: Reponseur = async (d) => {
     return couvertsParMois(d, p);
   const c = references(d, p);
   const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
+  // « Combien de clients je vais avoir en janvier ? », le 4 janvier, sans vente reçue : la prévision (C19-488).
+  if (p.enCours && absent(v.ca) && /(?<= |^)(?:aurai|aura|aurons|(?:vais|va|allons) avoir)(?= |$)/.test(d.texte))
+    return prevision(d);
   const k = (x: "couverts" | "ticket"): Chiffre => ({
     figure: v[x],
     avant: avant[x],

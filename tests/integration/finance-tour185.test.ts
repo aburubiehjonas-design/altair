@@ -90,11 +90,12 @@ describe("prévision du groupe (C19-478)", () => {
 
 describe("IA.LTAIR : un chiffre pour chacun", () => {
   const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
-  const ask = async (...questions: string[]) => {
+  const ask = (...questions: string[]) => askOn("2026-12-02", ...questions);
+  const askOn = async (day: string, ...questions: string[]) => {
     let before: Awaited<ReturnType<typeof repondre>>["contexte"] | null = null;
     let blocs: Awaited<ReturnType<typeof repondre>>["blocs"] = [];
     for (const q of questions) {
-      const r = await repondre(A.ctx, q, vue, before, new Date("2026-12-02T10:00:00Z"));
+      const r = await repondre(A.ctx, q, vue, before, new Date(`${day}T10:00:00Z`));
       before = r.contexte;
       blocs = r.blocs;
     }
@@ -166,5 +167,21 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
       "Aucune facture",
       "900,00 €",
     ]);
+  });
+
+  it.each([
+    ["Combien je vais vendre en janvier ?", "2026-12-02"],
+    ["Combien je vais vendre en janvier ?", "2027-01-04"],
+    ["Combien je vais vendre demain ?", "2027-01-04"],
+    ["Combien de clients je vais avoir en janvier ?", "2027-01-04"],
+  ])("« %s », le %s : la prévision des ventes (C19-487, C19-488)", async (q, day) => {
+    expect((await askOn(day, q)).at(-1)!.titre).toBe("Prévision du chiffre d'affaires");
+  });
+
+  it("« Combien je vais gagner en janvier ? », le 4 janvier sans vente reçue : une réponse pour le mois à venir (C19-488)", async () => {
+    for (const q of ["Combien je vais gagner en janvier ?", "Est-ce que je serai dans le rouge en janvier ?"])
+      expect((await askOn("2027-01-04", q))[0]!.titre).toBe("Résultat d'une période à venir");
+    // Le passé garde sa réponse.
+    expect((await askOn("2027-01-04", "Combien j'ai gagné en janvier ?"))[0]!.titre).toBe("Résultat estimé");
   });
 });
