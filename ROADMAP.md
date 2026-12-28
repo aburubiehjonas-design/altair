@@ -294,7 +294,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
-- v0.15700.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 126 à 128. HT mal lu écarté quand le TTC est corrigé (C06-302), changements du document unique tous dits (C06-303, C06-304), risque jamais remis en double (C06-305), réponses d'IA.LTAIR sur les réparations et les risques (C06-306 à C06-310).
+- v0.3068.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 126 à 128. HT mal lu écarté quand le TTC est corrigé (C06-302), changements du document unique tous dits (C06-303, C06-304), risque jamais remis en double (C06-305), réponses d'IA.LTAIR sur les réparations et les risques (C06-306 à C06-310).
 - v0.15500.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 123 à 125. Une seule fiche pour les locaux (C06-296, C06-297), alerte de panne juste après une correction (C06-298), quantité vide sur la feuille signée (C06-299), doublon signalé à la correction (C06-301).
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
