@@ -528,7 +528,7 @@ export async function attachInvoice(
     };
     const sujet = issueId ? `facture-panne:${issueId}` : `facture-equipement:${equipmentId}`;
     const deja = await dejaSaisi(tx, I, sujet, { ...saisie, cancelledAt: null });
-    if (deja) return { id: deja.id, amountHt: deja.amountHt, amountTtc: deja.amountTtc, source: deja.source };
+    if (deja) return deja;
     if (issueId && (await hasInvoice(tx, issueId))) throw new MaintenanceError(ALREADY_INVOICED);
     if (values.pennylaneRecordId) {
       await unSeulGeste(tx, `facture-pennylane:${values.pennylaneRecordId}`);
@@ -538,7 +538,13 @@ export async function attachInvoice(
     const [row] = await tx
       .insert(I)
       .values({ ...saisie, extracted })
-      .returning({ id: I.id, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source });
+      .returning({
+        id: I.id,
+        amountHt: I.amountHt,
+        amountTtc: I.amountTtc,
+        source: I.source,
+        invoiceDate: I.invoiceDate,
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
