@@ -367,7 +367,7 @@ export function pageContentBytes(page: PDFPage): Uint8Array {
 
 const X = PDFName.of("XObject");
 const R = PDFName.of("Resources");
-const isType = (o: unknown, t: string): o is PDFStream =>
+export const isType = (o: unknown, t: string): o is PDFStream =>
   o instanceof PDFStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of(t);
 
 /** Contenu d'un bloc réutilisable du PDF (Form XObject) ; vide s'il est illisible. */
@@ -399,11 +399,11 @@ const MAX_BLOCK_DEPTH = 5;
 const MAX_BLOCKS = 500;
 
 /** Cadre d'un rectangle une fois passé dans un repère. */
-const framed = (m: Matrix, x0 = 0, y0 = 0, x1 = 1, y1 = 1): Rect => {
+export const framed = (m: Matrix, x0 = 0, y0 = 0, x1 = 1, y1 = 1): Rect => {
   const at = (x: number, y: number) => mul([1, 0, 0, 1, x, y], m).slice(4) as [number, number];
   return bounds([at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)]);
 };
-const overlap = (a: Rect, b: Rect): Rect => {
+export const overlap = (a: Rect, b: Rect): Rect => {
   const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
   return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
 };
@@ -525,12 +525,12 @@ export function containBox(f: FracBox, image: { width: number; height: number },
   return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h };
 }
 
-const op = (m: Matrix) => `${m.map((v) => (Math.abs(v) < 1e-6 ? "0" : v.toFixed(5))).join(" ")} cm`;
+export const op = (m: Matrix) => `${m.map((v) => (Math.abs(v) < 1e-6 ? "0" : v.toFixed(5))).join(" ")} cm`;
 
 const latin = (s: string) => Uint8Array.from(s, (ch) => ch.charCodeAt(0) & 255);
 
 /** Remplace des morceaux d'un contenu ; tout le reste est gardé octet pour octet. */
-function replaceParts(bytes: Uint8Array, cuts: { start: number; end: number; text: string }[]): Buffer {
+export function replaceParts(bytes: Uint8Array, cuts: { start: number; end: number; text: string }[]): Buffer {
   const chunks: Uint8Array[] = [];
   let at = 0;
   for (const c of [...cuts].sort((a, b) => a.start - b.start)) {
@@ -617,7 +617,7 @@ export const namedWords =
       return { ...w, f: look.font, y0: look.base - 0.9 * size, y1: look.base + 0.33 * size };
     });
   };
-function setContent(page: PDFPage, bytes: Uint8Array, cuts: { start: number; end: number; text: string }[]) {
+export function setContent(page: PDFPage, bytes: Uint8Array, cuts: { start: number; end: number; text: string }[]) {
   const body = replaceParts(bytes, cuts);
   page.node.set(PDFName.of("Contents"), page.doc.context.register(page.doc.context.flateStream(body)));
 }
@@ -762,15 +762,17 @@ function dropShadows(...at: Parameters<typeof shadowsOf>) {
 /**
  * Retire du contenu de la page les lettres écrites dans un des cadres (fractions de la page affichée) ; un texte dont la
  * police ne dit pas ses chasses part en entier, s'il commence dans le cadre. Renvoie le nombre de textes touchés. À vérifier
- * ensuite sur le texte lu. `ids` : numéros des passages touchés dans les repères de lecture.
+ * ensuite sur le texte lu. `ids` : numéros des passages touchés dans les repères de lecture. `tight` : lignes serrées.
  */
-export function cutText(page: PDFPage, lines: FracBox[]): { cuts: number; ids: Set<number> } {
+export function cutText(page: PDFPage, lines: FracBox[], tight = false): { cuts: number; ids: Set<number> } {
   const { box, rot, shown } = pageView(page);
   const bytes = pageContentBytes(page);
   const [mx, my] = [2 / shown.w, 1 / shown.h];
   const inside = (p: { x: number; y: number }, side: number) => {
     const [x, y] = toShownPoint(p.x, p.y, box, rot);
-    return lines.some((l) => x > l.x - side && x < l.x + l.w + side && y > l.y - my && y < l.y + l.h + my);
+    // Lignes serrées : une lettre de la ligne est écrite dans le bas de son cadre, celles de la ligne du dessus en haut.
+    const top = (l: FracBox) => (tight ? l.y + 0.45 * l.h : l.y - my);
+    return lines.some((l) => x > l.x - side && x < l.x + l.w + side && y > top(l) && y < l.y + l.h + (tight ? 0 : my));
   };
   const written = scanShows(bytes, pageWidths(page));
   const left = new Map<TextShow, Set<unknown>>();

@@ -7,6 +7,7 @@
  * couvre l'ancienne ligne comme avant.
  */
 import { runEngine } from "./exec";
+import { pageView } from "./geometry";
 import { withPdfLib } from "./helpers";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { silenced } from "./left-behind";
@@ -86,15 +87,15 @@ export async function removeLines<T extends Line>(
 ): Promise<{ path: string; removed: Set<T> }> {
   const removed = new Set<T>();
   let path = p.path;
-  const tryCut = async (n: number, some: T[]): Promise<boolean> => {
+  const tryCut = async (n: number, some: T[], tight = false): Promise<boolean> => {
     const before = await wordsOf(dir, path, n);
     if (!before) return false;
     let shown = { w: 0, h: 0 };
     let cut = 0;
     const next = await withPdfLib(dir, { ...p, path }, async (doc) => {
       const page = doc.getPage(n - 1);
-      shown = shownOf(page.getCropBox(), page.getRotation().angle);
-      const { cuts, ids } = cutText(page, some);
+      shown = pageView(page).shown;
+      const { cuts, ids } = cutText(page, some, tight);
       cut = cuts;
       if (cuts)
         await parMorceaux(
@@ -109,12 +110,15 @@ export async function removeLines<T extends Line>(
     if (!cut) return false;
     const after = await wordsOf(dir, next, n);
     const inside = (w: Word) => {
-      const middle = (w.y0 + w.y1) / 2 / shown.h;
+      const [y0, y1] = [w.y0 / shown.h, w.y1 / shown.h];
       const [x0, x1] = [w.x0 / shown.w, w.x1 / shown.w];
       let best = { share: 0, from: "debut" as "debut" | "fin" };
       let sum = 0;
       for (const l of some) {
-        if (middle < l.y || middle > l.y + l.h) continue;
+        // Le cadre d'un mot est parfois bien plus haut que ses lettres (police aux mesures larges) : il contient alors la ligne.
+        const middle = (y0 + y1) / 2;
+        const common = Math.min(y1, l.y + l.h) - Math.max(y0, l.y);
+        if ((middle < l.y || middle > l.y + l.h) && (y1 - y0 < 1.5 * l.h || common < 0.95 * l.h)) continue;
         const share = (Math.min(x1, l.x + l.w) - Math.max(x0, l.x)) / Math.max(1e-9, x1 - x0);
         if (share > 0) sum += share;
         if (share > best.share) best = { share, from: l.x <= x0 + 0.03 * (x1 - x0) ? "debut" : "fin" };
@@ -130,7 +134,12 @@ export async function removeLines<T extends Line>(
   // Une seule ligne récalcitrante ne doit pas empêcher les autres de partir : on coupe en deux jusqu'à elle.
   let tries = 60;
   const cutAll = async (n: number, some: T[]): Promise<void> => {
-    if (tries-- <= 0 || (await tryCut(n, some)) || some.length === 1) return;
+    if (tries-- <= 0 || (await tryCut(n, some))) return;
+    if (some.length === 1) {
+      // Lignes serrées : le cadre de celle-ci touche les lettres de sa voisine.
+      await tryCut(n, some, true);
+      return;
+    }
     const half = some.length >> 1;
     await cutAll(n, some.slice(0, half));
     await cutAll(n, some.slice(half));
@@ -173,7 +182,7 @@ export async function pushLines<T extends Line & { dx: number; by: unknown }>(
     let all = false;
     const next = await withPdfLib(dir, { ...p, path }, (doc) => {
       const page = doc.getPage(n - 1);
-      shown = shownOf(page.getCropBox(), page.getRotation().angle);
+      shown = pageView(page).shown;
       all = pushText(page, own).size === own.length;
     });
     const after = all ? await wordsOf(dir, next, n) : null;
@@ -197,6 +206,3 @@ export async function pushLines<T extends Line & { dx: number; by: unknown }>(
   }
   return { path, done };
 }
-
-const shownOf = (b: { width: number; height: number }, rot: number) =>
-  Math.abs(rot % 180) === 90 ? { w: b.height, h: b.width } : { w: b.width, h: b.height };

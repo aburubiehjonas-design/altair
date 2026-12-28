@@ -33,7 +33,13 @@ function Avis({ s, l, o, g }: { s: EtatEditeur; l: GestesLignes; o: GestesObjets
   const { sending, choisirImage } = o;
   return (
     <>
-      {mode === "corriger" && r && !r.lines.length && (
+      {mode === "corriger" && r?.noted && (
+        <Alert
+          tone="warning"
+          title="Le texte des tampons et des notes de cette page ne se corrige pas ici : changez-le dans le logiciel qui les a posés."
+        />
+      )}
+      {mode === "corriger" && r && !r.lines.length && !r.noted && (
         <Alert
           tone="warning"
           title={

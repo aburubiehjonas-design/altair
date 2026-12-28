@@ -75,6 +75,7 @@ import { fullPagePlacement, pageView } from "./geometry";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import { pdfwrite } from "./pdfwrite";
 import { plainFonts, type Written } from "./plain-font";
+import { drawnNotes, openBlocks, withoutNotes } from "./text-blocks";
 import { linePen, sentences, type Rewrite } from "./text-flow";
 import { withFoundTable } from "./xref-rescue";
 import {
@@ -922,7 +923,9 @@ async function placesOf(
   };
   const widthOf = async (e: Rewrite) => (await measure(e, pageOf(e.p))).width;
   // Page recadrée : les lignes se lisent sur la zone visible, comme dans l'éditeur.
-  const laid = await sentences(dir, p.viewPath, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
+  const noted = [...new Set(replaced.map((e) => e.p))].filter((n) => drawnNotes(doc.getPage(n - 1)).any);
+  const read = await withoutNotes(dir, p.viewPath, noted);
+  const laid = await sentences(dir, read, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
   return { ...laid, drawn };
 }
 
@@ -952,6 +955,7 @@ export async function applyEdits(
   const { tight, kept } = content;
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
+  p = await openBlocks(dir, p, replaced);
   const { pushes, places, crowded, drawn } = await placesOf(dir, p, replaced);
   const { path: cut, removed } = await removeLines(dir, p, replaced);
   // Une ligne seulement recouverte cacherait la suite de la phrase, si elle venait vers elle.
