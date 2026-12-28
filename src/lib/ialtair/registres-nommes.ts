@@ -1,0 +1,107 @@
+/**
+ * Questions sur un registre HACCP qui nomment quelque chose : un produit, un fournisseur, un poste, une personne ou un contrat
+ * (audit 360°, chantier 01, tour 110). Le nom est seulement lu ici : s'il n'est dans aucun registre, la question suit son chemin
+ * habituel.
+ */
+const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+
+export type Nomme =
+  | { quoi: "refroidi" | "origine" | "poste" | "servir"; nom: string }
+  | { quoi: "livraisons"; nom: string | null; temperature: boolean }
+  | { quoi: "contrat"; de: "labo" | "nuisibles" }
+  | { quoi: "formation" | "signature" };
+
+const ARTICLE = "(?:le |la |l |les |du |de la |de l |des |ce |cette |ces |mon |ma |mes |notre |nos )?";
+const DATE_FINALE =
+  / (?:hier|avant hier|aujourd hui|ce matin|ce midi|ce soir|cette semaine|ce mois(?: ci)?|en dernier|la derniere fois)$/;
+const CONSEIL = mot(
+  "comment|pourquoi|que faire|obligatoires?|oblige\\w*|faut|doit|dois|doivent|peut|combien de temps|prix|coute|cout|resilier",
+);
+
+const REFROIDI = new RegExp(
+  `^(?:est ce que )?${ARTICLE}(.+?) (?:a|ont|est|sont|a t elle|a t il) (?:(?:bien|deja|assez|ete) )*refroidie?s?$`,
+);
+const ORIGINES = [
+  new RegExp(
+    `^(?:qui|quels? fournisseurs?|quel est le fournisseur qui) (?:(?:nous|vous|m|t) )?(?:a|ont) (?:livre|fourni|apporte) ${ARTICLE}(.+)$`,
+  ),
+  new RegExp(
+    `^(?:de (?:chez )?(?:quels? fournisseurs?|qui)|d ou) (?:est ce que )?(?:vient|viennent|provient|proviennent) ${ARTICLE}(.+)$`,
+  ),
+  new RegExp(`^(?:on a |nous avons |j ai )?recu ${ARTICLE}(.+?) quand$`),
+  new RegExp(`^quand (?:a t on|on a|avons nous|est ce qu on a|j ai|ai je) recu ${ARTICLE}(.+)$`),
+  // « Le saumon est arrivé à quelle heure ? » donnait les commandes attendues (C01-424).
+  new RegExp(
+    `^${ARTICLE}(.+?) (?:est|sont|a ete|ont ete) (?:arrivee?s?|livree?s?|recue?s?) (?:quand|a quelle heure|quel jour)$`,
+  ),
+  new RegExp(`^(?:c est qui |quel est )?le fournisseur (?:du |de la |de l |des |de |d )(.+)$`),
+];
+const LIVRAISONS =
+  /(?<= |^)(?:receptions?|dernieres? livraisons?) (?:de chez |chez |de la |de l |du |des |de |d )(.+)$|^(.+?) (?:nous )?a livre quand$|^quand (?:est ce que )?(.+?) (?:nous )?a livre$/;
+const TEMPERATURE =
+  /(?<= |^)temperatures? (?:\w+ ){0,3}(?:(?:livraisons?|receptions?|camions?)(?: (?:de chez |chez |de la |de l |du |des |de |d )(.+))?)$/;
+const CAMION =
+  /^(?:le )?camion (?:de chez |chez |de la |de l |du |des |de |d )(.+?) (?:est|etait) a (?:combien|quelle temperature)$/;
+/** « Je peux servir la crème liquide ? » : la date de l'étiquette, jamais un avis sur le produit (C01-423). */
+const SERVIR = [
+  new RegExp(
+    `^(?:est ce que |est ce qu )?(?:je peux|on peut|puis je|peut on) (?:encore )?(?:servir|utiliser|vendre) ${ARTICLE}(.+)$`,
+  ),
+  new RegExp(
+    `^(?:est ce que )?${ARTICLE}(.+?) (?:est|sont|est elle|est il) (?:(?:encore|toujours) )?(?:bon(?:ne)?s?|utilisables?|perimee?s?)(?: jusqu a quand)?$`,
+  ),
+];
+const POSTES = [
+  /^(?:est ce que )?(?:le )?nettoyage (?:de la |de l |du |des |de |d )(.+?) (?:est|a ete|est il|a t il ete) (?:(?:bien|deja) )?(?:faite?|finie?|terminee?|a jour)$/,
+  new RegExp(
+    `^(?:est ce que )?${ARTICLE}(.+?) (?:est|sont|a ete|ont ete|est elle|est il) (?:(?:bien|deja) )?(?:nettoyee?s?|propres?)$`,
+  ),
+];
+
+/** Ce que la question nomme, ou `null`. */
+export function nommeDansRegistre(texte: string): Nomme | null {
+  const sansDate = texte.replace(DATE_FINALE, "");
+  const lire = (re: RegExp) => re.exec(sansDate)?.slice(1).find(Boolean)?.trim();
+  for (const re of SERVIR) {
+    const nom = lire(re);
+    if (nom) return { quoi: "servir", nom };
+  }
+  if (CONSEIL.test(texte)) return null;
+
+  // « Le contrat du labo se termine quand ? », « le numéro du labo ? » (C01-416).
+  const labo = mot("labos?|laboratoires?").test(texte);
+  const nuisibles = mot("nuisibles?|deratis\\w*|desinsectis\\w*").test(texte);
+  const fin = mot("termine\\w*|finit|fin|expire\\w*|expiration|echeance|jusqu a quand|renouvel\\w*|a jour|valable");
+  if ((labo || nuisibles) && mot("contrats?").test(texte) && fin.test(texte))
+    return { quoi: "contrat", de: labo ? "labo" : "nuisibles" };
+  if (
+    labo &&
+    mot("numeros?|telephones?|tel|coordonnees|contacts?|appeler|joindre").test(texte) &&
+    !/ lots?( |$)/.test(texte)
+  )
+    return { quoi: "contrat", de: "labo" };
+
+  // La personne est retrouvée ensuite dans l'équipe : sans nom connu, la question porte sur tout le monde (C01-417).
+  if (/(?<= |^)sign\w+ (?:\w+ ){0,3}hygiene(?= |$)/.test(texte)) return { quoi: "signature" };
+  if (mot("formee?s?|formations?|attestations?").test(texte) && mot("hygiene|haccp").test(texte))
+    return { quoi: "formation" };
+
+  const temperature = TEMPERATURE.exec(sansDate);
+  if (temperature) return { quoi: "livraisons", nom: temperature[1]?.trim() ?? null, temperature: true };
+  const camion = lire(CAMION);
+  if (camion) return { quoi: "livraisons", nom: camion, temperature: true };
+  const livraisons = lire(LIVRAISONS);
+  if (livraisons) return { quoi: "livraisons", nom: livraisons, temperature: false };
+  for (const re of ORIGINES) {
+    const nom = lire(re);
+    if (nom) return { quoi: "origine", nom };
+  }
+  const refroidi = lire(REFROIDI);
+  if (refroidi) return { quoi: "refroidi", nom: refroidi };
+  for (const re of POSTES) {
+    const nom = lire(re);
+    // « Qu'est-ce qui est propre hier ? » : une date passée a sa propre réponse.
+    if (nom && sansDate === texte.replace(/ aujourd hui$/, "")) return { quoi: "poste", nom };
+  }
+  return null;
+}
