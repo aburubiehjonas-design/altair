@@ -73,7 +73,8 @@ describe("HX-20 : vue de groupe HACCP", () => {
       await saveEquipment(H.ctx, null, { establishmentId: site, name: "Friteuse", kind: "friteuse", tempMax: "180" })
     ).id;
     const base = { organizationId: H.ctx.organizationId, establishmentId: site, recordedBy: H.ctx.userId };
-    const midi = (jours: number) => new Date(Date.parse(`${todayParis()}T11:00:00Z`) - jours * 86_400_000);
+    // Journée de service, comme les alertes : entre minuit et 4 h, la journée en cours est encore celle de la veille.
+    const midi = (jours: number) => new Date(Date.parse(`${serviceDay(new Date())}T11:00:00Z`) - jours * 86_400_000);
     // Le 7e jour compte, le 8e non : la page ouverte par le lien montre exactement ces lignes.
     await db.insert(schema.oilChecks).values([
       {
