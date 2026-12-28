@@ -205,3 +205,18 @@ describe("tours 127 et 128", () => {
     [["On a oublié de facturer un client"], /pas facturé/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("retours de la relecture (CA15-226, 228 et 229)", () => {
+  it.each([
+    [["Quel est le produit le plus ancien en stock ?"], /produit le plus ancien/],
+    [["Quelle bouteille est la plus ancienne en cave ?"], /produit le plus ancien/],
+    [["Qui est le salarié le plus ancien ?"], /^Ancienneté/],
+    [["Un client ne peut pas payer, il a oublié sa carte"], /ne peut pas payer/],
+    [["Un client a oublié sa carte chez lui"], /ne peut pas payer/],
+    [["Une cliente a oublié sa carte à table"], /carte bancaire d'un client oubliée/],
+    [["Le voyant est rouge après la coupure"], /voyant rouge/],
+    [["Le voyant du frigo est rouge après la coupure de courant"], /Coupure de courant|voyant rouge/],
+    [["Il y a eu une coupure cette nuit"], /Coupure de courant/],
+    [["Le temps partiel, combien de coupures ?"], /temps partiel/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});

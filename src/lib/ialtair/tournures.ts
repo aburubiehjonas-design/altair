@@ -2290,6 +2290,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:c est quoi|c est combien|quelle est|quoi comme) (?:une |la )?(?:bonne|normale|vraie) marge(?: brute)?$/,
     "quelle marge brute viser",
   ],
+  // « Il y a eu une coupure cette nuit » : le courant, et non une coupure d'horaires (CA15-229).
+  [
+    /^(?:(?:il y a|on a) (?:eu )?|j ai eu )(?:une )?(?:grosse |petite |longue )?coupure (?:cette nuit|hier soir|hier|ce matin|dans la nuit|pendant la nuit|dans le quartier|dans la rue)$/,
+    "coupure de courant",
+  ],
   // Tour 122. « On a coupé l'électricité » : quoi faire, et non la facture d'énergie.
   [
     /^(?:on (?:a|m a|nous a)|ils (?:ont|m ont|nous ont)|edf (?:a|m a|nous a)|enedis (?:a|m a|nous a)) (?:coupe|coupee) (?:l |le |notre |mon )?(?:electricite|courant)$/,

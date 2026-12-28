@@ -4084,6 +4084,38 @@ const USAGES: readonly RegleDite[] = [
       },
     },
   },
+  // « Le produit le plus ancien en stock » : un produit, et non un salarié (CA15-226).
+  {
+    si: [
+      mots("produits?|articles?|bouteilles?|aliments?|denrees?|marchandises?|ingredients?|stocks?|cave|frigo|reserve"),
+      mots("(?:plus|moins) (?:anciens?|anciennes?|vieux|vieilles?|vieille|recente?s?)"),
+    ],
+    sauf: mots(
+      "salariee?s?|employee?s?|equipe|contrats?|factures?|commandes?|livraisons?|clients?|fournisseurs?|releves?|avis|inventaires?|age",
+    ),
+    dit: {
+      titre: "Le produit le plus ancien en stock",
+      texte:
+        "Je ne peux pas classer vos produits du plus ancien au plus récent. Regardez les dates sur place : ce qui périme en premier se range devant et se sert en premier. Pour les produits entamés ou préparés avec une étiquette, demandez-moi « Quels produits périment bientôt ? ».",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  // « Le voyant est rouge après la coupure » : un appareil, et non une coupure d'horaires (CA15-229).
+  {
+    si: [
+      mots("voyants?|lumiere rouge|clignote\\w*"),
+      mots("coupures?|disjoncte\\w*|(?:plombs?|courant) (?:a |ont )?sautee?s?"),
+    ],
+    sauf: mots("combien|gaz"),
+    dit: {
+      titre: "Un voyant rouge après une coupure",
+      texte:
+        "Frigo ou congélateur : un voyant rouge dit souvent que l'intérieur est trop chaud. Mesurez les produits avant de servir, et gardez la porte fermée. Autre appareil : éteignez-le, attendez quelques minutes, puis rallumez-le. Si le voyant reste rouge, lisez la notice et appelez votre dépanneur. Une odeur de brûlé ou de la fumée : ne le rallumez pas et coupez le courant.",
+      page: { href: "/maintenance/panne", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
   // « Le client a oublié son portefeuille » : il ne peut pas payer, ou il l'a laissé à table (CA15-225).
   {
     si: [mots("clients?|clientes?|table"), mots("oubliee?s?"), mots("portefeuilles?|porte monnaie|moyen de paiement")],
@@ -5712,7 +5744,10 @@ const USAGES: readonly RegleDite[] = [
         "(?:oubliee?|laissee?|perdue?|laisse) (?:\\w+ ){0,2}(?:carte|cb)|(?:carte|cb) (?:\\w+ ){0,3}(?:oubliee?|laissee?|perdue?)",
       ),
     ],
-    sauf: mots("combien de|fidelite|vitale|menu|des vins|ma carte"),
+    // « Il ne peut pas payer, il a oublié sa carte » : elle est chez lui, et non chez vous (CA15-228).
+    sauf: mots(
+      "combien de|fidelite|vitale|menu|des vins|ma carte|pas (?:\\w+ )?(?:payer|regler)|chez (?:lui|elle|eux)|(?:a la|sa) maison|a l hotel|(?:sa|la) voiture",
+    ),
     dit: {
       titre: "La carte bancaire d'un client oubliée",
       texte:
@@ -7158,7 +7193,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("clients?|clientes?|table"),
       mots(
-        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?(?:payer|regler)|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|pas pu (?:payer|regler)|carte (?:est )?refusee|carte (?:ne )?passe pas",
+        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?(?:payer|regler)|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|pas pu (?:payer|regler)|carte (?:est )?refusee|carte (?:ne )?passe pas|oubliee? (?:\\w+ ){0,2}(?:carte|cb)(?: \\w+)? (?:chez (?:lui|elle|eux)|a la maison|a l hotel|dans sa voiture)",
       ),
     ],
     sauf: mots("combien|sans payer|terminal|tpe"),
