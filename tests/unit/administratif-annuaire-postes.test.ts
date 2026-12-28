@@ -129,3 +129,26 @@ describe("Société choisie dans l'annuaire public (C05-169)", () => {
     expect(tradeOnChoice({ trade: "", urgent: true }, null, { filledTrade: "", urgent: true }).urgent).toBe(true);
   });
 });
+
+describe("Poste écrit avec son type de contrat (C05-172)", () => {
+  it("retrouve la fiche du poste", () => {
+    for (const [position, title] of [
+      ["Chef de rang CDI", "Chef de rang"],
+      ["Serveuse (extra)", "Serveur"],
+      ["Commis de cuisine - temps partiel", "Commis de cuisine"],
+      ["Plongeur 35h", "Plongeur"],
+      ["Runneuse", "Serveur"],
+    ] as const)
+      expect(templateFor(position)?.title, position).toBe(title);
+    expect(templateFor("Extra")).toBeNull();
+    expect(templateFor("CDI")).toBeNull();
+  });
+  it("laisse passer d'abord la fiche écrite pour ce contrat", () => {
+    const sheets = [
+      { title: "Serveur", positions: [] },
+      { title: "Serveur extra", positions: [] },
+    ];
+    expect(sheetFor("Serveur extra", sheets)?.title).toBe("Serveur extra");
+    expect(sheetFor("Serveur CDD", sheets)?.title).toBe("Serveur");
+  });
+});
