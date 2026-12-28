@@ -977,6 +977,7 @@
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Audit 360°, chantier 13 (v0.910) : cybersécurité, C13-001 à C13-006 (droits individuels, état civil, masse salariale du rôle RH, refus propre en Marketing, rafale de connexions).
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
+- [x] Chantier appli Planning, tours 130 à 132 (v0.17350) : une fin de pause oubliée est signalée, rappelée avant le départ et jamais validée d'un coup.
 - [x] Chantier appli Planning, tours 128 et 129 (v0.3118) : un départ oublié la veille ne bloque plus l'arrivée à la borne.
 - [x] Chantier appli Planning, tours 125 à 127 (v0.3086) : départ oublié, le salarié dit son heure et le responsable l'ajoute d'un toucher.
 - [x] Chantier appli Planning, tours 121 à 124 (v0.3074) : date d'envoi des demandes en attente, et quoi faire quand la date est passée sans réponse.

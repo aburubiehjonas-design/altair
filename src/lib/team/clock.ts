@@ -149,6 +149,8 @@ export type ClockSession = {
   breakMinutes: number;
   workedMinutes: number | null;
   openBreak: boolean;
+  /** Longue pause close par le départ, ou juste avant : sans doute une fin de pause oubliée, tout le reste est décompté. */
+  breakUnended?: boolean;
   /** Pauses pointées : leur heure est connue, une pause prise la nuit n'est pas une heure de nuit (C02-205). */
   breaks: { start: Date; end: Date }[];
 };
@@ -156,6 +158,20 @@ export type ClockSession = {
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
 
 export const MISSING_OUT = "Départ non pointé";
+/**
+ * Fin de pause oubliée (appli Planning, tour 130) : jusqu'au départ, tout passait en pause, et la journée était reportée sans un
+ * mot avec quelques heures de moins. En dessous d'une heure, la personne est simplement partie pendant sa pause.
+ */
+export const UNENDED_BREAK_MINUTES = 60;
+/** « Reprendre » touché juste avant de partir : la fin de pause a été pointée après coup, le résultat est le même. */
+const LATE_BREAK_END_MINUTES = 5;
+
+/** Heure du début (« 14:00 ») d'une pause qui dure, sinon null : on le dit au salarié avant qu'il touche « Départ » (tour 131). */
+export function longBreakSince(last: ClockEventLite | null, now: Date): string | null {
+  return last?.kind === "break_start" && minutesBetween(last.at, now) >= UNENDED_BREAK_MINUTES
+    ? parisHHMM(last.at)
+    : null;
+}
 
 /**
  * Regroupe les pointages d'une journée en périodes de travail (arrivée → départ), pauses déduites.
@@ -169,15 +185,37 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
   const close = (end: Date | null) => {
     if (!cur) return;
     let breakMinutes = cur.breakMinutes,
-      openBreak = false;
+      openBreak = false,
+      breakUnended = false;
     if (cur.breakStart) {
       if (end) {
-        breakMinutes += minutesBetween(cur.breakStart, end);
+        const rest = minutesBetween(cur.breakStart, end);
+        breakUnended = rest >= UNENDED_BREAK_MINUTES;
+        if (breakUnended) issues.push(`Fin de pause non pointée (pause commencée à ${parisHHMM(cur.breakStart)})`);
+        breakMinutes += rest;
         cur.breaks.push({ start: cur.breakStart, end });
       } else openBreak = true;
+    } else if (end) {
+      const rest = cur.breaks.at(-1);
+      if (
+        rest &&
+        minutesBetween(rest.start, rest.end) >= UNENDED_BREAK_MINUTES &&
+        minutesBetween(rest.end, end) <= LATE_BREAK_END_MINUTES
+      ) {
+        breakUnended = true;
+        issues.push(`Fin de pause pointée juste avant le départ (pause commencée à ${parisHHMM(rest.start)})`);
+      }
     }
     const worked = end ? Math.max(0, minutesBetween(cur.start, end) - breakMinutes) : null;
-    sessions.push({ start: cur.start, end, breakMinutes, workedMinutes: worked, openBreak, breaks: cur.breaks });
+    sessions.push({
+      start: cur.start,
+      end,
+      breakMinutes,
+      workedMinutes: worked,
+      openBreak,
+      ...(breakUnended ? { breakUnended } : {}),
+      breaks: cur.breaks,
+    });
     cur = null;
   };
   for (const e of ev) {
