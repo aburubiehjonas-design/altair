@@ -32,6 +32,7 @@ import { straighten, tiltOfImage } from "./skew";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
+import { swept } from "./left-behind";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
 import { endedTiff, tiffDirs, unreadableTiff } from "./tiff-header";
 import { tiffPixels, tiffPlan } from "./tiff-read";
@@ -183,6 +184,10 @@ export async function withPdfLib(
   }
   // Vignettes rangées dans le fichier : elles montreraient encore la page d'avant, texte retiré compris.
   for (const page of doc.getPages()) page.node.delete(PDFName.of("Thumb"));
+  // Ancien contenu d'une page réécrite, image retirée : plus rien ne les appelle, mais pdf-lib les réécrirait tels quels.
+  // Polices, images et pages reprises sont d'abord écrites : jusque-là, rien ne les appelle encore.
+  await doc.flush();
+  await parMorceaux(swept(doc));
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
   // Un formulaire garde l'aspect de ses champs : pdf-lib redessinerait à sa façon ceux que personne n'a remplis.
   await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));

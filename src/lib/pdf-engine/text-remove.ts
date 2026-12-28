@@ -8,11 +8,13 @@
  */
 import { runEngine } from "./exec";
 import { withPdfLib } from "./helpers";
+import { parMorceaux } from "@/lib/files/par-morceaux";
+import { silenced } from "./left-behind";
 import { cutText, pushText } from "./page-objects";
 import type { PreparedPdf } from "./prepare";
 import { parseBbox } from "./redact";
 
-export type Line = { p: number; x: number; y: number; w: number; h: number };
+export type Line = { p: number; x: number; y: number; w: number; h: number; /** Texte de la ligne. */ o?: string };
 type Word = { x0: number; y0: number; x1: number; y1: number; text: string };
 
 /** Mots à cheval sur le bord d'une ligne corrigée, au plus. */
@@ -89,10 +91,20 @@ export async function removeLines<T extends Line>(
     if (!before) return false;
     let shown = { w: 0, h: 0 };
     let cut = 0;
-    const next = await withPdfLib(dir, { ...p, path }, (doc) => {
+    const next = await withPdfLib(dir, { ...p, path }, async (doc) => {
       const page = doc.getPage(n - 1);
       shown = shownOf(page.getCropBox(), page.getRotation().angle);
-      cut = cutText(page, some);
+      const { cuts, ids } = cutText(page, some);
+      cut = cuts;
+      if (cuts)
+        await parMorceaux(
+          silenced(
+            doc,
+            page,
+            ids,
+            some.flatMap((l) => l.o ?? []),
+          ),
+        );
     });
     if (!cut) return false;
     const after = await wordsOf(dir, next, n);

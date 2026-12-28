@@ -300,6 +300,16 @@ async function onlyPages(dir: string, p: PreparedPdf, guide: Guide | null, pages
   await qpdfOk(dir, ["--empty", "--pages", p.path, pages.join(","), "--", out], step);
 }
 
+/** Un fichier fait de zéro ne reprend pas les repères de lecture (titres, tableaux, description des images) : c'est dit. */
+async function untaggedNote(dir: string, pdfs: PreparedPdf[]): Promise<string[]> {
+  for (const p of pdfs)
+    if ((await readSettings(dir, p.path)).tagged)
+      return [
+        "Les repères pour lecteurs d'écran (titres, tableaux, description des images) ne sont pas repris : gardez l'original pour une personne malvoyante.",
+      ];
+  return [];
+}
+
 async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const pdfs: PreparedPdf[] = [];
   for (const [i, f] of inputs.entries()) {
@@ -331,6 +341,7 @@ async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       marked
         ? "Un signet mène au début de chaque document ; leurs propres signets sont gardés."
         : "Document trop lourd pour y remettre les signets.",
+      ...(await untaggedNote(dir, pdfs)),
     ],
     engines: ["qpdf"],
   };
@@ -370,7 +381,11 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   });
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-pages.zip`),
-    notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`, ...leftBehind(p)],
+    notes: [
+      `${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`,
+      ...leftBehind(p),
+      ...(await untaggedNote(dir, [p])),
+    ],
     engines: ["qpdf"],
   };
 }

@@ -11,6 +11,7 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNumber,
   PDFHexString,
   type PDFObject,
   PDFRawStream,
@@ -622,11 +623,46 @@ function setContent(page: PDFPage, bytes: Uint8Array, cuts: { start: number; end
 }
 
 /**
+ * Passages balisés (`BDC` … `EMC`) d'où part un des morceaux `cuts`, rangés par place : leurs numéros dans les repères de lecture, et
+ * leur balise récrite sans le texte de remplacement qu'elle porte (lu à voix haute, il dirait encore l'ancien texte). Règle pure.
+ */
+export function marksAround(b: Uint8Array, cuts: { start: number }[]) {
+  const ids = new Set<number>();
+  const names = new Set<string>();
+  const tags: { start: number; end: number; text: string }[] = [];
+  const open: { from: Operator; seen: boolean }[] = [];
+  let next = 0;
+  for (const o of operators(b)) {
+    if (next >= cuts.length) break;
+    if (o.name === "BDC" || o.name === "BMC") open.push({ from: o, seen: false });
+    else if (o.name === "EMC") open.pop();
+    if (o.start < cuts[next]!.start) continue;
+    next++;
+    // Un passage déjà vu l'est avec tous ceux qui le contiennent.
+    for (let i = open.length - 1; i >= 0 && !open[i]!.seen; i--) {
+      const { from } = open[i]!;
+      open[i]!.seen = true;
+      if (from.name !== "BDC") continue;
+      const raw = Buffer.from(b.subarray(from.start, from.end)).toString("latin1");
+      const id = /\/MCID\s*(\d+)/.exec(raw)?.[1];
+      if (id) ids.add(Number(id));
+      const last = from.args.at(-1)?.s ?? "";
+      if (!raw.includes("<<") && last.startsWith("/")) names.add(last.slice(1));
+      if (/\/(?:ActualText|Alt|E)\s*[(<]/.test(raw)) {
+        const tag = from.args[0]?.s.startsWith("/") ? from.args[0].s : "/Span";
+        tags.push({ start: from.start, end: from.end, text: ` ${tag} ${id ? `<</MCID ${id}>> BDC` : "BMC"} ` });
+      }
+    }
+  }
+  return { ids, names, tags };
+}
+
+/**
  * Retire du contenu de la page les lettres écrites dans un des cadres (fractions de la page affichée) ; un texte dont la
  * police ne dit pas ses chasses part en entier, s'il commence dans le cadre. Renvoie le nombre de textes touchés. À vérifier
- * ensuite sur le texte lu.
+ * ensuite sur le texte lu. `ids` : numéros des passages touchés dans les repères de lecture.
  */
-export function cutText(page: PDFPage, lines: FracBox[]): number {
+export function cutText(page: PDFPage, lines: FracBox[]): { cuts: number; ids: Set<number> } {
   const { box, rot, shown } = pageView(page);
   const bytes = pageContentBytes(page);
   const [mx, my] = [2 / shown.w, 1 / shown.h];
@@ -639,8 +675,23 @@ export function cutText(page: PDFPage, lines: FracBox[]): number {
     const gone = new Set<unknown>(parts.filter((p) => "hex" in p && inside(p, 0)));
     return gone.size ? [{ start, end, text: ` ${leave} ${showWithout(parts, gone)} ` }] : [];
   });
-  if (cuts.length) setContent(page, bytes, cuts);
-  return cuts.length;
+  const { ids, names, tags } = marksAround(bytes, cuts);
+  // Balises rangées dans les ressources de la page, sous un nom.
+  const props = names.size ? page.node.Resources()?.lookup(PDFName.of("Properties")) : null;
+  for (const name of props instanceof PDFDict ? names : []) {
+    const own = (props as PDFDict).lookup(PDFName.of(name));
+    if (!(own instanceof PDFDict)) continue;
+    const id = own.lookup(PDFName.of("MCID"));
+    if (id instanceof PDFNumber) ids.add(id.asNumber());
+    for (const k of ["ActualText", "Alt", "E"]) own.delete(PDFName.of(k));
+  }
+  if (cuts.length)
+    setContent(
+      page,
+      bytes,
+      [...cuts, ...tags].sort((a, b) => a.start - b.start),
+    );
+  return { cuts: cuts.length, ids };
 }
 
 /**
