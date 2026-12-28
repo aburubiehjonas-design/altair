@@ -105,7 +105,9 @@ async function operationsAClasser(d: Demande): Promise<Bloc> {
     certitude: connues ? "sure" : "absente",
     ...tableauMouvements(d, lignes),
     aSavoir: lignes.length
-      ? ["Une règle classe toutes les opérations qui portent le même mot : Banque › Comptes, « Règles de classement »."]
+      ? [
+          "Une règle classe toutes les opérations qui portent le même mot : Finance › Trésorerie › Comptes et règles, « Règles de classement ».",
+        ]
       : [],
     ...origine(d, lus),
     ...(lignes.some((x) => x.source === "releves")

@@ -93,7 +93,7 @@ export const NOT_PROVIDED = "Non renseigné";
 export const UNCLASSIFIED = "Non classé";
 
 const v2Reason = (col: string) =>
-  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (Ventes › Formats acceptés).`;
+  `Votre fichier de caisse ne donne pas cette information : il faut la colonne ${col} (page « Import des ventes »).`;
 export const SALES_UNAVAILABLE: readonly { key: string; label: string; reason: string }[] = [
   { key: "hour", label: "Ventes par heure", reason: v2Reason("« heure »") },
   {
@@ -109,13 +109,14 @@ export const SALES_UNAVAILABLE: readonly { key: string; label: string; reason: s
 export const FAMILY_UNAVAILABLE = {
   key: "family",
   label: "Ventes par famille",
-  reason: "Aucune famille de reporting configurée : configurez les familles dans Ventes › Réglages.",
+  reason:
+    "Aucune famille de reporting configurée : configurez les familles dans Réglages › Modules, « Familles et services ».",
 };
 export const FAMILY_NO_RULES = {
   key: "family",
   label: "Ventes par famille",
   reason:
-    "Familles créées mais aucune correspondance catégorie ou produit : ajoutez les correspondances dans Ventes › Réglages.",
+    "Familles créées mais aucune correspondance catégorie ou produit : ajoutez les correspondances dans Réglages › Modules, « Familles et services ».",
 };
 
 /** Clé normalisée d'un libellé (familles, catégories) : sans accents, minuscules, espaces repliés. */

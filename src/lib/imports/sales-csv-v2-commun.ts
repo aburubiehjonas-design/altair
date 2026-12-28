@@ -112,7 +112,7 @@ export const SALES_V2_COLUMNS: readonly SalesColumnDoc[] = [
     name: "service",
     required: "non",
     description:
-      "Service tel que noté par la caisse (Midi, Soir, Brunch…). Si absent, ALTAIR le déduit de l'heure selon les horaires réglés dans Ventes › Réglages.",
+      "Service tel que noté par la caisse (Midi, Soir, Brunch…). Si absent, ALTAIR le déduit de l'heure selon les horaires réglés dans Réglages › Modules, « Familles et services ».",
     example: "Midi",
   },
   {
@@ -132,7 +132,7 @@ export const SALES_V2_COLUMNS: readonly SalesColumnDoc[] = [
     name: "categorie",
     required: "non",
     description:
-      "Catégorie de la caisse (Cuisine, Boissons…). Les familles de reporting se règlent dans Ventes › Réglages.",
+      "Catégorie de la caisse (Cuisine, Boissons…). Les familles de reporting se règlent dans Réglages › Modules, « Familles et services ».",
     example: "Cuisine",
   },
   {
