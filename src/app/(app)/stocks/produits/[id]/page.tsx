@@ -17,6 +17,7 @@ import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
 import { serviceDay } from "@/lib/team/clock";
+import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker } from "../../family-picker";
