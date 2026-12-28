@@ -114,6 +114,8 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
     ["Est-ce qu'on est mieux que le mois dernier en hygiène ?", "bilan"],
     ["Quels sont les écarts les plus fréquents ?", "ecarts"],
     ["Combien d'écarts par mois ?", "ecarts"],
+    ["Qu'est-ce qu'on a jeté hier ?", "sortis"],
+    ["Quels produits sont finis ?", "sortis"],
     ["On a fait combien de relevés hier ?", "releves"],
     ["Quand est-ce qu'on a vérifié la sonde pour la dernière fois ?", "thermometres"],
     ["Quels plats ont été mal cuits ?", "plats"],
@@ -124,11 +126,13 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
     const t = normaliser(q);
     expect(registreDemande(enClair(t, true) ?? t)).toBe(registre);
   });
-  it.each(["Quel est le taux de TVA ?", "Combien d'écarts de caisse par mois ?", "Quels plats ont été vendus ?"])(
-    "laisse aux autres sujets : %s",
-    (q) => {
-      const t = normaliser(q);
-      expect(registreDemande(enClair(t, true) ?? t)).toBeNull();
-    },
-  );
+  it.each([
+    "Quel est le taux de TVA ?",
+    "Combien d'écarts de caisse par mois ?",
+    "Quels plats ont été vendus ?",
+    "Combien on a jeté ce mois-ci ?",
+  ])("laisse aux autres sujets : %s", (q) => {
+    const t = normaliser(q);
+    expect(registreDemande(enClair(t, true) ?? t)).toBeNull();
+  });
 });

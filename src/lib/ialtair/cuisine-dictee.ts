@@ -11,6 +11,11 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:quels? (?:produits?|trucs?) (?:je|on|il) (?:doi|dois|doit|faut) (?:jete|jeter)|(?:il )?y a quoi a (?:jeter|jete)|quoi a (?:jeter|jete)|(?:montre moi |donne moi |voir )?(?:les |des )?(?:produits?|trucs?) (?:perimes?|a jeter))$/,
     () => "quels produits je dois jeter",
   ],
+  // « La crème a été jetée ? », « qui a jeté la crème ? » : l'étiquette de ce produit dit s'il est sorti (C01-457).
+  [
+    /^(?:est ce que )?(?:le |la |les |l )(?!clients?|personnes?|equipe)([a-z]+(?: [a-z]+){0,2}) (?:a|ont) (?:bien |deja )?ete jetee?s?$|^(?:qui|quand (?:est ce qu )?on) a jete (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `c est quand la dlc de la ${m[1] ?? m[2]}`,
+  ],
   // Tour 117 (C01-449 à C01-452) : ces questions donnaient les ventes, le planning ou le prix d'un produit.
   [
     new RegExp(

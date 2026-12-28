@@ -19,7 +19,7 @@ import { badProductsRefused } from "@/lib/services/haccp/reception-haccp";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { datesLimites } from "@/lib/services/steering/ialtair-achats";
+import { datesLimites, pertes } from "@/lib/services/steering/ialtair-achats";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
 import * as controle from "@/lib/services/steering/ialtair-registres-controle";
@@ -563,6 +563,13 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     },
     oublis: async () => [await haccpOublis(d, d.periode ?? lirePeriode("7 derniers jours", jourHaccp)!)],
     temoins: async () => [await suivis.temoins(d)],
+    // Les pertes du stock en plus, pour qui peut les voir : les deux saisies ne se recouvrent pas toujours.
+    sortis: async () => {
+      const notes = await suivis.sortis(d);
+      if (/(?<= |^)finie?s?(?= |$)/.test(d.texte) || sujetPermis(ctx, vue.view, "stock") !== "oui") return [notes];
+      const perdus = await pertes({ ...d, today, periode: d.periode ?? lirePeriode("7 derniers jours", today) });
+      return perdus.certitude === "absente" ? [notes] : [notes, perdus];
+    },
     huiles: async () => [await huiles(d)],
     clos: async () => [await ecartsClos(d)],
     a_relever: async () => [await haccp({ ...d, texte: "temperatures", ecrit: "temperatures", periode: null })],

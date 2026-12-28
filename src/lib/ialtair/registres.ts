@@ -28,6 +28,7 @@ export type Registre =
   | "bilan"
   | "oublis"
   | "temoins"
+  | "sortis"
   | "huiles";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
@@ -102,6 +103,13 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     dit: /(?<= |^)(?:bilan|resume|point|recap\w*|synthese|compte rendu) (?:de l |du |de |d |sur l )?(?:haccp|hygiene)(?= |$)|^(?:on a (?:fait|note) )?combien de controles(?: haccp| d hygiene)?(?: (?:a t on|on a|avons nous|ont ete))?(?: (?:faits?|notes?))?(?: haccp| en hygiene)? (?:aujourd hui|hier|ce matin|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier)$/,
     sauf: mot(
       "comment|exemple|modele|imprimer|envoyer|urssaf|caisse|du lundi|recoi\\w*|recevoir|mails?|notifications?|(?:des|re)?activer|arreter|supprimer",
+    ),
+  },
+  {
+    // « Qu'est-ce qu'on a jeté hier ? » ne lisait que les pertes du stock, jamais les produits notés « Jeté » en cuisine (C01-456).
+    id: "sortis",
+    dit: new RegExp(
+      `^(?:qu est ce qu(?: on|e j|e l equipe)? a(?:i)? jete|quels? produits? (?:a|ont|sont|on a) (?:ete )?(?:jetee?s?|notes? (?:jetes?|finis?)|finis?)|(?:combien de|les) (?:produits?|preparations?|etiquettes?) (?:on a |ont ete |notee?s? )?(?:jetee?s?|finie?s?))(?: en cuisine)?${DATE}$`,
     ),
   },
   {
