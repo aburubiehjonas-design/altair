@@ -6,7 +6,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
-import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
+import { saveClosure } from "@/lib/services/haccp/haccp-now";
+import { lostToClosure, openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
@@ -165,5 +166,25 @@ describe("« Fini » ou « Jeté »", () => {
     expect(await plusTard()).toBe(1);
     await noterSortie(A.ctx, [id], "jete");
     expect(await plusTard()).toBe(0);
+  });
+
+  it("veille de fermeture : un produit fini ou jeté n'est plus annoncé comme perdu (CA01-11)", async () => {
+    const veille = new Date("2026-04-14T10:00:00+02:00");
+    const poser = async (productLabel: string) =>
+      (
+        await recordTrace(
+          A.ctx,
+          { establishmentId: est, productLabel, usage: "ouverture", dlc: "2026-04-16", lotNumber: "L2" },
+          null,
+          db,
+          veille,
+        )
+      ).id;
+    const [parti] = [await poser("Coulis"), await poser("Pesto")];
+    await saveClosure(A.ctx, est, { from: "2026-04-15", to: "2026-04-18", label: "Congés" });
+    const perdus = async () => (await lostToClosure(A.ctx, [est], veille)).flatMap((x) => x.names);
+    expect(await perdus()).toEqual(["Coulis", "Pesto"]);
+    await noterSortie(A.ctx, [parti], "fini");
+    expect(await perdus()).toEqual(["Pesto"]);
   });
 });
