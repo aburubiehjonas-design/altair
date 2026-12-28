@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre";
+import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";

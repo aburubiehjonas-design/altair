@@ -33,7 +33,7 @@ import {
   sendSheetWithContract,
 } from "@/lib/services/administratif/administratif-postes";
 import { saveMailSettings } from "@/lib/services/core/mail";
-import { SignatureError } from "@/lib/services/team/signatures";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
 import { createEmployee } from "@/lib/services/team/team";
 import { NotFoundError } from "@/lib/errors";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -27,15 +27,10 @@ import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { yearCounters } from "@/lib/services/finance/month-close-annee";
 import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uninvoiced-deliveries";
-import {
-  getOperatingResult,
-  getSalesMetrics,
-  getTicketMetrics,
-  goodsAndRevenue,
-  loadOperatingInputs,
-  operatingResultFromInputs,
-  validatedInventorySnapshots,
-} from "@/lib/services/steering/reporting";
+import { getOperatingResult, goodsAndRevenue } from "@/lib/services/steering/reporting";
+import { getSalesMetrics, getTicketMetrics } from "@/lib/services/steering/reporting-ventes";
+import { loadOperatingInputs, validatedInventorySnapshots } from "@/lib/services/steering/reporting-entrees";
+import { operatingResultFromInputs } from "@/lib/services/steering/reporting-resultat";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
 import { payrollToConfirm } from "@/lib/services/team/payroll";

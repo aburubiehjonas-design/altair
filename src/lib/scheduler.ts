@@ -5,7 +5,7 @@ import { noteSchedulerPass, recordIncidents } from "@/lib/services/platform/plat
 import { passFailure, safeTaskError } from "@/lib/platform/incidents";
 import { pool } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
-import { runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
+import { runXhsReminders } from "@/lib/services/marketing/xiaohongshu-auto";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { info, type SchedulerStep } from "@/lib/scheduler-commun";
 import { etapesTerrain } from "@/lib/scheduler-etapes-terrain";

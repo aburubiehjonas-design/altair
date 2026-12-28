@@ -12,7 +12,8 @@ import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { birthdayNear } from "@/lib/marketing/rules";
-import { loadCustomer, notRefusedElsewhere } from "@/lib/services/reservations/customers";
+import { loadCustomer } from "@/lib/services/reservations/customers-commun";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers-effacement";
 import { visitNotStamped } from "@/lib/services/reservations/visits";
 
 export const UPCOMING_DAYS = 14;

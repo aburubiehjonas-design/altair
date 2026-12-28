@@ -19,7 +19,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { cleaningDueBy, dueBeforeCreation } from "@/lib/haccp/now";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
-import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { optText, type Tx, isUuid } from "@/lib/services/haccp/haccp-routines-commun";
 

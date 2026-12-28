@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { inviteMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import { NotificationError, membersWith } from "@/lib/services/core/notification-commun";
 import { deliverPendingPush, pushKeys } from "@/lib/services/core/notification-envois";
 import {

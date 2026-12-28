@@ -17,13 +17,9 @@ import type { MetaFetcher } from "@/lib/social/meta";
 import { ALREADY_TOLD } from "@/lib/social/deja-dit";
 import { parisDay } from "@/lib/social/rules";
 import { CLOSED_THAT_DAY, postWarningsUnchecked, socialInsights } from "@/lib/services/marketing/social-insights";
-import {
-  linkXhsAccount,
-  listXhsPosts,
-  prepareXhsPosts,
-  runXhsReminders,
-  saveXhsSettings,
-} from "@/lib/services/marketing/xiaohongshu";
+import { linkXhsAccount, saveXhsSettings } from "@/lib/services/marketing/xiaohongshu";
+import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu-publications";
+import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu-auto";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2027-02-09T08:00:00Z"); // mardi, 9 h à Paris, cinq jours avant la Saint-Valentin

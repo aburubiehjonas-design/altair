@@ -6,14 +6,10 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  CustomerError,
-  anonymizeCustomer,
-  mergeCustomers,
-  setConsent,
-  updateCustomer,
-  type CustomerInput,
-} from "@/lib/services/reservations/customers";
+import { CustomerError } from "@/lib/services/reservations/customers-commun";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
+import { mergeCustomers } from "@/lib/services/reservations/customers-doublons";
+import { setConsent, updateCustomer, type CustomerInput } from "@/lib/services/reservations/customers";
 import type { FormState } from "@/components/ui/action-form";
 import {
   LoyaltyError,

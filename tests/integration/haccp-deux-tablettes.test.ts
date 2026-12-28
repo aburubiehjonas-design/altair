@@ -13,7 +13,8 @@ import {
 import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
-import { closeCorrectiveAction, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
 import { saveContract } from "@/lib/services/haccp/pest-control";
 import { recordLabVisit, saveLabContract, setLabResult } from "@/lib/services/haccp/lab-sampling";
 import {

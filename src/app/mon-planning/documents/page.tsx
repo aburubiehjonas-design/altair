@@ -1,7 +1,7 @@
 import { deMois } from "@/lib/home/dates";
 import Link from "next/link";
 import { Download, Eye, FileText, PenLine } from "lucide-react";
-import { mySignatures } from "@/lib/services/team/signatures";
+import { mySignatures } from "@/lib/services/team/signatures-signataire";
 import { myProfile } from "@/lib/services/team/employee-space";
 import { todayParis } from "@/lib/web/scope";
 import { contractChains, endedChains } from "@/lib/team/hr";

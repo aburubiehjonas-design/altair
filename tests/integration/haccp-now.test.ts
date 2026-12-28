@@ -17,7 +17,7 @@ import {
   saveHaccpDaySettings,
   saveWitnessSamples,
 } from "@/lib/services/haccp/haccp-now";
-import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

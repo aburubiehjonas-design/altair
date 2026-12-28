@@ -16,7 +16,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { alertDetail, listeCourte, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
 import { lotsSaisis, sameLotKey } from "@/lib/haccp/lot-number";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { searchImportedLot } from "@/lib/services/haccp/haccp-import";

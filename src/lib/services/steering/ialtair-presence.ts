@@ -41,7 +41,7 @@ import { isActiveOn } from "@/lib/team/hr";
 import { absenceLabel } from "@/lib/team/planning";
 import { workRegime } from "@/lib/team/heures-legales";
 import { paidLeaveThresholdMinutes, splitBeyondContract } from "@/lib/team/payroll";
-import { weekMinutes } from "@/lib/services/team/transport";
+import { weekMinutes } from "@/lib/services/team/transport-commun";
 import { timesheetDays } from "@/lib/team/timesheet";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
 import {

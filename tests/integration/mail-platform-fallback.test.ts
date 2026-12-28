@@ -16,7 +16,7 @@ import {
   teamMailConfig,
 } from "@/lib/services/core/mail";
 import { canResend, deliverOutbox, retryFailedMails } from "@/lib/services/core/mail-envoi";
-import { inviteMember, resendInvite } from "@/lib/services/account/members";
+import { inviteMember, resendInvite } from "@/lib/services/account/members-invitations";
 import { runBounces } from "@/lib/services/core/mail-retours";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { getPreferences } from "@/lib/services/core/notification-preferences";

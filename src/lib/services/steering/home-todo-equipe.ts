@@ -14,7 +14,7 @@ import {
   weeksToPublish,
 } from "@/lib/services/team/team-waiting";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
-import { mySignatures } from "@/lib/services/team/signatures";
+import { mySignatures } from "@/lib/services/team/signatures-signataire";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
 /** À surveiller dans chaque restaurant, puis la fin de mois à envoyer à la comptable. */

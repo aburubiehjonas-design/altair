@@ -7,18 +7,11 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { AccountError, confirmOwnPassword } from "@/lib/services/account/account";
-import {
-  MemberError,
-  transferOwnership,
-  inviteMember,
-  memberResetLink,
-  removeMember,
-  resendInvite,
-  resetMemberPermissions,
-  applyJobProfile,
-  setMemberPermissions,
-  updateMember,
-} from "@/lib/services/account/members";
+import { MemberError } from "@/lib/services/account/members-commun";
+import { transferOwnership } from "@/lib/services/account/members-transfert";
+import { inviteMember, memberResetLink, resendInvite } from "@/lib/services/account/members-invitations";
+import { removeMember, updateMember } from "@/lib/services/account/members";
+import { resetMemberPermissions, applyJobProfile, setMemberPermissions } from "@/lib/services/account/members-droits";
 import { stoppedDevicesOf } from "@/lib/services/account/tablets";
 import { logged } from "@/lib/fallback";
 import { MODULE_ROLES } from "@/lib/auth/module-roles";

@@ -7,7 +7,7 @@ import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { getSupplier, listSupplierFamilies } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listInvoices } from "@/lib/services/purchasing/purchases";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { listOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { supplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";

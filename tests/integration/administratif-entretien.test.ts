@@ -7,14 +7,11 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
-import {
-  servicesToPlan,
-  recordIntervention,
-  reportIssue,
-  saveEquipmentDetails,
-  issuesTakenBy,
-  setIssueStatus,
-} from "@/lib/services/compliance/maintenance";
+import { servicesToPlan, saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { issuesTakenBy } from "@/lib/services/compliance/maintenance-lecture";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";

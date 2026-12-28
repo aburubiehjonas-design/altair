@@ -7,19 +7,10 @@ import { addTransport } from "@/lib/services/team/employee-file";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
-import {
-  TransportError,
-  addPass,
-  declareNoPass,
-  deletePass,
-  myTransport,
-  reviewPass,
-  runTransportReminders,
-  sendTransportRequests,
-  submitMyPass,
-  transportBoard,
-  withdrawMyPass,
-} from "@/lib/services/team/transport";
+import { TransportError } from "@/lib/services/team/transport-commun";
+import { addPass, deletePass, reviewPass, transportBoard } from "@/lib/services/team/transport";
+import { declareNoPass, myTransport, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport-salarie";
+import { runTransportReminders, sendTransportRequests } from "@/lib/services/team/transport-relances";
 import { closeMonth, monthCloseView } from "@/lib/services/finance/month-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";

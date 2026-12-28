@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { signInputSchema } from "@/lib/services/team/signatures";
+import { signInputSchema } from "@/lib/services/team/signatures-signataire";
 
 const fichiers = (d: string): string[] =>
   readdirSync(d, { withFileTypes: true }).flatMap((e) =>

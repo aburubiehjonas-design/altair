@@ -11,7 +11,8 @@ import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { anonymizeCustomer, createCustomer } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
+import { createCustomer } from "@/lib/services/reservations/customers";
 import { CUSTOMER_EXPORT_TABLES, EMPLOYEE_EXPORT_TABLES } from "@/lib/services/compliance/privacy-export-commun";
 import { PrivacyError } from "@/lib/services/compliance/privacy-commun";
 import {

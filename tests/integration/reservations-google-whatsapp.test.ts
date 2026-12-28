@@ -21,7 +21,7 @@ import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/service
 import { getGoogleButton, placeGoogleButton, removeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { getWhatsapp, saveContactPhone } from "@/lib/services/marketing/whatsapp";
-import { anonymizeCustomer } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);

@@ -9,7 +9,7 @@ import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { addReview } from "@/lib/services/marketing/reputation";

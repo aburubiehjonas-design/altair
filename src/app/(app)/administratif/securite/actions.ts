@@ -17,18 +17,20 @@ import {
 } from "@/lib/services/compliance/registers";
 import {
   addAccident,
+  cancelAccident,
+  correctAccident,
+  eraseOldAccidents,
+  restoreAccident,
+  sameAccident,
+} from "@/lib/services/administratif/administratif-registre-accidents";
+import {
   addSafetyDevices,
   alreadyPlaced,
   archiveSafetyDevice,
-  cancelAccident,
-  correctAccident,
   deviceLocations,
-  eraseOldAccidents,
-  restoreAccident,
   restoreSafetyDevice,
-  sameAccident,
   updateSafetyDevice,
-} from "@/lib/services/administratif/administratif-registre";
+} from "@/lib/services/administratif/administratif-registre-equipements";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
 import { correctGear, markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import {

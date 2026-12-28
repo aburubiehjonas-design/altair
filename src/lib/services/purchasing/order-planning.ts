@@ -25,7 +25,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { stockLevels, type StockRow } from "@/lib/services/purchasing/stocks-niveaux";
-import { offerPricesForSuppliers, type OfferPrice } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesForSuppliers, type OfferPrice } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 
 /** Fenêtre de ventes qui sert de base à la prévision de consommation. */

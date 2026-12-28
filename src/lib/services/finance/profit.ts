@@ -44,14 +44,13 @@ import {
 import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
 import { listSales } from "@/lib/services/finance/sales";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
+import { loadOperatingInputs, type OperatingInputs } from "@/lib/services/steering/reporting-entrees";
 import {
-  loadOperatingInputs,
   booksSales,
   operatingResultFromInputs,
   operatingResultKept,
   readyInputs,
-  type OperatingInputs,
-} from "@/lib/services/steering/reporting";
+} from "@/lib/services/steering/reporting-resultat";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { souffleur } from "@/lib/web/souffleur";
 import { TtlCache } from "@/lib/cache/ttl";

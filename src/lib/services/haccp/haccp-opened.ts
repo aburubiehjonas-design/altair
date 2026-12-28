@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
 import { addDaysIso } from "@/lib/haccp/kitchen-labels";
-import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);

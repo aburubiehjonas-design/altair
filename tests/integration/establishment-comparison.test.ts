@@ -21,8 +21,8 @@ import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 /** Personne dont le résumé ne peut pas être préparé (C16-191). */
 const broken = vi.hoisted(() => ({ userId: "" }));
-vi.mock("@/lib/services/purchasing/supplier-control", async (original) => {
-  const real = await original<typeof import("@/lib/services/purchasing/supplier-control")>();
+vi.mock("@/lib/services/purchasing/supplier-control-ecarts", async (original) => {
+  const real = await original<typeof import("@/lib/services/purchasing/supplier-control-ecarts")>();
   return {
     ...real,
     supplierGaps: (...a: Parameters<typeof real.supplierGaps>) => {

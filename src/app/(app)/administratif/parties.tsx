@@ -9,7 +9,7 @@ import { type listJobSheets } from "@/lib/services/administratif/administratif-p
 import { type salesGuide } from "@/lib/services/administratif/administratif-ventes";
 import { type monthGoal } from "@/lib/services/administratif/administratif-objectifs";
 import { type registerDigest } from "@/lib/services/administratif/administratif-registre";
-import { type listIssues } from "@/lib/services/compliance/maintenance";
+import { type listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { pieceAction } from "@/lib/administratif/piece-action";
 import { euros, monthTitle } from "@/lib/administratif/objectives";
 import { type listPostings } from "@/lib/services/compliance/compliance-postings";
