@@ -5,7 +5,7 @@ import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { securiteDite } from "@/lib/ialtair/securite-dites";
 import { regleSecurite } from "@/lib/ialtair/securite-regles";
