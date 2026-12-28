@@ -294,6 +294,16 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     const own = await planningCostStrip(A.ctx, other, monday);
     expect(own.days[0]!.budget).toEqual(shut);
     expect(own.week.budget).toEqual({ value: "6000.00", source: "prevision" });
+    // C07-197 : fermé le dimanche dans HACCP, ouvert le lundi : suivi tout de suite, sans attendre six semaines de ventes.
+    await db
+      .insert(schema.haccpDaySettings)
+      .values({ organizationId: A.org.id, establishmentId: other, closedWeekdays: [6] });
+    await setWeekBudget(A.ctx, other, monday, { salesForecastHt: "6000" });
+    const changed = (await planningCostStrip(A.ctx, other, monday)).days.map((d) => d.budget);
+    expect(changed[6]).toEqual(shut);
+    expect(changed[0]).toMatchObject({ value: "1000.00", source: "semaine" });
+    await setWeekBudget(A.ctx, other, monday, { salesForecastHt: "" });
+    await db.delete(schema.haccpDaySettings);
     // Budget du mois, rôle sans la Finance : 26 000 € sur 26 jours d'ouverture (31 moins quatre lundis et le 8).
     await saveBudget(A.ctx, { establishmentId: other, month: "2026-12", revenueHt: "26000" });
     const chef = await planningCostStrip(as("chef"), other, "2026-12-07");

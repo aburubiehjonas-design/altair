@@ -235,9 +235,10 @@ function connus() {
 
 /** La famille du message recopié, ou `null` si la phrase ne ressemble à aucun message d'ALTAIR. */
 export function redMessage(q: string): RedMessage | null {
-  // « donnez-moi la liste des salariés » : une demande, pas un message.
+  // « donnez-moi la liste des salariés », « qui s'occupe de cet avis » : une demande, pas un message.
   const asked = lire(q);
-  if (/^[a-z]+ez moi /.test(asked)) return null;
+  if (/^[a-z]+ez moi |^(?:qui|que|quoi|quand|comment|pourquoi|combien|quels?|quelles?|ou est|est ce que) /.test(asked))
+    return null;
   const dits = motsDe(asked);
   // Un nom entre guillemets change d'un message à l'autre : il ne compte pas contre la ressemblance.
   const hors = motsDe(lire(q.replace(/«[^»]*»/g, " ")));

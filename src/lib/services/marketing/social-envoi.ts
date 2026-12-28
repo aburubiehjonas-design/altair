@@ -205,6 +205,7 @@ async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
       mediaIds: p.mediaIds,
       day: parisDay(now),
       announced: { text: p.caption, preparedOn: parisDay(p.createdAt) },
+      written: { text: p.caption, at: p.createdAt },
     },
     dbx,
   );

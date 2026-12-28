@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 19, tours 174 et 175 : « par couvert », « compare les deux », midi face au soir, jours fériés, croissance et marge de sécurité (C19-455 à C19-464). */
+/** Audit 360°, chantier 19, tours 174 à 178 : « par couvert », « compare les deux », midi face au soir, jours fériés, croissance et marge de sécurité (C19-455 à C19-468). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -162,5 +162,38 @@ describe("Croissance, sorties d'argent et marge de sécurité (C19-462 à C19-46
   });
   it("« IS à payer » : l'impôt sur les bénéfices", async () => {
     expect((await poser("IS à payer")).titre).toBe("Impôt sur les bénéfices estimé");
+  });
+});
+
+describe("Tour 178 : la suite reste sur le montant demandé (C19-465 à C19-468)", () => {
+  it.each([
+    ["Dépenses d'octobre", "3 600,00 € de charges. C'est −3,2 % par rapport à octobre 2026"],
+    ["Marge brute d'octobre", "C'est −3,2 % par rapport à octobre 2026"],
+    ["Coût matière d'octobre", "C'est −3,2 % par rapport à octobre 2026"],
+  ])("%s, « et en novembre ? », puis « c'est mieux ? » (C19-466)", async (q, attendu) => {
+    const b = await poser(q, "Et en novembre ?", "C'est mieux ?");
+    expect(b.titre).not.toBe("Chiffre d'affaires");
+    expect(b.texte).toContain(attendu);
+  });
+  it("« c'est mieux ? » juste après un mois : face au mois d'avant (C19-466)", async () => {
+    expect((await poser("Dépenses de novembre", "C'est mieux ?")).texte).toContain(
+      "C'est −3,2 % par rapport à octobre 2026",
+    );
+  });
+  it("« compare les deux » après le seuil de rentabilité (C19-465)", async () => {
+    const b = await poser("Seuil de rentabilité d'octobre", "Et novembre ?", "Compare les deux");
+    // 900 ÷ 0,7 en novembre, 930 ÷ 0,7 en octobre.
+    expect(b.texte).toContain("Il faut 1 285,71 € HT");
+    expect(b.texte).toContain("Pour octobre 2026, il fallait 1 328,57 € HT");
+  });
+  it("« TVA à 10 % » garde son taux (C19-467)", async () => {
+    const b = await poser("TVA à 10 % en octobre", "Et en novembre ?");
+    expect(b.titre).toBe("TVA à 10 %");
+    expect(b.texte).toContain("900,00 € de TVA à 10 %");
+  });
+  it("« Impôt sur les bénéfices » reste l'impôt (C19-468)", async () => {
+    expect((await poser("Impôt sur les bénéfices d'octobre", "Et novembre ?")).titre).toBe(
+      "Impôt sur les bénéfices estimé",
+    );
   });
 });

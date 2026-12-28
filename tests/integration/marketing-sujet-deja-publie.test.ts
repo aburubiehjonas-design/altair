@@ -4,11 +4,11 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCompany, createEstablishment, updateEstablishment } from "@/lib/services/account/structure";
 import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { generateAutoPosts, saveSocialAuto } from "@/lib/services/marketing/social-auto";
-import { noLongerTrue } from "@/lib/services/marketing/post-facts";
+import { citeAncienNom, NAME_CHANGED, noLongerTrue } from "@/lib/services/marketing/post-facts";
 import { approvePost, listPosts } from "@/lib/services/marketing/social";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
@@ -225,6 +225,30 @@ describe("entre la préparation et l'envoi (C04-369, C04-370)", () => {
     });
   });
 
+  it("restaurant renommé après la préparation : rien ne part sous l'ancien nom", async () => {
+    await saveMetaConnection(A.ctx, est, "EAAB".padEnd(60, "x"), "123456789", db, reply);
+    await auto({ srcSeasonal: true, requireApproval: false });
+    const [p] = await prepared();
+    expect(p!.caption).toMatch(/Fictif/);
+    const renommer = (name: string) => updateEstablishment(A.ctx, est, { name, kind: "restaurant" });
+    try {
+      await renommer("Le Nouveau");
+      await runSocialPublisher(DUE, "https://altair.test", db, reply);
+      const [held] = await db.select().from(P).where(eq(P.id, p!.id));
+      expect(held).toMatchObject({ status: "a_valider", lastError: NAME_CHANGED });
+      // Préparée après le changement : plus rien à redire.
+      await db.delete(P);
+      const [neuf] = await prepared();
+      expect(neuf!.caption).toMatch(/Nouveau/);
+      const written = { text: neuf!.caption, at: neuf!.createdAt };
+      const facts = { organizationId: A.org.id, establishmentId: est, source: "avis", sourceKey: null, mediaIds: [] };
+      const rest = { day: "2027-02-10", announced: { text: "", preparedOn: "2027-02-09" } };
+      expect(await noLongerTrue({ ...facts, ...rest, written }, db)).toBeNull();
+    } finally {
+      await renommer("Le Fictif");
+    }
+  });
+
   it("congé noté après coup : dit dans la liste et dans « Aujourd'hui », sauf si le texte l'annonce", async () => {
     const at = new Date(Date.now() + 3 * 86_400_000);
     const day = parisDay(at);
@@ -371,4 +395,13 @@ describe("actualités Google", () => {
     await db.update(schema.googlePostSettings).set({ lastGeneratedAt: null });
     expect((await drafts())[0]!.summary).toContain("oignon");
   });
+});
+
+it("ancien nom reconnu avec son article, jamais confondu avec le nouveau", () => {
+  expect(citeAncienNom("Ce soir au Soleil !", "Le Soleil", "La Lune")).toBe(true);
+  expect(citeAncienNom("Ce soir au Soleil d'Or !", "Le Soleil", "Le Soleil d'Or")).toBe(false);
+  expect(citeAncienNom("Ce soir au Soleil !", "Le Soleil", "Le Soleil d'Or")).toBe(true);
+  expect(citeAncienNom("Venez chez Allard Paris", "Allard Paris", "Allard")).toBe(true);
+  expect(citeAncienNom("Ce soir au Soleil", "LE SOLEIL", "Le Soleil")).toBe(false);
+  expect(citeAncienNom("Bonne soirée", "Le Soleil", "La Lune")).toBe(false);
 });

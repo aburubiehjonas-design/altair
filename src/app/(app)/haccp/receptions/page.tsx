@@ -1,3 +1,4 @@
+import { bonLivraison } from "@/lib/haccp/bon-livraison";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
@@ -111,7 +112,7 @@ export default async function ReceptionsPage({
                         >
                           {c.supplierName}
                         </Link>
-                        {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
+                        {c.deliveryNote && <p className="text-xs text-muted">{bonLivraison(c.deliveryNote)}</p>}
                       </td>
                       <td data-label="Livré, contrôles" data-suite="" className="text-sm">
                         {c.goods.length

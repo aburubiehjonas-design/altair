@@ -653,6 +653,36 @@ export async function allergenes(d: Demande): Promise<Bloc> {
         /(?<= |^)(?:noix|noisettes?|amandes?|pistaches?|fruits a coque)(?= |$)/.test(d.texte)),
   );
   if (vise && dishes.length) return avecAllergene(d, vise, dishes);
+  // « Quels plats n'ont pas leurs allergènes renseignés ? » cherchait un plat « renseignés » (C01-476).
+  if (
+    dishes.length &&
+    !plats.length &&
+    /(?<= |^)(?:renseign\w*|declare\w*|incomplet\w*|manqu\w*)(?= |$)/.test(d.texte)
+  ) {
+    const xs = dishes.filter((x) => x.undeclared.length);
+    return blocChiffres("allergenes", d, null, {
+      titre: "Allergènes à vérifier",
+      texte: xs.length
+        ? `${pluriel(xs.length, "plat")} sur ${dishes.length} avec des ingrédients dont les allergènes ne sont pas vérifiés.`
+        : `Les ingrédients de vos ${dishes.length} plats sont tous vérifiés.`,
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Fiches techniques › allergènes"],
+      ...(xs.length
+        ? {
+            tableau: {
+              colonnes: ["Plat", "À vérifier"],
+              lignes: xs.slice(0, LIGNES_MAX).map((x) => [x.name, pluriel(x.undeclared.length, "ingrédient")]),
+              ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres plats.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: xs.length
+        ? ["Ne dites jamais « sans allergène » à un client tant qu'un ingrédient reste à vérifier."]
+        : [],
+      liens: [lienSite(d, "/haccp/allergenes", "Voir les allergènes")],
+    });
+  }
   const lus = plats.length ? plats : mots.length && dishes.length ? [] : dishes;
   return blocChiffres("allergenes", d, null, {
     texte: !lus.length

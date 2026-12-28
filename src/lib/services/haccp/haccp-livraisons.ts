@@ -1,3 +1,4 @@
+import { bonLivraison } from "@/lib/haccp/bon-livraison";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
 import { z } from "zod";
@@ -202,7 +203,7 @@ export const receptionDetailText = (
   >[],
 ): string =>
   [
-    c.deliveryNote && `BL ${c.deliveryNote}`,
+    c.deliveryNote && bonLivraison(c.deliveryNote),
     c.truckTemperature && `camion ${formatTemperature(c.truckTemperature)}`,
     ...lines.map((l) =>
       [
