@@ -604,10 +604,11 @@ const URGENCES: readonly RegleDite[] = [
     dit: COUPURE_GRAVE,
   },
   // « Je me suis coupé », « il s'est coupé hier » : les gestes, jamais un chiffre (CA15-243).
+  // Un apprenti ou un extra aussi : les soins, jamais son salaire ni un planning (CA15-245).
   {
     si: [
       mots(
-        "^(?:aie |zut |merde )?(?:je me suis|(?:il|elle|on|quelqu un) (?:s est|vient de se)) (?:\\w+ )?(?:coupee?s?|couper|entaillee?|entailler)(?: (?:au|a la|a l|le|la|l|un) (?:doigt|main|pouce|index|bras|jambe|pied|genou|avant bras))?(?: (?:hier|hier soir|ce matin|ce midi|ce soir|tout a l heure|a l instant|maintenant|en cuisine|en travaillant|avec (?:un |une |le |la |du )?\\w+))*$",
+        "^(?:aie |zut |merde )?(?:je me suis|(?:il|elle|on|quelqu un|(?:mon |ma |un |une |l |le |la |notre |cette? )?(?:\\w+ )?(?:apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue|jeune)(?: \\w+)?) (?:s est|vient de se)) (?:\\w+ )?(?:coupee?s?|couper|entaillee?|entailler)(?: (?:au|a la|a l|le|la|l|un) (?:doigt|main|pouce|index|bras|jambe|pied|genou|avant bras))?(?: (?:hier|hier soir|ce matin|ce midi|ce soir|tout a l heure|a l instant|maintenant|en cuisine|en travaillant|avec (?:un |une |le |la |du )?\\w+))*$",
       ),
     ],
     dit: {
@@ -625,7 +626,7 @@ const URGENCES: readonly RegleDite[] = [
     si: [
       mots("(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)"),
       mots(
-        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau",
+        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau|apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue",
       ),
     ],
     sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),

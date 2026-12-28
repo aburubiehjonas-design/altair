@@ -29,6 +29,16 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     "quand finit le contrat de mon apprenti",
   ],
   [/^refuser (?:des |un |les |ses |une demande de )(?:conges?|vacances)( .+)?$/, "un salarie demande un conge"],
+  // Tour 137. « Le boulanger a livré moins de pain que prévu » : une livraison incomplète, et non les prévisions.
+  [
+    /^(?:le |la |mon |ma |notre |un )?(?:\w+ )?(?:boulanger|boucher|poissonnier|primeur|brasseur|fournisseur|livreur|grossiste|maraicher|fromager)(?: \w+)? (?:m a |nous a |a )(?:livre|apporte|donne|envoye) (?:moins|pas assez|pas tout|la moitie)(?: .+)?$/,
+    "il manque des produits dans la livraison",
+  ],
+  // Tour 136. « J'ai un trou de 80 € dans la caisse », « écart de caisse de 80 € » : une caisse fausse, et non les ventes.
+  [
+    /^(?:j ai |on a |il y a |il me manque )?(?:un |une )?(?:trou|ecart|difference|manque)(?: de caisse)?(?: (?:de |d )?(\d+(?:,\d+)?)(?: ?(?:€|euros?))?)?(?: (?:dans |sur |en |a )(?:la |ma )?caisse| de caisse)?$/,
+    (m) => (/caisse/.test(m[0]) ? `il manque ${m[1] ? `${m[1]} €` : "de l argent"} dans la caisse` : m[0]),
+  ],
   // Tour 135. « Quel est le jour où je paie le plus de personnel ? » : le coût de l'équipe, et non les ventes.
   [
     /^quel (?:est le )?jour (?:ou |est ce que )?(?:je |on |j )?(?:paie|paye|depense|ai) le plus (?:de |d |en |pour )(?:le |l |mon |la )?(?:personnel|salaires?|equipe|masse salariale)$/,

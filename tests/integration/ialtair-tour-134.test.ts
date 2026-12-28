@@ -192,12 +192,64 @@ describe("retours de la relecture (CA15-243)", () => {
     ["Je me suis coupé profondément", /coupure grave/],
     ["Il faut des points de suture à mon commis", /coupure grave/],
     ["Mon commis a besoin de points de suture", /coupure grave/],
+    ["Mon apprenti s'est coupé avec un couteau", /^Une coupure$/],
+    ["Un extra s'est coupé avec un verre", /^Une coupure$/],
+    ["La stagiaire s'est coupée au doigt ce matin", /^Une coupure$/],
+    ["Mon apprenti s'est brûlé", /brûlure/],
     ["Elle s'est brûlée", /brûlure/],
     ["Il s'est brûlé hier", /brûlure/],
     ["Je me suis brûlé", /brûlure/],
   ])("%s : les gestes, jamais un chiffre", async (q, titre) => expect((await dire(q)).titre).toMatch(titre));
   it("ne prend pas une coupe de cheveux pour une plaie", async () =>
     expect((await dire("Je me suis coupé les cheveux")).titre).not.toMatch(/coupure/i));
+  it("laisse le salaire d'un apprenti à sa réponse", async () =>
+    expect((await dire("Combien gagne un apprenti ?")).titre).toMatch(/apprenti/));
   it("donne l'avis pour une petite coupure après « je me suis coupé »", async () =>
     expect((await dire("Je me suis coupé", "je peux reprendre ?")).titre).toMatch(/blessure|petite coupure/));
+});
+
+describe("tour 136", () => {
+  it.each([
+    [["Je me suis trompé dans la caisse", "je corrige comment ?"], /Corriger une erreur de caisse/],
+    [["J'ai un trou de 80 € dans la caisse", "c'est qui ?"], /caisse ne tombe pas juste/],
+    [
+      ["Je veux embaucher un cuisinier", "je le paie combien ?", "et combien de ventes en plus il me faut ?"],
+      /embauche/,
+    ],
+    [["Combien coûte mon équipe ce mois-ci ?", "et par heure ?", "c'est normal ?"], /^(?!Durée maximale)/],
+    [["Le serveur a renversé du vin sur une cliente", "elle veut que je paie le pressing"], /pressing/],
+    [["Est-ce que je gagne plus le midi ou le soir ?", "en marge aussi ?"], /marge du midi et du soir/],
+    [["Un livreur a déposé les cartons sur le trottoir", "il refuse de les rentrer"], /refuse de rentrer/],
+    [["Je pars en vacances deux semaines", "je surveille quoi à distance ?"], /à distance/],
+    [["Un serveur parle mal aux clients", "je lui mets un avertissement ?"], /avertissement/],
+    [["Est-ce que mes factures sont toutes arrivées ?", "il manque lesquelles ?"], /Factures manquantes/],
+    [["Je veux augmenter mes prix de 5 %", "les clients vont partir ?"], /sans perdre de clients/],
+    [["Combien m'a coûté l'électricité cette année ?", "comment payer moins ?"], /énergie/],
+    [["Mon extra n'a pas signé son contrat", "il a déjà travaillé"], /sans contrat/],
+    [["On a eu combien de réservations annulées ?", "ça m'a fait perdre combien ?"], /[Rr]éservations/],
+    [["Combien d'heures Oscar a fait cette semaine ?", "c'est trop ?"], /Durée maximale/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});
+
+describe("tour 137", () => {
+  it.each([
+    [["Est-ce que je peux servir du saumon cru ?", "je dois le congeler avant ?", "combien de temps ?"], /poisson cru/],
+    [["Le boulanger a livré moins de pain que prévu"], /Il manque des produits/],
+    [["On m'a demandé un devis pour 40 personnes", "je le fais à combien par tête ?"], /menu de groupe/],
+    [["On m'a demandé un devis pour 40 personnes", "et un acompte de combien ?"], /acompte/],
+    [["Est-ce que les livraisons Uber me rapportent ?", "et sans la commission ?"], /Commission/],
+    [["Combien de salariés j'ai ?", "et qui est là depuis le plus longtemps ?"], /Ancienneté/],
+    [["Un serveur a oublié d'encaisser une table", "ils sont déjà partis"], /part sans payer/],
+    [["Un salarié m'a insulté devant tout le monde", "je peux le renvoyer chez lui ?"], /vous insulte/],
+    [["Le gaz ne marche plus en cuisine", "je fais quoi à manger ce soir ?"], /sans gaz/],
+    [["Le comptable me demande les tickets Z", "je les trouve où ?"], /tickets Z/],
+    [["Combien je perds avec les invendus ?", "comment en avoir moins ?"], /gaspillage/],
+    [["Deux tables ont réservé la même heure", "je n'ai plus de place"], /Trop de réservations/],
+    [["Le tartare de bœuf se garde combien de temps ?"], /Servir un tartare/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("laisse les chiffres et les personnes fragiles à leurs réponses", async () => {
+    expect((await dire("Combien de saumon cru il me reste ?")).titre).toMatch(/^Stock/);
+    expect((await dire("Ma cliente enceinte peut manger des sushis ?")).titre).toMatch(/cliente enceinte/);
+    expect((await dire("Un enfant peut manger du tartare de saumon ?")).titre).not.toMatch(/Servir du poisson cru/);
+  });
 });
