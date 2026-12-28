@@ -28,6 +28,7 @@ export function PacksHome({
   canManage = false,
   manageOpen = false,
   reservations = 0,
+  tablettes = {},
   briefing = null,
   figures = null,
   setup = null,
@@ -52,6 +53,8 @@ export function PacksHome({
   manageOpen?: boolean;
   /** Réservations à venir, dites avant de masquer Marketing. */
   reservations?: number;
+  /** Appareils partagés en service, par module. */
+  tablettes?: Partial<Record<PackCode, number>>;
   /** « Aujourd'hui » : équipe, HACCP, livraisons et réservations du jour. */
   briefing?: React.ReactNode;
   /** « En bref » et « Chiffres clés » (pack Finance et droits ventes et finance). */
@@ -132,7 +135,9 @@ export function PacksHome({
       </div>
       {displayOpen && display}
       {/* Ouvert en haut, comme « Personnaliser » : tout en bas de la page, personne ne le trouvait (C08-156). */}
-      {canManage && manageOpen && <ReglagesModules packs={packs} home={home} reservations={reservations} />}
+      {canManage && manageOpen && (
+        <ReglagesModules packs={packs} home={home} reservations={reservations} tablettes={tablettes} />
+      )}
       {hiddenNotice && (
         <div className="mb-6">
           <Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">

@@ -14,7 +14,7 @@ import { rangerParNom } from "@/lib/format/ordre";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { personNames } from "@/lib/haccp/prenoms";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, asc, eq, gte, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
+import { and, asc, count, eq, gte, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
@@ -28,6 +28,7 @@ import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
 import { OFFLINE_MAX_HOURS_MANAGER } from "@/lib/haccp/offline-time";
+import type { PackCode } from "@/lib/modules/packs";
 import { DomainError } from "@/lib/errors";
 
 export class TabletError extends DomainError {}
@@ -365,6 +366,24 @@ export async function takeOverDevices(ctx: AccessContext, userId: string, tx: DB
     });
   }
   return kept.map((d) => d.name);
+}
+
+/** Module dont dépend l'appareil : masqué, il s'arrête (`tabletStopped`, src/lib/auth/session.ts). */
+export const TABLET_PACK: Record<TabletMode, PackCode> = { pointeuse: "rh", haccp: "haccp", achats: "achats" };
+
+/** Appareils en service par module, dits avant de masquer un module : la cuisine s'arrêtait sans prévenir (C07-189). */
+export async function tabletsByPack(
+  ctx: AccessContext,
+  dbx: DB = defaultDb,
+): Promise<Partial<Record<PackCode, number>>> {
+  assertPermission(ctx, "structure.manage");
+  const T = schema.tabletDevices;
+  const rows = await dbx
+    .select({ mode: T.mode, n: count() })
+    .from(T)
+    .where(and(eq(T.organizationId, ctx.organizationId), isNotNull(T.tokenHash), isNull(T.revokedAt)))
+    .groupBy(T.mode);
+  return Object.fromEntries(rows.map((r) => [TABLET_PACK[r.mode as TabletMode], r.n]));
 }
 
 /** Tablettes des établissements accessibles, pour les types que la personne gère. */

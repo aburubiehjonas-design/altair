@@ -8,7 +8,9 @@
 import { and, desc, eq, exists, gte, isNull, like, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
+import { untilMorning } from "@/lib/notify/priority";
 import { organisationOuverte } from "@/lib/services/core/access";
+import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, mustReach } from "@/lib/services/core/notification-commun";
 import { addDays } from "@/lib/team/planning";
@@ -126,7 +128,7 @@ export async function tellAccessClosed(
   now = new Date(),
 ) {
   const [e] = await dbx
-    .select({ id: E.id })
+    .select({ firstName: E.firstName })
     .from(E)
     .where(and(eq(E.id, employee.id), hasFiles(dbx, employee.id)));
   if (!e || (await told(dbx, organizationId, employee.userId, new Date(now.getTime() - 10 * 86_400_000)))) return;
@@ -137,17 +139,23 @@ export async function tellAccessClosed(
     .orderBy(desc(sql`coalesce(${C.endDate}, '9999-12-31')`))
     .limit(1);
   if (!last?.end || last.end < addDays(last.start, LONG_ENOUGH)) return;
-  const title = `${START} est fermé`;
-  await dispatchNotification(dbx, organizationId, [employee.userId], {
-    category: "documents_rh",
-    kind: KIND,
-    title,
-    body: "Votre contrat est terminé. Vos fiches de paie restent dans votre dossier : demandez-les à votre employeur.",
-    href: "/mon-planning/documents",
-    emailToujours: true,
-    email: ({ firstName, cfg }) => ({
-      subject: title,
-      text: `Bonjour ${firstName},\n\nVotre contrat est terminé et votre accès à ALTAIR est fermé. Vos fiches de paie et vos documents restent dans votre dossier : s'il vous en manque, répondez à cet e-mail pour les demander.\n\n${cfg.senderName}`,
-    }),
-  });
+  const [u] = await dbx
+    .select({ email: schema.users.email })
+    .from(schema.users)
+    .where(eq(schema.users.id, employee.userId));
+  const cfg = await teamMailConfig(organizationId, dbx);
+  if (!u || !cfg) return;
+  // Hors du centre de notifications (C16-341) : l'accès part aussitôt après, et une alerte d'un ancien membre est effacée de la file.
+  await enqueueMail(
+    dbx,
+    organizationId,
+    {
+      kind: KIND,
+      to: u.email,
+      subject: `${START} est fermé`,
+      text: `Bonjour ${e.firstName},\n\nVotre contrat est terminé et votre accès à ALTAIR est fermé. Vos fiches de paie et vos documents restent dans votre dossier : s'il vous en manque, répondez à cet e-mail pour les demander.\n\n${cfg.senderName}`,
+      notBefore: untilMorning(KIND, now),
+    },
+    cfg,
+  );
 }

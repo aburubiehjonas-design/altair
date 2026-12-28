@@ -6726,6 +6726,137 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)cdd(?= |$)/,
     question: "quels cdd finissent bientot",
   },
+  // Tour 132.
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:combien de (?:jours|temps)|(?:je |on )?(?:dois |doit )?(?:le |la )?(?:payer?|paye)|(?:il |elle |c )?est (?:il |elle )?payee?|sans salaire|la procedure)",
+    ),
+    dite: /(?<= |^)(?:mise?|mettre) (?:\w+ )?a pied(?= |$)/,
+    question: "mise a pied disciplinaire",
+  },
+  {
+    mots: seule("(?:et )?comment (?:je |on )?(?:peux |peut )?(?:les |la |le )?(?:reduire|baisser|diminuer|negocier)"),
+    dite: /(?<= |^)(?:frais bancaires?|commissions? (?:cb|carte|bancaires?))(?= |$)/,
+    question: "reduire mes frais bancaires",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:qui (?:le |la |les )?(?:paie|paye|indemnise)|(?:je |on )?(?:dois |doit )?(?:le |la )?(?:payer?|paye)|(?:il |elle )?est (?:il |elle )?payee?)",
+    ),
+    dite: /(?<= |^)(?:arret|certificat) (?:maladie|medical|de travail|de \d)/,
+    question: "qui paie un salarie en arret maladie",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |la )?(?:remplace|remplacer|remplacerait) par qui|(?:et )?qui (?:peut |pourrait |va )?(?:le |la )?remplacer?",
+    ),
+    dite: /(?<= |^)(?:arret|certificat) (?:maladie|medical|de travail|de \d)/,
+    question: "qui est disponible aujourd hui",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:a )?(?:quel prix|combien|quel tarif)(?: (?:je |on )?(?:le |la )?(?:vends|vend|mets|met|facture))?",
+    ),
+    dite: /(?<= |^)brunchs?(?= |$)/,
+    question: "comment fixer le prix d un menu",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:ca |cela )?(?:vaut|vaudrait) (?:le coup|la peine)(?: de (?:rester ouvert|fermer|ouvrir))?",
+    ),
+    dite: /(?<= |^)(?:entre )?\d{1,2} ?h(?:eures?)?(?= |$).*(?<= )\d{1,2} ?h(?:eures?)?(?= |$)/,
+    question: "raccourcir l ouverture du restaurant",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |la )?(?:trouve|trouver|recupere|obtiens|demande) (?:ou|comment)|(?:et )?ou (?:je |on )?(?:le |la )?(?:trouver?|recuperer?|demander?)",
+    ),
+    dite: /(?<= |^)kbis(?= |$)/,
+    question: "ou obtenir un kbis",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:(?:lui |leur )?fais|fait|peux faire|accorde) (?:un |une )(?:prix|remise|tarif|reduction)",
+    ),
+    dite: /(?<= |^)(?:entreprise|societe|groupe|bureau|chantier)(?= |$)/,
+    question: "faire une remise a une entreprise",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:elle |il |ca )?(?:finit|se termine|expire|s arrete|dure) (?:quand|jusqu a quand)|(?:et )?jusqu a quand",
+    ),
+    dite: /(?<= |^)assurances?(?= |$)/,
+    question: "quand finit mon assurance",
+  },
+  {
+    mots: seule("(?:et )?(?:qui |il )?(?:me |nous )?(?:rembourse|paie|paye)(?: qui| le plat| la commande)?"),
+    dite: /(?<= |^)livreurs?(?= |$).*(?<= |^)(?:uber\w*|deliveroo|plateforme)(?= |$)|(?<= |^)livreurs? (?:uber\w*|deliveroo)/,
+    question: "le livreur uber n est pas venu",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela |elle |ils? )?(?:represente|rapporte|pese|fait|me rapporte)(?: \\w+)? combien|(?:et )?combien (?:ca |cela )?(?:represente|rapporte)",
+    ),
+    dite: /(?<= |^)(?:uber(?: eats)?|deliveroo|just eat|plateformes?)(?= |$)/,
+    question: "combien je vends avec uber eats",
+  },
+  {
+    mots: seule("(?:et )?(?:le |la |il |elle )?(?:client\\w* )?(?:l |en |a |tout )*(?:mangee?|avale|goute|fini)"),
+    dite: /(?<= |^)(?:pas|mal) (?:assez )?cuite?s?(?= |$)/,
+    question: "un client a mange un plat pas cuit",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:c est|ca serait|ce serait|ca peut etre) rentable"),
+    dite: /(?<= |^)(?:homards?|langoustes?|truffes?|caviar|foie gras|wagyu)(?= |$)/,
+    question: "proposer du homard a la carte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut )?(?:le |les |lui )?(?:confisque|confisquer|prendre)(?: son telephone)?",
+    ),
+    dite: /(?<= |^)(?:telephones?|portables?)(?= |$)/,
+    question: "confisquer le telephone d un salarie en service",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |dois |doit )?(?:rester ouverte?|reste ouverte?|fermer?)(?: pendant)?",
+    ),
+    dite: /(?<= |^)(?:repeindre|peinture|travaux|renover|refaire)(?= |$)/,
+    question: "fermer le restaurant pour des travaux",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:dois |doit |peux |peut )?(?:refuse|refuser)(?: du monde| des gens| des clients| des tables)?",
+    ),
+    dite: /(?<= |^)(?:trop de (?:reservations?|monde|clients?)|complete?)(?= |$)/,
+    question: "refuser des clients salle complete",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |j |on )?(?:l |leur |lui )?(?:offre|offrir|donne|propose) quoi|(?:et )?quoi (?:offrir|proposer)",
+    ),
+    dite: /(?<= |^)(?:se plai\w+|plainte|attente|attend\w*|mecontente?s?|froid)(?= |$)/,
+    question: "un client attend depuis trop longtemps",
+  },
+  {
+    mots: seule("(?:et )?(?:j |on )?(?:accepte|accepter|dis oui|prends|dois accepter|dois dire oui)"),
+    dite: /(?<= |^)fournisseurs?(?= |$).*(?<= |^)(?:comptant|escompte|remise)(?= |$)/,
+    question: "fournisseur remise paiement comptant",
+  },
+  {
+    mots: seule(
+      "(?:et )?comment (?:je |on )?(?:fais|fait|faire)(?: (?:ca|cela))?(?: (?:dans|sur|en|avec) (?:la |ma )?caisse)",
+    ),
+    dite: /(?<= |^)rembourser(?= |$)/,
+    question: "rembourser un client dans la caisse",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |est ce |est ce que c est )?(?:grave|genant|un probleme|dangereux)(?: (?:pour|avec) (?:des |les |mes )?(?:bieres?|sodas?|boissons?|vins?|jus|coca))",
+    ),
+    dite: /(?<= |^)\d{1,2}(?: degres?)?(?= |$)/,
+    question: "des bieres tiedes sont dangereuses",
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {
