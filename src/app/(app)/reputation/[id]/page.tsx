@@ -48,7 +48,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
   /** Une réponse attend ou peut partir : ce qui la retient est dit avant l'appui, pas découvert le lendemain. */
-  const hold = canPublish || editable ? await replyHold(s.ctx) : null;
+  const hold = !deleted && (canPublish || editable) ? await replyHold(s.ctx) : null;
   const cancelled = manage ? cancelledReplyText(pub, r.replyText, requestNow()) : null;
   return (
     <>
