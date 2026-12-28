@@ -9,7 +9,7 @@ import { embedPngSafe } from "@/lib/images/safe-image";
 import { decodeImage, uprightCanvas } from "@/lib/pdf-engine/helpers";
 import { jpegOrientation } from "@/lib/pdf-engine/geometry";
 import { and, eq } from "drizzle-orm";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -27,7 +27,7 @@ import { purchasesPdf } from "@/lib/services/administratif/administratif-achats"
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { fileSensitivity } from "@/lib/team/file-rules";
 import { logged } from "@/lib/fallback";
-import { printCopy } from "@/lib/pdf-engine/print-copy";
+import { drawnForm, printCopy } from "@/lib/pdf-engine/print-copy";
 import { writeAudit } from "@/lib/services/core/audit";
 import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
 import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
@@ -445,6 +445,15 @@ export const opensAsPdf = (out: { files: readonly string[]; given: readonly Piec
     (a, p) => a + p.docs.reduce((n, d) => n + (d.size ?? 0), 0) + p.payslips.reduce((n, f) => n + f.size, 0),
     0,
   ) <= MAX_PRINT;
+/** Un champ rempli est resté un champ (aucun aspect enregistré) : copié seul, sa réponse ne se verrait plus. */
+const keepsAnswers = (doc: PDFDocument) =>
+  doc.getPages().some((p) =>
+    (p.node.Annots()?.asArray() ?? []).some((r) => {
+      const a = doc.context.lookupMaybe(r, PDFDict);
+      if (a?.get(PDFName.of("Subtype")) !== PDFName.of("Widget")) return false;
+      return a.has(PDFName.of("V")) || !!a.lookupMaybe(PDFName.of("Parent"), PDFDict)?.has(PDFName.of("V"));
+    }),
+  );
 /** Tout le dossier en un seul PDF à imprimer : PDF et photos à la suite ; un fichier illisible est cité à sa place. */
 export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: string): Promise<Uint8Array> {
   const out = await PDFDocument.create();
@@ -460,7 +469,13 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
     const mime = fileMime(e.name, e.bytes);
     try {
       if (mime === MIME.pdf) {
-        const src = await openPdf(e.bytes);
+        let src = await openPdf(e.bytes);
+        // Cerfa rempli, extrait signé : ses champs ne suivent pas la page copiée. Dessinés d'abord ; sinon, page en image.
+        if (src.catalog.AcroForm()?.lookupMaybe(PDFName.of("Fields"), PDFArray)?.size()) {
+          const drawn = await drawnForm(e.bytes);
+          if (drawn) src = await openPdf(drawn);
+          if (!drawn || keepsAnswers(src)) throw new Error("champs non dessinés");
+        }
         for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
         continue;
       }
