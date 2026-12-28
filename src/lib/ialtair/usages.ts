@@ -135,6 +135,64 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 160.
+  {
+    si: [/^un salarie crie sur ses collegues$/],
+    dit: {
+      titre: "Un salarié qui crie sur les autres",
+      texte:
+        "Parlez-lui en tête à tête le jour même, avec un fait précis : l'heure, les mots, qui était là. Dites clairement que cela s'arrête. Écoutez aussi, à part, les personnes visées. Notez la date et ce qui a été dit. Si cela recommence, écrivez-lui et demandez conseil avant une sanction. Des humiliations répétées peuvent être du harcèlement moral : vous devez alors agir vite pour protéger l'équipe. Si quelqu'un est frappé ou menacé, appelez le 17.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^servir un plat cuit la veille$/],
+    dit: {
+      titre: "Servir un plat cuit la veille",
+      texte:
+        "Oui, si trois choses sont vraies : il a été refroidi vite, à moins de 10 °C au cœur en moins de deux heures ; il est resté au froid, à 3 °C au plus ; la date écrite dessus est encore bonne. Chaud, remontez-le à 63 °C au moins en moins d'une heure et ne le gardez pas ensuite. S'il a traîné sur le plan de travail, ou si vous ne savez pas, jetez-le.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une facture que je ne peux pas payer$/],
+    dit: {
+      titre: "Une facture que vous ne pouvez pas payer",
+      texte:
+        "Appelez le fournisseur avant la date, pas après. Proposez un calendrier simple, par exemple la moitié maintenant et le reste dans un mois, puis confirmez-le par écrit. Des pénalités de retard peuvent s'ajouter : relisez la facture. Payez d'abord les salaires et ce qui arrêterait le restaurant, comme l'énergie ou la viande. Si plusieurs factures sont dans ce cas, voyez votre comptable cette semaine et demandez-moi « Combien ai-je en banque ? ».",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une table arrive en retard a sa reservation$/],
+    dit: {
+      titre: "Un client en retard à sa réservation",
+      texte:
+        "Installez-le si la table est libre, avec le sourire, et dites tout de suite l'heure à laquelle vous devez la reprendre. Si elle est prise, proposez le bar ou la prochaine table libre, avec une heure exacte. Pour la suite, écrivez dans la confirmation combien de temps la table est gardée, par exemple quinze minutes, et appelez dès qu'elles sont passées.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^la commande d une table a ete oubliee$/],
+    dit: {
+      titre: "Une commande oubliée",
+      texte:
+        "Allez voir la table tout de suite, excusez-vous et donnez une minute exacte. La cuisine passe ces plats en premier. Apportez quelque chose à grignoter, et offrez un café ou un dessert. Après le service, cherchez où elle s'est perdue : bon pas envoyé, imprimante, oubli au passe. Faites relire chaque commande à voix haute pendant quelques jours.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^par ou commencer pour vendre le restaurant$/],
+    dit: {
+      titre: "Vendre votre restaurant",
+      texte:
+        "Commencez par votre comptable : trois ans de comptes propres, les contrats, le bail et la liste du matériel. Relisez le bail, il peut demander l'accord du propriétaire. Faites estimer le fonds par deux personnes différentes. Avant de signer, voyez un notaire ou un avocat : les salariés doivent souvent être prévenus avant la vente, et leurs contrats passent à l'acheteur. Dans ALTAIR, demandez « Chiffre d'affaires par mois » et « Combien je gagne par mois » pour préparer le dossier.",
+      certitude: "partielle",
+    },
+  },
   // Tour 159.
   {
     si: [/^travailler plus de six jours de suite$/],

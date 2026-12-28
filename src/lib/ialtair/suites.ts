@@ -3642,6 +3642,37 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // Tour 160.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )(?:garde|jette|sers|peux garder|dois jeter|peux servir|fais quoi)(?: (?:de |des |les |tous les |le |tout)?(?:les )?(?:produits?|surgeles?|tout)?)?",
+    ),
+    dite: /(?<= |^)congelateurs?(?= |$)/,
+    question: "des surgeles ont commence a fondre",
+  },
+  {
+    mots: seule(
+      "(?:par quoi |par ou |comment )(?:je |on |il faut )?(?:commence|commencer|fais|faire|m y prends)|je fais comment|quelles etapes",
+    ),
+    dite: /(?<= |^)(?:vendre|ceder) (?:mon |le |notre |ma )(?:restaurant|affaire|fonds|commerce|brasserie|etablissement)(?= |$)/,
+    question: "par ou commencer pour vendre le restaurant",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:la mienne|le mien|chez moi|et moi)(?: (?:est a combien|c est combien|est de combien|est comment))?|(?:et )?(?:j en suis|je suis) a combien",
+    ),
+    dite: /(?<= |^)(marge brute|food cost|cout matiere|masse salariale|ticket moyen|seuil de rentabilite|tresorerie)(?= |$)/,
+    question: (_m, d) =>
+      `mon ${/(marge brute|food cost|cout matiere|masse salariale|ticket moyen|seuil de rentabilite|tresorerie)/.exec(d)![1]}`.replace(
+        /^mon (marge|masse|tresorerie)/,
+        "ma $1",
+      ),
+  },
+  {
+    mots: seule("(?:et )?(?:dans|pour) (?:les |le |la )?(?:vestiaires?|cuisine|salle|bureau|equipe|clients)"),
+    dite: /(?<= |^)affich\w+(?= |$)/,
+    question: "affichage obligatoire",
+  },
   // Tour 159.
   {
     mots: seule("(?:et )?(?:[67]|six|sept|8|huit|9|10|11|12) jours(?: (?:de suite|d affilee))?"),

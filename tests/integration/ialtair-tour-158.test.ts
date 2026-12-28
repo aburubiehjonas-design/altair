@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves des tours 158 et 159. */
+/** IA.LTAIR : questions neuves des tours 158 à 160. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -127,5 +127,26 @@ describe("IA.LTAIR, tour 159", () => {
     expect(suite("c est trop", "personnel", "combien me coutent les salaires", null)).toBe(
       "ma masse salariale est trop haute novembre",
     );
+  });
+});
+
+describe("IA.LTAIR, tour 160", () => {
+  it.each([
+    [["Mon chef crie sur les autres"], "Un salarié qui crie sur les autres"],
+    [["Mon congélateur est monté à -10", "je garde les produits ?"], "Des surgelés qui ont fondu"],
+    [["J'ai cuit un poulet hier, je peux le servir ce midi ?"], "Servir un plat cuit la veille"],
+    [["Je dois garder un échantillon des plats ?"], "Plats témoins"],
+    [["J'ai une facture que je ne peux pas payer"], "Une facture que vous ne pouvez pas payer"],
+    [["Un client est arrivé avec 30 minutes de retard"], "Un client en retard à sa réservation"],
+    [["On a oublié la commande d'une table"], "Une commande oubliée"],
+    [["Je veux vendre mon restaurant"], "Vendre votre restaurant"],
+    [["Explique-moi la marge brute", "la mienne est à combien ?"], "Marge brute"],
+  ])("%j", async (questions, titre) => {
+    expect((await poser(...questions)).titre).toBe(titre);
+  });
+
+  it("servir un client n'est pas servir un plat de la veille", () => {
+    expect(reposer("je peux servir un client ivre")).not.toBe("servir un plat cuit la veille");
+    expect(reposer("servir du poulet cuit hier")).toBe("servir un plat cuit la veille");
   });
 });
