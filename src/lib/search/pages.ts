@@ -545,7 +545,10 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
     phrase.every((w) => begins(text, w) || (w.length >= 4 && text.split(" ").some((t) => nearWord(w, t))));
   if (phrase.length > 1 && all.some((t) => near(t) && phrase.some((w) => begins(t, w)))) return CLOSE;
   // « Fin de cddd », « congé sanns solde » : une lettre d'écart sur la phrase entière, même dans un petit mot (C08-278).
-  if (all.some((t) => t.length >= 8 && t.includes(" ") && nearWord(q, t))) return CLOSE;
+  const exact = [label, ...otherWords].map((t) => typedWords(t).join(" "));
+  const asTyped = typedWords(raw).join(" ");
+  if ([...all, ...exact].some((t) => t.length >= 8 && t.includes(" ") && (nearWord(q, t) || nearWord(asTyped, t))))
+    return CLOSE;
   // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
   const cited = Math.max(
     0,
@@ -558,6 +561,14 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   const long = words.filter((x) => x.length >= 4);
   const tokens = all.flatMap((w) => w.split(" "));
   if (long.length && long.every((x) => tokens.some((t) => begins(t, x) || nearWord(x, t)))) return WEAK;
+  // Le « s » final compte : « dvis » vaut « devis », alors que « dvi » était trop court. Une lettre changée ne suffit pas,
+  // elle donne un autre mot (« repas » et « repos ») (C08-281).
+  if (!asTyped.includes(" ") && /.{3}s$/.test(asTyped)) {
+    const letters = (w: string) => [...w].sort().join("");
+    const slip = (t: string) =>
+      t.length >= 5 && nearWord(asTyped, t) && (t.length !== asTyped.length || letters(t) === letters(asTyped));
+    if (exact.some((t) => t.split(" ").some(slip))) return WEAK;
+  }
   return q.length >= 4 && !words.some((w) => plurals.get(w) !== w) && all.some((w) => w.includes(q)) ? WEAK + 1 : null;
 }
 

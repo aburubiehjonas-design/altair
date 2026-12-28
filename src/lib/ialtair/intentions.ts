@@ -1785,6 +1785,12 @@ export const JUSTES: ReadonlySet<string> = new Set([
  * « impôt ». À part de `JUSTES` : un produit (« poires ») doit rester un nom de produit pour les autres lectures.
  */
 const COURANTS: ReadonlySet<string> = new Set([
+  "voleur",
+  "cambrioleur",
+  "cambrioleurs",
+  "enfui",
+  "enfuis",
+  "braque",
   "perdrai",
   "perdra",
   "perdrons",

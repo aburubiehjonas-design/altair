@@ -3,7 +3,7 @@ import { eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
-import { listIncidents, recordIncidents } from "@/lib/services/platform/platform-incidents";
+import { listIncidents, noteSchedulerPass, recordIncidents } from "@/lib/services/platform/platform-incidents";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° chantier 14 (C14-025). Aucune mesure réelle : contrôles fictifs.
@@ -46,6 +46,22 @@ describe("incidents du site", () => {
     const b = await bells();
     expect(b.map((n) => n.userId)).toEqual([A.userId]);
     expect(b[0]!.organizationId).toBe(A.org.id);
+  });
+  it("rappels arrêtés quatre heures : dit au redémarrage, avec les heures ; une mise en ligne ne dit rien (C16-307)", async () => {
+    expect(await noteSchedulerPass(at(0), true)).toBe(false);
+    expect(await noteSchedulerPass(at(0.4), true)).toBe(false);
+    // Passe très longue : son heure de fin est notée, la suivante n'est pas un arrêt.
+    expect(await noteSchedulerPass(at(1.9), false)).toBe(false);
+    expect(await noteSchedulerPass(at(2), true)).toBe(false);
+    expect(await bells()).toHaveLength(0);
+    expect(await noteSchedulerPass(at(6.25), true)).toBe(true);
+    const b = await bells();
+    expect(b.map((n) => [n.userId, n.title])).toEqual([[A.userId, "Panne : Rappels et envois arrêtés"]]);
+    expect(b[0]!.body).toContain("(4 h 15)");
+    const l = await listIncidents(A.userId, 1, at(7));
+    expect(l).toMatchObject({ total: 1, open: 0 });
+    expect(l.items[0]).toMatchObject({ status: "panne", startedAt: at(2), endedAt: at(6.25) });
+    expect(await noteSchedulerPass(at(6.5), true)).toBe(false);
   });
   it("un défaut qui revient dans la journée ne resonne pas, une aggravation si", async () => {
     await recordIncidents([], at(0), [disk("attention")]);

@@ -133,7 +133,7 @@ export default async function NotorieteGooglePage() {
                             <Link
                               href={k.page}
                               target="_blank"
-                              className="inline-flex min-h-6 items-center text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
+                              className="inline-flex min-h-8 items-center text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
                             >
                               {PAGE_LABEL[k.page] ?? k.page}
                             </Link>

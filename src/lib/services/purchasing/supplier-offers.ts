@@ -391,6 +391,22 @@ export interface OfferPrice {
 }
 
 /**
+ * Prix au colis à venir dans un autre colis (carton de 6 devenant 12 le mois prochain) : jusque-là, c'est l'ancien carton qui se
+ * commande. Le nouveau faisait commander le double, à l'ancien prix (CMD-358).
+ */
+function packInForce(
+  next: Pick<OfferRow, "contentQuantity" | "contentUnit" | "orderPackSize" | "packLabel">,
+  now: Pick<OfferRow, "contentQuantity" | "contentUnit">,
+): Partial<Pick<OfferRow, "orderPackSize" | "packLabel">> {
+  const size = new D(now.contentQuantity);
+  if (!next.orderPackSize || !new D(next.orderPackSize).eq(next.contentQuantity)) return {};
+  if (now.contentUnit !== next.contentUnit || !size.gt(1) || size.eq(next.orderPackSize)) return {};
+  // « Carton de 12 » ne nomme pas le carton de 6 encore livré.
+  const named = packCountFromName(next.packLabel);
+  return { orderPackSize: now.contentQuantity, ...(named && !size.eq(named) ? { packLabel: "Colis" } : {}) };
+}
+
+/**
  * Prix daté du futur (mercuriale à venir) : jusqu'à ce jour, le prix d'avant reste celui des commandes et du comparatif (C03-025).
  * Une offre sans prix antérieur garde le sien. Les offres sont déjà filtrées par organisation.
  */
@@ -414,6 +430,7 @@ async function offersInForce(ctx: AccessContext, offers: OfferRow[], dbx: DB): P
           contentQuantity: h.contentQuantity,
           contentUnit: h.contentUnit,
           priceDate: h.effectiveDate,
+          ...packInForce(o, h),
         }
       : o;
   });

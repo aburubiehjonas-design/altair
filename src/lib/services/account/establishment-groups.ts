@@ -136,7 +136,9 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
     })
     .from(schema.memberships)
     .where(eq(schema.memberships.userId, userId))
-    .for("update");
+    .for("update")
+    // Propriétaire : un groupe ne lui retire jamais son restaurant, même si son accès venait d'un groupe (C14-269).
+    .then((rows) => rows.map((m) => ({ ...m, viaGroup: m.viaGroup && m.role !== "owner" })));
   if (meta.removeOnly)
     // L'accès propre d'un gérant a pu être retiré par le restaurant : le recréer ici irait contre lui, et l'exiger bloquait
     // le retrait du gérant ou la suppression du groupe avec « Indiquez qui a demandé cet accès ».

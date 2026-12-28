@@ -16,6 +16,7 @@ import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expecte
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { morceaux } from "@/lib/cache/morceaux";
 import { dueWeeklyHours, isActiveOn } from "@/lib/team/hr";
 import { workRegime } from "@/lib/team/heures-legales";
 import { visibleAbsenceKind } from "@/lib/team/absence-privacy";
@@ -200,24 +201,29 @@ const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length);
  * salariés a changé (audit vitesse 360°, lot 6 : 34 000 lignes relues à chaque ouverture de la page).
  */
 export async function workedDays(ctx: AccessContext, employeeIds: string[], from: string, to: string, dbx: DB) {
-  const load = () => workedDaysUncached(ctx, employeeIds, from, to, dbx);
-  if (dbx !== defaultDb || employeeIds.length < 2) return load();
+  if (dbx !== defaultDb || employeeIds.length < 2) return workedDaysUncached(ctx, employeeIds, from, to, dbx);
+  // Une ligne par journée : le passé et le mois en cours se gardent à part (vitesse, tour 93).
+  return (await Promise.all(morceaux({ from, to }).map((p) => workedDaysKept(ctx, employeeIds, p.from, p.to)))).flat();
+}
+
+async function workedDaysKept(ctx: AccessContext, employeeIds: string[], from: string, to: string) {
   const e = schema.employees,
     k = schema.employeeContracts,
-    org = ctx.organizationId;
+    org = ctx.organizationId,
+    jours = { from, to };
   return KEPT_DAYS.lire(
     `${org}|${[...employeeIds].sort().join(",")}|${from}|${to}`,
     () =>
-      empreinteDe(dbx, [
-        { suivie: "shifts", org, scopes: employeeIds },
-        { suivie: "clock_events", org, scopes: employeeIds },
+      empreinteDe(defaultDb, [
+        { suivie: "shifts", org, scopes: employeeIds, jours },
+        { suivie: "clock_events", org, scopes: employeeIds, jours },
         // Une absence écarte le service du jour (`expectedShift`).
-        { suivie: "planning_absences", org, scopes: employeeIds },
+        { suivie: "planning_absences", org, scopes: employeeIds, jours },
         // Un départ aussi : sortie des effectifs et fin du dernier contrat (C02-179).
         { table: e, where: and(eq(e.organizationId, org), inArray(e.id, employeeIds)) },
         { table: k, where: and(eq(k.organizationId, org), inArray(k.employeeId, employeeIds)) },
       ]),
-    load,
+    () => workedDaysUncached(ctx, employeeIds, from, to, defaultDb),
   );
 }
 

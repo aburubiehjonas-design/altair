@@ -67,7 +67,7 @@ const SANS_CONTROLE: { raison: string; fonctions: Record<string, string> }[] = [
       "google-account.ts": "revokeUnused",
       "feedback.ts": "notifyAltairTeam withdrawFeedback",
       "db-guard.ts": "runRegistryGuardCheck runDbGuard dbGuardCheck",
-      "platform-incidents.ts": "recordIncidents",
+      "platform-incidents.ts": "recordIncidents noteSchedulerPass",
       "team-notice.ts": "tellTeam",
       "supervision.ts": "collectChecks",
       "product-photo-library.ts": "ecrire",

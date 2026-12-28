@@ -393,7 +393,8 @@ function typedSpan(phrase: string, today: string, ahead: boolean): { from: strin
       ? begun
         ? 7
         : 0
-      : side || (!begun && !ahead && !/\bce week/.test(phrase))
+      : // « Ventes ce week-end », le lundi : celui qui vient de finir, l'autre n'a encore rien vendu (C08-280).
+        side || (!begun && !ahead)
         ? -7
         : 0;
     const from = addDaysIso(saturday, step);

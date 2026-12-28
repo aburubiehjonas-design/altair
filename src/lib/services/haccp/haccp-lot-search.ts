@@ -63,151 +63,152 @@ export async function unidentifiedPhotos(ctx: AccessContext, establishmentIds: s
     .then((l) => rangerParNom(l, (x) => x.establishmentName));
 }
 
-export async function searchLot(
-  ctx: AccessContext,
-  establishmentIds: string[],
-  query: string,
-  dbx: DB = defaultDb,
-  max: number = MAX_PER_REGISTER,
-) {
-  assertPermission(ctx, "haccp.view");
-  const q = lotDuCode(query.trim()).slice(0, 60);
-  if (q.length < 2 || !establishmentIds.length)
-    return {
-      query: q,
-      receptions: [],
-      labels: [],
-      lots: [],
-      preparations: [],
-      sites: [] as string[],
-      incomplete: false,
-    };
-  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const RL = schema.receptionControlLines,
-    RC = schema.receptionControls,
-    TL = schema.traceLabels,
-    L = schema.stockExpiryLots,
-    K = schema.kitchenLabels;
-  const kitchenCols = {
-    id: K.id,
-    establishmentId: K.establishmentId,
-    kind: K.kind,
-    productLabel: K.productLabel,
-    lotNumber: K.lotNumber,
-    supplierLot: K.supplierLot,
-    producedAt: K.producedAt,
-    dlc: K.dlc,
-    establishmentName: schema.establishments.name,
-  };
-  // Une ligne de plus que le plafond pour savoir si la liste est coupée ; les n° de lot passent avant les noms de produit.
-  let incomplete = false;
-  const cut = <T>(rows: T[]): T[] => {
-    if (rows.length > max) incomplete = true;
-    return rows.slice(0, max);
-  };
-  const lotIs = (col: SQLWrapper): SQL => lotContient(col, q);
-  const byLot = (col: SQLWrapper) => sql`CASE WHEN ${lotIs(col)} THEN 0 ELSE 1 END`;
-  const [receptions, labels, lots, direct] = await Promise.all([
-    dbx
-      .select({
-        line: RL,
-        controlId: RC.id,
-        receivedAt: RC.receivedAt,
-        supplierName: RC.supplierName,
-        decision: RC.decision,
-        establishmentId: RC.establishmentId,
-        establishmentName: schema.establishments.name,
-      })
-      .from(RL)
-      .innerJoin(RC, eq(RC.id, RL.controlId))
-      .innerJoin(schema.establishments, eq(schema.establishments.id, RC.establishmentId))
-      .where(
-        and(
-          eq(RC.organizationId, ctx.organizationId),
-          inArray(RC.establishmentId, establishmentIds),
-          isNull(RC.cancelledAt),
-          or(lotIs(RL.lotNumber), contient(RL.label, like(q)), contientMots([RL.label], q)),
-        ),
-      )
-      .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
-      .limit(max + 1),
-    dbx
-      .select({
-        id: TL.id,
-        takenAt: TL.takenAt,
-        productLabel: TL.productLabel,
-        brand: TL.brand,
-        lotNumber: TL.lotNumber,
-        dlc: TL.dlc,
-        usage: TL.usage,
-        supplierName: TL.supplierName,
-        // C01-303 : les photos ont leur table depuis la v0.249 ; l'ancienne colonne, toujours vide, cachait le lien « photo ».
-        hasPhoto: sql<boolean>`EXISTS (SELECT 1 FROM trace_label_photos p WHERE p.trace_label_id = ${TL.id} AND p.removed_at IS NULL)`,
-        productionName: TL.productionName,
-        establishmentId: TL.establishmentId,
-        establishmentName: schema.establishments.name,
-      })
-      .from(TL)
-      .innerJoin(schema.establishments, eq(schema.establishments.id, TL.establishmentId))
-      .where(
-        and(
-          eq(TL.organizationId, ctx.organizationId),
-          inArray(TL.establishmentId, establishmentIds),
-          isNull(TL.cancelledAt),
-          or(lotIs(TL.lotNumber), contient(TL.productLabel, like(q)), contientMots([TL.productLabel], q)),
-        ),
-      )
-      .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
-      .limit(max + 1),
-    dbx
-      .select({
-        id: L.id,
-        item: schema.purchaseItems.name,
-        kind: L.kind,
-        expiresOn: L.expiresOn,
-        receivedOn: L.receivedOn,
-        lotNumber: L.lotNumber,
-        closedReason: L.closedReason,
-        establishmentId: L.establishmentId,
-        establishmentName: schema.establishments.name,
-      })
-      .from(L)
-      .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, L.itemId))
-      .innerJoin(schema.establishments, eq(schema.establishments.id, L.establishmentId))
-      .where(
-        and(
-          eq(L.organizationId, ctx.organizationId),
-          inArray(L.establishmentId, establishmentIds),
-          or(
-            lotIs(L.lotNumber),
-            contient(schema.purchaseItems.name, like(q)),
-            contientMots([schema.purchaseItems.name], q),
-          ),
-        ),
-      )
-      .orderBy(byLot(L.lotNumber), desc(L.receivedOn))
-      .limit(max + 1),
-    dbx
-      .select(kitchenCols)
-      .from(K)
-      .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
-      .where(
-        and(
-          eq(K.organizationId, ctx.organizationId),
-          inArray(K.establishmentId, establishmentIds),
-          isNull(K.cancelledAt),
-          or(lotIs(K.lotNumber), lotIs(K.supplierLot)),
-        ),
-      )
-      .orderBy(desc(K.producedAt))
-      .limit(max + 1),
-  ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
+const RL = schema.receptionControlLines,
+  RC = schema.receptionControls,
+  TL = schema.traceLabels,
+  L = schema.stockExpiryLots,
+  K = schema.kitchenLabels;
+const kitchenCols = {
+  id: K.id,
+  establishmentId: K.establishmentId,
+  kind: K.kind,
+  productLabel: K.productLabel,
+  lotNumber: K.lotNumber,
+  supplierLot: K.supplierLot,
+  producedAt: K.producedAt,
+  dlc: K.dlc,
+  establishmentName: schema.establishments.name,
+};
 
-  // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
+type Recherche = {
+  ctx: AccessContext;
+  establishmentIds: string[];
+  q: string;
+  dbx: DB;
+  max: number;
+  lotIs: (col: SQLWrapper) => SQL;
+  /** Les n° de lot passent avant les noms de produit. */
+  byLot: (col: SQLWrapper) => SQL;
+};
+type Trouves = {
+  receptions: Awaited<ReturnType<typeof lireReceptions>>;
+  labels: Awaited<ReturnType<typeof lireEtiquettes>>;
+  lots: Awaited<ReturnType<typeof lireStock>>;
+  direct: Awaited<ReturnType<typeof lireCuisine>>;
+};
+type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
+type Preparation = Trouves["direct"][number] & { link: PreparationLink; via: string | null };
+
+/** Contrôles à réception. */
+const lireReceptions = ({ ctx, establishmentIds, q, dbx, max, lotIs, byLot }: Recherche) =>
+  dbx
+    .select({
+      line: RL,
+      controlId: RC.id,
+      receivedAt: RC.receivedAt,
+      supplierName: RC.supplierName,
+      decision: RC.decision,
+      establishmentId: RC.establishmentId,
+      establishmentName: schema.establishments.name,
+    })
+    .from(RL)
+    .innerJoin(RC, eq(RC.id, RL.controlId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, RC.establishmentId))
+    .where(
+      and(
+        eq(RC.organizationId, ctx.organizationId),
+        inArray(RC.establishmentId, establishmentIds),
+        isNull(RC.cancelledAt),
+        or(lotIs(RL.lotNumber), contient(RL.label, like(q)), contientMots([RL.label], q)),
+      ),
+    )
+    .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
+    .limit(max + 1);
+
+/** Étiquettes photographiées. */
+const lireEtiquettes = ({ ctx, establishmentIds, q, dbx, max, lotIs, byLot }: Recherche) =>
+  dbx
+    .select({
+      id: TL.id,
+      takenAt: TL.takenAt,
+      productLabel: TL.productLabel,
+      brand: TL.brand,
+      lotNumber: TL.lotNumber,
+      dlc: TL.dlc,
+      usage: TL.usage,
+      supplierName: TL.supplierName,
+      // C01-303 : les photos ont leur table depuis la v0.249 ; l'ancienne colonne, toujours vide, cachait le lien « photo ».
+      hasPhoto: sql<boolean>`EXISTS (SELECT 1 FROM trace_label_photos p WHERE p.trace_label_id = ${TL.id} AND p.removed_at IS NULL)`,
+      productionName: TL.productionName,
+      establishmentId: TL.establishmentId,
+      establishmentName: schema.establishments.name,
+    })
+    .from(TL)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, TL.establishmentId))
+    .where(
+      and(
+        eq(TL.organizationId, ctx.organizationId),
+        inArray(TL.establishmentId, establishmentIds),
+        isNull(TL.cancelledAt),
+        or(lotIs(TL.lotNumber), contient(TL.productLabel, like(q)), contientMots([TL.productLabel], q)),
+      ),
+    )
+    .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
+    .limit(max + 1);
+
+/** Lots à date limite du stock. */
+const lireStock = ({ ctx, establishmentIds, q, dbx, max, lotIs, byLot }: Recherche) =>
+  dbx
+    .select({
+      id: L.id,
+      item: schema.purchaseItems.name,
+      kind: L.kind,
+      expiresOn: L.expiresOn,
+      receivedOn: L.receivedOn,
+      lotNumber: L.lotNumber,
+      closedReason: L.closedReason,
+      establishmentId: L.establishmentId,
+      establishmentName: schema.establishments.name,
+    })
+    .from(L)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, L.itemId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, L.establishmentId))
+    .where(
+      and(
+        eq(L.organizationId, ctx.organizationId),
+        inArray(L.establishmentId, establishmentIds),
+        or(
+          lotIs(L.lotNumber),
+          contient(schema.purchaseItems.name, like(q)),
+          contientMots([schema.purchaseItems.name], q),
+        ),
+      ),
+    )
+    .orderBy(byLot(L.lotNumber), desc(L.receivedOn))
+    .limit(max + 1);
+
+/** Étiquettes cuisine portant ce n° de lot (interne ou fournisseur). */
+const lireCuisine = ({ ctx, establishmentIds, dbx, max, lotIs }: Recherche) =>
+  dbx
+    .select(kitchenCols)
+    .from(K)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
+    .where(
+      and(
+        eq(K.organizationId, ctx.organizationId),
+        inArray(K.establishmentId, establishmentIds),
+        isNull(K.cancelledAt),
+        or(lotIs(K.lotNumber), lotIs(K.supplierLot)),
+      ),
+    )
+    .orderBy(desc(K.producedAt))
+    .limit(max + 1);
+
+/** Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication. */
+function sourcesDe(q: string, { receptions, labels, lots, direct }: Trouves): Source[] {
   const pattern = lotPattern(q);
   const lotRe = pattern ? new RegExp(pattern) : null;
   const hit = (v: string | null) => !!v && (trouve(v, q) || !!lotRe?.test(normalizeLot(v) ?? ""));
-  type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
   const found: Source[] = [
     ...receptions
       .filter((r) => hit(r.line.lotNumber))
@@ -237,7 +238,8 @@ export async function searchLot(
         dlc: l.expiresOn,
       })),
     ...direct
-      .filter((k) => hit(k.supplierLot))
+      // C12-312 : une préparation maison (sauce, fond) est aussi l'ingrédient d'un plat ; son propre n° mène à ces plats.
+      .filter((k) => hit(k.supplierLot) || hit(k.lotNumber))
       .map((k) => ({
         establishmentId: k.establishmentId,
         product: k.productLabel,
@@ -247,7 +249,7 @@ export async function searchLot(
       })),
   ];
   // Même produit, même site, même jour : une seule recherche de préparations.
-  const distinct = [
+  return [
     ...new Map(
       found.map((x) => [
         [x.establishmentId, x.product.trim().toLowerCase(), x.production, x.at.toISOString().slice(0, 10), x.dlc].join(
@@ -257,65 +259,102 @@ export async function searchLot(
       ]),
     ).values(),
   ];
+}
+
+/** Préparations du même site, fabriquées pendant la vie d'un des lots : présomption par l'ingrédient ou par la production notée. */
+function lirePreparationsLiees({ ctx, establishmentIds, dbx, max }: Recherche, sources: Source[]) {
+  const conds: SQL[] = sources.map((src) => {
+    const w = lotWindow(src.at, src.dlc);
+    const product = `%${src.product.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE ${contient(sql`(n.v #>> '{}')`, product)})`;
+    const byProduction = src.production
+      ? sql`lower(${K.productLabel}) = ${src.production.trim().toLowerCase()}`
+      : sql`false`;
+    return and(
+      eq(K.establishmentId, src.establishmentId),
+      gte(K.producedAt, w.from),
+      lt(K.producedAt, w.to),
+      or(byIngredient, byProduction),
+    )!;
+  });
+  return dbx
+    .select({ ...kitchenCols, ingredients: K.ingredients })
+    .from(K)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
+    .where(
+      and(
+        eq(K.organizationId, ctx.organizationId),
+        inArray(K.establishmentId, establishmentIds),
+        isNull(K.cancelledAt),
+        eq(K.kind, "production"),
+        or(...conds),
+      ),
+    )
+    .orderBy(desc(K.producedAt))
+    .limit(max + 1);
+}
+
+/** Pourquoi cette préparation est liée : le produit trouvé dans ses ingrédients, sinon la production notée sur la photo. */
+function lien(ingredients: unknown, k: Trouves["direct"][number], sources: Source[]): Preparation {
+  // Même comparaison que la requête : sans accents (« Crème » sur la livraison, « creme » sur la fiche).
+  const names = sansAccent(JSON.stringify(ingredients));
+  const ici = sources.filter((x) => x.establishmentId === k.establishmentId);
+  const src = ici.find((x) => names.includes(sansAccent(JSON.stringify(x.product.trim()).slice(1, -1))));
+  const nom = k.productLabel.toLowerCase();
+  return src
+    ? { ...k, link: "ingredient", via: src.product }
+    : {
+        ...k,
+        link: "production",
+        via: ici.find((x) => x.production?.trim().toLowerCase() === nom)?.product ?? null,
+      };
+}
+
+export async function searchLot(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  query: string,
+  dbx: DB = defaultDb,
+  max: number = MAX_PER_REGISTER,
+) {
+  assertPermission(ctx, "haccp.view");
+  const q = lotDuCode(query.trim()).slice(0, 60);
+  if (q.length < 2 || !establishmentIds.length)
+    return {
+      query: q,
+      receptions: [],
+      labels: [],
+      lots: [],
+      preparations: [],
+      sites: [] as string[],
+      incomplete: false,
+    };
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const lotIs = (col: SQLWrapper): SQL => lotContient(col, q);
+  const byLot = (col: SQLWrapper) => sql`CASE WHEN ${lotIs(col)} THEN 0 ELSE 1 END`;
+  const r: Recherche = { ctx, establishmentIds, q, dbx, max, lotIs, byLot };
+  // Une ligne de plus que le plafond pour savoir si la liste est coupée.
+  let incomplete = false;
+  const cut = <T>(rows: T[]): T[] => {
+    if (rows.length > max) incomplete = true;
+    return rows.slice(0, max);
+  };
+  const [receptions, labels, lots, direct] = await Promise.all([
+    lireReceptions(r),
+    lireEtiquettes(r),
+    lireStock(r),
+    lireCuisine(r),
+  ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
+
+  const distinct = sourcesDe(q, { receptions, labels, lots, direct });
   if (distinct.length > MAX_SOURCES) incomplete = true;
   const sources = distinct.slice(0, MAX_SOURCES);
 
   const directIds = new Set(direct.map((k) => k.id));
-  const preparations: ((typeof direct)[number] & { link: PreparationLink; via: string | null })[] = direct.map((k) => ({
-    ...k,
-    link: "lot" as const,
-    via: null,
-  }));
-  if (sources.length) {
-    const conds: SQL[] = sources.map((src) => {
-      const w = lotWindow(src.at, src.dlc);
-      const product = `%${src.product.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-      const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE ${contient(sql`(n.v #>> '{}')`, product)})`;
-      const byProduction = src.production
-        ? sql`lower(${K.productLabel}) = ${src.production.trim().toLowerCase()}`
-        : sql`false`;
-      return and(
-        eq(K.establishmentId, src.establishmentId),
-        gte(K.producedAt, w.from),
-        lt(K.producedAt, w.to),
-        or(byIngredient, byProduction),
-      )!;
-    });
-    const linked = cut(
-      await dbx
-        .select({ ...kitchenCols, ingredients: K.ingredients })
-        .from(K)
-        .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
-        .where(
-          and(
-            eq(K.organizationId, ctx.organizationId),
-            inArray(K.establishmentId, establishmentIds),
-            isNull(K.cancelledAt),
-            eq(K.kind, "production"),
-            or(...conds),
-          ),
-        )
-        .orderBy(desc(K.producedAt))
-        .limit(max + 1),
-    );
-    for (const { ingredients, ...k } of linked) {
-      if (directIds.has(k.id)) continue;
-      // Même comparaison que la requête : sans accents (« Crème » sur la livraison, « creme » sur la fiche).
-      const names = sansAccent(JSON.stringify(ingredients));
-      const ici = sources.filter((x) => x.establishmentId === k.establishmentId);
-      const src = ici.find((x) => names.includes(sansAccent(JSON.stringify(x.product.trim()).slice(1, -1))));
-      const nom = k.productLabel.toLowerCase();
-      preparations.push(
-        src
-          ? { ...k, link: "ingredient", via: src.product }
-          : {
-              ...k,
-              link: "production",
-              via: ici.find((x) => x.production?.trim().toLowerCase() === nom)?.product ?? null,
-            },
-      );
-    }
-  }
+  const preparations: Preparation[] = direct.map((k) => ({ ...k, link: "lot" as const, via: null }));
+  if (sources.length)
+    for (const { ingredients, ...k } of cut(await lirePreparationsLiees(r, sources)))
+      if (!directIds.has(k.id)) preparations.push(lien(ingredients, k, sources));
   const sites = [
     ...new Set([...receptions, ...labels, ...lots, ...preparations].map((x) => x.establishmentName).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b, "fr"));

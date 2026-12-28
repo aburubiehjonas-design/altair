@@ -233,7 +233,8 @@ export async function workGearPdf(
           fr(g.performedOn),
           g.title,
           g.size ?? "",
-          String(g.quantity ?? 1),
+          // Laissée vide, la quantité n'est pas « 1 » : le salarié signe cette feuille (C06-299).
+          g.quantity === null ? "Donnée manquante" : String(g.quantity),
           g.nextDueOn && !g.returnedOn ? fr(g.nextDueOn) : "",
           g.returnedOn ? fr(g.returnedOn) : "",
         ]),
