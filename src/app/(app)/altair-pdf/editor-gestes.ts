@@ -5,7 +5,15 @@ import type { Edit } from "@/lib/pdf-engine/annotate";
 import type { PageField } from "@/lib/pdf-engine/form-fields";
 import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { DRAWS, lineKey, measure, sampleFill } from "./editor-commun";
-import { answerLabel, boxOf, nearestLine, newImageBox, type EditorImage, type ItemBox } from "./editor-items";
+import {
+  answerLabel,
+  boxOf,
+  nearestLine,
+  newImageBox,
+  typedInside,
+  type EditorImage,
+  type ItemBox,
+} from "./editor-items";
 import type { EtatEditeur } from "./editor-etat";
 import { mouvements, prolonge } from "@/lib/web/mouvements";
 
@@ -26,7 +34,7 @@ export type GestesAjouts = ReturnType<typeof useGestesAjouts>;
 
 /** Ajouter, changer ou retirer un ajout ; finir une zone de texte. */
 export function useGestesAjouts(s: EtatEditeur) {
-  const { edits, setEdits, typing, setTyping, setPicked, setMode } = s;
+  const { r, edits, setEdits, typing, setTyping, setPicked, setMode } = s;
   /** Ajoute et choisit aussitôt, pour placer ou agrandir. */
   const add = (e: Edit) => {
     setEdits((cur) => [...cur, e]);
@@ -40,7 +48,8 @@ export function useGestesAjouts(s: EtatEditeur) {
   };
   const doneTyping = () => {
     if (!typing) return;
-    const { i, e } = typing;
+    const { i } = typing;
+    const e = r ? typedInside(typing.e, r, measure) : typing.e;
     setTyping(null);
     if (!e.v.trim()) {
       if (i !== null) removeAt(i);

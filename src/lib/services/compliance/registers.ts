@@ -669,12 +669,23 @@ export async function noteDepositedControls(
   ctx: AccessContext,
   establishmentId: string,
   dbx: DB = defaultDb,
+  /** Le document juste avant sa correction. */
+  before?: DocumentBefore,
 ): Promise<number> {
   assertPermission(ctx, "documents.manage");
-  return syncControls(ctx, establishmentId, dbx, todayParis());
+  return syncControls(ctx, establishmentId, dbx, todayParis(), before);
 }
 
-async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB, today: string): Promise<number> {
+/** Ce que disait un document avant d'être corrigé : la ligne du registre l'avait repris. */
+export type DocumentBefore = { documentId: string; party: string | null; expiresOn: string | null };
+
+async function syncControls(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB,
+  today: string,
+  before?: DocumentBefore,
+): Promise<number> {
   await requireEstablishment(ctx, establishmentId, dbx);
   const bd = schema.businessDocuments;
   const docs = await dbx
@@ -730,13 +741,26 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
         },
       };
     });
+  // Échéance ou organisme effacé du document : la ligne le tenait de lui et ne se corrige nulle part ailleurs. Une date mal tapée
+  // puis effacée restait rappelée pour toujours (C06-374).
+  const erased = (w: (typeof wanted)[number], k: "organism" | "nextDueOn", value: string | null) =>
+    w.guessed[k] &&
+    !!value &&
+    before?.documentId === w.documentId &&
+    value === (k === "organism" ? before.party : before.expiresOn);
   // Date du rapport corrigée : l'organisme et la prochaine date notés à la main restent, le document ne les dit pas (C06-340).
-  const redated = ({ line, guessed }: (typeof wanted)[number], last: (typeof wanted)[number]["line"]) => {
+  const redated = (w: (typeof wanted)[number], last: (typeof wanted)[number]["line"]) => {
+    const { line, guessed } = w;
     const chosen = last.nextDueOn !== proposedNextDue("controle", last.topic, last.performedOn);
-    const kept = guessed.nextDueOn && chosen && last.nextDueOn && last.nextDueOn >= line.performedOn;
+    const kept =
+      guessed.nextDueOn &&
+      chosen &&
+      last.nextDueOn &&
+      last.nextDueOn >= line.performedOn &&
+      !erased(w, "nextDueOn", last.nextDueOn);
     return {
       ...line,
-      organism: guessed.organism ? last.organism : line.organism,
+      organism: guessed.organism && !erased(w, "organism", last.organism) ? last.organism : line.organism,
       nextDueOn: kept ? last.nextDueOn : line.nextDueOn,
     };
   };
@@ -780,10 +804,14 @@ async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB
       if (same) {
         const kept = {
           ...line,
-          organism: w.guessed.organism ? same.organism : line.organism,
+          organism: w.guessed.organism && !erased(w, "organism", same.organism) ? same.organism : line.organism,
           // Ligne rangée jusque-là sous le mauvais contrôle : elle n'avait pas d'échéance proposée.
           nextDueOn:
-            w.guessed.nextDueOn && (same.nextDueOn || same.topic === line.topic) ? same.nextDueOn : line.nextDueOn,
+            w.guessed.nextDueOn &&
+            (same.nextDueOn || same.topic === line.topic) &&
+            !erased(w, "nextDueOn", same.nextDueOn)
+              ? same.nextDueOn
+              : line.nextDueOn,
         };
         const changed = (Object.keys(kept) as (keyof typeof kept)[]).some((k) => same[k] !== kept[k]);
         return changed && !same.cancelledAt ? { ...w, line: kept, ref: null, fix: same } : [];

@@ -1,5 +1,6 @@
 /** Éditeur AltairPDF : cadre, déplacement et taille d'un ajout, en fractions de la page affichée. Règles pures. */
 import type { Edit } from "@/lib/pdf-engine/annotate";
+import { insidePage } from "@/lib/pdf-engine/inside-page";
 
 export type ItemBox = { x: number; y: number; w: number; h: number };
 type Page = { widthPt: number; heightPt: number };
@@ -32,6 +33,14 @@ export function boxOf(e: Movable, p: Page, measure: Measure): ItemBox {
     return { x, y, w: Math.max(0.01, Math.max(...xs) - x), h: Math.max(0.01, Math.max(...ys) - y) };
   }
   return { x: e.x, y: e.y, w: e.w, h: e.h };
+}
+
+/** Texte écrit trop près d'un bord : ramené en entier dans la page dès la fin de la frappe. */
+export function typedInside<E extends Movable>(e: E, p: Page, measure: Measure): E {
+  if (e.t !== "texte") return e;
+  const b = boxOf(e, p, measure);
+  const [x, y] = [insidePage(b.x, b.w), insidePage(b.y, b.h)];
+  return x === e.x && y === e.y ? e : { ...e, x, y };
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));

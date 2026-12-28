@@ -13,7 +13,7 @@ import { kgText } from "@/lib/haccp/cooling-text";
 import { HACCP_WAIT_MS, TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
-import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { refusFinRefroidissement } from "@/lib/haccp/corrective-text";
 import { impossibleTemperature, temperatureTapee } from "@/lib/haccp/offline-queue";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { tonReponse } from "@/lib/haccp/ton-reponse";
@@ -216,9 +216,15 @@ export function MeasureForm({
           message: "Ce n'est pas une température possible (−60 à 300 °C). Corrigez la valeur.",
         };
       // Écart déjà visible à l'écran : l'action se demande pendant que la personne est là, pas au retour du réseau (C01-088).
-      const vague =
-        finishBad && fd.get("intent") === "fin" && correctiveTextProblem(String(fd.get("correctiveAction")));
-      if (vague) return { status: "error", message: `Action corrective : ${vague}` };
+      const refus =
+        finishBad &&
+        fd.get("intent") === "fin" &&
+        refusFinRefroidissement(String(fd.get("correctiveAction") ?? ""), {
+          objectifAtteint: t < target,
+          objectif: targetTemp,
+          delai: dur(maxMinutes),
+        });
+      if (refus) return { status: "error", message: refus };
       if (isOffline()) return keep();
       try {
         const r = await avecDelai(coolingMeasureAction(prev, fd), HACCP_WAIT_MS);

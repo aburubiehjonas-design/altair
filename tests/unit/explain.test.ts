@@ -149,4 +149,52 @@ describe("explications en langage simple (FIN-EXPLAIN-001)", () => {
     }).map((x) => norm(x.text));
     expect(m.find((x) => x.startsWith("Meilleur"))).toMatch(/janv\. .* Moins bon : févr\./);
   });
+
+  it("un mois sans ses factures d'achat n'est ni « Meilleur » ni passé sous silence (C19-479)", () => {
+    const l = (goods: string, after: string) =>
+      line({ revenueHt: "1000", costOfGoods: goods, payroll: "300", profitBeforeTax: after, profitAfterTax: after });
+    const row = (label: string, from: string, to: string, goods: string, after: string) => ({
+      key: label,
+      label,
+      period: { from, to },
+      line: l(goods, after),
+      compare: { period: { from, to }, line: l("300", "300") },
+    });
+    const months = (december: [string, string]) =>
+      explainProfit({
+        total: line({
+          revenueHt: "3000",
+          costOfGoods: "610",
+          payroll: "900",
+          profitBeforeTax: "990",
+          profitAfterTax: "990",
+        }),
+        compare: {
+          line: line({
+            revenueHt: "3000",
+            costOfGoods: "900",
+            payroll: "900",
+            profitBeforeTax: "900",
+            profitAfterTax: "900",
+          }),
+          label: "2025",
+        },
+        rows: [
+          row("oct. 2026", "2026-10-01", "2026-10-31", "300", "200"),
+          row("nov. 2026", "2026-11-01", "2026-11-30", "300", "250"),
+          row("déc. 2026", "2026-12-01", "2026-12-31", ...december),
+        ],
+      }).map((x) => ({ ...x, text: norm(x.text) }));
+    const short = months(["10", "540"]);
+    expect(short.find((x) => x.text.startsWith("Meilleur"))!.text).toMatch(/nov\. 2026 .* Moins bon : oct\. 2026/);
+    expect(short.find((x) => x.text.includes("manquent sans doute"))).toMatchObject({
+      tone: "warning",
+      text: "Des factures ou des charges manquent sans doute pour déc. 2026 : le bénéfice est trop beau.",
+    });
+    expect(short.find((x) => x.text.startsWith("Bénéfice"))!.tone).toBe("neutral");
+    const full = months(["290", "540"]);
+    expect(full.find((x) => x.text.startsWith("Meilleur"))!.text).toContain("déc. 2026");
+    expect(full.some((x) => x.text.includes("manquent sans doute"))).toBe(false);
+    expect(full.find((x) => x.text.startsWith("Bénéfice"))!.tone).toBe("good");
+  });
 });

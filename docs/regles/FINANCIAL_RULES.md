@@ -491,6 +491,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Jours fériés : les 11 jours légaux de métropole (L3133-1), calculés. Vacances scolaires : table officielle zones A, B, C recopiée (`src/lib/forecast/calendar.ts`), zone d'après le département du code postal ; Corse, outre-mer ou code absent : zone inconnue, aucune correction, signalé.
 - Effet d'un type de jour T (férié, vacances) = moyenne sur l'historique (400 jours) de CA HT du jour ÷ moyenne des mêmes jours de semaine « normaux » des 4 semaines avant et après (2 au moins). Mesuré avec au moins 2 fériés ou 5 jours de vacances, borné entre 0,3 et 3 ; sinon inconnu.
 - Coefficient du jour prévu = effet de son type ÷ moyenne des effets des jours de référence ayant des ventes (normal = 1). Un effet inconnu parmi eux : aucune correction. Événement chiffré : × (1 + effet %). Le plancher des réservations s'applique après. Fourchette multipliée par le même coefficient.
+- Plusieurs établissements (C19-478) : celui qui n'a aucune vente connue est mis à part et nommé, si un autre a déjà vendu. Un établissement qui vend sans année passée laisse le total « Donnée manquante ».
 
 ## 24. Planning proposé (v0.166, `src/lib/team/auto-planning.ts`)
 ### TEAM-AUTO-001

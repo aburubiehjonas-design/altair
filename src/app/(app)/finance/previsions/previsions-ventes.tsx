@@ -13,7 +13,9 @@ import type { PrevisionsPageData } from "./previsions-donnees";
 export function ForecastCard({
   forecast,
   noForecast,
+  blockedBy,
 }: {
+  blockedBy: PrevisionsPageData["blockedBy"];
   forecast: PrevisionsPageData["forecast"];
   noForecast: PrevisionsPageData["noForecast"];
 }) {
@@ -22,6 +24,7 @@ export function ForecastCard({
       <CardTitle hint="ALTAIR regarde le même jour de semaine l'an dernier, autour de la même date. Il tient compte des couverts déjà réservés, des jours fériés, des vacances scolaires et de vos événements. La fourchette montre l'écart habituel autour de cette moyenne.">
         Chiffre d&apos;affaires prévu, du {fmtDay(forecast.period.from)} au {fmtDay(forecast.period.to)}
       </CardTitle>
+      {forecast.leftOutNote && <p className="mb-3 text-sm text-muted">{forecast.leftOutNote}</p>}
       {!noForecast && (
         <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {forecast.total.value === null && forecast.knownTotal !== null ? (
@@ -72,7 +75,14 @@ export function ForecastCard({
           </article>
         </div>
       )}
-      {forecast.knownDays === 0 && (
+      {forecast.knownDays === 0 && blockedBy.length > 0 && (
+        <div className="mb-3">
+          <Alert tone="info" title={`Pas de total : il manque l'année passée de ${blockedBy.join(", ")}.`}>
+            Choisissez un autre restaurant en haut de la page pour voir sa prévision.
+          </Alert>
+        </div>
+      )}
+      {forecast.knownDays === 0 && !blockedBy.length && (
         <div className="mb-3">
           <Alert tone="info" title="Pas encore d'historique pour prévoir.">
             La prévision s&apos;appuie sur les ventes de l&apos;an dernier. Importez-les dans{" "}

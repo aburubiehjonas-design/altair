@@ -7,8 +7,9 @@ import { toDecimal } from "@/lib/finance";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso } from "@/lib/reports/period";
-import { OIL_POLAR_MAX } from "@/lib/haccp/rules";
+import { OIL_POLAR_MAX, OIL_TEMP_MAX, oilConform } from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
+import { huileChangee } from "@/lib/ialtair/huile-changee";
 import { correspond, motsPropres } from "@/lib/ialtair/precision";
 import { lirePeriode, nomJour, periodeTexte } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
@@ -142,6 +143,9 @@ export async function dernierNettoyage(d: Demande): Promise<Bloc> {
   });
 }
 
+const estChange = (c: { kind: string; correctiveAction: string | null }) =>
+  c.kind === "changement" || huileChangee(c.correctiveAction);
+
 /** « Quand changer l'huile de friteuse ? » : le dernier changement et le dernier contrôle de chaque friteuse. */
 export async function huiles(d: Demande): Promise<Bloc> {
   // « Combien de fois on a changé l'huile ce mois-ci ? » : le nombre, puis l'état des friteuses (C01-445).
@@ -160,15 +164,31 @@ export async function huiles(d: Demande): Promise<Bloc> {
   ).filter((x) => !x.check.cancelledAt);
   const lignes = friteuses.map(({ s, f }) => {
     const siens = controles.filter((x) => x.check.equipmentId === f.id);
-    return { s, f, change: siens.find((x) => x.check.kind === "changement"), dernier: siens[0] };
+    return { s, f, change: siens.find((x) => estChange(x.check)), dernier: siens[0] };
   });
-  const refus = lignes.filter((x) => x.dernier && !x.dernier.check.conform);
+  // Contrôle refusé, puis « huile changée » écrit en action : l'huile est neuve. Refusé pour la température seule : l'huile
+  // n'est pas en cause, c'est le thermostat (C01-497).
+  const etat = (x: (typeof lignes)[number]) => {
+    const c = x.dernier?.check;
+    if (!c) return "—";
+    if (c.conform) return "Conforme";
+    if (estChange(c)) return "Huile changée depuis";
+    return oilConform(null, c.polarPct).conform ? "Trop chaude" : "À changer";
+  };
+  const nommer = (e: string) =>
+    lignes
+      .filter((x) => etat(x) === e)
+      .map((x) => avecSite(d, x.s.name, x.f.name))
+      .join(", ");
+  const refus = nommer("À changer");
+  const chaudes = nommer("Trop chaude");
+  const refaites = nommer("Huile changée depuis");
   const connus = lignes.filter((x) => x.dernier);
   const une = lignes.length === 1 ? lignes[0]! : null;
   const changes = compte
     ? controles.filter((x) => {
         const jour = serviceDay(new Date(x.check.checkedAt));
-        return x.check.kind === "changement" && jour >= du.from && jour <= du.to;
+        return estChange(x.check) && jour >= du.from && jour <= du.to;
       }).length
     : 0;
   const passages =
@@ -183,8 +203,16 @@ export async function huiles(d: Demande): Promise<Bloc> {
         ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
         : !connus.length
           ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
-          : refus.length
-            ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
+          : refus || chaudes || refaites
+            ? [
+                refus && `L'huile est à changer : dernier contrôle non conforme pour ${refus}.`,
+                chaudes &&
+                  `Friture trop chaude au dernier contrôle, plus de ${OIL_TEMP_MAX} °C, pour ${chaudes} : baissez le thermostat et mesurez de nouveau.`,
+                refaites &&
+                  `Dernier contrôle non conforme pour ${refaites}, mais l'huile a été changée ensuite. Notez aussi un « Changement d'huile » et refaites un contrôle.`,
+              ]
+                .filter(Boolean)
+                .join(" ")
             : une
               ? une.change
                 ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
@@ -207,7 +235,7 @@ export async function huiles(d: Demande): Promise<Bloc> {
                 avecSite(d, x.s.name, x.f.name),
                 x.change ? frDate(x.change.check.checkedAt) : "Jamais noté",
                 x.dernier ? frDate(x.dernier.check.checkedAt) : "Jamais noté",
-                x.dernier ? (x.dernier.check.conform ? "Conforme" : "À changer") : "—",
+                etat(x),
               ]),
             ...(lignes.length > LIGNES_MAX ? { reste: `${lignes.length - LIGNES_MAX} autres friteuses.` } : {}),
           },

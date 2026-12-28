@@ -29,9 +29,10 @@ import {
   type TraceUsage,
   DLC_TROP_LOIN,
   dlcTropLoin,
+  formatTemperature,
 } from "@/lib/haccp/rules";
 import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
-import type { Period } from "@/lib/finance";
+import { toDecimal, type Period } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
@@ -613,6 +614,11 @@ export async function startProductTemperature(
   const data = productTempStartSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const t = temp(data.temperature);
+  // C01-498 : un plat déjà chaud ne se remet pas en température ; la ligne serait conforme en 0 minute.
+  if (data.kind === "remise_en_temperature" && toDecimal(t).gte(63))
+    throw new HaccpError(
+      `${formatTemperature(t)} au départ : le plat est déjà à 63 °C ou plus. Choisissez « Température à cœur (chaud) », ou vérifiez la température tapée.`,
+    );
   const def = PRODUCT_TEMP_KINDS.find((k) => k.code === data.kind)!;
   const check = def.twoStep ? null : productTempCheck(data.kind, t, null, null);
   if (check && !check.conform && !data.correctiveAction)
