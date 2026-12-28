@@ -147,6 +147,27 @@ export const raccourcisMargesEtReservations = (texte: string): string =>
       /^(?:mes |les )?encaissements (?:totaux )?(?:(?:par|chaque) mois|mois par mois|mensuels?)(?= |$)(?! (?:en|par) (?:carte|cb|espece|liquide|cheque|ticket|titre|virement|ligne))/,
       "ventes par mois",
     )
+    // « Combien j'ai fait de plus que l'an dernier en novembre » : les ventes, et non les achats (C19-452).
+    .replace(
+      /^combien (?:est ce que )?(?:j ai|on a|nous avons) fait (?:de|en) (?:plus|moins)(?: (?:que |qu en |qu |par rapport (?:a |au |aux )))?(?= |$|l |le |la |les |en |ce |cette |\w+$)/,
+      (m) => (/ (?:que |qu |qu en |a |au |aux )$/.test(m) ? "ca par rapport a " : "ca"),
+    )
+    // « Top 3 des mois », « top 5 des jours en novembre » : les journées ou les mois, et non les plats (C19-453).
+    .replace(
+      /^(?:mon |le |mes )?top (\d{1,2}) (?:de |des |de mes )?(?:meilleure?s )?(jour|journee|mois|semaine)s?(?: de vente)?(?= |$)/,
+      (_, n: string, quoi: string) =>
+        quoi === "mois" ? "ventes par mois" : quoi === "semaine" ? "ventes par semaine" : `mes ${n} meilleurs jours`,
+    )
+    // « Masse salariale par heure travaillée » : le coût d'une heure (C19-453).
+    .replace(
+      /^(?:ma |la )?(?:masse salariale|salaires?) par heure(?: travaillee| de travail)?(?= |$)/,
+      "cout horaire moyen de l equipe",
+    )
+    // « Ticket moyen par service », « quel service a le meilleur ticket moyen » : le midi face au soir (C19-449).
+    .replace(
+      /^(?:mon |le )?(ticket moyen|panier moyen) (?:par|de chaque|selon le) service(?= |$)|^quel service (?:a|fait) (?:le |mon )?(?:meilleur|plus gros|plus haut|plus bas) (?:ticket|panier)(?: moyen)?(?= |$)/,
+      "ticket moyen le midi et le soir",
+    )
     .replace(
       /^quel (?:est|etait|a ete) (?:mon |le )?(?:plus (?:mauvais|faible)|pire|moins bon) mois(?: de vente)?(?= |$)(?!.*(?:pour|en terme))/,
       "ventes par mois",

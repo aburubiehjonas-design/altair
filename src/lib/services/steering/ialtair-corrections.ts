@@ -9,6 +9,7 @@ import {
   moyenneParJour,
   paiementDemande,
   paiementsMoisParMois,
+  demandeTicketParJour,
   demandeNouveaux,
   produitsQuiBougentDans,
   priseDemandee,
@@ -44,6 +45,24 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
     l.intentions.every((x) => ["paiements", "ventes_detail", "ca", "couverts"].includes(x))
   )
     l = { ...l, intentions: ["paiements"], autres: [], devine: false };
+  // « Quel jour j'ai le meilleur ticket moyen ? » : le ticket de chaque jour, et non les ventes (C19-449).
+  if (demandeTicketParJour(l.texte)) l = { ...l, intentions: ["couverts"], autres: [], devine: false };
+  // « Marge brute par couvert » : la marge, et non le résultat après toutes les charges (C19-451).
+  if (
+    /(?<= |^)marges?(?: brutes?)? (?:moyenne )?par (?:couvert|client)s?(?= |$)/.test(l.texte) &&
+    l.intentions[0] === "resultat"
+  )
+    l = { ...l, intentions: ["marge"], autres: [], devine: false };
+  // « Charges par couvert » : le coût d'un couvert seul, sans le nombre de couverts en plus (C19-450).
+  if (
+    l.intentions.length === 2 &&
+    l.intentions.includes("couverts") &&
+    l.intentions.includes("charges") &&
+    /(?<= |^)(?:charges?|depenses?|couts?|frais|loyers?|electricite|energie|gaz|assurances?)(?: \w+){0,2} par (?:couvert|client)(?= |$)/.test(
+      l.texte,
+    )
+  )
+    l = { ...l, intentions: ["charges"], autres: [] };
   // « Combien de nouveaux salariés cette année » : les arrivées, et non la masse salariale.
   if (demandeNouveaux(l.texte) && l.intentions[0] === "personnel")
     l = { ...l, intentions: ["equipe_jour"], autres: [], devine: false };
