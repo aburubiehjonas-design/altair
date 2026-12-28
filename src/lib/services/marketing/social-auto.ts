@@ -26,7 +26,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
-import { socialByHand } from "@/lib/services/marketing/deja-annonce";
+import { encoreVisible, socialByHand } from "@/lib/services/marketing/deja-annonce";
 import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection } from "@/lib/services/marketing/social-connexion";
@@ -332,7 +332,7 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
   // Écartées par un changement de réglages (origine vidée) : ni leur jour ni leur source ne sont pris.
   const live = sql`NOT (${P.status} = 'annule' AND ${P.sourceKey} IS NULL)`;
   const near = await dbx
-    .select({ at: P.scheduledAt, source: P.source, status: P.status })
+    .select({ at: P.scheduledAt, source: P.source, status: P.status, visible: encoreVisible })
     .from(P)
     .where(
       and(
@@ -346,7 +346,8 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     const day = near.filter((p) => parisDay(p.at) === parisDay(slot));
     return (
       !day.some((p) => (AUTO_SOURCES as readonly string[]).includes(p.source)) &&
-      day.filter((p) => p.status !== "annule").length < st.maxPostsPerDay
+      // En échec ou retirée partout : elle ne compte pas dans les publications du jour (C04-388).
+      day.filter((p) => p.status !== "annule" && p.status !== "echec" && p.visible).length < st.maxPostsPerDay
     );
   });
   if (!free.length) return out;

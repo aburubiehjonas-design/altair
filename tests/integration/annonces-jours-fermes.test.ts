@@ -104,7 +104,12 @@ it("campagne du groupe : le siège et le restaurant fermé ce jour-là sont pré
   const r = await createGroupCampaign(A.ctx, input, now);
   expect(r).toMatchObject({ created: 2, notes: [], closed: ["Le Bistrot"] });
   expect(await createGroupCampaign(A.ctx, input, now)).toEqual(r);
-  const told = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId));
+  // La campagne annonce la fermeture : la prévoir un jour fermé est normal (C04-389).
+  const conges = { ...input, title: "Congés", googleText: "Nous fermons {etablissement} jusqu'au 27 décembre." };
+  expect(await createGroupCampaign(A.ctx, conges, now)).toMatchObject({ created: 2, closed: [] });
+  const told = (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId))).filter(
+    (n) => !n.body?.includes("Congés"),
+  );
   expect(told.map((n) => /Campagne du groupe « Noël »/.test(n.body ?? ""))).toEqual([true, true]);
   expect(told.filter((n) => /noté fermé/.test(n.body ?? ""))).toHaveLength(1);
 });

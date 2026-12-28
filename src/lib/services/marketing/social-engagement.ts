@@ -22,6 +22,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { engagementConnection } from "@/lib/services/marketing/social-connexion";
 import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
+import { announcesClosure } from "@/lib/social/deja-dit";
 import { closedDays } from "@/lib/services/marketing/post-facts";
 import {
   COMMENT_MAX_CHARS,
@@ -426,7 +427,8 @@ export async function copyPostToEstablishments(
   // Même date, autre calendrier : une copie tombait le jour de fermeture de l'autre restaurant sans que rien le dise (C04-307).
   const day = parisDay(at),
     shut = new Set<string>();
-  for (const t of targets) if ((await closedDays(ctx.organizationId, t, day, day, dbx)).length) shut.add(t);
+  for (const t of announcesClosure(p.caption) ? [] : targets)
+    if ((await closedDays(ctx.organizationId, t, day, day, dbx)).length) shut.add(t);
   const key = `copie:${p.id}`;
   return dbx.transaction(async (tx) => {
     // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
