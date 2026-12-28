@@ -23,7 +23,7 @@ export function MesPointages({ days }: { days: MyClockDay[] }) {
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="font-semibold first-letter:uppercase">{dayName(d.day)}</span>
                 <span className="num whitespace-nowrap font-semibold">
-                  {d.minutes === null ? "" : fmtHours(d.minutes)}
+                  {d.validated ? fmtHours(d.validated.minutes) : d.minutes === null ? "" : fmtHours(d.minutes)}
                 </span>
               </div>
               {d.place && <p className="text-xs text-muted">{d.place}</p>}
