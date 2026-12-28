@@ -24,7 +24,7 @@ if (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; then echo "Le port $PORT es
 
 FUTUR=(LD_PRELOAD="$LIB" FAKETIME="+$((JOURS * 86400))s" DONT_FAKE_MONOTONIC=1 TZ=UTC)
 # Laissés de côté : leur horloge avancée ne vaut pas pour la date des fichiers sur le disque (nettoyages « plus vieux que… »).
-# Relus un par un : aucune date en toutes lettres.
+# Relus un par un : aucune date qui finirait par les rendre rouges.
 HORS=(unit/altair-pdf unit/altair-pdf-comparer unit/altair-pdf-tableaux unit/sauvegarde-hors-serveur unit/sauvegardes-visibles
   integration/preuves-dossier integration/services-jamais-joues)
 HORS=("${HORS[@]/%/.test.ts}")
