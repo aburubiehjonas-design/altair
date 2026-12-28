@@ -3,7 +3,12 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
-import { grantEmployeeAccess, setEmployeeAccessKind, revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
+import {
+  employeeAccess,
+  grantEmployeeAccess,
+  setEmployeeAccessKind,
+  revokeEmployeeAccess,
+} from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
   getMemberAccess,
@@ -126,6 +131,10 @@ describe("accès salarié : HACCP seulement, RH et planning", () => {
     expect(hasPermission(ctx, "team.manage")).toBe(true);
     expect(hasPermission(ctx, "finance.view")).toBe(false);
     // Un responsable ne rétrograde ni ne retire un accès RH.
+    // Et sa page ne lui propose aucun bouton pour cet accès ; la personne elle-même ne peut pas le retirer (C11-177).
+    expect(await employeeAccess(respFull, emp.id)).toMatchObject({ outOfReach: true, mine: false });
+    expect(await employeeAccess(A.ctx, emp.id)).toMatchObject({ outOfReach: false, mine: false });
+    expect(await employeeAccess(ctx, emp.id)).toMatchObject({ outOfReach: false, mine: true });
     await expect(setEmployeeAccessKind(respFull, emp.id, "staff")).rejects.toThrow(/droits que vous n'avez pas/);
     await expect(revokeEmployeeAccess(respFull, emp.id)).rejects.toThrow(/droits que vous n'avez pas/);
     await setEmployeeAccessKind(A.ctx, emp.id, "cuisine");

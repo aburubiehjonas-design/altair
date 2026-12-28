@@ -8,6 +8,7 @@ import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { consumptionBetween, listInventories, listItems } from "@/lib/services/purchasing/stock";
 import { ModalButton } from "@/components/ui/modal-button";
 import { valuationLabel } from "@/lib/finance";
+import { serviceDay } from "@/lib/team/clock";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -89,7 +90,9 @@ export default async function StocksPage({
               establishments={scope.establishments}
               defaults={{
                 establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
-                countDate: todayParis(),
+                // Compté après la fermeture, à 0 h 30 : c'est le stock de fin de la journée qui finit (C11-173).
+                countDate: serviceDay(new Date()),
+                latest: todayParis(),
               }}
               drafts={inventories
                 .filter((i) => i.inv.status === "draft")

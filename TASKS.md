@@ -6,6 +6,7 @@
 - [x] v0.3163.0 (audit 360°, chantier 08, tours 142 à 144) : produits à finir avant une fermeture sur l'accueil, accueil et pages hors du menu trouvés par la recherche (C08-298 à C08-301).
 - [x] v0.3174.0 : Achats, tours 103 à 106 de l'audit 360° (C03-392 à C03-402)
 - [x] v0.3175.0 (28/12) : audit 360° chantier 14, tours 148 à 152 : réponse à une demande dont l'auteur est parti envoyée au propriétaire (C14-284), adresse refusée par la messagerie dite dans Comptes et sur la fiche client (C14-285). Sans migration.
+- [x] v0.3179.0 : audit 360° chantier 11, tours 128 à 132 : inventaire et perte après minuit datés du service qui finit (C11-173), congés oubliés qui respectent un jour déjà expliqué (C11-172), heure limite des actualités Google dite sans ambiguïté (C11-174), liens selon les droits (C11-175), invitation à Mon planning depuis la liste Équipe (C11-176), modules proposés selon les droits (C11-177).
 - [x] Audit 360°, chantier 04 Marketing, tours 126 à 128 (v0.3154.0) : groupes disparus du site du Club, groupe annulé (C04-381, C04-382).
 - [x] Audit 360°, chantier 04 Marketing, tours 123 à 125 (v0.3140.0) : actualité Google la nuit, publication en échec corrigée (C04-378 à C04-380).
 - [x] v0.3145.0 (audit 360°, chantier 08, tours 139 à 141) : recherche, pages ouvertes à tous trouvées par chaque rôle, bonne page gardée pendant la frappe, titres des pages (C08-295 à C08-297).

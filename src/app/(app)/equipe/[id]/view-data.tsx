@@ -9,7 +9,7 @@ import { employeeAccess } from "@/lib/services/team/employee-acces";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { headers } from "next/headers";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { PART_HOME } from "@/lib/team/access-parts";
+import { OFFERED_PARTS, PART_HOME, givableParts } from "@/lib/team/access-parts";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { contractChains, wholeContract } from "@/lib/team/hr";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/team/employee-file";
@@ -44,8 +44,10 @@ export async function loadEmployeeView(
   params: Promise<{ id: string }>,
   searchParams: Promise<Record<string, string | string[] | undefined>>,
 ) {
-  // Modules fermés pour l'organisation (packs) : non proposés dans « Accès salarié ».
-  const hiddenParts = Object.values(PART_HOME).filter((p) => pathHidden(p, viewOf(s.org)));
+  // Modules fermés pour l'organisation (packs), ou que ce compte ne peut pas donner : non proposés dans « Accès salarié ».
+  const givable = givableParts(s.ctx);
+  const outOfReach = OFFERED_PARTS.filter((p) => !givable.includes(p)).map((p) => PART_HOME[p]);
+  const hiddenParts = [...Object.values(PART_HOME).filter((p) => pathHidden(p, viewOf(s.org))), ...outOfReach];
   const { id } = await params;
   // Un paramètre répété (« ?avenant=a&avenant=b ») arrive en liste : le premier compte.
   const sp: Record<string, string | undefined> = Object.fromEntries(
