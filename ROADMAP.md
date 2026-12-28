@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15940.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
+**28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
 **28/12/2026 (v0.3069.0)** : Marketing, tours 108 à 110 : la fête, le plat ou l'avis que l'équipe vient de publier elle-même ne repart plus tout seul, photo retirée d'Instagram jamais reprise sur Xiaohongshu.
 **27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
