@@ -136,7 +136,7 @@ export function afterTaxCard(cur: MyMoney["years"][number], total: ProfitLine, p
   const revenue = cur.cards.find((c) => c.key === "revenue")?.amount;
   if (!profit) return null;
   const value =
-    profit.value !== null && total.tax.value !== null
+    profit.value !== null && total.tax.value !== null && total.profitAfterTax.value !== null
       ? Money.of(profit.value).sub(Money.of(total.tax.value)).round().toFixed()
       : null;
   const fig: Figure = {
