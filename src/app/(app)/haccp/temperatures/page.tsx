@@ -31,7 +31,7 @@ export default async function TemperaturesPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()), trenteJours: true });
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const equipmentId = one("eq") || null;
   const nc = one("nc") === "1";

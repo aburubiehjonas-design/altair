@@ -28,7 +28,7 @@ export default async function HaccpHistoryPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()), trenteJours: true });
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
