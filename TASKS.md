@@ -3,7 +3,12 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.15870.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
+- [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).
 - [x] Audit 360°, chantier 04 Marketing, tours 108 à 110 (v0.3069.0) : sujets déjà publiés à la main, avis reproposé, faux « même sujet », publication retirée d'Instagram (C04-365 à C04-368).
+- [x] Audit 360°, chantier 08, tours 127 à 132 (v0.3076.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom, réservation d'un client, catégories de plats, raison sociale (C08-282 à C08-285).
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 124 à 129 (v0.3077.0) : gestes simultanés, accès retiré par un restaurant, bouton hors de sa carte (C14-272 à C14-274).
+- [x] v0.3078.0 (audit 360°, chantier 20, tours 82 à 86) : AltairPDF, liens cliquables gardés vers Excel, PowerPoint et Word, et depuis un Word de Google Docs ; « PDF en Word, même mise en page » rapide et fidèle (traits, fonds, fins de ligne) ; scan cherchable sans texte en double ; « Compresser » garde la langue et l'ouverture du document (CA20-211 à CA20-219).
+- [x] v0.3042.0 (audit 360°, chantier 20, tours 75 à 81) : AltairPDF, pages écrites comme on les dit, « Caviarder » contrôlé sur 1 593 mots et montants de documents publics, fausse alerte « écriture non lue » retirée traces d'auteur, signatures et calques contrôlés sur documents publics (CA20-203 à CA20-210 ; CA20-205 reste ouvert : durée de « Caviarder » sur une page avec image).
 - [x] Audit 360°, chantier 04 Marketing, tours 105 à 107 (v0.3038.0) : auteur des publications automatiques, mots interdits à la validation, résumé du mois et compte bloqué (C04-361 à C04-364, CA04-14).
 - [x] Audit 360°, chantier 06 Sécurité, tours 123 à 125 (v0.3047.0) : une seule fiche pour les locaux, alerte de panne juste après une correction, quantité vide sur la feuille signée, doublon signalé à la correction.
 - [x] Audit 360°, chantier 08, tours 127 à 129 (v0.3060.0) : nettoyage, listes, thermomètres, inventaires et commandes récurrentes par leur nom (C08-282).
@@ -28,7 +33,7 @@
 - [x] v0.3024.0 : aide, tours 129 à 131 (6 guides, 130 questions rejouées, 18 écrans de Mon espace comparés à leur aide).
 - [x] v0.3026.0 (audit 360°, chantier 11, tours 116 et 117) : nom de la fiche dans l'onglet du navigateur (C11-158), page Réservations qui ne saute plus sur téléphone (C11-159).
 - [x] v0.3041.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
-- [x] v0.15260.0 : aide, tours 129 à 131 (6 guides, 130 questions rejouées, 18 écrans de Mon espace comparés à leur aide).
+- [x] v0.3042.0 : aide, tours 129 à 131 (6 guides, 130 questions rejouées, 18 écrans de Mon espace comparés à leur aide).
 - [x] v0.3042.0 (audit 360°, chantier 20, tours 75 à 80) : AltairPDF, pages écrites comme on les dit, « Caviarder » contrôlé sur 1 593 mots et montants de documents publics, fausse alerte « écriture non lue » retirée traces d'auteur, signatures et calques contrôlés sur documents publics (CA20-203 à CA20-209 ; CA20-205 reste ouvert : durée de « Caviarder » sur une page avec image).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 115 à 120 (v0.3052.0) : propriétaire venu d'un groupe gardé, factures après un e-mail corrigé (C14-269 à C14-271).
 - [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
@@ -919,6 +924,10 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
 - [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
 - [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
+- [x] v0.3046.0 : Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
+- [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
+- [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
+- [ ] Audit 360°, chantier 16, notifications, tours 172 à 174 : avis repris par un collègue, salarié qui change de restaurant avec ses demandes en attente, résumé marketing repris (C16-314 à C16-316).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).

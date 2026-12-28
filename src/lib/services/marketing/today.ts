@@ -624,6 +624,7 @@ export async function marketingToday(
       waiting: p.status === "planifie" && p.scheduledAt.getTime() < now.getTime(),
       networks: p.networks,
       caption: p.caption,
+      toCheck: p.warnings[0] ?? null,
     })),
     toApprove,
     social,

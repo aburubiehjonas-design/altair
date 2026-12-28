@@ -1,13 +1,15 @@
 /**
  * Recherche globale (audit 360°, chantier 08, tour 127) : ce que le restaurant nomme lui-même et qui ne se trouvait pas :
- * postes de nettoyage, listes de contrôle, thermomètres, sondes, inventaires et commandes récurrentes. Mêmes règles que les
+ * postes de nettoyage, listes de contrôle, thermomètres, sondes, inventaires, commandes récurrentes et catégories de fiches techniques. Mêmes règles que les
  * autres familles : le droit de la page du résultat, les restaurants accessibles, lecture seule.
  */
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { hasPermission } from "@/lib/auth/permissions";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
+import { pluriel } from "@/lib/format/pluriel";
 import { cleaningFrequencyLabel } from "@/lib/haccp/rules";
+import { effectiveRecipeCategory } from "@/lib/recipes/categories";
 import { frDate, type FoundItem } from "@/lib/services/core/search-commun";
 import type { MoreFamily, MoreSearch } from "@/lib/services/core/search-more";
 
@@ -136,6 +138,45 @@ export function suiviFamilies({ ctx, q, ests, dbx }: MoreSearch): MoreFamily[] {
           href: can("purchases.manage") ? `/achats/commandes/recurrentes/${x.id}` : "/achats/commandes/recurrentes",
           est: x.est,
         })),
+    });
+  }
+
+  if (can("recipes.view")) {
+    const C = schema.recipeCategories,
+      R = schema.recipes;
+    out.push({
+      key: "categories",
+      label: "Catégories de fiches techniques",
+      run: async (max) => {
+        const named = await dbx
+          .select({ id: C.id, name: C.name })
+          .from(C)
+          .where(and(eq(C.organizationId, org), contientMots([C.name], q)))
+          .orderBy(pertinence(C.name, q), asc(C.sortOrder), asc(C.id));
+        if (!named.length) return [];
+        // Même rangement que la page : une fiche sans catégorie choisie suit son nom. Une catégorie vide n'y est pas montrée.
+        const [all, recipes] = await Promise.all([
+          dbx.select({ id: C.id, key: C.key, name: C.name, icon: C.icon }).from(C).where(eq(C.organizationId, org)),
+          dbx
+            .select({ name: R.name, course: R.course, categoryId: R.categoryId })
+            .from(R)
+            .where(and(eq(R.organizationId, org), isNull(R.archivedAt))),
+        ]);
+        const count = new Map<string, number>();
+        for (const r of recipes) {
+          const id = effectiveRecipeCategory(r, all).category?.id;
+          if (id) count.set(id, (count.get(id) ?? 0) + 1);
+        }
+        return named
+          .filter((x) => count.has(x.id))
+          .slice(0, max)
+          .map((x) => ({
+            id: x.id,
+            title: x.name,
+            detail: pluriel(count.get(x.id)!, "fiche technique", "fiches techniques"),
+            href: `/menus?categorie=${x.id}`,
+          }));
+      },
     });
   }
   return out;
