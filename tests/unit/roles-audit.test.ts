@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import { moduleAccessOf } from "@/lib/auth/module-roles";
 import { sensitiveAdded } from "@/lib/auth/permission-catalog";
-import { GRANTABLE_ROLES } from "@/lib/services/account/members";
+import { GRANTABLE_ROLES } from "@/lib/services/account/members-commun";
 
 const lvl = (role: keyof typeof ROLE_PERMISSIONS) =>
   Object.fromEntries(moduleAccessOf(new Set(ROLE_PERMISSIONS[role])).map((m) => [m.code, m.level]));

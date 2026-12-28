@@ -4,7 +4,7 @@ import type { Permission } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre";
+import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
 import { globalSearch } from "@/lib/services/core/search";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { repondre } from "@/lib/services/steering/ialtair";

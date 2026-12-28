@@ -8,7 +8,7 @@ import { orderNeed } from "@/lib/purchasing/order-need";
 import { unitCount } from "@/lib/format/quantite";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { expiryAlerts, expiryKindLabel } from "@/lib/services/haccp/stock-expiry";
-import { supplierGaps } from "@/lib/services/purchasing/supplier-control";
+import { supplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
 import { hasOverstockThreshold, stockRotation } from "@/lib/services/purchasing/theoretical-stock";
 import { priceRises } from "@/lib/services/purchasing/price-rises";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes";

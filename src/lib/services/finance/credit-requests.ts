@@ -19,7 +19,7 @@ import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { orderLineRefs } from "@/lib/services/purchasing/orders-lecture";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders-controle";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
-import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
+import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control-factures";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";

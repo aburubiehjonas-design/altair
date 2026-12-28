@@ -7,12 +7,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { dueAlready } from "@/lib/format/echeance-loin";
 import { oldInvoice, visitMessage } from "@/lib/maintenance/visit";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { accidentsPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import {
-  accidentsPdf,
   addAccident,
   correctAccident,
   eraseOldAccidents,
-} from "@/lib/services/administratif/administratif-registre";
+} from "@/lib/services/administratif/administratif-registre-accidents";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -24,7 +24,7 @@ import {
   copyDuerp,
   type DuerpSnapshot,
 } from "@/lib/services/compliance/compliance-duerp";
-import { addAccident } from "@/lib/services/administratif/administratif-registre";
+import { addAccident } from "@/lib/services/administratif/administratif-registre-accidents";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";

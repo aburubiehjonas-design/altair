@@ -6,14 +6,10 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  getIssue,
-  issuesTakenBy,
-  listIssues,
-  recordIntervention,
-  reportIssue,
-  setIssueStatus,
-} from "@/lib/services/compliance/maintenance";
+import { getIssue, issuesTakenBy, listIssues } from "@/lib/services/compliance/maintenance-lecture";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addQuote, decideQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { addPrecision, canSayStillBroken, issueNotes } from "@/lib/services/compliance/maintenance-suivi";

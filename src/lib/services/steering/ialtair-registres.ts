@@ -262,7 +262,7 @@ async function dureesFroid(d: Demande): Promise<Bloc> {
   return blocChiffres("haccp", d, null, {
     titre: "Durée hors plage",
     texte: x
-      ? `${avecSite(d, x.establishmentName, x.action.title)}. ${durees.get(x.action.id)}`
+      ? `${avecSite(d, x.establishmentName, x.action.title)}. ${durees.get(x.action.id)}${xs.length > 1 ? ` ${xs.length} écarts de température au total : ${periodeTexte(p)}.` : ""}`
       : `Aucun écart de température n'est noté${nom ? ` pour « ${nom} »` : ""} : ${periodeTexte(p)}. Si un appareil est trop chaud, relevez-le maintenant.`,
     chiffres: [],
     certitude: x ? "sure" : "absente",

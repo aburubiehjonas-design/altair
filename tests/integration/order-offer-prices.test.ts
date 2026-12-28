@@ -9,7 +9,8 @@ import { createRule, runAutomations } from "@/lib/services/steering/automations"
 import type { PurchaseOrderPayload } from "@/lib/services/steering/automation-drafts";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { archiveOffer, offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { archiveOffer, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder, orderCatalog, otherOrderableItems, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
 import { PermissionDeniedError } from "@/lib/auth/permissions";

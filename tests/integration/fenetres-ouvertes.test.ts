@@ -11,7 +11,8 @@ import { createShift, updateShift, type ShiftInput } from "@/lib/services/team/p
 import { moveShift } from "@/lib/services/team/planning-rapide";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { shiftEncoreVu, shiftVu } from "@/lib/team/planning";
-import { approveXhsPost, getXhsPost, saveXhsPost, type XhsPostInput } from "@/lib/services/marketing/xiaohongshu";
+import { approveXhsPost, saveXhsPost, type XhsPostInput } from "@/lib/services/marketing/xiaohongshu-publications";
+import { getXhsPost } from "@/lib/services/marketing/xiaohongshu";
 import { editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
 import { versionTexte, versionXhs } from "@/lib/marketing/version-vue";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
 import { runPestReminders, saveContract } from "@/lib/services/haccp/pest-control";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";

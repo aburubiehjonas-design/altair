@@ -10,7 +10,7 @@ import { listJobSheets } from "@/lib/services/administratif/administratif-postes
 import { salesGuide } from "@/lib/services/administratif/administratif-ventes";
 import { monthGoal } from "@/lib/services/administratif/administratif-objectifs";
 import { registerDigest } from "@/lib/services/administratif/administratif-registre";
-import { listIssues } from "@/lib/services/compliance/maintenance";
+import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { db } from "@/lib/db/pool";
 import { todayParis } from "@/lib/web/scope";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";

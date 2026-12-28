@@ -12,7 +12,7 @@ import {
 import { findProfile, JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
 import { MODULE_ENTRY } from "@/lib/shell/navigation";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { applyJobProfile } from "@/lib/services/account/members";
+import { applyJobProfile } from "@/lib/services/account/members-droits";
 import { createUser } from "@/lib/services/core/auth";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { makeTenant, resetTestDatabase } from "./helpers";

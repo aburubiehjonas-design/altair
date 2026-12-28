@@ -26,6 +26,9 @@ const equipement = (id: string, nextDue: string | null) => ({
 });
 vi.mock("@/lib/services/compliance/maintenance", () => ({
   equipmentRegister: async () => [equipement("a", "2027-06-01"), equipement("b", null), equipement("c", null)],
+  retiredEquipment: async () => [],
+}));
+vi.mock("@/lib/services/compliance/maintenance-lecture", () => ({
   issuesTakenBy: async () => new Map(),
   listInterventions: async () => [],
   listIssues: async () => [
@@ -40,7 +43,6 @@ vi.mock("@/lib/services/compliance/maintenance", () => ({
       reportedAt: new Date("2026-12-20T09:00:00Z"),
     },
   ],
-  retiredEquipment: async () => [],
 }));
 vi.mock("@/lib/services/compliance/maintenance-repairs", () => ({
   pendingQuotes: async () => [],

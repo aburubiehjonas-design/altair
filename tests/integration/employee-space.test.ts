@@ -32,7 +32,8 @@ import { employeeAccess, grantEmployeeAccess, revokeEmployeeAccess } from "@/lib
 import { myProfile, updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { inviteMember, removeMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { removeMember } from "@/lib/services/account/members";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

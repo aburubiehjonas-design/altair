@@ -7,9 +7,11 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
 import { employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-acces";
-import { inviteMember, listMembers } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { listMembers } from "@/lib/services/account/members";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
-import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 import { doubleCountFlags } from "@/lib/services/finance/expenses";
 import {
   deletePayrollParameterVersion,
@@ -22,7 +24,9 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
-import { archiveOffer, listOffers, offerComparison, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { archiveOffer, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { listOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
+import { offerComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { cancelTransfer, createTransfer, getTransfer, listTransfers } from "@/lib/services/purchasing/stock-transfers";
 import {
   addDocument,

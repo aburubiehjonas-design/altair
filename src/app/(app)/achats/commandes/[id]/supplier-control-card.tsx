@@ -7,8 +7,10 @@ import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { GAP_LABELS, formatEUR, formatQuantity, formatUnitPrice, type DocumentMatch } from "@/lib/finance";
 import { Badge, Button, CardTitle, tableClass } from "@/components/ui/primitives";
-import type { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
-import { gapSummary, invoiceGapsAcknowledged, noteGapsAcknowledged } from "@/lib/services/purchasing/supplier-control";
+import type { deliveryNoteControl } from "@/lib/services/purchasing/supplier-control";
+import type { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
+import { gapSummary } from "@/lib/services/purchasing/supplier-control";
+import { invoiceGapsAcknowledged, noteGapsAcknowledged } from "@/lib/services/purchasing/supplier-control-ecarts";
 import { DeliveryNoteForm } from "../order-forms";
 import { acknowledgeSupplierGapsAction, removeDeliveryNoteScanAction } from "../actions";
 

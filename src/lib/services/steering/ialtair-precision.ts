@@ -30,7 +30,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
 import { listDocuments } from "@/lib/services/finance/business-docs";
 import { salesGrouped, salesGroupedByDay } from "@/lib/services/finance/sales";
-import { getSalesMetrics } from "@/lib/services/steering/reporting";
+import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 
 const SOURCES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
 type Ligne = Awaited<ReturnType<typeof salesGrouped>>[number];

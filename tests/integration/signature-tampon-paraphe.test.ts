@@ -17,7 +17,9 @@ import {
 } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { openFileData } from "@/lib/team/file-crypt";
-import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
+import { requestSignature } from "@/lib/services/team/signatures";
+import { signWithMySignature } from "@/lib/services/team/signatures-signataire";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
 import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/team/planning-signatures";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-acces";

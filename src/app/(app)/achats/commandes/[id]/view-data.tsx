@@ -10,11 +10,8 @@ import { type D as Dec } from "@/lib/finance";
 import { D } from "@/lib/finance";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { type CatalogRow, type OtherItem } from "../editeur-produits";
-import {
-  deliveryNoteControl,
-  deliveryNotePages,
-  pennylaneInvoiceControl,
-} from "@/lib/services/purchasing/supplier-control";
+import { deliveryNoteControl, deliveryNotePages } from "@/lib/services/purchasing/supplier-control";
+import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
 import { canOpenOrderGroup } from "@/lib/services/purchasing/order-groups";
 import { creditRequestsFor } from "@/lib/services/finance/credit-requests";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";

@@ -1,4 +1,4 @@
-import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre";
+import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import { todayParis } from "@/lib/web/scope";
 import { pdfResponse } from "../../pdf-response";
 

@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { inviteMember, transferOwnership, transferOwnershipByAltair } from "@/lib/services/account/members";
-import { MemberError } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { transferOwnership, transferOwnershipByAltair } from "@/lib/services/account/members-transfert";
+import { MemberError } from "@/lib/services/account/members-commun";
 import {
   addGroupManager,
   createEstablishmentGroup,

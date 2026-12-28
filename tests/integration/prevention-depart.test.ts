@@ -9,7 +9,7 @@ import { gearToReturn, markGearReturned } from "@/lib/services/administratif/adm
 import { workGear } from "@/lib/services/administratif/administratif-remises";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
-import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote } from "@/lib/services/compliance/maintenance-devis";
 import { registresExportes } from "@/lib/services/compliance/privacy-export-salarie-travail";
 import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";

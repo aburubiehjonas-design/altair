@@ -761,7 +761,7 @@ describe("site public : audit 360° (chantier 09)", () => {
       "src/app/(app)/finance/previsions/page.tsx",
       "src/app/(app)/finance/previsions/previsions-evenements.tsx",
       "src/app/decouvrir/ecosysteme/page.tsx",
-      "src/lib/services/account/members.ts",
+      ...["", "-commun", "-droits", "-invitations", "-transfert"].map((p) => `src/lib/services/account/members${p}.ts`),
     ])
       expect(read(f), f).not.toMatch(/dans Administration|Administration (→|›)/);
   });

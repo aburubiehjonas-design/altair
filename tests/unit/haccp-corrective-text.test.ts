@@ -7,7 +7,7 @@ import {
   proposalValidated,
   splitSteps,
 } from "@/lib/haccp/corrective-text";
-import { reminderStep } from "@/lib/services/haccp/haccp-corrective";
+import { reminderStep } from "@/lib/services/haccp/haccp-corrective-rappels";
 
 describe("texte d'action corrective (HX-01)", () => {
   it.each(["ok", "OK.", "vu.", "Vu", "rien", "fait", "RAS", "R.A.S", "  ", "", "ok fait", "c'est fait", "test"])(

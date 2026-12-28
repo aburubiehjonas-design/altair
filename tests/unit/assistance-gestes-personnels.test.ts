@@ -5,14 +5,14 @@ import { signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import { punchPhone, punchPhoneOffline } from "@/lib/services/team/clock-telephone";
 import { punchQr } from "@/lib/services/team/clock-qr";
 import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
-import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures";
+import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures-signataire";
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
 import { tellMissingBreakEnd, tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { updateMyContact } from "@/lib/services/team/employee-space";
 import { uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-fichiers";
 import { saveMyAvailability } from "@/lib/services/team/employee-file";
 import { cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
-import { declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";
+import { declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport-salarie";
 import { completeMyFile } from "@/lib/services/account/onboarding";
 
 // Audit 360° du 23/12/2026, chantier 13 (C13-042) : pendant une assistance, l'équipe ALTAIR agit sur le compte d'une

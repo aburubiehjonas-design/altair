@@ -8,7 +8,8 @@ import {
   updateEstablishment,
 } from "@/lib/services/account/structure";
 import { getEmployer, updateEmployer } from "@/lib/services/team/hr-documents";
-import { inviteMember, listMembers, updateMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
+import { listMembers, updateMember } from "@/lib/services/account/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° du 23/12/2026, chantier 07 (Réglages), C07-017 et 018 : deux personnes sur la même fiche, accès inchangé.

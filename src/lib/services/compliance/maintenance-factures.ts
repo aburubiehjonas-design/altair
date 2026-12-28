@@ -11,7 +11,9 @@ import {
   NAME_MIN_SIMILARITY,
   scoreCandidates,
 } from "@/lib/maintenance/rules";
-import { cost, getIssue, MaintenanceError } from "@/lib/services/compliance/maintenance";
+import { cost } from "@/lib/services/compliance/maintenance-commun";
+import { getIssue } from "@/lib/services/compliance/maintenance-lecture";
+import { MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste, dejaSaisi } from "@/lib/services/core/double-geste";

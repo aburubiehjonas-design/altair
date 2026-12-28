@@ -65,6 +65,8 @@ export interface GoogleEstConfig {
   backfillDone?: boolean;
   backfillError?: string | null;
   backfillFailures?: number;
+  /** Dernière fois que l'import des anciens avis s'est terminé ou arrêté : il est revérifié ensuite de temps en temps. */
+  backfillCheckedAt?: string | null;
   /** Fiche refusée par Google : personnes prévenues à cette date (une seule fois, effacé à la première lecture réussie). */
   accessAlertAt?: string | null;
 }

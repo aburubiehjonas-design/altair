@@ -3,7 +3,7 @@
  * chaque semaine (FI-17). Données fictives.
  */
 import { describe, expect, it } from "vitest";
-import { booksSales } from "@/lib/services/steering/reporting";
+import { booksSales } from "@/lib/services/steering/reporting-resultat";
 import {
   BOOKS_FIRST_MONTHS,
   BOOKS_RECENT_MONTHS,

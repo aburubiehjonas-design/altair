@@ -5,19 +5,16 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
-import {
-  getIssue,
-  listIssues,
-  recordIntervention,
-  reportIssue,
-  saveEquipmentDetails,
-} from "@/lib/services/compliance/maintenance";
+import { getIssue, listIssues } from "@/lib/services/compliance/maintenance-lecture";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { addQuote } from "@/lib/services/compliance/maintenance-devis";
 import { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
-import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre";
+import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
 import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { saveSheetAction } from "@/app/(app)/administratif/pannes/actions";

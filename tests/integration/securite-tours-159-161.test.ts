@@ -87,7 +87,8 @@ describe("C06-365 : « la sécurité, on en est où ? » donne les points à fai
   it("sans le droit d'ouvrir le registre, rien n'en est montré", async () => {
     const salle: AccessContext = { ...ctx, role: "staff" as Role };
     const r = await demander("Point sécurité", salle);
-    expect(r.titre).not.toBe("Point sécurité");
+    expect(r.texte).toMatch(/réservé à la direction/);
+    expect(r.points ?? []).toEqual([]);
   });
 });
 

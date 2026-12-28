@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readIssuePhoto } from "@/lib/services/compliance/maintenance";
+import { readIssuePhoto } from "@/lib/services/compliance/maintenance-lecture";
 import { fileFailure } from "@/lib/http/file-failure";
 
 /** Photo d'une panne : servie seulement aux personnes qui ont accès à l'établissement. */

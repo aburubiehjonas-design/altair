@@ -21,7 +21,7 @@ import { toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { renderPage } from "@/lib/pdf-engine/preview";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool } from "@/lib/pdf-engine/run";
-import { previewTextEdits } from "@/lib/pdf-engine/tools";
+import { previewTextEdits } from "@/lib/pdf-engine/tools-edit";
 
 const owner = { organizationId: "org-lot3", userId: "u-lot3" };
 const f = (name: string, bytes: Uint8Array) => ({ name, bytes });

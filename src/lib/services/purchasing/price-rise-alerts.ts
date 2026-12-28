@@ -27,7 +27,7 @@ import {
 } from "@/lib/finance";
 import { negotiationEmail } from "@/lib/intelligence/actions";
 import { organizationPriceRises, type PriceRiseRow } from "@/lib/services/purchasing/price-rises";
-import { offerComparisons } from "@/lib/services/purchasing/supplier-offers";
+import { offerComparisons } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { loadRecipeGraphUnchecked, recipeCostItemsUnchecked } from "@/lib/services/purchasing/recipes";
 
 export interface RiseRecipe {

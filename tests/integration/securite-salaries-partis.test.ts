@@ -11,7 +11,8 @@ import {
 } from "@/lib/services/administratif/administratif-formations";
 import { handoversDue, workGear } from "@/lib/services/administratif/administratif-remises";
 import { listPostings, markPostingsPosted, savePosting } from "@/lib/services/compliance/compliance-postings";
-import { getIssue, reportIssue } from "@/lib/services/compliance/maintenance";
+import { getIssue } from "@/lib/services/compliance/maintenance-lecture";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createEmployee } from "@/lib/services/team/team";

@@ -22,7 +22,8 @@ import {
 } from "@/lib/services/team/employee-file";
 import { HrDocumentError, DOC_OPTION_KEYS } from "@/lib/services/team/hr-documents";
 import { SpaceError } from "@/lib/services/team/employee-commun";
-import { SignatureError, requestSignature } from "@/lib/services/team/signatures";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
+import { requestSignature } from "@/lib/services/team/signatures";
 import { sendSheetWithContract } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { logged } from "@/lib/fallback";

@@ -7,6 +7,71 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 125 : ces questions donnaient les pannes de matériel, les couverts, les ventes ou les tâches du jour (C01-493).
+  [
+    new RegExp(
+      `^(?:quelles? |les |des )?(?:sondes?|capteurs?) (?:(?:est|sont|a ete|ont ete) )?(?:tombee?s? )?(?:en panne|hors service|hs|muettes?)(?: ${QUAND})?$`,
+    ),
+    () => "les sondes marchent",
+  ],
+  [
+    new RegExp(
+      `^(?:combien de |les |quelles |on a eu (?:combien de |des ))(?:pannes?|coupures?) (?:de froid|(?:de |des |du )frigos?)(?: ${QUAND})?$`,
+    ),
+    (m) => `combien de temps a dure la panne de froid${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  [
+    /^(?:on a (?:eu )?|il y a (?:eu )?)?(?:combien d |plus d |moins d )ecarts? (?:\w+ ){0,5}(?:par rapport (?:au|a la)|qu(?:e|au)?|compare (?:au|a la)) (?:le |la )?(?:mois|semaine) (?:dernier|derniere|precedente?|d avant)$/,
+    () => "combien d ecarts par mois",
+  ],
+  [
+    /^(?:resume|resumer|bilan|recap\w*|fais(?: moi)? (?:le |un )(?:bilan|resume|point)) ?(?:moi )?(?:de |sur )?(?:l hygiene|la haccp|l haccp|le haccp|haccp|d hygiene) (de la semaine|cette semaine|du mois|ce mois ci|de la semaine derniere|du mois dernier)$/,
+    (m) => `bilan haccp ${m[1]}`,
+  ],
+  [
+    new RegExp(
+      `^quels? (?:fournisseurs?|livreurs?) (?:me |nous )?(?:livrent?|arrivent?|livre) (?:le plus (?:souvent )?|souvent |toujours )?(?:trop chaud|a mauvaise temperature|hors temperature)(?: ${QUAND})?$`,
+    ),
+    () => "quelles livraisons ont ete refusees",
+  ],
+  [
+    new RegExp(
+      `^(?:combien de |quels? |les )releves? (?:(?:de temperatures? )?(?:(?:etaient|sont|ont ete) )?)(?:en retard|oublies?|manquants?|pas faits?|rates?|manques?) ${PASSE}$`,
+    ),
+    (m) => `on a oublie les releves ${m[1]}`,
+  ],
+  [
+    new RegExp(
+      `^(?:(?:quels? |les )?nettoyages? (?:(?:ont ete|sont|etaient) )?(?:oublies?|manques?|pas faits?|rates?)|quel(?:le)?s? (?:postes?|zones?|surfaces?) (?:est |sont |a ete |ont ete )?(?:le plus (?:souvent )?|souvent )?oubliee?s? (?:au|dans le|pour le) (?:nettoyage|menage))(?: ${QUAND})?$`,
+    ),
+    (m) => `on a oublie des nettoyages ${m[1] ?? "ce mois ci"}`,
+  ],
+  [
+    /^quel(?:le)?s? (?:frigos?|congelateurs?|chambres? froides?|appareils?) (?:chauffe(?:nt)?|monte(?:nt)?|derape(?:nt)?)(?: (?:le plus|trop|souvent|le plus souvent))?$/,
+    () => "quel frigo a eu le plus de releves hors limites",
+  ],
+  // « On a jeté combien de kilos ? » cherchait des kilos dans les ventes (C01-495).
+  [
+    new RegExp(
+      `^(?:on a|j ai|l equipe a) jete combien(?: de (?:kilos?|kg|produits?|choses|nourriture))?(?: ${QUAND})?$`,
+    ),
+    (m) => `qu est ce qu on a jete${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  [
+    new RegExp(
+      `^(?:montre(?: moi)? |voir |ou sont )?(?:les |des )?photos? (?:d |des |de l )etiquettes?(?: (?:d |de )?${QUAND})?$`,
+    ),
+    (m) => `les etiquettes faites${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  [
+    /^quand (?:est ce que? )?(?:il )?(?:faut(?: il)?|je dois|on doit|dois je|doit on) (?:refaire|revoir|mettre a jour|revalider) (?:le |mon |notre )?(?:pms|plan de maitrise sanitaire)$|^(?:le |mon |notre )?(?:pms|plan de maitrise sanitaire) (?:est |il est )?a (?:refaire|revoir|revalider) quand$/,
+    () => "le pms est a jour",
+  ],
+  [/^qu est ce qui est en cours de decongelation$/, () => "quels produits decongelent"],
+  [
+    /^(?:est ce que )?(?:la |les |ma |mes |le )?(?:sondes?|thermometres?)(?: de cuisson| a coeur| de cuisine)? (?:est |sont )?(?:bien )?(?:etalonnee?s?|calibree?s?|verifiee?s?)$/,
+    () => "quels thermometres sont a verifier",
+  ],
   // « Kel produit je doi jeté », « ya quoi a jeter », « montre moi les truc périmé ».
   [
     /^(?:quels? (?:produits?|trucs?) (?:je|on|il) (?:doi|dois|doit|faut) (?:jete|jeter)|(?:il )?y a quoi a (?:jeter|jete)|quoi a (?:jeter|jete)|(?:montre moi |donne moi |voir )?(?:les |des )?(?:produits?|trucs?) (?:perimes?|a jeter))$/,

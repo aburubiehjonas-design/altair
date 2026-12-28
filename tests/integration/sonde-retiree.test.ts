@@ -5,7 +5,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { deleteEquipment, saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { createSensor, ingestSensorReading, setSensorArchived } from "@/lib/services/haccp/haccp-sensors";
-import { runCorrectiveReminders, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
+import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective-auto";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
