@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listThermometerChecks, listThermometers } from "@/lib/services/haccp/haccp-thermometers";
+import {
+  listRetiredThermometers,
+  listThermometerChecks,
+  listThermometers,
+} from "@/lib/services/haccp/haccp-thermometers";
 import { labelPreparers } from "@/lib/services/haccp/kitchen-labels";
 import {
   THERMO_EVERY_DAYS,
@@ -19,7 +23,7 @@ import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
-import { AddThermometerForm, CheckButton, RetireButton } from "./thermo-forms";
+import { AddThermometerForm, CheckButton, RestoreButton, RetireButton } from "./thermo-forms";
 import { cancelThermometerCheckAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -56,13 +60,14 @@ export default async function ThermometersPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
   const from = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const [list, checks, preparers] = est
+  const [list, checks, preparers, retired] = est
     ? await Promise.all([
         listThermometers(s.ctx, est.id),
         listThermometerChecks(s.ctx, [est.id], { from, to: today }, { limit: 2000 }),
         canRecord ? labelPreparers(s.ctx, est.id, serviceDay(new Date())) : [],
+        canManage ? listRetiredThermometers(s.ctx, est.id) : [],
       ])
-    : [[], [], []];
+    : [[], [], [], []];
   const me = s.tablet ? null : s.user.displayName;
   return (
     <>
@@ -143,6 +148,24 @@ export default async function ThermometersPage({
             <Card>
               <CardTitle hint={undefined}>Ajouter un thermomètre</CardTitle>
               <AddThermometerForm establishmentId={est.id} />
+              {retired.length > 0 && (
+                <details className="mt-4 border-t border-border pt-2" data-thermo-retires>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-muted">
+                    Thermomètres retirés ({retired.length})
+                  </summary>
+                  <ul className="divide-y divide-border">
+                    {retired.map((t) => (
+                      <li key={t.id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                        <span className="min-w-0 wrap-anywhere">
+                          {t.name}
+                          <span className="block text-xs text-muted">Retiré le {fmtDateTime(t.archivedAt!)}</span>
+                        </span>
+                        <RestoreButton id={t.id} name={t.name} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </Card>
           )}
           <Card className="min-w-0">

@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -775,6 +776,13 @@ export default async function SafetyPage({
           .from(E)
           .where(and(eq(E.organizationId, s.ctx.organizationId), eq(E.establishmentId, est.id), isNull(E.archivedAt)))
           .orderBy(asc(E.lastName))
+          .then((l) =>
+            rangerParNom(
+              l,
+              (x) => x.last,
+              (x) => x.first,
+            ),
+          )
       : [],
     manage ? retiredSafetyDevices(s.ctx, est.id) : [],
     manage ? workGear(s.ctx, est.id, today) : [],

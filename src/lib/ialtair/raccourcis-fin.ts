@@ -17,6 +17,15 @@ export const raccourcisEvolutions = (texte: string): string =>
       /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(couverts|charges) sur (?:les )?(\d{1,2}) (?:derniers )?mois$/,
       "$1 mois par mois sur les $2 derniers mois",
     )
+    // « Comment évoluent mes charges sur 6 mois », « mon loyer évolue comment depuis janvier » : mois par mois (C19-426).
+    .replace(
+      /^(?:comment (?:evoluent|evolue|ont evolue|a evolue) (?:mes |mon |ma |les |le |la |l )?|(?:quelle est )?(?:l |la )?evolution (?:de |du |des )(?:mes |mon |ma |les |la |l )?)(charges|depenses|loyer|electricite|energie|tva|masse salariale|salaires|marge|couverts|benefice|resultat) (?=(?:sur (?:les )?(?:[2-9]|\d\d) (?:derniers )?mois|depuis \w+|cette annee|en 20\d\d)$)/,
+      "$1 mois par mois ",
+    )
+    .replace(
+      /^(?:mes |mon |ma |les |le |la |l )?(charges|depenses|loyer|electricite|energie|tva|masse salariale|salaires|marge|couverts|benefice|resultat) (?:evoluent|evolue|ont evolue|a evolue)(?: comment)? (?=(?:sur (?:les )?(?:[2-9]|\d\d) (?:derniers )?mois|depuis \w+|cette annee|en 20\d\d)$)/,
+      "$1 mois par mois ",
+    )
     .replace(
       /^quelles? (?:categories?|familles?) (?:se |s )?(?:vend|marche|rapporte)(?:ent)?(?= |$).*$/,
       "ventes par categorie",

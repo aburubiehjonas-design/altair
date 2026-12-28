@@ -48,6 +48,13 @@ export interface SupplierCandidate {
   customerRef: string | null;
   /** Planning fournisseurs (v0.225) : règle de commande, franco, cas particulier, jours de livraison ; remplace ceux de la fiche. */
   planning?: SupplierPlanning;
+  /** Livraison écrite dans un simple tableau (C03-378) : remplit une nouvelle fiche, ou les cases vides d'une fiche existante. */
+  delivery?: SupplierDelivery;
+}
+
+export interface SupplierDelivery extends Pick<SupplierPlanning, "leadTimeDays" | "orderCutoff" | "deliveryDays"> {
+  /** Texte qu'ALTAIR ne sait pas suivre (« 2 fois par semaine »), gardé en note au lieu de disparaître. */
+  note: string | null;
 }
 
 export interface SupplierPlanning {
@@ -265,8 +272,93 @@ const SUPPLIER_COLUMNS = {
     "Code client",
   ].concat(["N° compte client"]),
   family: ["Catégorie", "Famille", "Type", "Activité"],
+  days: [
+    "Jours de livraison",
+    "Jour de livraison",
+    "Jours livraison",
+    "Jour livraison",
+    "Livraison",
+    "Livraisons",
+  ].concat(["Jours livrés", "Livre le"]),
+  lead: ["Délai", "Délai de livraison", "Délai livraison", "Délai de livraison (jours)", "Délai (jours)"],
+  cutoff: ["Heure limite", "Heure limite de commande", "Heure limite commande", "Limite de commande"].concat([
+    "Commande avant",
+    "Commander avant",
+  ]),
+  remark: ["Cas particulier", "Remarque", "Remarques", "Commentaire", "Commentaires", "Note", "Notes", "Observations"],
 };
 const SUPPLIER_NAMES = new Set(SUPPLIER_COLUMNS.name.map(normalizeLabel));
+
+const DAY = "lun(?:di)?|mar(?:di)?|mer(?:credi)?|jeu(?:di)?|ven(?:dredi)?|sam(?:edi)?|dim(?:anche)?";
+const dayNumber = (word: string) => PLANNING_DAYS.findIndex(([short]) => word.startsWith(short)) + 1;
+/** « Lundi, jeudi », « lun-mer-ven », « du mardi au samedi », « tous les jours sauf dimanche » → jours ISO ; null si illisible. */
+export function parseDeliveryDays(raw: string): number[] | null {
+  const t = normalizeLabel(raw.slice(0, 200));
+  const [kept = "", without] = t.split(/ ?\b(?:sauf|hors)\b ?/);
+  const read = (text: string): number[] | null => {
+    const days = new Set<number>();
+    const rest = text
+      .replace(/^(?:tous les jours|7j 7|7 jours sur 7)$/, () => {
+        for (let d = 1; d <= 7; d++) days.add(d);
+        return "";
+      })
+      .replace(new RegExp(`(?:du )?\\b(${DAY}) (?:au|a) (${DAY})\\b`, "g"), (_, a: string, b: string) => {
+        for (let d = dayNumber(a); ; d = (d % 7) + 1) {
+          days.add(d);
+          if (d === dayNumber(b)) return "";
+        }
+      })
+      .replace(new RegExp(`\\b(${DAY})s?\\b`, "g"), (_, a: string) => {
+        days.add(dayNumber(a));
+        return "";
+      });
+    return days.size && !rest.replace(/\b(?:le|les|et|ou|jours?|livraison)\b/g, "").trim() ? [...days] : null;
+  };
+  const on = read(kept.trim());
+  const off = without === undefined ? [] : read(without.trim());
+  if (!on || !off) return null;
+  const days = on.filter((d) => !off.includes(d)).sort((a, b) => a - b);
+  return days.length ? days : null;
+}
+
+/** « J+1 », « 48 h », « 2 jours », « Jour même », « 1 » → jours ; null si illisible. */
+export function parseLeadTime(raw: string): number | null {
+  const t = raw.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 40);
+  if (/^(?:le )?jour m[eê]me$|^j$/.test(t)) return 0;
+  const hours = /^(24|48|72|96) ?h(?:eures?)?$/.exec(t);
+  if (hours) return Number(hours[1]) / 24;
+  const days = /^(?:j ?\+ ?)?(\d{1,2})(?: ?j(?:ours?)?)?$/.exec(t);
+  // « 30 jours » dans une colonne « Délai » est un délai de paiement : gardé en note.
+  return days && Number(days[1]) <= 14 ? Number(days[1]) : null;
+}
+
+/** Livraison d'une ligne : jours (une case, ou une colonne par jour), délai, heure limite ; undefined si rien n'est écrit. */
+function readDelivery(
+  days: string,
+  ticked: number[],
+  lead: string,
+  cutoff: string,
+  remark: string,
+): SupplierDelivery | undefined {
+  const blank = (v: string) => /^[-–—?]*$/.test(v);
+  const deliveryDays = ticked.length ? ticked : blank(days) ? null : parseDeliveryDays(days);
+  const leadTimeDays = blank(lead) ? null : parseLeadTime(lead);
+  const orderCutoff = blank(cutoff) ? null : parseOrderRule(cutoff).orderCutoff;
+  const lost = [
+    !blank(days) && !deliveryDays ? `Livraison : ${days}` : null,
+    !blank(lead) && leadTimeDays === null ? `Délai : ${lead}` : null,
+    !blank(cutoff) && orderCutoff === null ? `Heure limite : ${cutoff}` : null,
+    blank(remark) ? null : remark,
+  ].filter(Boolean);
+  if (!deliveryDays && leadTimeDays === null && !orderCutoff && !lost.length) return undefined;
+  return {
+    leadTimeDays,
+    orderCutoff,
+    // Les 7 jours : la fiche garde une liste vide, qui veut dire « tous les jours ».
+    deliveryDays: deliveryDays && deliveryDays.length < 7 ? deliveryDays : [],
+    note: lost.join(" · ").slice(0, 300) || null,
+  };
+}
 
 /** Simple tableau : une ligne par fournisseur, colonnes reconnues par leur titre. */
 export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
@@ -278,6 +370,7 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
     keyof typeof SUPPLIER_COLUMNS,
     number
   >;
+  const dayColumns = PLANNING_DAYS.map((names) => h(...names));
   const byName = new Map<string, SupplierCandidate>();
   for (const r of table.slice(hi + 1)) {
     const full = cell(r, at.name);
@@ -294,6 +387,8 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
     const siret = ((/^\d\.\d{11,}E/i.test(rawSiret) && scientificCell(rawSiret)) || rawSiret).replace(/[\s.]/g, "");
     const cat = cell(r, at.family);
     const both = /^(\d{4,5})\s*[-,]?\s+(.+)$/.exec(cell(r, at.postalCity));
+    const ticked = dayColumns.flatMap((c, i) => (ticks(cell(r, c)) ? [i + 1] : []));
+    const delivery = readDelivery(cell(r, at.days), ticked, cell(r, at.lead), cell(r, at.cutoff), cell(r, at.remark));
     const read: SupplierCandidate = {
       key: full,
       name,
@@ -312,6 +407,7 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
       deliveryFeeHt: amount(cell(r, at.fee)),
       feeWaivedAtMinimum: false,
       customerRef: cell(r, at.customer) || null,
+      ...(delivery ? { delivery } : {}),
     };
     // Un contact par ligne : le même fournisseur revient, il n'est créé qu'une fois et garde toutes ses adresses.
     const same = byName.get(cleNom(full));
@@ -738,6 +834,9 @@ export function francoInText(text: string | null | undefined): { quantity: strin
   return unit === "bouteille" || unit === "L" ? { quantity: m![1]!, unit } : null;
 }
 
+/** Case d'un jour cochée (« x », « oui », « 1 »). */
+const ticks = (v: string) => !!v && !/^(non|no|-|—|0|false)$/i.test(v);
+
 const PLANNING_DAYS = [
   ["lun", "lundi"],
   ["mar", "mardi"],
@@ -783,9 +882,7 @@ export function suppliersFromPlanning(table: string[][]): SupplierCandidate[] {
         .filter(Boolean)
         .join(" · ")
         .slice(0, 300) || null;
-    const deliveryDays = cDays.flatMap((c, i) =>
-      c >= 0 && cell(r, c) && !/^(non|no|-|—|0|false)$/i.test(cell(r, c)) ? [i + 1] : [],
-    );
+    const deliveryDays = cDays.flatMap((c, i) => (ticks(cell(r, c)) ? [i + 1] : []));
     const cat = group.startsWith("boisson")
       ? "beverage"
       : group.startsWith("divers")

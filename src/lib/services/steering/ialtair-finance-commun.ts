@@ -4,7 +4,7 @@ import { salesStarts } from "@/lib/services/finance/forecast";
 import { type Figure, toDecimal, type Period, type OperatingResult } from "@/lib/finance";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, MOIS_FR } from "@/lib/ialtair/periode";
-import { valeur } from "@/lib/ialtair/reponse";
+import { minuscule, valeur } from "@/lib/ialtair/reponse";
 import { getSalesMetrics } from "@/lib/services/steering/reporting";
 import { type Demande, achatsIncomplets, ACHATS_INCOMPLETS, sansFacture } from "@/lib/services/steering/ialtair-commun";
 
@@ -47,6 +47,9 @@ export function moisDe(p: PeriodeLue): Period[] {
 export const metriques = (d: Demande, period: Period) => getSalesMetrics(d.ctx, d.ids, period);
 
 /** Deux périodes ne se comparent que si leurs achats sont complets : sinon « +69 % de marge » ne mesure qu'un oubli de saisie. */
+/** « Je ne compare pas à décembre 2026 : … » : l'écart demandé et refusé se dit en premier (C15-1178, C19-427). */
+export const refusDeComparer = (dit: string, raison: string) =>
+  `${`Je ne compare pas à ${minuscule(dit)}`.replace(" à le ", " au ").replace(" à du ", " à la période du ")} : ${raison}, l'écart serait faux. `;
 export const comparable = (r: OperatingResult, avant: OperatingResult) =>
   !achatsIncomplets(r) && !achatsIncomplets(avant);
 /** Des charges ou des factures d'achat manquent : tout chiffre qui en dépend est trop beau, et la réponse le dit. */

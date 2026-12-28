@@ -641,6 +641,20 @@ export function lineMatcher(expected: readonly ExpectedLine[]) {
   };
 }
 
+function summary(lines: readonly MatchedLine[]) {
+  const withGaps = lines.filter((l) => l.gaps.length);
+  return {
+    gapCount: withGaps.length,
+    status: (withGaps.some((l) => l.gaps.some((g) => g !== "a_verifier"))
+      ? "ecart"
+      : withGaps.length
+        ? "a_verifier"
+        : "ok") as "ok" | "ecart" | "a_verifier",
+    /** Somme des incidences calculables (positive = le fournisseur facture ou livre plus que prévu). */
+    impactHt: Money.sum(lines.map((l) => l.impactHt ?? Money.zero())),
+  };
+}
+
 /**
  * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
  * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
@@ -659,18 +673,7 @@ export function matchDocument(
   doc.forEach((d, j) => {
     if (!used.has(j)) lines.push(compareLine(null, d, 0, opts));
   });
-  const withGaps = lines.filter((l) => l.gaps.length);
-  return {
-    lines,
-    gapCount: withGaps.length,
-    status: (withGaps.some((l) => l.gaps.some((g) => g !== "a_verifier"))
-      ? "ecart"
-      : withGaps.length
-        ? "a_verifier"
-        : "ok") as "ok" | "ecart" | "a_verifier",
-    /** Somme des incidences calculables (positive = le fournisseur facture ou livre plus que prévu). */
-    impactHt: Money.sum(lines.map((l) => l.impactHt ?? Money.zero())),
-  };
+  return { lines, ...summary(lines) };
 }
 export type DocumentMatch = ReturnType<typeof matchDocument>;
 
@@ -690,4 +693,15 @@ export function overchargedHt(m: DocumentMatch): Money {
       l.gaps.length && l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero(),
     ),
   );
+}
+
+/**
+ * Écarts du bon de livraison que la facture n'a pas tranchés. Facture « à vérifier » : ses lignes comparées en entier sont au
+ * prix et à la quantité attendus, donc seuls les écarts des lignes restées à vérifier comptent encore (CMD-359).
+ */
+export function gapsLeftByInvoice(note: DocumentMatch, invoice: DocumentMatch | null): DocumentMatch {
+  if (invoice?.status !== "a_verifier") return note;
+  const unsure = new Set(invoice.lines.flatMap((l) => (l.expected && l.gaps.length ? [l.expected.lineId] : [])));
+  const lines = note.lines.filter((l) => l.expected && unsure.has(l.expected.lineId));
+  return { lines, ...summary(lines) };
 }

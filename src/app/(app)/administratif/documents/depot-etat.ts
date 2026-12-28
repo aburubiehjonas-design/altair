@@ -7,7 +7,7 @@ import { IDLE, type FormState } from "@/components/ui/action-form";
 import { inViewport, showToast } from "@/components/ui/toast";
 import { trierPhotos } from "@/lib/web/photo-lisible";
 import { shrinkInputPhoto, shrinkPhoto } from "@/lib/web/shrink-photo";
-import { stillValid } from "@/lib/administratif/echeances";
+import { alreadyFiled, stillValid } from "@/lib/administratif/echeances";
 import { redresserPages, reunirPhotos } from "@/lib/web/photos-pdf";
 import { depositAction, readDocumentAction } from "./actions";
 
@@ -22,7 +22,7 @@ export type Piece = {
   /** Document à remplacer, déjà choisi (venu par « Renouveler »). */
   replace?: string;
   /** `until` : échéance d'un fichier encore valable aujourd'hui (AAAA-MM-JJ). */
-  docs: { id: string; label: string; until?: string }[];
+  docs: { id: string; label: string; until?: string; issued?: string; expires?: string }[];
 };
 const isPhoto = (f: File) => f.type.startsWith("image/");
 const UNREADABLE = {
@@ -88,6 +88,8 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
   const proposed = !!chosen?.notedOn && dates.issuedOn === chosen.notedOn;
   // Renouvelé en avance : remplacer l'attestation en cours laisserait au contrôleur un papier pas encore valable (C05-105).
   const early = stillValid(chosen?.docs ?? [], dates.expiresOn);
+  // Factures, bulletins : plusieurs papiers portent la même date, rien à en dire.
+  const filed = alreadyFiled(chosen?.many ? [] : (chosen?.docs ?? []), dates);
   const pick = (from: File[] = []) => {
     const kept = guessed.current ? "" : piece;
     if (guessed.current) setPiece("");
@@ -254,6 +256,7 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     chosen,
     proposed,
     early,
+    filed,
     join,
     choose,
     drop,

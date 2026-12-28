@@ -32,7 +32,7 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
   ["exercice_incendie:evacuation", "exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)"],
 ];
 const TOUS =
-  "(?:controles?|verifications?) (?:\\w+ ){0,2}(?:securite(?! (?:alimentaire|sanitaire))|obligatoires?)|registre de securite|reserves? (?:\\w+ ){0,4}(?:lever|levees?)|lever (?:\\w+ ){0,2}reserves?|controles? non conformes?|en regle (?:\\w+ ){0,3}securite(?! (?:alimentaire|sanitaire|sociale))";
+  "(?:controles?|verifications?) (?:\\w+ ){0,2}(?:securite(?! (?:alimentaire|sanitaire))|obligatoires?)|registre de securite|reserves? (?:\\w+ ){0,4}(?:lever|levees?)|lever (?:\\w+ ){0,2}reserves?|controles? non conformes?|(?:en regle|a jour|echeances?|a faire|faire|faut faire) (?:\\w+ ){0,3}securite(?! (?:alimentaire|sanitaire|sociale))";
 
 const QUAND = "(?:quand|prochaine?s?|dernier\\w*|remonte|date)";
 const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif.replaceAll("QUAND", QUAND)})(?= |$)`);
@@ -44,7 +44,7 @@ const AUTRE_SUJET = lire(
 );
 
 const PARTICIPANTS = lire(
-  "combien (?:de |d )?(?:personnes?|participants?|salaries) (?:\\w+ ){0,5}exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)",
+  "combien (?:de |d )?(?:personnes?|participants?|salaries) (?:\\w+ ){0,5}exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)|combien d exercices? (?:\\w+ ){0,2}(?:evacuation|incendie) (?:\\w+ ){0,3}(?:faits?|cette annee|notes?)",
 );
 
 /** Clés « genre:contrôle » du registre, `[]` pour tous les contrôles, `null` si la question n'en parle pas. */

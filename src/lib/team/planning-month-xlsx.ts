@@ -110,7 +110,14 @@ const num = (n: number) => (n ? n : null);
 
 /** Texte d'une case : heures ou code, « ½ » et le code de l'absence pour une demi-journée, repas pris sur place. */
 function texteCase(c: MonthGridCell) {
-  const text = c.half ? `${c.text} ½${gridStyle(c.half).code}` : c.halfDay ? `½${c.text}` : c.text;
+  const half = c.half ? `½${gridStyle(c.half).code}` : "";
+  const text = c.halfDay
+    ? half
+      ? `½${gridStyle(c.style).code} ${half}`
+      : `½${c.text}`
+    : half
+      ? `${c.text} ${half}`
+      : c.text;
   return c.meals ? `${text} 🍽` : text;
 }
 

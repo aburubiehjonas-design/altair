@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves du tour 125. */
+/** IA.LTAIR : questions neuves des tours 125 à 129. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -272,4 +272,43 @@ describe("réponses gardées après la reprise de main", () => {
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
   it("garde une prévision pour un mois à venir", () =>
     expect(lireQuestion("CA en mars prochain").intentions).toEqual(["prevision_ca"]));
+});
+
+describe("tour 129", () => {
+  it.each([
+    [["Échéances de janvier"], /Prochaines dates à payer/],
+    [["Mon cuisinier fait trop de gaspillage"], /Réduire le gaspillage/],
+    [["Il reste combien de jours de congés à Karim ?", "il peut les poser en janvier ?"], /dates de congés/],
+    [["Un serveur ne veut pas couper ses cheveux"], /Cheveux/],
+    [["Je peux faire travailler quelqu'un le 25 décembre ?"], /jour férié/],
+    [["Un livreur me demande de signer sans vérifier"], /Signer une livraison/],
+    [["Quelle est ma marge sur les boissons ?", "et sur la cuisine ?"], /Marge d'une famille/],
+    [["Il faut que je change mes prix quand ?"], /Quand changer ses prix/],
+    [["Mon apprenti a 17 ans, il peut finir à minuit ?", "et à 18 ans ?"], /18 ans/],
+    [["Comment je peux faire venir plus de monde le mardi ?"], /Remplir un service/],
+    [["Un salarié m'a menti sur son CV"], /mensonge/],
+    [["Le chef veut une augmentation de 200 euros", "ça me coûte combien par an ?"], /augmentation/],
+    [["Mon assureur demande la facture du four"], /Retrouver une facture/],
+    [["On peut ouvrir demain si on n'est que trois ?"], /équipe réduite/],
+    [["Je peux imposer une tenue à mes serveurs ?"], /Imposer une tenue/],
+    [["Un client veut privatiser la terrasse samedi", "je lui demande combien d'acompte ?"], /groupe|privatisation/i],
+    [["Un client a trouvé un cheveu"], /trouvé quelque chose/],
+    [["La prime de fin d'année"], /^(?!Primes versées)/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("compte les primes notées, et non les ventes", async () => {
+    const vide = await dire("Combien j'ai donné de primes l'an dernier ?");
+    expect([vide.titre, vide.certitude]).toEqual(["Primes versées", "absente"]);
+    const [e] = await db.select().from(schema.employees).limit(1);
+    await db.insert(schema.payrollBonuses).values({
+      organizationId: T.org.id,
+      establishmentId: e!.establishmentId!,
+      employeeId: e!.id,
+      date: "2026-12-10",
+      label: "Prime de service",
+      amountGross: "150.50",
+      createdBy: T.ctx.userId,
+    });
+    const b = await dire("Combien j'ai donné de primes cette année ?");
+    expect(b.texte).toMatch(/1 prime notée pour 1 personne : 150,50/);
+  });
 });

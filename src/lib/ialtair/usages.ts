@@ -4110,6 +4110,140 @@ const USAGES: readonly RegleDite[] = [
       },
     },
   },
+  // Tour 129.
+  {
+    si: [mots("retrouver"), mots("ancienne facture")],
+    dit: {
+      titre: "Retrouver une facture d'achat",
+      texte:
+        "Cherchez le fournisseur dans vos achats : les factures reliées à Pennylane y sont. Pour un appareil, regardez aussi sa fiche dans les équipements. Sinon, demandez un double au vendeur, avec la date et le montant lus sur votre relevé de banque. Un relevé, un bon de livraison ou des photos aident l'assureur en attendant.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|employee?s?|commis|plongeu\\w+|equipe|apprentie?|chef|barman|barmaid"),
+      mots("cheveux|chignon|barbe|ongles?|vernis|bijoux|piercings?|parfum"),
+    ],
+    sauf: mots(
+      "combien|clients?|clientes?|pris|prise?s?|coince\\w*|brule\\w*|accroche\\w*|assiette|plat|soupe|trouvee?",
+    ),
+    dit: {
+      titre: "Cheveux, barbe et bijoux d'un salarié",
+      texte:
+        "En cuisine, demandez des cheveux attachés et couverts, des ongles courts sans vernis et pas de bijoux aux mains : c'est une règle d'hygiène. Vous ne pouvez pas exiger une coupe. En salle, demandez une présentation propre et soignée, la même règle pour les hommes et les femmes, écrite dans le règlement intérieur ou une note remise à tous. Parlez-lui en privé avant toute sanction.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("imposer|obliger|exiger|obligatoire"),
+      mots("tenues?|uniformes?|chemises?|tabliers?"),
+      mots("serveu\\w+|equipe|salariee?s?|employee?s?|salle|personnel"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Imposer une tenue",
+      texte:
+        "Oui, si la tenue a une raison liée au travail : l'hygiène, la sécurité ou le contact avec les clients. Écrivez-la dans le contrat, le règlement intérieur ou une note. Une tenue imposée se fournit, et son entretien est à votre charge. Le temps pour la mettre et l'enlever sur place, quand c'est obligatoire, donne droit à une contrepartie en repos ou en argent : voyez-la avec votre cabinet de paie.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?|livreuse|transporteurs?|chauffeurs?|fournisseurs?"),
+      mots("sign(?:e|er|es|ature)|bon de livraison"),
+      mots("sans (?:verifier|regarder|controler|compter|ouvrir|que je)|presse\\w*|vite|refuse\\w*|veut pas attendre"),
+    ],
+    sauf: mots("combien|contrat"),
+    dit: {
+      titre: "Signer une livraison sans la vérifier",
+      texte:
+        "Ne signez pas tout de suite. Comptez les colis, prenez la température du frais et regardez les dates et les emballages. S'il ne veut pas attendre, écrivez sur le bon ce que vous n'avez pas pu contrôler, avec l'heure, et gardez une photo. Écrire seulement « sous réserve » ne suffit souvent pas : dites précisément ce qui manque ou est abîmé. Prévenez ensuite le fournisseur par écrit le jour même.",
+      page: { href: "/haccp/receptions", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?|serveu\\w+|cuisini\\w+|employee?|candidate?|commis|chef|il|elle"),
+      mots("menti|mensonge|mentait|faux|fausse?s?|bidon"),
+      mots("cv|diplomes?|experiences?|references?|entretien"),
+    ],
+    sauf: mots("combien|billets?|factures?"),
+    dit: {
+      titre: "Un mensonge à l'embauche",
+      texte:
+        "Un candidat doit répondre de bonne foi. S'il a été embauché sur de fausses informations, il peut être licencié, et la faute peut être grave si l'information a compté dans votre choix. Rassemblez d'abord des preuves : le CV, l'annonce, la réponse de l'école ou de l'ancien employeur. Puis écoutez-le, et prenez conseil avant d'agir : un simple embellissement ne suffit souvent pas, surtout s'il fait bien son travail.",
+      source: {
+        label: "Entreprendre.Service-Public, choisir un candidat",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F39155",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("quand|a quel moment|tous les combien|combien de fois"),
+      mots("chang\\w*|revoir|augment\\w*|modifi\\w*|reviser"),
+      mots("mes prix|les prix|mes tarifs|(?:la |ma |les prix de la )carte|mon menu"),
+    ],
+    sauf: mots("fournisseurs?|bancaire|achats?|credit"),
+    dit: {
+      titre: "Quand changer ses prix",
+      texte:
+        "Regardez vos prix au moins deux fois par an, et tout de suite quand le coût d'un plat monte pour de bon. Commencez par les plats très vendus dont le coût matière dépasse 30 % du prix hors taxes, un repère du métier. Montez peu à la fois, sur quelques plats, au moment d'une nouvelle carte. Changez ensemble la carte, l'affichage dehors, la caisse et le site.",
+      page: { href: "/menus", label: "Voir les coûts des plats" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("ouvrir|ouvre|ouvert|service"),
+      mots(
+        "(?:n est |est |etre |sera )(?:que |seulement )?(?:a |que )?(?:deux|trois|quatre|2|3|4)|sous effectif|manque du monde|equipe reduite",
+      ),
+      mots("si|quand meme|peut|peux|possible"),
+    ],
+    sauf: mots("combien|clients?|couverts?|tables?|heures?|janvier|decembre"),
+    dit: {
+      titre: "Ouvrir avec une équipe réduite",
+      texte:
+        "Oui, si la cuisine et la salle ont chacune au moins une personne et si chacun garde ses pauses et son repos. Réduisez avant d'ouvrir : une carte courte de plats déjà prêts, moins de tables, des arrivées espacées, pas de livraison. Prévenez les réservations d'un service plus lent. S'il manque la personne qui sait tenir la cuisine ou l'hygiène, fermez plutôt. Demandez-moi « Il me faut combien de monde demain ? » pour comparer.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:un |une )?(?:salariee?|apprentie?|jeune|majeure?)"),
+      mots("18 ans"),
+      mots("nuit|soir|tard|minuit|heures?"),
+    ],
+    sauf: mots("moins de 18|avant 18|combien|16|17"),
+    dit: {
+      titre: "Un jeune de 18 ans le soir",
+      texte:
+        "À 18 ans, les règles des mineurs ne s'appliquent plus : il peut finir à minuit, même en apprentissage. Il garde les règles de tous : 11 heures de repos avant de reprendre, 10 heures de travail par jour au plus en général, et ses jours de cours comptent dans son temps de travail. Ne le planifiez pas tard la veille d'un cours.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|employee?s?"),
+      mots("choisi\\w*|impose\\w*|decide\\w*"),
+      mots("(?:dates? (?:de |des |du )?(?:ses |leurs )?)?(?:conges?|vacances)"),
+    ],
+    sauf: mots("combien|qui est"),
+    dit: {
+      titre: "Qui choisit les dates de congés",
+      texte:
+        "Il demande, et c'est vous qui acceptez les dates. Vous pouvez refuser si le service l'exige, en le disant tôt et avec la raison. Une fois acceptées, elles ne se changent plus au dernier moment. Regardez son solde et le planning, puis répondez à sa demande dans les absences.",
+      page: { href: "/rh/absences", label: "Voir les absences" },
+      certitude: "partielle",
+    },
+  },
   // « Le produit le plus ancien en stock » : un produit, et non un salarié (CA15-226).
   {
     si: [

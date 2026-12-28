@@ -5,6 +5,7 @@
  * estimé : valeur du repas moins la participation payée, jamais négatif (estimation à valider par le gestionnaire de paie).
  * Droits : stock.manage pour saisir et annuler (la nourriture sort du stock), team.view pour le récapitulatif.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
@@ -464,7 +465,7 @@ export async function mealBeneficiaryChoices(
           isNull(E.archivedAt),
         ),
       )
-      .orderBy(asc(sql`lower(${E.firstName})`), asc(sql`lower(${E.lastName})`)),
+      .orderBy(asc(ordreNom(E.firstName)), asc(ordreNom(E.lastName))),
     isDay
       ? dbx
           .selectDistinct({ id: S.employeeId })

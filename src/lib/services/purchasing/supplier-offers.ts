@@ -3,6 +3,8 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
+import { ordreNom } from "@/lib/db/contient";
+import { rangerParNom } from "@/lib/format/ordre";
 import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -309,7 +311,14 @@ export async function listOffers(
         ref.includeArchived ? undefined : isNull(schema.supplierOffers.archivedAt),
       ),
     )
-    .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name));
+    .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.itemName,
+        (x) => x.supplierName,
+      ),
+    );
 }
 
 /**
@@ -338,7 +347,7 @@ export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb, sup
         isNull(schema.purchaseItems.archivedAt),
       ),
     )
-    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`), asc(schema.suppliers.name));
+    .orderBy(asc(ordreNom(schema.purchaseItems.name)), asc(schema.suppliers.name));
   return rows.map((r) => {
     const base = comparisonBase(r.itemUnit);
     const n = normalizedOfferPrice(
@@ -1174,7 +1183,7 @@ export async function offersOverview(ctx: AccessContext, dbx: DB = defaultDb, es
         isNull(schema.purchaseItems.archivedAt),
       ),
     )
-    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+    .orderBy(asc(ordreNom(schema.purchaseItems.name)));
   return compareItems(ctx, items, dbx, establishmentIds);
 }
 
@@ -1221,7 +1230,8 @@ export async function supplierComparison(ctx: AccessContext, establishmentIds: s
       .select()
       .from(S)
       .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt)))
-      .orderBy(asc(S.name)),
+      .orderBy(asc(S.name))
+      .then((l) => rangerParNom(l, (x) => x.name)),
     dbx
       .select({
         supplierId: O.supplierId,

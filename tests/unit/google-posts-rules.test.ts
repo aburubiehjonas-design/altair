@@ -203,6 +203,9 @@ describe("audit 360°, lot 8 : dates et textes justes", () => {
     expect(g[0]).toMatchObject({ ids: ["a", "b", "c"], from: "2026-08-10", to: "2026-08-12", serviceId: null });
     expect(closuresToAnnounce(rows, new Set(["b"])).map((x) => x.ids)).toEqual([["m"]]);
     expect(closuresToAnnounce([row("a", "2026-08-10"), row("d", "2026-08-12")], new Set())).toHaveLength(2);
+    // Déjà annoncée par sa date (congé noté hors des réservations), puis recopiée dans le calendrier (C04-371).
+    expect(closuresToAnnounce([row("a", "2026-08-10")], new Set(["2026-08-10"]))).toEqual([]);
+    expect(closuresToAnnounce([row("a", "2026-08-10")], new Set(["2026-08-11"]))).toHaveLength(1);
   });
 
   it("textes de fermeture : période, service nommé, raison interne jamais publiée", () => {

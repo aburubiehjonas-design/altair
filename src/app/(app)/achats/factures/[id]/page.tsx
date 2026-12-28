@@ -63,7 +63,7 @@ export default async function InvoicePage({
           </>
         }
         actions={
-          <LienIci href="/achats" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Retour aux achats
           </LienIci>
         }

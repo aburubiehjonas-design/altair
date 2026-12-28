@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { DOUBLE_GESTE_SECONDES, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { MaintenanceError, getIssue, reopenStillBroken, tellIssue } from "./maintenance";
 import { plannedVisits, visitDay } from "./maintenance-passages";
@@ -22,7 +22,11 @@ const TEAM_ACTION = "maintenance_issue.precision";
 const noteSchema = z.string().trim().max(300, "Nouvelle : 300 caractères au plus");
 
 /** `visitOn` : passage annoncé (une date) ou annulé (`null`) par cette nouvelle ; absent, elle n'en parle pas (C06-211). */
-export type IssueNote = { id: string; text: string; visitOn?: string | null; by: string; at: Date };
+export type IssueNote = { id: string; text: string; visitOn?: string | null; by: string; byId: string; at: Date };
+
+/** Double appui : la même personne, à l'instant. Redit une semaine après ou par un collègue, le même mot est une nouvelle (C06-311). */
+const doubleAppui = (last: IssueNote | undefined, userId: string, note: string) =>
+  last?.text === note && last.byId === userId && Date.now() - last.at.getTime() < DOUBLE_GESTE_SECONDES * 1000;
 
 /** Nouvelles de chaque panne, la plus récente d'abord. L'appelant a déjà lu ces pannes avec ses droits. */
 export async function issueNotes(
@@ -34,7 +38,14 @@ export async function issueNotes(
   const out = new Map<string, IssueNote[]>();
   if (!issueIds.length) return out;
   const rows = await dbx
-    .select({ id: G.id, issueId: G.entityId, after: G.after, by: schema.users.displayName, at: G.createdAt })
+    .select({
+      id: G.id,
+      issueId: G.entityId,
+      after: G.after,
+      by: schema.users.displayName,
+      byId: schema.users.id,
+      at: G.createdAt,
+    })
     .from(G)
     .innerJoin(schema.users, eq(schema.users.id, G.userId))
     .where(
@@ -50,7 +61,14 @@ export async function issueNotes(
     const { note: text = "", visitOn } = (r.after ?? {}) as { note?: string; visitOn?: string | null };
     if (!text && visitOn === undefined) continue;
     const list = out.get(r.issueId!) ?? [];
-    list.push({ id: String(r.id), text, ...(visitOn === undefined ? {} : { visitOn }), by: r.by, at: r.at });
+    list.push({
+      id: String(r.id),
+      text,
+      ...(visitOn === undefined ? {} : { visitOn }),
+      by: r.by,
+      byId: r.byId,
+      at: r.at,
+    });
     out.set(r.issueId!, list);
   }
   return out;
@@ -75,7 +93,7 @@ export async function addIssueNote(
     if (issue.status === "resolu") throw new MaintenanceError("Cette panne est réparée : il n'y a plus rien à suivre.");
     // Double appui : la même nouvelle n'est écrite qu'une fois.
     const [last] = (await issueNotes(ctx, [id], tx as unknown as DB)).get(id) ?? [];
-    if (last?.text === note && last.visitOn === visitOn) return;
+    if (doubleAppui(last, ctx.userId, note) && last!.visitOn === visitOn) return;
     if (
       visitOn === null &&
       !(await plannedVisits(ctx.organizationId, "maintenance_issue", [id], tx as unknown as DB)).size
@@ -125,7 +143,7 @@ export async function addPrecision(
     if (issue.retired) throw new MaintenanceError("Cet équipement a été retiré : sa panne n'est plus suivie.");
     // Double appui : le même mot n'est écrit et envoyé qu'une fois.
     const [last] = (await issueNotes(ctx, [id], tx as unknown as DB)).get(id) ?? [];
-    if (last?.text === note && issue.status !== "resolu") return { reopened: false };
+    if (doubleAppui(last, ctx.userId, note) && issue.status !== "resolu") return { reopened: false };
     const repaired = issue.status === "resolu";
     if (repaired && !canSayStillBroken(issue, now))
       throw new MaintenanceError("Cette réparation est ancienne : signalez une nouvelle panne.");

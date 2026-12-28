@@ -6,6 +6,7 @@
  * Lot 12 (v0.87, ADR-096/097) : un fichier remplacé est rangé dans business_document_versions (plus d'écrasement), doublon exact
  * signalé (SHA-256, même organisation), date de préavis saisie, niveau de sensibilité, journal des téléchargements et export ZIP.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
@@ -893,7 +894,7 @@ export async function planVaultExport(
             opts.includeArchived ? undefined : isNull(B.archivedAt),
           ),
         )
-        .orderBy(asc(schema.establishments.name), asc(B.category), asc(B.title))
+        .orderBy(ordreNom(schema.establishments.name), asc(B.category), ordreNom(B.title))
     : [];
   const versions =
     opts.includeVersions && docs.length

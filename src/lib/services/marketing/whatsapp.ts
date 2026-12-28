@@ -7,6 +7,7 @@
  * `whatsapp_sends` (aucun envoi depuis la v0.477, le planificateur ne les lit plus).
  * Droits : lecture `marketing.view`, réglage du numéro `marketing.manage` ; établissement vérifié ; réglage audité.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -45,7 +46,14 @@ async function audienceRows(ctx: AccessContext, establishmentId: string, dbx: DB
         ctx.establishmentIds === null ? sql`(${booked} or ${card} or (${nowhere}))` : sql`(${booked} or ${card})`,
       ),
     )
-    .orderBy(asc(c.lastName), asc(c.firstName));
+    .orderBy(asc(c.lastName), asc(c.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName ?? "",
+      ),
+    );
   const seen = new Set<string>();
   const out: { firstName: string | null; lastName: string; number: string }[] = [];
   for (const x of rows) {

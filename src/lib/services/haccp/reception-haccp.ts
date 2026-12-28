@@ -29,6 +29,11 @@ export const DATE_ACTION =
   "Date limite dépassée à la livraison : décision à compléter selon le PMS (refus, isolement ou acceptation motivée).";
 
 const REFUSED_NOTE = "Refusé à la livraison (quantité reçue : 0)";
+/** Livraison gardée dont chaque produit non conforme a été refusé : rien de mauvais n'a été accepté (C01-399). */
+export const badProductsRefused = (lines: readonly { conform: boolean; note: string | null }[]) => {
+  const bad = lines.filter((l) => !l.conform);
+  return bad.length > 0 && bad.every((l) => l.note === REFUSED_NOTE);
+};
 
 /**
  * Produits non conformes reçus avec une quantité 0 : le refus est déjà déclaré, le registre l'écrit au lieu de demander une

@@ -97,6 +97,25 @@ describe("export du mois", () => {
     expect(d.totalHours).toBe("14h30");
   });
 
+  it("congé le matin et arrêt l'après-midi : les deux se lisent et se comptent (C02-278)", async () => {
+    const pose = (kind: string, part: string, day = "2027-02-03") =>
+      setAbsence(A.ctx, { employeeId: cook, date: day, kind, part });
+    await pose("maladie", "apres_midi");
+    await pose("conge_paye", "matin");
+    // Deux moitiés du même motif : une journée entière.
+    await pose("conge_paye", "matin", "2027-02-04");
+    await pose("conge_paye", "apres_midi", "2027-02-04");
+    const cells = (await monthPlanningData(A.ctx, est, "2027-02")).groups
+      .flatMap((g) => g.rows)
+      .find((r) => r.name === "Lina Exemple")!.cells;
+    expect(cells[2]).toEqual({ text: "CP/AM", style: "conge_paye", halfDay: true, half: "maladie" });
+    expect(cells[3]).toEqual({ text: "CP", style: "conge_paye" });
+    expect(Object.fromEntries(rowCounts(cells))).toMatchObject({ CP: 1.5, AM: 0.5 });
+    const x = await monthPlanningXlsx(A.ctx, est, "2027-02");
+    expect(strFromU8(unzipSync(x.bytes)["xl/worksheets/sheet1.xml"]!)).toContain("½CP ½AM");
+    expect(Buffer.from((await monthPlanningPdf(A.ctx, est, "2027-02")).bytes.slice(0, 5)).toString()).toBe("%PDF-");
+  });
+
   it("heures réelles d'un shift validé, PDF valide, mois invalide refusé, organisations isolées", async () => {
     const s = await createShift(A.ctx, {
       establishmentId: est,

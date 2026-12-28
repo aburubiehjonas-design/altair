@@ -188,22 +188,22 @@ describe("rappels d'échéance", () => {
 
 describe("modifier un document", () => {
   it("le préavis survit à un remplacement et à une correction de dates ; il tombe s'il devient impossible", async () => {
-    const { id } = await deposit("assur", "assur-1", { expiresOn: "2027-12-31" });
+    const { id } = await deposit("assur", "assur-1", { expiresOn: "2097-12-31" });
     await editDocument(A.ctx, id, {
       title: "Multirisque Démo",
       party: "Assureur Démo",
       reference: "AB-12",
-      expiresOn: "2027-12-31",
-      noticeOn: "2027-10-31",
+      expiresOn: "2097-12-31",
+      noticeOn: "2097-10-31",
       reminderDays: "",
       annualCost: "1 250,50",
       notes: "Note",
     });
-    await setDocumentDates(A.ctx, id, { expiresOn: "2028-01-15" });
-    expect((await getDocument(A.ctx, id, T)).noticeOn).toBe("2027-10-31");
-    await deposit("assur", "assur-2", { expiresOn: "2028-02-15", mode: "remplacer" });
+    await setDocumentDates(A.ctx, id, { expiresOn: "2098-01-15" });
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBe("2097-10-31");
+    await deposit("assur", "assur-2", { expiresOn: "2098-02-15", mode: "remplacer" });
     expect(await getDocument(A.ctx, id, T)).toMatchObject({
-      noticeOn: "2027-10-31",
+      noticeOn: "2097-10-31",
       title: "Multirisque Démo",
       party: "Assureur Démo",
       reminderDays: 60,
@@ -213,7 +213,7 @@ describe("modifier un document", () => {
     expect(extra.versions.map((v) => v.fileName)).toEqual(["assur-1.pdf"]);
     const old = await readDocumentFile(A.ctx, id, { versionId: extra.versions[0]!.id });
     expect(old.fileName).toBe("assur-1.pdf");
-    await setDocumentDates(A.ctx, id, { expiresOn: "2027-06-01" });
+    await setDocumentDates(A.ctx, id, { expiresOn: "2097-06-01" });
     expect((await getDocument(A.ctx, id, T)).noticeOn).toBeNull();
   });
   it("contrat renouvelé : le préavis déjà passé de l'ancien contrat ne reste pas (C05-080)", async () => {

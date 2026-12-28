@@ -2295,6 +2295,27 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce que )?(?:mon |l |notre )assurance (?:est|a ete) (?:bien |deja )?payee((?: (?:ce|cette|le|en|du) .+)?)$/,
     (m) => `charges d assurance${m[1] ?? ""}`,
   ],
+  // Tour 129. « Échéances de janvier » : les dates à payer, impôts et cotisations, et non les seules factures.
+  [
+    /^(?:quelles? (?:est |sont )?)?(?:les |mes |nos )?(?:prochaines? )?echeances?( (?:de |d |du mois de |en )?(?:janv(?:ier)?|fev(?:rier)?|mars|avril|mai|juin|juil(?:let)?|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?|ce mois|le mois prochain|du mois))?$/,
+    (m) => `echeances fiscales${m[1] ?? ""}`,
+  ],
+  [
+    /^(?:mon |ma |un |une |le |la |notre )?(?:cuisinier\w*|chef|commis|equipe|second|serveu\w+) (?:fait|gaspille|jette) (?:trop|beaucoup)(?: (?:de |d )?(?:gaspillage|pertes?|dechets?|nourriture|produits?))?$/,
+    "comment reduire le gaspillage",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|ai le droit de|a le droit de) (?:faire )?(?:travailler|bosser|planifier) (?:quelqu un|un salarie|mon equipe|l equipe|mes salaries|mes serveurs) (?:le |a )?(?:25 decembre|jour de noel|noel|1er janvier|jour de l an|14 juillet|15 aout|11 novembre|8 mai)$/,
+    "je peux faire travailler un salarie un jour ferie",
+  ],
+  [
+    /^(?:comment )?(?:est ce que )?(?:je |on )?(?:peux |peut )?(?:faire venir|avoir|attirer) (?:plus de |davantage de )(?:monde|clients) (?:le |les )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?: (?:midi|soir))?$/,
+    (m) => `comment remplir le ${m[1]}`,
+  ],
+  [
+    /^(?:mon |l |notre )?(?:assur(?:eur|ance)|expert|comptable) (?:me |nous )?(?:demande|reclame|veut) (?:la |une |des |les )factures? (?:du |de la |de l |des |de )?(?!electricite|gaz|eau|loyer).+$/,
+    "retrouver une ancienne facture",
+  ],
   // « Il y a eu une coupure cette nuit » : le courant, et non une coupure d'horaires (CA15-229).
   [
     /^(?:(?:il y a|on a) (?:eu )?|j ai eu )(?:une )?(?:grosse |petite |longue )?coupure (?:cette nuit|hier soir|hier|ce matin|dans la nuit|pendant la nuit|dans le quartier|dans la rue)$/,

@@ -10,7 +10,6 @@ import { and, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { Permission } from "@/lib/auth/permissions";
 import { organisationOuverte } from "@/lib/services/core/access";
-import { pluriel } from "@/lib/format/pluriel";
 import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
@@ -172,12 +171,13 @@ async function remind(w: Waiting, now: Date, dbx: DB): Promise<boolean> {
     const users = await membersWith(tx, w.org, w.permission, w.est, w.requester);
     // Le rappel remplace la demande encore non lue : une seule ligne à traiter dans la cloche.
     await settleNotifications(tx, w.org, { kinds: [w.kind], title: w.title, body: w.body, userIds: users });
-    const days = Math.floor((now.getTime() - w.createdAt.getTime()) / DAY);
+    // La date plutôt que « depuis hier » : le rappel peut être lu plusieurs jours après (C16-318).
+    const since = todayParis(w.createdAt).split("-").reverse().slice(0, 2).join("/");
     const told = await dispatchNotification(tx, w.org, users, {
       category: "absences",
       kind: w.kind,
       title: w.title,
-      body: `Sans réponse depuis ${days ? pluriel(days, "jour") : "hier"} · ${w.body}`,
+      body: `Sans réponse depuis le ${since} · ${w.body}`,
       href: w.href,
       establishmentId: w.est,
       email: false,

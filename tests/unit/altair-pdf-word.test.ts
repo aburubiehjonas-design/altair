@@ -1,3 +1,4 @@
+import { fontOf } from "@/lib/pdf-engine/font-names";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { docx, safeLink, type Para, type Table } from "@/lib/pdf-engine/docx";
@@ -5,7 +6,7 @@ import { findDrawings } from "@/lib/pdf-engine/drawings";
 import type { PlacedWord } from "@/lib/pdf-engine/rows";
 import { scanLayout } from "@/lib/pdf-engine/scan-words";
 import { turnOf } from "@/lib/pdf-engine/upright";
-import { fontOf, joinLines, looseTables, parseLayout, parseStyles, type WordPage } from "@/lib/pdf-engine/word-layout";
+import { joinLines, looseTables, parseLayout, parseStyles, type WordPage } from "@/lib/pdf-engine/word-layout";
 import { pageItems } from "@/lib/pdf-engine/word-page";
 
 /** Mots posés sur une ligne : 5 points par lettre, 10 points de haut. */

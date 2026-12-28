@@ -4,6 +4,7 @@
  * fiche du client, et depuis la v0.336 par le restaurant lui-même sur la fiche du fournisseur (« chaque établissement gère tout
  * depuis son compte ») ; le bon de commande n'imprime que celui de l'établissement qui commande, jamais celui d'un autre.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { deLieu } from "@/lib/format/lieu";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -48,12 +49,14 @@ export async function listCustomerRefsUnscoped(adminUserId: string, organization
       .select({ id: E.id, name: E.name, city: E.city })
       .from(E)
       .where(eq(E.organizationId, organizationId))
-      .orderBy(asc(E.name)),
+      .orderBy(asc(E.name))
+      .then((l) => rangerParNom(l, (x) => x.name)),
     dbx
       .select({ id: S.id, name: S.name, family: S.family })
       .from(S)
       .where(and(eq(S.organizationId, organizationId), isNull(S.archivedAt)))
-      .orderBy(asc(S.name)),
+      .orderBy(asc(S.name))
+      .then((l) => rangerParNom(l, (x) => x.name)),
     dbx.select().from(R()).where(eq(R().organizationId, organizationId)),
   ]);
   const refs = new Map(rows.map((r) => [key(r.establishmentId, r.supplierId), r.customerRef]));

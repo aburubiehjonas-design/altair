@@ -1419,7 +1419,14 @@ export const INTENTIONS: readonly Intention[] = [
     droits: ["team.sensitive"],
     page: "/rh/acomptes",
     defaut: null,
-    motifs: [[15, "acomptes?(?! (?:\\w+ ){0,3}(?:fournisseurs?|clients?|reservations?|is|impots?|tva))"]],
+    motifs: [
+      [15, "acomptes?(?! (?:\\w+ ){0,3}(?:fournisseurs?|clients?|reservations?|is|impots?|tva))"],
+      // « Combien j'ai donné de primes cette année ? » donnait le chiffre d'affaires, dit sûr.
+      [
+        16,
+        "(?:donne|verse|paye|distribue)e?s? (?:\\w+ ){0,3}primes(?! (?:cost|d assurance|d activite))|primes? (?:\\w+ ){0,3}(?:versees?|payees?|donnees?|distribuees?)|primes (?:cette annee|ce mois|de l an(?:nee)?|du mois|(?:de |en |d )(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))|qui a (?:eu|recu|touche) (?:\\w+ ){0,2}primes?",
+      ],
+    ],
     exemples: ["Combien d'acomptes à verser ?"],
   }),
   def({

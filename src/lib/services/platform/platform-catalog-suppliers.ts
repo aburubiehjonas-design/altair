@@ -15,6 +15,7 @@
  *   puis la fiche est archivée chez les abonnés qui n'ont ni commande ni facture ni autre prix chez lui.
  * - Masquer : plus proposé aux nouveaux abonnés.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { isNull, asc, sql, eq, and } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { PlatformActionError } from "@/lib/services/platform/platform";
@@ -56,13 +57,13 @@ export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = def
     .select()
     .from(S())
     .where(isNull(S().archivedAt))
-    .orderBy(asc(sql`lower(coalesce(${S().family}, 'zzz'))`), asc(sql`lower(${S().name})`));
+    .orderBy(asc(ordreNom(sql`coalesce(${S().family}, 'zzz')`)), asc(ordreNom(S().name)));
   const offers = await dbx
     .select({ o: O(), item: schema.platformCatalogItems.name, unit: schema.platformCatalogItems.unit })
     .from(O())
     .innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
     .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt)))
-    .orderBy(asc(sql`lower(${schema.platformCatalogItems.name})`));
+    .orderBy(asc(ordreNom(schema.platformCatalogItems.name)));
   const linked = await dbx
     .select({ id: schema.suppliers.platformSupplierId, n: sql<number>`count(*)::int` })
     .from(schema.suppliers)
@@ -83,7 +84,7 @@ export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = def
         sql`${schema.organizations.modulePacks} ? 'achats'`,
       ),
     )
-    .orderBy(asc(sql`lower(${schema.organizations.name})`));
+    .orderBy(asc(ordreNom(schema.organizations.name)));
   // Par compte (v0.302) : fournisseurs utilisés par chaque compte et prix propres au compte choisi.
   const usedBy = await accountsBySupplier(
     dbx,

@@ -1,7 +1,7 @@
 "use client";
 /** Formulaire « Nouveau shift » du volet. */
 import { MealStepper } from "./repas";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { LienIci } from "@/components/ui/lien-ici";
 import { Plus, Trash2 } from "lucide-react";
@@ -41,7 +41,7 @@ function MultiPick({
     document.addEventListener("mousedown", down);
     return () => document.removeEventListener("mousedown", down);
   }, []);
-  const shown = options.filter((o) => !q || trouve(o.label, q));
+  const shown = options.filter((o) => !q || trouveMots(o.label, q));
   const sel = options.filter((o) => value.includes(o.value));
   return (
     <div ref={ref} className="relative">
