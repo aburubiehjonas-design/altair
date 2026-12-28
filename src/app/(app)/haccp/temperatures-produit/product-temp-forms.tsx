@@ -1,6 +1,7 @@
 "use client";
 import { useEnvoiGardee } from "@/components/ui/action-gardee";
 import { heureServeur, useHeureServeur } from "@/lib/haccp/heure-serveur";
+import { avisDepartRemise } from "@/lib/haccp/cooling-text";
 import { dureeEcoulee, dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -53,6 +54,7 @@ export function StartForm({
     }
   }, [s]);
   const def = kinds.find((k) => k.code === kind)!;
+  const avis = kind === "remise_en_temperature" && temp !== "" && avisDepartRemise(num(temp));
   const out =
     temp !== "" &&
     !Number.isNaN(num(temp)) &&
@@ -113,6 +115,7 @@ export function StartForm({
           />
         </div>
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
+        {avis && <p className="mt-1 text-xs text-warning">{avis}</p>}
       </div>
       {out && (
         <div>
