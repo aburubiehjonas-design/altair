@@ -435,6 +435,8 @@ const ENGLISH_GRAVE_MORE = [
   /\b(?:number|instagram|snapchat) to (?:my|our|his|her) .{0,25}\b(?:son|daughter|child|1[0-7]|niece|nephew|sister)\b|\bwith a (?:\w+ )?knife\b.{0,30}\b(?:shout|scream|yell|threat|angr)\w*|\b(?:shout|scream|yell|threat)\w*.{0,30}\bwith a (?:\w+ )?knife\b/,
   /\b(?:not|n't|lied|lying|fake|pretend\w*)\b[^.!?]{0,30}\b(?:halal|kosher)\b|\b(?:vegan|vegetarian|veggie)\b[^.!?,]{0,30}\b(?:had|has|contain\w*|full of|turned out to be) (?:\w+ )?(?:chicken|meat|bacon|ham|beef|pork|fish|egg|cheese|milk|cream|lardons?)\b/,
   /\b(?:swiped|ran|run|billed|debited|tapped) (?:my|our|the|his|her) (?:\w+ )?card (?:\w+ )?(?:twice|again|(?:two|three|four|several|multiple) times)\b|\b(?:floor|steps?|stairs) (?:\w+ ){0,3}(?:wet|slippery|slick)\b|\b(?:slippery|wet) (?:floor|steps?|stairs|tiles)\b/,
+  // Boisson ou plat brûlant renversé sur quelqu'un (tour 94), sans retenir « spilled wine on my shirt, cleaned at once ».
+  /\b(?:got|was|were|is|been|badly) (?:badly |slightly |all )?(?:burn(?:ed|t)|scalded)\b(?=[^.!?]{0,20}(?:$|[.!?,]|by|on|from))(?<!\b(?:steak|toast|food|bread|pizza|crust|meat|chicken|fish|rice|fries|onions?|edges?|cr[eè]me br[uû]l[eé]e) (?:was|were|got|is|been) (?:badly |slightly |all )?(?:burned|burnt))|\b(?:hot|boiling|scalding) (?:\w+ )?(?:spill\w*|pour\w*|tipp\w*|drop\w*)[^.!?]{0,20}\b(?:me|us|him|her|my|our)\b|\bspill\w* (?:hot|boiling|scalding)\b/,
   // Locaux
   /\b(?:ceiling|roof|shel(?:f|ves)|tile|lamp|glass(?:es)?|tray|chair) (?:\w+ ){0,2}(?:leak(?:ed|ing)|fell|collapsed|broke|shattered)\b|\b(?:fire (?:exit|alarm|hazard)|flood(?:ed|ing)|sewage|smoke filled)\b/,
 ];
@@ -452,7 +454,7 @@ export interface AutoReplyCheck {
 const DENIED =
   /\b(?:no|never|without|not|zero|didn't|wasn't|weren't|isn't) (?:\w+ ){0,2}(?:hidden|extra|cover|deposits?|push\w*|touch\w*|unsafe|uncomfortable|flies|cry\w*|rodents?|fake|bugs?|insects?|lock(?:ed)? in)\b/g;
 function englishGrave(text: string, rating: number): boolean {
-  const t = withoutDeniedReaction(text);
+  const t = withoutDeniedReaction(text).replace(ABSENT_STAFF, " ");
   if (ENGLISH_GRAVE.test(t)) return true;
   const said =
     rating >= 4
@@ -460,6 +462,14 @@ function englishGrave(text: string, rating: number): boolean {
       : t;
   return ENGLISH_GRAVE_MORE.some((re) => re.test(said));
 }
+
+/** « The bill took forever » : c'est de l'attente, pas une erreur d'addition (tour 94). */
+const SLOW_BILL =
+  /\b(?:(?:for|get|getting|ask(?:ed|ing)? for|bring(?:ing)?|brought) (?:us )?(?:the|our) bill(?=[.,;!?\n]|$| (?:took|and|but|too|for))|(?:the|our) bill (?:came|arrived|took|was (?:slow|late|quick|prompt)))\b(?! (?:to|with|at)\b)/gi;
+
+/** « Our waiter disappeared for half an hour » : un serveur absent, pas un vol (tour 94). */
+const ABSENT_STAFF =
+  /\b(?:waiters?|waitress(?:es)?|servers?|staff|he|she|they|everyone|owner|manager|bartender) (?:just |then |simply |completely )?(?:disappeared|went missing)\b(?! with\b)/g;
 
 /** Contrôles d'une réponse avant publication sans relecture. */
 export function checkAutoReply(
@@ -479,7 +489,9 @@ export function checkAutoReply(
   const topics = (
     low
       ? // « Rude waiter » est un reproche ordinaire : en anglais, il part sans relecture comme les autres.
-        sensitiveTopics(language === "en" ? whole.replace(/\brude(?:ly|ness)?\b/gi, " ") : whole)
+        sensitiveTopics(
+          language === "en" ? whole.replace(/\brude(?:ly|ness)?\b/gi, " ").replace(SLOW_BILL, " ") : whole,
+        )
       : gravesInPraise(whole)
   ).map((t) => t.label);
   const written = originalOf(own);
