@@ -96,7 +96,7 @@ export default async function parcours({ step, shot, owner, state }) {
     const ean = body + key;
     await p.fill("#p-barcode", "123");
     await p.click("button:has-text('Créer le produit')");
-    await p.getByText(/Code-barres : 8, 12, 13 ou 14 chiffres/).waitFor();
+    await p.getByText(/Code-barres\s: 8, 12, 13 ou 14 chiffres/).waitFor();
     assert.equal(await p.inputValue("#p-name"), name, "la saisie reste après une erreur");
     assert.equal(await p.inputValue("#p-price"), "4,20");
     // Au téléphone, le message sort de derrière la barre du bas (appli Commande, tour 24).
@@ -213,7 +213,7 @@ export default async function parcours({ step, shot, owner, state }) {
       const modal = p.locator("[data-reception-modal]");
       await modal.waitFor();
       await modal.locator('[aria-label="Quantité reçue Tomates E2E"]').fill("2");
-      await modal.getByText(/en moins : ajouté à la demande d'avoir/).waitFor();
+      await modal.getByText(/en moins\s: ajouté à la demande d'avoir/).waitFor();
       await modal.locator("summary").click();
       const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
       await modal.locator('[aria-label="Date limite Tomates E2E"]').fill(dlc);
@@ -226,7 +226,9 @@ export default async function parcours({ step, shot, owner, state }) {
       const orderUrl = p.url().split("?")[0];
       // v0.250 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
       await p.click("button:has-text('Valider la réception')");
-      await p.getByText(/Écart à la livraison : demande DA-\d{4}-\d{4} créée automatiquement \(12,35 € HT\)/).waitFor();
+      await p
+        .getByText(/Écart à la livraison\s: demande DA-\d{4}-\d{4} créée automatiquement \(12,35\s€ HT\)/)
+        .waitFor();
       const creditUrl = p.url().split("?")[0];
       await p.locator('[data-credit-line="Tomates E2E"]').getByText("Produit manquant").waitFor();
       await p.goto(orderUrl);

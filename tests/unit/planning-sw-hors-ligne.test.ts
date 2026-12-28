@@ -22,7 +22,8 @@ function phone(today = "2026-12-23T17:00:00Z") {
     const url = abs(r);
     if (net.state === "coupé") throw new TypeError("Failed to fetch");
     if (net.state === "muet") return new Promise<Response>(() => {});
-    const landed = net.loggedOut ? `${ORIGIN}/login` : url;
+    const punchOff = net.noPhone && new URL(url).pathname === "/mon-planning/pointer";
+    const landed = net.loggedOut ? `${ORIGIN}/login` : punchOff ? `${ORIGIN}/mon-planning` : url;
     const u = new URL(url);
     const res = new Response(
       `${net.who} ${u.pathname}${u.search} <script src="/_next/static/chunks/app.js"></script>`,
@@ -34,7 +35,7 @@ function phone(today = "2026-12-23T17:00:00Z") {
     Object.defineProperty(res, "redirected", { value: landed !== url });
     return res;
   };
-  const net = { state: "ok" as "ok" | "coupé" | "muet", loggedOut: false, who: "Lou" };
+  const net = { state: "ok" as "ok" | "coupé" | "muet", loggedOut: false, noPhone: false, who: "Lou" };
   const cache = {
     keys: async () => [...store.keys()].map((url) => ({ url })),
     match: async (k: unknown) => store.get(abs(k))?.clone(),
@@ -130,6 +131,25 @@ describe("service worker : planning du salarié sans réseau", () => {
     await p.keep();
     p.net.state = "coupé";
     expect((await p.open("/mon-planning/heures")).text).toContain("Voir mon planning gardé");
+  });
+
+  it("l'écran Pointer s'ouvre sans réseau, même jamais ouvert ; pas avec le code d'une borne (tour 154)", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning/pointer", "copie")).text).toContain("Lou /mon-planning/pointer");
+    expect(await p.fromCopy("copie")).toBe(true);
+    expect((await p.open("/mon-planning/pointer?b=1&t=2")).text).toContain("Cette page a besoin de réseau");
+  });
+
+  it("pointage au téléphone coupé par le restaurant : la copie de l'écran Pointer est retirée", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.noPhone = true;
+    await p.open("/mon-planning/pointer");
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning/pointer")).text).toContain("Cette page a besoin de réseau");
+    expect((await p.open("/mon-planning")).text).toContain("Lou /mon-planning");
   });
 
   it("session terminée : la copie est effacée", async () => {

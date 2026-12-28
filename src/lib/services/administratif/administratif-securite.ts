@@ -13,6 +13,7 @@ import { PIECES, pieceLabel } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
 import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { viewOf } from "@/lib/modules/packs";
+import { cutText } from "@/lib/format/couper";
 import { pluriel } from "@/lib/format/pluriel";
 import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -205,11 +206,11 @@ async function remindersOf(
         duerp.late.length > 1
           ? `${duerp.late.length} actions de prévention en retard`
           : "Action de prévention en retard",
+      // Chaque action garde sa place : longue, la première cachait la seconde et s'arrêtait au milieu d'un mot (C06-376).
       detail: duerp.late
         .slice(0, 2)
-        .map((x) => x.action)
-        .join(", ")
-        .slice(0, 140),
+        .map((x) => cutText(x.action!, 70))
+        .join(", "),
       late: true,
       date: duerp.late[0]!.due,
       href: `${href}#actions`,
@@ -222,7 +223,7 @@ async function remindersOf(
         duerp.soon.length > 1
           ? `${duerp.soon.length} actions de prévention à prévoir`
           : "Action de prévention à prévoir",
-      detail: `${duerp.soon[0]!.action!.slice(0, 110)}, pour le ${fr(duerp.soon[0]!.due!)}`,
+      detail: `${cutText(duerp.soon[0]!.action!, 110)}, pour le ${fr(duerp.soon[0]!.due!)}`,
       late: false,
       date: duerp.soon[0]!.due,
       href: `${href}#actions`,

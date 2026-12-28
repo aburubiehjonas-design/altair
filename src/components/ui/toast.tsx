@@ -2,6 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CircleCheck, TriangleAlert, X } from "lucide-react";
+import { insecable } from "@/lib/format/espaces";
 
 /**
  * Accusé de réception unique (UX-22, lot 3 UX) : après une action, le message s'affiche à côté du bouton ; s'il est hors
@@ -99,7 +100,7 @@ export function ToastHost() {
             <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-ok-soft" />
           )}
           {/* Texte en contenu CSS : la même phrase reste une seule fois dans la page (le message à côté du bouton). */}
-          <span data-toast-text={t.text} className="min-w-0 flex-1 before:content-[attr(data-toast-text)]" />
+          <span data-toast-text={insecable(t.text)} className="min-w-0 flex-1 before:content-[attr(data-toast-text)]" />
           <button
             type="button"
             onClick={() => hideToast(t.id)}

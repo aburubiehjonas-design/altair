@@ -47,7 +47,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await p.locator("[data-card-chat]").getByRole("button", { name: "Envoyer" }).click();
       await p
         .locator("[data-card-chat]")
-        .getByText(/Fond : noir\. Téléphone : 01 23 45 67 89\./)
+        .getByText(/Fond\s: noir\. Téléphone\s: 01 23 45 67 89\./)
         .waitFor();
       await p.locator("[data-card-chat]").getByText("Chaque changement est enregistré.").waitFor();
       const pdf = await p.request.get(BASE + (await p.locator("[data-card-pdf]").getAttribute("href")));

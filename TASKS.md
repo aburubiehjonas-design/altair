@@ -95,6 +95,7 @@
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - [x] v0.3274.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 168 à 170. Un geste annulé dans le document unique ne demande plus de publier (C06-373), échéance ou organisme effacé d'un rapport retiré aussi du registre (C06-374).
+- [x] v0.3288.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 175 à 177. Actions au nom long dans la cloche (C06-376), réparation gratuite dans les coûts (C06-377), motif d'un devis retiré gardé en entier (C06-378).
 - [x] v0.3277.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 171 à 174. La cloche garde le nom des actions de prévention tel qu'il est écrit (C06-375).
 - [x] v0.3263.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 165 à 167. Règles de sécurité d'IA.LTAIR resserrées pour laisser le stock, les horaires et les machines à leur sujet (C06-371), collègue blessé et dépanneur qui ne vient pas (C06-372).
 - [x] v0.3255.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 163 et 164. Questions de l'équipe à IA.LTAIR, dont une blessure qui donne d'abord les premiers gestes (C06-369), sécurité d'un seul restaurant ou comparaison (C06-370).
@@ -1081,6 +1082,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 153 à 155 (v0.3284) : pointer même si l'appli s'ouvre sans réseau, pointage en double signalé, date d'arrivée d'un nouveau salarié.
 - [x] Chantier appli Planning, tours 149 à 152 (v0.3273) : mêmes heures en paie et dans Mes heures (deux restaurants, changement d'heure), jours de congés vraiment décomptés.
 - [x] Chantier appli Planning, tours 145 à 148 (v0.3262) : boutons du responsable nommés au lecteur d'écran.
 - [x] Chantier appli Planning, tours 142 à 144 (v0.3245) : la confirmation dit ce qui est retiré, heure d'envoi des documents.
@@ -1143,6 +1145,8 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lot 118 (v0.3287.0) : moins d'alertes pour rien sur les compliments (CA21-12, CA21-14).
+- [x] Audit 360°, chantier 21 Google, lots 115 à 117 (v0.3286.0) : faits graves dans 12 langues, soirée exceptionnelle qui déborde (C21-279 à C21-281).
 - [x] Audit 360°, chantier 21 Google, lots 113 et 114 (v0.3266.0) : fiche passée sous un autre compte Google, alcool servi à un mineur dans toutes les langues (C21-277, C21-278).
 - [x] Audit 360°, chantier 21 Google, lots 111 et 112 (v0.3253.0) : import des anciens avis repris tout seul, plat retiré de la carte signalé avant l'envoi (C21-275, C21-276).
 - [x] Audit 360°, chantier 21 Google, lots 109 et 110 (v0.3227.0) : proposition devenue fausse signalée au moment de la valider, chiffres de la fiche recalculés (C21-274).

@@ -155,7 +155,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       await p.fill("#cr-q", "6");
       await p.fill("#cr-t", "66");
       await p.click("button:has-text('Démarrer le refroidissement')");
-      await p.getByText(/Refroidissement démarré à 66,0 °C/).waitFor();
+      await p.getByText(/Refroidissement démarré à 66,0\s°C/).waitFor();
       await p.reload();
       await p.getByText("En cours (1)").waitFor();
       const measure = p.locator('[data-testid="cooling-measure"]');
@@ -168,7 +168,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       await p
         // Trois mesures en quelques secondes : le registre le signale (C01-279).
         .getByText(
-          /Blanquette \(e2e\) : sous 10 °C en \d+ min \(à \d\d:\d\d\), durée à vérifier, fin à 8,0 °C\. Conforme\./,
+          /Blanquette \(e2e\)\s: sous 10\s°C en \d+ min \(à \d\d:\d\d\), durée à vérifier, fin à 8,0\s°C\. Conforme\./,
         )
         .waitFor();
       await p.locator('[data-testid="cooling-register"]').getByText("Blanquette (e2e)").waitFor();
@@ -438,7 +438,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
     await p.fill("#qf-r", "Lavage Pro Service");
     await p.getByRole("button", { name: "Ajouter le devis" }).click();
-    await p.getByText(/Lu dans le PDF : 210,00\s€ HT, 252,00\s€ TTC/).waitFor();
+    await p.getByText(/Lu dans le PDF\s: 210,00\s€ HT, 252,00\s€ TTC/).waitFor();
     await p.getByRole("button", { name: "Valider le devis" }).click();
     await p.locator('[data-quote="valide"]').waitFor();
     await p.locator('[data-stage="valide"]').waitFor();
