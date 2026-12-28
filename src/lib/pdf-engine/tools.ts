@@ -109,7 +109,7 @@ import {
   type ToolRun,
 } from "./helpers";
 import { hasPhotoTraces } from "./photo-metadata";
-import { caviarder, pageList, parseBbox } from "./redact";
+import { caviarder, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import {
   IMAGES_MAX_TOTAL_BYTES,
@@ -134,10 +134,12 @@ import {
   hasActiveContent,
   newPassword,
   normalizedWords,
+  pageList,
   parsePageRanges,
   parseSetting,
   plainDashes,
   splitPages,
+  dotted,
 } from "./parse";
 import {
   isOwnerPassword,
@@ -1425,7 +1427,7 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
-  const text = r.stdout.toString("utf8");
+  const text = dotted(r.stdout.toString("utf8"));
   const out = join(dir, "texte.txt");
   await writeFile(out, text);
   const garbled = p.info.garbledPages.length;
@@ -1442,6 +1444,12 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
       label: "Pages sans texte",
       status: "attention",
       detail: `${pluriel(empty, "page scannée ou vide", "pages scannées ou vides")} : utilisez « Lire le texte » (OCR).`,
+    });
+  if (p.info.oddPages.length)
+    checks.push({
+      label: "Passages illisibles",
+      status: "attention",
+      detail: `Quelques passages ressortent en signes sans sens (${pageList(p.info.oddPages)}) : recopiez-les depuis l'original.`,
     });
   if (garbled)
     checks.push({
