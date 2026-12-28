@@ -1013,6 +1013,12 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
             "abonnement à altair",
             "payer altair",
             "facture altair",
+            "altair c'est gratuit",
+            "carte bancaire altair",
+            "prélèvement altair",
+            "période gratuite",
+            "combien de temps c'est gratuit",
+            "mandat sepa",
             "altair est gratuit",
             "altair gratuit",
             "altair est payant",
@@ -1458,6 +1464,16 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "acompte est toujours en attente",
     ],
     text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
+  },
+  {
+    // v0.3150 : une fin de pause non pointée est signalée au responsable, qui corrige la durée.
+    when: (asked) => / (?:oublie|pas) .*(?:repri|fin de pause|fin de ma pause) /.test(asked),
+    words: ["pause compte trop", "pause trop longue sur mes heures", "fin de pause oubliée"],
+    text: "Fin de pause oubliée ? Dites à votre responsable l'heure où vous avez repris : il corrige la durée avant de valider vos heures. Sinon, tout ce temps compte en pause.",
+  },
+  {
+    words: ["je reviens plus tôt", "rentrer plus tôt de vacances", "écourter mes vacances"],
+    text: "Des vacances déjà acceptées ne se changent pas seul. Dites votre nouvelle date de retour à votre responsable : c'est lui qui corrige le planning.",
   },
   {
     // C. trav. L3121-28 et L3123-10 : heures supplémentaires demandées par l'employeur, refus possible à temps partiel.
