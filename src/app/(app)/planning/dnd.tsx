@@ -129,6 +129,8 @@ export function TimelineBar({
     (ev.target as Element).setPointerCapture(ev.pointerId);
     drag.current = { x: ev.clientX, mode, width: track.getBoundingClientRect().width, moved: false };
   };
+  const decalage = (d: NonNullable<typeof drag.current>, clientX: number) =>
+    decalagePermis(d.mode, Math.round((((clientX - d.x) / d.width) * width) / 15) * 15, { start, end });
   const onMove = (ev: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
@@ -138,21 +140,24 @@ export function TimelineBar({
       setDelta(null);
       return;
     }
-    const minutes = Math.round((((ev.clientX - d.x) / d.width) * width) / 15) * 15;
-    if (minutes !== 0) d.moved = true;
-    setDelta(decalagePermis(d.mode, minutes, { start, end }));
+    const to = decalage(d, ev.clientX);
+    if (to.s || to.e) d.moved = true;
+    setDelta(to);
   };
-  const onUp = () => {
+  const onUp = (ev: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
-    if (!d.moved || !delta || (delta.s === 0 && delta.e === 0)) {
+    // Lu au lâcher : un geste vif finissait avant que l'écran ait suivi, et n'était pas enregistré (C11-191).
+    const to = decalage(d, ev.clientX);
+    if (to.s === 0 && to.e === 0) {
       setDelta(null);
       if (!d.moved) router.push(href);
       return;
     }
-    const ns = toHHMM(start + delta.s),
-      ne = toHHMM(end + delta.e);
+    setDelta(to);
+    const ns = toHHMM(start + to.s),
+      ne = toHHMM(end + to.e);
     // Réseau coupé compris : la barre revient aux horaires enregistrés, elle restait à l'endroit du dépôt.
     run(moveShiftDnd({ id, startTime: ns, endTime: ne }), () => setDelta(null));
   };

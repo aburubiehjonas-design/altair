@@ -20,4 +20,10 @@ describe("gestes de glissement", () => {
     const code = lire("components/ui/signature-pad.tsx");
     expect(code.match(/doigt\.current !== e\.pointerId/g)).toHaveLength(3);
   });
+  it("ce qui est enregistré vient du dernier mouvement, pas de l'écran en retard (C11-191)", () => {
+    expect(lire("app/(app)/planning/dnd.tsx")).toContain("const to = decalage(d, ev.clientX);\n    if (to.s === 0");
+    expect(lire("app/(app)/altair-pdf/editor-overlays.tsx")).toContain("if (s.to) onChange(s.to);");
+    expect(lire("app/(app)/altair-pdf/editor-gestes.ts")).toContain("const fini = trace.current;");
+    expect(lire("app/(app)/altair-pdf/editor-formes.tsx")).not.toMatch(/setStrokes\(\[\.\.\./);
+  });
 });
