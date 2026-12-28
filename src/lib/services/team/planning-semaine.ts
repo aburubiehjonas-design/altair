@@ -1,6 +1,6 @@
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
-import { type AccessContext, canReadPayroll, assertPermission } from "@/lib/auth/permissions";
+import { type AccessContext, canAccessEstablishment, canReadPayroll, assertPermission } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { mondayOf, weekDates, workedMinutes } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -73,15 +73,23 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
   const elsewhere = await servicesAilleurs(ctx, establishmentId, monday, rowIds, dbx);
   // Même contrat dans tous les restaurants : l'écart compte aussi les heures prévues ailleurs, comme le cumul et les alertes.
   // Un salarié prêté 4 h affichait « −35 h » ici, et son restaurant ne voyait pas ces 4 h (C02-296).
-  const away = new Map<string, number>();
-  for (const s of elsewhere)
-    if (s.employeeId && !idleShifts.has(s.id)) away.set(s.employeeId, (away.get(s.employeeId) ?? 0) + workedMinutes(s));
+  const away = new Map<string, { minutes: number; hidden: boolean }>();
+  for (const s of elsewhere) {
+    if (!s.employeeId || idleShifts.has(s.id)) continue;
+    const g = away.get(s.employeeId) ?? { minutes: 0, hidden: false };
+    // Restaurant hors du périmètre du compte : compté dans l'écart, jamais détaillé, comme à la préparation de paie.
+    away.set(s.employeeId, {
+      minutes: g.minutes + workedMinutes(s),
+      hidden: g.hidden || !canAccessEstablishment(ctx, s.establishmentId),
+    });
+  }
   const rows = shown.map((r) => {
-    const elsewhereMinutes = away.get(r.employee.id) ?? 0;
+    const g = away.get(r.employee.id);
     return {
       ...r,
-      elsewhereMinutes,
-      diffMinutes: r.diffMinutes === null ? null : r.diffMinutes + elsewhereMinutes,
+      /** Heures prévues ailleurs ; null : il y en a, dans un restaurant que ce compte ne voit pas. */
+      elsewhereMinutes: g?.hidden ? null : (g?.minutes ?? 0),
+      diffMinutes: r.diffMinutes === null ? null : r.diffMinutes + (g?.minutes ?? 0),
     };
   });
   const weekShifts = [...edgeShifts, ...shiftRows, ...elsewhere];

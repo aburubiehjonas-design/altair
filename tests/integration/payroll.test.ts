@@ -623,6 +623,9 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const ligne = async (e: string) =>
       (await fullWeek(A.ctx, e, "2026-10-05", db)).rows.find((r) => r.employee.id === nora);
     expect(await ligne(est)).toMatchObject({ minutes: 45 * 60, elsewhereMinutes: 6 * 60, diffMinutes: 12 * 60 });
+    // Compte limité à ce restaurant : l'écart reste juste, les heures de l'autre ne sont pas détaillées.
+    const vuIci = (await fullWeek({ ...A.ctx, establishmentIds: [est] }, est, "2026-10-05", db)).rows;
+    expect(vuIci.find((r) => r.employee.id === nora)).toMatchObject({ elsewhereMinutes: null, diffMinutes: 12 * 60 });
     expect(await ligne(autre)).toMatchObject({ minutes: 6 * 60, elsewhereMinutes: 45 * 60, diffMinutes: 12 * 60 });
   });
 });

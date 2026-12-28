@@ -28,7 +28,7 @@ function rowData(v: PlanningView, r: PlanningView["w"]["rows"][number]): WeekRow
     firstName,
     lastName,
     minutes: r.minutes,
-    ...(r.elsewhereMinutes > 0 && { elsewhere: r.elsewhereMinutes }),
+    ...(r.elsewhereMinutes !== 0 && { elsewhere: r.elsewhereMinutes }),
     worked: workedWeek(id),
     diffMinutes: r.diffMinutes,
     contractMinutes: r.contractMinutes,
