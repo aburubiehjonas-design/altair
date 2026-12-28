@@ -54,6 +54,27 @@ const pareil = (a: Avant) => a.question;
 /** « Depuis l'an passé », puis « laquelle a le plus monté ? » : la même comparaison, donc les mêmes écarts (CA15-73). */
 const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
+/** Le montant de la question d'avant, à redire avec « par couvert » ou « par rapport à » : ce poste de charges s'il est nommé. */
+const montantDit = (a: Avant): string | null => {
+  switch (a.sujets[0]) {
+    case "resultat":
+      return "resultat";
+    case "marge":
+      return "marge brute";
+    case "personnel":
+      // Un métier nommé garde sa réponse : toute la masse salariale répondrait à autre chose.
+      return posteNomme(a.question) ? null : "masse salariale";
+    case "charges":
+      return (
+        /(?<= |^)(?:loyers?|electricite|energie|gaz|eau|assurances?|telephone|internet|publicite|entretien|charges (?:fixes|variables))(?= |$)/.exec(
+          a.question,
+        )?.[0] ?? "charges"
+      );
+    default:
+      return null;
+  }
+};
+
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const sujetDesJours = (a: Avant) =>
   a.sujets[0] === "couverts"
@@ -2268,6 +2289,28 @@ const SUITES: readonly Suite[] = [
     dite: /(?<= |^)fournisseurs(?= |$)/,
     ecrite: true,
     question: pareil,
+  },
+  // « Bénéfice de novembre », puis « et par couvert ? » : ce bénéfice réparti, et non le ticket moyen (C19-456).
+  {
+    mots: seule("(?:(?:ca|cela) fait )?(?:combien )?par (?:couvert|client|personne)s?(?: (?:ca|cela) fait combien)?"),
+    apres: ["resultat", "marge", "charges", "personnel"],
+    question: (a) => {
+      const quoi = montantDit(a);
+      return quoi ? `${quoi} par couvert ${a.quand}`.trim() : null;
+    },
+  },
+  // « Dépenses de novembre », « et octobre ? », puis « compare les deux » : ces deux mois (C19-457).
+  {
+    mots: seule(
+      "(?:tu peux )?compare(?:r|z)?(?: moi)? (?:les deux|ces deux(?: mois| periodes)?)|(?:c est |ca fait )?(?:quoi |quelle |combien (?:de |d )?)?(?:est )?(?:la |l |une )?(?:difference|ecart)(?: entre les deux)?",
+    ),
+    apres: ["charges", "personnel", "marge"],
+    question: (a) => {
+      const quoi = montantDit(a);
+      return quoi && a.quand && a.avantCelle && !a.contre
+        ? `${quoi} ${duMois(a.quand)} par rapport a ${sansDe(a.avantCelle)}`
+        : null;
+    },
   },
   // « Bénéfice de novembre », puis « et par jour ? » : la moyenne du bénéfice, et non les ventes de chaque jour (C19-411).
   {
