@@ -59,7 +59,7 @@ export interface BaseGaps {
   rent: boolean;
   goods: boolean;
   /** Mois (AAAA-MM) dont les achats sont bien plus bas que d'habitude (factures sans doute pas arrivées). */
-  shortMonths: string[];
+  shortMonths: readonly string[];
 }
 
 /** Phrase courte des charges manquantes, null si la base est complète. */
