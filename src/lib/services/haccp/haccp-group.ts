@@ -8,10 +8,11 @@
  * à 50 sites.
  */
 import { compareNoms } from "@/lib/format/ordre";
-import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { nonConformFrom, nonConformLink, type NonConformCounts } from "@/lib/haccp/non-conform";
 import { dueBeforeCreation, openSlots, readingSlots, toMinutes } from "@/lib/haccp/now";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -32,8 +33,10 @@ export type GroupSite = {
   lateReadings: number;
   /** Établissement ouvert aujourd'hui (réglages HACCP, sinon planning) : fermé, ses relevés ne sont pas en retard. */
   openToday: boolean;
-  /** Relevés et contrôles à réception non conformes, 7 derniers jours. */
+  /** Non-conformités de tous les registres, 7 derniers jours, comme l'accueil HACCP. */
   nonConform7d: number;
+  /** Même total, registre par registre, et la page où les trouver. */
+  nonConform: ReturnType<typeof nonConformLink>;
   level: GroupLevel;
 };
 
@@ -72,13 +75,34 @@ export async function haccpGroupBoard(
   const ids = ests.map((e) => e.id);
   const org = ctx.organizationId;
   const CA = schema.haccpCorrectiveActions,
-    R = schema.temperatureReadings,
-    C = schema.receptionControls,
     E = schema.equipment,
-    S = schema.haccpDaySettings;
-  const since = new Date(now.getTime() - 7 * 86_400_000);
+    S = schema.haccpDaySettings,
+    PT = schema.productTemperatures;
   const today = serviceDay(now);
-  const [open, ncReadings, ncControls, round, openSites, hours] = await Promise.all([
+  type Registre =
+    | typeof schema.temperatureReadings
+    | typeof schema.receptionControls
+    | typeof schema.productTemperatures
+    | typeof schema.oilChecks
+    | typeof schema.checklistRuns;
+  const mauvais = async (registre: keyof NonConformCounts, t: Registre, at: SQLWrapper, seulement?: SQL) => {
+    const rows = await dbx
+      .select({ id: t.establishmentId, n: sql<number>`count(*)::int` })
+      .from(t)
+      .where(
+        and(
+          eq(t.organizationId, org),
+          inArray(t.establishmentId, ids),
+          isNull(t.cancelledAt),
+          "noCount" in t ? gt(t.noCount, 0) : eq(t.conform, false),
+          serviceDayBetween(at, nonConformFrom(today), today),
+          seulement,
+        ),
+      )
+      .groupBy(t.establishmentId);
+    return { registre, parSite: new Map(rows.map((x) => [x.id, Number(x.n)])) };
+  };
+  const [open, nonConform, round, openSites, hours] = await Promise.all([
     dbx
       .select({
         id: CA.establishmentId,
@@ -88,34 +112,15 @@ export async function haccpGroupBoard(
       .from(CA)
       .where(and(eq(CA.organizationId, org), inArray(CA.establishmentId, ids), isNull(CA.closedAt)))
       .groupBy(CA.establishmentId),
-    dbx
-      .select({ id: R.establishmentId, n: sql<number>`count(*)::int` })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, org),
-          inArray(R.establishmentId, ids),
-          isNull(R.cancelledAt),
-          eq(R.conform, false),
-          gte(R.readAt, since),
-          lte(R.readAt, now),
-        ),
-      )
-      .groupBy(R.establishmentId),
-    dbx
-      .select({ id: C.establishmentId, n: sql<number>`count(*)::int` })
-      .from(C)
-      .where(
-        and(
-          eq(C.organizationId, org),
-          inArray(C.establishmentId, ids),
-          isNull(C.cancelledAt),
-          eq(C.conform, false),
-          gte(C.receivedAt, since),
-          lte(C.receivedAt, now),
-        ),
-      )
-      .groupBy(C.establishmentId),
+    // Les mêmes registres que l'accueil HACCP (C01-425) : une huile ou un refroidissement non conforme n'y était pas compté.
+    Promise.all([
+      mauvais("temperatures", schema.temperatureReadings, schema.temperatureReadings.readAt),
+      mauvais("receptions", schema.receptionControls, schema.receptionControls.receivedAt),
+      mauvais("checklists", schema.checklistRuns, schema.checklistRuns.doneAt),
+      mauvais("huiles", schema.oilChecks, schema.oilChecks.checkedAt),
+      mauvais("refroidissement", PT, PT.startAt, eq(PT.kind, "refroidissement")),
+      mauvais("produit", PT, PT.startAt, ne(PT.kind, "refroidissement")),
+    ]),
     // Tournée du jour (comme haccpNow) : une ligne par équipement suivi, avec l'heure de ses relevés.
     dbx
       .select({
@@ -138,8 +143,6 @@ export async function haccpGroupBoard(
   ]);
   const by = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   const o = by(open),
-    nr = by(ncReadings),
-    nc = by(ncControls),
     h = by(hours);
   const nowMinutes = toMinutes(serviceHHMM(now));
   const tour = (id: string) => {
@@ -159,6 +162,11 @@ export async function haccpGroupBoard(
     ests.map((e) => {
       const t = tour(e.id),
         openToday = openSites.has(`${e.id}|${today}`);
+      const nc = nonConformLink(
+        Object.fromEntries(nonConform.map((x) => [x.registre, x.parSite.get(e.id) ?? 0])),
+        e.id,
+        today,
+      );
       const site = {
         establishmentId: e.id,
         name: e.name,
@@ -167,7 +175,8 @@ export async function haccpGroupBoard(
         readings: t.readings,
         openToday,
         lateReadings: openToday ? t.late : 0,
-        nonConform7d: Number(nr.get(e.id)?.n ?? 0) + Number(nc.get(e.id)?.n ?? 0),
+        nonConform7d: nc?.total ?? 0,
+        nonConform: nc,
       };
       return { ...site, level: groupLevel(site) };
     }),
