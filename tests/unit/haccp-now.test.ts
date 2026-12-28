@@ -107,6 +107,22 @@ describe("À faire maintenant (v0.383)", () => {
     expect(tasksToAlert(list, "11:40", null)).toEqual([]);
   });
 
+  it("C07-202 : un rappel qui tomberait après 4 h part avant la fin de la journée HACCP", () => {
+    const list = (now: string) =>
+      buildNowList({
+        ...base,
+        nowHHMM: now,
+        cleaning: [{ id: "c1", name: "Plonge", zone: "Cuisine", dueBy: "02:30", method: null }],
+      });
+    const rappel = (now: string, after: number | null) => tasksToAlert(list(now), now, after).length;
+    // Délai tenu dans la journée : rien ne change.
+    expect([rappel("26:59", 30), rappel("27:00", 30)]).toEqual([0, 1]);
+    // 2 h 30 + 2 h = 4 h 30, déjà le lendemain : dernier moment à 3 h 40.
+    expect([rappel("27:39", 120), rappel("27:40", 120), rappel("27:55", 120)]).toEqual([0, 1, 1]);
+    // Jamais avant l'heure limite, ni quand le rappel est coupé.
+    expect([rappel("26:29", 0), rappel("27:55", null)]).toEqual([0, 0]);
+  });
+
   it("libellé de l'heure limite", () => {
     expect(dueLabel({ dueBy: "11:00", state: "maintenant" }, "10:30")).toBe("Avant 11\u00a0h\u00a000");
     expect(dueLabel({ dueBy: "11:00", state: "en_retard" }, "11:25")).toBe("11\u00a0h\u00a000 · retard 25 min");

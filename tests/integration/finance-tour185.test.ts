@@ -3,6 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { addDays } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
@@ -89,11 +90,12 @@ describe("prévision du groupe (C19-478)", () => {
 
 describe("IA.LTAIR : un chiffre pour chacun", () => {
   const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
-  const ask = async (...questions: string[]) => {
+  const ask = (...questions: string[]) => askOn("2026-12-02", ...questions);
+  const askOn = async (day: string, ...questions: string[]) => {
     let before: Awaited<ReturnType<typeof repondre>>["contexte"] | null = null;
     let blocs: Awaited<ReturnType<typeof repondre>>["blocs"] = [];
     for (const q of questions) {
-      const r = await repondre(A.ctx, q, vue, before, new Date("2026-12-02T10:00:00Z"));
+      const r = await repondre(A.ctx, q, vue, before, new Date(`${day}T10:00:00Z`));
       before = r.contexte;
       blocs = r.blocs;
     }
@@ -138,7 +140,70 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
       "Aucune facture",
       "30,00 €",
     ]);
+    expect(b!.certitude).toBe("sure");
+    expect(JSON.stringify(b).match(/Pas de période/g)).toHaveLength(1);
     expect((await ask("Charges par mois", "et les achats ?"))[0]!.titre).toBe("Achats par mois");
     expect((await ask("Achats par mois", "et en 2025 ?"))[0]!.titre).toBe("Achats par mois");
+  });
+
+  it("des marchandises en charges sans leur facture : dit, et la réponse n'est plus sûre (C19-486)", async () => {
+    await createExpense(A.ctx, {
+      establishmentId: id.recent,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      dataStatus: "real_unvalidated",
+      category: "food",
+      label: "Achats fictifs",
+      amountHt: "900.00",
+      vatRate: "10",
+    });
+    const [b] = await ask("Mes achats par mois");
+    expect(b!.certitude).toBe("partielle");
+    expect(b!.texte.replace(/\s/g, " ")).toContain(
+      "Sur 1 mois, vos charges comptent plus de marchandises que vos factures : 900,00 € HT.",
+    );
+    expect(b!.tableau!.lignes.at(-2)!.map((x) => x.replace(/\s/g, " "))).toEqual([
+      "Novembre 2026",
+      "Aucune facture",
+      "900,00 €",
+    ]);
+  });
+
+  it.each([
+    ["Combien je vais vendre en janvier ?", "2026-12-02"],
+    ["Combien je vais vendre en janvier ?", "2027-01-04"],
+    ["Combien je vais vendre demain ?", "2027-01-04"],
+    ["Combien de clients je vais avoir en janvier ?", "2027-01-04"],
+  ])("« %s », le %s : la prévision des ventes (C19-487, C19-488)", async (q, day) => {
+    expect((await askOn(day, q)).at(-1)!.titre).toBe("Prévision du chiffre d'affaires");
+  });
+
+  it("« Combien je vais gagner en janvier ? », le 4 janvier sans vente reçue : une réponse pour le mois à venir (C19-488)", async () => {
+    for (const q of ["Combien je vais gagner en janvier ?", "Est-ce que je serai dans le rouge en janvier ?"])
+      expect((await askOn("2027-01-04", q))[0]!.titre).toBe("Résultat d'une période à venir");
+    // Le passé garde sa réponse.
+    expect((await askOn("2027-01-04", "Combien j'ai gagné en janvier ?"))[0]!.titre).toBe("Résultat estimé");
+  });
+
+  it("début de janvier sans vente reçue : chaque question d'argent a une réponse sur son sujet (C19-489 à C19-492)", async () => {
+    const dit = async (q: string) => (await askOn("2027-01-04", q))[0]!;
+    // Novembre a des ventes et un loyer dans ce jeu d'essai ; décembre n'en a pas.
+    await createExpense(A.ctx, {
+      establishmentId: id.bistrot,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      dataStatus: "real_unvalidated",
+      category: "rent",
+      label: "Loyer fictif",
+      amountHt: "900.00",
+      vatRate: "20",
+    });
+    const seuil = (await askOn("2026-12-02", "Quand est-ce que je serai rentable en janvier ?"))[0]!;
+    expect(seuil.titre).toBe("Seuil de rentabilité");
+    expect(seuil.texte).toMatch(/^Il n'y a pas encore de ventes sur cette période\./);
+    expect((await dit("Quelles charges je vais payer en janvier ?")).titre).toBe("Sorties d'argent prévues");
+    expect((await dit("Combien je vais acheter en janvier ?")).titre).toBe("Achats");
+    expect((await dit("Combien de TVA je vais payer en février ?")).texte).toContain("Je ne peux pas encore le dire");
+    expect((await dit("Quelle sera ma marge en janvier ?")).texte).toContain("Je ne prévois pas la marge");
   });
 });

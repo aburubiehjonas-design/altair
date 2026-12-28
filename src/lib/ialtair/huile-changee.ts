@@ -7,7 +7,9 @@ const DOUTE = [
   mot(
     "pas|non|jamais|aucune?|sans|sera|serait|seront|va|vais|vont|faut|faudra|doit|doivent|devra|devrait|aurait|changer|remplacer|renouveler",
   ),
-  mot("bientot|demain|soir|apres|prochaine?|prevue?s?|prevoir|commandee?s?|attente|quand|des que|si|verifier|demander"),
+  mot(
+    "bientot|demain|soir|moitie|partie|partiellement|en cas|au besoin|besoin|apres|prochaine?|prevue?s?|prevoir|commandee?s?|attente|quand|des que|si|verifier|demander",
+  ),
   mot(
     "hier|veille|avant|matin|midi|nuit|semaine|mois|derniere?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|il y a|depuis|le \\d+",
   ),

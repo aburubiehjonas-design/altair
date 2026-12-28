@@ -5,6 +5,8 @@
  */
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { searchKey } from "@/lib/search/pages";
+import { aLOreille } from "./oreille";
+import { isWord } from "./sense";
 import { enToutesLettres } from "./sms";
 import { someoneHurt, stolen, unreachable } from "./search-rules";
 import type { HelpGuide } from "./types";
@@ -12,7 +14,8 @@ import type { HelpGuide } from "./types";
 /** « Risque de brûlure », « en cas d'incendie », « où noter une petite coupure » : un papier ou une règle, pas un danger. */
 const PAPER =
   / (?:risque|duerp|prevention|registre|travaux|en cas de?|declar\w*|attestation|affich\w*|note|noter|imprim\w*|arret apre|assurance|formation|exercice|formulaire|a accouche|crise de nerf|autrefoi|(?:l an|la semaine|le moi) (?:dernier|derniere)|hier) /;
-const MALAISE = / (?:un |eu |fait |fai )malaise /;
+/** « Mal au cœur » : une nausée, ou le cœur ; la consigne générale dit quand appeler (CA17-16). */
+const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au coeur /;
 
 /** Les seuls guides utiles à côté d'une urgence : ce qu'il faudra faire ensuite. */
 const AFTERWARDS: readonly string[] = [
@@ -30,7 +33,11 @@ const AFTERWARDS: readonly string[] = [
 export function helpEmergency(q: string): Emergency | null {
   // « jsui coupé », « ya le feu » : une urgence s'écrit vite et mal (tour 168).
   const spelled = enToutesLettres(q);
-  return consigne(q) ?? (spelled === q ? null : consigne(spelled));
+  const said = consigne(q) ?? (spelled === q ? null : consigne(spelled));
+  if (said) return said;
+  // « Il s'étouf », « elle a perdu conaissance » : relu à l'oreille (tour 187).
+  const heard = aLOreille(spelled, isWord);
+  return heard ? consigne(heard) : null;
 }
 
 function consigne(q: string): Emergency | null {

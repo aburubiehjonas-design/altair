@@ -104,7 +104,7 @@ const nonLus = (d: Demande) =>
  * factures détaillées. Sans eux, « aucune facture d'achat » contredisait la page Résultat. Une consommation entre deux
  * inventaires n'est pas un achat : rien à dire.
  */
-async function marchandisesDuResultat(d: Demande, period: PeriodeLue["period"], factures: Money) {
+export async function marchandisesDuResultat(d: Demande, period: PeriodeLue["period"], factures: Money) {
   if (!hasPermission(d.ctx, "finance.view")) return null;
   const r = await getOperatingResult(d.ctx, d.ids, period);
   const ht = r.cogsMethod.method === "purchases" ? goodsHt(r.chargesByCategory) : null;
