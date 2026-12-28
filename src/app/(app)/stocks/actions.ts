@@ -60,6 +60,8 @@ export async function createInventoryAction(_p: StockState, f: FormData): Promis
     } catch (e) {
       return toError(e, "stocks");
     }
+    // Le bouton retour montre la liste gardée par le navigateur : sans ceci, elle ignore ce qui vient d'être créé (C11-165).
+    revalidatePath("/stocks", "layout");
     redirect(`/stocks/inventaires/${id}`);
   });
 }
