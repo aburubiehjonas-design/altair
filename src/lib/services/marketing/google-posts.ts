@@ -54,6 +54,7 @@ import {
 } from "@/lib/services/marketing/google-posts-commun";
 import { chosenPhoto } from "@/lib/services/marketing/google-posts-visuels";
 import { outdatedFacts } from "@/lib/services/marketing/google-posts-brouillons";
+import { reasonToReread, VALIDATE_AGAIN } from "@/lib/services/marketing/post-facts";
 
 export async function getGooglePost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
@@ -603,6 +604,17 @@ async function recheck(ctx: AccessContext, p: PostRow, dbx: DB, now = new Date()
     await forbiddenFor(ctx, p.establishmentId, dbx),
   );
   if (bad.length) throw new GooglePostError(`L'actualité contient un mot interdit : « ${bad[0]} ».`);
+  const why = await reasonToReread(
+    { ...p, mediaIds: p.photoMediaId ? [p.photoMediaId] : [], text: p.summary },
+    now,
+    dbx,
+  );
+  if (!why) return;
+  await dbx
+    .update(P)
+    .set({ lastError: why })
+    .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, p.status)));
+  throw new GooglePostError(`${why} ${VALIDATE_AGAIN}`);
 }
 
 /** Valider un brouillon : il part à son créneau (ou au prochain passage si le créneau est passé). */
