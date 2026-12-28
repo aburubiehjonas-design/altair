@@ -569,6 +569,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 112 à 116 (v0.3168) : gestes réservés éteints pendant une assistance (C07-192) ; cases cochées visibles en contraste élevé (C07-193)
 - [x] Audit 360°, chantier 07, Réglages, tours 117 à 123 (v0.3209.0) : recherche rapide dans les longues listes (C07-194) ; module nommé en téléphone couché (C07-195) ; dernières mentions de l'abonnement masquées (C07-196)
 - [x] Audit 360°, chantier 07, Réglages, tours 124 à 128 (v0.3237.0) : jours fermés chaque semaine suivis au planning, aux commandes et aux prévisions (C07-197) ; IA.LTAIR dit où les lire (C07-198)
+- [x] Audit 360°, chantier 07, Réglages, tours 129 et 130 (v0.20760.0) : réglages d'un restaurant bien séparés, vérifiés en base ; ce qui vaut pour la société ou pour tous est dit (C07-199, C07-200)
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
