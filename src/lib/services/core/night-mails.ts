@@ -7,7 +7,7 @@
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { linksToCompany } from "@/lib/notify/company-link";
-import { NIGHT_SUMMARY_OVER, nightMail, untilMorning } from "@/lib/notify/priority";
+import { GROUP_OVER, GROUP_WAIT_MS, NIGHT_SUMMARY_OVER, nightMail, untilMorning } from "@/lib/notify/priority";
 import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 
@@ -56,11 +56,24 @@ export async function settleNightMails(
           .set({ payload: sql`${D.payload} || '{"night":true}'::jsonb` })
           .where(inArray(D.id, known));
     });
+  await gather(organizationId, dbx, now, "night", appUrl);
+  await gather(organizationId, dbx, now, "grouped", appUrl);
+}
+
+/** Réunit ce qui a attendu : la nuit, ou dix minutes pour le même rappel dans plusieurs restaurants (C16-353). */
+async function gather(
+  organizationId: string,
+  dbx: DB,
+  now: Date,
+  mode: "night" | "grouped",
+  appUrl: () => Promise<string | null>,
+) {
+  const day = mode === "grouped";
   await dbx.transaction(async (tx) => {
     const rows = await tx
       .select({
         d: D,
-        mail: { id: O.id, to: O.toEmail, via: O.via },
+        mail: { id: O.id, to: O.toEmail, via: O.via, at: O.nextAttemptAt },
         notice: { id: N.id, body: N.body, readAt: N.readAt },
         name: U.displayName,
         member: sql<boolean>`${U.disabledAt} is null and exists (select 1 from memberships m where m.organization_id = ${D.organizationId} and m.user_id = ${D.userId})`,
@@ -74,10 +87,11 @@ export async function settleNightMails(
           eq(D.organizationId, organizationId),
           eq(D.channel, "email"),
           gt(D.createdAt, new Date(now.getTime() - 86_400_000)),
-          sql`${D.payload} ->> 'night' = 'true'`,
+          sql`${D.payload} ->> ${mode} = 'true'`,
           eq(O.status, "en_attente"),
           eq(O.attempts, 0),
-          lte(O.nextAttemptAt, now),
+          // Le premier arrivé à son heure emmène les autres rappels du jour.
+          lte(O.nextAttemptAt, day ? new Date(now.getTime() + GROUP_WAIT_MS) : now),
         ),
       )
       .orderBy(asc(D.createdAt))
@@ -90,7 +104,11 @@ export async function settleNightMails(
     if (dead.length) {
       await tx
         .update(D)
-        .set({ status: "desactive", error: "Lue, réglée, supprimée ou accès retiré avant le matin.", payload: null })
+        .set({
+          status: "desactive",
+          error: `Lue, réglée, supprimée ou accès retiré avant ${day ? "l'envoi" : "le matin"}.`,
+          payload: null,
+        })
         .where(
           inArray(
             D.id,
@@ -112,7 +130,9 @@ export async function settleNightMails(
       const key = `${r.d.userId} ${r.mail.to} ${r.mail.via}`;
       byPerson.set(key, [...(byPerson.get(key) ?? []), r]);
     }
-    const groups = [...byPerson.values()].filter((g) => g.length > NIGHT_SUMMARY_OVER);
+    const groups = [...byPerson.values()].filter(
+      (g) => g.length > (day ? GROUP_OVER : NIGHT_SUMMARY_OVER) && g.some((r) => r.mail.at! <= now),
+    );
     const base = groups.length ? await appUrl() : null;
     if (!base) return;
     const [org] = await tx
@@ -126,6 +146,7 @@ export async function settleNightMails(
     for (const g of groups) {
       const keep = g[0]!.mail.id;
       const m = nightMail({
+        day,
         name: g[0]!.name,
         organization: org?.name ?? "ALTAIR",
         appUrl: base,
@@ -134,7 +155,8 @@ export async function settleNightMails(
       await tx
         .update(O)
         .set({
-          kind: "resume_nuit",
+          kind: day ? "resume_rappels" : "resume_nuit",
+          nextAttemptAt: now,
           subject: m.subject.slice(0, 200),
           text: several.has(g[0]!.d.userId!) ? linksToCompany(m.text, base, organizationId) : m.text,
         })
@@ -143,7 +165,7 @@ export async function settleNightMails(
       // que son e-mail a déjà été envoyé.
       await tx
         .update(D)
-        .set({ emailOutboxId: keep, payload: sql`${D.payload} - 'night'` })
+        .set({ emailOutboxId: keep, payload: sql`${D.payload} - ${mode}::text` })
         .where(
           inArray(
             D.id,

@@ -227,20 +227,21 @@ export function nightSummary(
   };
 }
 
-/** E-mail du matin : tous les sujets de la nuit, un seul bouton. */
+/** E-mail du matin (tous les sujets de la nuit) ou des rappels du jour de plusieurs restaurants (`day`) : un seul bouton. */
 export function nightMail(v: {
+  day?: boolean;
   name: string | null;
   organization: string;
   appUrl: string;
   list: readonly { title: string; body: string | null; href: string | null }[];
 }) {
-  const s = nightSummary(v.list);
+  const s = nightSummary(v.list, v.day ? "rappels à voir" : undefined);
   const lines = [...new Set(v.list.map((x) => (x.body ? `${x.title}\n${x.body}` : x.title)))];
   return {
     subject: s.title,
     text: [
       `${`Bonjour ${v.name?.trim().split(/\s+/)[0] ?? ""}`.trim()},`,
-      `Voici ce qui vous attend depuis cette nuit, chez ${v.organization} :`,
+      `Voici ce qui vous attend${v.day ? "" : " depuis cette nuit"}, chez ${v.organization} :`,
       ...lines.map((l) => `• ${l}`),
       `${v.appUrl}${s.href}`,
       `—\nChoisir les e-mails que je reçois : ${v.appUrl}/notifications/preferences`,

@@ -11,6 +11,7 @@ import {
   ON_LEAVE,
   LEAVE_PREF,
   GROUPED,
+  GROUP_OVER,
   GROUP_WAIT_MS,
   NIGHT_OK,
   waitsForReturn,
@@ -113,7 +114,14 @@ export async function reglagesDeLEnvoi(
     prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
   const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
   const later = n.nightOk ? null : untilMorning(kind, now);
-  const grouped = GROUPED.has(kind) ? new Date(now.getTime() + GROUP_WAIT_MS) : null;
+  // Société de plus de deux restaurants : le même retard y tombe partout à la même heure. Une sonnerie et un e-mail pour tous
+  // (C16-353), au lieu d'une par restaurant. Avec un ou deux, rien n'attend.
+  const places = schema.establishments;
+  const regular = GROUPED.has(kind) || FULL_LIST.has(kind);
+  const group = regular && (await dbx.$count(places, eq(places.organizationId, organizationId))) > GROUP_OVER;
+  const soon = new Date(now.getTime() + GROUP_WAIT_MS);
+  const grouped = GROUPED.has(kind) || group ? soon : null;
+  const mailGrouped = group && !n.email ? soon : null;
   // Attendra le matin si l'envoi, décidé le soir, glisse dans la nuit (nouvel essai, serveur redémarré).
   const quiet = (u: string) => !n.nightOk && !NIGHT_OK.has(kind) && quietNight(u);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
@@ -191,6 +199,7 @@ export async function reglagesDeLEnvoi(
     grouped,
     later,
     mailByCentre,
+    mailGrouped,
     mailedToday,
     noBox,
     onceADay,
