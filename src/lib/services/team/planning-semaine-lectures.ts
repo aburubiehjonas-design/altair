@@ -1,4 +1,5 @@
 /** Semaine du planning : lectures en base (salariés, services, absences, historique). Voir `planning-semaine.ts`. */
+import { ordreNom } from "@/lib/db/contient";
 import { LectureParPortee } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
 import { asc, sql, and, eq, gte, lte, inArray, not, or, ne, isNull } from "drizzle-orm";
@@ -10,8 +11,8 @@ import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const empOrder = [
   asc(schema.employees.team),
-  asc(sql`lower(${schema.employees.lastName})`),
-  asc(sql`lower(${schema.employees.firstName})`),
+  asc(ordreNom(schema.employees.lastName)),
+  asc(ordreNom(schema.employees.firstName)),
 ];
 
 export async function lireSemaine(ctx: AccessContext, establishmentId: string, monday: string, dbx: DB) {

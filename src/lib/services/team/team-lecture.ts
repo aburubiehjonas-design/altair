@@ -1,5 +1,6 @@
+import { ordreNom } from "@/lib/db/contient";
 import { employeeTransfers } from "@/lib/services/team/employee-homes";
-import { eq, and, inArray, isNull, isNotNull, asc, sql, desc, or, lte, gte } from "drizzle-orm";
+import { eq, and, inArray, isNull, isNotNull, asc, desc, or, lte, gte } from "drizzle-orm";
 import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canReadPayroll, hasPermission } from "@/lib/auth/permissions";
@@ -48,7 +49,7 @@ export async function listEmployees(
         f.team ? eq(schema.employees.team, f.team) : undefined,
       ),
     )
-    .orderBy(asc(sql`lower(${schema.employees.lastName})`), asc(sql`lower(${schema.employees.firstName})`));
+    .orderBy(asc(ordreNom(schema.employees.lastName)), asc(ordreNom(schema.employees.firstName)));
   if (!rows.length) return [];
   const contracts = await dbx
     .select()

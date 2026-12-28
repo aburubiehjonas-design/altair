@@ -2,6 +2,7 @@
  * Catégories des fiches techniques (v0.221) : liste d'un restaurant créée d'office, modifiable (nom, icône, ordre, ajout,
  * suppression). Niveau organisation, comme les fiches techniques. Voir src/lib/recipes/categories.ts.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -58,7 +59,7 @@ export async function listRecipeCategories(ctx: AccessContext, dbx: DB = default
     .select()
     .from(C)
     .where(eq(C.organizationId, ctx.organizationId))
-    .orderBy(asc(C.sortOrder), asc(sql`lower(${C.name})`));
+    .orderBy(asc(C.sortOrder), asc(ordreNom(C.name)));
 }
 
 const categorySchema = z.object({
@@ -175,7 +176,7 @@ export async function moveRecipeCategory(ctx: AccessContext, id: string, directi
     .select({ id: C.id })
     .from(C)
     .where(eq(C.organizationId, ctx.organizationId))
-    .orderBy(asc(C.sortOrder), asc(sql`lower(${C.name})`));
+    .orderBy(asc(C.sortOrder), asc(ordreNom(C.name)));
   const i = list.findIndex((c) => c.id === id);
   const j = i + direction;
   if (i < 0 || j < 0 || j >= list.length) return;

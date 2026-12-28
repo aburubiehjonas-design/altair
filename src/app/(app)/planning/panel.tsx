@@ -6,6 +6,7 @@ import { cn } from "@/components/ui/cn";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { AbsenceEditor, BulkDeleteForm, ShiftEditor, ValidationForm } from "./editors";
 import { PART } from "./format";
+import type { absenceSuites } from "@/lib/services/team/planning-absence-suite";
 import type { LeaveRule } from "./holiday-hint";
 
 import type { PlanningShift, PlanningTemplates, PlanningWeek } from "./types";
@@ -21,6 +22,7 @@ export function planningPanel({
   editShift,
   addFor,
   absFor,
+  suites,
   editDate,
   employees,
   templates,
@@ -35,6 +37,7 @@ export function planningPanel({
   editShift: PlanningShift | undefined;
   addFor: string | null;
   absFor: PlanningWeek["rows"][number] | undefined;
+  suites: Awaited<ReturnType<typeof absenceSuites>> | undefined;
   editDate: string;
   employees: { id: string; name: string; team: string }[];
   templates: PlanningTemplates;
@@ -101,7 +104,11 @@ export function planningPanel({
               date={editDate}
               existing={absFor.absences
                 .filter((a) => a.date === editDate)
-                .map((a) => ({ id: a.id, label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}` }))}
+                .map((a) => ({
+                  id: a.id,
+                  label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}`,
+                  suite: suites?.get(a.id),
+                }))}
             />
           ) : (
             <>

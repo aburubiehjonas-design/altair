@@ -43,6 +43,25 @@ export function stillCurrent<T extends DatedDoc>(docs: readonly T[]): T[] {
 export const stillValid = <T extends { until?: string }>(docs: readonly T[], expiresOn: string): T[] =>
   docs.filter((d) => d.until && d.until < expiresOn);
 
+/**
+ * Papier déjà là avec les mêmes dates (photo refaite, PDF téléchargé à nouveau), ou plus récent que celui qu'on dépose : le
+ * remplacer par défaut laissait l'ancien à la place du bon (C05-167). Une date absente d'un côté ne prouve rien.
+ */
+export function alreadyFiled<T extends { issued?: string; expires?: string }>(
+  docs: readonly T[],
+  dates: { issuedOn: string; expiresOn: string },
+): { same: T[]; newer: T[] } {
+  const compare = (d: T) => {
+    const pairs = [
+      [d.expires, dates.expiresOn],
+      [d.issued, dates.issuedOn],
+    ].filter((p): p is [string, string] => !!p[0] && !!p[1]);
+    const other = pairs.find(([a, b]) => a !== b);
+    return !pairs.length ? "" : !other ? "same" : other[0] > other[1] ? "newer" : "";
+  };
+  return { same: docs.filter((d) => compare(d) === "same"), newer: docs.filter((d) => compare(d) === "newer") };
+}
+
 export type ReminderStage = "rappel" | "j30" | "j7" | "passe";
 const stageOf = (days: number, reminderDays: number): ReminderStage | null =>
   days < 0 ? "passe" : days > reminderDays ? null : days <= 7 ? "j7" : days <= 30 ? "j30" : "rappel";

@@ -3,6 +3,7 @@
  * délai) et quelles quantités (consommation prévue = ventes prévues × fiches techniques, stock, déjà en commande, colis).
  * Lecture seule : sert les quantités proposées de Commander (order-catalog.ts), qui prépare le bon.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -110,7 +111,7 @@ export async function orderPlan(
       .select()
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)))
-      .orderBy(asc(sql`lower(${schema.suppliers.name})`)),
+      .orderBy(asc(ordreNom(schema.suppliers.name))),
     pre?.levels ?? stockLevels(ctx, establishmentId, { asOf: today }, dbx),
     dbx
       .select({ date: sql<string>`${S.businessDate}::text`, amountHt: sql<string>`sum(${S.amountHt})::text` })

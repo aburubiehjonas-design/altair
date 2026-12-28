@@ -5,7 +5,7 @@ import { isSlides } from "@/lib/pdf-engine/office";
 import { framedPages, slideText } from "@/lib/pdf-engine/office-place";
 import { wordRetention } from "@/lib/pdf-engine/retention";
 import { editableSlide, officeFonts } from "@/lib/pdf-engine/slide-text";
-import { fontOf } from "@/lib/pdf-engine/word-layout";
+import { fontOf } from "@/lib/pdf-engine/font-names";
 
 // Chantier 20, tour 53 : 187 documents passés en PowerPoint et relus, mot par mot.
 const E = 12700;
@@ -70,7 +70,7 @@ describe("paragraphes d'une diapositive", () => {
       text(50, 124, 190, "livrés chaque matin par"),
       text(50, 136, 60, "le maraîcher"),
     ];
-    const page = [100, 112, 124].map((y) => ({ x0: 50, x1: 250, y0: y, y1: y + 11 }));
+    const page = [100, 112, 124].map((y) => [{ x0: 50, x1: 250, y0: y, y1: y + 11, text: "ligne" }]);
     const r = editableSlide(slide(...shapes), undefined, page).xml;
     expect(r).toContain('algn="just"');
     expect(r).toContain(`cx="${201 * E}"`);

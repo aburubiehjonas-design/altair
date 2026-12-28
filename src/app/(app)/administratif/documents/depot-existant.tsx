@@ -3,13 +3,25 @@
 import { Label, Select } from "@/components/ui/primitives";
 import type { Depot, Piece } from "./depot-etat";
 
-export function DejaDepose({ chosen, early }: { chosen: Piece } & Pick<Depot, "early">) {
-  const why = early.length > 0 && (
+export function DejaDepose({ chosen, early, filed }: { chosen: Piece } & Pick<Depot, "early" | "filed">) {
+  const twin = filed.same[0],
+    newer = filed.newer[0];
+  // Un papier plus ancien ne prend pas d'office la place du bon.
+  const aside = !!newer && !chosen.replace;
+  const why = twin ? (
+    <p className="mt-1 text-xs text-muted" data-deposit-same>
+      « {twin.label} » porte les mêmes dates : c&apos;est peut-être le même papier.
+    </p>
+  ) : newer ? (
+    <p className="mt-1 text-xs text-muted" data-deposit-older>
+      « {newer.label} » est plus récent que ce papier : gardez-le.
+    </p>
+  ) : early.length > 0 ? (
     <p className="mt-1 text-xs text-muted" data-deposit-early>
       {early.length > 1 ? "Des fichiers actuels sont encore valables" : "Le fichier actuel est encore valable"}. Si le
       nouveau commence plus tard, gardez les deux : un contrôleur aura toujours le bon.
     </p>
-  );
+  ) : null;
   return (
     <>
       {chosen.code.startsWith("doc:") && chosen.docs.length > 0 && (
@@ -18,7 +30,8 @@ export function DejaDepose({ chosen, early }: { chosen: Piece } & Pick<Depot, "e
         </p>
       )}
       {chosen.docs.length === 1 && !chosen.code.startsWith("doc:") && (
-        <fieldset key={chosen.code} className="text-sm sm:col-span-2">
+        // Les choix changent avec les dates : le bloc repart alors sur le bon, sinon plus rien n'était coché.
+        <fieldset key={`${chosen.code}-${aside}-${early.length}`} className="text-sm sm:col-span-2">
           <legend className="mb-1.5 text-meta font-medium">Un fichier existe déjà</legend>
           <div className="flex flex-wrap gap-4">
             {[
@@ -32,7 +45,7 @@ export function DejaDepose({ chosen, early }: { chosen: Piece } & Pick<Depot, "e
                   name="mode"
                   required
                   value={o.v}
-                  defaultChecked={(chosen.many && !chosen.replace) === (o.v === "ajouter")}
+                  defaultChecked={((chosen.many || aside) && !chosen.replace) === (o.v === "ajouter")}
                 />
                 {o.l}
               </label>
@@ -46,7 +59,7 @@ export function DejaDepose({ chosen, early }: { chosen: Piece } & Pick<Depot, "e
         <div className="sm:col-span-2">
           <Label htmlFor="d-mode">{chosen.docs.length} fichiers existent déjà</Label>
           <Select
-            key={chosen.code}
+            key={`${chosen.code}-${early.length}`}
             id="d-mode"
             name="mode"
             defaultValue={chosen.replace ? `remplacer:${chosen.replace}` : "ajouter"}

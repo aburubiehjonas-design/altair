@@ -595,7 +595,15 @@ describe("payer", () => {
       { kind: "client_virement", title: "Virement annonce un virement", userId: admin },
     ]);
     expect((await state(m, "2027-05-04"))?.kind).toBe("coupe");
+    // C07-185 : à la réouverture, les paiements faits pendant l'arrêt seront classés sans e-mail aux fournisseurs.
+    const avis = schema.supplierPaymentNoticeSettings;
+    const classes = async () =>
+      (await db.select({ b: avis.baselineEstablishments }).from(avis).where(eq(avis.organizationId, m.org.id)))[0]!.b;
+    await db.insert(avis).values({ organizationId: m.org.id, enabled: true, baselineEstablishments: [m.id] });
+    await state(m, "2027-05-04");
+    expect(await classes()).toEqual([m.id]);
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"));
+    expect(await classes()).toEqual([]);
     expect(await state(m, "2027-05-05")).toEqual({ kind: "abonne" });
     expect((await org()).serviceStoppedAt).toBeNull();
     await undoTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"));

@@ -81,6 +81,8 @@ export const familiesToDeposit = (
         replace: x.docs.some((d) => d.id === due?.id) ? due?.id : undefined,
         docs: x.docs.map((d) => ({
           id: d.id,
+          issued: d.issuedOn ?? undefined,
+          expires: d.expiresOn ?? undefined,
           until: d.fileName && d.expiresOn && d.expiresOn >= today ? d.expiresOn : undefined,
           label: `${d.fileName ?? d.title}, ${d.expiresOn ? `échéance ${fr(d.expiresOn)}` : d.issuedOn ? `du ${fr(d.issuedOn)}` : `déposé le ${fr(d.createdOn)}`}`,
         })),

@@ -9,6 +9,8 @@
  * - Tablette ou téléphone Achats (v0.202) : même principe, ouvert sur l'accueil Achats (commander, réceptions, inventaire).
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
+import { ordreNom } from "@/lib/db/contient";
+import { rangerParNom } from "@/lib/format/ordre";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { personNames } from "@/lib/haccp/prenoms";
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -315,7 +317,8 @@ export const pairedBy = (ctx: Pick<AccessContext, "organizationId">, userId: str
         isNull(schema.tabletDevices.revokedAt),
       ),
     )
-    .orderBy(asc(schema.tabletDevices.name));
+    .orderBy(asc(schema.tabletDevices.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
 
 /** Appareils en service ajoutés par ce membre : ils s'arrêtent s'il perd son accès (audit 360° C07-026). */
 export async function devicesAddedBy(ctx: AccessContext, userId: string, dbx: DB = defaultDb) {
@@ -374,7 +377,7 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.tabletDevices.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, schema.tabletDevices.createdBy))
     .where(and(eq(schema.tabletDevices.organizationId, ctx.organizationId), isNull(schema.tabletDevices.revokedAt)))
-    .orderBy(asc(schema.establishments.name), asc(schema.tabletDevices.createdAt));
+    .orderBy(ordreNom(schema.establishments.name), asc(schema.tabletDevices.createdAt));
   const creators = new Map<string, AccessContext | null>();
   for (const id of new Set(rows.filter((r) => r.d.tokenHash).map((r) => r.d.createdBy)))
     creators.set(id, await loadAccessContext(id, ctx.organizationId, dbx));
@@ -726,7 +729,14 @@ export async function haccpPeople(t: TabletSession, today: string, dbx: DB = def
         ),
       )
       // Toute l'équipe : au-delà de 60 personnes, un prénom manquait et ne pouvait rien enregistrer (C01-154).
-      .orderBy(asc(schema.employees.firstName), asc(schema.employees.lastName)),
+      .orderBy(asc(schema.employees.firstName), asc(schema.employees.lastName))
+      .then((l) =>
+        rangerParNom(
+          l,
+          (x) => x.first,
+          (x) => x.last,
+        ),
+      ),
     dbx
       .select({ e: schema.shifts.employeeId })
       .from(schema.shifts)

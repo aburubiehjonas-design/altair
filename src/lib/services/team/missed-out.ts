@@ -150,8 +150,8 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
             ? `Départ du ${day} non pointé : votre shift finissait à ${hm(s.endTime)}`
             : `Votre départ du ${day} n'est pas pointé`,
           body: sameEvening
-            ? `${arrived} Si vous venez de finir, ${s.phone ? "pointez avec votre téléphone ou sur la borne" : "pointez sur la borne"}. Plus tard, dites plutôt l'heure à votre responsable.`
-            : `${arrived} Dites votre heure de départ à votre responsable, qui corrigera.`,
+            ? `${arrived} Si vous venez de finir, ${s.phone ? "pointez avec votre téléphone ou sur la borne" : "pointez sur la borne"}. Plus tard, dites plutôt l'heure dans « Mes heures ».`
+            : `${arrived} Dites votre heure de départ à votre responsable dans « Mes heures » : il corrigera.`,
           href: sameEvening && s.phone ? "/mon-planning/pointer" : `/mon-planning/heures?mois=${s.date.slice(0, 7)}`,
           email: false,
         }),

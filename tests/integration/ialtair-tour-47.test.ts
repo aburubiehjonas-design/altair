@@ -89,11 +89,12 @@ describe("une personne blessée ou un danger, jamais un chiffre (CA15-76, CA15-7
     ["Le plafond menace de tomber", "Un plafond ou un mur qui menace de tomber"],
     ["Mon second a une douleur dans le bras gauche", "Une personne va très mal"],
     ["La cuillère est restée dans sa gorge", "Une personne s'étouffe"],
+    // Une consigne plus précise depuis CA15-230.
+    ["Zoé a la main coincée sous le frigo", "Une personne écrasée ou coincée sous un objet"],
+    ["La vitrine est tombée sur un client", "Une personne écrasée ou coincée sous un objet"],
   ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
   it.each([
-    "Zoé a la main coincée sous le frigo",
     "Mon serveur a le poignet qui gonfle",
-    "La vitrine est tombée sur un client",
     "Une cliente ne peut plus se relever",
     "Le plongeur s'est fait une entorse",
   ])("%s : la consigne générale", async (q) =>

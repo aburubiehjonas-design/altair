@@ -15,6 +15,8 @@ import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
 import * as gpVisuels from "@/lib/services/marketing/google-posts-visuels";
 import * as xhs from "@/lib/services/marketing/xiaohongshu";
 import * as soBase from "@/lib/services/marketing/social";
+import * as el from "@/lib/services/marketing/social-en-ligne";
+import * as goEl from "@/lib/services/marketing/google-posts-en-ligne";
 import * as soConnexion from "@/lib/services/marketing/social-connexion";
 import * as soImages from "@/lib/services/marketing/social-images";
 import * as soPage from "@/lib/services/marketing/social-page";
@@ -71,6 +73,7 @@ const ECRITURES: Record<string, Geste> = {
   publishGooglePostNow: (c) => gp.publishGooglePostNow(c, ids.actu),
   retryGooglePost: (c) => gp.retryGooglePost(c, ids.actu),
   cancelGooglePost: (c) => gp.cancelGooglePost(c, ids.actu),
+  correctOnGoogle: (c) => goEl.correctOnGoogle(c, ids.actu, "Texte corrigé en ligne"),
   removeFromGoogle: (c) => gp.removeFromGoogle(c, ids.actu),
   regenerateSuggestion: (c) => gp.regenerateSuggestion(c, ids.actu),
   approveXhsPost: (c) => xhs.approveXhsPost(c, ids.xhs),
@@ -86,6 +89,8 @@ const ECRITURES: Record<string, Geste> = {
   approvePost: (c) => so.approvePost(c, ids.post),
   cancelPost: (c) => so.cancelPost(c, ids.post),
   retryPost: (c) => so.retryPost(c, ids.post),
+  correctFacebookPost: (c) => el.correctFacebookPost(c, ids.post, "Texte"),
+  removeFacebookPost: (c) => el.removeFacebookPost(c, ids.post),
   copyPost: (c) => en.copyPostToEstablishments(c, { postId: ids.post, establishmentIds: [ids.lieu] }, NOW),
   replyToPostComment: (c) =>
     en.replyToPostComment(c, { postId: ids.post, network: "facebook", commentId: "1", message: "Merci !" }),

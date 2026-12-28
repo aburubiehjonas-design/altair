@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { serviceDayBetween, serviceDayOf, serviceDayIs } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
@@ -492,7 +493,7 @@ export async function readingsByEquipment(
     .innerJoin(E, eq(E.id, r.establishmentId))
     .where(and(readingsWhere(ctx, establishmentIds, period, {}), isNull(r.cancelledAt)))
     .groupBy(Q.id, E.id)
-    .orderBy(E.name, asc(Q.position), Q.name);
+    .orderBy(ordreNom(E.name), asc(Q.position), ordreNom(Q.name));
 }
 
 export type RoundItem = {

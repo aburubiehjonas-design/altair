@@ -245,6 +245,12 @@ describe("Actualités Google : client localPosts (v0.133, aucun appel réel)", (
     const l = await client.listLocalPosts("tok", LOC, f);
     expect(l.map((x) => x.name)).toEqual([`${LOC}/localPosts/p1`, null, `${LOC}/localPosts/p2`]);
     expect((await client.getLocalPost("tok", `${LOC}/localPosts/p1`, f)).state).toBe("REJECTED");
+    await client.updateLocalPostText("tok", `${LOC}/localPosts/p1`, "Texte corrigé", f);
+    expect(seen.at(-1)).toMatchObject({
+      method: "PATCH",
+      url: `https://mybusiness.googleapis.com/v4/${LOC}/localPosts/p1?updateMask=summary`,
+    });
+    expect(JSON.parse(seen.at(-1)!.body!)).toEqual({ summary: "Texte corrigé" });
     await client.deleteLocalPost("tok", `${LOC}/localPosts/p1`, f);
     expect(seen.at(-1)).toMatchObject({
       method: "DELETE",

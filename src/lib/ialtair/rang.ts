@@ -13,7 +13,7 @@ const RANGS: readonly [RegExp, number][] = [
 ];
 /** « Deuxième trimestre », « deuxième service » : une période ou un lieu, et non un rang. */
 const PAS_UN_RANG =
-  /(?<= |^)(?:deuxieme|second|seconde|troisieme|quatrieme|\de|\deme) (?:trimestre|semestre|quinzaine|semaine|service|restaurant|etablissement|frigo|jour ferie)(?= |$)/;
+  /(?<= |^)(?:deuxieme|second|seconde|troisieme|quatrieme|\de|\deme) (?:trimestre|semestre|quinzaine|semaine|service|restaurant|etablissement|frigo|jour ferie)(?= |$)|(?<= )(?:trimestre|semestre|quinzaine|semaine) (?:\w+ ){0,3}(?:contre|rapport|compare\w*) /;
 /** Les tableaux rangés du premier au dernier. */
 const CLASSEMENT = new Set(["Fournisseur", "Produit", "Plat", "Charge"]);
 

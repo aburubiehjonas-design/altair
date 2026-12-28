@@ -519,6 +519,22 @@ export async function getLocalPost(
   return mapLocalPost(await call(token, "GET", `${GBP_V4}/${postName}`, f));
 }
 
+/**
+ * Corrige le texte d'une actualité en ligne (PATCH {name}?updateMask=summary) ; le reste de l'actualité ne change pas.
+ * Documentation « localPosts.patch » : « You must specify each field that is being updated in the mask ».
+ */
+export async function updateLocalPostText(
+  token: string,
+  postName: string,
+  summary: string,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<MappedLocalPost> {
+  if (!POST_RE.test(postName)) throw new GoogleError("Actualité Google invalide.");
+  if (!summary.trim() || summary.length > LOCAL_POST_SUMMARY_MAX)
+    throw new GoogleError("Texte de l'actualité vide ou trop long (1 500 caractères au plus).");
+  return mapLocalPost(await call(token, "PATCH", `${GBP_V4}/${postName}?updateMask=summary`, f, { summary }));
+}
+
 /** Retire une actualité de la fiche (DELETE {name}). */
 export async function deleteLocalPost(
   token: string,

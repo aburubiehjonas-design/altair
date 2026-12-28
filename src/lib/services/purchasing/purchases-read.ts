@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -14,7 +15,8 @@ export async function listTrackedItemNames(ctx: AccessContext, dbx: DB = default
     })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
-    .orderBy(asc(schema.purchaseItems.name));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
 }
 
 /** Produits (identifiant, nom, unité, catégorie) pour les listes de choix. */
@@ -29,5 +31,6 @@ export async function listItemRefs(ctx: AccessContext, dbx: DB = defaultDb) {
     })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
-    .orderBy(asc(schema.purchaseItems.name));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
 }

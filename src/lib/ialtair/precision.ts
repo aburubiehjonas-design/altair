@@ -951,14 +951,27 @@ export const demandeNouveaux = (texte: string): boolean =>
 
 /** « Quel mois j'ai eu le plus de charges ? » : le poste à classer, et le bout du classement demandé. */
 export interface MoisClasses {
-  poste: "personnel" | "matiere" | "marge" | "charges" | "couverts" | "ticket";
+  poste: "personnel" | "matiere" | "marge" | "charges" | "couverts" | "ticket" | "tva" | "resultat";
   sujet: IntentionId;
   /** `moyenne` : « mes charges moyennes par mois », les mois finis et connus seulement (C19-421). */
   sens: "haut" | "bas" | "moyenne";
+  /** « Mes charges moyennes par semaine » : les semaines entières, au lieu des mois (C19-423). */
+  pas?: "semaine";
 }
 /** « Salaire moyen par mois » au singulier est celui d'une personne ; « ticket moyen par mois » est déjà une moyenne. */
-const MOYENNE_PAR_MOIS =
-  /^(?!.*(?<= |^)(?:salaire|tickets?|paniers?|combien de mois|par (?:jour|semaine|personne|salariee?|employee?|tete|service|restaurant)|hors|sans|sauf|prevue?s?|previsions?|budget|objectifs?|taux|parts?|pourcentage|fixes?|variables?|nettes?|heures?|plats?|produits?)(?= |$))(?=.*(?<= |^)moyen(?:ne)?s?(?= |$)).*(?<= |^)(?:(?:par|chaque|tous les|au) mois|mensuel(?:le)?s?)(?= |$)/;
+const PAS_UNE_MOYENNE =
+  /(?<= |^)(?:salaire|tickets?|paniers?|combien de mois|par (?:jour|personne|salariee?|employee?|tete|service|restaurant)|hors|sans|sauf|prevue?s?|previsions?|budget|objectifs?|taux|parts?|pourcentage|fixes?|variables?|nettes?|heures?|plats?|produits?)(?= |$)/;
+const MOYEN = /(?<= |^)moyen(?:ne)?s?(?= |$)/;
+/** « Mes charges moyennes par mois », « sur 6 mois », « la moyenne de mes charges » : le pas de la moyenne demandée. */
+export function pasDeLaMoyenne(texte: string): "mois" | "semaine" | null {
+  if (!MOYEN.test(texte) || PAS_UNE_MOYENNE.test(texte)) return null;
+  if (/(?<= |^)(?:(?:par|chaque|toutes les|a la) semaine|hebdomadaires?)(?= |$)/.test(texte)) return "semaine";
+  return /(?<= |^)(?:(?:par|chaque|tous les|au) mois|mensuel(?:le)?s?|sur (?:les )?(?:[2-9]|\d\d|deux|trois|quatre|six|douze) (?:derniers )?mois)(?= |$)|^(?:(?:quelle est )?la |ma )?moyenne (?:de |des |du |d )/.test(
+    texte,
+  )
+    ? "mois"
+    : null;
+}
 const POSTES_DU_MOIS: readonly (readonly [RegExp, MoisClasses["poste"], IntentionId])[] = [
   [/(?<= |^)(?:tickets?|paniers?)(?= |$)/, "ticket", "couverts"],
   [/(?<= |^)(?:couverts?|clients?|monde)(?= |$)/, "couverts", "couverts"],
@@ -970,7 +983,23 @@ const POSTES_DU_MOIS: readonly (readonly [RegExp, MoisClasses["poste"], Intentio
     "charges",
     "charges",
   ],
+  [/(?<= |^)tva(?= |$)/, "tva", "tva"],
+  [/(?<= |^)(?:benefices?|resultats?|gagn\w*)(?= |$)/, "resultat", "resultat"],
 ];
+/** « Mes charges moyennes par mois », puis « et la marge ? », « et par semaine ? » : toujours une moyenne (C19-424). */
+export function suiteDeMoyenne(texte: string, question: string | null | undefined): string | null {
+  const pas = question ? pasDeLaMoyenne(question) : null;
+  const unPoste = (t: string) => POSTES_DU_MOIS.some(([mots]) => mots.test(t));
+  if (!pas || !unPoste(question!)) return null;
+  const reste = /^(?:et |puis )(?:pour )?(?:la |le |les |l |ma |mon |mes )?(.+)$/.exec(texte)?.[1];
+  if (!reste) return null;
+  const autrePas = /^par (mois|semaine)$/.exec(reste)?.[1];
+  if (autrePas) return `${question!.replace(/ (?:par|chaque) (?:mois|semaine)(?= |$)/, "")} par ${autrePas}`;
+  if (/^(?:ca|chiffre d affaires|ventes)$/.test(reste)) return `ca moyen par ${pas}`;
+  return /^(?:masse salariale|cout matieres?|marge brute|\w+)$/.test(reste) && unPoste(reste)
+    ? `${reste} moyenne par ${pas}`
+    : null;
+}
 export function moisAClasser(texte: string): MoisClasses | null {
   const poste = POSTES_DU_MOIS.find(([mots]) => mots.test(texte));
   // « Coût moyen d'un salarié par mois » : une personne, et non toutes les charges.
@@ -981,8 +1010,13 @@ export function moisAClasser(texte: string): MoisClasses | null {
     return null;
   const [, nom, sujet] = poste;
   const depense = nom === "charges" || nom === "personnel" || nom === "matiere";
-  if (MOYENNE_PAR_MOIS.test(texte)) return { poste: nom, sujet, sens: "moyenne" };
+  const pas = pasDeLaMoyenne(texte);
+  if (pas === "mois" && nom !== "resultat") return { poste: nom, sujet, sens: "moyenne" };
+  if (pas === "semaine" && nom !== "couverts") return { poste: nom, sujet, sens: "moyenne", pas: "semaine" };
+  // Le résultat n'a ici que sa moyenne : le reste a déjà sa réponse.
+  if (nom === "resultat") return null;
   // « Mes charges mois par mois » : le même tableau. Les autres postes ont déjà le leur.
+  if (nom === "tva") return /(?<= |^)mois par mois(?= |$)/.test(texte) ? { poste: nom, sujet, sens: "haut" } : null;
   if ((nom === "charges" || nom === "couverts") && /(?<= |^)(?:mois par mois|par mois|chaque mois)(?= |$)/.test(texte))
     return /(?<= |^)(?:combien|moyenne?s?|fixes?|variables?|hors|sans|sauf)(?= |$)/.test(texte)
       ? null

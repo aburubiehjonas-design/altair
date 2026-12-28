@@ -3,6 +3,7 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
@@ -461,7 +462,7 @@ export async function listItems(ctx: AccessContext, dbx: DB = defaultDb, keep: r
         ),
       ),
     )
-    .orderBy(asc(schema.purchaseItems.category), asc(sql`lower(${schema.purchaseItems.name})`));
+    .orderBy(asc(schema.purchaseItems.category), asc(ordreNom(schema.purchaseItems.name)));
 }
 
 /* ───────────── Inventaires ───────────── */

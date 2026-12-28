@@ -4,6 +4,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
+import { reprendreAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 
@@ -22,11 +23,7 @@ export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): P
   return [...packs];
 }
 
-/**
- * Ce qu'il faut ranger quand un module masqué revient. Finance : les factures payées entre-temps sont classées sans e-mail,
- * comme à la première activation. Sinon les fournisseurs recevaient d'un coup des avis de paiement vieux de plusieurs mois
- * (C07-184).
- */
+/** Ce qu'il faut ranger quand un module masqué revient : avec Finance, les paiements faits entre-temps (C07-184). */
 export async function modulesDeRetour(
   tx: Pick<DB, "update">,
   organizationId: string,
@@ -34,8 +31,7 @@ export async function modulesDeRetour(
   apres: readonly PackCode[],
 ): Promise<void> {
   if (avant.includes("finance") || !apres.includes("finance")) return;
-  const T = schema.supplierPaymentNoticeSettings;
-  await tx.update(T).set({ baselineEstablishments: [] }).where(eq(T.organizationId, organizationId));
+  await reprendreAvisPaiement(tx, organizationId);
 }
 
 /**

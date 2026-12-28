@@ -1,4 +1,5 @@
 /** Fiche d'abonnement d'un compte : lecture de son état, verrou, restaurants à abonner, fermeture et réouverture de l'accès. */
+import { reprendreAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { and, asc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -184,11 +185,13 @@ export async function refreshAccess(tx: Tx, organizationId: string, now: Date): 
   const O = schema.organizations;
   const [org] = await tx.select({ stopped: O.serviceStoppedAt }).from(O).where(eq(O.id, organizationId));
   const stopped = state?.kind === "coupe";
-  if (org && stopped !== !!org.stopped)
+  if (org && stopped !== !!org.stopped) {
     await tx
       .update(O)
       .set({ serviceStoppedAt: stopped ? now : null })
       .where(eq(O.id, organizationId));
+    if (!stopped) await reprendreAvisPaiement(tx, organizationId);
+  }
   return state;
 }
 

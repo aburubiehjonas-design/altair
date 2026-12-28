@@ -13,7 +13,7 @@ import {
 } from "@/lib/services/purchasing/price-list-inbox";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
-import { PENDING_REASON_LABEL } from "@/lib/purchasing/price-list-inbox";
+import { PENDING_REASON_LABEL, awaitsReview } from "@/lib/purchasing/price-list-inbox";
 import { D, formatUnitPrice } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
 import { CheckAll } from "@/components/ui/check-all";
@@ -37,6 +37,8 @@ const when = (d: Date) =>
 const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   appliquee: { label: "Appliquée", tone: "success" },
   a_verifier: { label: "À vérifier", tone: "warning" },
+  // Lignes laissées de côté : plus rien à faire, « À vérifier » restait affiché pour toujours (CMD-360).
+  verifiee: { label: "Vérifiée", tone: "neutral" },
   fournisseur_inconnu: { label: "Fournisseur inconnu", tone: "danger" },
   erreur: { label: "Non appliquée", tone: "danger" },
 };
@@ -186,8 +188,9 @@ export default async function ReceivedPriceListsPage() {
           ) : (
             <ul className="divide-y divide-border" data-mercuriales-recues>
               {received.map((r) => {
-                const st = STATUS[r.status] ?? STATUS.erreur!;
-                const open = r.pending.length > 0 && !r.reviewedAt;
+                const open = awaitsReview(r);
+                const leftAside = r.status === "a_verifier" && !open;
+                const st = STATUS[leftAside ? "verifiee" : r.status] ?? STATUS.erreur!;
                 const applicable = r.pending.filter((p) => p.itemId && p.newPrice);
                 const others = r.pending.filter((p) => !(p.itemId && p.newPrice));
                 return (
@@ -196,7 +199,7 @@ export default async function ReceivedPriceListsPage() {
                       <div className="min-w-0">
                         <p className="font-medium">
                           {r.supplierName ?? r.fromAddress ?? "Expéditeur inconnu"}{" "}
-                          <Badge tone={open ? "warning" : st.tone}>{open ? "À vérifier" : st.label}</Badge>
+                          <Badge tone={st.tone}>{st.label}</Badge>
                         </p>
                         <p className="text-xs text-muted">
                           {when(r.receivedAt)} · {r.fromAddress ?? "adresse inconnue"}
@@ -205,6 +208,11 @@ export default async function ReceivedPriceListsPage() {
                       </div>
                       <div className="text-sm sm:text-right">
                         <p>{pluriel(r.applied, "prix mis à jour", "prix mis à jour")}</p>
+                        {leftAside && (
+                          <p className="text-xs text-muted">
+                            {pluriel(r.pending.length, "ligne laissée de côté", "lignes laissées de côté")}
+                          </p>
+                        )}
                         {r.increases > 0 && (
                           <Link href="/achats/prix/hausses" className="text-xs text-accent hover:underline">
                             {pluriel(r.increases, "hausse")} : voir l&apos;impact

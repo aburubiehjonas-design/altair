@@ -308,6 +308,63 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     expect(row("ok", "ecart")).toBe("ecart");
   });
 
+  it("facture à vérifier sur une ligne : l'écart du bon garde son montant, sauf s'il est démenti par la facture (CMD-359)", async () => {
+    const day = addDays(TODAY, -70); // Loin des autres commandes de ce fichier.
+    const po = await order(day, true);
+    const line = (label: string, quantity: string | null, price: string) => ({
+      label,
+      reference: null,
+      quantity,
+      unit: "kg",
+      unitPriceHt: price,
+      lineHt: String(Number(price) * (label === "Saumon frais" ? 10 : 5)),
+      vatRate: "5.5",
+    });
+    const scan = {
+      organizationId: A.org.id,
+      establishmentId: est,
+      orderId: po,
+      content: Buffer.from("x"),
+      mime: "image/png",
+      size: 1,
+      status: "lu" as const,
+      createdBy: A.userId,
+    };
+    const extracted = (salmon: string, butter: string) =>
+      ({
+        supplierName: null,
+        number: "BL-9",
+        date: day,
+        lines: [line("Saumon frais", "10", salmon), line("Beurre doux", "5", butter)],
+        engine: "ocr",
+      }) as unknown as typeof schema.deliveryNoteScans.$inferInsert.extracted;
+    await db.insert(schema.deliveryNoteScans).values({ ...scan, extracted: extracted("22", "8") });
+    // Facture : le beurre est au bon prix, la quantité du saumon est illisible.
+    await db.insert(schema.pennylaneRecords).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      kind: "supplier_invoice",
+      externalId: "inv-359",
+      number: "MD-359",
+      thirdParty: "MAREE DURAND",
+      date: day,
+      amount: "270",
+      lines: [line("Saumon frais", null, "22"), line("Beurre doux", "5", "8")],
+    });
+    const read = async () => {
+      const r = (await orderControlBoard(A.ctx, [est], { from: day, to: day })).rows.find((x) => x.orderId === po)!;
+      const g = (await supplierGaps(A.ctx, [est], day)).find((x) => x.orderId === po && x.source !== "pennylane");
+      return [r.invoice.status, r.bl.status, r.status, r.gapHt!.toFixed(), r.gapSource, g?.overchargedHt.toFixed()];
+    };
+    expect(await read()).toEqual(["a_verifier", "ecart", "ecart", "20.00", "bon_de_livraison", "20.00"]);
+    // Le bon annonçait le beurre plus cher, la facture le compte au prix commandé : rien n'a été payé en trop.
+    await db
+      .update(schema.deliveryNoteScans)
+      .set({ extracted: extracted("20", "9") })
+      .where(eq(schema.deliveryNoteScans.orderId, po));
+    expect(await read()).toEqual(["a_verifier", "ecart", "a_completer", "0.00", "facture", "0.00"]);
+  });
+
   it("demande d'avoir ouverte sans bon de livraison ni facture : « Avoir demandé », pas « à compléter » (C03-036)", () => {
     const row = (open: number) =>
       controlStatus({

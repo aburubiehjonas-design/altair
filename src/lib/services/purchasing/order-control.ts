@@ -21,7 +21,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
+import { Money, gapsLeftByInvoice, overchargedHt, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
   invoiceGapsAcknowledged,
@@ -250,16 +250,20 @@ export async function orderControlBoard(
       gapCount: compared?.gapCount ?? 0,
       gapHt: compared ? overchargedHt(compared) : null,
     };
+    const left = blc.match && gapsLeftByInvoice(blc.match, compared);
     const { status, missing } = controlStatus({
       orderStatus: o.status as OrderControlRow["orderStatus"],
-      bl,
+      bl: { ...bl, status: left?.status ?? null },
       invoice,
       credits: cr,
       // Même document que celui qui fait l'écart (`controlStatus`) : la facture si elle est comparée, sinon le bon.
       acknowledged:
         invoice.status === "ecart" ? invoiceGapsAcknowledged(o, pl.invoice) : noteGapsAcknowledged(o, blc.scan),
     });
-    const gapSource = invoice.gapHt ? ("facture" as const) : bl.gapHt ? ("bon_de_livraison" as const) : null;
+    // Facture « à vérifier » : le montant vient du bon de livraison, comme le statut. Il restait à 0 € « à réclamer » (CMD-359).
+    const noteGapHt =
+      left && (!compared || (invoice.status === "a_verifier" && left.status === "ecart")) ? overchargedHt(left) : null;
+    const gapSource = noteGapHt ? ("bon_de_livraison" as const) : invoice.gapHt ? ("facture" as const) : null;
     rows.push({
       orderId: o.id,
       orderNumber: o.number,
@@ -275,7 +279,7 @@ export async function orderControlBoard(
       bl,
       invoice,
       credits: cr,
-      gapHt: gapSource === "facture" ? invoice.gapHt : gapSource === "bon_de_livraison" ? bl.gapHt : null,
+      gapHt: noteGapHt ?? invoice.gapHt,
       gapSource,
       status,
       missing,

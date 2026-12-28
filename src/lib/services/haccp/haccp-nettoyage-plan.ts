@@ -189,6 +189,8 @@ export async function archiveCleaning(
   assertPermission(ctx, "haccp.manage");
   if (kind === "zone") {
     const before = await loadZone(ctx, id, dbx);
+    // C01-402 : déjà fait par un collègue. Une seconde date de retrait empêchait la zone de revenir avec ses postes.
+    if (!!before.archivedAt === archived) return;
     await dbx.transaction(async (tx) => {
       const [row] = await tx
         .update(schema.cleaningZones)
@@ -224,6 +226,7 @@ export async function archiveCleaning(
     .where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
   if (!before) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
   await loadZone(ctx, before.zoneId, dbx);
+  if (!!before.archivedAt === archived) return;
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.cleaningTasks)

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 
 /** En dessous, la liste se lit d'un coup d'œil : le champ prendrait de la place pour rien. */
 const LONGUE = 12;
@@ -13,7 +13,7 @@ export const nomCherche = (v: string | string[] | undefined) => (typeof v === "s
 
 /** Lignes des salariés dont le nom correspond ; toutes sans recherche. */
 export const parNom = <T extends { employee: { name: string } }>(rows: T[], q: string): T[] =>
-  q ? rows.filter((r) => trouve(r.employee.name, q)) : rows;
+  q ? rows.filter((r) => trouveMots(r.employee.name, q)) : rows;
 
 /**
  * « Chercher un salarié » au-dessus des listes de la pointeuse (tour 16) : avec 145 salariés, la semaine faisait trente

@@ -9,6 +9,7 @@
  * - Boîte d'envoi de la plateforme : seule une organisation de test (`is_test`, la société qui exploite ALTAIR) peut être choisie,
  *   et seulement si sa boîte Gmail est connectée et testée.
  */
+import { reprendreAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { uneLigne } from "@/lib/platform/texte";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -539,6 +540,7 @@ async function reactivateOrganizationUnscoped(
         throw new PlatformActionError("Suppression prévue : annulez-la d'abord, puis réactivez le client.");
     }
     await tx.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, org.id));
+    await reprendreAvisPaiement(tx, org.id);
     // Annonce de suspension pas encore partie (boîte coupée) : elle serait fausse après la réactivation.
     await tx
       .update(schema.emailOutbox)

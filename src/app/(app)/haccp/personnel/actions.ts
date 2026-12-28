@@ -3,7 +3,12 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { requestMeta, refusPrenom, requirePage } from "@/lib/auth/session";
-import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
+import {
+  addHygieneProof,
+  personneDejaConnue,
+  setHygieneRenewal,
+  signHygieneRules,
+} from "@/lib/services/haccp/haccp-personnel";
 import { createEmployee } from "@/lib/services/team/team";
 import { setEmployeeArchived } from "@/lib/services/team/team-depart";
 import { TeamError } from "@/lib/services/team/team-commun";
@@ -110,6 +115,12 @@ export async function ajouterPersonneAction(_p: FormState, f: FormData): Promise
   return uneSeuleFois(f, s.ctx.userId, async () => {
     let prenom: string;
     try {
+      const connue = await personneDejaConnue(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        firstName: str(f, "firstName"),
+        birthName: str(f, "birthName"),
+      });
+      if (connue) return { status: "error", message: connue };
       prenom = (
         await createEmployee(s.ctx, {
           establishmentId: str(f, "establishmentId"),
@@ -124,6 +135,21 @@ export async function ajouterPersonneAction(_p: FormState, f: FormData): Promise
     revalidatePath("/haccp", "layout");
     return { status: "success", message: `${prenom} est dans l'équipe : son prénom apparaît sur la tablette.` };
   });
+}
+
+/** Retirée par erreur, ou de retour : même fiche, avec ses attestations et signatures. Son accès à ALTAIR reste fermé. */
+export async function remettrePersonneAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const refus = await refusPrenom("team.manage");
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage("team.manage");
+  try {
+    await setEmployeeArchived(s.ctx, str(f, "employeeId"), false);
+  } catch (e) {
+    return e instanceof TeamError ? { status: "error", message: e.message } : toHygieneError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  return { status: "success", message: "De retour dans l'équipe : son prénom apparaît sur la tablette." };
 }
 
 /** Départ d'une personne : son prénom quitte la tablette, ses relevés et signatures restent. */

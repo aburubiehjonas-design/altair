@@ -277,7 +277,7 @@ function titlePiece(body: string): string | null {
 const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio", "med"]);
 const ACT =
   "(?:verification|visite|controle|entretien|passage|intervention|prestation|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte|examen)s?";
-const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s?(?: par [a-z.' -]{2,30})? (?:le|les|du)\b|\bprocede (?:au|aux|a la|a l'|a)\b|\b${ACT}(?: [a-z]{5,}){0,2} (?:n ?[°o] ?\d+ )?du\b`;
+const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s?(?: par [a-z.' -]{2,30})? (?:le|les|du)\b|\bprocede (?:au|aux|a la|a l'|a)\b|\b${ACT}(?: [a-z]{5,}){0,2} (?:n ?[°o] ?\d+ )?(?:du|le)\b`;
 /** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
 const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");
 function controlDate(body: string, raw: string): string | null {
@@ -317,7 +317,7 @@ const GUARANTEE = new RegExp(
 );
 /** Titre de séjour du salarié, agrément du centre de formation : leur fin n'est pas celle du papier (C05-166). */
 const OTHERS_RIGHT = new RegExp(
-  String.raw`\b(?:titre de sejour|carte de (?:sejour|resident)|agrement|recepisse prefectoral|certification)(?: n ?[°o]? ?[\w /-]{1,20})?,? (?:valable|valide|expirant)${GAP}${DATE}`,
+  String.raw`\b(?:titre de sejour|carte de (?:sejour|resident)|agrement|recepisse prefectoral|certification)(?: (?!valable|valide|expirant)[a-z]{3,}){0,3}(?: n ?[°o]? ?[\w /-]{1,20})?,? (?:valable|valide|expirant)${GAP}${DATE}`,
   "g",
 );
 function endOfDuration(body: string, issuedOn: string | null, yearly: boolean): string | null {

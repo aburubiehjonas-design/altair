@@ -4,6 +4,7 @@
  * avec effacement des données lues. Aucune connexion n'est simulée : seuls les connecteurs réellement codés
  * (Pennylane, Gmail en envoi, clé Anthropic) ont des actions ; les autres affichent leur mode de secours.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -449,7 +450,7 @@ async function dataHeld(
     .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
     .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, estIds)))
     .groupBy(P.kind, schema.establishments.name)
-    .orderBy(asc(schema.establishments.name), asc(P.kind));
+    .orderBy(ordreNom(schema.establishments.name), asc(P.kind));
   const label = new Map<string, string>(PENNYLANE_KINDS.map((k) => [k.kind, k.label]));
   return rows.map((r) => ({ label: label.get(r.kind) ?? r.kind, count: r.n, establishmentName: r.est }));
 }

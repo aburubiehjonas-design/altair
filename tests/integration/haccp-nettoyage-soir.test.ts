@@ -112,6 +112,8 @@ describe("poste sans heure, zone réactivée, liste envoyée deux fois (tour 18)
     const bar = await saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Bar", frequency: "jour" });
     await archiveCleaning(A.ctx, "task", bar.id, true);
     expect(await deleteCleaning(A.ctx, "zone", z.id)).toBe("archived");
+    // C01-402 : un collègue la retire aussi, depuis une page restée ouverte.
+    await archiveCleaning(A.ctx, "zone", z.id, true);
     await archiveCleaning(A.ctx, "zone", z.id, false);
     const salle = (await cleaningPlan(A.ctx, est)).find((x) => x.zone.id === z.id)!;
     expect(salle.tasks.map((t) => t.name)).toEqual(["Tables"]);

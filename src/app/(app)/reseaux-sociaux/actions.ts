@@ -24,6 +24,7 @@ import {
 } from "@/lib/services/marketing/social-connexion";
 import { pageHoursFrom, saveFacebookPage } from "@/lib/services/marketing/social-page";
 import { rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
+import { correctFacebookPost, removeFacebookPost } from "@/lib/services/marketing/social-en-ligne";
 import { restorePost } from "@/lib/services/marketing/social-remettre";
 import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
@@ -265,6 +266,29 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
     return fail(e);
   }
   return done("Publication modifiée.");
+}
+
+/** Texte d'une publication Facebook déjà en ligne. */
+export async function correctFacebookAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  try {
+    const changed = await correctFacebookPost(s.ctx, str(f, "id"), str(f, "text"), str(f, "vue"));
+    return done(changed ? "Texte corrigé sur Facebook." : "Rien à changer : c'est déjà le texte en ligne.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function removeFacebookAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  try {
+    await removeFacebookPost(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  return done("Publication retirée de Facebook.");
 }
 
 export async function approvePostAction(_p: FormState, f: FormData): Promise<FormState> {

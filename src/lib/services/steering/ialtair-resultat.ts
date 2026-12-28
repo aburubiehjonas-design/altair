@@ -14,7 +14,7 @@ import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { type PeriodeLue, lirePeriode, nbJours, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
-import { joursPresents } from "@/lib/ialtair/precision";
+import { pasDeLaMoyenne, joursPresents } from "@/lib/ialtair/precision";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { minuscule, type Chiffre, evolution, valeur, avertissements, type Bloc } from "@/lib/ialtair/reponse";
 import { lastSalesDays } from "@/lib/services/finance/sales";
@@ -43,6 +43,7 @@ import {
 import {
   PAR_RAPPORT_A_L_AN,
   comparable,
+  refusDeComparer,
   comparaisonPartielle,
   manque,
   moisDe,
@@ -333,10 +334,15 @@ export const marge: Reponseur = async (d) => {
     (d.contre || /(?<= |^)(?:augmente|baisse|monte|progresse|recule|diminue)\w*(?= |$)/.test(d.texte))
       ? ` Je ne peux pas dire si elle a bougé : ${absent(avant.grossMargin) ? "je n'ai pas les chiffres de cette période" : "des achats manquent"}.`
       : "";
+  // « Marge moyenne par jour ? » : la moyenne d'abord, le total ensuite (C19-423).
+  const parJour =
+    !absent(r.grossMargin) && nbJours(p.period) > 1 && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte)
+      ? `Environ ${formatEUR(Money.of(r.grossMargin.value!).div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
+      : "";
   return blocChiffres("marge", d, p, {
     texte: absent(r.grossMargin)
       ? (plusTard ?? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période.")
-      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}${sansEcart}`,
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}${sansEcart}`,
     points: [...(e && !d.contre ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
     ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),
     chiffres: [k("grossMargin"), k("grossMarginRate"), k("costOfGoods", true)],
@@ -409,7 +415,7 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
     ({ m, r }) => m.from.endsWith("-01") && m.to === monthOf(m.from).to && m.to < d.today && !achatsIncomplets(r),
   );
   const moyenne =
-    finis.length > 1 && /(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte)
+    finis.length > 1 && (/(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte) || pasDeLaMoyenne(d.texte))
       ? `${formatEUR(
           Money.sum(finis.map(({ r }) => Money.of(r.operatingResult.value!)))
             .div(finis.length)
@@ -804,6 +810,7 @@ export const resultat: Reponseur = async (d) => {
   if (/(?<= |^)(?:par|chaque|quel|meilleur|pire) trimestre(?= |$)/.test(d.texte)) return resultatParTrimestre(d);
   if (
     /(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte) ||
+    pasDeLaMoyenne(d.texte) === "mois" ||
     (/evolu/.test(d.texte) && !!d.periode && moisDe(d.periode).length > 1)
   )
     return resultatParMois(d);
@@ -857,9 +864,7 @@ export const resultat: Reponseur = async (d) => {
       : "";
   // L'écart demandé et refusé se dit en premier : la réponse n'est pas celle attendue (C15-1178).
   const sansEcart =
-    connu && d.contre && !comparable(r, avant)
-      ? `${`Je ne compare pas à ${minuscule(d.contre.dit)}`.replace(" à le ", " au ").replace(" à du ", " à la période du ")} : des achats manquent, l'écart serait faux. `
-      : "";
+    connu && d.contre && !comparable(r, avant) ? refusDeComparer(d.contre.dit, "des achats manquent") : "";
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte

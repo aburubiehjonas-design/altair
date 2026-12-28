@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { and, eq, gte, lte, ne, or, inArray, isNotNull, asc, desc, sql, isNull } from "drizzle-orm";
@@ -93,7 +94,7 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
           ),
         ),
       )
-      .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.firstName})`)),
+      .orderBy(asc(schema.employees.team), asc(ordreNom(schema.employees.firstName))),
     dbx
       .select()
       .from(schema.shifts)
@@ -380,7 +381,7 @@ export async function directory(ctx: AccessContext, q = "", dbx: DB = defaultDb)
     .from(schema.employees)
     .leftJoin(schema.users, eq(schema.users.id, schema.employees.userId))
     .where(and(eq(schema.employees.organizationId, ctx.organizationId), isNull(schema.employees.archivedAt)))
-    .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.firstName})`));
+    .orderBy(asc(schema.employees.team), asc(ordreNom(schema.employees.firstName)));
   const visible = rows.filter((r) => canAccessEstablishment(ctx, r.e.establishmentId));
   const ids = visible.map((r) => r.e.id);
   const contracts = ids.length

@@ -23,7 +23,9 @@ async function searchable(said = LINES) {
   g.font = "44px Arial, Liberation Sans, sans-serif";
   said.forEach((t, i) => g.fillText(t, 120, 260 + i * 130));
   // Dessin de la page, qui doit rester dans l'image.
-  g.fillRect(120, 1300, 400, 200);
+  g.beginPath();
+  g.arc(320, 1400, 125, 0, 7);
+  g.fill();
   const d = await PDFDocument.create();
   const page = d.addPage([595, 842]);
   page.drawImage(await d.embedJpg(await c.encode("jpeg", 92)), { x: 0, y: 0, width: 595, height: 842 });
@@ -66,6 +68,14 @@ it.each([
   expect(await dark(files, 0.1, 0.4)).toBeLessThan(0.0005);
   expect(await dark(files, 0.72, 0.88)).toBeGreaterThan(0.1);
   expect(notes).toContain("1 page scannée lue par OCR");
+});
+
+it("« Facile à modifier » : les dessins du scan et la taille de ses titres sont repris", async () => {
+  const { files, notes } = await converted("pdf-vers-word", await searchable(), { rendu: "modifiable" });
+  const xml = strFromU8(files["word/document.xml"]!);
+  expect(xml.split("tomates")).toHaveLength(2);
+  expect(Object.keys(files).some((n) => /media\//.test(n))).toBe(true);
+  expect(notes).toMatch(/1 dessin repris.*1 page scannée lue par OCR/s);
 });
 
 it("scan sans mot lisible : l'image est gardée, sans le texte invisible, et c'est dit", async () => {

@@ -123,6 +123,11 @@ describe("Pennylane dans ALTAIR, lot 3 : la banque", () => {
     expect(a.toJustify).toBe(1);
     const all = await listOperations(A.ctx, est, { filter: "toutes", q: "remise" }, db);
     expect(all.rows.map((r) => r.id)).toEqual([txIn]);
+    for (const q of ["maree prlv", "prlv  marée"])
+      expect(
+        (await listOperations(A.ctx, est, { filter: "toutes", q }, db)).rows.map((r) => r.id),
+        q,
+      ).toEqual([txOut]);
     await expect(listOperations(B.ctx, est, { filter: "toutes" }, db)).rejects.toThrow();
   });
 
