@@ -130,3 +130,27 @@ export async function openedProductsWatch(
       : [];
   });
 }
+
+/**
+ * Le dernier jour ouvert avant une fermeture : produits entamés, décongelés ou préparés dont la date tombe pendant les jours
+ * fermés, pour l'accueil (C08-300). Vide les autres jours, et pendant la fermeture. Mêmes produits que l'accueil HACCP.
+ */
+export async function lostToClosure(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ names: string[]; reopens: string } | null> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const today = parisDay(now),
+    tomorrow = nextDay(today);
+  if (await openOnDay(dbx, establishmentId, tomorrow)) return null;
+  if (!(await openOnDay(dbx, establishmentId, today))) return null;
+  const products = (await openedProductsWatch(ctx, establishmentId, now, dbx)).filter((p) => p.dlc >= tomorrow);
+  if (!products.length) return null;
+  return {
+    names: products.map((p) => p.productionName ?? p.productLabel ?? "Produit"),
+    reopens: await premierOuvert(dbx, establishmentId, tomorrow, 1),
+  };
+}

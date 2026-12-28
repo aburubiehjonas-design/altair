@@ -80,6 +80,28 @@ export function fromThermometers(
   ];
 }
 
+/** Dernier jour ouvert : ce qui se périmera pendant la fermeture s'utilise ou se jette avant ce soir (C08-300). */
+export function fromClosureLoss(loss: { names: readonly string[]; reopens: string } | null, place: Place): TodoTask[] {
+  if (!loss?.names.length) return [];
+  const n = loss.names.length;
+  return [
+    line(
+      "haccp-avant-fermeture",
+      n,
+      { one: "Produit", many: "Produits", end: " à finir ou à jeter avant la fermeture" },
+      place,
+      {
+        module: "haccp",
+        level: "jour",
+        minutes: 2 * n,
+        detail: `${names(loss.names)} · ${n > 1 ? "périmés" : "périmé"} avant la réouverture du ${dayMonth(loss.reopens)}`,
+        href: `/haccp?e=${place.id}#entames`,
+        action: "Voir",
+      },
+    ),
+  ];
+}
+
 /** Marketing : ce qui attend une personne dans un restaurant. */
 export interface MarketingWaiting {
   /** Publications en échec, par page où les corriger ; le réseau est nommé quand il y en a des deux côtés (C04-277). */

@@ -77,3 +77,28 @@ describe("les pages ouvertes à tous se trouvent aussi sans leur menu (C08-297)"
     expect(lien("controller", "signaler une panne")).not.toContain("/maintenance/panne");
   });
 });
+
+describe("l'accueil et les pages hors du menu (C08-298, C08-299)", () => {
+  const premier = (role: AccessContext["role"], q: string) => {
+    const c: AccessContext = { ...ctx, role };
+    const m = categoriesFor([], navigationFor(c, { hasEmployee: false }).modules);
+    return searchPages(m, q, (p) => hasPermission(c, p as Parameters<typeof hasPermission>[1]), 30)?.items[0]?.href;
+  };
+  it.each([
+    ["owner", "à faire", "/"],
+    ["chef", "à faire", "/"],
+    ["director", "mentions employeur", "/equipe/employeur"],
+    ["rh", "à faire", "/rh"],
+    ["rh", "mentions employeur", "/equipe/employeur"],
+    ["chef", "pannes et entretien", "/administratif/pannes"],
+    ["viewer", "duerp", "/rh/duerp"],
+    ["viewer", "produits et prix", "/achats/catalogue"],
+  ] as const)("%s : « %s »", (role, q, href) => {
+    expect(premier(role, q)).toBe(href);
+  });
+
+  it("la direction garde ses mentions dans la fiche du restaurant, et « clients à faire revenir » ses clients", () => {
+    expect(liens("mentions employeur")).not.toContain("/equipe/employeur");
+    expect(liens("clients à faire revenir")).not.toContain("/");
+  });
+});
