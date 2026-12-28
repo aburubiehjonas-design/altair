@@ -306,7 +306,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
 /** « Où est le lot L-T33 ? » : le numéro tel qu'il est écrit, ou `null`. « Le lot L-T33 est rappelé » reste une consigne. */
 export function lotCherche(ecrit: string, texte: string): string | null {
   // « Le lot L-T33 ? » : le numéro seul suffit (C01-433).
-  const seul = /^(?:et )?(?:(?:le|du|mon) )?lot (?:n |numero )?(?:[a-z0-9]+ ?){1,5}$/.test(texte);
+  const seul = /^(?:et )?(?:(?:le|du|mon) )?lot (?:n |numero )?[a-z0-9]+(?: [a-z0-9]+){0,4} ?$/.test(texte);
   if (
     (!seul &&
       !mot("ou|trace|tracer|tracabilite|retrouve\\w*|cherche\\w*|trouve\\w*|vient|provenance|origine").test(texte)) ||
