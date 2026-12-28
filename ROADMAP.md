@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.19850)** : aide, questions courtes, imprévus de la salle, piqûre de seringue (tours 179 à 181).
+**28/12/2026 (v0.3257)** : aide, questions courtes, imprévus de la salle, piqûre de seringue (tours 179 à 181).
 
 **28/12/2026 (v0.3239.0)** : HACCP, tours 121 à 123 : IA.LTAIR donne la durée d'une panne de froid et répond aux incidents de cuisine dits simplement (C01-476 à C01-491).
 
