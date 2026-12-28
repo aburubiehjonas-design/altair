@@ -657,6 +657,108 @@ export function marksAround(b: Uint8Array, cuts: { start: number }[]) {
   return { ids, names, tags };
 }
 
+/** Marge d'une ombre autour de son texte, et sa hauteur, au plus, en corps du texte. */
+const SHADOW_EDGE = 1.6;
+const SHADOW_TALL = 3.5;
+const isSpace = (p: Glyph) => /^(?:00)?20$/.test(p.hex);
+
+/**
+ * Part touchée de l'image `frame`, si elle est l'ombre du texte écrit juste après elle : elle le contient et le serre de tous les côtés.
+ * `gone` : lettres retirées ou déplacées de chaque morceau. De gauche à droite, en fraction de l'image : [0, 1] si tout le texte est
+ * touché ; null si ce n'est pas une ombre, ou si les lettres touchées ne sont pas toutes au début ou toutes à la fin. Règle pure.
+ */
+export function shadowPart(
+  frame: { x0: number; y0: number; x1: number; y1: number },
+  shows: TextShow[],
+  gone: ReadonlyMap<TextShow, ReadonlySet<unknown>>,
+): [number, number] | null {
+  // Bords des lettres touchées, de celles qui restent, et fin du texte avec ses dernières espaces, que l'ombre couvre aussi.
+  const [cut, kept] = [
+    [Infinity, -Infinity],
+    [Infinity, -Infinity],
+  ] as [[number, number], [number, number]];
+  let [wide, em] = [-Infinity, 0];
+  for (const show of shows) {
+    if (!show.parts) return null;
+    em = Math.max(em, show.em);
+    for (const p of show.parts) {
+      if (!("hex" in p)) continue;
+      wide = Math.max(wide, p.x);
+      if (isSpace(p)) continue;
+      if (p.y < frame.y0 || p.y > frame.y1) return null;
+      const side = gone.get(show)?.has(p) ? cut : kept;
+      side[0] = Math.min(side[0], p.x);
+      side[1] = Math.max(side[1], p.x);
+    }
+  }
+  const [x0, x1] = [Math.min(cut[0], kept[0]), Math.max(cut[1], kept[1])];
+  const hugs =
+    x0 > frame.x0 &&
+    x1 < frame.x1 &&
+    x0 - frame.x0 < SHADOW_EDGE * em &&
+    frame.x1 - wide < SHADOW_EDGE * em &&
+    frame.y1 - frame.y0 < SHADOW_TALL * em;
+  if (!hugs || cut[0] === Infinity) return null;
+  if (kept[0] === Infinity) return [0, 1];
+  const at = (a: number, b: number) => ((a + b) / 2 - frame.x0) / (frame.x1 - frame.x0);
+  if (cut[1] < kept[0]) return [0, at(cut[1], kept[0])];
+  return kept[1] < cut[0] ? [at(kept[1], cut[0]), 1] : null;
+}
+
+/** Image d'une seule couleur, dont seule la transparence dessine quelque chose : PowerPoint range ainsi l'ombre d'un texte. */
+function isFlatImage(o: PDFObject | undefined): boolean {
+  if (!(o instanceof PDFRawStream) || !o.dict.has(PDFName.of("SMask"))) return false;
+  const [w, h] = ["Width", "Height"].map((k) => o.dict.lookup(PDFName.of(k)));
+  return (
+    w instanceof PDFNumber && h instanceof PDFNumber && o.contents.length < 0.02 * w.asNumber() * h.asNumber() + 100
+  );
+}
+
+/** Ombres (des images droites) des textes touchés, avec les morceaux de texte de chacune, et toutes les images posées. */
+function shadowsOf(
+  page: PDFPage,
+  bytes: Uint8Array,
+  shows: TextShow[],
+  gone: ReadonlyMap<TextShow, ReadonlySet<unknown>>,
+) {
+  const list = page.node.Resources()?.lookup(X);
+  const found: { item: Placement; own: TextShow[]; part: [number, number] }[] = [];
+  if (!(list instanceof PDFDict) || !gone.size) return { list: null, items: [], found };
+  const { items } = scanPlacements(bytes);
+  let at = 0;
+  for (const [i, item] of items.entries()) {
+    const own: TextShow[] = [];
+    const until = items[i + 1]?.start ?? Infinity;
+    for (; at < shows.length && shows[at]!.start < until; at++) if (shows[at]!.start > item.end) own.push(shows[at]!);
+    const [a, b, c, d, e, f] = item.ctm;
+    if (Math.abs(b) + Math.abs(c) > 1e-6 || a <= 0 || !own.some((s) => gone.has(s))) continue;
+    const frame = { x0: e, x1: e + a, y0: Math.min(f, f + d), y1: Math.max(f, f + d) };
+    const part = shadowPart(frame, own, gone);
+    if (part && isFlatImage(list.lookup(PDFName.of(item.name)))) found.push({ item, own, part });
+  }
+  return { list, items, found };
+}
+
+/** Une bande de l'image, de `from` à `to` en fraction de sa largeur, poussée de `step` largeurs. */
+const strip = (name: string, [from, to]: [number, number], step = 0) =>
+  to - from < 1e-6
+    ? " "
+    : ` q 1 0 0 1 ${step.toFixed(6)} 0 cm ${from.toFixed(6)} 0 ${(to - from).toFixed(6)} 1 re W n /${name} Do Q `;
+const restOf = ([from, to]: [number, number]): [number, number] => (from > 0 ? [0, from] : [to, 1]);
+
+/** Ombres des textes retirés : l'ancien mot se lisait encore en gris derrière le nouveau. */
+function dropShadows(...at: Parameters<typeof shadowsOf>) {
+  const [page] = at;
+  const { list, items, found } = shadowsOf(...at);
+  if (!list || !found.length) return [];
+  const gone = new Set(found.filter(({ part: [from, to] }) => to - from === 1).map((s) => s.item));
+  const stay = new Set(items.filter((i) => !gone.has(i)).map((i) => i.name));
+  // L'image quitte aussi le fichier, sauf si une autre page se sert de la même liste.
+  if (page.doc.getPages().every((p) => p === page || p.node.Resources()?.lookup(X) !== list))
+    for (const { name } of gone) if (!stay.has(name)) list.delete(PDFName.of(name));
+  return found.map(({ item, part }) => ({ start: item.start, end: item.end, text: strip(item.name, restOf(part)) }));
+}
+
 /**
  * Retire du contenu de la page les lettres écrites dans un des cadres (fractions de la page affichée) ; un texte dont la
  * police ne dit pas ses chasses part en entier, s'il commence dans le cadre. Renvoie le nombre de textes touchés. À vérifier
@@ -670,9 +772,13 @@ export function cutText(page: PDFPage, lines: FracBox[]): { cuts: number; ids: S
     const [x, y] = toShownPoint(p.x, p.y, box, rot);
     return lines.some((l) => x > l.x - side && x < l.x + l.w + side && y > l.y - my && y < l.y + l.h + my);
   };
-  const cuts = scanShows(bytes, pageWidths(page)).flatMap(({ parts, start, end, leave, ...from }) => {
+  const written = scanShows(bytes, pageWidths(page));
+  const left = new Map<TextShow, Set<unknown>>();
+  const cuts = written.flatMap((show) => {
+    const { parts, start, end, leave, ...from } = show;
     if (!parts) return inside(from, mx) ? [{ start, end, text: ` ${leave} ` }] : [];
     const gone = new Set<unknown>(parts.filter((p) => "hex" in p && inside(p, 0)));
+    if (gone.size) left.set(show, gone);
     return gone.size ? [{ start, end, text: ` ${leave} ${showWithout(parts, gone)} ` }] : [];
   });
   const { ids, names, tags } = marksAround(bytes, cuts);
@@ -689,7 +795,7 @@ export function cutText(page: PDFPage, lines: FracBox[]): { cuts: number; ids: S
     setContent(
       page,
       bytes,
-      [...cuts, ...tags].sort((a, b) => a.start - b.start),
+      [...cuts, ...tags, ...dropShadows(page, bytes, written, left)].sort((a, b) => a.start - b.start),
     );
   return { cuts: cuts.length, ids };
 }
@@ -712,7 +818,11 @@ export function pushText<T extends FracBox & { dx: number }>(page: PDFPage, boxe
     if (b) pushed.add(b);
     return b;
   };
-  const cuts = scanShows(bytes, pageWidths(page)).flatMap(({ parts, start, end, leave, em, ...from }) => {
+  const written = scanShows(bytes, pageWidths(page));
+  const moved = new Map<TextShow, Set<unknown>>();
+  const steps = new Map<TextShow, number>();
+  const cuts = written.flatMap((show) => {
+    const { parts, start, end, leave, em, ...from } = show;
     if (!em) return [];
     if (!parts) {
       // Chasses inconnues (Helvetica du lecteur) : le texte entier avance, puis l'avance est rendue.
@@ -722,16 +832,26 @@ export function pushText<T extends FracBox & { dx: number }>(page: PDFPage, boxe
       const show = Buffer.from(bytes.subarray(start, end)).toString("latin1").replace(/'$/, "Tj");
       return [{ start, end, text: ` ${leave} ${kern(-b.dx)} ${show} ${kern(b.dx)} ` }];
     }
-    let any = false;
+    const own = new Set<unknown>();
     const text = showMoved(parts, (p) => {
       if (!("hex" in p)) return 0;
       const b = boxAt(p);
       if (!b) return 0;
-      any = true;
+      own.add(p);
+      steps.set(show, b.dx);
       return (b.dx * 1000) / em;
     });
-    return any ? [{ start, end, text: ` ${leave} ${text} ` }] : [];
+    if (own.size) moved.set(show, own);
+    return own.size ? [{ start, end, text: ` ${leave} ${text} ` }] : [];
   });
+  // L'ombre d'un texte poussé le suit. Page tournée : elle reste, la poussée n'y est pas horizontale.
+  const shadows = rot % 360 ? [] : shadowsOf(page, bytes, written, moved).found;
+  for (const { item, own, part } of shadows) {
+    const by = [...new Set(own.flatMap((s) => steps.get(s) ?? []))];
+    if (by.length !== 1) continue;
+    const text = strip(item.name, restOf(part)) + strip(item.name, part, by[0]! / item.ctm[0]);
+    cuts.push({ start: item.start, end: item.end, text });
+  }
   if (cuts.length) setContent(page, bytes, cuts);
   return pushed;
 }

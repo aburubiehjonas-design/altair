@@ -10,7 +10,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
-- [x] v0.16800.0 (audit 360°, chantier 20, tour 93) : AltairPDF, « Modifier le texte » retire aussi l'ancien texte de la lecture à voix haute et du fichier (CA20-231)
+- [x] v0.16800.0 (audit 360°, chantier 20, tours 93 et 94) : AltairPDF, « Modifier le texte » retire aussi l'ancien texte de la lecture à voix haute et du fichier (CA20-231), et son ombre dans les menus PowerPoint (CA20-232)
 - [x] v0.3134.0 (audit 360°, chantier 20, tours 91 et 92) : AltairPDF, plus aucun texte caché des pages retirées dans un extrait (CA20-230) ; formulaire écrit lettre par lettre converti en Word en 18 s au lieu de 128, lignes modifiables, gras retrouvé ; mots en capitales entiers en Excel ; points de conduite ; passages illisibles signalés (CA20-226 à 229)
 - [x] v0.3107.0 : audit 360° chantier 11, tours 122 à 124 : bouton retour à jour après une création (C11-165), plan sanitaire validé qui le reste (C11-166), retour d'un élément HACCP sans doublon (C11-167).
 - [x] v0.3123.0 (audit 360°, chantier 08, tours 136 à 138) : outils d'AltairPDF et mots des dernières nouveautés dans la recherche, résumé marketing perdu dit sur l'accueil (C08-291 à C08-294).
