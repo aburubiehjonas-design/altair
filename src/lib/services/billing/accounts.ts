@@ -1,4 +1,5 @@
 /** Fiche d'abonnement d'un compte : lecture de son état, verrou, restaurants à abonner, fermeture et réouverture de l'accès. */
+import { offerShown } from "@/lib/billing/switch";
 import { reprendreAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { and, asc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -84,6 +85,7 @@ export const uncovered = (places: Place[], live: Pick<Subscription, "establishme
 
 /** L'éditeur a enregistré son identifiant créancier et son IBAN : les abonnements sont ouverts. */
 export async function billingOpen(dbx: DB | Tx = defaultDb): Promise<boolean> {
+  if (!offerShown()) return false;
   return withoutTenant(async () => {
     const [r] = await dbx.select({ id: schema.billingSettings.id }).from(schema.billingSettings).limit(1);
     return !!r;
@@ -134,7 +136,7 @@ export async function accountBillingState(
   now = new Date(),
   dbx: DB = defaultDb,
 ): Promise<BillingState | null> {
-  if (org.isDemo || org.isTest) return null;
+  if (org.isDemo || org.isTest || !offerShown()) return null;
   return (await accountWithState(org.id, now, dbx))?.state ?? null;
 }
 

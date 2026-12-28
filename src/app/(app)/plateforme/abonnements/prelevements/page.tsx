@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -25,7 +26,7 @@ export default async function DebitsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  if (!offerShown() || !(await isPlatformAdmin(s.user.id))) notFound();
   const [{ open, waiting, unsent, batches }, sp] = await Promise.all([debitsView(s.user.id), searchParams]);
   const q = uneLigne(param(sp.q)).slice(0, 100);
   const list = invoicesShown(waiting, { q, page: pageParam(sp.page), client: (i) => i.debtor });

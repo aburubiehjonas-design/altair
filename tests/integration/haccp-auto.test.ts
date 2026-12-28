@@ -28,6 +28,7 @@ import {
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { saveClosure } from "@/lib/services/haccp/haccp-now";
+import { homeTodo } from "@/lib/services/steering/home-todo";
 import { openedProductsWatch, openedStatus } from "@/lib/services/haccp/haccp-opened";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { POST } from "@/app/api/haccp/sondes/route";
@@ -481,6 +482,17 @@ describe("DLC des entamés et préparations maison", () => {
       ["Pesto", "demain"],
       ["Coulis", "fermeture"],
     ]);
+    // L'accueil le dit le même jour, « Avant ce soir », et se tait une fois le restaurant fermé (C08-300).
+    const accueil = async (d: Date) =>
+      (await homeTodo(cuisine, ["haccp"], d, [est])).tasks.find((t) => t.key.startsWith("haccp-avant-fermeture"));
+    expect(await accueil(now)).toMatchObject({
+      level: "jour",
+      title: "2 produits à finir ou à jeter avant la fermeture",
+      detail: expect.stringContaining("Pesto, Coulis · périmés avant la réouverture du 30"),
+      href: `/haccp?e=${est}#entames`,
+    });
+    expect(await accueil(new Date("2031-06-12T10:00:00+02:00"))).toBeUndefined();
+    expect(await accueil(new Date("2031-06-14T10:00:00+02:00"))).toBeUndefined();
     // Au retour, le 30 : les deux sont à jeter, la moutarde est au dernier jour.
     expect(await vus(new Date("2031-06-30T10:00:00+02:00"))).toEqual([
       ["Pesto", "depassee"],

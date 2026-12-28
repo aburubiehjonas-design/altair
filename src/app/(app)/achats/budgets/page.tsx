@@ -61,7 +61,9 @@ export default async function BudgetsPage({
                     ))}
                   </div>
                 </ActionForm>
-              ) : null}
+              ) : views.some((v) => v.budget) ? null : (
+                <p className="text-sm text-muted">Aucun budget choisi pour le moment.</p>
+              )}
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {views
                   .filter((v) => v.budget)

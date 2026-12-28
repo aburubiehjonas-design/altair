@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import { Img } from "@/components/ui/img";
 import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
@@ -279,8 +280,10 @@ export function FinalCta({
           Le futur de la restauration <span className="st-grad">commence ici.</span>
         </h2>
         <p className="st-lead mx-auto mt-5 max-w-xl">
-          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. L&apos;essai est gratuit et sans
-          carte bancaire.
+          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui.{" "}
+          {offerShown()
+            ? "L'essai est gratuit et sans carte bancaire."
+            : "Ouvert à tous les restaurants, sans paiement."}
         </p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
@@ -292,7 +295,7 @@ export function FinalCta({
           </Link>
         </div>
         {/* « L'essai est gratuit » ne va jamais sans la suite : le prix n'était dit que sur l'accueil et la FAQ (tour 52). */}
-        {prix && (
+        {prix && offerShown() && (
           <>
             <p className="mx-auto mt-8 max-w-xl text-body leading-relaxed text-muted" data-prix-final>
               {frNode(

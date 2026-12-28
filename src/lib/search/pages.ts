@@ -8,7 +8,7 @@ import type { SearchGroup } from "@/lib/services/core/search";
 import { estIban, sansMesure } from "@/lib/search/numbers";
 import { isMoment, sansGeste, withoutPeriod } from "@/lib/search/phrase";
 import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
-import { subPagesOf, pagesPourTous } from "@/lib/search/sub-pages";
+import { subPagesOf, pagesHorsMenu } from "@/lib/search/sub-pages";
 
 /** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
 export const searchKey = (v: string) =>
@@ -293,7 +293,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/tracabilite": ["gs1", "scanner un carton", "lot", "étiquette", "traçabilité", "dlc"],
   "/haccp/nettoyage": ["ménage", "nettoyer", "plan de nettoyage"],
   "/haccp/receptions": ["livraison", "réception"],
-  "/haccp/etiquettes": ["dlc", "étiquette", "étiqueteuse", "imprimante"],
+  "/haccp/etiquettes": ["dlc", "produits entamés", "étiquette", "étiqueteuse", "imprimante"],
   "/haccp/temperatures-produit": [
     "réchauffage",
     "réchauffer",
@@ -314,8 +314,9 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/historique": ["registre", "historique"],
   "/rh/bulletins": ["bulletin", "fiche de paie", "paie", "salaire"],
   "/rh/acomptes": ["acompte", "avance", "avance sur salaire"],
-  "/rh/conges": ["congés payés", "vacances"],
+  "/rh/conges": ["congés payés", "vacances", "congés restants", "solde de congés"],
   "/rh/absences": [
+    "salariée enceinte",
     "congés annoncés",
     "dates de congés",
     "congé maternité",
@@ -448,7 +449,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "clients perdus",
   ],
   "/clients/fidelite": ["récompense fidélité", "cadeau de fidélité", "tampon fidélité"],
-  "/rh": ["visite de mi-carrière", "visite des 45 ans", "visite médicale"],
+  "/rh": ["taux d'absentéisme", "visite de mi-carrière", "visite des 45 ans", "visite médicale"],
   "/haccp/tracabilite/lot": ["lot maison", "lot d'une sauce", "lot d'une préparation"],
   "/haccp/heures": ["fermeture annuelle"],
   "/achats/commandes": ["reliquat", "reste à livrer", "minimum de commande"],
@@ -609,6 +610,8 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
     0,
     ...all
       .filter((w) => w.length >= 4 && !(typed.length > 1 && isMoment(w)) && ` ${q} `.includes(` ${w} `))
+      // « Clients à faire revenir » ne parle pas de la liste « À faire ».
+      .filter((w) => !w.split(" ").every((x) => SMALL_WORDS.has(x)))
       .map((w) => w.length),
   );
   if (cited) return 3.9 - (0.9 * cited) / q.length;
@@ -736,7 +739,6 @@ function rankPages(
   for (const c of categories)
     for (const p of subPagesOf(c, can)) if (opens(p)) consider(p.href, p.label, c.label, p.words ?? []);
   // Un menu vide n'est celui de personne : la recherche n'y propose rien.
-  if (categories.length)
-    for (const p of pagesPourTous(can)) consider(p.href, p.label, "Pour toute l'équipe", p.words ?? []);
+  if (categories.length) for (const [where, p] of pagesHorsMenu(can)) consider(p.href, p.label, where, p.words ?? []);
   return found;
 }

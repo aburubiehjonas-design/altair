@@ -8,6 +8,7 @@ import {
   parseAiSuggestion,
   pickSource,
   postProblems,
+  postStatus,
   seasonalMoments,
   slotsFor,
   spreadWeekdays,
@@ -236,4 +237,10 @@ describe("audit 360°, lot 8 : dates et textes justes", () => {
     expect(day("2026-05-25")).toBe("2026-05-31");
     expect(day("2034-05-25")).toBe("2034-06-04");
   });
+});
+
+it("actualité retirée directement chez Google : plus jamais dite « Publiée » (C04-384)", () => {
+  expect(postStatus({ status: "publie", googleState: "LIVE" }).label).toBe("Publiée");
+  expect(postStatus({ status: "publie", googleState: "DELETED" }).label).toBe("Plus sur Google");
+  expect(postStatus({ status: "retire", googleState: "DELETED" }).label).toBe("Retirée de Google");
 });
