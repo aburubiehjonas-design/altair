@@ -142,6 +142,26 @@ describe("frigo revenu dans sa plage (tour 175)", () => {
     expect(await revenus()).toHaveLength(2);
   });
 
+  it("revenu, puis retombé en panne : « de nouveau hors plage » après une heure, même alerte lue (C16-363)", async () => {
+    await send(0, "9");
+    await send(61, "10"); // toujours
+    await send(80, "3"); // revenu
+    await db.update(N).set({ readAt: sql`${N.createdAt} + interval '1 minute'` });
+    await send(120, "8");
+    await send(150, "9");
+    expect(await alerts()).toHaveLength(2);
+    await send(181, "11");
+    await send(240, "12");
+    const got = await alerts();
+    expect(got).toHaveLength(3);
+    expect(got[2]).toContain(`Frigo ${n} : de nouveau hors plage depuis plus d'une heure (11 °C)`);
+    await send(260, "3");
+    await send(300, "7");
+    await send(310, "3"); // dégivrage : rien de plus
+    expect(await revenus()).toHaveLength(2);
+    expect(await alerts()).toHaveLength(3);
+  });
+
   it("mesures anciennes de la passerelle : rien", async () => {
     await send(300, "9", { measuredAt: at(0).toISOString() });
     await send(300, "3", { measuredAt: at(90).toISOString() });

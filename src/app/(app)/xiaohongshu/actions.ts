@@ -94,8 +94,11 @@ export async function cancelXhsAction(_p: FormState, f: FormData): Promise<FormS
 export async function restoreXhsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(async (s) => {
-    await restoreXhsPost(s.ctx, str(f, "id"));
-    return "Publication remise.";
+    const p = await restoreXhsPost(s.ctx, str(f, "id"));
+    // Déjà programmée là-bas avant l'annulation, elle serait publiée deux fois (C04-403).
+    return p.approvedBy
+      ? "Publication remise, à publier. Si elle est encore programmée sur Xiaohongshu, notez-le dans « Publier »."
+      : "Publication remise : validez-la.";
   });
 }
 export async function reopenXhsAction(_p: FormState, f: FormData): Promise<FormState> {

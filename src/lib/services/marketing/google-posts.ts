@@ -29,6 +29,8 @@ import {
   type PostDraft,
   postProblems,
   EDITABLE,
+  ECARTEE,
+  canRestore,
   type GooglePostStatus,
 } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
@@ -54,6 +56,7 @@ import {
 } from "@/lib/services/marketing/google-posts-commun";
 import { chosenPhoto } from "@/lib/services/marketing/google-posts-visuels";
 import { outdatedFacts } from "@/lib/services/marketing/google-posts-brouillons";
+import { reasonToReread, VALIDATE_AGAIN } from "@/lib/services/marketing/post-facts";
 
 export async function getGooglePost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
@@ -603,6 +606,17 @@ async function recheck(ctx: AccessContext, p: PostRow, dbx: DB, now = new Date()
     await forbiddenFor(ctx, p.establishmentId, dbx),
   );
   if (bad.length) throw new GooglePostError(`L'actualité contient un mot interdit : « ${bad[0]} ».`);
+  const why = await reasonToReread(
+    { ...p, mediaIds: p.photoMediaId ? [p.photoMediaId] : [], text: p.summary },
+    now,
+    dbx,
+  );
+  if (!why) return;
+  await dbx
+    .update(P)
+    .set({ lastError: why })
+    .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, p.status)));
+  throw new GooglePostError(`${why} ${VALIDATE_AGAIN}`);
 }
 
 /** Valider un brouillon : il part à son créneau (ou au prochain passage si le créneau est passé). */
@@ -630,6 +644,24 @@ export const approveGooglePost = (
     (p) => recheck(ctx, p, dbx, now),
     vue,
   );
+/**
+ * « Remettre » une actualité écartée par erreur (C04-402), comme sur Instagram, Facebook et Xiaohongshu : une proposition
+ * d'ALTAIR n'est jamais préparée deux fois. Elle revient toujours à valider.
+ */
+export const restoreGooglePost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
+  transition(
+    ctx,
+    id,
+    ["annule"],
+    "brouillon",
+    "google_post.restore",
+    () => ({ approvedBy: null, approvedAt: null, attempts: 0, lastError: null, nextAttemptAt: null, updatedAt: now }),
+    dbx,
+    async (p) => {
+      if (!canRestore(p, now))
+        throw new GooglePostError("Cette actualité ne se remet plus : touchez « Reprendre ce texte ».");
+    },
+  );
 export const cancelGooglePost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
   transition(
     ctx,
@@ -637,7 +669,7 @@ export const cancelGooglePost = (ctx: AccessContext, id: string, now = new Date(
     [...EDITABLE],
     "annule",
     "google_post.cancel",
-    () => ({ nextAttemptAt: null, lastError: "Annulée par une personne.", updatedAt: now }),
+    () => ({ nextAttemptAt: null, lastError: ECARTEE, updatedAt: now }),
     dbx,
   );
 /** Nouvel essai après un échec (compteur remis à zéro). */

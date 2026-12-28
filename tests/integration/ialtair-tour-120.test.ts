@@ -251,7 +251,7 @@ describe("remarques de la relecture (CA15-219 à CA15-222)", () => {
     [["Un client ne peut pas payer son addition"], /ne peut pas payer/],
     [["Un client n'a pas pu payer"], /ne peut pas payer/],
     [["Une table n'a pas payé"], /part sans payer/],
-    [["Un client refuse de payer"], /part sans payer/],
+    [["Un client refuse de payer"], /refuse de payer/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 
   it("la garantie et le numéro de série disent aussi qu'un appareil est absent", async () => {

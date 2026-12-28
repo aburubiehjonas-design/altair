@@ -128,9 +128,10 @@ describe("registre et document unique (C06-265, C06-266)", () => {
       "Y a le feu !",
       "Au feu !",
       "Ça brûle dans la cuisine",
-      "Feu de poubelle",
     ])
       expect((await ask(q)).titre).toBe("Un feu en cuisine");
+    // Un feu ordinaire : l'extincteur de la friteuse n'est pas le bon conseil (CA15-251).
+    expect((await ask("Feu de poubelle")).titre).toBe("Un feu de poubelle");
     expect((await ask("À quelle heure est le coup de feu ?")).titre).not.toBe("Un feu en cuisine");
   });
 

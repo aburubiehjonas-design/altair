@@ -85,12 +85,14 @@ const FEASTS = [
 ];
 /** « Merci pour ce beau Noël », écrit d'avance pour paraître après : un souvenir, pas une annonce. */
 const THANKS = /merci(?! de )[^.!?,;\n]*? pour (?:ce|cet|cette|ces) [^.!?,;\n]*/giu;
+/** « Merci à notre chef pour ce menu de Noël, à réserver » : l'invitation reste une annonce. */
+const INVITES = /réserv|command|dès maintenant|venez/iu;
 /**
  * Fête annoncée dans un texte prévu avant elle, mais validé ou relancé après (C04-394). « Merci pour cette Saint-Valentin »,
  * prévu le lendemain, n'est pas visé. La galette des rois se mange tout le mois de janvier : seule l'Épiphanie est datée.
  */
 function fetePassee(text: string, day: string, today: string): string | null {
-  const said = text.normalize("NFC").replace(THANKS, " ");
+  const said = text.normalize("NFC").replace(THANKS, (x) => (INVITES.test(x) ? x : " "));
   const own = FEASTS.find(({ last, words }) => {
     const at = `${day.slice(0, 4)}-${last}`;
     return day <= at && at < today && words.test(said);

@@ -8,6 +8,7 @@ import {
   CTA_LABELS,
   LATE_NEWS_CONFIRM,
   REPRISES,
+  canRestore,
   factLines,
   type GooglePostStatus,
   type PostFacts,
@@ -24,6 +25,7 @@ import {
   publishGooglePostNowAction,
   regenerateGooglePostAction,
   removeFromGoogleAction,
+  restoreGooglePostAction,
   retryGooglePostAction,
   updateGooglePostAction,
 } from "../../actualites-actions";
@@ -144,6 +146,16 @@ function TexteEtAnnulation({ p, editable }: { p: Actu; editable: boolean }) {
 function Suites({ p, ready }: { p: Actu; ready: Etat }) {
   return (
     <>
+      {canRestore(p, requestNow()) && (
+        <ActionForm
+          action={restoreGooglePostAction}
+          hidden={{ id: p.id }}
+          submit="Remettre"
+          pending="…"
+          buttonClass={small}
+          className="space-y-0"
+        />
+      )}
       {REPRISES.includes(p.status as GooglePostStatus) && (
         <Link
           href={`/reputation/actualites/nouvelle?e=${p.establishmentId}&depuis=${p.id}`}

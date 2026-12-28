@@ -12,6 +12,7 @@ import {
   type Reponseur,
   aVenir,
   moisFini,
+  miseEnGarde,
   periodeDe,
   blocChiffres,
   absent,
@@ -198,9 +199,17 @@ export const seuil: Reponseur = async (d) => {
         "E",
       )
     : "";
+  // « Ma marge de sécurité » : de combien les ventes peuvent baisser avant de perdre de l'argent (C19-464).
+  const marge = s.safetyMargin.value;
+  const securite =
+    marge !== null && /(?<= |^)marge de securite(?= |$)/.test(d.ecrit)
+      ? toDecimal(marge).gte(0)
+        ? `Vos ventes peuvent baisser de ${valeur(s.safetyMargin)} avant de perdre de l'argent. `
+        : `Vos ventes sont en dessous du seuil : marge de sécurité de ${valeur(s.safetyMargin)}. `
+      : "";
   return blocChiffres("seuil", d, p, {
     texte: connu
-      ? `${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
+      ? `${miseEnGarde(result)}${securite}${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
       : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
     points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
     chiffres: connu

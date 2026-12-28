@@ -7,6 +7,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { controlsIn } from "@/lib/haccp/now";
+import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
@@ -198,6 +200,16 @@ describe("registres remplis", () => {
     expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["Marée", "Primeur"]);
     expect(b.liens![0]!.href).toContain("/haccp/receptions");
   });
+  it("les refus d'un seul fournisseur, et le dire quand il n'est dans aucune réception (C01-467)", async () => {
+    const b = await dire("Les livraisons refusées de Marée ?");
+    expect(b.texte).toContain("Marée : 1 livraison refusée");
+    expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["Marée"]);
+    expect((await dire("Les livraisons refusées de Halles ?")).texte).toContain("Halles : aucune livraison refusée");
+    const c = await dire("Les livraisons refusées de Dupont ?");
+    expect(c.texte).toContain("Aucune réception de « dupont » n'est notée. Tous fournisseurs confondus : 1 livraison");
+    for (const q of ["Quelles livraisons ont été refusées pour température ?", "Les livraisons refusées en décembre ?"])
+      expect((await dire(q)).texte, q).not.toContain("Tous fournisseurs");
+  });
   it("le motif connu d'une livraison, et un produit refusé qui n'est pas « accepté » (C01-399)", async () => {
     const [c] = await db
       .insert(schema.receptionControls)
@@ -232,6 +244,20 @@ describe("registres remplis", () => {
     const r = (await repondre({ ...A.ctx, role: "cuisine" }, q, vue, null, NOW)).blocs[0]!;
     expect(r.tableau!.lignes[0]![2]).toBe("1 produit");
   });
+  it("la direction lit aussi les réceptions contrôlées, et non les seules commandes (C01-465)", async () => {
+    const b = await dire("Quelles réceptions cette semaine ?");
+    expect(b.sujet).toBe("haccp");
+    expect(b.texte).toContain("2 réceptions notées");
+    expect((await dire("Combien de livraisons contrôlées cette semaine ?")).texte).toContain("2 réceptions notées");
+    // Rien de noté ce jour-là : la question sur le contrôle le dit, au lieu des livraisons attendues.
+    expect((await dire("Qui a fait la réception avant-hier ?")).texte).toContain("Aucune réception n'est notée");
+    expect((await dire("Les réceptions à venir ?")).sujet).toBe("livraisons");
+  });
+  it("« quels rappels sont en cours ? » donne les produits à retirer (C01-458)", async () => {
+    const b = await dire("Quels rappels sont en cours ?");
+    expect(b.titre).toBe("Rappels de produits");
+    expect(b.texte).toContain("encore ouvert");
+  });
   it.each(["aujourd'hui", "ce matin", "ce soir"])(
     "combien de relevés %s : les températures (C01-449)",
     async (jour) => {
@@ -240,6 +266,11 @@ describe("registres remplis", () => {
       expect(b.texte).not.toContain("à faire");
     },
   );
+  it("les contrôles restants comptent chaque appareil, comme sur le HACCP du jour (C01-474)", async () => {
+    const r = await haccpNow(A.ctx, est, NOW);
+    const b = await dire("Combien de contrôles il reste ?");
+    expect(b.texte).toContain(`${controlsIn(r.tasks)} contrôle`);
+  });
   it("le refroidissement en cours et le nettoyage qui reste", async () => {
     expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
     expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");

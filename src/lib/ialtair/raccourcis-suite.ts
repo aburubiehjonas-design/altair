@@ -345,7 +345,43 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     // « CA moyen par service » : le midi et le soir, et non les couverts (C19-394).
     .replace(
-      /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) moyen par service(?= |$)/,
+      /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) (?:moyen )?par service(?= |$)/,
+      "ventes du midi et du soir",
+    )
+    // « Combien de couverts les jours fériés » : ceux de ces jours, et non la liste des jours fériés (C19-460).
+    .replace(
+      /^combien de (?:couverts|clients) (?:je fais |on fait |j ai |j ai fait )?(?:les |le |un |pendant les |lors des )?jours? feries?(?= |$)/,
+      "couverts des jours feries",
+    )
+    // « Mon restaurant le plus rentable » : le classement des restaurants, et non le total ni les services (C19-461).
+    .replace(
+      /^(?:quel est |c est quoi )?(?:mon |le )(restaurant|etablissement) (?:qui est )?le (plus|moins) rentable(?= |$)/,
+      "quel $1 est le $2 rentable",
+    )
+    // « Croissance par rapport à 2025 », « ma croissance en novembre » : les ventes, face à l'an dernier si rien n'est dit (C19-462).
+    .replace(/^(?:quelle est )?(?:ma |la |mon |le )?(?:taux de )?croissance (?=(?:par rapport|contre) )/, "ca ")
+    .replace(
+      /^(?:quelle est |quel est )?(?:ma |la |mon |le )?(?:taux de )?croissance((?: (?:en |ce |cet |cette |depuis |(?:de |du )(?=mois|trimestre|semestre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\d)).+)?)$/,
+      "ca$1 par rapport a l an dernier",
+    )
+    .replace(
+      /^(?:quelle est )?(?:la )?croissance (?:du |des |de (?:la |mes |ma |mon )?)(charges|depenses|benefice|resultat|masse salariale)((?: (?!par rapport).+)?)$/,
+      "$1$2 par rapport a l an dernier",
+    )
+    // « Combien je dois sortir d'ici la fin du mois » : les sorties prévues, et non les seules factures (C19-463).
+    .replace(
+      /^combien (?:d argent )?(?:je |on )(?:dois|doit|vais|va) (?:devoir )?(?:sortir|decaisser)(?= |$)/,
+      "sorties prevues",
+    )
+    // « Marge de sécurité », « IS à payer » : le vocabulaire du comptable (C19-464).
+    .replace(
+      /^(?:quelle est )?(?:ma |la )marge de securite(?= |$)(?! incendie)|^marge de securite(?= |$)(?! incendie)/,
+      "seuil de rentabilite",
+    )
+    .replace(/^(?:mon |l |le )?is a payer(?= |$)/, "impot sur les societes a payer")
+    // « Combien rapporte le midi par rapport au soir », « CA du midi comparé au soir » : les deux services (C19-455).
+    .replace(
+      /^(?:combien (?:me |nous )?(?:rapporte|fait|vaut) |(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) (?:de |du )?)(?:le |du )?(midi|soir) (?:(?:est )?compare[es]* (?:a |au |avec )|face (?:a |au )|contre |par rapport (?:a |au ))(?:celui )?(?:le |du |au )?(?!\1)(?:midi|soir)(?= |$)/,
       "ventes du midi et du soir",
     )
     // « Combien de tickets annulés ? » : les annulations, et non tous les tickets (C19-395).

@@ -1,7 +1,8 @@
 import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { daysInPeriod, formatEUR, toDecimal, D, Money } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { lirePeriode, type PeriodeLue, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
+import { publicHolidays } from "@/lib/forecast/calendar";
+import { lirePeriode, nbJours, type PeriodeLue, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
 import { cesJoursLa, demandeJoursDeCouverts, demandeTicketParJour, joursHabituels } from "@/lib/ialtair/precision";
 import { majuscule } from "@/lib/ialtair/texte";
 import { type Bloc, valeur, evolution, type Chiffre, minuscule } from "@/lib/ialtair/reponse";
@@ -9,6 +10,7 @@ import {
   type Demande,
   blocChiffres,
   absent,
+  douzeMois,
   lienPeriode,
   type Reponseur,
   periodeDe,
@@ -139,6 +141,52 @@ async function joursDeCouverts(d: Demande): Promise<Bloc | null> {
   });
 }
 
+/** « Ticket moyen des jours fériés », « couverts les jours fériés » : ces jours-là, et non tout le mois (C19-460). */
+const DES_FERIES = /(?<= |^)(?:jours? )?feries?(?= |$)/;
+async function couvertsFeries(d: Demande): Promise<Bloc> {
+  const p = d.periode && nbJours(d.periode.period) >= 28 ? d.periode : douzeMois(d);
+  const { from, to } = p.period;
+  const v = await ventes(d, p.period);
+  const vendus = [...new Set([from.slice(0, 4), to.slice(0, 4)])]
+    .flatMap((a) => publicHolidays(Number(a)))
+    .filter((x) => x.date >= from && x.date <= to && x.date < d.today && v.parJour.has(x.date));
+  const lus = vendus.flatMap((x) => {
+    const table = v.assisParJour.get(x.date);
+    return table && table.n > 0 ? [{ ...x, ...table }] : [];
+  });
+  const n = lus.reduce((s, x) => s + x.n, 0);
+  const manquants = vendus.length - lus.length;
+  return blocChiffres("couverts", d, p, {
+    titre: "Couverts et ticket moyen des jours fériés",
+    texte: !vendus.length
+      ? "Aucune vente n'est importée un jour férié sur cette période."
+      : !n
+        ? "Votre caisse ne transmet pas les couverts de ces jours : je ne peux pas calculer de ticket moyen."
+        : `${formatEUR(
+            Money.sum(lus.map((x) => x.ttc))
+              .div(n)
+              .round(),
+          )} TTC par couvert en moyenne, ${pluriel(n, "couvert")} en ${pluriel(lus.length, "jour férié", "jours fériés")}.${absent(v.ticket) ? "" : ` Tous les jours ensemble : ${valeur(v.ticket)}.`}`,
+    chiffres: [],
+    certitude: !n ? "absente" : manquants ? "partielle" : "sure",
+    sources: v.ca.sources,
+    aSavoir: [
+      ...(n && manquants ? [`${pluriel(manquants, "jour férié", "jours fériés")} de vente sans couvert connu.`] : []),
+      "Jours fériés de métropole.",
+    ],
+    ...(n
+      ? {
+          tableau: {
+            colonnes: ["Jour férié", "Date", "Couverts", "Ticket moyen TTC"],
+            nombres: [2, 3],
+            lignes: lus.map((x) => [x.label, frDate(x.date), String(x.n), formatEUR(x.ttc.div(x.n).round())]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 /** « Quel jour j'ai le meilleur ticket moyen ? » : le ticket de chaque jour de la semaine, sur les tables assises (C19-449). */
 async function ticketsParJour(d: Demande): Promise<Bloc | null> {
   const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?(?:la )?semaine(?! (?:derniere|passee))/g, "jour");
@@ -200,6 +248,8 @@ async function ticketsParJour(d: Demande): Promise<Bloc | null> {
 }
 
 export const couverts: Reponseur = async (d) => {
+  if (DES_FERIES.test(d.texte) && !/(?<= |^)(?:hors|sans|sauf|hormis|prochains?)(?= |$)/.test(d.texte))
+    return couvertsFeries(d);
   const auTicketDuJour = demandeTicketParJour(d.texte) ? await ticketsParJour(d) : null;
   if (auTicketDuJour) return auTicketDuJour;
   const enCouverts = demandeJoursDeCouverts(d.texte) ? await joursDeCouverts(d) : null;

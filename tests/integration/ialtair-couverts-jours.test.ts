@@ -165,13 +165,15 @@ describe("seuil en couverts et prix de vente (C15-269, C15-271)", () => {
     // 2 530 € TTC pour 490 couverts : 5,16 € de ticket moyen.
     const [double] = await suite(q, "et avec un ticket à 10,32 euros");
     expect(double!.sujet).toBe("seuil");
-    expect(double!.texte).toMatch(/^Avec un ticket moyen de 10,32 € TTC \(5,16 € aujourd'hui\) : environ /);
+    expect(double!.texte).toMatch(
+      /^Chiffre trop beau, aucun achat n'est connu\. Avec un ticket moyen de 10,32 € TTC \(5,16 € aujourd'hui\) : environ /,
+    );
     expect(par(actuel!)).toBeGreaterThan(10);
     expect(Math.abs(par(double!) * 2 - par(actuel!))).toBeLessThanOrEqual(2);
   });
   it("« par jour » donne un nombre de couverts par jour", async () => {
     expect((await suite("combien de couverts par jour pour être rentable"))[0]!.texte).toMatch(
-      /^Environ \d+ couverts par jour, soit \d+ couverts sur la période/,
+      /^Chiffre trop beau, aucun achat n'est connu\. Environ \d+ couverts par jour, soit \d+ couverts sur la période/,
     );
   });
   it("un prix de vente se refait, sans perdre le sujet d'avant", async () => {

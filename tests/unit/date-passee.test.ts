@@ -58,6 +58,9 @@ describe("date déjà passée dans une légende (tour 93)", () => {
     expect(alerteDatePassee("Merci pour cette année, réservez pour Noël", "2026-12-23", "2026-12-28")).toContain(
       "Noël",
     );
+    expect(
+      alerteDatePassee("Merci à notre chef pour ce menu de Noël à réserver dès maintenant", "2026-12-20", "2026-12-27"),
+    ).toContain("Noël");
     // Encore à temps, le jour même compris.
     expect(alerteDatePassee(text, "2027-02-10", "2027-02-14")).toBeNull();
     // Un merci prévu après la fête, une saison qui dure, un autre sujet.

@@ -116,6 +116,347 @@ const CLIENTE_ENCEINTE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Une serrure forcée n'est pas une clé coincée : le conseil du vol passe d'abord (CA15-252).
+  {
+    si: [
+      mots("serrures?|verrous?|cadenas|portes?|rideau"),
+      mots(
+        "forcee?s?|force|fracture\\w*|fracass\\w*|defoncee?s?|arrachee?s?|crochetee?s?|effraction|(?:est|sont|a|ont|etait|soit) (?:entree?s?|rentree?s?|passee?s?) (?:chez|dans|par|cette)|(?:on (?:m |nous )?a|quelqu un a|ils ont) (?:casse|brise|pete|explose)|(?:cassee?s?|brisee?s?|ouverte?s?) .*(?:cette nuit|dans la nuit|en arrivant)|(?:arrive\\w*|trouve\\w*|cette nuit) .*(?:cassee?s?|brisee?s?)",
+      ),
+    ],
+    sauf: mots(
+      "cles?|clients?|livreu\\w+|artisans?|societe|salariee?s?|serveu\\w+|cuisini\\w+|frigo|four|chambre froide|congelateur|combien|ballon|vent|tempete|grele|orage|toilettes",
+    ),
+    dit: {
+      titre: "Une porte ou une serrure forcée",
+      texte:
+        "C'est peut-être un vol. N'entrez pas seul : si quelqu'un peut être encore là, éloignez-vous et appelez le 17. Ne touchez à rien, ni à la serrure ni à la caisse, et prenez des photos. Portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Gardez les images des caméras. Faites poser une fermeture provisoire, et changer la serrure seulement après l'accord de l'assurance.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 145.
+  {
+    si: [
+      mots("cle|cles|serrure|verrou"),
+      mots("casse(?:e|es)?|coincee?s?|bloquee?s?|grippee?s?|tourne (?:pas|plus)|restee? (?:dans|coincee?)"),
+    ],
+    sauf: mots("perdue?s?|volee?s?|toilettes|enfermee?s?|voiture|scooter|combien|usb"),
+    dit: {
+      titre: "Une clé cassée ou une serrure bloquée",
+      texte:
+        "Vous l'avez trouvée abîmée en arrivant ? C'est peut-être un vol : n'entrez pas et appelez le 17. Sinon, entrez par une autre porte, et ne forcez pas : un morceau enfoncé est plus dur à sortir. S'il dépasse, tirez-le droit avec une pince fine. Sinon, appelez un serrurier et demandez le prix avant qu'il vienne. Si une sortie de secours est fermée, ne laissez pas entrer les clients tant qu'elle ne s'ouvre pas. Gardez la facture : votre assurance peut la prendre en charge.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("assurances?|assureurs?"),
+      mots(
+        "augment\\w*|hausse|plus chere?|trop chere?|resilier|quitter|changer (?:d |l |mon |de )(?:assurance|assureur)",
+      ),
+    ],
+    sauf: mots("combien|sinistre|degats?|quels?|quelles?|liste|echeance|maladie|voiture|vehicule"),
+    dit: {
+      titre: "Votre assurance augmente",
+      texte:
+        "Demandez à l'assureur pourquoi, par écrit, et relisez votre contrat : beaucoup prévoient que vous pouvez partir quand le prix monte sans raison liée à vous, dans un délai court après l'avis. Sinon, vous pouvez changer à la date anniversaire, avec le préavis écrit au contrat. Demandez deux autres devis avec les mêmes garanties et les mêmes franchises. Ne résiliez jamais avant d'avoir le nouveau contrat signé : le restaurant doit rester assuré.",
+      page: { href: "/administratif/documents", label: "Voir le contrat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("gagner (?:du |un peu de |plus de )temps|perds? (?:trop |beaucoup )?(?:de |du )temps")],
+    sauf: mots("combien|serveu\\w+|cuisini\\w+|salariee?s?|clients?|service|cuisine|prepa\\w*"),
+    dit: {
+      titre: "Gagner du temps",
+      texte:
+        "Notez pendant trois jours ce qui vous prend plus de dix minutes, et commencez par le plus long. Dans ALTAIR : copiez le planning de la semaine d'avant, laissez l'équipe noter les températures sur la tablette, gardez vos commandes habituelles et préparez le dossier de paie d'un seul coup. Demandez-moi « Quoi faire en priorité ? » chaque matin.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 144.
+  {
+    si: [
+      mots("clients?|clientes?|table|personnes?"),
+      mots(
+        "(?:refuse(?:nt)?|refuser) de (?:me |nous )?(?:payer|regler)|(?:veut|veulent|voulait) (?:pas|plus) (?:me |nous )?(?:payer|regler)",
+      ),
+    ],
+    sauf: mots(
+      "combien|factures?|traiteur|equipe|salarie\\w*|part(?:i|is|ie|ies|ent)?|s en va|enfui\\w*|sauve\\w*|acompte|arrhes|supplement|majoration|chien|entree?",
+    ),
+    dit: {
+      titre: "Un client refuse de payer",
+      texte:
+        "Demandez-lui calmement ce qui ne va pas. Si le plat est en cause, refaites-le ou retirez-le de la note : c'est à vous de choisir. S'il a tout mangé et ne reproche rien, la note est due. Montrez-lui la carte et les prix, puis proposez un autre moyen de paiement, ou un papier signé avec son nom, son adresse et une date. S'il insiste ou part sans payer, appelez la police ou la gendarmerie : c'est un délit. Ne le retenez pas de force et gardez la note.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:gagner|gagne|degager) (?:\\S+ ){0,3}(?:de plus|en plus|supplementaires?)"),
+      /\d ?(?:€|euros?)/,
+      mots("comment|par quoi|quoi faire|quelle solution|que faire"),
+    ],
+    sauf: mots(
+      "ventes?|couverts?|clients?|(?:le|la|du|au) (?:midi|soir)|salaire|heures?|temps|place|livraisons?|ca|chiffre",
+    ),
+    dit: {
+      titre: "Gagner plus chaque mois",
+      texte:
+        "Comptez d'abord les ventes qu'il faut : pour garder 1 000 € de plus avec 70 % de marge sur les produits, vendez environ 1 430 € HT de plus, à équipe égale. Puis choisissez un seul levier : une entrée ou un dessert proposé à voix haute à chaque table, un prix relevé sur les plats très vendus, moins de pertes, ou moins d'heures aux moments vides. Mesurez pendant un mois. Demandez-moi « Pistes de rentabilité » pour partir de vos chiffres.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 143.
+  {
+    si: [
+      mots(
+        "(?:enregistr\\w*|capter?|ecouter?) (?:\\w+ )?(?:son|audio|conversations?)|(?:son|micros?|audio) (?:\\w+ ){0,3}(?:cameras?|videosurveillance)|cameras? (?:\\w+ ){0,3}(?:son|micros?|audio)",
+      ),
+    ],
+    sauf: mots("musique|combien|panne"),
+    dit: {
+      titre: "Des caméras qui enregistrent le son",
+      texte:
+        "Non, sauf cas particulier. Le son ne peut être enregistré qu'au moment d'un événement grave, comme une agression, et c'est l'employé qui le déclenche. Coupez donc le micro de vos caméras. Écouter l'équipe ou les clients en continu n'est pas permis.",
+      source: {
+        label: "CNIL, vidéosurveillance au travail",
+        url: "https://cnil.fr/fr/la-videosurveillance-videoprotection-au-travail",
+      },
+    },
+  },
+  {
+    si: [
+      mots("tongs?|claquettes|sandales|baskets|chaussures|short|habillee?s?|tenue|jean|pieds nus"),
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|chef|barman|runner|apprentie?|en cuisine",
+      ),
+    ],
+    sauf: mots(
+      "combien|impos\\w*|oblig\\w*|refuse\\w*|refus|(?:pas|plus) (?:mettre|porter|sa |la |leur )|porte(?:nt)? pas|(?:qui|je) (?:paie|paye|lave)|payer|laver|pressing|entretien|cout\\w*|acheter|rembours\\w*|prix|fournir|voile|foulard|signe",
+    ),
+    dit: {
+      titre: "La tenue de l'équipe",
+      texte:
+        "Prenez la personne à part et dites ce qu'il faut porter. En cuisine : une tenue propre, les cheveux attachés et couverts, des chaussures fermées qui ne glissent pas. Des tongs exposent aux brûlures et aux coupures : pas de poste en cuisine avec. En salle, vous pouvez demander une tenue correcte si le travail le justifie, la même règle pour tous. Écrivez-la dans le contrat ou le règlement, et gardez une paire de chaussures et une chemise de secours.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("lave (?:vaisselle|verres?)|siphon|evacuation|canalisations?|evier"),
+      mots("sent mauvais|pue|puent|mauvaises? odeurs?|odeur"),
+    ],
+    sauf: mots("combien|gaz|brule"),
+    dit: {
+      titre: "Une mauvaise odeur de lavage ou d'évier",
+      texte:
+        "Videz la machine, sortez et rincez les filtres, retirez les restes au fond et autour des bras, puis lancez un cycle vide bien chaud. Laissez la porte ouverte la nuit. Si l'odeur vient de l'évier ou du sol, faites couler de l'eau dans chaque siphon et videz le bac à graisse. Une odeur qui revient annonce un bouchon : appelez le plombier avant le service. Ne mélangez jamais de javel avec un autre produit.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 142.
+  {
+    si: [mots("cigarettes? electroniques?|vapot\\w*|vapeuses?")],
+    sauf: mots(
+      "combien|vendre|vente|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|cuisine|reserve",
+    ),
+    dit: {
+      titre: "La cigarette électronique",
+      texte:
+        "En salle, la loi ne l'interdit pas : c'est vous qui décidez. Si vous l'interdisez, affichez-le à l'entrée et en salle. Appliquez la même règle à tous, équipe comprise. En terrasse, c'est aussi votre choix. La cigarette classique, elle, reste interdite dans tout lieu fermé et couvert.",
+      source: {
+        label: "Justice.fr, interdiction de vapoter",
+        url: "https://www.justice.fr/fiche/interdiction-vapoter-cigarette-electronique",
+      },
+    },
+  },
+  {
+    si: [mots("interimaires?|interim|agences? d interim")],
+    sauf: mots("combien (?:j ai|d|de)|facture|paye|payer|mes|nos|liste|blesse\\w*|accident\\w*"),
+    dit: {
+      titre: "Prendre un intérimaire",
+      texte:
+        "Oui, par exemple pour remplacer une personne absente. Vous signez un contrat avec l'agence, qui signe le sien avec la personne et l'emploie. Donnez à l'agence le nom de l'absent, le poste, les horaires et le salaire : l'intérimaire gagne au moins autant qu'un salarié au même poste. Pour un remplacement, la mission dure 18 mois au plus. C'est souvent plus cher qu'un extra embauché par vous : demandez le prix total de l'heure avant.",
+      source: {
+        label: "Justice.fr, contrat d'intérim",
+        url: "https://www.justice.fr/fiche/contrat-travail-temporaire-contrat-dit-interim",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("previsionnel|business plan|plan de financement|dossier (?:de |pour la )(?:banque|pret|credit)"),
+      mots("banque|banquier|banquiere|faire|demande\\w*|preparer|pret|credit|investisseurs?|un|mon"),
+    ],
+    sauf: mots("ca previsionnel|chiffre previsionnel|tresorerie previsionnelle|resultat previsionnel|combien"),
+    dit: {
+      titre: "Un prévisionnel pour la banque",
+      texte:
+        "Je ne le rédige pas, mais j'ai une partie des chiffres. Demandez-moi : « Chiffre d'affaires par mois », « Combien je gagne par mois », « Prévision de janvier » et « Trésorerie ». Ajoutez les ventes prévues sur trois ans, les achats, les salaires, le loyer, les emprunts et ce que vous voulez financer. Restez prudent et écrivez d'où vient chaque nombre. Faites relire le dossier par votre expert-comptable : la banque lui fait confiance.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:porter?|deposer?|depose) (?:\\w+ )?plaintes?")],
+    sauf: mots("combien|avis|bruit|contre (?:moi|nous)|il (?:veut|va)|cliente?s?|menace\\w*"),
+    dit: {
+      titre: "Porter plainte",
+      texte:
+        "C'est possible au commissariat, à la gendarmerie, ou par courrier au procureur de la République. Apportez les faits dans l'ordre, les dates, les noms des témoins, les photos et les factures. Gardez les images des caméras avant qu'elles s'effacent. Demandez le récépissé : votre assurance le réclame. Contre un salarié, ne l'accusez pas devant l'équipe, et demandez conseil à un avocat avant toute sanction.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ameliorer?|augmenter?|monter|remonter|faire monter) (?:\\w+ )?(?:note|avis|etoiles?)|(?:meilleure|bonne) note",
+      ),
+      mots("google|avis|note|tripadvisor|etoiles?"),
+    ],
+    sauf: mots("combien (?:de points|j ai|d avis)|hygiene|crediter|fournisseurs?|salariee?s?"),
+    dit: {
+      titre: "Améliorer votre note Google",
+      texte:
+        "Lisez les avis des trois derniers mois et notez ce qui revient le plus : l'attente, le froid, l'accueil. Corrigez un seul point à la fois. Répondez à chaque avis, surtout aux mauvais, en disant ce qui a changé. Demandez un avis à tous les clients contents, au moment de l'addition, avec un QR code. N'achetez jamais d'avis et n'offrez rien en échange : c'est interdit.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 141.
+  {
+    si: [
+      mots("oubliee?s?|laissee?s?|restee?s?"),
+      mots("fours?|plaques?|friteuses?|gaz|piano|plancha|grill|feux?|cafetiere"),
+      mots("eteindre|allumee?s?|ouverte?s?|fermer|couper|en marche|toute la nuit"),
+    ],
+    sauf: mots("combien|frigos?|congelateurs?|chambre froide|flammes?|incendie|fumees?|sent|odeur|coute\\w*"),
+    dit: {
+      titre: "Un appareil resté allumé",
+      texte:
+        "Si c'est le gaz : pas de flamme ni d'interrupteur, ouvrez les fenêtres et fermez le robinet. S'il y a une odeur, sortez et appelez de dehors Urgence Sécurité Gaz au 0 800 47 33 33. Pour un four, une plaque ou une friteuse : coupez l'appareil, laissez-le refroidir et regardez s'il est abîmé avant de le rallumer. Jetez les aliments restés dedans ou dessus. Pour la suite, ajoutez « gaz et appareils coupés » à la liste de fermeture, avec le nom de celui qui vérifie.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("pas reserve\\w*|sans (?:reservation|reserver|avoir reserve)"),
+      mots("plein|complet|plus de (?:place|table)s?|(?:pas|aucune) (?:de )?(?:place|table)"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Des clients sans réservation quand c'est complet",
+      texte:
+        "Accueillez-les tout de suite et donnez un temps d'attente vrai, même long. Proposez le bar, une table qui se libère à une heure précise, ou un autre jour réservé sur place. Prenez leur prénom et leur numéro pour les appeler. Ne donnez pas la table d'une personne qui a réservé avant l'heure limite que vous avez annoncée.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("assurances?|assurer|assuree?"),
+      mots("obligatoires?|obligee?|faut|dois|doit|quelles? assurances? (?:pour|prendre|choisir)"),
+    ],
+    sauf: mots(
+      "combien|payer|payee?|documents?|impay\\w*|quand|echeance|contrat|declarer|sinistre|degats?|appeler|prevenir|mutuelle",
+    ),
+    dit: {
+      titre: "Les assurances obligatoires",
+      texte:
+        "Trois sont obligatoires pour une société : l'assurance du local si vous le louez, celle des véhicules qu'elle possède ou loue, et la complémentaire santé des salariés, payée au moins à moitié par vous. La responsabilité civile professionnelle n'est imposée qu'à certains métiers, mais elle est vivement conseillée à un restaurant : elle couvre un client blessé ou malade. Relisez aussi votre bail, qui peut demander plus.",
+      source: { label: "Justice.fr, assurances de la société", url: "https://www.justice.fr/fiche/assurances-societe" },
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+    },
+  },
+  // Tour 140.
+  {
+    si: [
+      mots("allait\\w*"),
+      mots(
+        "salariee?s?|serveuses?|cuisinieres?|employees?|equipe|travail\\w*|pauses?|conge|(?:ma|notre) (?:commis|cheffe|runneuse|plongeuse|barmaid)",
+      ),
+    ],
+    sauf: mots("clientes?|combien de (?:clientes|tables)|table"),
+    dit: {
+      titre: "Une salariée qui allaite",
+      texte:
+        "Pendant un an après la naissance, elle peut prendre une heure par jour pour allaiter ou tirer son lait : 30 minutes le matin et 30 minutes l'après-midi, aux moments fixés avec vous. Ce temps n'est pas payé, sauf si votre convention le prévoit : demandez à votre cabinet de paie. Prévoyez un endroit calme et propre où elle peut se reposer allongée.",
+      source: {
+        label: "Service-Public, allaiter pendant les heures de travail",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1769",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:partag|divis|separ|coup)\\w* (?:l |la |les |une |leur )*(?:addition|note)s?|(?:addition|note)s? (?:\\w+ )?(?:partagee?|divisee?|separee?|coupee?)s?|payer (?:chacun|separement)",
+      ),
+    ],
+    sauf: mots("combien|google|avis"),
+    dit: {
+      titre: "Partager une addition",
+      texte:
+        "Demandez-le avant d'imprimer : en parts égales, ou chacun ses plats. La plupart des caisses divisent l'addition ou déplacent des plats sur une autre note : faites-le dans la caisse, jamais à la main. Encaissez une personne à la fois et vérifiez qu'il reste zéro à payer. Pour un grand groupe, prévenez dès la réservation si vous ne faites qu'une seule addition.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("allait\\w*"), mots("alcools?|vins?|bieres?|cocktails?|champagnes?|aperitifs?|boire|boit|verres?")],
+    sauf: mots("combien|ventes?|conge|pause|tirer"),
+    dit: {
+      titre: "Une cliente qui allaite et l'alcool",
+      texte:
+        "C'est elle qui choisit : vous pouvez la servir. Il vaut mieux éviter l'alcool pendant l'allaitement, surtout les premières semaines. Si elle en boit quand même : un verre au plus, après la tétée, puis deux ou trois heures avant la suivante. Proposez-lui aussi une boisson sans alcool. Pour un avis sur sa santé, c'est son médecin ou sa sage-femme.",
+      source: {
+        label: "Santé.fr, alcool et allaitement",
+        url: "https://www.sante.fr/jallaite-est-ce-que-je-peux-boire-de-lalcool",
+      },
+    },
+  },
+  {
+    si: [
+      mots("stagiaires?|stages?"),
+      mots(
+        "declar\\w*|dpae|formalites?|demarches?|papiers?|registre|convention|(?:prends?|prendre|accueill\\w*|recois|recevoir|arrive\\w*) (?:\\w+ ){0,3}(?:quoi|comment|faire|stagiaires?|stages?)",
+      ),
+    ],
+    sauf: mots(
+      "pay\\w*|gratif\\w*|remuner\\w*|combien|accident\\w*|blesse\\w*|formations?|heures?|horaires?|mineure?s?|absent\\w*|retard",
+    ),
+    dit: {
+      titre: "Accueillir un stagiaire",
+      texte:
+        "Pas de déclaration d'embauche (DPAE) : un stagiaire n'est pas un salarié. Il faut une convention de stage signée par lui, l'école et vous avant son arrivée, et son nom dans la partie « stagiaires » du registre unique du personnel. Un stage ne dépasse pas 924 heures de présence, soit 6 mois. Si vous lui faites ensuite un contrat de travail, la DPAE devient obligatoire.",
+      source: {
+        label: "Justice.fr, stages : obligations de l'employeur",
+        url: "https://www.justice.fr/fiche/stages-obligations-employeur",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("(?:pay|regl)\\w*|addition"),
+      mots(
+        "(?:avec |en |par |sur )?(?:deux|trois|quatre|plusieurs|[2-9]) (?:cartes?(?! (?:de|du|d|cadeaux?))|moyens? de paiement)",
+      ),
+    ],
+    sauf: mots("combien|fidelite|vins?|menus?|tampon\\w*|fournisseurs?"),
+    dit: {
+      titre: "Payer avec plusieurs cartes",
+      texte:
+        "Oui, si vous l'acceptez. Notez d'abord le montant voulu sur chaque carte, puis faites un paiement à la fois sur le terminal. Dans la caisse, entrez un règlement par carte sur la même addition, et vérifiez que le total tombe juste avant de rendre le ticket. Si une carte est refusée, gardez les paiements déjà faits et demandez un autre moyen pour le reste.",
+      certitude: "partielle",
+    },
+  },
   // Tour 139.
   {
     si: [
@@ -4055,7 +4396,9 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("terrasses?"),
       mots("ouvrir|installer|mettre|creer|agrandir|sortir|faire|autorisee?s?|autorisation|en regle"),
-      mots("peux|peut|puis|droit|autorisation|autorisee?s?|en regle|faut|comment|dois"),
+      mots(
+        "peux|peut|puis|droit|autorisation|autorisee?s?|en regle|faut|comment|dois|veux|veut|voudrais|aimerais|vais|compte",
+      ),
     ],
     sauf: mots(
       "combien|demain|ce soir|ce midi|aujourd|samedi|dimanche|chauff\\w*|fumer|bruit|heures?|meteo|temps|ventes?|musique|planning|reserv\\w*",
@@ -5557,7 +5900,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("quand|a quel moment|tous les combien|combien de fois"),
+      mots("quand|a quel moment|(?:bon|meilleur) moment|tous les combien|combien de fois"),
       mots("chang\\w*|revoir|augment\\w*|modifi\\w*|reviser"),
       mots("mes prix|les prix|mes tarifs|(?:la |ma |les prix de la )carte|mon menu"),
     ],
@@ -5865,14 +6208,14 @@ const USAGES: readonly RegleDite[] = [
       mots("clients?|clientes?|table|quelqu un|personne"),
       mots("oubliee?s?|laissee?s?|perdue?s?"),
       mots(
-        "manteaux?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
+        "manteaux?|blousons?|bonnets?|gants?|casquettes?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
       ),
     ],
-    sauf: mots("combien"),
+    sauf: mots("combien (?!de (?:temps|jours))"),
     dit: {
       titre: "Un objet oublié",
       texte:
-        "Mettez-le à l'abri avec une étiquette : la date, l'heure et la table. Si la réservation donne un numéro, appelez le client. Ne le rendez qu'à une personne qui sait le décrire. Sans nouvelles, demandez au service des objets trouvés de votre mairie.",
+        "Mettez-le à l'abri avec une étiquette : la date, l'heure et la table. Si la réservation donne un numéro, appelez le client. Ne le rendez qu'à une personne qui sait le décrire. Sans nouvelles, demandez au service des objets trouvés de votre mairie : c'est lui qui fixe le temps de garde.",
     },
   },
   {
