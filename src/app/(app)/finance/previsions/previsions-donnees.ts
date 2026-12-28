@@ -50,11 +50,20 @@ export async function previsionsPageData(
   const { breakEven: be, simulation: sim } = prof;
   // Sans une seule vente de référence ni réservation, 14 jours de « Donnée manquante » n'apprennent rien (C19-229).
   const noForecast = forecast.knownDays === 0 && forecast.reservedCovers === 0;
+  // Sans année passée, un seul restaurant bloque le total de tous : il est nommé (C19-478), comme dans IA.LTAIR.
+  const blocking = forecast.effects
+    .map((e) => e.establishmentId)
+    .filter((id) => {
+      const open = forecast.days.flatMap((j) => j.byEstablishment.filter((x) => x.establishmentId === id && !x.closed));
+      return open.length > 0 && open.every((x) => x.central === null);
+    });
+  const blockedBy = blocking.length < forecast.effects.length ? blocking.map(estName) : [];
   const noBreakEven = allMissing([be.breakEvenRevenue, be.contributionMarginRate, be.fixedCharges, be.safetyMargin]);
   const noSimulation = allMissing(sim.lines.flatMap((l) => [l.base, l.simulated]));
   const keep = { e: scope.selection, d: start, h: String(horizon), m: month };
   return {
     be,
+    blockedBy,
     canEvents,
     effectText,
     estName,

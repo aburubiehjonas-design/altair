@@ -529,7 +529,7 @@ export const prevision: Reponseur = async (d) => {
             : sansPasse.length && sansPasse.length < d.sites.length
               ? `Je ne peux pas prévoir le total : ${sansPasse.map((s) => s.name).join(", ")} n'${sansPasse.length > 1 ? "ont" : "a"} pas assez de ventes passées. Demandez la prévision d'un autre restaurant en le nommant.`
               : "Il n'y a pas assez de ventes passées pour prévoir cette période."
-          : `${coupe}${enCouverts}${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.${ecart ? ` C'est ${ecart}.` : ""}`,
+          : `${coupe}${enCouverts}${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.${ecart ? ` C'est ${ecart}.` : ""}${f.leftOutNote ? ` ${f.leftOutNote}` : ""}`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
     ...(montre.length > 1

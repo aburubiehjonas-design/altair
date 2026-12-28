@@ -19,6 +19,7 @@ export default async function PrevisionsPage({
   const s = await requirePage("finance.view");
   const {
     be,
+    blockedBy,
     canEvents,
     effectText,
     estName,
@@ -100,7 +101,7 @@ export default async function PrevisionsPage({
         </div>
       )}
 
-      <ForecastCard forecast={forecast} noForecast={noForecast} />
+      <ForecastCard forecast={forecast} noForecast={noForecast} blockedBy={blockedBy} />
 
       <ForecastEventsCard
         canEvents={canEvents}

@@ -13,7 +13,7 @@ import { addDays, type Period } from "@/lib/finance";
 import { adjustForecast, type AdjustedForecast } from "@/lib/forecast/adjust";
 import { schoolZoneOf, type CalendarEvent, type SchoolZone } from "@/lib/forecast/calendar";
 import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
-import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
+import { dailyActuals, firstSalesUnchecked, revenueForecast } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
@@ -184,16 +184,32 @@ export async function calendarForecast(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
-): Promise<AdjustedForecast & { events: Awaited<ReturnType<typeof listForecastEvents>> }> {
+): Promise<
+  AdjustedForecast & {
+    events: Awaited<ReturnType<typeof listForecastEvents>>;
+    leftOut: string[];
+    leftOutNote: string | null;
+  }
+> {
   assertPermission(ctx, "finance.view");
+  // Un restaurant ajouté qui n'a encore jamais vendu effaçait la prévision de tous les autres (C19-478) : il est mis à part,
+  // et nommé. Un restaurant qui vend déjà, sans année passée, garde le total incomplet : l'ôter le ferait croire trop bas.
+  const sites = [];
+  for (const id of establishmentIds) sites.push(await requireEstablishment(ctx, id, dbx));
+  const sold = sites.length > 1 ? await firstSalesUnchecked(ctx.organizationId, establishmentIds, dbx) : null;
+  const without = sold?.size ? sites.filter((e) => !sold.has(e.id)) : [];
+  const counted = establishmentIds.filter((id) => !without.some((e) => e.id === id));
+  const leftOutNote = without.length
+    ? `Sans ${without.map((e) => e.name).join(", ")} : aucune vente connue à ce jour, donc rien à prévoir.`
+    : null;
   const [forecast, zones, events, history] = await allFor(dbx, [
-    () => revenueForecast(ctx, establishmentIds, period, dbx),
-    () => establishmentZones(ctx, establishmentIds, dbx),
+    () => revenueForecast(ctx, counted, period, dbx),
+    () => establishmentZones(ctx, counted, dbx),
     () => listForecastEvents(ctx, establishmentIds, period, dbx),
     () =>
       dailyActuals(
         ctx,
-        establishmentIds,
+        counted,
         { from: addDays(period.from, -EFFECT_HISTORY_DAYS), to: addDays(period.from, -1) },
         dbx,
       ),
@@ -206,5 +222,7 @@ export async function calendarForecast(
     to: e.toDay,
     impactPct: e.impactPct,
   }));
-  return { ...adjustForecast({ forecast, history, zones, events: cal }), events };
+  const out = adjustForecast({ forecast, history, zones, events: cal });
+  if (leftOutNote) out.total = { ...out.total, warnings: [leftOutNote, ...out.total.warnings] };
+  return { ...out, events, leftOut: without.map((e) => e.id), leftOutNote };
 }

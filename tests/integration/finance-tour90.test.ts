@@ -176,7 +176,9 @@ describe("questions d'argent mal comprises", () => {
   });
   it("la prévision nomme le restaurant sans ventes passées", async () => {
     const b = await un(seul, "Quel sera mon CA la semaine prochaine ?");
-    expect(b.texte).toContain("Tout neuf n'a pas assez de ventes passées");
-    expect(b.certitude).toBe("absente");
+    // C19-478 : il n'efface plus la prévision des autres, il est mis à part et nommé.
+    expect(b.texte).toMatch(/^Environ 7\s000,00\s€ HT prévus/);
+    expect(b.texte).toContain("Sans Tout neuf : aucune vente connue à ce jour");
+    expect(b.certitude).toBe("partielle");
   });
 });
