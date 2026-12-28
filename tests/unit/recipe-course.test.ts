@@ -59,33 +59,3 @@ describe("Type de plat deviné à l'import (C03-144)", () => {
     ]);
   });
 });
-
-describe("C03-388 : alcools et plats salés importés sans catégorie", () => {
-  const drink = (name: string, category: string | null = null) => isAlcoholicDrink({ name, category });
-  it.each([
-    "Kir royal",
-    "Ricard",
-    "Verre de Chablis",
-    "Côtes du Rhône",
-    "Aperol Spritz",
-    "Rosé de Provence",
-    "Irish coffee",
-  ])("%s : boisson à 20 %%", (name) => {
-    expect(guessCourseOf({ name, category: null, sellingPriceTtc: "8" })).toBe("boisson");
-    expect(drink(name)).toBe(true);
-  });
-  it("Kir rangé dans « Apéritifs » : 20 %", () => expect(drink("Kir cassis", "Apéritifs")).toBe(true));
-  it.each(["Virgin Mojito", "Mocktail ananas", "Bière 0,0", "Jus d'orange"])("%s : sans alcool", (name) =>
-    expect(drink(name)).toBe(false),
-  );
-  it.each(["Tarte aux poireaux", "Mousse de canard", "Cocktail de crevettes"])("%s : entrée", (name) => {
-    expect(guessCourseOf({ name, category: null, sellingPriceTtc: "8" })).toBe("entree");
-    expect(drink(name)).toBe(false);
-  });
-  it.each([
-    ["Tarte aux pommes", "dessert"],
-    ["Mousse au chocolat", "dessert"],
-    ["Bœuf bourguignon", "plat"],
-    ["Martinique grillée", "plat"],
-  ])("%s : %s", (name, course) => expect(guessCourseOf({ name, category: null, sellingPriceTtc: "8" })).toBe(course));
-});

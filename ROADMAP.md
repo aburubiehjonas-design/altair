@@ -3,11 +3,14 @@
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
+<<<<<<< ours
 **28/12/2026 (v0.3121.0)** : Achats, audit 360° chantier 03, tours 100 à 102 : libellés abrégés et produits remplacés au contrôle des livraisons, alcools reconnus à l'import (C03-388 à C03-391).
 **28/12/2026 (v0.3127.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
 
 **28/12/2026 (v0.16420.0)** : aide : la règle répond avant les guides, treize règles ajoutées, questions très courtes du salarié (audit 360°, tours 147 à 149).
 
+=======
+>>>>>>> theirs
 **28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
 **28/12/2026 (v0.3095.0)** : HACCP, tours 105 à 107 : motif d'une livraison refusée dit partout, note du produit au dossier et à l'export, poste supprimé plus compté non fait, document jamais rangé dans un contrat remplacé (C01-399 à C01-403).
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
