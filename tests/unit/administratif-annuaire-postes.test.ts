@@ -152,3 +152,19 @@ describe("Poste écrit avec son type de contrat (C05-172)", () => {
     expect(sheetFor("Serveur CDD", sheets)?.title).toBe("Serveur");
   });
 });
+
+it("accepte un téléphone collé depuis un site ou un carnet d'adresses (C05-173)", () => {
+  for (const raw of [
+    "01\u201199\u201100\u201145\u201110",
+    "\u202a01 99 00 45 10\u202c",
+    "Tél : 01 99 00 45 10",
+    "Tel. 01.99.00.45.10",
+    "33 1 99 00 45 10",
+    "33199004510",
+  ])
+    expect(formatPhone(raw), raw).toBe("01 99 00 45 10");
+  // Deux numéros, un poste ou un numéro coupé : toujours refusés, la personne choisit.
+  for (const raw of ["01 99 00 45 10 / 06 99 00 45 10", "01 99 00 45 10 poste 12", "33 1 99 00 45", "Tél :"])
+    expect(formatPhone(raw), raw).toBeNull();
+  expect(companyKey("Froid & Co")).toBe(companyKey("FROID ET CO"));
+});
