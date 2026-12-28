@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { EmargementRow } from "@/lib/services/team/emargement";
 import { estMessageCoupure, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { validateEmargementAction } from "../actions";
+import { overlappingKeys } from "@/lib/team/emargement";
 import { draftMinutes, initialDraft, type Draft } from "./emargement-commun";
 
 /** Lignes cochées, heures réelles en cours de saisie et validation en lot. */
@@ -81,6 +82,14 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
 
   const editable = (r: EmargementRow) => canValidate && !!r.shiftId && r.status === "a_traiter";
   const minutesOf = (r: EmargementRow) => (r.status === "valide" ? r.duration : draftMinutes(draftOf(r)));
+  // Heures validées ou en cours de saisie : la marque suit ce qui est à l'écran.
+  const doubled = overlappingKeys(
+    rows.flatMap((r) => {
+      const d = draftOf(r);
+      const h = r.status === "valide" ? r.real : editable(r) && draftMinutes(d) !== null ? d : null;
+      return h ? [{ key: r.key, employeeId: r.employee.id, start: h.start, end: h.end }] : [];
+    }),
+  );
   const toggleAll = (on: boolean) => setChecked(on ? new Set([...bulk, ...chosen].map((r) => r.key)) : new Set());
 
   return {
@@ -100,6 +109,7 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
     validate,
     editable,
     minutesOf,
+    doubled,
   };
 }
 export type Emargement = ReturnType<typeof useEmargement>;
