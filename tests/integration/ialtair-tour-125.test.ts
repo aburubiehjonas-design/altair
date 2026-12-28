@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
+import { relireApresUneRegle } from "@/lib/ialtair/suites";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -430,5 +431,86 @@ describe("tour 132", () => {
   });
   it("ne confond pas une personne de l'équipe avec un fournisseur", async () => {
     expect((await dire("Combien j'ai payé Karim en novembre ?")).texte).toMatch(/personne de l'équipe/);
+  });
+});
+
+describe("tour 133", () => {
+  it.each([
+    [["Un fournisseur a changé de RIB"], /change de RIB/],
+    [["Un fournisseur a changé de RIB", "je fais quoi pour vérifier ?"], /change de RIB/],
+    [["Une influenceuse demande un repas gratuit", "je dis oui ?"], /influenceur/],
+    [["Je veux offrir un apéro à l'équipe"], /verre avec l'équipe/],
+    [["Mon plongeur ne parle pas français", "je lui explique l'hygiène comment ?"], /ne parle pas bien français/],
+    [["Combien de clients viennent le mardi soir ?", "ça vaut le coup d'ouvrir ?"], /Soirs de la semaine/],
+    [["Mon bail se termine l'année prochaine", "je dois prévenir quand ?"], /fin d'un bail/],
+    [["Quand se termine mon bail ?"], /bail/i],
+    [["Un serveur a eu un accident en venant travailler", "je déclare quoi ?"], /accident de trajet/],
+    [["Combien de bouteilles de champagne il me reste ?", "j'en commande combien pour le réveillon ?"], /Quantité/],
+    [["Je veux ouvrir le 25 décembre", "je dois payer l'équipe plus ?"], /Jour férié/],
+    [["Je veux ouvrir le 25 décembre"], /pendant les fêtes/],
+    [["Combien on a fait samedi soir ?", "et par personne ?"], /ticket moyen|soir/i],
+    [["La hotte est sale", "c'est obligatoire de la nettoyer ?"], /Nettoyer la hotte/],
+    [["Je veux donner une prime de Noël", "c'est déclaré ?"], /prime est-elle déclarée/],
+    [["L'huile de friture je la change quand ?"], /Huile de friture/],
+    [["L'huile de friture je la change quand ?", "je la jette où ?"], /usagées/],
+    [["Combien de temps un salarié peut travailler sans pause ?", "et un mineur ?"], /moins de 18 ans/],
+    [["Je veux arrêter le service du midi"], /Arrêter un service/],
+    [["Je veux arrêter le service du midi", "je perds combien ?"], /Ventes : le midi/],
+    [
+      ["Combien j'ai encaissé en ticket resto ce mois-ci ?", "ça me coûte combien de commission ?"],
+      /commission des titres/,
+    ],
+    [["Mon loyer va augmenter de 5 %", "ça fait combien par an ?"], /\+5/],
+    [["Je veux être fermé deux semaines en août", "je préviens l'équipe quand ?"], /Annoncer une fermeture/],
+    [["Un client a commandé et il est parti"], /sans payer/],
+    [["Mon cuisinier s'est coupé", "il peut reprendre ?"], /après une petite coupure/],
+    [["Comment avoir plus de clients le midi ?"], /Remplir un service/],
+    [["Il me faut un nouveau four", "je loue ou j'achète ?"], /Louer ou acheter/],
+    [["J'ai trop de stock de vin", "je le vends comment ?"], /stock trop gros/],
+    // Remarques de la relecture, CA15-237 à CA15-239.
+    [["Une étagère a lâché sur l'épaule de Léa"], /bless/i],
+    [["Un salarié de 17 ans peut porter combien ?"], /moins de 18 ans et les charges/],
+    [["Un mineur de 17 ans peut porter un fût ?"], /moins de 18 ans et les charges/],
+    [["Combien je paye de loyer ?", "c'est trop ?"], /Charges/],
+    [["Combien ont coûté les travaux ?"], /coût de vos travaux/],
+    [["J'achète le saumon 18 € je le vends 32"], /Marge d'un plat/],
+    [["Je paye comptant j'ai 2 %"], /payer plus tôt/],
+    [["Pierre veut finir plus tôt chaque mardi"], /autres horaires/],
+    [["Il y a un nid de guêpes en terrasse"], /nid de guêpes/],
+    [["Une cliente enceinte peut manger du fromage au lait cru ?"], /cliente enceinte/],
+    // Des questions voisines gardent leur réponse.
+    [["Est-ce que je peux m'acheter un four à 8000 euros ?", "et en trois fois ?"], /3 fois/],
+    [["Huile de friture changée quand ?"], /^Huile de friture/],
+    [["Le jour de l'an je suis ouvert ?"], /Ouvert ou fermé/],
+    [["Mon serveur a fait une erreur de caisse", "je peux lui demander de rembourser ?"], /Casse ou perte/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("juge le loyer par sa part des ventes, et compte une bouteille comme du vin", async () => {
+    expect(relireApresUneRegle("c est trop", "combien je paye de loyer")).toBe("mon loyer est trop cher");
+    expect((await dire("J'achète une bouteille 6 et je la revends 24")).texte).toMatch(/14,00\s€ HT/);
+  });
+  it("lit « et le 1er ? » au mois d'après, à la suite d'un planning de fin de mois", async () => {
+    expect(JSON.stringify(await dire("Qui travaille le 31 ?", "et le 1er ?"))).toMatch(/1er janvier|2027-01-01/);
+  });
+  it.each([
+    "Mon cuisinier s'est coupé jusqu'à l'os",
+    "Mon commis s'est coupé un tendon",
+    "Le serveur s'est coupé, il faut des points de suture",
+    "Il s'est coupé le bout du doigt",
+    "Mon chef s'est coupé, ça ne s'arrête pas",
+    "Elle s'est coupée, ça coule beaucoup",
+    "Mon commis s'est coupé profondément",
+    "Mon cuisinier s'est coupé et ça saigne beaucoup",
+    "Mon cuisinier s'est brûlé avec l'huile",
+    "Mon commis s'est brûlé, il a des cloques",
+  ])("%s : les secours d'abord, et jamais « il peut reprendre » sans un médecin (CA15-240, CA15-241)", async (dite) => {
+    const seule = await dire(dite);
+    expect(seule.titre).toMatch(/coupure grave|brûlure|saigne beaucoup/i);
+    expect(seule.texte).toMatch(/le 15/);
+    for (const suite of ["il peut reprendre ?", "elle peut continuer à travailler ?"])
+      expect((await dire(dite, suite)).texte).not.toMatch(/^(?:Oui|Seulement si la plaie est petite)/);
+  });
+  it("ne prend pas une coupure d'eau ou de cheveux pour une blessure", async () => {
+    for (const q of ["L'eau s'est coupée, ça ne coule plus", "Mon serveur s'est coupé les cheveux"])
+      expect((await dire(q)).titre).not.toMatch(/coupure grave/);
   });
 });

@@ -967,7 +967,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "contrats?|passages?|societe|technicien|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
+      "nids?|contrats?|passages?|societe|technicien|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
     ),
     dit: {
       titre: "Un nuisible au restaurant",
