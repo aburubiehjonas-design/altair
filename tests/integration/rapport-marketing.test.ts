@@ -11,6 +11,7 @@ import {
   runMonthlyMarketingReports,
   setMonthlyReport,
 } from "@/lib/services/marketing/monthly-report";
+import { marketingToday } from "@/lib/services/marketing/today";
 import { reportLines } from "@/lib/marketing/monthly-report";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -35,8 +36,8 @@ async function review(rating: number, reviewedOn: string, replied = false) {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Mois");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Mois", "owner", ["haccp", "rh", "achats", "marketing"]);
+  B = await makeTenant("Autre", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Mois SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Mois" })).id;
 });
@@ -266,6 +267,23 @@ describe("rapport marketing du mois", () => {
     expect(await runMonthlyMarketingReports("2027-01-01", "09:00", null)).toEqual({ sent: 0, skipped: 1 });
     await db.update(M).set({ allEstablishments: true }).where(mine);
     await setMonthlyReport(A.ctx, est, false);
+  });
+
+  it("compte bloqué : plus aucun chiffre ne lui part, et « Aujourd'hui » le dit (C04-363, C04-364)", async () => {
+    const U = schema.users;
+    const told = async () =>
+      (await marketingToday(A.ctx, est, "2027-01-05")).alerts.filter((a) => a.text.startsWith("Résumé du mois"));
+    await setMonthlyReport(A.ctx, est, true);
+    await db
+      .update(schema.reputationSettings)
+      .set({ monthlyReportLast: null })
+      .where(eq(schema.reputationSettings.establishmentId, est));
+    expect(await told()).toEqual([]);
+    await db.update(U).set({ disabledAt: new Date() }).where(eq(U.id, A.userId));
+    expect(await runMonthlyMarketingReports("2027-01-05", "09:00", null)).toEqual({ sent: 0, skipped: 1 });
+    expect((await monthlyReportSetting(A.ctx, est)).receives).toBe(false);
+    expect(await told()).toMatchObject([{ href: `/marketing-aujourdhui/rapport?e=${est}` }]);
+    await db.update(U).set({ disabledAt: null }).where(eq(U.id, A.userId));
   });
 
   it("organisation de démonstration : jamais d'envoi", async () => {

@@ -1729,4 +1729,21 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     words: ["délai de livraison", "livré le jour même", "livraison le lendemain", "jours de livraison"],
     pages: ["/fournisseurs/[id]"],
   },
+  {
+    slug: "completer-le-cout-dun-plat",
+    area: "achats",
+    title: "Le coût d'un plat ne s'affiche plus",
+    steps: [
+      "Touchez le plat pour ouvrir sa fiche, puis descendez à la liste des ingrédients.",
+      "Cherchez l'ingrédient sans prix, ou les mots Coût inconnu en orange : la phrase dit ce qui manque.",
+      "Ouvrez ce produit dans vos stocks et complétez-le : son prix, son unité ou sa contenance.",
+      "Revenez sur la fiche du plat : le coût et la marge sont calculés de nouveau.",
+    ],
+    tip: "Souvent, la recette compte en grammes et le produit s'achète au carton : écrivez ce que contient un carton.",
+    href: "/menus",
+    open: "Fiches techniques",
+    needs: ["recipes.view", "recipes.manage"],
+    words: ["coût inconnu", "coût manquant", "coût incomplet", "marge ne s'affiche plus"],
+    pages: ["/menus/[id]"],
+  },
 ];

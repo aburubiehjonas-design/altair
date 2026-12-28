@@ -115,13 +115,20 @@ export async function saveSocialSettings(
   assertPermission(ctx, "marketing.manage");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const v = settingsSchema.parse(input);
-  const values = { ...v, updatedBy: ctx.userId, updatedAt: new Date() };
+  const values = { ...v, updatedAt: new Date() };
   await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `reseaux-reglages:${e.id}`);
+    const before = await getSocialSettings(ctx, e.id, tx as unknown as DB);
+    // Les publications automatiques partent avec les droits de `updatedBy`. Programmer une photo garde les hashtags et passait
+    // par ici : la personne en devenait responsable, et son départ les arrêtait toutes (C04-361).
+    const takesOver = v.autoPhotos !== before.autoPhotos || v.requireApproval !== before.requireApproval;
     await tx
       .insert(S)
-      .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
-      .onConflictDoUpdate({ target: S.establishmentId, set: values });
+      .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values, updatedBy: ctx.userId })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: { ...values, ...(takesOver ? { updatedBy: ctx.userId } : {}) },
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
 import { coversCompany } from "@/lib/services/core/scope";
 import { employerOf } from "@/lib/services/team/hr-documents";
+import { contractsOffered, viewOf } from "@/lib/modules/packs";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
@@ -48,8 +49,9 @@ export default async function AdminPage({
   // v0.298 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
   // Calculées sur les fiches déjà lues : une requête par restaurant ralentissait la page d'un grand groupe (C07-020).
   const companyOf = new Map(companies.map((c) => [c.id, c]));
+  // Sans RH & Planning, aucun contrat ne les réclame (C07-180).
   const contractNeeds = new Map(
-    canTeam
+    canTeam && contractsOffered(viewOf(s.org))
       ? ests.flatMap(({ e }) => {
           const company = companyOf.get(e.companyId);
           return company ? [[e.id, contractMentionsMissing(employerOf(e, company))] as const] : [];

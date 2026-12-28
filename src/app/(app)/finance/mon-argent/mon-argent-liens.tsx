@@ -72,7 +72,7 @@ export function MoneyLinksSection({
             <tbody>
               {links.marketing.map((m) => {
                 const sh =
-                  m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
+                  m.spendHt && m.revenueHt && Money.of(m.revenueHt).amount.gt(0)
                     ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
                     : null;
                 return (
