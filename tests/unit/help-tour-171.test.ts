@@ -54,6 +54,7 @@ describe("aide : retours du contre-audit (CA17-09)", () => {
     "le chef n'a pas validé ma demande",
     "mon arrêt maladie n'est pas encore validé",
     "mon document n'est pas encore validé",
+    "ma semaine de vacances n'est pas encore validée",
   ])("« %s » ne parle pas d'heures", (q) => expect(salarie(q).missing ?? "").not.toContain("Vos heures restent"));
   it.each([
     "mes heures ne sont pas validées",
@@ -74,6 +75,7 @@ describe("aide : retours du contre-audit (CA17-09)", () => {
     "je finis à 1h et je reprends à 10h",
     "je finis à 23h30 et je recommence à 8h",
     "je finis à minuit et je reprends à 9h",
+    "il finit à minuit et reprend à 8h",
   ])("« %s » : la nuit est courte", (q) => {
     expect(salarie(q).missing).toContain("11 heures");
     expect(searchHelp(q, gerant).missing).toContain("11 heures");
