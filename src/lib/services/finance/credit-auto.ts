@@ -17,7 +17,7 @@ import {
   teamMailConfig,
   type MailConfig,
 } from "@/lib/services/core/mail";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { creditMailboxes } from "@/lib/purchasing/order-mailboxes";
 import {
   CreditRequestError,
   MAX_CREDIT_PHOTOS,
@@ -183,7 +183,7 @@ export async function emailCreditRequest(
   const r = await getCreditRequest(ctx, id, dbx);
   if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (r.req.status !== "open") throw new CreditRequestError("Cette demande a déjà été envoyée ou soldée.");
-  const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
+  const to = creditMailboxes(r.supplier);
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: await noBox(ctx.organizationId, dbx) };
@@ -262,7 +262,7 @@ export async function remindCreditRequest(
   if (r.req.status === "open") return emailCreditRequest(ctx, id, orgName, dbx);
   if (r.req.status !== "sent" && r.req.status !== "partial")
     throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
-  const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
+  const to = creditMailboxes(r.supplier);
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: await noBox(ctx.organizationId, dbx) };

@@ -13,6 +13,7 @@ import { suggestionFor } from "@/lib/services/core/search-suggest";
 import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
+import { avecOutilsPdf } from "@/lib/search/outils-pdf";
 import { helpGroup, missingAnswer } from "@/lib/help";
 import { ruleTitle } from "@/lib/help/regle-connue";
 import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
@@ -53,8 +54,10 @@ export async function quickSearchAction(raw: string): Promise<{
   ]);
   const french = enFrancais(q);
   const words = french ?? q;
-  const pages = searchPages(menu, words, (permission) =>
-    hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
+  const pages = avecOutilsPdf(
+    searchPages(menu, words, (permission) => hasPermission(ctx, permission as Parameters<typeof hasPermission>[1])),
+    words,
+    menu,
   );
   const help = helpGroup(words, guides);
   const open = openSearchGroups(

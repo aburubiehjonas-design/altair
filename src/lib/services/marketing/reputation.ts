@@ -816,13 +816,13 @@ export async function listReviews(
   let total: number;
   if (theme || q) {
     // Les thèmes viennent du texte (mots-clés) : filtrés ici, comme la recherche, sur les avis du filtre choisi.
-    const matching = enrich(await base()).filter(
-      (r) =>
-        (!theme || r.themes.includes(theme)) &&
-        (!q || trouveMots(`${r.author ?? ""}\n${r.text ?? ""}\n${r.replyText ?? ""}`, q)),
+    // La recherche d'abord : relire les thèmes de tous les avis coûtait plus d'une seconde sur 40 000 avis.
+    const found = (await base()).filter(
+      ({ r }) => !q || trouveMots(`${r.author ?? ""}\n${r.text ?? ""}\n${r.replyText ?? ""}`, q),
     );
+    const matching = theme ? found.filter(({ r }) => themesOf(r.text).includes(theme)) : found;
     total = matching.length;
-    rows = matching.slice(offsetFor(total), offsetFor(total) + perPage);
+    rows = enrich(matching.slice(offsetFor(total), offsetFor(total) + perPage));
   } else {
     const [count] = await dbx
       .select({ n: sql<number>`count(*)::int` })

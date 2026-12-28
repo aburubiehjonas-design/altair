@@ -94,6 +94,13 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
     expect(drafts()).toEqual([]);
     expect(drafts("n1")).toEqual([["Actualité Google à valider", "/reputation/actualites/n1"]]);
     expect(drafts("n1", "n2")).toEqual([["2 actualités Google à valider", "/reputation/actualites?e=e1"]]);
+    // Retenue à son heure : il reste un jour, et c'est dit (C04-377).
+    const delay = (...late: boolean[]) =>
+      fromMarketingWaiting({ ...none, newsToApprove: late.map((l, i) => ({ id: `n${i}`, late: l })) }, place)[0]!
+        .detail;
+    expect(delay(false)).toBe("sans votre accord avant l'heure prévue, rien n'est publié");
+    expect(delay(true)).toBe("l'heure prévue est passée : sans votre accord sous 24 h, rien n'est publié");
+    expect(delay(true, false)).toBe("heure passée pour 1 : sans votre accord sous 24 h, rien n'est publié");
     // Des échecs sur les deux réseaux : une ligne par page où les corriger (C04-277).
     expect(
       fromMarketingWaiting(

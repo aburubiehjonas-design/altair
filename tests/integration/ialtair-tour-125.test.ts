@@ -1,7 +1,8 @@
-/** IA.LTAIR : questions neuves du tour 125. */
+/** IA.LTAIR : questions neuves des tours 125 à 131. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
+import { lireQuestion } from "@/lib/ialtair/intentions";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
@@ -234,12 +235,17 @@ describe("une personne prise ou écrasée (CA15-230)", () => {
     "Quelqu'un est écrasé sous une étagère",
     "Une étagère est tombée sur Karim",
     "Le frigo est tombé sur un livreur",
+    "Une palette est tombée sur Karim, il est coincé dessous",
+    "Une étagère est tombée sur Karim ce matin",
+    "Le four a basculé sur le commis et il est bloqué",
     "Un commis est bloqué sous une palette",
     "Je suis bloqué sous une palette",
     "Un client s'est fait écraser par une étagère",
   ])("%s", async (q) => expect((await dire(q)).titre).toBe("Une personne écrasée ou coincée sous un objet"));
   it.each([
     "La trancheuse est tombée en panne",
+    "Un carton est tombé sur le sol",
+    "La porte du four est bloquée",
     "Une photo prise dans la cuisine",
     "On est coincés entre deux services",
     "Je suis écrasé par les charges",
@@ -250,4 +256,131 @@ describe("une personne prise ou écrasée (CA15-230)", () => {
   ])("sans accident : %s", async (q) => expect((await dire(q)).titre).not.toMatch(/Une personne/));
   it("garde le midi et le soir d'un jour précis", async () =>
     expect((await dire("ticket moyen le midi contre le soir le samedi en novembre")).titre).toMatch(/soir/));
+});
+
+describe("réponses gardées après la reprise de main", () => {
+  it.each([
+    [["combien de personnel pour samedi"], /Proposition de planning/],
+    [["CA vacances de février"], /Chiffre d'affaires/],
+    [["mon assurance est payée ce mois-ci ?"], /^Charges|^Assurance/],
+    [["combien il reste à la fin du mois"], /Résultat/],
+    [["Je prévois quel CA en mars à la brasserie ?", "ce sera mieux que cette année ?"], /Prévision/],
+    [["Ça va mieux que l'année dernière ?"], /^Chiffre d'affaires/],
+    [["Un verre est cassé, tout est par terre"], /^(?!Une personne)/],
+    [["Un client casse tout"], /Une personne violente/],
+    [["Il casse tout dans la salle"], /Une personne violente/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("garde une prévision pour un mois à venir", () =>
+    expect(lireQuestion("CA en mars prochain").intentions).toEqual(["prevision_ca"]));
+});
+
+describe("tour 129", () => {
+  it.each([
+    [["Échéances de janvier"], /Prochaines dates à payer/],
+    [["Mon cuisinier fait trop de gaspillage"], /Réduire le gaspillage/],
+    [["Il reste combien de jours de congés à Karim ?", "il peut les poser en janvier ?"], /dates de congés/],
+    [["Un serveur ne veut pas couper ses cheveux"], /Cheveux/],
+    [["Je peux faire travailler quelqu'un le 25 décembre ?"], /jour férié/],
+    [["Un livreur me demande de signer sans vérifier"], /Signer une livraison/],
+    [["Quelle est ma marge sur les boissons ?", "et sur la cuisine ?"], /Marge d'une famille/],
+    [["Il faut que je change mes prix quand ?"], /Quand changer ses prix/],
+    [["Mon apprenti a 17 ans, il peut finir à minuit ?", "et à 18 ans ?"], /18 ans/],
+    [["Comment je peux faire venir plus de monde le mardi ?"], /Remplir un service/],
+    [["Un salarié m'a menti sur son CV"], /mensonge/],
+    [["Le chef veut une augmentation de 200 euros", "ça me coûte combien par an ?"], /augmentation/],
+    [["Mon assureur demande la facture du four"], /Retrouver une facture/],
+    [["On peut ouvrir demain si on n'est que trois ?"], /équipe réduite/],
+    [["Je peux imposer une tenue à mes serveurs ?"], /Imposer une tenue/],
+    [["Un client veut privatiser la terrasse samedi", "je lui demande combien d'acompte ?"], /groupe|privatisation/i],
+    [["Un client a trouvé un cheveu"], /trouvé quelque chose/],
+    [["La prime de fin d'année"], /^(?!Primes versées)/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("compte les primes notées, et non les ventes", async () => {
+    const vide = await dire("Combien j'ai donné de primes l'an dernier ?");
+    expect([vide.titre, vide.certitude]).toEqual(["Primes versées", "absente"]);
+    const [e] = await db.select().from(schema.employees).limit(1);
+    await db.insert(schema.payrollBonuses).values({
+      organizationId: T.org.id,
+      establishmentId: e!.establishmentId!,
+      employeeId: e!.id,
+      date: "2026-12-10",
+      label: "Prime de service",
+      amountGross: "150.50",
+      createdBy: T.ctx.userId,
+    });
+    const b = await dire("Combien j'ai donné de primes cette année ?");
+    expect(b.texte).toMatch(/1 prime notée pour 1 personne : 150,50/);
+  });
+});
+
+describe("tour 130", () => {
+  it.each([
+    [["Une caisse de vin est tombée sur le pied de Karim"], /personne blessée/],
+    [["Le frigo est tombé sur la jambe de Paul"], /personne blessée/],
+    [["Un carton est tombé sur la tête de Léa"], /personne blessée/],
+    [["La trappe est retombée sur les doigts de Marie"], /personne blessée/],
+    [["Une étagère est tombée sur Karim"], /écrasée ou coincée/],
+    [["Le frigo est tombé en panne"], /froid en panne/],
+    [["De l'eau tombe sur la tête des clients"], /fuite d'eau/],
+    [["La nappe est tombée sur les genoux du client"], /^(?!.*blessée)/],
+    [["Peut-on ouvrir à 2 en salle le midi"], /équipe réduite/],
+    [["Un salarié qui ment sur son CV"], /mensonge/],
+    [["Quel est le plat que personne ne commande ?"], /moins vendus/],
+    [["Mon serveur a cassé dix assiettes aujourd'hui"], /vaisselle cassée/],
+    [["On m'a livré du bœuf au lieu du veau", "je garde ou je renvoie ?"], /livraison qui ne correspond pas/],
+    [["Combien de pauses pour un shift de 7 heures ?"], /^Pause$/],
+    [["Le comptable me réclame les relevés de banque"], /relevés de banque/],
+    [["J'ai besoin d'un plongeur ce soir"], /service proche/],
+    [["Un inspecteur du travail arrive demain", "qu'est-ce qu'il va regarder ?"], /Contrôle du travail/],
+    [["Mon commis ne sait pas couper les légumes"], /geste de métier/],
+    [["Le pain coûte trop cher", "je le fais moi-même ?"], /Faire son pain/],
+    [["Le lave-vaisselle ne chauffe plus", "on fait comment ce soir ?"], /vaisselle/],
+    [["Qui a fait la caisse hier ?"], /Qui a fait la caisse/],
+    [["Je dois garder les bons de livraison combien de temps ?"], /bons de livraison/],
+    [["Je dois garder les bons de livraison combien de temps ?", "et les tickets de caisse ?"], /Garder les factures/],
+    [["Peut-on resservir le pain non mangé ?"], /revient de table/],
+    [["Quel plat faire avec mes restes de poulet ?"], /Cuisiner les restes/],
+    [["Comment je fais pour savoir si mon équipe est contente ?"], /équipe va bien/],
+    [["Quel est le salaire du chef ?", "et du second ?"], /Salaire d'une personne/],
+    [["Combien de factures j'ai reçues ce mois-ci ?", "et payées ?"], /Factures à payer/],
+    [["Je veux donner une prime de Noël", "combien ça me coûte pour 300 euros ?"], /Coût d'une prime/],
+    [["Dois-je mettre l'origine de la viande sur la carte ?"], /origine des viandes/],
+    [["Dois-je mettre l'origine de la viande sur la carte ?", "et pour le poisson ?"], /origine du poisson/],
+    [["Mon poulet vient de quel pays ?"], /^(?!L'origine des viandes)/],
+    [["Faut-il un contrat pour un stagiaire de 3 jours ?"], /convention de stage/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});
+
+describe("tour 131", () => {
+  it.each([
+    [["Mes ventes d'alcool montent ou baissent ?", "et les softs ?"], /boissons sans alcool/],
+    [["Combien de salariés ont plus de 35 heures cette semaine ?"], /Heures de travail/],
+    [["Combien de salariés ont plus de 35 heures cette semaine ?", "c'est qui ?"], /Heures de travail/],
+    [["Mon fournisseur de légumes est trop cher", "tu connais un moins cher ?"], /Changer de fournisseur/],
+    [["Le personnel me coûte trop cher", "je peux baisser les heures ?"], /Changer le salaire ou les horaires/],
+    [["Un salarié est arrivé 30 minutes en retard", "et s'il recommence ?"], /se répètent/],
+    [["Quel est mon ticket moyen ?", "de combien il a bougé depuis janvier ?"], /Ticket moyen, mois par mois/],
+    [["Une caution pour un local, c'est combien de mois ?"], /dépôt de garantie/],
+    [["Un client dit qu'il a été malade après avoir mangé chez nous", "je garde quoi comme preuve ?"], /malade/],
+    [["Je peux ouvrir jusqu'à quelle heure ?", "et la terrasse ?"], /terrasse/],
+    [["Mon apprenti rate les cours", "l'école m'a appelé"], /apprenti absent/],
+    [["Combien coûte mon plat du jour ?", "je le vends combien ?"], /Calculer le prix/],
+    [["Je veux faire une carte plus courte"], /longueur de la carte/],
+    [["Je veux faire une carte plus courte", "j'enlève quoi ?"], /moins vendus/],
+    [["Ma terrasse est vide"], /terrasse vide/],
+    [["Je dois mettre combien de côté pour les impôts ?"], /Impôt sur les bénéfices/],
+    [["Un salarié veut passer à temps partiel", "je suis obligé d'accepter ?"], /Refuser un temps partiel/],
+    [["Une table est partie sans payer", "je fais payer le serveur ?"], /Casse ou perte par un salarié/],
+    [["On m'a facturé deux fois", "je paie quand même ?"], /facture qui ne correspond pas/],
+    [["Je dois faire quoi à la fin de l'année ?"], /fin de l'année/],
+    [["Un client en fauteuil roulant veut réserver"], /handicapée/],
+    [["Combien j'ai de personnes en CDI ?", "et en CDD ?"], /Effectif/],
+    [["Combien j'ai de personnes en CDI ?", "et en CDD ?", "qui finit bientôt ?"], /Contrats qui se terminent/],
+    [["On me propose une borne de commande"], /borne de commande/],
+    [["Quelles sont les règles pour les toilettes ?"], /Toilettes du restaurant/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("garde le jour demandé pour dire si l'équipe suffit", async () => {
+    const b = await dire("Qui est en repos demain ?", "et après-demain ?", "on est assez ?");
+    expect(JSON.stringify(b)).toMatch(/26 décembre|2026-12-26/);
+  });
 });

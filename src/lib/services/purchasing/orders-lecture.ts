@@ -4,14 +4,7 @@ import { reusableComment } from "@/lib/purchasing/order-note";
 import { archivedNote, isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { orderPack, amountInCurrentPack } from "@/lib/purchasing/pack-count";
-import {
-  dayAdd,
-  MAX_COVERAGE_DAYS,
-  stillComingFrom,
-  hasRhythm,
-  isDeliverable,
-  earliestDelivery,
-} from "@/lib/purchasing/order-day";
+import { dayAdd, MAX_COVERAGE_DAYS, hasRhythm, isDeliverable, earliestDelivery } from "@/lib/purchasing/order-day";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
@@ -22,12 +15,13 @@ import {
 } from "@/lib/services/purchasing/purchases-commun";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { z } from "zod";
-import { sql, eq, and, isNotNull, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
+import { sql, eq, and, isNotNull, isNull, inArray, desc, asc, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import { type PriceSource } from "@/lib/services/purchasing/stock";
@@ -392,21 +386,7 @@ export async function supplierCatalogUnchecked(
     );
   const boughtIds = new Set(bought.map((b) => b.itemId!));
   const levels = await stockLevels(ctx, o.establishmentId, {}, dbx);
-  const open = await dbx
-    .select({ itemId: schema.purchaseOrderLines.itemId, quantity: schema.purchaseOrderLines.quantity })
-    .from(schema.purchaseOrderLines)
-    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        eq(schema.purchaseOrders.establishmentId, o.establishmentId),
-        inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
-        gte(schema.purchaseOrders.expectedDate, stillComingFrom(today())),
-        o.id ? ne(schema.purchaseOrders.id, o.id) : undefined,
-      ),
-    );
-  const incoming = new Map<string, D>();
-  for (const r of open) incoming.set(r.itemId, (incoming.get(r.itemId) ?? new D(0)).plus(r.quantity));
+  const incoming = await incomingQuantities(ctx, o.establishmentId, today(), { exceptOrderId: o.id }, dbx);
   const [sup] = await dbx
     .select({ name: schema.suppliers.name })
     .from(schema.suppliers)

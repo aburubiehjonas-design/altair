@@ -18,7 +18,7 @@ import {
   buildSessions,
   parisHHMM,
   serviceDay,
-  allowedNext,
+  phoneNext,
   punchDayCandidates,
   resolvePunchDay,
   type ClockKind,
@@ -68,6 +68,8 @@ export type KioskCard = {
   /** Début d'un shift du jour déjà fini sans aucun pointage (AP-12), sinon null. */
   missed: string | null;
   next: ClockKind[];
+  /** Départ d'hier jamais pointé (appli Planning, tour 129) : l'arrivée du jour est proposée aussi. */
+  eve: boolean;
   mealTaken: boolean | null;
 };
 
@@ -181,7 +183,7 @@ export async function kioskBoard(
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
       }),
-      next: allowedNext((last?.kind ?? null) as ClockKind | null),
+      ...phoneNext((last?.kind ?? null) as ClockKind | null, myDay, now),
       mealTaken: lastOut?.mealTaken ?? null,
     });
   }

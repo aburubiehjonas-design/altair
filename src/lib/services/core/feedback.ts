@@ -442,7 +442,12 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
     .select({ n: sql<number>`count(*)::int` })
     .from(N)
     .where(
-      and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt), alertesLisibles(ctx)),
+      and(
+        eq(N.organizationId, ctx.organizationId),
+        eq(N.userId, ctx.userId),
+        isNull(N.readAt),
+        await alertesLisibles(ctx, dbx),
+      ),
     );
   return Number(r?.n ?? 0);
 }
@@ -490,7 +495,7 @@ async function noLongerMine(userId: string, dbx: DB): Promise<Set<string>> {
   const out = new Set<string>();
   for (const { org } of orgs) {
     const ctx = await loadAccessContext(userId, org, dbx);
-    const readable = ctx ? alertesLisibles(ctx) : sql`false`;
+    const readable = ctx ? await alertesLisibles(ctx, dbx) : sql`false`;
     if (!readable) continue;
     const rows = await dbx
       .select({ id: N.id })
@@ -556,7 +561,7 @@ export async function listNotifications(
   dbx: DB = defaultDb,
 ) {
   const N = schema.notifications;
-  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), alertesLisibles(ctx));
+  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), await alertesLisibles(ctx, dbx));
   const perPage = opts.perPage ?? NOTIFICATIONS_PER_PAGE;
   const [c] = await dbx
     .select({

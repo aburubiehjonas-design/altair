@@ -32,6 +32,7 @@ describe("tableaux des Achats au téléphone", () => {
       est: "e",
       rows: [row("Basilic", "botte", "catalogue"), row("Beurre", "kg", "facture")],
       own: new Map(),
+      incoming: new Map(),
       noInventory: true,
       withLevels: false,
     } as unknown as Parameters<typeof TableauDuStock>[0];

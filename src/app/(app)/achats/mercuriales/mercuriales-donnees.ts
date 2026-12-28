@@ -13,6 +13,7 @@ import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-libra
 import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform/platform-catalog";
 import { productsWithoutVat } from "@/lib/services/purchasing/product-vat-fill";
 import { param } from "@/lib/web/params";
+import { groupBy } from "@/lib/cache/memo";
 import { ALL_MAX, PAGE, shownLines } from "@/lib/purchasing/mercuriale-pages";
 
 /** Page Mercuriales : tout ce qu'elle affiche, lu une seule fois. */
@@ -96,14 +97,19 @@ export async function mercurialesData(
     if (l) l.push(r);
     else byItem.set(r.offer.itemId, [r]);
   }
+  // Toutes les offres du produit, même celles que la recherche ou le fournisseur choisi laisse de côté (CMD-366).
+  const allByItem = groupBy(offers, (o) => o.offer.itemId);
   const products = [...byItem.values()].map((list) => {
     const sorted = [...list].sort(
       (a, b) =>
         Number(!!a.offer.hiddenAt) - Number(!!b.offer.hiddenAt) ||
         (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1),
     );
-    return { best: sorted[0]!, count: list.length, hidden: list.filter((x) => x.offer.hiddenAt).length };
+    const every = allByItem.get(sorted[0]!.offer.itemId) ?? list;
+    return { best: sorted[0]!, count: every.length, hidden: every.filter((x) => x.offer.hiddenAt).length };
   });
+  /** Des offres sont écartées : le prix montré n'est pas forcément le meilleur du produit. */
+  const partial = products.some((p) => p.count > byItem.get(p.best.offer.itemId)!.length);
   const total = view === "produits" ? products.length : rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1), pages);
@@ -172,6 +178,7 @@ export async function mercurialesData(
     pageProducts,
     pageRows,
     pages,
+    partial,
     per,
     perRestaurant,
     rows,

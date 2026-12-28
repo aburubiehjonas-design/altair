@@ -10,3 +10,7 @@ export function orderMailboxes(s: { orderEmail?: string | null; email?: string |
   const e = s.email?.trim().toLowerCase();
   return e ? [e] : [];
 }
+
+/** Adresse qui reçoit les demandes d'avoir : l'e-mail de la fiche, à défaut la boîte « commandes » du fournisseur. */
+export const creditMailboxes = (s: { orderEmail?: string | null; email?: string | null }): string[] =>
+  orderMailboxes({ orderEmail: s.email ? null : s.orderEmail, email: s.email });

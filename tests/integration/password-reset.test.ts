@@ -1,11 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { login } from "@/lib/services/core/auth";
+import { requestMeta, setDeviceCookie } from "@/lib/auth/session";
+import { MAX_FAILED_LOGINS, THROTTLE_MAX_FAILURES, login } from "@/lib/services/core/auth";
 import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
 import { inviteMember, listMembers, memberResetLink } from "@/lib/services/account/members";
+import { reconnaitreSiReseauBloque } from "@/lib/web/retenir-appareil";
 import {
+  MotDePasseDejaBon,
   PLATFORM_RESET_MAX_PER_ORG_HOUR,
   completePasswordReset,
   requestPasswordReset,
@@ -14,6 +17,13 @@ import {
 import { PLATFORM_RESET_KIND } from "@/lib/services/core/mail";
 import { canResend, deliverOutbox, recentMails, scrubExpiredLinks } from "@/lib/services/core/mail-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+vi.mock("@/lib/auth/session", () => ({
+  readDeviceToken: vi.fn(async () => null),
+  requestMeta: vi.fn(),
+  setDeviceCookie: vi.fn(),
+}));
+vi.mock("@/lib/web/mail-after", () => ({ deliverAfterResponse: vi.fn() }));
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 const META = { ip: "203.0.113.50", userAgent: "vitest" };
@@ -149,6 +159,34 @@ describe("mot de passe oublié", () => {
     expect(await essai("MarmiteApresOrage-42")).toBe("changé");
     // Le nouveau mot de passe remet le compteur à zéro.
     expect(await db.select().from(T).where(eq(T.kind, "account_password"))).toEqual([]);
+  });
+
+  it("lien ouvert avec le bon mot de passe : la connexion refusée par les essais d'avant s'ouvre (C14-280)", async () => {
+    const wifi = { ip: "198.51.100.90", userAgent: null };
+    const mdp = "MarmiteApresOrage-42";
+    for (let i = 0; i < MAX_FAILED_LOGINS; i++) await login("rafale@test.local", "mauvais", wifi);
+    expect(await login("rafale@test.local", mdp, wifi)).toMatchObject({ ok: false, reason: "locked" });
+    const m = (await listMembers(A.ctx)).find((x) => x.email === "rafale@test.local")!;
+    const { token } = await memberResetLink(A.ctx, m.id);
+    await expect(completePasswordReset(token, mdp, wifi)).rejects.toBeInstanceOf(MotDePasseDejaBon);
+    expect((await login("rafale@test.local", mdp, wifi)).ok).toBe(true);
+  });
+
+  it("Wi-Fi bloqué par les essais des autres : l'appareil du nouveau mot de passe est reconnu et passe (C14-280)", async () => {
+    const wifi = { ip: "198.51.100.91", userAgent: null };
+    vi.mocked(requestMeta).mockResolvedValue(wifi);
+    vi.mocked(setDeviceCookie).mockClear();
+    const mdp = "MarmiteApresOrage-42";
+    const m = (await listMembers(A.ctx)).find((x) => x.email === "rafale@test.local")!;
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, m.email));
+    // Connexion libre : rien n'est retenu.
+    await reconnaitreSiReseauBloque(u!.id);
+    expect(setDeviceCookie).not.toHaveBeenCalled();
+    for (let i = 0; i < THROTTLE_MAX_FAILURES; i++) await login(`collegue${i}@test.local`, "mauvais", wifi);
+    expect(await login(m.email, mdp, wifi)).toMatchObject({ ok: false, reason: "throttled" });
+    await reconnaitreSiReseauBloque(u!.id);
+    const deviceToken = vi.mocked(setDeviceCookie).mock.calls[0]![0];
+    expect((await login(m.email, mdp, { ...wifi, deviceToken })).ok).toBe(true);
   });
 
   it("lien donné par l'administrateur pour un membre déjà connecté", async () => {

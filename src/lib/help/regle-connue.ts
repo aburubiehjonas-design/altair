@@ -143,7 +143,7 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
     dit: {
       titre: "Quand payer l'URSSAF",
       texte:
-        "Moins de 50 salariés : chaque mois, le 15 au plus tard. À partir de 50 salariés, c'est en général le 5. Moins de 11 salariés ? Vous pouvez choisir de payer tous les trois mois : demandez-le avant le 31 décembre pour l'année suivante.",
+        "Moins de 50 salariés : chaque mois, le 15 au plus tard. À partir de 50 salariés, c'est en général le 5. Moins de 11 salariés ? Vous pouvez choisir de payer tous les trois mois : demandez-le à l'URSSAF.",
       source: {
         label: "Service-Public, cotisations des salariés",
         url: "https://entreprendre.service-public.gouv.fr/vosdroits/F24013",

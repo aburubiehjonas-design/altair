@@ -269,7 +269,9 @@ export function fromGoogleSpecialHours(specialHours: unknown): SpecialDay[] {
 export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
   const addr = obj(o.storefrontAddress),
     cats = obj(o.categories);
-  const lines = Array.isArray(addr.addressLines) ? (addr.addressLines as unknown[]).map(String) : [];
+  const lines = Array.isArray(addr.addressLines)
+    ? (addr.addressLines as unknown[]).filter((l): l is string => typeof l === "string")
+    : [];
   return {
     title: str(o.title) || null,
     address:
@@ -320,8 +322,11 @@ function catRef(v: unknown): CategoryRef | null {
 /** Date Google {year, month, day?} → « AAAA-MM-JJ » / « AAAA-MM ». */
 function fromDate(v: unknown): string {
   const d = obj(v);
-  if (!num(d.year) || !num(d.month)) return "";
-  return `${d.year}-${pad(num(d.month))}${num(d.day) ? `-${pad(num(d.day))}` : ""}`;
+  const [y, m, day] = [num(d.year), num(d.month), num(d.day)];
+  // Une date que le calendrier ne connaît pas est ignorée : elle empêchait d'ouvrir toute la fiche.
+  const last = new Date(Date.UTC(y, m, 0, 12)).getUTCDate();
+  if (!(y >= 1000 && y <= 9999 && m >= 1 && m <= 12 && day >= 0 && day <= last)) return "";
+  return `${y}-${pad(m)}${day ? `-${pad(day)}` : ""}`;
 }
 const DATE_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
 function toDate(s: string, needDay: boolean) {

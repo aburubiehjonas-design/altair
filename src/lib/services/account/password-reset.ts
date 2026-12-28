@@ -39,6 +39,12 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 export class ResetError extends DomainError {}
+/** Le mot de passe tapé est déjà le bon : la personne a prouvé qui elle est, son appareil peut être reconnu. */
+export class MotDePasseDejaBon extends ResetError {
+  constructor(readonly userId: string) {
+    super(SAME_PASSWORD);
+  }
+}
 export const RESET_EMAIL_MINUTES = 60;
 export const RESET_ADMIN_HOURS = 24;
 export const RESET_MAX_PER_HOUR = 3;
@@ -412,7 +418,11 @@ export async function completePasswordReset(
     .select({ hash: schema.users.passwordHash })
     .from(schema.users)
     .where(eq(schema.users.id, r.user.id));
-  if (now && (await verifyPassword(now.hash, password))) throw new ResetError(SAME_PASSWORD);
+  if (now && (await verifyPassword(now.hash, password))) {
+    // « Connectez-vous avec » : la connexion doit s'ouvrir, sinon elle refuse encore à cause des essais d'avant (C14-280).
+    await clearAccountFailures(r.user.id, dbx, [r.user.email, r.user.username], true);
+    throw new MotDePasseDejaBon(r.user.id);
+  }
   const passwordHash = await hashPassword(password);
   return dbx.transaction(async (tx) => {
     // Le compte d'abord, puis ses liens : même ordre que Mon compte, sinon deux gestes simultanés se bloquent.
@@ -454,6 +464,9 @@ export async function completePasswordReset(
       entityId: r.user.id,
       ip: meta.ip,
     });
-    return { mailOrganizationId: await noticeAccountChange(tx, r.user.id, { kind: "mot_de_passe" }, meta) };
+    return {
+      userId: r.user.id,
+      mailOrganizationId: await noticeAccountChange(tx, r.user.id, { kind: "mot_de_passe" }, meta),
+    };
   });
 }

@@ -9,6 +9,7 @@ import {
   formatPhone,
   tradeFromApe,
   tradeOf,
+  tradeOnChoice,
 } from "@/lib/administratif/directory";
 import { emergencyPdf } from "@/lib/administratif/emergency-pdf";
 import {
@@ -102,5 +103,29 @@ describe("fiches de poste", () => {
   });
   it("une ligne par tâche, sans puces ni lignes vides", () => {
     expect(linesOf("- Dresser\r\n\n • Servir  vite\n")).toEqual(["Dresser", "Servir vite"]);
+  });
+});
+
+describe("Société choisie dans l'annuaire public (C05-169)", () => {
+  const nothing = { filledTrade: "", urgent: false };
+  it("remplit le métier et l'urgence qui va avec", () => {
+    expect(tradeOnChoice({ trade: "", urgent: false }, "plomberie", nothing)).toEqual({
+      trade: "plomberie",
+      urgent: true,
+    });
+  });
+  it("suit la nouvelle société quand la première était la mauvaise", () => {
+    const first = { trade: "plomberie", urgent: true };
+    const byHand = { filledTrade: "plomberie", urgent: false };
+    expect(tradeOnChoice(first, "electricite", byHand).trade).toBe("electricite");
+    // Métier inconnu : à choisir, jamais celui d'une autre société.
+    expect(tradeOnChoice(first, null, byHand)).toEqual({ trade: "", urgent: false });
+  });
+  it("garde le métier et l'urgence choisis à la main", () => {
+    expect(tradeOnChoice({ trade: "gaz", urgent: false }, "plomberie", nothing)).toEqual({
+      trade: "gaz",
+      urgent: false,
+    });
+    expect(tradeOnChoice({ trade: "", urgent: true }, null, { filledTrade: "", urgent: true }).urgent).toBe(true);
   });
 });

@@ -3,21 +3,18 @@
 **28/12/2026 (v0.17800.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
 
 
+**28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
+**28/12/2026 (v0.3127.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
+**28/12/2026 (v0.3131.0)** : Google, tours 96 à 98 : un avis ou un chiffre illisible de Google n'arrête plus la lecture, textes publics sans double point, recherche dans les avis plus rapide.
 **28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.
 **28/12/2026 (v0.3095.0)** : HACCP, tours 105 à 107 : motif d'une livraison refusée dit partout, note du produit au dossier et à l'export, poste supprimé plus compté non fait, document jamais rangé dans un contrat remplacé (C01-399 à C01-403).
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
 **28/12/2026 (v0.3082.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 **28/12/2026 (v0.3090.0)** : Achats, audit 360° chantier 03, tours 95 à 99 : livraison lue dans les listes de fournisseurs, prix à l'unité, lien de retour, TVA et familles proposées (C03-378 à C03-387).
-
 **28/12/2026 (v0.3099.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
 **28/12/2026 (v0.3110.0)** : aide : la règle répond avant les guides, treize règles ajoutées, questions très courtes du salarié (audit 360°, tours 147 à 149).
-
-**28/12/2026 (v0.15980.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).
-
-**28/12/2026 (v0.15870.0)** : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
-
 **28/12/2026 (v0.3101)** : Google, tours 94 et 95 : avis étrangers très courts mieux compris, tests qui ne vieillissent plus.
 **28/12/2026 (v0.3080.0)** : Marketing, tours 111 à 113 : une fête ou un avis annoncé à la main après la préparation retient la publication automatique, jour de fermeture dit dans toutes les listes de publications.
 **28/12/2026 (v0.3069.0)** : Marketing, tours 108 à 110 : la fête, le plat ou l'avis que l'équipe vient de publier elle-même ne repart plus tout seul, photo retirée d'Instagram jamais reprise sur Xiaohongshu.
@@ -26,7 +23,6 @@
 **28/12/2026 (v0.3053.0)** : HACCP, tours 100 à 103 : lot noté à la réception sans date limite gardé au registre, lot rappelé dit sur la commande, DDM passée sans faux écart, export filtré coupé qui le dit, date limite et lot qui suivent un transfert, analyses de toute la période au dossier.
 **28/12/2026 (v0.3055.0)** : Achats, audit 360° chantier 03, tours 92 à 94 : colonnes des fichiers importés, colis nommé une seule fois, prix inconnu jamais exporté à 0 € (C03-372 à C03-377).
 **28/12/2026 (v0.3058.0)** : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
-
 **28/12/2026 (v0.3041.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
 
 **28/12/2026 (v0.3071.0)** : aide : photo d'une actualité, commentaires mis de côté, congés familiaux (audit 360°, tours 138 à 140).

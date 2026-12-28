@@ -4,6 +4,8 @@
  * valider » dans ses files habituelles, la relit, l'adapte et la valide ou la refuse. Rien ne part sans cette validation.
  * Le budget est un montant PRÉVU par établissement, additionné pour le groupe : ALTAIR ne dépense rien.
  */
+import { SUMMARY_MAX } from "@/lib/google-posts/rules";
+import { texteTropLong } from "@/lib/format/trop-long";
 import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -25,7 +27,7 @@ import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
 import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
 import { closedDays } from "@/lib/services/marketing/post-facts";
-import { parisDay } from "@/lib/social/rules";
+import { MAX_CAPTION, parisDay } from "@/lib/social/rules";
 import { draftCampaignSocialPost } from "@/lib/services/marketing/social";
 import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -68,6 +70,10 @@ export async function createGroupCampaign(
   const socialCaption = input.socialCaption?.trim()
     ? checkCampaignText(input.socialCaption, "Instagram / Facebook")
     : null;
+  if (googleText && googleText.length > SUMMARY_MAX)
+    throw new CampaignError(texteTropLong("Texte de l'actualité Google", googleText.length, SUMMARY_MAX));
+  if (socialCaption && socialCaption.length > MAX_CAPTION)
+    throw new CampaignError(texteTropLong("Texte Instagram / Facebook", socialCaption.length, MAX_CAPTION));
   if (!googleText && !socialCaption) throw new CampaignError("Écrivez une actualité Google ou une publication.");
   if (googleText) assertPermission(ctx, "reviews.manage");
   if (socialCaption && !input.mediaId) throw new CampaignError("Choisissez une photo pour Instagram / Facebook.");

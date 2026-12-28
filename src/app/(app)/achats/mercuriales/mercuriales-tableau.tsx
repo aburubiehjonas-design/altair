@@ -30,6 +30,7 @@ export function MercurialesTable({
   own,
   pageProducts,
   pageRows,
+  partial,
   per,
   perRestaurant,
   rows,
@@ -46,6 +47,7 @@ export function MercurialesTable({
   own: MercurialesData["own"];
   pageProducts: MercurialesData["pageProducts"];
   pageRows: MercurialesData["pageRows"];
+  partial: MercurialesData["partial"];
   per: MercurialesData["per"];
   perRestaurant: MercurialesData["perRestaurant"];
   rows: MercurialesData["rows"];
@@ -250,7 +252,7 @@ export function MercurialesTable({
               {view === "produits" ? (
                 <>
                   <th className="px-4 py-3 font-medium">Produit</th>
-                  <th className="px-3 py-3 font-medium">Meilleur prix HT</th>
+                  <th className="px-3 py-3 font-medium">{partial ? "Prix HT" : "Meilleur prix HT"}</th>
                   <th className="px-3 py-3 font-medium max-md:hidden">Fournisseur</th>
                   <th className="px-3 py-3 text-right font-medium max-md:hidden">Offres</th>
                 </>

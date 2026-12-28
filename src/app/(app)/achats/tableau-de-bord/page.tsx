@@ -112,7 +112,7 @@ export default async function PurchaseDashboardPage({
         <FigureCard figure={d.month} previous={d.monthLastYear} previousLabel="N-1" lowerIsBetter />
         <FigureCard figure={d.year} previous={d.yearLastYear} previousLabel="N-1" lowerIsBetter />
         <LienIci
-          href="/achats/receptions"
+          href={`/achats/receptions${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`}
           className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
           data-pending-orders
         >

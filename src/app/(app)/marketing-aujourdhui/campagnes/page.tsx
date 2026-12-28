@@ -74,7 +74,6 @@ export default async function GroupCampaignsPage({
                     google
                     id="c-google"
                     name="googleText"
-                    maxLength={1500}
                     className={area}
                     placeholder="Ce week-end chez {etablissement} à {ville} : …"
                   />
@@ -82,7 +81,7 @@ export default async function GroupCampaignsPage({
               )}
               <div>
                 <Label htmlFor="c-social">Instagram / Facebook (facultatif)</Label>
-                <HintedTextarea id="c-social" name="socialCaption" maxLength={2200} className={area} />
+                <HintedTextarea id="c-social" name="socialCaption" className={area} />
                 <fieldset className="mt-2 flex flex-wrap gap-4 text-sm">
                   <legend className="sr-only">Réseaux</legend>
                   {SOCIAL_NETWORKS.map((n) => (

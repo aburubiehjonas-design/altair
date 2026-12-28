@@ -62,7 +62,7 @@ afterAll(async () => {
 });
 
 it("stock exporté puis réimporté : mêmes produits, mêmes quantités, l'inconnu reste inconnu (C03-277)", async () => {
-  const csv = stockCsv(await stockLevels(A.ctx, est), new Map([[sup, "Grossiste ; Exemple"]]));
+  const csv = stockCsv(await stockLevels(A.ctx, est), new Map([[sup, "Grossiste ; Exemple"]]), new Map());
   expect(csv).toContain('"Grossiste ; Exemple"');
   const file = await readInventoryFile("stock.csv", new TextEncoder().encode(csv));
   const seen = await previewInventoryImport(A.ctx, file.rows);
@@ -71,7 +71,7 @@ it("stock exporté puis réimporté : mêmes produits, mêmes quantités, l'inco
 });
 
 it("sans le droit de voir les achats, le fournisseur n'est pas dans le fichier", async () => {
-  expect(stockCsv(await stockLevels(A.ctx, est), null)).not.toMatch(/ournisseur/);
+  expect(stockCsv(await stockLevels(A.ctx, est), null, new Map())).not.toMatch(/ournisseur/);
 });
 
 it("bouton « Exporter » du stock : le fichier téléchargé se réimporte tel quel (C03-277)", async () => {

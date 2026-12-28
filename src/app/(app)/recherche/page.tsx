@@ -14,6 +14,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
+import { avecOutilsPdf } from "@/lib/search/outils-pdf";
 import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
@@ -72,11 +73,15 @@ export default async function SearchPage({
   const central = isCentralPurchasing(s.user);
   const pages = family
     ? null
-    : searchPages(
-        menu,
+    : avecOutilsPdf(
+        searchPages(
+          menu,
+          words,
+          (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+          PAGES_LIMIT,
+        ),
         words,
-        (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
-        PAGES_LIMIT,
+        menu,
       );
   const help = family ? null : helpGroup(words, guides);
   const groups = openSearchGroups(
