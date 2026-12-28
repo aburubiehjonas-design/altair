@@ -48,6 +48,49 @@ describe("Tableau d'articles tenu à la main", () => {
     expect([Number(a!.unitPriceHt), Number(a!.packPriceHt)]).toEqual([3.2, 19.2]);
   });
 
+  // CA03-24 : 54 € le carton de 360 devenait 54 € la pièce.
+  const COMPTES: [string, number][] = [
+    ["360 pièces", 360],
+    ["Plateau de 30", 30],
+    ["Lot de 12", 12],
+    ["24 canettes", 24],
+    ["x24", 24],
+    ["Douzaine", 12],
+    ["2 douzaines", 24],
+    ["12/carton", 12],
+  ];
+  const TITRES = [
+    "Conditionnement;Prix unitaire HT",
+    "Conditionnement;Tarif",
+    "Conditionnement;Prix colis",
+    "Conditionnement;Prix HT",
+    "Unité;Tarif",
+  ];
+  it.each(COMPTES)("ramène à la pièce le prix de « %s », quel que soit le titre du prix", (cond, n) => {
+    for (const t of TITRES)
+      expect([t, lire(`Fournisseur;Désignation;${t}\nPomona;Article;${cond};54,00`)]).toEqual([
+        t,
+        [["Pomona", "Article", "pièce", 54 / n, `${n}.0000`]],
+      ]);
+    // « Unité : Colis » : la colonne « Conditionnement » dit ce qu'il contient.
+    expect(lire(`Fournisseur;Désignation;Unité;Conditionnement;Prix\nPomona;Article;Colis;${cond};54`)).toEqual([
+      ["Pomona", "Article", "pièce", 54 / n, `${n}.0000`],
+    ]);
+  });
+
+  it("garde le prix au kilo quand la colonne « Unité » le dit, et lit le poids du colis", () => {
+    const t = "Fournisseur;Désignation;Unité;Conditionnement;Prix\nPomona;Article;";
+    expect(lire(`${t}kg;Sac 25 kg;0,90`)).toEqual([["Pomona", "Article", "kg", 0.9, null]]);
+    expect(lire(`${t}Colis;Sac 25 kg;22,50`)).toEqual([["Pomona", "Article", "kg", 0.9, "25.0000"]]);
+  });
+
+  it("garde un prix au colis quand le contenu n'est pas écrit", () => {
+    for (const t of ["Unité;Prix", "Conditionnement;Tarif"])
+      expect(lire(`Fournisseur;Désignation;${t}\nPomona;Article;Colis;54`)).toEqual([
+        ["Pomona", "Article", "colis", 54, null],
+      ]);
+  });
+
   it("refuse un prix TTC au lieu de le prendre pour un prix d'achat", () => {
     expect(() => lire("Fournisseur;Produit;Prix TTC\nPrimeur;Oignon;2")).toThrow(/n'est pas un prix d'achat HT/);
   });

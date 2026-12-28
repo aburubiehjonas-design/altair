@@ -20,7 +20,8 @@ import {
   readSheets,
   scientificCell,
 } from "./price-list";
-import { readFileUnit } from "@/lib/purchasing/file-unit";
+import { isBareContainer, readFileUnit } from "@/lib/purchasing/file-unit";
+import { isMeasureUnit } from "@/lib/finance/stock";
 import { unitFromText } from "@/lib/purchasing/product-images";
 
 export type Sheet = { name: string; rows: string[][] };
@@ -526,6 +527,10 @@ export function readPackaging(
   if (eq && new D(eq).gt(1) && new D(eq).isInteger()) {
     return { unit: "pièce", packLabel: (l || "Colis").slice(0, 40), packSize: new D(eq).toFixed(4) };
   }
+  // « Douzaine », « 12/carton », « 2 douzaines » : le compte est écrit, le prix n'est pas celui d'une pièce (CA03-24).
+  const counted = readFileUnit(l);
+  const n = counted && !counted.each && !isMeasureUnit(counted.unit) ? (counted.count ?? counted.quantity) : "1";
+  if (n !== "1") return { unit: "pièce", packLabel: l.slice(0, 40), packSize: new D(n).toFixed(4) };
   return { unit: direct ?? (normalizeLabel(l) === "litre" ? "L" : "pièce"), packLabel: null, packSize: null };
 }
 
@@ -594,7 +599,8 @@ export function articlesFromPlainTable(table: string[][]): ArticleCandidate[] {
   if (hi < 0) return [];
   const header = table[hi]!;
   const cSup = headerIndex(header)(...ARTICLE_SUPPLIER),
-    cFam = headerIndex(header)("Catégorie", "Famille");
+    cFam = headerIndex(header)("Catégorie", "Famille"),
+    cPack = header.findIndex((c) => /^(conditionnement|cond|contenance|format)\b/.test(normalizeLabel(c)));
   // Une liste de fournisseurs n'a pas de colonne de prix ; la colonne du fournisseur n'est pas le nom d'un produit.
   const titles = header.map((c, i) => (i === cSup ? "" : c));
   if (!titles.some((c) => /\b(prix|tarif|pu|puht|prixht|p u)\b/.test(normalizeLabel(c)))) return [];
@@ -619,7 +625,15 @@ export function articlesFromPlainTable(table: string[][]): ArticleCandidate[] {
     const sup = r.place ? "" : cell(row, cSup);
     const name = (r.name ?? "").slice(0, 120);
     if (name.length < 2 || !sup || r.price === null) return [];
-    const p = readPackaging(r.unit ?? "", null, name);
+    // « Colis » sans contenu connu : un prix au colis, jamais à la pièce (CA03-24).
+    // Au tarif d'un seul fournisseur, « Carton de 6 » laisse le prix tel quel : chaque ligne s'y vérifie et la base se
+    // choisit. Ici rien ne se vérifie ligne par ligne : le contenu écrit fait le prix, comme sous « Prix HT ».
+    const pack = r.place ? "" : cell(row, cPack);
+    const sold =
+      !r.unit || (isBareContainer(r.unit) && pack && readPackaging(pack, null, name).packSize) ? pack : r.unit;
+    const p = isBareContainer(sold)
+      ? { unit: "colis", packLabel: null, packSize: null }
+      : readPackaging(sold, null, name);
     const price = new D(r.price);
     return [
       {
