@@ -881,6 +881,7 @@
 - [x] v0.3021.0 : Audit 360°, chantier 16, notifications, tours 157 à 159 : un avis client annoncé une seule fois, rappels automatiques réunis sur le téléphone, jours de pointage corrigés réunis (C16-299 à C16-301).
 - [x] v0.3030.0 : Audit 360°, chantier 16, notifications, tours 160 à 162 : la page ouverte par une notification montre l'élément dont elle parle (C16-302 à C16-305).
 - [ ] Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
+- [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).

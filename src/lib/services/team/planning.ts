@@ -2,7 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { tellLeaveRemoved } from "@/lib/services/team/alertes-salarie";
+import { tellLeaveRemoved, tellLeaveRestored } from "@/lib/services/team/alertes-salarie";
 import { logged } from "@/lib/fallback";
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { allFor } from "@/lib/db/concurrency";
@@ -484,6 +484,7 @@ export async function setAbsence(
       before: existing.length ? { absences: existing } : undefined,
       after: { from, until, kind: input.kind, part, ...(kept.length ? { kept } : {}) },
     });
+    await tellLeaveRestored(tx, ctx, e.id, days);
     return { kept, replaced: opts.keepExisting ? [] : strong, posted: posted.length };
   });
   // Congé payé posé sur un jour férié : compté comme un congé, le responsable en est averti (audit 360°, C02-011).
@@ -806,6 +807,12 @@ export async function moveAbsences(
         from.a.employeeId,
         rows.map((r) => r.a.date),
       );
+    await tellLeaveRestored(
+      tx,
+      ctx,
+      employeeId,
+      moves.map((m) => m.date),
+    );
     return { moved: moves.length, replaced };
   });
 }

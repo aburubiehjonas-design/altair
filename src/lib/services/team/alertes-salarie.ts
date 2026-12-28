@@ -3,7 +3,7 @@
  * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un compteur corrigé, un congé accepté retiré d'une
  * semaine pas encore publiée.
  */
-import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { jourParis } from "@/lib/format/date-heure";
@@ -86,6 +86,8 @@ export async function tellCounterCorrected(
 ) {
   const userId = await accountToTell(tx, ctx, employeeId);
   if (!userId) return;
+  // Plusieurs lignes saisies ou retirées à la suite : une seule alerte non lue par compteur (C16-309).
+  await settleNotifications(tx, ctx.organizationId, { kinds: [COUNTERS[counter].kind], userIds: [userId] });
   await dispatchNotification(tx, ctx.organizationId, [userId], {
     ...COUNTERS[counter],
     body: "Votre responsable a changé ce compteur à la main. Vérifiez-le dans Mes heures, et parlez-en ensemble s'il vous paraît faux.",
@@ -132,19 +134,10 @@ export async function removedLeaveDays(
   return out;
 }
 
-/**
- * Congé accepté puis retiré ou déplacé par le responsable. Une semaine déjà publiée a sa propre alerte (« Planning modifié ») ;
- * dans les autres, le salarié gardait « acceptée » et pouvait réserver son voyage. Le motif n'est jamais écrit.
- */
-export async function tellLeaveRemoved(tx: Tx, ctx: AccessContext, employeeId: string, dates: readonly string[]) {
-  const today = jourParis();
-  const days = [...new Set(dates)].filter((d) => d >= today).sort();
-  if (!days.length) return;
-  const userId = await accountToTell(tx, ctx, employeeId);
-  if (!userId) return;
-  const A = schema.absenceRequests,
-    NT = schema.planningNotices;
-  const requests = await tx
+/** Demandes acceptées qui touchent ces jours, déjà triés. */
+const acceptedOn = (tx: Tx, ctx: AccessContext, employeeId: string, days: readonly string[]) => {
+  const A = schema.absenceRequests;
+  return tx
     .select({ id: A.id, status: A.status, startDate: A.startDate, endDate: A.endDate })
     .from(A)
     .where(
@@ -156,6 +149,68 @@ export async function tellLeaveRemoved(tx: Tx, ctx: AccessContext, employeeId: s
         gte(A.endDate, days[0]!),
       ),
     );
+};
+
+const leaveTitles = (r: { startDate: string; endDate: string }) => {
+  const when =
+    r.startDate === r.endDate ? `du ${frDay(r.startDate)}` : `du ${frDay(r.startDate)} au ${frDay(r.endDate)}`;
+  return { removed: `Votre absence ${when} a changé`, back: `Votre absence ${when} est de nouveau au planning` };
+};
+
+/**
+ * Congé reposé en entier après un retrait que le salarié avait lu (C16-311) : il s'était peut-être déjà réorganisé. Retrait
+ * encore non lu : il se règle tout seul (`conge_retire`, notification-settle.ts), rien de plus à dire.
+ */
+export async function tellLeaveRestored(tx: Tx, ctx: AccessContext, employeeId: string, dates: readonly string[]) {
+  const today = jourParis();
+  const days = [...new Set(dates)].filter((d) => d >= today).sort();
+  if (!days.length) return;
+  const requests = await acceptedOn(tx, ctx, employeeId, days);
+  if (!requests.length) return;
+  const userId = await accountToTell(tx, ctx, employeeId);
+  if (!userId) return;
+  const missing = await removedLeaveDays(tx, ctx.organizationId, employeeId, requests, today);
+  const D = schema.notificationDeliveries,
+    N = schema.notifications;
+  for (const r of requests) {
+    if (missing.has(r.id)) continue;
+    const titles = leaveTitles(r);
+    const [last] = await tx
+      .select({ title: D.title, unread: sql<boolean>`${N.readAt} is null or ${N.readAt} = ${N.createdAt}`, bell: N.id })
+      .from(D)
+      .leftJoin(N, eq(N.id, D.notificationId))
+      .where(
+        and(
+          eq(D.organizationId, ctx.organizationId),
+          eq(D.userId, userId),
+          inArray(D.title, [titles.removed, titles.back]),
+        ),
+      )
+      .orderBy(desc(D.createdAt), sql`${N.id} is null`)
+      .limit(1);
+    if (last?.title !== titles.removed || (last.bell && last.unread)) continue;
+    await dispatchNotification(tx, ctx.organizationId, [userId], {
+      category: "absences",
+      kind: "conge_remis",
+      title: titles.back,
+      body: "Votre responsable a remis tous les jours acceptés.",
+      href: "/mon-planning/absences",
+    });
+  }
+}
+
+/**
+ * Congé accepté puis retiré ou déplacé par le responsable. Une semaine déjà publiée a sa propre alerte (« Planning modifié ») ;
+ * dans les autres, le salarié gardait « acceptée » et pouvait réserver son voyage. Le motif n'est jamais écrit.
+ */
+export async function tellLeaveRemoved(tx: Tx, ctx: AccessContext, employeeId: string, dates: readonly string[]) {
+  const today = jourParis();
+  const days = [...new Set(dates)].filter((d) => d >= today).sort();
+  if (!days.length) return;
+  const userId = await accountToTell(tx, ctx, employeeId);
+  if (!userId) return;
+  const NT = schema.planningNotices;
+  const requests = await acceptedOn(tx, ctx, employeeId, days);
   if (!requests.length) return;
   const removed = await removedLeaveDays(tx, ctx.organizationId, employeeId, requests, today);
   const published = new Set(
@@ -175,12 +230,10 @@ export async function tellLeaveRemoved(tx: Tx, ctx: AccessContext, employeeId: s
   for (const r of requests) {
     const gone = removed.get(r.id) ?? [];
     if (!days.some((d) => gone.includes(d) && !published.has(mondayOf(d)))) continue;
-    const when =
-      r.startDate === r.endDate ? `du ${frDay(r.startDate)}` : `du ${frDay(r.startDate)} au ${frDay(r.endDate)}`;
     await dispatchNotification(tx, ctx.organizationId, [userId], {
       category: "absences",
       kind: "conge_retire",
-      title: `Votre absence ${when} a changé`,
+      title: leaveTitles(r).removed,
       // Texte toujours pareil : cinq jours retirés un par un ne font qu'une alerte.
       body: "Elle était acceptée, et votre responsable en a retiré au moins un jour du planning. Voyez avec votre responsable avant de vous organiser.",
       href: "/mon-planning/absences",

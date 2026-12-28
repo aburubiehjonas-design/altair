@@ -1,7 +1,7 @@
 /** v0.267 : acomptes (demande du salarié, décision), saisies sur salaire, repas AN par jour dans l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -147,6 +147,35 @@ describe("acomptes et saisies sur salaire", () => {
     expect((await myAdvances(linaCtx)).find((a) => a.id === r.id)?.paidOn).toBe("2027-01-14");
     await markAdvancePaid(A.ctx, r.id, null);
     await deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true });
+  });
+
+  it("versement annulé après lecture : le salarié l'apprend ; supprimé : une seule alerte non lue, « annulé » (C16-308)", async () => {
+    const N = schema.notifications;
+    const bells = () =>
+      db
+        .select({ title: N.title, readAt: N.readAt })
+        .from(N)
+        .where(
+          and(
+            eq(N.userId, linaCtx.userId),
+            eq(N.kind, "acompte_reponse"),
+            sql`${N.body} like '65 € sur la paie de février 2027%'`,
+          ),
+        )
+        .orderBy(N.createdAt);
+    const r = await requestAdvance(linaCtx, { month: "2027-02", amount: "65" });
+    await decideAdvance(A.ctx, r.id, true);
+    await markAdvancePaid(A.ctx, r.id, "2027-02-12");
+    // « Acceptée », jamais ouverte, est remplacée par « versé ».
+    expect((await bells()).filter((n) => !n.readAt).map((n) => n.title)).toEqual(["Acompte versé"]);
+    await db
+      .update(N)
+      .set({ readAt: new Date() })
+      .where(and(eq(N.userId, linaCtx.userId), eq(N.title, "Acompte versé")));
+    await markAdvancePaid(A.ctx, r.id, null);
+    expect((await bells()).filter((n) => !n.readAt).map((n) => n.title)).toEqual(["Versement de l'acompte annulé"]);
+    await deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true });
+    expect((await bells()).filter((n) => !n.readAt).map((n) => n.title)).toEqual(["Acompte annulé"]);
   });
 
   it("saisie sur salaire sur une période, totaux du mois au centime", async () => {

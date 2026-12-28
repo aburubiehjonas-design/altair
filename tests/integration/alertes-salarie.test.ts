@@ -130,6 +130,22 @@ describe("compteur corrigé à la main (tour 117)", () => {
     expect(rows.filter((r) => r.channel !== "in_app" && r.status !== "desactive")).toEqual([]);
   });
 
+  it("corrigé encore trois jours plus tard sans avoir été lu : une seule alerte non lue (C16-309)", async () => {
+    const old = new Date(Date.now() - 3 * 86_400_000);
+    await db.update(N).set({ createdAt: old, readAt: null });
+    await db.update(schema.notificationDeliveries).set({ createdAt: old });
+    await addLeaveAdjustment(A.ctx, {
+      employeeId: lina,
+      counter: "cp_n",
+      effectiveDate: today,
+      amount: "-1",
+      reason: "Reprise",
+    } as Parameters<typeof addLeaveAdjustment>[1]);
+    const all = await bells("conges_corriges");
+    expect(all).toHaveLength(2);
+    expect(all.filter((n) => !n.readAt).map((n) => n.createdAt > old)).toEqual([true]);
+  });
+
   it("bande d'heures : rien tant qu'elle est éteinte (le salarié ne la voit pas), une alerte ensuite", async () => {
     await db.delete(N);
     const saisie = { establishmentId: est, employeeId: lina, date: today, reason: "Reprise" };
@@ -185,6 +201,27 @@ describe("congé accepté puis retiré du planning (C16-252)", () => {
     await setAbsence(A.ctx, { employeeId: lina, date: monday, until: addDays(monday, 1), kind: "conge_paye" });
     await settleSolvedAlerts();
     expect((await bells("conge_retire"))[0]!.readAt).not.toBeNull();
+  });
+
+  it("retrait lu, puis congé reposé en entier : le salarié l'apprend une fois (C16-311)", async () => {
+    await db.delete(N);
+    await db.delete(schema.notificationDeliveries);
+    const [first, second] = await posted();
+    await removeAbsence(A.ctx, first!.id);
+    await removeAbsence(A.ctx, second!.id);
+    await db
+      .update(N)
+      .set({ readAt: new Date(Date.now() + 1000) })
+      .where(eq(N.kind, "conge_retire"));
+    // Un jour sur deux : rien n'est encore réglé.
+    await setAbsence(A.ctx, { employeeId: lina, date: monday, kind: "conge_paye" });
+    expect(await bells("conge_remis")).toHaveLength(0);
+    await setAbsence(A.ctx, { employeeId: lina, date: addDays(monday, 1), kind: "conge_paye" });
+    const back = await bells("conge_remis");
+    expect(back).toHaveLength(1);
+    expect(back[0]!.title).toMatch(/est de nouveau au planning$/);
+    await setAbsence(A.ctx, { employeeId: lina, date: monday, kind: "conge_paye" });
+    expect(await bells("conge_remis")).toHaveLength(1);
   });
 
   it("jour déplacé : prévenu ; semaine déjà publiée : « Planning modifié » suffit", async () => {

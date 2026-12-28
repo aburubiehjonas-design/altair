@@ -454,6 +454,14 @@ describe("suppression définitive d'un client", () => {
     expect(await getPlatformClient(A.userId, F.org.id)).toMatchObject({ closureByClient: true, suspendedAt: null });
     expect(await cancelClientDeletion(A.userId, F.org.id, META)).toEqual({ cancelled: true, suspended: false });
     expect(await getPlatformClient(A.userId, F.org.id)).toMatchObject({ closureByClient: false, eraseOn: null });
+    // C16-310 : le propriétaire attendait l'effacement, il apprend qu'il n'aura pas lieu.
+    const N = schema.notifications;
+    expect(
+      await db
+        .select({ userId: N.userId, title: N.title })
+        .from(N)
+        .where(and(eq(N.organizationId, F.org.id), eq(N.kind, "fermeture_annulee"))),
+    ).toEqual([{ userId: F.userId, title: "Fermeture du compte annulée" }]);
   });
 
   it("effacement promis mais impossible : l'étape échoue et l'équipe est prévenue, les autres comptes sont effacés (C14-059)", async () => {
