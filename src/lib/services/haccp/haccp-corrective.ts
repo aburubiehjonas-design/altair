@@ -5,6 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import {
   fermeturesPassees,
   reglagesPasses,
@@ -641,6 +642,18 @@ const weekOf = (day: string) => {
  * Réglages et planning sont lus une seule fois ; un dossier de six mois posait plus de trois cents questions à la base.
  */
 export async function openDaysOf(
+  dbx: DB,
+  establishmentIds: readonly string[],
+  days: readonly string[],
+): Promise<Set<string>> {
+  // Une page HACCP pose cinq fois la même question (C12-318) ; chaque appelant reçoit sa propre liste.
+  const jours = await parAffichage(dbx, ["jours ouverts", ...establishmentIds, "", ...days], () =>
+    lireJoursOuverts(dbx, establishmentIds, days),
+  );
+  return new Set(jours);
+}
+
+async function lireJoursOuverts(
   dbx: DB,
   establishmentIds: readonly string[],
   days: readonly string[],
