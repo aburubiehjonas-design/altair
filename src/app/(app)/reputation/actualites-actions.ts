@@ -8,6 +8,7 @@ import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import {
   approveGooglePost,
   cancelGooglePost,
+  restoreGooglePost,
   createGooglePost,
   getGooglePost,
   publishGooglePostNow,
@@ -191,6 +192,17 @@ export async function cancelGooglePostAction(_p: FormState, f: FormData): Promis
     return fail(e);
   }
   return done("Actualité annulée : rien ne sera publié.");
+}
+
+export async function restoreGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  try {
+    await restoreGooglePost(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  return done("Actualité remise : validez-la pour qu'elle parte.");
 }
 
 export async function retryGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
