@@ -24,6 +24,7 @@ const card = (o: Partial<KioskCard> = {}): KioskCard => ({
   missed: null,
   next: ["in"],
   eve: false,
+  breakSince: null,
   mealTaken: null,
   ...o,
 });
@@ -43,6 +44,10 @@ describe("Borne de pointage : règles de l'écran", () => {
     expect(b).toBe(cards[1]);
     expect(withQueued(cards, [q("break_start", "2026-12-23T12:00:00Z")])[0]!.next).toEqual(["break_end", "out"]);
     expect(withQueued(cards, [])).toBe(cards);
+    // Pause commencée sans réseau : son heure est connue, puis oubliée dès la reprise.
+    const pause = withQueued(cards, [q("break_start", "2026-12-23T12:00:00Z", "b")]);
+    expect(pause[1]!.breakSince).toBe("2026-12-23T12:00:00Z");
+    expect(withQueued(pause, [q("break_end", "2026-12-23T12:30:00Z", "b")])[1]!.breakSince).toBeNull();
   });
 
   it("un tableau d'un autre jour perd ses horaires, pas un service de nuit encore ouvert", () => {

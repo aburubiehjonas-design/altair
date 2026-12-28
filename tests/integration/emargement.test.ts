@@ -355,6 +355,35 @@ describe("Émargement", () => {
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   });
 
+  it("fin de pause oubliée : la journée attend le responsable, puis repart une fois l'heure ajoutée (tours 130 à 132)", async () => {
+    const JOUR = "2026-11-18";
+    const shift = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ana,
+      team: "Salle",
+      date: JOUR,
+      startTime: "10:00",
+      endTime: "18:00",
+      breakMinutes: 30,
+    });
+    const pointe = (kind: "in" | "break_start" | "break_end" | "out", time: string) =>
+      addManualEvent(A.ctx, { employeeId: ana, kind, day: JOUR, time, reason: "Borne en panne" });
+    await pointe("in", "10:00");
+    await pointe("break_start", "14:00");
+    await pointe("out", "18:00");
+    const ligne = async () => (await emargementDay(A.ctx, est, JOUR)).rows.find((r) => r.shiftId === shift.id)!;
+    expect((await ligne()).real).toMatchObject({ breakMinutes: 240, breakUnended: true });
+    const refus = await applyToPlanning(A.ctx, est, JOUR);
+    expect(refus.applied).toBe(0);
+    expect(refus.skipped.join()).toContain("Fin de pause non pointée (pause commencée à 14:00)");
+    // Le responsable ajoute la reprise, même après le départ : la journée est complète et juste.
+    await pointe("break_end", "14:30");
+    expect((await ligne()).real).toMatchObject({ breakMinutes: 30 });
+    expect((await ligne()).real).not.toHaveProperty("breakUnended");
+    expect((await applyToPlanning(A.ctx, est, JOUR)).applied).toBe(1);
+    expect(await ligne()).toMatchObject({ status: "valide", duration: 450 });
+  });
+
   it("AP-107 : les pointages hors ligne d'une journée acceptés d'un coup, une seule fois, dans son établissement", async () => {
     const JOUR = "2026-11-27";
     const hors = (employeeId: string, kind: "in" | "out", hhmm: string, day = JOUR, establishmentId = est) => ({

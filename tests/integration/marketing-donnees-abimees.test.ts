@@ -127,6 +127,7 @@ const FICHES: Record<string, Geste> = {
 const LIEUX: Record<string, Geste> = {
   createGooglePost: (c, e) => gp.createGooglePost(c, e, actu, NOW),
   getGooglePostSettings: (c, e) => gp.getGooglePostSettings(c, e),
+  googlePostNothingToTell: (c, e) => gp.googlePostNothingToTell(c, e),
   googlePostPhotos: (c, e) => gp.googlePostPhotos(c, e),
   googlePhotoLibrary: (c, e) => gp.googlePhotoLibrary(c, e),
   removeGoogleButton: (c, e) => bo.removeGoogleButton(c, e, "https://altair.test"),

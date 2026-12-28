@@ -124,7 +124,8 @@ export function restaurantJsonLd(i: SeoInput): Record<string, unknown> {
   if (i.cuisines.length) ld.servesCuisine = [...i.cuisines];
   if (i.priceRange) ld.priceRange = i.priceRange;
   if (i.menuUrl) ld.hasMenu = i.menuUrl;
-  if (i.bookingUrl) {
+  // Fermé définitivement sur Google : rien n'invite plus à réserver (C21-261).
+  if (i.bookingUrl && i.closed !== "definitif") {
     ld.acceptsReservations = true;
     ld.potentialAction = { "@type": "ReserveAction", target: i.bookingUrl };
   }
@@ -153,7 +154,7 @@ export function plainProfile(i: SeoInput): string {
     i.email ? `E-mail : ${i.email}` : "",
     i.website ? `Site : ${i.website}` : "",
     i.menuUrl ? `Carte : ${i.menuUrl}` : "",
-    i.bookingUrl ? `Réservation en ligne : ${i.bookingUrl}` : "",
+    i.bookingUrl && i.closed !== "definitif" ? `Réservation en ligne : ${i.bookingUrl}` : "",
     // Fiche Google fermée : les horaires habituels ne valent plus, comme sur la page publique et dans le balisage.
     i.closed
       ? `Horaires : fermé ${i.closed === "definitif" ? "définitivement" : "temporairement"}`

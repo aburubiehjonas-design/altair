@@ -511,7 +511,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:(?:re)?tombee?s?|(?:re)?tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|chute) (?:sur|contre) (?:le |la |les |l |son |sa |ses |mon |ma |mes |un |une )(?:mains?|doigts?|pouces?|poignets?|bras|coudes?|epaules?|cou|nuque|tete|crane|front|visage|nez|oeil|yeux|dos|ventre|poitrine|hanches?|jambes?|cuisses?|genoux?|tibias?|mollets?|chevilles?|pieds?|orteils?)",
+        "(?:(?:re)?tombee?s?|(?:re)?tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|chute|lachee?|cedee?|craquee?|decrochee?|detachee?) (?:sur|contre) (?:le |la |les |l |son |sa |ses |mon |ma |mes |un |une )(?:mains?|doigts?|pouces?|poignets?|bras|coudes?|epaules?|cou|nuque|tete|crane|front|visage|nez|oeil|yeux|dos|ventre|poitrine|hanches?|jambes?|cuisses?|genoux?|tibias?|mollets?|chevilles?|pieds?|orteils?)",
       ),
     ],
     sauf: mots(
@@ -585,6 +585,46 @@ const URGENCES: readonly RegleDite[] = [
       titre: "Une personne va très mal",
       texte:
         "Appelez le 15 ou le 112 maintenant, même si vous hésitez : dites ce que vous voyez, l'âge et l'adresse exacte. Ne la laissez pas seule, desserrez ses vêtements, et ne lui donnez ni à boire ni à manger. Notez l'heure du début. En cas de convulsions, ne retenez pas ses gestes, écartez ce qui peut la blesser. Si elle ne réagit plus ou ne respire plus, redites-le aux secours, qui vous guident.",
+    },
+  },
+  // « Il s'est coupé jusqu'à l'os », « ça ne s'arrête pas » : les secours, avant la déclaration d'accident (CA15-240).
+  {
+    si: [
+      mots(
+        "(?<!(?:eau|moteur|frigo|four|clim|machine|internet|son|connexion) )(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:coupee?|couper|entaillee?|entailler|ouverte?|ouvrir|tranchee?|trancher)",
+      ),
+      mots(
+        "os|tendons?|nerfs?|sutures?|points?|recoudre|recousu\\w*|bout|en deux|phalanges?|profond\\w*|gross\\w*|coule|pisse|gicle|sang|(?:ne )?s arrete (?:pas|plus)|arrete pas de|(?:ne )?sent plus|engourdi\\w*|(?:ne )?bouge (?:pas|plus)|poignet|visage|cou|gorge|oeil|ventre",
+      ),
+    ],
+    sauf: mots("combien|courant|electricite|gaz|robinet|cheveux|ongles?|barbe|bout de (?:pain|viande|fromage|tissu)"),
+    dit: {
+      titre: "Une coupure grave",
+      texte:
+        "Appuyez fort sur la plaie avec un linge propre, et appelez le 15 ou le 112 si elle est profonde, si un bout de doigt est coupé ou si ça saigne encore beaucoup malgré l'appui. Si les bords s'écartent, si le doigt est engourdi ou bouge mal, ou si ça saigne après 15 minutes, il faut un médecin dans les 6 heures au plus. La personne ne reprend pas le service. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+      source: {
+        label: "Ameli, coupure de la peau",
+        url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
+      },
+    },
+  },
+  // « Mon commis s'est brûlé, il a des cloques » : la brûlure d'abord (CA15-240).
+  {
+    si: [
+      mots("(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)"),
+      mots(
+        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau",
+      ),
+    ],
+    sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),
+    dit: {
+      titre: "Une brûlure à soigner tout de suite",
+      texte:
+        "Mettez la brûlure sous l'eau tempérée, autour de 20 °C, pendant 20 minutes : pas de glace, pas de crème, pas de beurre. Appelez le 15 ou le 112 si elle touche le visage, le cou ou les mains, si elle est étendue, ou si la peau est blanche, noire ou ne fait pas mal. Ne percez pas les cloques, couvrez d'un linge propre et sec, et faites voir la brûlure par un médecin. La personne ne reprend pas le service avant son avis. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+      source: {
+        label: "Ameli, brûlures de la peau",
+        url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/brulures-peau",
+      },
     },
   },
   // « Un feu en cuisine, un serveur est brûlé » : les secours, puis la brûlure (CA15-194).

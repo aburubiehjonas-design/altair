@@ -10,6 +10,13 @@ import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives"
 import { QrPunch } from "@/app/(app)/moi/pointer/punch";
 import { PhonePunch } from "@/app/(app)/moi/pointer/phone";
 
+/** Longue pause encore ouverte (tour 131) : sans fin de pause, tout le reste du service serait compté en pause. */
+const LongBreakNotice = () => (
+  <p className="mt-2 text-sm" data-long-break>
+    Vous avez déjà repris le travail ? Dites l&apos;heure à votre responsable, sinon ce temps compte en pause.
+  </p>
+);
+
 /** Arrivée d'hier sans départ : quoi toucher selon que le service est fini ou non. */
 const EveNotice = () => (
   <p className="mt-3 text-sm" data-eve>
@@ -76,6 +83,7 @@ export async function PunchScreen({
               <p className="text-lg font-semibold">Bonjour {info.firstName}</p>
               <p className="text-sm text-muted">{info.establishmentName}</p>
               {info.eve && <EveNotice />}
+              {info.longBreak && !info.eve && <LongBreakNotice />}
               <QrPunch
                 userId={s.user.id}
                 establishmentId={est}
@@ -118,6 +126,7 @@ export async function PunchScreen({
               {p.since ? ` depuis ${p.eve ? "hier, " : ""}${p.since.replace(":", " h ")}` : ""}
             </p>
             {p.phoneEnabled && p.eve && <EveNotice />}
+            {p.phoneEnabled && p.longBreak && !p.eve && <LongBreakNotice />}
             {p.phoneEnabled ? (
               <PhonePunch
                 userId={s.user.id}

@@ -88,6 +88,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
           const groupDays = (club?.items ?? []).filter((g) => g.state !== "annulee").map((g) => g.day);
           const shut = groupDays.length ? await closedAmong(ctx, e.id, today, groupDays) : null;
           const lost = groupDays.filter((d) => shut?.has(d));
+          const gone = (club?.items ?? []).filter((g) => g.goneSince);
           return fromMarketingWaiting(
             {
               failed: failedByPage(failed, e.id),
@@ -106,6 +107,11 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
                 href: toBook[0] ? leadHref(e.id, toBook[0].id) : `/groupes?e=${e.id}`,
               },
               groupsClosed: { count: lost.length, firstDay: lost[0] ?? null, href: `/groupes?e=${e.id}` },
+              groupsGone: {
+                count: gone.length,
+                firstDay: gone[0]?.day ?? null,
+                href: gone.length === 1 ? `/groupes/${gone[0]!.id}` : `/groupes?e=${e.id}`,
+              },
               groups: club?.stats.toValidate ?? 0,
               xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,
             },

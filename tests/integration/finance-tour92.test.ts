@@ -233,7 +233,8 @@ describe("suites qui gardent la question d'avant", () => {
     const b = await un("Mon résultat net comptable en novembre");
     expect([b.titre, b.certitude]).toEqual(["Résultat net du comptable", "partielle"]);
     expect((await un("et en octobre ?", b.contexte)).titre).toBe("Résultat net du comptable");
-    expect((await un("Mon résultat net de novembre")).titre).toBe("Résultat estimé");
+    // Une estimation aussi, après l'impôt depuis C19-437 : jamais celui du comptable.
+    expect((await un("Mon résultat net de novembre")).titre).toBe("Bénéfice après impôt estimé");
   });
   it("ce qui manque pour le seuil n'est pas l'objectif du mois", async () => {
     expect((await un("Combien il me manque pour atteindre le seuil ce mois-ci ?")).titre).toBe("Seuil de rentabilité");

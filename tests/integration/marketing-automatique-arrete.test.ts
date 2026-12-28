@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { socialAutoStopped } from "@/lib/services/marketing/a-reprendre";
@@ -17,7 +17,7 @@ import {
   listXhsPosts,
   prepareXhsPosts,
   saveXhsSettings,
-  xhsOutOfPhotos,
+  xhsPhotosManquantes,
 } from "@/lib/services/marketing/xiaohongshu";
 import { setPaused } from "@/lib/services/steering/automations";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -166,20 +166,36 @@ describe("publications automatiques qui ne partent plus (C04-357 à C04-359)", (
   });
 
   it("Xiaohongshu : toutes les photos ont servi, c'est dit ; une nouvelle photo suffit", async () => {
-    expect(await xhsOutOfPhotos(A.ctx, est)).toBe(false);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
     await linkXhsAccount(A.ctx, {
       establishmentId: est,
       name: "Compte fictif",
       profile: "https://www.xiaohongshu.com/user/profile/5f00abce",
     });
     await saveXhsSettings(A.ctx, est, { autoPhotos: true }, NOW, db, { weekdays: [3], time: "12:00" });
-    expect(await xhsOutOfPhotos(A.ctx, est)).toBe(false);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
     expect(await prepareXhsPosts(NOW)).toBe(1);
     expect((await listXhsPosts(A.ctx, est, NOW)).waiting).toHaveLength(1);
-    expect(await xhsOutOfPhotos(A.ctx, est)).toBe(true);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBe("epuisees");
     expect(await alerts("toutes vos photos ont servi")).toMatchObject([{ href: `/instagram/photos?e=${est}` }]);
     await photo("Soupe à l'oignon");
-    expect(await xhsOutOfPhotos(A.ctx, est)).toBe(false);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
     expect(await alerts("toutes vos photos ont servi")).toEqual([]);
+  });
+
+  it("Xiaohongshu sans une seule photo : les fermetures cochées se taisaient sans que rien ne le dise", async () => {
+    await saveXhsSettings(A.ctx, est, { autoPhotos: false, autoClosures: true }, NOW);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
+    const M = schema.mediaAssets;
+    const hidden = await db
+      .update(M)
+      .set({ archivedAt: NOW })
+      .where(and(eq(M.organizationId, A.ctx.organizationId), isNull(M.archivedAt)))
+      .returning({ id: M.id });
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBe("aucune");
+    expect(await alerts("aucune photo dans Mes photos")).toMatchObject([{ href: `/instagram/photos?e=${est}` }]);
+    await saveXhsSettings(A.ctx, est, { autoClosures: false }, NOW);
+    expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
   });
 });

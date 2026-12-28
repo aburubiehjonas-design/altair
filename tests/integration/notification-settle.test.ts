@@ -406,11 +406,6 @@ describe("alertes réglées", () => {
   it("service décalé, supprimé, ou absence notée après l'alerte : « Pensez à pointer » ne demande plus rien (C16-284)", async () => {
     const S = schema.shifts,
       P = schema.planningAbsences;
-    // Le départ manquant de l'essai précédent devenait une alerte de plus dès 8 h : l'essai ne dépend plus de l'heure.
-    await db
-      .update(schema.clockEvents)
-      .set({ status: "annule", cancelReason: "Fin de l'essai précédent" })
-      .where(ne(schema.clockEvents.status, "annule"));
     const told = async () => {
       await db.delete(S);
       await db.delete(P);
@@ -422,6 +417,13 @@ describe("alertes réglées", () => {
       expect((await unread()).sort()).toEqual(["salarié", "équipe"]);
       return id;
     };
+    const annulerPointages = () =>
+      db
+        .update(schema.clockEvents)
+        .set({ status: "annule", cancelReason: "Fin de l'essai" })
+        .where(ne(schema.clockEvents.status, "annule"));
+    // Arrivée pointée « maintenant » par un essai précédent : après 8 h, elle comptait pour ce service de 10 h.
+    await annulerPointages();
     const id = await told();
     await updateShift(A.ctx, id, {
       establishmentId: est,
@@ -454,10 +456,7 @@ describe("alertes réglées", () => {
     expect(await at(-300)).toContain("équipe");
     expect(await at(40)).toContain("équipe");
     expect(await at(-5)).toEqual([]);
-    await db
-      .update(schema.clockEvents)
-      .set({ status: "annule", cancelReason: "Fin de l'essai" })
-      .where(ne(schema.clockEvents.status, "annule"));
+    await annulerPointages();
     await told();
     await setAbsence(A.ctx, { employeeId: emp, date: day(0), kind: "maladie" });
     await settleSolvedAlerts();

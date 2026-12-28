@@ -36,7 +36,10 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
       else n.delete(key);
       return n;
     });
-  const allOn = selectable.length > 0 && selectable.every((r) => checked.has(r.key));
+  // Fin de pause oubliée (tour 132) : « Tout sélectionner » la laisse de côté tant que ses heures n'ont pas été regardées.
+  const bulk = selectable.filter((r) => !r.real?.breakUnended || drafts[r.key]);
+  const allOn = bulk.length > 0 && bulk.every((r) => checked.has(r.key));
+  const byHand = selectable.filter((r) => !bulk.includes(r) && !checked.has(r.key)).length;
   // Une ligne validée entre-temps par quelqu'un d'autre n'a plus de case : elle ne compte plus dans la sélection.
   const chosen = selectable.filter((r) => checked.has(r.key));
   const blocked = chosen.filter((r) => !ready(r));
@@ -78,7 +81,7 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
 
   const editable = (r: EmargementRow) => canValidate && !!r.shiftId && r.status === "a_traiter";
   const minutesOf = (r: EmargementRow) => (r.status === "valide" ? r.duration : draftMinutes(draftOf(r)));
-  const toggleAll = (on: boolean) => setChecked(on ? new Set(selectable.map((r) => r.key)) : new Set());
+  const toggleAll = (on: boolean) => setChecked(on ? new Set([...bulk, ...chosen].map((r) => r.key)) : new Set());
 
   return {
     msg,
@@ -86,6 +89,8 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
     checked,
     selectable,
     allOn,
+    byHand,
+    noBulk: !bulk.length,
     chosen,
     blocked,
     draftOf,
