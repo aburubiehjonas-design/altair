@@ -180,6 +180,11 @@ describe("tour 148", () => {
     [["Je veux faire une promo sur les pizzas", "de 20 %, je gagne encore ?"], /Ventes à retrouver/],
     [["Combien coûte un site internet ?"], /site internet/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("compare cette année à l'autre, et annonce qu'un contrôle n'a pas de date", async () => {
+    expect((await dire("Croissance depuis l'année dernière")).texte).toMatch(/du 1er janvier au .* 2026\)/);
+    expect((await dire("Le contrôle d'hygiène c'est quand ?")).titre).toBe("Contrôle officiel");
+    expect((await dire("Le dernier contrôle d'hygiène c'était quand ?")).titre).toBe("Contrôles sanitaires officiels");
+  });
   it("ne tient pas « deux lignes » pour une donnée", async () => {
     const b = await dire("Donne-moi les chiffres d'hier en deux lignes");
     expect(b.sujet).toBe("ca");

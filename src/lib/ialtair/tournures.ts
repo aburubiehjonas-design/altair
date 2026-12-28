@@ -2405,6 +2405,11 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 148. « Croissance depuis l'année dernière » : cette année face à l'autre, et non les deux additionnées.
+  [
+    /^(?:quelle est )?(?:ma |la )?croissance depuis (?:l annee derniere|l an dernier|l annee passee|un an)$/,
+    "ca de cette annee par rapport a l annee derniere",
+  ],
   // Tour 140. « Quel jour de la semaine je fais le moins de couverts ? » : en moyenne, et non cette semaine seulement.
   [
     /^quel jour (?:de la semaine )(?:est ce que )?(?:je |j |on )(?:fais|fait|ai|a) le (plus|moins) (?:de |d )(couverts|clients|monde)$/,
