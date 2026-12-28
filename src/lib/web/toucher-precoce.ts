@@ -1,0 +1,30 @@
+/**
+ * Bouton touché pendant le chargement (C11-194) : la page s'affiche avant d'être active. Sur un réseau faible, « Actions
+ * rapides » ou « Ajouter » touché à ce moment-là ne faisait rien, il fallait recommencer. Ce script, placé en tête de page,
+ * note le dernier bouton touché et refait le clic dès que React l'écoute.
+ *
+ * - Un seul clic rejoué, 10 secondes au plus ; un autre toucher ou une touche du clavier entre-temps l'annule.
+ * - Boutons `type="button"` seulement : les liens et les replis marchent sans script, et React rejoue lui-même l'envoi des formulaires.
+ * - `onClick` est enveloppé, pour savoir si React l'a vraiment appelé ; sinon on réessaie (voir `saisie-precoce.ts`).
+ */
+export const toucherPrecoceScript = `(function(){try{
+var b=null,f=0,v=0,T=0;
+function K(t){return Object.keys(t).find(function(k){return k.indexOf("__reactProps$")===0})}
+function X(){b=null;clearInterval(T);T=0}
+function R(){
+if(!b.isConnected||b.disabled||Date.now()>f)return X();
+var t=b,k=K(t);
+if(!k)return;
+if(!v){v=1;return}
+var p=t[k],o=p.onClick;
+if(!o)return X();
+if(!o.toucher){var g=function(){if(b===t)X();return o.apply(this,arguments)};g.toucher=1;t[k]=Object.assign({},p,{onClick:g})}
+t.click()}
+["pointerdown","keydown"].forEach(function(n){document.addEventListener(n,X,true)});
+document.addEventListener("click",function(e){
+if(!e.isTrusted)return;
+X();
+var t=e.target&&e.target.closest&&e.target.closest("button");
+if(!t||t.type!=="button"||t.disabled||K(t))return;
+b=t;v=0;f=Date.now()+10000;T=setInterval(R,50)},true)
+}catch(e){}})();`;
