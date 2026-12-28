@@ -180,7 +180,7 @@ describe("Indicateurs de ventes enrichis (FIN-SALES-002 à 005)", () => {
     expect(r.byFamily.coverage.reliability).toBe("low");
     const none = runWith(sales, { families: { rules: [] } });
     expect(none.byFamily.rows).toEqual([]);
-    expect(none.byFamily.coverage.warnings[0]).toMatch(/Ventes › Réglages/);
+    expect(none.byFamily.coverage.warnings[0]).toMatch(/Réglages › Modules, « Familles et services »/);
     expect(none.unavailable.map((u) => u.key)).toContain("family");
     expect(none.unavailable.find((u) => u.key === "family")!.reason).toMatch(/Aucune famille de reporting configurée/);
     // Familles créées (« familles proposées ») mais aucune correspondance : le motif le dit.

@@ -82,7 +82,7 @@ export function Repartition({ d, vue }: { d: DetailVentes; vue: Vue }) {
     <div className="mt-6 grid gap-6">
       <GroupTable
         title="Par service"
-        hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)."
+        hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Réglages › Modules, « Familles et services »)."
         g={d.services}
         first="Service"
         testId="services"
