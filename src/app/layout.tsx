@@ -85,7 +85,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="fr" data-theme="light" className={inter.variable} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript + toucherPrecoceScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: toucherPrecoceScript }} />
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: grandTexteScript + hauteurEcranScript }} />
       </head>

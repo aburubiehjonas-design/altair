@@ -12,7 +12,7 @@ class Bouton {
   isConnected = true;
   ecoute = false;
   appels = 0;
-  __reactProps$abc?: { onClick?: () => void };
+  declare __reactProps$abc?: { onClick?: () => void };
   constructor(private readonly page: Page) {}
   closest() {
     return this;
@@ -112,6 +112,8 @@ describe("bouton touché avant que la page soit active (C11-194)", () => {
   });
 
   it("est posé en tête de page", () => {
-    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("saisiePrecoceScript + toucherPrecoceScript");
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain(
+      "<script nonce={nonce} dangerouslySetInnerHTML={{ __html: toucherPrecoceScript }} />",
+    );
   });
 });
