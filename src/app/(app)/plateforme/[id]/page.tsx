@@ -68,7 +68,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           </div>
           {billing && <BillingCard billing={billing} organizationId={c.id} />}
           {sansOffre && <SansOffreCard organizationId={c.id} />}
-          <GestesSensibles c={c} protectedOrg={protectedOrg} billing={billing} />
+          <GestesSensibles c={c} protectedOrg={protectedOrg} billing={billing} usage={usage} />
         </aside>
       </div>
     </>

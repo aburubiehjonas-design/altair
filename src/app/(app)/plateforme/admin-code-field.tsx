@@ -15,7 +15,7 @@ export function AdminCodeField({ id, className }: { id: string; className?: stri
         required
         inputMode="numeric"
         autoComplete="one-time-code"
-        pattern="[0-9 ]{6,7}"
+        pattern="[0-9\s\-]{6,7}"
         maxLength={7}
         placeholder="123 456"
         className="h-10 w-36 tracking-widest"
