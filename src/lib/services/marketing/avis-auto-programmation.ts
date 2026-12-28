@@ -2,7 +2,8 @@ import { eq, and, isNull, sql } from "drizzle-orm";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { levelOf } from "@/lib/reputation/rules";
 import { writeAudit } from "@/lib/services/core/audit";
-import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
+import { notify } from "@/lib/services/core/feedback";
+import { reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { type Tx, orgConnection, type GoogleOrgConfig } from "@/lib/services/marketing/google-connection";
 import {
   orgIsDemo,
@@ -10,6 +11,7 @@ import {
   levelsOf,
   draftFacts,
   heldNegative,
+  ALERT_ROLES,
   LEVEL_KEYS,
   draftFor,
   NEVER_AUTO_REASON,
@@ -39,6 +41,8 @@ export async function scheduleAutoReplies(
   establishmentId: string,
   reviews: NewGoogleReview[],
   now: Date,
+  /** Avis qu'une alerte de cette lecture vient déjà de dire, aux mêmes personnes et vers la même page. */
+  told: ReadonlySet<string> = new Set(),
 ) {
   const out = { scheduled: 0, blocked: 0 };
   if (!reviews.length || (await orgIsDemo(ctx.organizationId, tx))) return out;
@@ -51,6 +55,7 @@ export async function scheduleAutoReplies(
   const from = Math.max(row.enabledAt.getTime(), connectedAt);
   const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
   const facts = await draftFacts(establishmentId, tx);
+  const toTell: BlockedReply[] = [];
   for (const r of reviews) {
     const lv = levels[levelOf(r.rating)];
     // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé. Avis 1-2 ★ : réponse préparée, à relire.
@@ -80,16 +85,7 @@ export async function scheduleAutoReplies(
     if (!ins) continue;
     if (blocked) {
       out.blocked++;
-      await alertBlocked(
-        tx,
-        ctx.organizationId,
-        establishmentId,
-        d.establishmentName,
-        r.id,
-        r.rating,
-        d.blocked,
-        d.hold,
-      );
+      if (!told.has(r.id)) toTell.push({ reviewId: r.id, rating: r.rating, words: d.blocked, hold: d.hold });
     } else out.scheduled++;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -105,7 +101,41 @@ export async function scheduleAutoReplies(
       },
     });
   }
+  await alertHeldReplies(tx, ctx.organizationId, establishmentId, facts.name, toTell);
   return out;
+}
+
+interface BlockedReply {
+  reviewId: string;
+  rating: number;
+  words: string[];
+  hold: string[];
+}
+
+/** Réponses retenues dans une même lecture : au-delà d'une, une seule alerte vers la liste (C16-299), pas une par avis. */
+async function alertHeldReplies(
+  tx: Tx,
+  organizationId: string,
+  establishmentId: string,
+  name: string,
+  held: readonly BlockedReply[],
+) {
+  const [one] = held;
+  if (!one) return;
+  if (held.length === 1)
+    return alertBlocked(tx, organizationId, establishmentId, name, one.reviewId, one.rating, one.words, one.hold);
+  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+  await notify(
+    tx,
+    organizationId,
+    people.map((p) => p.id),
+    {
+      kind: "avis_alerte",
+      title: `${held.length} avis à relire : ${name}`,
+      body: "Leurs réponses sont préparées mais retenues : rien n'a été publié. Relisez-les, puis publiez-les.",
+      href: `/reputation?${new URLSearchParams({ e: establishmentId, f: "a_repondre" })}`,
+    },
+  );
 }
 
 export interface WithdrawnReply {

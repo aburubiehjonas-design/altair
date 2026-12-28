@@ -8,6 +8,7 @@ import { ecouterFocus } from "@/lib/web/focus-entier";
 import { ecouterMolette } from "@/lib/web/molette-nombre";
 import { garderReponse } from "@/lib/web/reponse-rechargee";
 import { ecouterReseauMuet } from "@/lib/web/reseau-muet";
+import { nommeurOnglet } from "@/lib/web/titre-onglet";
 
 const champs = () => document.querySelectorAll("main :is(input, select, textarea)");
 /** La suite de la page peut arriver après l'adresse. */
@@ -17,6 +18,7 @@ const REPRISES_MS = [0, 150, 600, 2_000, 5_000, 10_000];
 export function ApresEcran() {
   const adresse = `${usePathname()}?${useSearchParams()}`;
   const departs = useRef<ReturnType<typeof suivreDeparts> | null>(null);
+  const nommer = useRef<ReturnType<typeof nommeurOnglet> | null>(null);
 
   useEffect(() => {
     const arrets = [garderReponse(), ecouterReseauMuet(), ecouterMolette(), ecouterChiffre(), ecouterFocus()];
@@ -33,6 +35,7 @@ export function ApresEcran() {
       reprises.forEach(clearTimeout);
       reprises = REPRISES_MS.map((ms) => setTimeout(() => suivi.remettre(champs()), ms));
     };
+    nommer.current = nommeurOnglet();
     suivi.noter(champs());
     document.addEventListener("click", lien, true);
     document.addEventListener("change", restaurant, true);
@@ -45,7 +48,12 @@ export function ApresEcran() {
   }, []);
 
   useEffect(() => {
-    const t = REPRISES_MS.map((ms) => setTimeout(() => departs.current?.remettre(champs()), ms));
+    const t = REPRISES_MS.map((ms) =>
+      setTimeout(() => {
+        departs.current?.remettre(champs());
+        nommer.current?.(location.pathname);
+      }, ms),
+    );
     return () => t.forEach(clearTimeout);
   }, [adresse]);
 

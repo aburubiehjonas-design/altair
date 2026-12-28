@@ -10,6 +10,9 @@ describe("une urgence écrite dans l'aide", () => {
     ["mon commis s'est brûlé la main", "15"],
     ["quelqu'un s'étouffe dans la salle", "15"],
     ["une cliente fait une allergie", "15"],
+    ["une cliente s'est évanouie", "15"],
+    ["un client ne respire plus", "15"],
+    ["un client fait une crise cardiaque", "15"],
     ["un client a avalé une arête", "15"],
     ["il y a le feu dans la cuisine", "18"],
     ["ça sent le gaz", "18"],
@@ -52,6 +55,7 @@ describe("une urgence écrite dans l'aide", () => {
     "imprimer le planning",
     "un client de ma connaissance veut une remise",
     "personne ne vient travailler",
+    "un client en crise de nerfs",
   ])("« %s » n'est pas une urgence", (q) => expect(helpEmergency(q)).toBeNull());
 
   it("une fuite d'eau garde ses guides : aucun numéro à appeler", () => {

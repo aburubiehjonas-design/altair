@@ -382,16 +382,16 @@ export async function updateSafetyTraining(
   });
 }
 
-/** Annule une formation notée par erreur, ou la remet : la ligne n'est jamais effacée. */
+/** Annule une formation notée par erreur, ou la remet : la ligne n'est jamais effacée. Rend son établissement. */
 export async function setSafetyTrainingCancelled(
   ctx: AccessContext,
   id: string,
   cancelled: boolean,
   dbx: DB = defaultDb,
-) {
+): Promise<string> {
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Formation introuvable.");
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [row] = await tx
       .select({ status: T.status, establishmentId: E.establishmentId })
       .from(T)
@@ -414,5 +414,6 @@ export async function setSafetyTrainingCancelled(
       before: { status: from },
       after: { status: to },
     });
+    return row.establishmentId;
   });
 }

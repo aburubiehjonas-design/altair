@@ -4,7 +4,19 @@
 
 **28/12/2026 (v0.15300.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
 
-**28/12/2026 (v0.15260.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
+**27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
+**27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.
+
+
+**27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
+**27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
+
+**27/12/2026 (v0.3018.0)** : Marketing, tours 102 à 104 : publications automatiques Instagram, Facebook et Xiaohongshu arrêtées dites sur l'accueil et dans « Aujourd'hui », autorisation Facebook manquante sur l'accueil.
+**27/12/2026 (v0.3019.0)** : Achats, audit 360° chantier 03, tours 90 et 91 : recherche d'un produit avec les mots de la cuisine, « 1.500 g » lu 1 500 grammes, colis à deux étages (C03-369 à C03-371).
+**28/12/2026 (v0.3024.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
+
+**28/12/2026 (v0.3025.0)** : HACCP, audit 360°, tours 97 et 98 : message orange quand une partie n'est pas enregistrée, lot lu à la douchette gardé seul dans les dates limites du stock.
+**28/12/2026 (v0.3032.0)** : HACCP, audit 360°, tour 99 : un produit rappelé se reconnaît aussi par le code de son carton.
 
 **27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
 **27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.

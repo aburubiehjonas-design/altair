@@ -1,3 +1,4 @@
+import { DeuxColonnes } from "@/components/ui/deux-colonnes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,7 +9,6 @@ import {
   previewEstablishmentDeletion,
   type DeletionPreview,
 } from "@/lib/services/account/establishment-deletion";
-import { cn } from "@/components/ui/cn";
 import { ponctuation } from "@/lib/format/ponctuation";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
@@ -71,7 +71,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         title={ponctuation(`Supprimer « ${p.establishment.name} »`)}
         description="La suppression est définitive : rien ne pourra être récupéré ensuite."
       />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <DeuxColonnes droiteDabord={blocked}>
         <Card data-deletion-preview>
           <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
           {p.groups.length === 0 ? (
@@ -92,7 +92,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           </p>
         </Card>
         {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
-        <div className={cn("space-y-6", blocked && "order-first xl:order-none")} data-deletion-steps>
+        <div className="space-y-6" data-deletion-steps>
           {!blocked && archive}
           <Card>
             <CardTitle>{blocked ? "Avant de supprimer" : "2. Confirmer la suppression"}</CardTitle>
@@ -130,7 +130,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           </Card>
           {blocked && archive}
         </div>
-      </div>
+      </DeuxColonnes>
     </>
   );
 }

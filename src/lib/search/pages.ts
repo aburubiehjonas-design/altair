@@ -544,6 +544,8 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   const near = (text: string) =>
     phrase.every((w) => begins(text, w) || (w.length >= 4 && text.split(" ").some((t) => nearWord(w, t))));
   if (phrase.length > 1 && all.some((t) => near(t) && phrase.some((w) => begins(t, w)))) return CLOSE;
+  // « Fin de cddd », « congé sanns solde » : une lettre d'écart sur la phrase entière, même dans un petit mot (C08-278).
+  if (all.some((t) => t.length >= 8 && t.includes(" ") && nearWord(q, t))) return CLOSE;
   // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
   const cited = Math.max(
     0,
