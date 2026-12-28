@@ -6920,7 +6920,7 @@ const USAGES: readonly RegleDite[] = [
       mots("(?:trouve|cheveux?|insecte|verre|plastique|corps etranger|cafard|mouche)"),
       mots("clients?|clientes?"),
       mots(
-        "plats?|assiettes?|salades?|soupe|repas|dessert|(?:trouve|un|des) (?:un |des )?(?:cheveux?|poils?|insecte|corps etranger)",
+        "plats?|assiettes?|salades?|soupe|repas|dessert|(?:trouve|un|des) (?:un |des )?(?:cheveux?|poils?|insecte|corps etranger)|trouve (?:un |une |du |des |de la )?(?:(?:bouts?|morceaux?|eclats?|debris) (?:de |d )?)?(?:verre|plastique|metal|bois|carton|papier|cafards?|mouches?)",
       ),
     ],
     sauf: mots("combien|quels?|attach\\w*|longs?"),
@@ -8322,7 +8322,10 @@ const USAGES: readonly RegleDite[] = [
   },
   // « Que faire des restes de la cuisine ? »
   {
-    si: [mots("restes"), mots("que faire|quoi faire|je fais quoi|donner|garder|jeter|recycler|utiliser|comment")],
+    si: [
+      mots("restes"),
+      mots("que faire|quoi faire|(?:je|on) fait? quoi|je fais quoi|donner|garder|jeter|recycler|utiliser|comment"),
+    ],
     sauf: mots("combien|pain|baguettes?|il me reste|controles?|taches?|conges?|a faire"),
     dit: {
       titre: "Les restes de la cuisine",

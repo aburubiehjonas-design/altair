@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { constatDit } from "@/lib/ialtair/constats";
+import { temperatureConseillee } from "@/lib/ialtair/froid";
+import { registreDemande } from "@/lib/ialtair/registres";
+import { normaliser } from "@/lib/ialtair/texte";
+import { usageDemande } from "@/lib/ialtair/usages";
+
+/** Des incidents dits comme en cuisine, qui donnaient un chiffre sans rapport (tour 123, C01-484 à C01-491). */
+describe("incidents de cuisine", () => {
+  it.each([
+    ["J'ai oublié de refroidir la soupe hier soir", "Un plat resté trop longtemps tiède"],
+    ["J'ai oublié de mettre la viande au frigo hier soir", "Un plat resté trop longtemps tiède"],
+    ["Il manque l'étiquette sur un bac", "Un produit sans étiquette"],
+    ["Le vide est percé sur le sous-vide", "Un emballage percé"],
+    ["Le sous-vide est gonflé", "Une conserve ou un emballage gonflé"],
+    ["Je me suis trompé de température", "Corriger un relevé faux"],
+    ["J'ai noté 40 au lieu de 4", "Corriger un relevé faux"],
+    ["Le relevé est faux", "Corriger un relevé faux"],
+    ["Le poisson est arrivé sans glace", "Du poisson livré sans glace"],
+    ["Je peux resservir le pain des tables ?", "Resservir ce qui revient d'une table"],
+    ["Je n'ai plus de sonde", "Un thermomètre hors d'usage"],
+  ])("%s", (q, titre) => expect(constatDit(normaliser(q))?.titre).toBe(titre));
+
+  it.each([
+    "Combien de poissons livrés ce mois-ci ?",
+    "J'ai commandé 40 kilos au lieu de 4",
+    "Je me suis trompé dans l'inventaire",
+    "Qui a noté la température ce matin ?",
+  ])("ne prend pas une autre question : %s", (q) =>
+    expect(["Corriger un relevé faux", "Du poisson livré sans glace"]).not.toContain(constatDit(normaliser(q))?.titre),
+  );
+
+  it("du verre trouvé par un client n'est pas un nombre de couverts", () => {
+    expect(usageDemande(normaliser("Un client a trouvé un bout de verre"))?.titre).toBe(
+      "Un client a trouvé quelque chose dans son plat",
+    );
+  });
+
+  it("un refroidissement raté, dit avec ou sans degrés", () => {
+    for (const q of [
+      "La sauce n'est pas descendue sous 10 en 2 heures",
+      "La soupe n'est pas descendue en dessous de 10 °C en deux heures",
+    ])
+      expect(temperatureConseillee(normaliser(q))?.texte, q).toMatch(/raté.*Jetez-le/);
+    expect(temperatureConseillee(normaliser("La sauce est descendue à 10 en 3 heures"))?.texte).toMatch(/^Non/);
+    expect(temperatureConseillee(normaliser("La sauce est descendue à 9 en 1 heure"))?.texte).toMatch(/^Oui/);
+  });
+
+  it("la durée d'une panne de froid", () => {
+    for (const q of [
+      "Combien de temps le frigo est resté trop chaud ?",
+      "Depuis quand la vitrine est trop chaude ?",
+      "La panne de froid a duré combien de temps ?",
+      "Le frigo est revenu à la bonne température ?",
+    ])
+      expect(registreDemande(normaliser(q)), q).toBe("durees");
+    expect(registreDemande(normaliser("Combien de temps la viande est restée au frigo ?"))).not.toBe("durees");
+  });
+});
