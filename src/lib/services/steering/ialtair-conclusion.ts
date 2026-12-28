@@ -111,7 +111,11 @@ export function conclure(
           // « Résultat net en novembre », puis « et en octobre ? » : encore après l'impôt (C19-437).
           (!garde &&
             gardes.includes("resultat") &&
-            /(?<= |^)(?:apres|avant|net d) (?:l )?impots?(?= |$)/.test(l.texte)) ||
+            /(?<= |^)(?:(?:apres|avant|net d) (?:l )?impots?|impots? sur (?:les )?(?:benefices?|societes?))(?= |$)/.test(
+              l.texte,
+            )) ||
+          // « TVA à 10 % en novembre », puis « et en octobre ? » : encore ce taux (C19-467).
+          (!garde && gardes.includes("tva") && /(?<= |^)\d{1,2}(?:,\d)? ?(?:%|pour ?cent)/.test(l.texte)) ||
           // « Combien d'argent est sorti en novembre », puis « et en octobre ? » : encore les sorties, et non le solde (C19-327).
           (!garde && gardes.includes("tresorerie") && MOUVEMENTS.test(l.texte)) ||
           (gardes.includes("prix_produit") && !garde) ||
