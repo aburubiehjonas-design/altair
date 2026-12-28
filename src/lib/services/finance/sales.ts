@@ -1,4 +1,5 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { morceaux } from "@/lib/cache/morceaux";
 import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -18,8 +19,6 @@ import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { motifSaisi } from "@/lib/format/motif";
-import { jourParis } from "@/lib/format/date-heure";
-import { addDays } from "@/lib/reservations/rules";
 
 export type ImportOutcome =
   | {
@@ -414,7 +413,7 @@ export async function listSalesTotals(
 
 const salesTotalsMemo = cache(
   async (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    (await Promise.all(partsOfPeriod({ from, to }, jourParis()).map((p) => salesTotalsKept(ctx, ests, p)))).flat(),
+    (await Promise.all(morceaux({ from, to }).map((p) => salesTotalsKept(ctx, ests, p)))).flat(),
 );
 const salesTotalsKept = (ctx: AccessContext, ests: string, { from, to }: Period) =>
   KEPT_TOTALS.lire(
@@ -426,21 +425,9 @@ const salesTotalsKept = (ctx: AccessContext, ests: string, { from, to }: Period)
     () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
   );
 /**
- * Période en deux morceaux, passé et mois en cours (vitesse, tour 91) : chaque vente qui arrivait faisait relire l'année
- * entière, alors que seul son jour a changé. Les totaux sont regroupés par jour et un ticket ne couvre qu'un jour : les deux
- * morceaux mis bout à bout donnent les mêmes lignes. La coupure recule d'une semaine en début de mois, pour les ventes de la
- * veille importées le 1er.
+ * Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29), et seulement pour le passé ou le
+ * mois en cours (tour 91) : ils sont regroupés par jour, et un ticket ne couvre qu'un jour.
  */
-export function partsOfPeriod({ from, to }: Period, today: string): Period[] {
-  const cut = `${addDays(today, -7).slice(0, 7)}-01`;
-  return from < cut && cut <= to
-    ? [
-        { from, to: addDays(cut, -1) },
-        { from: cut, to },
-      ]
-    : [{ from, to }];
-}
-/** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
 const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length);
 
 /**
