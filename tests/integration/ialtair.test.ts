@@ -240,7 +240,7 @@ describe("exactitude", () => {
     const c = (await poser("combien me coûte un couvert en novembre")).blocs[0]!;
     expect(c.sujet).toBe("charges");
     expect(plat(c.texte)).toMatch(
-      /^Un couvert vous coûte environ [\d,]+ € HT, toutes charges comprises, pour 2 400 couverts\./,
+      /^Chiffre trop beau, des achats manquent\. Un couvert vous coûte environ [\d,]+ € HT, toutes charges comprises, pour 2 400 couverts\./,
     );
     expect(c.certitude).toBe("partielle");
   });

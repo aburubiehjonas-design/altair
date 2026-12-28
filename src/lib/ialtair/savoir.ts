@@ -72,6 +72,12 @@ const DEFINITIONS: readonly Entree[] = [
     page: { href: "/finance/previsions", label: "Prévisions" },
   },
   {
+    mots: mots("marges? nettes?"),
+    titre: "Marge nette",
+    texte:
+      "Ce qu'il reste des ventes une fois tout payé : marchandises, salaires, loyer, énergie, impôt. Dans ALTAIR, le résultat estimé s'en approche, avant impôt. Demandez « Combien j'ai gagné en novembre ? ».",
+  },
+  {
     mots: mots("marges? brutes?"),
     titre: "Marge brute",
     texte: "Ce qu'il reste des ventes une fois les marchandises payées, avant salaires, loyer et énergie.",

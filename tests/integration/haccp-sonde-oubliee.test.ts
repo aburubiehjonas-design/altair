@@ -55,8 +55,8 @@ it("dégivrage : même écart ; nouvelle panne deux jours après : nouvel écart
   expect(new Set(alerts.map((a) => a.title))).toEqual(
     new Set([
       "Chambre froide : 6 °C hors plage",
-      // 17 heures sans revenir dans la plage et sans lecture : une seconde alerte, pas un nouvel écart (C16-106).
-      "Chambre froide : toujours hors plage depuis plus d'une heure (7 °C)",
+      // « Revenu » dit entre-temps, puis 17 heures hors plage : une seconde alerte, pas un nouvel écart (C16-106, C16-363).
+      "Chambre froide : de nouveau hors plage depuis plus d'une heure (7 °C)",
       "Chambre froide : 15 °C hors plage",
     ]),
   );

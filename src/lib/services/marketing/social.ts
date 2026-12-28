@@ -42,6 +42,7 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { CLOSED_THAT_DAY, postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
+import { reasonToReread, VALIDATE_AGAIN } from "@/lib/services/marketing/post-facts";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { raisonLisible } from "@/lib/errors";
@@ -552,6 +553,28 @@ export async function approvePost(ctx: AccessContext, id: string, dbx: DB = defa
   const bad = p.status === "a_valider" ? findForbiddenWords(p.caption, words) : [];
   if (bad.length)
     throw new SocialError(`Le texte contient un mot interdit : « ${bad[0]} ». Modifiez-le, puis validez.`);
+  const why =
+    p.status === "a_valider"
+      ? await reasonToReread(
+          {
+            ...p,
+            organizationId: ctx.organizationId,
+            approvedBy: null,
+            source: p.source === "fermeture" ? "horaires" : p.source,
+            text: p.caption,
+            scheduledFor: p.scheduledAt,
+          },
+          new Date(),
+          dbx,
+        )
+      : null;
+  if (why && !(vue && vue !== versionPublication(p))) {
+    await dbx
+      .update(P)
+      .set({ lastError: why })
+      .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId), eq(P.status, "a_valider")));
+    throw new SocialError(`${why} ${VALIDATE_AGAIN}`);
+  }
   await setStatus(
     ctx,
     id,

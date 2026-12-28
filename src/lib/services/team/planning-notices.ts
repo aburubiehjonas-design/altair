@@ -17,6 +17,7 @@ import { employeesWithAccess } from "@/lib/services/team/employee-commun";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
+import { parisHHMM } from "@/lib/team/clock";
 import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import {
   NOTICE_QUIET_MINUTES,
@@ -235,7 +236,7 @@ export async function sendWeekNotice(
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
         ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}`
-        : [planned, firstShiftLabel(o.lines, today)].filter(Boolean).join(" "),
+        : [planned, firstShiftLabel(o.lines, today, parisHHMM(new Date()))].filter(Boolean).join(" "),
       href,
       nightOk: (o.changedDays.length ? o.changedDays : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(o.monday, i))).some(
         (d) => nightDays(new Date()).includes(d),

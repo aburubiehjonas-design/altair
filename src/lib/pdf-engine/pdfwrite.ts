@@ -5,7 +5,9 @@
  * les signes : « l’étude » se copie, se cherche et se convertit alors en « l9étude ». L'ancien les garde.
  */
 import { rename } from "node:fs/promises";
+import { logged } from "@/lib/fallback";
 import { runEngine } from "./exec";
+import { nameLetters } from "./named-letters";
 import { signsChanged, type SignsChanged } from "./retention";
 
 const BASE = ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dAutoRotatePages=/None"];
@@ -32,12 +34,21 @@ export async function pdfwrite(
   const before = code === 0 ? await plainText(dir, src) : null;
   if (before === null) return { code, changed: { count: 0, signs: [] } };
   const read = async (path: string) => signsChanged(before, (await plainText(dir, path)) ?? "");
-  const changed = await read(out);
-  if (!changed.count) return { code, changed };
-  const old = `${out}.ancien`;
-  if ((await write(old, ["-dNEWPDF=false"])).code !== 0) return { code, changed };
-  const again = await read(old);
-  if (again.count >= changed.count) return { code, changed };
-  await rename(old, out);
-  return { code, changed: again };
+  let changed = await read(out);
+  if (changed.count) {
+    const old = `${out}.ancien`;
+    const again = (await write(old, ["-dNEWPDF=false"])).code === 0 ? await read(old) : changed;
+    if (again.count < changed.count) {
+      await rename(old, out);
+      changed = again;
+    }
+  }
+  // Lettres nommées pour les autres lecteurs, gardées seulement si Poppler lit toujours le même texte.
+  const named = await nameLetters(dir, src, out).catch(logged("altair-pdf.lettres-nommees", null));
+  const reread = named ? await read(named) : null;
+  if (named && reread && reread.count <= changed.count) {
+    await rename(named, out);
+    changed = reread;
+  }
+  return { code, changed };
 }

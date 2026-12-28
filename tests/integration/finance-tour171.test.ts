@@ -133,7 +133,7 @@ describe("Par couvert (C19-450, C19-451)", () => {
   it("les charges seules, et la suite les garde", async () => {
     const b = await poser("Charges par couvert en septembre");
     // 1 395 € pour 450 couverts.
-    expect(b.texte).toMatch(/^Un couvert vous coûte environ 3,10 € HT/);
+    expect(b.texte).toMatch(/^Chiffre trop beau, des achats manquent\. Un couvert vous coûte environ 3,10 € HT/);
     expect(b.blocs).toBe(1);
     // 1 395 € pour 465 couverts.
     expect((await poser("Charges par couvert en septembre", "et en octobre ?")).texte).toContain("environ 3,00 € HT");
