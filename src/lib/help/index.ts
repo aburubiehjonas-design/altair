@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
 import { listen, voiceOf, type Voice } from "./voice";
@@ -40,7 +41,8 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   ...ACHATS_GUIDES,
   ...GESTION_GUIDES,
   ...SALARIE_GUIDES,
-];
+  // Offre payante masquée : aucun guide ne parle de l'abonnement à ALTAIR.
+].filter((g) => g.href !== "/administration/abonnement" || offerShown());
 
 /** Guides réunis avec un autre : leur ancienne adresse mène au guide qui reste. */
 export const RENAMED: Readonly<Record<string, string>> = {
@@ -999,9 +1001,33 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Les entretiens annuels ne se font pas dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
   },
   {
-    words: ["prix d'altair", "coûte altair", "prix altair", "prix du logiciel"],
-    guide: "voir-le-prix-daltair",
-    text: "L'abonnement, la période gratuite et vos factures ALTAIR se voient sur le site, depuis un navigateur, dans Réglages › Abonnement. Seul le propriétaire du compte ouvre cette page. Une question ? Écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
+    words: [
+      "prix d'altair",
+      "coûte altair",
+      "prix altair",
+      "prix du logiciel",
+      ...(offerShown()
+        ? []
+        : [
+            "abonnement altair",
+            "abonnement à altair",
+            "payer altair",
+            "facture altair",
+            "altair est gratuit",
+            "altair gratuit",
+            "altair est payant",
+            "altair c'est payant",
+            "altair payant",
+          ]),
+    ],
+    ...(offerShown()
+      ? {
+          guide: "voir-le-prix-daltair",
+          text: "L'abonnement, la période gratuite et vos factures ALTAIR se voient sur le site, depuis un navigateur, dans Réglages › Abonnement. Seul le propriétaire du compte ouvre cette page. Une question ? Écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
+        }
+      : {
+          text: "ALTAIR ne facture rien aujourd'hui et ne demande aucun moyen de paiement. Un prix vous serait annoncé au moins 30 jours à l'avance.",
+        }),
   },
   {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],

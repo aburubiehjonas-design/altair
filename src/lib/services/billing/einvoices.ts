@@ -11,6 +11,7 @@
  * file_attachments:all. Pennylane ne repère pas les doublons : chaque facture porte son numéro (`external_reference`),
  * recherché avant tout dépôt.
  */
+import { offerShown } from "@/lib/billing/switch";
 import { and, asc, eq, isNotNull, isNull, lte, ne, notInArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -227,6 +228,7 @@ export async function runEinvoices(
   io: { pennylane?: Fetcher } = {},
 ): Promise<{ sent: number; failed: number }> {
   const r = { sent: 0, failed: 0 };
+  if (!offerShown()) return r;
   return withoutTenant(async () => {
     const token = await pennylaneToken(dbx);
     if (!token) return r;

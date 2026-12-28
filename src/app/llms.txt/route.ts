@@ -1,8 +1,10 @@
+import { offerShown } from "@/lib/billing/switch";
 import { FAQ, MODULES } from "@/lib/site/catalog";
 import { PRICING_FAQ } from "@/lib/site/pricing-faq";
 import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { CONTACT, PAGES } from "@/lib/site/nav";
+import { shownPages } from "@/lib/site/nav-links";
 import { siteUrl } from "@/lib/site/url";
 
 /**
@@ -31,11 +33,11 @@ export function GET() {
     ...CONSEILS.map((c) => `- [${c.label}](${base}${conseilPath(c.slug)}): ${c.metaDescription}`),
     "",
     "## Pages",
-    ...Object.values(PAGES).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),
+    ...shownPages(Object.values(PAGES)).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),
     `- [${CONTACT.label}](${base}${CONTACT.href}): e-mail et téléphone d'ALTAIR`,
     "",
     "## Questions fréquentes",
-    ...[...PRICING_FAQ, ...FAQ].map((f) => `- ${f.q} ${f.a}`),
+    ...[...(offerShown() ? PRICING_FAQ : []), ...FAQ].map((f) => `- ${f.q} ${f.a}`),
     "",
   ];
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });

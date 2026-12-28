@@ -3,6 +3,17 @@
 Une formule : 249 € HT par mois et par restaurant, tous les modules, engagement d'un an repris pour un an. Aucun prestataire de
 paiement : le membre signe dans ALTAIR, le fondateur prélève avec sa banque. Décision : ADR-470. Limites : K-3380.
 
+**Offre masquée depuis le 28/12/2026 (demande du porteur) : l'inscription est ouverte, sans paiement.** Rien n'est supprimé, tout
+dépend de `OFFER_SHOWN` dans `src/lib/billing/switch.ts`. Masquée : aucun prix sur le site ni dans l'aide, pages d'abonnement
+fermées, aucune période gratuite ouverte, aucune facture, aucun e-mail, aucun accès coupé, article 4 des CGU « sans facturation ».
+
+## Remettre l'offre en vente (seulement si le porteur le demande)
+1. `OFFER_SHOWN = true`, nouvelle date de version légale (`src/lib/site/legal.ts`), textes relus.
+2. Prévenir les membres au moins 30 jours avant (article 4 des CGU en vigueur) et repartir d'une période gratuite entière : les
+   périodes ouvertes du 26 au 28/12/2026 ont continué à courir en base, les remettre à jour avant.
+3. Adapter `tests/unit/offre-masquee.test.ts`, `tests/integration/offre-masquee.test.ts` et l'étape e2e « offre payante masquée ».
+Les autres tests vérifient toujours le module : `tests/setup-env.ts` met `ALTAIR_OFFRE_PAYANTE=1` (jamais en ligne).
+
 ## Ouvrir les abonnements (une fois)
 1. Demander à la banque un contrat d'**émission de prélèvements SEPA** (type Core) et un **identifiant créancier (ICS)**.
 2. Admin ALTAIR › Abonnements › Réglages : identifiant, IBAN qui reçoit l'argent, version du fichier demandée par la banque.
