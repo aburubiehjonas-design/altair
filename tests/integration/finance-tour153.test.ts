@@ -10,6 +10,9 @@ import { createExpense } from "@/lib/services/finance/expenses";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Données fictives uniquement ; Pennylane simulé.
 const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };

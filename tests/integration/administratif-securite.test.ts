@@ -20,6 +20,9 @@ import { createUser } from "@/lib/services/core/auth";
 import { todayParis } from "@/lib/web/scope";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 const now = new Date("2026-12-23T10:00:00Z");
 const T = "2026-12-23";

@@ -14,6 +14,9 @@ import { createEmployee } from "@/lib/services/team/team";
 import { generateHrDocument, updateEmployer } from "@/lib/services/team/hr-documents";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 // Contrat saisi par erreur (v0.289) : corriger la date (ou tout champ) tant qu'il n'est pas signé, ou le supprimer. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

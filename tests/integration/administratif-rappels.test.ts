@@ -38,6 +38,9 @@ import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/servic
 import { repondre } from "@/lib/services/steering/ialtair";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { accesArrete, abimer, makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-28T11:00:00Z");
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
   T = "2026-12-23";
