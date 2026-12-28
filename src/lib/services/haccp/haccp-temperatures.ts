@@ -1,5 +1,6 @@
 import { ordreNom } from "@/lib/db/contient";
-import { serviceDayBetween, serviceDayOf, serviceDayIs } from "@/lib/db/service-day";
+import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
+import { serviceDayBetween, serviceDayOf, serviceDayIs, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { sql, and, eq, inArray, isNull, desc, asc, type SQL, gt, gte } from "drizzle-orm";
@@ -400,15 +401,17 @@ export async function readingCounts(
   period: Period,
   opts: ReadingFilter = {},
   dbx: DB = defaultDb,
-): Promise<{ total: number; nonConform: number; cancelled: number }> {
+): Promise<{ total: number; nonConform: number; ecarts: number; cancelled: number }> {
   assertPermission(ctx, "haccp.view");
-  if (!establishmentIds.length) return { total: 0, nonConform: 0, cancelled: 0 };
+  if (!establishmentIds.length) return { total: 0, nonConform: 0, ecarts: 0, cancelled: 0 };
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const r = schema.temperatureReadings;
   const [n] = await dbx
     .select({
       total: sql<number>`count(*)::int`,
       nonConform: sql<number>`(count(*) FILTER (WHERE ${r.cancelledAt} IS NULL AND NOT ${r.conform}))::int`,
+      // Une panne suivie par une sonde : une mesure toutes les cinq minutes, un seul écart.
+      ecarts: sql<number>`(count(*) FILTER (WHERE ${r.cancelledAt} IS NULL AND ${ouvreUnEcart(serviceDayStart(period.from))}))::int`,
       cancelled: sql<number>`(count(*) FILTER (WHERE ${r.cancelledAt} IS NOT NULL))::int`,
     })
     .from(r)

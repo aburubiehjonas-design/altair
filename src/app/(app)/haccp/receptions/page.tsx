@@ -28,7 +28,7 @@ export default async function ReceptionsPage({
 }) {
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()), trenteJours: true });
   const total = await countReceptionControls(s.ctx, scope.establishmentIds, scope.period);
   const { page, pages, debut } = pageDemandee(sp.p, total, PAGE_SIZE);
   const rows = total

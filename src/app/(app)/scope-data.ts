@@ -10,7 +10,14 @@ import { ESTABLISHMENT_COOKIE, choixDepuisFiche, rememberedEstablishment } from 
 export async function loadScope(
   ctx: AccessContext,
   sp: Record<string, string | string[] | undefined>,
-  opts: { allowAll?: boolean; allowEmpty?: boolean; closedDays?: boolean; salesDays?: boolean; today?: string } = {},
+  opts: {
+    allowAll?: boolean;
+    allowEmpty?: boolean;
+    closedDays?: boolean;
+    salesDays?: boolean;
+    trenteJours?: boolean;
+    today?: string;
+  } = {},
 ) {
   const ests = (await listEstablishments(ctx)).map((r) => ({
     id: r.e.id,
@@ -46,7 +53,7 @@ export async function loadScope(
   const parsed = parseScope(
     fiche.choix ? { ...sp, e: fiche.choix } : sp,
     ests.map((e) => e.id),
-    { closedDays: opts.closedDays, salesDays: opts.salesDays, today: opts.today },
+    { closedDays: opts.closedDays, salesDays: opts.salesDays, trenteJours: opts.trenteJours, today: opts.today },
   );
   let selection = parsed.selection;
   const auto = opts.allowAll === false && selection === "all" && !fiche.defaut;

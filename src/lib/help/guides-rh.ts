@@ -1730,4 +1730,19 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "annuler un envoi en signature",
     ],
   },
+  {
+    slug: "exporter-les-conges",
+    area: "rh",
+    title: "Exporter les congés de l'équipe",
+    steps: [
+      "En haut de la page, touchez « Exporter (CSV) ».",
+      "Ouvrez le fichier téléchargé avec Excel, Numbers ou Google Sheets.",
+      "Relisez-le avant de l'envoyer : il contient les noms et les soldes de l'équipe.",
+    ],
+    tip: "Les soldes viennent des contrats, du planning et des demandes acceptées. Un solde faux se corrige avant l'export.",
+    href: "/equipe/conges",
+    open: "Compteurs de congés",
+    needs: ["team.view"],
+    words: ["exporter les congés", "tableau des congés", "congés dans excel", "envoyer les congés au comptable"],
+  },
 ];
