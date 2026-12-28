@@ -12,7 +12,8 @@ import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runExitNotices } from "@/lib/services/team/depart-annonce";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
-import { addDays } from "@/lib/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning";
+import { addDays, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { createUser } from "@/lib/services/core/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -134,6 +135,63 @@ describe("adresse corrigée pendant qu'un e-mail attend", () => {
     expect(await state(other)).toBe("mal-tape@test.local en_attente");
     await change(e, "");
     expect(await state(hours)).toBe("bonne@test.local echec");
+  });
+
+  it("salarié sans accès : la semaine publiée part à l'adresse ajoutée ou corrigée (C16-351)", async () => {
+    const monday = addDays(mondayOf(TODAY), 7);
+    const none = await person({}),
+      wrong = await person({ email: "loupe@test.local" }),
+      idle = await person({ email: "repos@test.local" });
+    for (const e of [none, wrong])
+      await db.insert(schema.shifts).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: e.id,
+        team: "Salle",
+        date: addDays(monday, 2),
+        startTime: "10:00",
+        endTime: "15:00",
+        breakMinutes: 0,
+        position: "Serveur",
+        createdBy: A.userId,
+      } as never);
+    await setWeekPublished(A.ctx, est, monday, true);
+    const hours = (to: string) =>
+      db
+        .select()
+        .from(O)
+        .where(and(eq(O.kind, "planning"), eq(O.toEmail, to), eq(O.status, "en_attente")));
+    expect((await change(none, "ajoutee@test.local")).weeksSent).toBe(1);
+    expect((await hours("ajoutee@test.local"))[0]!.text).toContain("10:00 – 15:00");
+    // Déjà parti chez un inconnu : envoyé de nouveau, au bon endroit.
+    await db.update(O).set({ status: "envoye" }).where(eq(O.toEmail, "loupe@test.local"));
+    expect((await change(wrong, "corrigee@test.local")).weeksSent).toBe(1);
+    expect(await hours("corrigee@test.local")).toHaveLength(1);
+    // Fiche enregistrée sans toucher à l'adresse, ou salarié sans horaires : rien.
+    expect((await change(wrong, "corrigee@test.local")).weeksSent).toBe(0);
+    expect((await change(idle, "repos2@test.local")).weeksSent).toBe(0);
+    // Semaine retirée : ses horaires ne valent plus rien.
+    await setWeekPublished(A.ctx, est, monday, false);
+    expect((await change(wrong, "encore@test.local")).weeksSent).toBe(0);
+  });
+
+  it("salarié avec un accès : ses horaires sont dans son espace, aucun e-mail en plus (C16-351)", async () => {
+    const monday = addDays(mondayOf(TODAY), 14);
+    const e = await person({ email: "espace@test.local", account: true });
+    await db.insert(schema.shifts).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: e.id,
+      team: "Salle",
+      date: monday,
+      startTime: "10:00",
+      endTime: "15:00",
+      breakMinutes: 0,
+      position: "Serveur",
+      createdBy: A.userId,
+    } as never);
+    await setWeekPublished(A.ctx, est, monday, true);
+    expect((await change(e, "espace2@test.local")).weeksSent).toBe(0);
   });
 
   it("document à signer : renvoyé à la nouvelle adresse, l'ancien lien ne s'ouvre plus (C16-335)", async () => {

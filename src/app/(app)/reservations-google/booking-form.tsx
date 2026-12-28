@@ -206,7 +206,7 @@ export function EditBooking({
             <OpenedSince loadedAt={loadedAt} />
             <Fields k={`rg-${v.id}`} today={today} v={v} />
             <Check name="sendEmail" on>
-              Prévenir le client par e-mail si la date, l&apos;heure ou le nombre change
+              Prévenir le client par e-mail si la date, l&apos;heure, le nombre ou son adresse change
             </Check>
             <Check name="force">Accepter quand même si c&apos;est complet ou fermé</Check>
           </ActionForm>
