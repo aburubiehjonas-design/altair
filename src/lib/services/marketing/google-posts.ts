@@ -191,7 +191,7 @@ export async function googlePostsOutside(
 }
 
 /* Saisie : contenu d'une actualité (formulaire). */
-const opt = (max: number, trop?: string) =>
+const opt = (max: number, trop: string) =>
   z
     .string()
     .trim()
@@ -207,14 +207,14 @@ export const contentSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null),
-  ctaUrl: opt(2000),
-  eventTitle: opt(200),
-  eventStartDate: opt(10),
-  eventStartTime: opt(5),
-  eventEndDate: opt(10),
-  eventEndTime: opt(5),
-  offerCoupon: opt(100),
-  offerUrl: opt(2000),
+  ctaUrl: opt(2000, "Lien du bouton trop long : 2 000 caractères au plus."),
+  eventTitle: opt(200, "Titre trop long : 200 caractères au plus."),
+  eventStartDate: opt(10, "Date de début invalide."),
+  eventStartTime: opt(5, "Heure de début invalide."),
+  eventEndDate: opt(10, "Date de fin invalide."),
+  eventEndTime: opt(5, "Heure de fin invalide."),
+  offerCoupon: opt(100, "Code promo trop long : 100 caractères au plus."),
+  offerUrl: opt(2000, "Lien de l'offre trop long : 2 000 caractères au plus."),
   offerTerms: opt(2000, "Conditions trop longues : 2 000 caractères au plus. Rien n'est enregistré."),
 });
 export type GooglePostContent = z.input<typeof contentSchema>;

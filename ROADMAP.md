@@ -5,6 +5,7 @@
 **28/12/2026 (v0.3149.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
 
 
+**28/12/2026 (v0.3155.0)** : Google, tours 99 à 101 : droits de chaque action essayés, deux personnes sur le même avis ou la même actualité, messages en français (C21-259 à C21-264).
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
 **28/12/2026 (v0.3133.0)** : HACCP, tours 110 à 112 : IA.LTAIR répond sur un produit, un fournisseur, un poste, une personne ou un contrat nommé, et les mêmes chiffres dans l'historique, le dossier, le lien contrôleur et le bilan (C01-412 à C01-424).
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
