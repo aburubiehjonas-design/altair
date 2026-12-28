@@ -1049,6 +1049,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 139 à 141 (v0.3226) : étiquette « Modifié » lisible sur petit téléphone, rappel de l'agenda.
 - [x] Chantier appli Planning, tours 136 à 138 (v0.3211) : heures validées visibles par le salarié, alertes de planning avec les horaires.
 - [x] Chantier appli Planning, tours 133 à 135 (v0.3177) : arrivée oubliée rappelée, reprise oubliée dite par le salarié et ajoutée d'un toucher.
 - [x] Chantier appli Planning, tours 130 à 132 (v0.3150) : une fin de pause oubliée est signalée, rappelée avant le départ et jamais validée d'un coup.
