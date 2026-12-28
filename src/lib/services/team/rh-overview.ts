@@ -401,21 +401,18 @@ export async function absencesOfPeriod(
     });
   }
   const byId = new Map(emps.map((e) => [e.id, fullName(e)]));
-  const here = new Set(emps.filter((e) => !e.archivedAt).map((e) => e.id));
   return {
     lines: lines.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr")),
     kinds: [...kinds].sort(),
-    // Une demande restée sans réponse d'une personne partie n'attend plus rien.
-    pending: requests
-      .filter((r) => here.has(r.employeeId))
-      .map((r) => ({
-        id: r.id,
-        employeeId: r.employeeId,
-        name: byId.get(r.employeeId) ?? "",
-        kind: r.kind,
-        startDate: r.startDate,
-        endDate: r.endDate,
-        createdAt: r.createdAt,
-      })),
+    // D'une personne partie : seulement pour des jours d'avant son départ (stillUseful).
+    pending: requests.map((r) => ({
+      id: r.id,
+      employeeId: r.employeeId,
+      name: byId.get(r.employeeId) ?? "",
+      kind: r.kind,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      createdAt: r.createdAt,
+    })),
   };
 }

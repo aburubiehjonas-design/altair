@@ -146,7 +146,7 @@ describe("« À faire » reprend ce que les modules attendent", () => {
         await pendingRequestCount(A.ctx),
         // La page des demandes et RH › Absences disent la même chose que l'accueil (C02-286).
         (await listAbsenceRequests(A.ctx, [est])).pending.length,
-        (await absencesOfMonth(A.ctx, est, "2026-12")).pending.length,
+        (await absencesOfMonth(A.ctx, est, endDate.slice(0, 7))).pending.length,
       ];
     };
     expect(await leave("2026-12-22")).toEqual([0, 0, 0, 0]);
