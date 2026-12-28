@@ -29,7 +29,7 @@ export async function settleNightMails(
   // La nuit : un e-mail du soir dont l'envoi a échoué ou pris du retard rejoint ceux du matin, au lieu de sonner à 3 h.
   const morning = untilMorning("", now);
   if (morning)
-    return dbx.transaction(async (tx) => {
+    await dbx.transaction(async (tx) => {
       const late = await tx
         .select({ id: D.id, mail: O.id, notice: D.notificationId })
         .from(D)
@@ -56,7 +56,8 @@ export async function settleNightMails(
           .set({ payload: sql`${D.payload} || '{"night":true}'::jsonb` })
           .where(inArray(D.id, known));
     });
-  await gather(organizationId, dbx, now, "night", appUrl);
+  else await gather(organizationId, dbx, now, "night", appUrl);
+  // Aussi la nuit, pour qui a coupé le silence de nuit.
   await gather(organizationId, dbx, now, "grouped", appUrl);
 }
 

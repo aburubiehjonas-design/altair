@@ -116,3 +116,19 @@ it("un seul restaurant : rien n'attend", async () => {
   expect(rung).toEqual(["HACCP en retard au restaurant 1 : 3 tâches"]);
   expect(mails).toHaveLength(1);
 });
+
+it("en pleine nuit, pour qui a coupé le silence de nuit : toujours un seul e-mail", async () => {
+  vi.stubEnv("ALTAIR_PUSH_NIGHT", "on");
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T01:10:00Z") });
+  try {
+    await setPreference(many.A.ctx, { category: "nuit", channel: "push", enabled: false });
+    await late(many);
+    expect((await pass(many)).mails).toHaveLength(0);
+    const { rung, mails } = await pass(many, LATER);
+    expect(rung).toEqual(["4 rappels à voir"]);
+    expect(mails.map((m) => m.subject)).toEqual(["4 rappels à voir"]);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  }
+});
