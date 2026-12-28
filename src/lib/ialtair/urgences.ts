@@ -491,6 +491,18 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots("combien|prix|planning|chiffres?|charges? de travail"),
     dit: ECRASEE,
   },
+  // « Une caisse de vin est tombée sur le pied de Karim » : une blessure, et non un matériel en panne (CA15-234).
+  {
+    si: [
+      mots(
+        "(?:(?:re)?tombee?s?|(?:re)?tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule|chute) (?:sur|contre) (?:le |la |les |l |son |sa |ses |mon |ma |mes |un |une )(?:mains?|doigts?|pouces?|poignets?|bras|coudes?|epaules?|cou|nuque|tete|crane|front|visage|nez|oeil|yeux|dos|ventre|poitrine|hanches?|jambes?|cuisses?|genoux?|tibias?|mollets?|chevilles?|pieds?|orteils?)",
+      ),
+    ],
+    sauf: mots(
+      "combien|eau|pluie|gouttes?|nappes?|serviettes?|charges?|impots?|dettes?|ca (?:me |nous )?(?:tombe|est tombe)|tout (?:me |nous )?(?:tombe|est tombe)",
+    ),
+    dit: PERSONNE_BLESSEE,
+  },
   // Une partie du corps prise dans une machine (CA15-76) : la machine d'abord.
   {
     si: [
@@ -814,7 +826,7 @@ const ABIME = mots(
   "(?:doigts?|mains?|bras|pouces?|poignets?|jambes?|chevilles?|genoux?|tete|crane|nez|dents?|visage|peau) (?:\\w+ )?(?:coince\\w*|bloque\\w*|casse\\w*|coupe\\w*|ecrase\\w*|gonfle\\w*|brule\\w*|ouverte?s?|tordue?s?|demis\\w*)",
 );
 const PAS_UNE_BLESSURE = mots(
-  "combien|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
+  "combien|nappes? (?:est |a )?tombee?|eau (?:qui )?(?:tombe|goutte|coule)|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
 );
 
 /** « Un serveur parle mal aux clients » : un manque de respect, et non une douleur. */

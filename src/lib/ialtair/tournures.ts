@@ -21,6 +21,50 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 131. « Combien de salariés ont plus de 35 heures cette semaine ? » : les heures de chacun, et non la masse salariale.
+  [
+    /^combien (?:de |d )(?:salaries|personnes|employes|serveu\w+|gens|cuisinie\w+) (?:ont |font |ont fait |depassent |sont a |ont travaille |travaillent )?(?:a )?(?:plus de )?(\d{2}) ?(?:h|heures?)( (?:cette semaine|la semaine derniere|ce mois ci|le mois dernier))$/,
+    (m) => `qui a fait plus de ${m[1]} heures${m[2]}`,
+  ],
+  // « Je dois mettre combien de côté pour les impôts ? » : l'impôt sur les bénéfices, et non la TVA.
+  [
+    /^(?:je dois |il faut |on doit |faut il )?(?:mettre |garder |prevoir )?combien (?:je dois |il faut |dois je |faut il )?(?:mettre |garder |prevoir )?(?:de cote |d argent )(?:de cote )?pour (?:les |l |mes )impots?$/,
+    "combien d impot sur les benefices cette annee",
+  ],
+  // « Combien j'ai de personnes en CDI ? » : l'effectif de ce contrat.
+  [
+    /^(?:j ai )?combien (?:j ai |on a )?(?:de |d )(?:personnes?|salaries?|employes?|gens|contrats?) (?:j ai |on a |sont )?en (cdi|cdd)$/,
+    (m) => `combien de ${m[1]}`,
+  ],
+  [
+    /^(?:comment (?:je |on )?(?:peux |peut )?)?(?:fixer|fixe|decider|choisir|choisis) (?:le |un |mon |les )?prix de vente (?:de |d |du )(?:un |une |mon |ma |mes |la )?(?:plats?|desserts?|entrees?|menus?|formules?)$/,
+    "comment fixer le prix d un plat",
+  ],
+  // « Quelles sont les règles pour les toilettes ? »
+  [
+    /^(?:quelles? (?:sont |est )?(?:les |la )?(?:regles?|obligations?|normes?)|c est quoi (?:les |la )regles?) (?:pour|sur|des|de|avec) (?:les )?(?:toilettes?|wc|sanitaires)$/,
+    "toilettes obligatoires pour les clients",
+  ],
+  // « Je veux faire une carte plus courte » : le conseil sur la longueur de la carte.
+  [
+    /^(?:je |on )?(?:veux |veut |voudrais |pense |vais |va )?(?:faire |avoir |passer a |raccourcir |reduire |alleger |simplifier )(?:ma |la |notre |une )?(?:carte|menu)(?: plus (?:courte?|petite?|simple))?$/,
+    "ma carte est trop longue",
+  ],
+  // Tour 130. « Quel est le plat que personne ne commande ? » : les moins vendus, et non les plus vendus.
+  [
+    /^(?:quel(?:le)?s? (?:est |sont )?(?:le |la |les )?)(plats?|desserts?|boissons?|entrees?|produits?|vins?) (?:que |qu )?(?:personne (?:ne |n )?|(?:les |mes )?clients? (?:ne )?)(?:commandent|commande|prennent|prend|mangent|mange|achetent|achete|veulent|veut)(?: jamais| pas)?$/,
+    (m) => `quels sont mes ${m[1]!.replace(/s?$/, "s")} les moins vendus`,
+  ],
+  // « Combien de pauses pour un shift de 7 heures ? » : la règle, et non le coût de l'équipe.
+  [
+    /^(?:combien de |quelles? )pauses? (?:pour|sur|dans|pendant|quand on fait) (?:un |une |le |la )?(?:shift |service |journee |poste )?(?:de )?(\d{1,2}) ?(?:h|heures?)(?: (?:de travail|de service))?$/,
+    (m) => `pause pour ${m[1]} heures de travail`,
+  ],
+  // « Quand est-ce que je fais le plus de chiffre dans la journée ? » : les heures, et non les jours de la semaine.
+  [
+    /^(?:quand (?:est ce que )?|a quelle heure (?:est ce que )?|a quel moment (?:est ce que )?)(?:je |on )(?:fais|fait|vends|vend|gagne) le plus (?:de |d )?(?:chiffre|ca|ventes?|argent)?(?: ?(?:dans|de|sur) la journee)$/,
+    "mes ventes par heure",
+  ],
   // Tour 127. « Combien de temps pour rembourser le four ? », « rentable en combien de temps ? »
   [
     /^(?:en )?combien de (?:temps|mois) (?:il faut )?(?:pour |avant de )(?:rembourser|rentabiliser|amortir) (?:le |la |mon |ma |un |une )(?:nouveau |nouvelle )?(?!credit|pret|emprunt|dette)[a-z ]{3,30}$|^(?:un |une |le |la )[a-z ]{3,25} a \d[\d ]* ?(?:€|euros?) (?:c est |est )?(?:rentable|rembourse|amorti) en combien de (?:temps|mois)$/,
