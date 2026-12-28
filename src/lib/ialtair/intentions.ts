@@ -1994,6 +1994,16 @@ function trancher(texte: string, reconnus: IntentionId[], r: Ressemblance, suite
 const COMPARE_A =
   / (?:par rapport|compare(?:e?s|e)?) (?:a|au|aux|avec) (?:(?:l|la|le|les|celui|celle|ceux|celles|de|du|d|meme) )*(?:an|annee|mois|semaine|trimestre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: (?:derniere?|passee?|precedente?|d avant|\d{4}))?$/;
 
+/**
+ * « Charges de l'an dernier » : l'année en fin de question dit quand, et non de quoi l'on parle (C19-416). « En avance sur l'an
+ * dernier » compare : la question reste entière.
+ */
+const L_AN_DERNIER =
+  / (?:(?<!(?:avance|retard) )sur |de |en |pour |(?<! sur ))l (?:an|annee) (?:derniere?|passee?|precedente?|d avant)$/;
+
+/** Des mots seuls qu'aucun motif ne lit, mais dont une phrase proche donne le sujet. */
+const SUJET_EN_UN_MOT = /^(?:(?:mes|les|nos) )?(?:factures?|heures|assurances?)$/;
+
 /** « Quelle part du CA » : le CA est la base du pourcentage, pas le sujet demandé. */
 const BASE_DE_CALCUL =
   /(?<= |^)(part|pourcentage|proportion) (?:du|de mon|sur le) (?:ca|chiffre(?: d affaires?)?)(?= |$)/g;
@@ -2025,8 +2035,12 @@ export function lireQuestion(brut: string): Lecture {
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
   const dehors = horsSujet(texte);
   // « Mes salaires de novembre par rapport à l'an dernier » : la comparaison ne change pas le sujet (C19-184).
-  const nu = texte.replace(COMPARE_A, "");
-  const proche = dehors ? null : ressemblance(nu !== texte && reconnaitre(nu).length ? nu : texte);
+  const sansComparaison = texte.replace(COMPARE_A, "");
+  const garde = sansComparaison !== texte && reconnaitre(sansComparaison).length ? sansComparaison : texte;
+  const nu = garde.replace(L_AN_DERNIER, "");
+  const proche = dehors
+    ? null
+    : ressemblance(nu !== garde && (SUJET_EN_UN_MOT.test(nu) || reconnaitre(nu).length) ? nu : garde);
   const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);
