@@ -6,6 +6,7 @@ import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { dayFr, parisDay, parisMidnight } from "@/lib/billing/calendar";
 import { MARK } from "@/lib/billing/state";
+import { replaceEmailByAltair } from "@/lib/services/account/account";
 import { accountBillingState, assertNoSubscription, debitStaysNote } from "@/lib/services/billing/accounts";
 import { countRealAccounts, grantOffer } from "@/lib/services/billing/offer";
 import { saveSettings, settingsView } from "@/lib/services/billing/settings";
@@ -1159,6 +1160,33 @@ describe("cas du fondateur", () => {
       .where(eq(schema.billingSubscriptions.organizationId, m.org.id));
     await stopNow(admin, m.org.id, s!.id, meta, db, at("2027-04-07"));
     expect(await debitStaysNote(db, m.org.id, at("2027-04-08"))).toBe("");
+  });
+  it("e-mail de connexion corrigé : les prochaines factures suivent, pas celles d'un comptable (C14-270)", async () => {
+    const m = await member("Mal tapé", "2027-05-01");
+    await sign(m, "2027-04-05", { email: "compta@exemple.fr" });
+    const M = schema.billingMandates;
+    const email = async () => (await db.select().from(M).where(eq(M.organizationId, m.org.id)))[0]!.email;
+    const fix = (to: string) =>
+      db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.id, m.userId))
+        .then(([x]) =>
+          replaceEmailByAltair(
+            { id: m.userId, email: x!.email, organizationId: m.org.id, unconfirmed: false },
+            { email: to, reason: "appel du patron", adminUserId: admin, ip: null },
+          ),
+        );
+    await fix("nouveau1@exemple.fr");
+    expect(await email()).toBe("compta@exemple.fr");
+    await db.update(M).set({ email: "nouveau1@exemple.fr" }).where(eq(M.organizationId, m.org.id));
+    await fix("nouveau2@exemple.fr");
+    expect(await email()).toBe("nouveau2@exemple.fr");
+    const [line] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, m.org.id), eq(schema.auditLog.action, "billing.contact_changed")));
+    expect(line!.userId).toBe(admin);
   });
   it("fin de période jamais annoncée : pas de fermeture surprise, la date est repoussée une seule fois", async () => {
     const m = await member("Surprise", "2027-05-01");

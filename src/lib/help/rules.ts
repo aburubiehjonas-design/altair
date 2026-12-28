@@ -18,6 +18,11 @@ const HCR = {
   label: "DREETS, fiche HCR (convention IDCC 1979)",
   url: "https://grand-est.dreets.gouv.fr/sites/grand-est.dreets.gouv.fr/IMG/pdf/fiche2023_hcr.pdf",
 };
+/** Temps partiel : avenant n° 2 du 5 février 2007, art. 13 (C02-273). */
+const HCR_PART_TIME = {
+  label: "DREETS Occitanie, fiche HCR (convention IDCC 1979)",
+  url: "https://occitanie.dreets.gouv.fr/sites/occitanie.dreets.gouv.fr/IMG/pdf/hcr-2.pdf",
+};
 
 export const RULE_HELP = {
   semaine_max: {
@@ -37,16 +42,16 @@ export const RULE_HELP = {
     source: SP("F2327", "repos hebdomadaire"),
   },
   temps_partiel: {
-    text: "Temps partiel, sans accord : une seule coupure par jour, de 2 h au plus (Code du travail, L3123-30).",
-    source: SP("F32428", "temps partiel"),
+    text: "Temps partiel en HCR : une coupure par jour, 5 h au plus. Au-delà de 2 h : 3 h de travail avant et après.",
+    source: HCR_PART_TIME,
   },
   pause: {
     text: "Dès 6 h de travail d'affilée, une pause d'au moins 20 minutes (Code du travail, L3121-16).",
     source: SP("F18205", "temps de pause"),
   },
   heures_complementaires: {
-    text: "Temps partiel : heures complémentaires limitées au dixième du contrat (un tiers avec accord), jamais jusqu'à 35 h (L3123-9, L3123-20).",
-    source: CT("l3123-20"),
+    text: "Temps partiel : heures complémentaires jusqu'au dixième du contrat, ou au tiers s'il le prévoit (HCR), jamais jusqu'à 35 h.",
+    source: HCR_PART_TIME,
   },
   titre_travail: {
     text: "Un salarié étranger ne peut pas travailler sans titre de travail valide ce jour-là (Code du travail, L8251-1).",

@@ -204,7 +204,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                     <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted">
                       {c.link ? (
                         <Link
-                          className="inline-flex min-h-6 items-center text-sm text-accent hover:underline"
+                          className="inline-flex min-h-8 items-center text-sm text-accent hover:underline"
                           href={`/plateforme/base-de-donnees/${c.link}`}
                         >
                           → {c.link}

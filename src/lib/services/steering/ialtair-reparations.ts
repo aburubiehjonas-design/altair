@@ -69,6 +69,20 @@ export const typeEcrit = (texte: string): string | null =>
 /** Un emplacement seul (« en cuisine ») ne désigne pas le « Frigo cuisine » (CA06-02). */
 const LIEU = /^(?:cuisine|bar|salle|reserve|cave|terrasse|plonge|etage|comptoir|office|entree|vestiaire|bureau)$/;
 
+const LIEU_DIT = lire(
+  "(?:du |de la |de l |au |a la |dans la |en )(bar|cuisine|salle|reserve|cave|terrasse|plonge|comptoir|office|bureau)",
+);
+
+/** « Le frigo du bar » : celui du bar seulement ; s'il n'est pas dans les fiches, `dabord` le dit avant de parler d'un autre. */
+export function auLieuDit<T>(texte: string, lus: T[], ou: (x: T) => string): { vises: T[]; dabord: string } {
+  const lieu = LIEU_DIT.exec(normaliser(texte))?.[1];
+  if (!lieu || !lus.length) return { vises: lus, dabord: "" };
+  const la = lus.filter((x) => normaliser(ou(x)).split(" ").includes(lieu));
+  return la.length
+    ? { vises: la, dabord: "" }
+    : { vises: lus, dabord: `Je ne trouve pas d'appareil « ${lieu} » dans vos fiches. Voici le plus proche. ` };
+}
+
 /** Équipement vraiment nommé : son nom entier, son premier mot ou son type. Un autre mot du nom ne suffit pas. */
 export function equipementsNommes<T extends { name: string; kind: string }>(texte: string, tous: readonly T[]): T[] {
   // « Combien a coûté le poulet au four ? » parle du plat.
@@ -144,6 +158,7 @@ async function fiche(
     .select({
       id: Q.id,
       name: Q.name,
+      location: Q.location,
       kind: Q.kind,
       establishmentId: Q.establishmentId,
       until: Q.warrantyUntil,
@@ -163,7 +178,8 @@ async function fiche(
     .orderBy(asc(Q.position), asc(Q.name));
   const dit = typeEcrit(e.l.texte);
   const serie = quoi === "serie";
-  let vises = equipementsVises(e.l.texte, tous);
+  const place = auLieuDit(e.l.texte, equipementsVises(e.l.texte, tous), (x) => `${x.name} ${x.location ?? ""}`);
+  let vises = place.vises;
   // « La garantie couvre la panne ? » : les équipements en panne en ce moment (C06-246).
   if (!vises.length && !serie && !dit && lire("pannes?").test(e.l.texte)) {
     const P = schema.maintenanceIssues;
@@ -233,8 +249,8 @@ async function fiche(
           : "Aucun équipement n'a de garantie en cours notée.";
   return {
     titre: serie ? "Numéro de série" : "Garantie du matériel",
-    texte,
-    certitude: vises.length && !connus ? "absente" : "sure",
+    texte: `${place.dabord}${texte}`,
+    certitude: vises.length && !connus ? "absente" : place.dabord ? "partielle" : "sure",
     ...(!seul && xs.length
       ? {
           tableau: {

@@ -118,7 +118,7 @@ export default async function PlatformAccountsPage({
                         <span key={x.id} className="inline-flex flex-wrap items-center gap-x-1">
                           <Link
                             href={`/plateforme/${x.id}`}
-                            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                            className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
                           >
                             {x.name}
                           </Link>

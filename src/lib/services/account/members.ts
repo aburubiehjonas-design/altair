@@ -821,9 +821,11 @@ type Place = { id: string; userId: string };
 async function passOwnership(tx: Tx, organizationId: string, next: Place, previous: readonly Place[]) {
   const M = schema.memberships,
     full = { allEstablishments: true, permissionsAdded: [], permissionsRemoved: [] };
+  // Gérant d'un groupe devenu propriétaire : l'accès est le sien (C14-269). Resté « venu du groupe », il était effacé avec le
+  // groupe, le restaurant n'avait plus de propriétaire, et aucun e-mail d'abonnement ne lui parvenait.
   await tx
     .update(M)
-    .set({ role: "owner", ...full })
+    .set({ role: "owner", ...full, viaGroup: false })
     .where(eq(M.id, next.id));
   await tx.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, next.id));
   if (previous.length)
@@ -907,7 +909,7 @@ export async function transferOwnershipByAltair(
         {
           kind: "direction_transferee",
           title: `Direction transférée à ${next.name}`,
-          body: `L'équipe ALTAIR l'a fait à la demande de votre restaurant. Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.${await debitStaysNote(tx, input.organizationId)}`,
+          body: `L'équipe ALTAIR l'a fait à la demande de votre restaurant. Le nouveau propriétaire a tous les droits, l'ancien devient administrateur : retirez-le dans Membres s'il quitte le restaurant. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.${await debitStaysNote(tx, input.organizationId)}`,
           href: "/administration/membres",
         },
         previous.map((p) => p.userId),
@@ -966,7 +968,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       {
         kind: "direction_transferee",
         title: `Direction transférée à ${t.name}`,
-        body: `Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.${await debitStaysNote(tx, ctx.organizationId)}`,
+        body: `Le nouveau propriétaire a tous les droits, l'ancien devient administrateur : retirez-le dans Membres s'il quitte le restaurant. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.${await debitStaysNote(tx, ctx.organizationId)}`,
         href: "/administration/membres",
       },
       [ctx.userId],

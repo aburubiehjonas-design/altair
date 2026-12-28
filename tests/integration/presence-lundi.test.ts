@@ -60,3 +60,12 @@ it("alerte effacée puis serveur redémarré le même lundi : elle ne revient pa
   expect(c!.publicConfig).toMatchObject({ pageName: "Le Lion" });
   expect(await afterRestart("2027-01-04T09:00:00Z")).toEqual({ notified: 1, checked: 1 });
 });
+
+it("serveur arrêté tout le lundi : l'alerte part le mardi, une seule fois ; jamais après le mercredi (C16-306)", async () => {
+  expect(await afterRestart("2027-01-12T07:00:00Z")).toEqual({ notified: 0, checked: 0 });
+  expect(await afterRestart("2027-01-12T09:00:00Z")).toEqual({ notified: 1, checked: 1 });
+  expect(await afterRestart("2027-01-13T09:00:00Z")).toEqual({ notified: 0, checked: 0 });
+  // Le lundi suivant garde son alerte ; manqué jusqu'au jeudi, on attend la semaine d'après.
+  expect(await afterRestart("2027-01-18T09:00:00Z")).toEqual({ notified: 1, checked: 1 });
+  expect(await afterRestart("2027-01-28T09:00:00Z")).toEqual({ notified: 0, checked: 0 });
+});
