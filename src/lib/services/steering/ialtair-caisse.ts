@@ -69,6 +69,20 @@ export async function caisse(d: Demande): Promise<Bloc> {
   }
   if (quoi === "annulations") {
     const n = k.refundLines.value === null ? 0 : Number(k.refundLines.value);
+    // « Combien de remboursements ? » : leur montant, déjà retiré des ventes (C19-408).
+    if (/(?<= |^)remboursements?(?= |$)/.test(d.texte))
+      return blocChiffres("caisse", d, p, {
+        titre: "Remboursements en caisse",
+        texte: !lineCount
+          ? vide
+          : n
+            ? `${valeur(k.refundsTtc)} TTC remboursés, sur ${pluriel(n, "ligne négative", "lignes négatives")} : des remboursements ou des corrections. Ce montant est déjà retiré de vos ventes.`
+            : "Aucun remboursement dans les ventes de cette période.",
+        chiffres: lineCount && n ? [{ figure: k.refundsTtc }, { figure: k.refundLines }] : [],
+        ...(lineCount ? {} : { certitude: "absente" as const }),
+        aSavoir: ["Un ticket annulé avant paiement n'y est pas : votre caisse ne me l'envoie pas."],
+        liens,
+      });
     return blocChiffres("caisse", d, p, {
       titre: "Annulations en caisse",
       texte: lineCount

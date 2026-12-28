@@ -13,7 +13,9 @@ import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldM
 import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
-import { importSalesFile, listSalesTotals, revertImport } from "@/lib/services/finance/sales";
+import { importSalesFile, listSalesTotals, partsOfPeriod, revertImport } from "@/lib/services/finance/sales";
+import { jourParis } from "@/lib/format/date-heure";
+import { addDays } from "@/lib/reservations/rules";
 import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
@@ -625,6 +627,46 @@ describe("ventes et derniers prix", () => {
     ]);
     await run(vente(est2, "2026-04-02", 10));
     expect(await lecturesDe("sales_entries", lire)).toBe(0);
+  });
+
+  it("une vente du jour ne fait relire que le mois en cours (C10-123)", async () => {
+    const today = jourParis(),
+      PERIODE = { from: addDays(today, -120), to: today };
+    const vente = (day: string, ht: number) =>
+      sql`WITH b AS (INSERT INTO sales_import_batches (organization_id, establishment_id, source, file_name, file_sha256, row_count, total_ht, total_ttc, period_from, period_to, status, imported_by)
+        VALUES (${org()}, ${est2}, 'csv', 'mois.csv', ${`mois${day}${ht}`}, 1, ${ht}, ${ht}, ${day}, ${day}, 'completed', ${user()}) RETURNING id)
+      INSERT INTO sales_entries (organization_id, establishment_id, batch_id, ticket_ref, business_date, amount_ht, vat_amount, amount_ttc, vat_rate, row_hash, data_status)
+      SELECT ${org()}, ${est2}, id, 'T1', ${day}, ${ht}, 0, ${ht}, 0, ${`mois${day}${ht}`}, 'real_unvalidated' FROM b`;
+    const lire = async (dbx?: DB) =>
+      (await listSalesTotals(A.ctx, [est2], PERIODE, dbx))
+        .map((r) => ({ ...r }))
+        .sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.id.localeCompare(b.id));
+    await run(vente(addDays(today, -100), 80));
+    await run(vente(today, 10));
+    expect(await lire()).toEqual(await neuf(lire));
+    await run(vente(today, 20));
+    let lues: unknown;
+    expect(await lecturesDe("sales_entries", async () => (lues = await lire()))).toBe(1);
+    expect(lues).toEqual(await neuf(lire));
+    // Une vente ancienne est vue aussi : c'est l'autre morceau qui est relu.
+    await run(vente(addDays(today, -90), 30));
+    expect(await lecturesDe("sales_entries", async () => (lues = await lire()))).toBe(1);
+    expect(lues).toEqual(await neuf(lire));
+    expect(partsOfPeriod(PERIODE, today)).toHaveLength(2);
+  });
+
+  it("morceaux d'une période : bout à bout, sans jour perdu ni compté deux fois", () => {
+    const an = { from: "2026-01-01", to: "2026-12-31" };
+    expect(partsOfPeriod(an, "2026-12-27")).toEqual([
+      { from: "2026-01-01", to: "2026-11-30" },
+      { from: "2026-12-01", to: "2026-12-31" },
+    ]);
+    // Première semaine du mois : le mois d'avant bouge encore.
+    expect(partsOfPeriod(an, "2026-03-03")[0]).toEqual({ from: "2026-01-01", to: "2026-01-31" });
+    // Période finie, ou tout entière dans le mois : un seul morceau.
+    expect(partsOfPeriod(an, "2027-04-20")).toEqual([an]);
+    const mois = { from: "2026-12-01", to: "2026-12-27" };
+    expect(partsOfPeriod(mois, "2026-12-27")).toEqual([mois]);
   });
 
   it("derniers prix : suivent factures et réceptions", async () => {

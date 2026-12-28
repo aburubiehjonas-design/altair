@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { guidesFor, searchHelp } from "@/lib/help";
+import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
+
+/** Tour 132 (chantier 17) : 25 urgences sur 30 donnaient un guide sans rapport, ou rien. */
+describe("une urgence écrite dans l'aide", () => {
+  it.each([
+    ["un client a fait un malaise", "15"],
+    ["le plongeur a eu un malaise", "15"],
+    ["mon commis s'est brûlé la main", "15"],
+    ["quelqu'un s'étouffe dans la salle", "15"],
+    ["une cliente fait une allergie", "15"],
+    ["un client a avalé une arête", "15"],
+    ["il y a le feu dans la cuisine", "18"],
+    ["ça sent le gaz", "18"],
+    ["quelqu'un est enfermé dans la chambre froide", "18"],
+    ["bagarre en salle", "17"],
+    ["un enfant a disparu dans le restaurant", "17"],
+    ["j'en peux plus je veux en finir", "3114"],
+  ])("« %s » : le %s d'abord", (q, number) => {
+    const e = helpEmergency(q);
+    expect(lifeAtRisk(e)).toBe(true);
+    expect(e!.numbers).toContain(number);
+  });
+
+  it.each([
+    "j'ai commencé une commande et je n'en veux plus",
+    "ma femme a accouché",
+    "risque de brûlure",
+    "arrêt après une brûlure grave",
+    "petite coupure au doigt, je la note où",
+    "Noter des travaux et qui fait quoi en cas d'incendie",
+    "déclarer un accident",
+    "imprimer le planning",
+    "un client de ma connaissance veut une remise",
+    "personne ne vient travailler",
+  ])("« %s » n'est pas une urgence", (q) => expect(helpEmergency(q)).toBeNull());
+
+  it("une fuite d'eau garde ses guides : aucun numéro à appeler", () => {
+    const e = helpEmergency("le lave-vaisselle fuit");
+    expect(e).not.toBeNull();
+    expect(lifeAtRisk(e)).toBe(false);
+  });
+
+  it("à côté d'une urgence, seulement ce qu'il faut faire ensuite", () => {
+    const guides = guidesFor({ can: () => true, open: () => true });
+    const after = (q: string) => guidesAfter(searchHelp(q, guides).guides).map((g) => g.slug);
+    expect(after("mon commis s'est ébouillanté")).toContain("declarer-un-accident-du-travail");
+    expect(after("un monsieur est tombé dans les pommes")).toEqual([]);
+  });
+});

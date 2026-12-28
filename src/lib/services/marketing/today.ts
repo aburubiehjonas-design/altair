@@ -45,6 +45,7 @@ import {
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { adsRunning, pausedAutomatics, socialAutoStopped, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { monthlyReportSetting } from "@/lib/services/marketing/monthly-report";
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
 import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlerts } from "@/lib/services/marketing/social-suivi";
@@ -97,6 +98,19 @@ async function socialAutoAlerts(
         ? "Instagram / Facebook : aucune photo, les publications automatiques ne se préparent plus."
         : "Instagram / Facebook : les publications automatiques ne partent plus seules. Réglages à enregistrer de nouveau.",
       href: a.href,
+    },
+  ];
+}
+
+/** Résumé du mois demandé un jour, puis la personne est partie : il s'arrêtait et seule sa page le disait (C04-364). */
+async function reportAlerts(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
+  const report = await monthlyReportSetting(ctx, establishmentId, dbx);
+  if (!report.by || report.receives) return [];
+  return [
+    {
+      tone: "warning",
+      text: `Résumé du mois par e-mail : ${report.byName ?? "la personne qui le recevait"} n'y a plus accès, personne ne le reçoit.`,
+      href: `/marketing-aujourdhui/rapport?e=${establishmentId}`,
     },
   ];
 }
@@ -577,7 +591,11 @@ export async function marketingToday(
       })),
     );
   if (hasPermission(ctx, "marketing.manage"))
-    alerts.push(...(await socialAutoAlerts(ctx, est.id, now, dbx)), ...(await xhsAlerts(ctx, est.id, now, dbx)));
+    alerts.push(
+      ...(await socialAutoAlerts(ctx, est.id, now, dbx)),
+      ...(await xhsAlerts(ctx, est.id, now, dbx)),
+      ...(await reportAlerts(ctx, est.id, dbx)),
+    );
 
   if (reviewsOk) alerts.push(...(await newsAlerts(ctx, est.id, dbx)));
   if (social) alerts.push(...(await adsAlerts(ctx, est.id, today, now, dbx)));

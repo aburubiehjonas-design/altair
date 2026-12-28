@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { answerLang, ownGuide, type HelpHits } from "@/lib/help";
+import { answerLang, ownGuide, type HelpGuide, type HelpHits } from "@/lib/help";
 import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access";
 import { HURT_GUIDES } from "@/lib/help/search-rules";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
@@ -101,6 +101,24 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
           </Link>
         </div>
       </Card>
+    </div>
+  );
+}
+
+/** Sous une urgence : seulement ce qu'il faudra faire ensuite. « Passer une commande » n'a rien à y faire (tour 132). */
+export function ApresUrgence({ guides, missing }: { guides: readonly HelpGuide[]; missing: HelpHits["missing"] }) {
+  return (
+    <div className="max-w-3xl space-y-6" data-help-after>
+      {(guides.length > 0 || missing) && (
+        <Card>
+          <CardTitle>Une fois tout le monde en sécurité</CardTitle>
+          {missing && <p className="mb-3 text-body text-fg">{missing}</p>}
+          {guides.length > 0 && <GuideList guides={guides} />}
+        </Card>
+      )}
+      <Link href="/aide" className={buttonClass("ghost")}>
+        Voir toute l&apos;aide
+      </Link>
     </div>
   );
 }
