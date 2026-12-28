@@ -1,12 +1,15 @@
 /**
  * AltairPDF, « Word en PDF » (tour 54). Un renvoi Word (« voir l'article 3 ») dont la cible a été supprimée garde à l'écran et
  * à l'impression le dernier texte connu. LibreOffice, lui, refait le renvoi et écrit « Reference source not found » à la place.
- * L'ordre de recalcul est retiré ici : le texte que Word montre reste.
+ * L'ordre de recalcul est retiré ici : le texte que Word montre reste. Les liens cliquables sont préparés au passage
+ * (`word-links.ts`), pour ne récrire le fichier qu'une fois.
  */
 import { strFromU8, strToU8 } from "fflate";
 import { compteur, parMorceaux, remplacerMotif, zipParMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
+import { styledLinks, withLinkStyle } from "./word-links";
 
+const STYLES = "word/styles.xml";
 const PART = /^word\/(document|footnotes|endnotes|header\d*|footer\d*)\.xml$/;
 const MAX_SIZE = 200 * 1024 * 1024;
 /** Texte et mise en page, ensemble : un Word de mille pages en fait moins de la moitié. */
@@ -69,7 +72,7 @@ export function* frozenReferences(xml: string, targets: Set<string>): Morceaux<s
   );
 }
 
-/** Le même Word, ou null s'il n'y a rien à figer ou s'il ne se lit pas : il part alors tel quel. */
+/** Le même Word, ou null s'il n'y a rien à changer ou s'il ne se lit pas : il part alors tel quel. */
 export const withoutDeadReferences = (bytes: Uint8Array) => parMorceaux(everyPart(bytes));
 
 function* everyPart(bytes: Uint8Array): Morceaux<Uint8Array | null> {
@@ -96,9 +99,12 @@ function* everyPart(bytes: Uint8Array): Morceaux<Uint8Array | null> {
       yield;
     }
     let changed = false;
+    const styles = files[STYLES] ? withLinkStyle(strFromU8(files[STYLES])) : null;
     for (const [name, xml] of parts) {
-      if (!/\b(REF|PAGEREF|NOTEREF)\b/i.test(xml)) continue;
-      const frozen = yield* frozenReferences(xml, targets);
+      const linked = styles ? yield* styledLinks(xml) : xml;
+      if (linked !== xml) files[STYLES] = strToU8(styles!);
+      const refers = /\b(REF|PAGEREF|NOTEREF)\b/i.test(xml);
+      const frozen = refers ? yield* frozenReferences(linked, targets) : linked;
       if (frozen === xml) continue;
       changed = true;
       files[name] = strToU8(frozen);

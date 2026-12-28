@@ -34,7 +34,8 @@ import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";
 import { versionActualite } from "@/lib/marketing/version-vue";
-import { HAND_SOURCES, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
+import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
+import { newsByHand } from "@/lib/services/marketing/deja-annonce";
 import { estInfo, gatherCommonFacts, closedDays, menuDrinks } from "@/lib/services/marketing/post-facts";
 import {
   getPostRow,
@@ -158,20 +159,11 @@ async function gatherFacts(
   used: ReadonlySet<string>,
 ): Promise<PostFacts[]> {
   // Publié ou programmé par l'équipe elle-même : ni la même fête, ni le même avis, ni le même plat juste après (C04-365).
-  const byHand = await dbx
-    .select({ summary: P.summary, at: P.scheduledFor })
-    .from(P)
-    .where(
-      and(
-        eq(P.organizationId, st.organizationId),
-        eq(P.establishmentId, st.establishmentId),
-        inArray(P.source, [...HAND_SOURCES]),
-        inArray(P.status, ["publie", "publishing", "planifie"]),
-        gte(P.scheduledFor, parisInstant(addDaysIso(slotDay, -30), "00:00")),
-      ),
-    );
-  const told = byHand.map((p) => p.summary);
-  const lately = byHand.filter((p) => addDaysIso(parisDay(p.at), 14) > slotDay).map((p) => p.summary);
+  const byHand = await newsByHand(st.organizationId, st.establishmentId, now, dbx);
+  const told = byHand.map((p) => p.text);
+  const lately = byHand
+    .filter((p) => addDaysIso(p.day, 14) > slotDay && addDaysIso(slotDay, 14) > p.day)
+    .map((p) => p.text);
   const out = (await gatherCommonFacts(ctx, st, slotDay, now, dbx, used)).filter((f) => !toldByHand(told, f));
   const org = st.organizationId,
     est = st.establishmentId;

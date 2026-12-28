@@ -54,7 +54,12 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
-import { mailWanted, nightWait } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  mailWanted,
+  nightWait,
+  settleNotifications,
+} from "@/lib/services/core/notification-center";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import {
   isValidAssignee,
@@ -964,6 +969,28 @@ export async function assignReview(
           )
           .returning({ id: PB.id })
       : [];
+    // Changé de mains (C16-314) : « à prendre en charge » restait chez l'ancien responsable, et les deux répondaient.
+    const href = `/reputation/${id}`;
+    if (userId) await settleNotifications(tx, ctx.organizationId, { kinds: ["avis_repris"], href, userIds: [userId] });
+    if (cur?.to && !before.repliedAt) {
+      const unread = await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["avis_transmis"],
+        href,
+        userIds: [cur.to],
+      });
+      // Déjà lue : la personne a pu commencer sa réponse. Dans la cloche seulement.
+      if (!unread && cur.to !== ctx.userId)
+        await dispatchNotification(tx, ctx.organizationId, [cur.to], {
+          category: "avis",
+          kind: "avis_repris",
+          title: `Avis ${before.rating} ★ : vous n'avez plus à y répondre`,
+          body: `${sourceLabel(before.source)} · ${ddmm(before.reviewedOn)} · ${userId ? "un collègue s'en occupe" : "la transmission a été retirée"}`,
+          href,
+          stillAt: before.establishmentId,
+          email: false,
+          bellOnly: [cur.to],
+        });
+    }
     if (userId && userId !== ctx.userId) {
       const [est] = await tx
         .select({ name: schema.establishments.name })
@@ -973,7 +1000,9 @@ export async function assignReview(
         kind: "avis_transmis",
         title: `Avis ${before.rating} ★ transmis : ${est?.name ?? "établissement"}`,
         body: `${sourceLabel(before.source)} · ${ddmm(before.reviewedOn)} · à prendre en charge`,
-        href: `/reputation/${id}`,
+        href,
+        // Double appui déjà écarté plus haut : retirée puis rendue à la même personne, c'est une nouvelle demande.
+        sansDoublon: true,
       });
     }
     await writeAudit(tx, {

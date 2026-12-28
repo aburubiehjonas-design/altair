@@ -206,16 +206,24 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                           inchangé par le groupe.
                         </p>
                       )}
+                      {m.noAccess.length > 0 && (
+                        <p className="mt-1 text-xs text-warning">
+                          Sans accès chez {m.noAccess.map((o) => orgName.get(o) ?? "un client").join(", ")} : le
+                          restaurant le lui a retiré. Pour le rendre, enregistrez de nouveau les établissements.
+                        </p>
+                      )}
                     </div>
-                    <ActionForm
-                      action={removeGroupManagerAction}
-                      hidden={{ groupId: g.id, userId: m.userId }}
-                      submit="Retirer"
-                      quoi={m.displayName}
-                      pending="…"
-                      buttonClass={iconButton}
-                      confirm={`Retirer ${m.displayName} du groupe ? Ses accès venus de ce groupe sont fermés.`}
-                    />
+                    <div className="shrink-0">
+                      <ActionForm
+                        action={removeGroupManagerAction}
+                        hidden={{ groupId: g.id, userId: m.userId }}
+                        submit="Retirer"
+                        quoi={m.displayName}
+                        pending="…"
+                        buttonClass={iconButton}
+                        confirm={`Retirer ${m.displayName} du groupe ? Ses accès venus de ce groupe sont fermés.`}
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>

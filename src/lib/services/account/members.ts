@@ -931,6 +931,14 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
     throw new MemberError("Seul le propriétaire transfère la direction.");
   if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
+    // Les membres se verrouillent dans le même ordre que chez l'administration ALTAIR : deux transferts au même instant se
+    // bloquaient l'un l'autre, et l'un finissait en « Erreur technique » (C14-272).
+    await tx
+      .select({ id: schema.memberships.id })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, ctx.organizationId))
+      .orderBy(schema.memberships.id)
+      .for("no key update");
     const [t] = await tx
       .select({
         m: schema.memberships,
