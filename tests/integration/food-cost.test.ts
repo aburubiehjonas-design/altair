@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Client } from "pg";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -110,7 +111,12 @@ describe("Inventaire par zone (v0.393)", () => {
 describe("Ratio matière (v0.393)", () => {
   it("sans ventes : consommation réelle juste, chiffre d'affaires et ratio « Donnée manquante » (jamais 0)", async () => {
     await validateInventory(A.ctx, invB);
+    const queries = vi.spyOn(Client.prototype, "query");
     const r = await foodCostReport(A.ctx, invA, invB);
+    // Les lignes de chaque inventaire sont lues une fois, pas une seconde fois pour les zones (C10-142).
+    const text = (q: unknown) => (typeof q === "string" ? q : ((q as { text?: string })?.text ?? ""));
+    expect(queries.mock.calls.filter(([q]) => text(q).includes('from "inventory_lines"'))).toHaveLength(2);
+    queries.mockRestore();
     // Farine 5 kg × 1,20 = 6,00 ; vin 2 × 5,00 = 10,00.
     expect(r.figures.actual.value).toBe("16.00");
     expect(r.figures.food.value).toBe("6.00");
