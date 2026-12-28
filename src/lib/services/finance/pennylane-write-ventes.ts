@@ -65,7 +65,7 @@ export async function createCustomerInPennylane(
   if (c.email?.trim()) body.emails = [c.email.trim()];
   const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
   const key = creationKey("customer", establishmentId, body);
-  return createPartyOnce(ctx, "pennylane.customer.create", key, dbx, async () => {
+  return createPartyOnce(ctx, establishmentId, "pennylane.customer.create", key, dbx, async () => {
     const j = await write(connId, token, "POST", "/customers", body, dbx, fetcher);
     const id = String(j?.id ?? "");
     if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le client.");

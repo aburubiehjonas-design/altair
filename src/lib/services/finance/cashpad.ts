@@ -8,7 +8,7 @@
  */
 import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { jsonSur } from "@/lib/db/json-sur";
 import { siLibre } from "@/lib/db/verrou";
@@ -205,6 +205,26 @@ async function saveCashpadAccessUneFois(
       "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
     );
   const old = cfgOf(existing);
+  // Une installation = une caisse = un restaurant, comme pour Pennylane : reliée deux fois, ses ventes comptaient double (C07-216).
+  const [twin] = await dbx
+    .select({ name: schema.establishments.name })
+    .from(IC)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, IC.establishmentId))
+    .where(
+      and(
+        eq(IC.organizationId, ctx.organizationId),
+        eq(IC.provider, CASHPAD_PROVIDER),
+        ne(IC.establishmentId, establishmentId),
+        eq(IC.status, "connected"),
+        sql`${IC.publicConfig}->>'installationId' = ${installationId}`,
+        sql`${IC.publicConfig}->>'baseUrl' = ${baseUrl}`,
+      ),
+    )
+    .limit(1);
+  if (twin)
+    throw new CashpadError(
+      `Cette caisse est déjà reliée à « ${twin.name} ». Déconnectez-la d'abord là-bas : sinon ses ventes seraient comptées deux fois.`,
+    );
   // Une faute de frappe ne coupe pas une caisse qui marche (C07-044) : les nouveaux accès sont essayés avant de remplacer.
   if (existing?.secretEnc && existing.status === "connected") {
     try {
@@ -256,7 +276,22 @@ async function saveCashpadAccessUneFois(
       after: { establishmentId, baseUrl, installationId, tokenHint: config.tokenHint },
     });
   });
-  return testCashpad(ctx, establishmentId, dbx, fetcher);
+  const tested = await testCashpad(ctx, establishmentId, dbx, fetcher);
+  return { ...tested, anciennes: same ? 0 : await importedClosures(ctx, establishmentId, dbx) };
+}
+
+/** Clôtures déjà dans les ventes, venues d'une autre caisse que celle qu'on vient de relier (C07-216). */
+async function importedClosures(ctx: AccessContext, establishmentId: string, dbx: DB) {
+  const B = schema.salesImportBatches;
+  return dbx.$count(
+    B,
+    and(
+      eq(B.organizationId, ctx.organizationId),
+      eq(B.establishmentId, establishmentId),
+      eq(B.source, CASHPAD_PROVIDER),
+      eq(B.status, "completed"),
+    ),
+  );
 }
 
 /**
