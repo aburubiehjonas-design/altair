@@ -134,6 +134,106 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 152.
+  {
+    si: [/^conserver des huitres vivantes$/],
+    dit: {
+      titre: "Garder des huîtres vivantes",
+      texte:
+        "Suivez d'abord l'étiquette sanitaire du colis. En général : au frais entre 5 et 15 °C, à l'abri de la lumière, bien à plat et jamais retournées, pour qu'elles gardent leur eau. Trop de froid les tue. Elles se gardent 4 à 5 jours. Ouvrez-les au dernier moment : une huître qui ne se rétracte pas quand on la pique est morte, jetez-la. Gardez l'étiquette de chaque colis. Source : Santé.fr.",
+      source: {
+        label: "Santé.fr, choisir et conserver les huîtres",
+        url: "https://www.sante.fr/node/1268417",
+      },
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fermer un soir de fete$/],
+    dit: {
+      titre: "Fermer un soir de fête",
+      texte:
+        "Oui, vous choisissez vos jours d'ouverture. Regardez avant si votre bail ou une réservation déjà acceptée vous oblige à ouvrir. Prévenez l'équipe le plus tôt possible : fermer de vous-même ne permet pas, en général, de retirer ces heures de la paie. Dites-le aux clients : Google, réseaux, répondeur et une affiche sur la porte. Pensez aussi à décaler les livraisons.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^odeur dans un appareil froid$/],
+    dit: {
+      titre: "Une odeur dans le frigo ou la chambre froide",
+      texte:
+        "Mesurez d'abord la température. Cherchez ensuite le produit : regardez les dates, les bacs ouverts, les emballages gonflés, et sous les étagères. Jetez ce qui est abîmé et ce dont vous doutez : une bonne odeur ne prouve pas qu'un produit est bon. Videz, nettoyez, désinfectez, rincez, puis nettoyez aussi l'écoulement et le ventilateur. Une odeur piquante ou de produit chimique : sortez, aérez et appelez le frigoriste.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^mauvaise odeur en salle$/],
+    dit: {
+      titre: "Une mauvaise odeur en salle",
+      texte:
+        "Est-ce une odeur de gaz ou de brûlé ? Faites sortir tout le monde et appelez le 18 ou le 112. Sinon, aérez et cherchez d'où elle vient : toilettes, poubelles, bac à graisse, hotte ou serpillière. Versez de l'eau dans les évacuations peu utilisées : un siphon sec laisse remonter l'odeur des égouts. Proposez une autre table aux clients gênés. Si elle revient, appelez un plombier.",
+      page: { href: "/maintenance/panne", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^extracteur de cuisine trop faible$/],
+    dit: {
+      titre: "La hotte aspire mal",
+      texte:
+        "La graisse est la première cause : éteignez les feux, laissez refroidir, puis enlevez et lavez les filtres. Vérifiez aussi que l'arrivée d'air n'est pas bouchée. Si rien ne change, arrêtez les cuissons au gaz et à la friture : fumée, monoxyde de carbone et feu de conduit sont de vrais risques. Appelez l'entreprise qui nettoie le conduit ou le moteur, et gardez son certificat. Maux de tête ou vertiges : tout le monde dehors, et appelez le 18 ou le 112.",
+      page: { href: "/maintenance/panne", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 151.
+  {
+    si: [/^est ce que je peux payer les salaires en retard$/],
+    dit: {
+      titre: "Payer les salaires en retard",
+      texte:
+        "Non. Le salaire se verse chaque mois, à la même date. Un retard est une infraction : l'amende peut aller jusqu'à 2 250 €. Le salarié peut aussi demander des dommages et intérêts aux prud'hommes, ou la fin du contrat à vos torts. S'il manque de l'argent, payez les salaires avant le reste, versez déjà un acompte et dites à l'équipe la date exacte. Source : Justice.fr.",
+      source: { label: "Justice.fr, paiement du salaire", url: "https://www.justice.fr/fiche/paiement-salaire" },
+      page: { href: "/banque", label: "Voir la banque" },
+    },
+  },
+  {
+    si: [/^embaucher en contrat saisonnier$/],
+    dit: {
+      titre: "Embaucher pour la saison",
+      texte:
+        "Le CDD saisonnier sert pour un travail qui revient chaque année, à peu près aux mêmes dates : une terrasse l'été, une station l'hiver. Il ne sert pas pour un besoin permanent. La prime de fin de contrat n'est pas due, sauf si votre convention ou un accord la prévoit. Un contrat pour la même personne peut être refait la saison suivante. Avant le premier service : déclaration d'embauche et contrat signé. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, le travail saisonnier",
+        url: "https://code.travail.gouv.fr/fiche-ministere-travail/le-travail-saisonnier",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^mon equipe commande trop de marchandises$/],
+    dit: {
+      titre: "Des commandes trop grosses",
+      texte:
+        "Comptez d'abord ce qui reste avant chaque commande : c'est la première cause. Fixez pour chaque produit un minimum et une quantité à ne pas dépasser. Demandez à une seule personne de commander, et validez vous-même au-dessus d'un montant que vous choisissez. Regardez aussi les pertes de la semaine : un produit souvent jeté est commandé trop souvent. Faites le point chaque semaine, chiffres à l'appui, sans reproche.",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^ou est ecrit le code de tva de ma societe$/],
+    dit: {
+      titre: "Votre numéro de TVA",
+      texte:
+        "Il commence par FR, puis deux chiffres, puis les neuf chiffres du SIREN de votre société. Il est écrit sur vos factures et dans votre espace des impôts pour les professionnels. Dans ALTAIR, il se trouve sur la fiche de la société, si quelqu'un l'a rempli. Vous pouvez le donner : il n'est pas secret, et une facture à une entreprise doit le porter.",
+      page: { href: "/administration", label: "Voir la fiche de la société" },
+      certitude: "partielle",
+    },
+  },
   // Tour 150.
   {
     si: [
