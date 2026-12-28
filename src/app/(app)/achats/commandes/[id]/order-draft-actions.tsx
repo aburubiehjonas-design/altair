@@ -25,6 +25,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
     data,
     status,
     canManage,
+    canCompose,
     catalog,
     others,
     bl,
@@ -43,7 +44,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
   ]);
   return (
     <>
-      {status === "draft" && canManage && (
+      {status === "draft" && canCompose && (
         <Card>
           <CardTitle
             hint={
