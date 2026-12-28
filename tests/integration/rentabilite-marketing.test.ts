@@ -521,7 +521,7 @@ describe("Réseaux sociaux : horaires, idées et anti-répétition", () => {
     const w = (id: string) => posts.find((p) => p.id === id)!.warnings.join(" ");
     expect(w(p1)).toMatch(/Même sujet publié à 3 jours d'écart \(au moins 10/);
     expect(w(p3)).toMatch(/2 publications ce jour-là \(au plus 1/);
-    expect(w(p3)).toMatch(/0 jour d'écart/);
+    expect(w(p3)).toMatch(/Même sujet publié le même jour \(/);
     expect(w(p2)).toMatch(/2 publications ce jour-là/);
     const r = await socialInsights(A.ctx, est, NOW);
     expect(r.autoBestTimes).toBe(true);

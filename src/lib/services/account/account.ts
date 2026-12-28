@@ -219,10 +219,41 @@ async function redirectWaitingAlerts(
     );
 }
 
+/**
+ * Factures ALTAIR : parties à l'ancienne adresse du compte, elles y restaient après la correction, donc perdues (C14-270).
+ * Une autre adresse choisie exprès (comptable) ne bouge pas, ni les factures déjà émises.
+ */
+async function suivreFactures(tx: Tx, u: { id: string; email: string }, email: string, auteur: string) {
+  const M = schema.billingMandates,
+    P = schema.memberships;
+  const moved = await tx
+    .update(M)
+    .set({ email })
+    .where(
+      and(
+        isNull(M.endedAt),
+        sql`lower(${M.email}) = ${u.email.toLowerCase()}`,
+        inArray(M.organizationId, tx.select({ id: P.organizationId }).from(P).where(eq(P.userId, u.id))),
+      ),
+    )
+    .returning({ id: M.id, organizationId: M.organizationId });
+  for (const m of moved)
+    await writeAudit(tx, {
+      organizationId: m.organizationId,
+      userId: auteur,
+      action: "billing.contact_changed",
+      entityType: "billing_mandate",
+      entityId: m.id,
+      before: { email: u.email },
+      after: { email },
+    });
+}
+
 /** Tout ce qui suit un nouvel e-mail de connexion : liens ouverts annulés, alertes en attente redirigées, anciens e-mails effacés. */
-async function suivreNouvelEmail(tx: Tx, u: { id: string; email: string }, email: string) {
+async function suivreNouvelEmail(tx: Tx, u: { id: string; email: string }, email: string, auteur = u.id) {
   await cancelPendingLinks(tx, u.id);
   await redirectWaitingAlerts(tx, u.id, email);
+  await suivreFactures(tx, u, email, auteur);
   // Leurs liens viennent d'être annulés, et plus rien ne relierait cette adresse au compte le jour où il est supprimé (C18-077).
   await effacerMailsDeCompte(tx, [u.email.toLowerCase()]);
 }
@@ -267,7 +298,7 @@ export async function replaceEmailByAltair(
         .where(and(eq(schema.users.id, t.id), eq(schema.users.email, t.email)))
         .returning({ id: schema.users.id });
       if (!done.length) throw new AccountError("L'adresse vient d'être changée ailleurs. Rechargez la page.");
-      await suivreNouvelEmail(tx, t, email);
+      await suivreNouvelEmail(tx, t, email, input.adminUserId);
       await writeAudit(tx, {
         organizationId: t.organizationId,
         userId: input.adminUserId,

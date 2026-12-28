@@ -1,7 +1,8 @@
 "use client";
 /** Les champs communs aux deux étapes : température avec − et +, et livraison non conforme. */
 
-import { TemperatureInput } from "@/components/haccp/temperature-input";
+import { AideTemperature, plageNegative } from "@/components/haccp/aide-temperature";
+import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import { type Temp, tenths, fromTenths, champ, titreChamp } from "./reception-form-commun";
 import { type Reception } from "./reception-form-etat";
 
@@ -22,6 +23,7 @@ export function SaisieTemperature({
   id,
   aria,
   invalid,
+  max,
 }: {
   t: Temp;
   set: (t: Temp) => void;
@@ -29,39 +31,44 @@ export function SaisieTemperature({
   id: string;
   aria: string;
   invalid: boolean;
+  max: string | null;
 }) {
   return (
-    <div className="flex items-stretch gap-2">
-      <button
-        type="button"
-        aria-label={`${aria} : moins 0,5 °C`}
-        onClick={() => set(fromTenths((tenths(t) ?? start + 5) - 5))}
-        className="h-14 w-14 shrink-0 touch-manipulation rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
-      >
-        −
-      </button>
-      <div className="flex min-w-0 flex-1 gap-1">
-        <TemperatureInput
-          id={id}
-          ariaLabel={aria}
-          neg={t.neg}
-          digits={t.digits}
-          invalid={invalid}
-          placeholder="… °C"
-          onChange={(neg, digits) => set({ neg, digits })}
-          buttonClassName="h-14 w-11 shrink-0 rounded-xl border border-border bg-surface text-lg font-semibold text-muted"
-          inputClassName={`h-14 w-full min-w-0 rounded-xl border bg-field px-2 text-center text-2xl font-bold text-fg shadow-xs ${invalid ? "text-danger" : ""}`}
-        />
+    <>
+      <div className="flex items-stretch gap-2">
+        <button
+          type="button"
+          aria-label={`${aria} : moins 0,5 °C`}
+          onClick={() => set(fromTenths((tenths(t) ?? start + 5) - 5))}
+          className="h-14 w-14 shrink-0 touch-manipulation rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
+        >
+          −
+        </button>
+        <div className="flex min-w-0 flex-1 gap-1">
+          <TemperatureInput
+            id={id}
+            ariaLabel={aria}
+            neg={t.neg}
+            digits={t.digits}
+            defaultNeg={plageNegative(max)}
+            invalid={invalid}
+            placeholder="… °C"
+            onChange={(neg, digits) => set({ neg, digits })}
+            buttonClassName="h-14 w-11 shrink-0 rounded-xl border border-border bg-surface text-lg font-semibold text-muted"
+            inputClassName={`h-14 w-full min-w-0 rounded-xl border bg-field px-2 text-center text-2xl font-bold text-fg shadow-xs ${invalid ? "text-danger" : ""}`}
+          />
+        </div>
+        <button
+          type="button"
+          aria-label={`${aria} : plus 0,5 °C`}
+          onClick={() => set(fromTenths((tenths(t) ?? start - 5) + 5))}
+          className="h-14 w-14 shrink-0 touch-manipulation rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
+        >
+          +
+        </button>
       </div>
-      <button
-        type="button"
-        aria-label={`${aria} : plus 0,5 °C`}
-        onClick={() => set(fromTenths((tenths(t) ?? start - 5) + 5))}
-        className="h-14 w-14 shrink-0 touch-manipulation rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
-      >
-        +
-      </button>
-    </div>
+      <AideTemperature value={signedTemperature(t.neg, t.digits)} min={null} max={max} />
+    </>
   );
 }
 

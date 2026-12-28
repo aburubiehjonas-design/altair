@@ -1,6 +1,7 @@
 /** Ventes détaillées : chiffres clés de la période. */
 import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
+import { Money } from "./money";
 import { type Reliability } from "./data-status";
 import { coverageReliability } from "./sales-metrics-commun";
 import { V2_MISSING, aggregate, type DetailLineInput, type Fig, type SalesDetail } from "./sales-detail-commun";
@@ -108,6 +109,14 @@ export function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["k
       "count",
       "high",
       "Nombre de lignes dont le montant TTC ou la quantité est négatif",
+    ),
+    refundsTtc: fig(
+      "detail_refunds_ttc",
+      "Montant remboursé TTC",
+      none ? null : Money.zero().sub(a.refunded).toFixed(),
+      "EUR",
+      "high",
+      "Somme des montants TTC négatifs des lignes, sans le signe (déjà déduite du CA)",
     ),
   };
 }

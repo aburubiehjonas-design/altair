@@ -152,6 +152,8 @@ export async function withPdfLib(
       "Ce PDF est abîmé ou écrit de façon inhabituelle : passez-le d'abord dans « Réparer », puis recommencez.",
     );
   }
+  // Vignettes rangées dans le fichier : elles montreraient encore la page d'avant, texte retiré compris.
+  for (const page of doc.getPages()) page.node.delete(PDFName.of("Thumb"));
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
   // Un formulaire garde l'aspect de ses champs : pdf-lib redessinerait à sa façon ceux que personne n'a remplis.
   await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
@@ -678,13 +680,30 @@ export function* innerDicts(o: PDFObject, depth = 0): Generator<PDFDict> {
   }
 }
 
+/** Fiche d'un document : auteur, logiciel, dates. */
+const INFO_KEYS = [
+  "Author",
+  "Creator",
+  "Producer",
+  "CreationDate",
+  "ModDate",
+  "Title",
+  "Subject",
+  "Keywords",
+  "Company",
+];
+/** Traces laissées ailleurs que dans la fiche : date de reprise, fiche et chemin d'un PDF inséré, logiciel d'un calque. */
+const TRACES = ["PieceInfo", "LastModified", "PTEX.InfoDict", "PTEX.FileName", "CreatorInfo"];
+
 export function stripMetadata(doc: PDFDocument): void {
-  doc.catalog.delete(PDFName.of("Metadata"));
-  doc.catalog.delete(PDFName.of("PieceInfo"));
+  // Certificats gardés à côté des signatures (noms compris) : cette réécriture les a déjà rendues caduques.
+  for (const k of ["Metadata", "DSS"]) doc.catalog.delete(PDFName.of(k));
   // Pages, mais aussi photos, polices et dessins : une image garde souvent l'auteur et le logiciel de sa retouche.
   for (const [, o] of doc.context.enumerateIndirectObjects()) {
     for (const d of innerDicts(o)) {
-      d.delete(PDFName.of("PieceInfo"));
+      for (const k of TRACES) d.delete(PDFName.of(k));
+      // Une page insérée ou numérisée garde parfois la fiche de son document d'origine.
+      if (d.has(PDFName.of("Producer"))) for (const k of INFO_KEYS) d.delete(PDFName.of(k));
       if (doc.context.lookup(d.get(PDFName.of("Metadata"))) instanceof PDFStream) d.delete(PDFName.of("Metadata"));
     }
   }
@@ -694,9 +713,9 @@ export function stripMetadata(doc: PDFDocument): void {
     const annots = doc.context.lookup(page.node.get(PDFName.of("Annots")));
     for (const raw of annots instanceof PDFArray ? annots.asArray() : []) {
       const a = doc.context.lookup(raw);
-      if (!(a instanceof PDFDict) || doc.context.lookup(a.get(PDFName.of("Subtype"))) === PDFName.of("Widget"))
-        continue;
-      for (const k of ["T", "CreationDate", "M"]) a.delete(PDFName.of(k));
+      if (!(a instanceof PDFDict)) continue;
+      const field = doc.context.lookup(a.get(PDFName.of("Subtype"))) === PDFName.of("Widget");
+      for (const k of [...(field ? [] : ["T"]), "CreationDate", "M"]) a.delete(PDFName.of(k));
     }
   }
   // Dictionnaire Info (auteur, logiciel, dates…) vidé ; la réécriture par qpdf retire ensuite les objets orphelins.

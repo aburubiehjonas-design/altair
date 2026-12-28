@@ -39,7 +39,7 @@ const address = (email: string) => db.update(schema.employees).set({ email }).wh
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Refus");
+  A = await makeTenant("Refus", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Refus SAS", legalForm: "SAS", siren: "123456782" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Refus Paris" })).id;
   await updateEmployer(A.ctx, est, {

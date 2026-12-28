@@ -29,7 +29,7 @@ export default async function EmployeePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("team.view");
   const v = await loadEmployeeView(s, params, searchParams);

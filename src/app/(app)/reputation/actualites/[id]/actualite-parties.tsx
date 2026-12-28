@@ -18,6 +18,7 @@ import {
   retryGooglePostAction,
   updateGooglePostAction,
 } from "../../actualites-actions";
+import { PhotoField, type PhotoLibrary } from "../photo-field";
 import { PostFields } from "../post-fields";
 
 type Actu = Awaited<ReturnType<typeof getGooglePost>>;
@@ -213,11 +214,12 @@ export function Alertes({
   );
 }
 
-export function Contenu({ p, editable }: { p: Actu; editable: boolean }) {
+/** `library` : photos proposées quand l'actualité se modifie, sinon null (lecture seule). */
+export function Contenu({ p, library }: { p: Actu; library: PhotoLibrary | null }) {
   return (
     <Card id="modifier-actualite">
-      <CardTitle>{editable ? "Modifier" : "Contenu"}</CardTitle>
-      {editable ? (
+      <CardTitle>{library ? "Modifier" : "Contenu"}</CardTitle>
+      {library ? (
         <ActionForm
           action={updateGooglePostAction}
           hidden={{ id: p.id, vue: versionActualite(p) }}
@@ -225,6 +227,20 @@ export function Contenu({ p, editable }: { p: Actu; editable: boolean }) {
         >
           {/* Texte régénéré : le champ le reprend, sinon « Enregistrer » remettait l'ancien. */}
           <PostFields key={versionActualite(p)} v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
+          <PhotoField
+            key={`photo:${versionActualite(p)}`}
+            establishmentId={p.establishmentId}
+            library={library}
+            label={p.hasImage ? "Changer la photo" : "Ajouter une photo"}
+            open={false}
+            note={
+              p.photoMediaId
+                ? "Touchez la photo choisie pour l'enlever."
+                : p.hasImage
+                  ? "Une image préparée par ALTAIR accompagne ce texte : une photo la remplace."
+                  : undefined
+            }
+          />
         </ActionForm>
       ) : (
         <p className="whitespace-pre-wrap text-sm" data-gpost-summary>

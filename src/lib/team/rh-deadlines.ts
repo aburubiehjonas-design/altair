@@ -34,6 +34,8 @@ export function rhDeadlines(items: readonly WatchItem[], today: string): RhDeadl
             "faire",
             `DPAE à faire : ${name}, ${d >= today ? "embauche" : "embauché"} le ${frShort(d, today)}`,
           );
+        case "accident":
+          return out("declarer", "Un accident du travail ou de trajet est à déclarer sous 48 h");
         case "contrat_remis":
           return out(i.severity, `Contrat à remettre : ${name}, au plus tard le ${frShort(d, today)}`);
         case "titre_prefecture":

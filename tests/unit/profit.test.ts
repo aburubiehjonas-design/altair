@@ -350,6 +350,36 @@ describe("Détail à l'heure (FIN-PROFIT-003)", () => {
     expect(somme("costOfGoods")).toBe(achats);
   });
 
+  it("une heure de remboursements à perte n'a pas de marge nette (C19-404)", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-12-01", to: "2026-12-01" },
+      now: "2026-12-02T00:00:00Z",
+      isDemo: false,
+      lastSyncAt: null,
+      sales: [sale("2026-12-01", "700.00"), sale("2026-12-01", "-40.00")],
+      expenses: [
+        exp("food", "2026-12-01", "2026-12-01", "100.00"),
+        exp("payroll", "2026-12-01", "2026-12-01", "200.00"),
+        exp("rent", "2026-12-01", "2026-12-01", "60.00"),
+      ],
+    });
+    const salesHtByHour = Array<string | null>(24).fill(null);
+    salesHtByHour[12] = "700.00";
+    salesHtByHour[15] = "-40.00";
+    const h = computeHourlyProfit({
+      date: "2026-12-01",
+      day: profitLineFromResult(r, effectiveTaxRate(Money.of("300"), 1, DEFAULT_CORPORATE_TAX)),
+      salesHtByHour,
+      untimedHt: "0",
+      staffMinutes: staffMinutesByHour([{ start: "12:00", end: "13:00" }]),
+      taxRatePct: "15",
+    });
+    const perte = h.rows.find((x) => x.hour === 15)!.line;
+    expect(Money.of(perte.profitAfterTax.value!).isNegative()).toBe(true);
+    expect(perte.netMargin).toMatchObject({ value: null, status: "missing" });
+    expect(h.rows.find((x) => x.hour === 12)!.line.netMargin.value).not.toBeNull();
+  });
+
   it("sans heure de vente ni présence : indisponible (Donnée manquante)", () => {
     const period = { from: "2026-12-01", to: "2026-12-01" };
     const r = computeOperatingResult({

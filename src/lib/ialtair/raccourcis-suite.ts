@@ -160,6 +160,30 @@ export const raccourcisMargesEtReservations = (texte: string): string =>
       /^si (?:mon |le |la |mes |les )?(?:loyer|assurance|energie|electricite|gaz|charges|credit|emprunt) (?:augmente|augmentent|monte|montent)(?:nt)? (?:de )?(\d+(?:,\d+)?) ?(?:€|euros?)(?: .*)?$/,
       "combien de ca pour financer une depense de $1 euros",
     )
+    // « Si je baisse mon loyer de 500 € » : ce que cette économie rapporte, et non le prix d'un plat (C19-399).
+    .replace(
+      /^(?!.*(?<= )par (?:an|semaine|jour)(?= |$))(?:et )?(?:combien (?:je |j |on )(?:gagne\w*|economise\w*) )?si (?:(?:je |j |on )(?:baisse|reduis|reduit|diminue|economise) )?(?:(?:mon |le |la |mes |les |l )?(?:loyer|assurances?|energie|electricite|gaz|charges|depenses|frais) )?(?:baissent |baisse |diminuent |diminue )?(?:de )?(\d+(?:,\d+)?) ?(?:€|euros?)(?: (?:de moins|en moins))?(?: par mois)?(?: (?:de |sur (?:mes |les |le |mon )|sur l )(?:charges|loyer|depenses|frais|energie|electricite))?(?: (?:ca |cela |je |j |on |combien).*)?$/,
+      (tout, somme: string) =>
+        /(?<= )(?:baiss\w*|redui\w*|diminu\w*|economise\w*)(?= )/.test(tout) &&
+        /(?<= )(?:loyer|assurances?|energie|electricite|gaz|charges|depenses|frais)(?= |$)/.test(tout)
+          ? `combien de ca pour financer une economie de ${somme} euros`
+          : tout,
+    )
+    // « Combien il me reste si je paie toutes mes factures ? » : le solde de la banque moins ces factures (C19-400).
+    .replace(
+      /^(?:et )?(?:(?:combien |qu est ce qu |que )?(?:il )?(?:me |nous )?(?:reste|resterait|restera|resterai)(?: t il)?(?: en banque| sur (?:le|mon) compte)? )?(?:si (?:je |on )(?:paie|paye|payais|regle|reglais)|une fois (?:payees? )?|apres (?:avoir (?:paye|regle) )?) ?(?:toutes )?(?:mes |les |nos )?factures(?: fournisseurs)?(?: (?:payees?|reglees?|il (?:me |nous )?(?:reste|resterait) (?:combien|quoi)|combien il (?:me |nous )?(?:reste|resterait)))?$/,
+      "solde en banque apres toutes mes factures",
+    )
+    // « Combien devrait être ma masse salariale ? » : le repère du métier, et non le seul chiffre du mois (C19-401).
+    .replace(
+      /^(?:quel(?:le)? (?:est |serait )|c est quoi |combien )?(?:(?:la |le |une? |ma )?(?:bon(?:ne)? |ideale? )?(?:(?:pourcentage|taux|part|ratio) (?:ideale? )?(?:de |des |du )(?:la )?)?(?:masse salariale|salaires|personnel) (?:ideale?|recommandee?|conseillee?|a viser|a ne pas depasser)|(?:la |le |une? )(?:bon(?:ne)? |ideale? )(?:(?:pourcentage|taux|part|ratio) (?:de |des |du )(?:la )?)?(?:masse salariale|salaires|personnel)|(?:devrait|doit) (?:etre|representer|faire|peser) (?:ma |la |mes |les )(?:masse salariale|salaires))$/,
+      "quelle part de salaires est normale en restauration",
+    )
+    // « La CFE est due quand ? » : sa date (CA19-249).
+    .replace(
+      /^(?:et )?(?:la |ma )?(?:cfe|cotisation fonciere)(?: des entreprises)? (?:est |se |elle |a )*(?:due |payer |paie |paye |tombe |a payer )*(?:pour |c est |le )*(?:quand|quel jour|quelle date)$/,
+      "quand payer la cfe",
+    )
     .replace(/^qui (?:a |s est )?(?:fait|occupe) (?:du |le )?menage(?= |$)/, "qui a fait le nettoyage haccp")
     .replace(
       /^(?:un |une |des |les |quels? )?(?:nouveaux? )?contrats? a (?:faire|rediger|preparer)$/,
@@ -222,6 +246,11 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^combien (?:il |ca )?(?:me |nous )?(?:reste|je garde|je touche|je gagne)(?: t il)?(?: vraiment)? (?:sur |avec |d )?(?:une |les |mes |chaque )(?:commandes?|livraisons?)(?: (?:sur |de |en |par )?(?:uber eats|uber|deliveroo|just eat|livraison))?$/,
       "combien uber eats me prend par commande",
     )
+    // « Je dépense combien en moyenne ? » : toutes les charges d'un mois moyen, et non les couverts (C19-421).
+    .replace(
+      /^(?:combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons)|(?:je |on |nous )(?:depense|depensons) combien)(?: d argent)?(?: (?:par|chaque) mois)? en moyenne(?: (?:par|chaque) mois)?$/,
+      "mes charges moyennes par mois",
+    )
     // « CA moyen par service » : le midi et le soir, et non les couverts (C19-394).
     .replace(
       /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) moyen par service(?= |$)/,
@@ -231,7 +260,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     .replace(/^(?:combien (?:de |d )?|mes |les )?tickets? (?:annulee?s?|supprimee?s?)(?= |$)/, "annulations en caisse")
     // « Top 5 des charges » : les charges, et non les plats les plus vendus (C19-396).
     .replace(
-      /^(?:mon |le |mes )?top (\d{1,2}) (?:de |des |de mes )(?:plus grosses )?(?:charges|depenses)(?= |$)/,
+      /^(?:mon |le |mes )?top (\d{1,2}) (?:de |des |de mes )?(?:plus grosses )?(?:charges|depenses)(?= |$)/,
       "les $1 plus grosses charges",
     )
     // « Combien de tickets resto j'ai encaissés ? » : ce moyen de paiement, et non les couverts (C19-391).
@@ -373,7 +402,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     // « Combien les commissions m'ont coûté ce mois-ci » : ces charges-là, et non le total des charges (C19-346).
     .replace(
-      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
+      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |de l an|de 20|du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
       "charges de commissions$1",
     )
     // « À quelle date je couvre mes charges », « à partir de quand je gagne de l'argent dans le mois » : le jour du seuil (C19-347).
@@ -395,4 +424,26 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     .replace(
       /^(?:quelles sont )?(?:les |mes )?depenses (?:non (?:categorisees|classees)|sans categorie|a (?:classer|categoriser))(?= |$)/,
       "operations bancaires a classer",
-    );
+    )
+    // « Combien de remboursements ce mois-ci ? » : ceux de la caisse, et non le résultat ni un plat de ce nom (C19-408).
+    .replace(
+      /^(?!.*(?<= )(?:tva|credits?|prets?|emprunts?|impots?|fournisseurs?|mutuelle|transports?|navigo|frais|avances?|notes?|urssaf|assurances?|consignes?|acomptes?|cautions?)(?= |$))(?:combien (?:(?:je |j |on |nous )(?:ai |a |avons )?(?:perds?|perdu|perdons|fais|fait|rembourse) )?|quel est (?:le |mon )|(?:le |mon )?(?:montant|total) )?(?:sur |avec |en |a cause )?(?:de |des |les |mes |d )*remboursements?(?: (?:de |des |aux |a des |des )?clients?)?(?: en caisse)?((?: (?:de |en |du |ce |cette |le mois|la semaine|l annee|au |depuis |hier|aujourd).*)?)$/,
+      "remboursements en caisse$1",
+    )
+    // « Le ticket moyen du midi comparé au soir » : les deux côte à côte, que « ticket moyen le midi » donne déjà (C19-410).
+    .replace(
+      /^(?:(?:quel est |compare |comparer )?(?:le |mon )?)?(ticket|panier) moyen (?:du |le |au |de )?midi (?:(?:est )?compare[es]* (?:a |au |avec )|face (?:a |au )|contre |par rapport (?:a |au )|et )(?:celui )?(?:le |du |au )?soir(?= |$)/,
+      "$1 moyen du midi",
+    )
+    // « Combien j'ai emprunté ? » : les emprunts, et non les achats (C19-413).
+    .replace(
+      /^combien (?:d argent )?(?:j ai |on a |nous avons )emprunte(?: (?:a la banque|en tout|au total))?$/,
+      "mes emprunts",
+    )
+    // « Combien j'ai économisé par rapport à l'an dernier ? » : les charges comparées, et non les ventes (C19-413).
+    .replace(
+      /^(?:combien |(?:est ce que )?)(?:j ai |on a |nous avons )economise (?:par rapport a |depuis )(l an dernier|l annee derniere|l an passe)$/,
+      "mes charges cette annee par rapport a l an dernier",
+    )
+    // « Et si je paie tout ? » : le solde une fois les factures payées (C19-400).
+    .replace(/^(?:et )?si (?:je |on )(?:paie|paye|regle) tout$/, "solde en banque apres toutes mes factures");

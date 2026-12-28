@@ -13,7 +13,11 @@ const words = (s: string) =>
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);
 /** Un nombre et sa mesure : « 33cl » et « 33 cl » sont la même chose, des deux côtés (C03-370). */
-const splitMeasure = (s: string) => s.replace(/(\d)(?=(?:cl|ml|l|kg|gr?)(?![\p{L}\p{N}]))/giu, "$1 ");
+const splitMeasure = (s: string) =>
+  s
+    // « coca33cl » tout collé (contre-audit du 28/12) ; « T55 » reste un mot.
+    .replace(/(\p{L}{3})(?=\d{1,4}(?:[.,]\d{1,3})?\s?(?:cl|ml|l|kg|gr?)(?![\p{L}\p{N}]))/giu, "$1 ")
+    .replace(/(\d)(?=(?:cl|ml|l|kg|gr?)(?![\p{L}\p{N}]))/giu, "$1 ");
 const SAINT: Record<string, string> = {
   st: "saint",
   saint: "st",

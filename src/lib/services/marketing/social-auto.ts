@@ -11,13 +11,13 @@
  */
 import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { photoSubject, pickSource, slotsFor, templateDraft, type PostFacts } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
-import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
+import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
@@ -25,6 +25,7 @@ import { settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
+import { HAND_SOURCES, tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection } from "@/lib/services/marketing/social-connexion";
@@ -53,6 +54,8 @@ type Settings = typeof S.$inferSelect;
 export const LEAD_HOURS = 48;
 /** Photos essayées : dix fichiers illisibles en tête arrêtaient tout (C12-093). */
 const PHOTOS_ESSAYEES = 60;
+/** Jours relus pour savoir ce que l'équipe a déjà annoncé : la plus longue fenêtre d'un moment de l'année, et de la marge. */
+const HAND_DAYS = 30;
 /** Origines préparées par ALTAIR seul (ni la main d'une personne, ni une campagne du groupe). */
 const AUTO_SOURCES: readonly SocialSource[] = ["photo", "fermeture", "meilleures_ventes", "saison", "avis"];
 const SOURCE_KEYS = ["srcPhotos", "srcClosures", "srcBestSellers", "srcSeasonal", "srcReviews"] as const;
@@ -261,10 +264,10 @@ async function preparerCtx(st: Settings, dbx: DB): Promise<AccessContext | null>
 const approvalForced = async (st: Settings | undefined, dbx: DB) =>
   !!st?.autoPhotos && !st.requireApproval && !(await preparerCtx(st, dbx));
 
-/** Première photo lisible de la file (jamais publiée d'abord), ou null. */
-async function nextPhoto(st: Settings, dbx: DB, sober?: readonly string[]) {
+/** Première photo lisible de la file (jamais publiée d'abord), ou null. `skip` : titres à laisser passer. */
+async function nextPhoto(st: Settings, dbx: DB, skip?: (title: string | null) => boolean) {
   for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
-    if (sober && mentionsAlcohol(ph.title, sober)) continue;
+    if (skip?.(ph.title)) continue;
     const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
     if (m && (await toJpeg(m.data, m.mime))) return ph;
   }
@@ -280,7 +283,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     .innerJoin(O, eq(O.id, S.organizationId))
     .where(
       // Compte de l'auteur supprimé : on prépare quand même, à valider, comme pour un auteur parti (C04-357).
-      and(eq(O.isDemo, false), organisationOuverte(S.organizationId), eq(S.autoPhotos, true)),
+      and(eq(O.isDemo, false), moduleOuvert(S.organizationId, "marketing"), eq(S.autoPhotos, true)),
     );
   let created = 0;
   for (const { s: st } of list) {
@@ -364,10 +367,34 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     ).map((r) => `${factSourceOf(r.s)}|${r.k}`),
   );
   const drinks = free.length ? await menuDrinks(st.organizationId, dbx) : [];
+  // Publié ou programmé par l'équipe elle-même : la même fête ou le même avis ne repart pas tout seul (C04-365).
+  const byHand = await dbx
+    .select({ caption: P.caption, at: P.scheduledAt })
+    .from(P)
+    .where(
+      and(
+        here,
+        inArray(P.source, [...HAND_SOURCES]),
+        gte(P.scheduledAt, parisInstant(addDaysIso(today, -HAND_DAYS), "00:00")),
+        or(
+          inArray(P.status, ["publie", "partiel", "planifie"]),
+          and(eq(P.status, "a_valider"), gt(P.scheduledAt, now)),
+        ),
+      ),
+    );
+  const told = byHand.map((p) => p.caption);
   for (const slot of free) {
     const day = parisDay(slot);
-    const next = await nextPhoto(st, dbx);
-    if (!next) break; // sans photo, rien ne se publie sur Instagram : la page le dit
+    const first = await nextPhoto(st, dbx);
+    if (!first) break; // sans photo, rien ne se publie sur Instagram : la page le dit
+    const rests = (at: Date | string | null) => !at || addDaysIso(parisDay(new Date(at)), st.repeatDays) <= day;
+    // Le plat vient d'être publié à la main avec une autre photo : la photo suivante, s'il y en a une de reposée.
+    const lately = byHand
+      .filter((p) => addDaysIso(parisDay(p.at), st.repeatDays) > day && addDaysIso(day, st.repeatDays) > parisDay(p.at))
+      .map((p) => p.caption);
+    const again = (title: string | null) => tellsPhoto(lately, photoSubject(title));
+    const other = again(first.title) ? await nextPhoto(st, dbx, again) : null;
+    const next = other && rests(other.lastTurn) ? other : first;
     const facts = await gatherCommonFacts(
       ctx,
       {
@@ -387,7 +414,7 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
       used,
     );
     // Une photo n'est le sujet que si elle n'est pas parue, ni n'a été écartée, depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
-    const rested = !next.lastTurn || addDaysIso(parisDay(new Date(next.lastTurn)), st.repeatDays) <= day;
+    const rested = rests(next.lastTurn);
     const closed = await closedDays(st.organizationId, st.establishmentId, day, day, dbx);
     if (st.srcPhotos && rested && !closed.length)
       facts.push({ source: "photo", key: `${next.id}:${day}`, title: photoSubject(next.title), mediaId: next.id });
@@ -398,14 +425,16 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
       .orderBy(desc(P.scheduledAt))
       .limit(5);
     const f = pickSource(
-      facts.filter((x) => !used.has(`${x.source}|${x.key}`)),
+      facts.filter((x) => !used.has(`${x.source}|${x.key}`) && !toldByHand(told, x)),
       recent.map((r) => factSourceOf(r.source)),
     );
     if (!f) continue; // aucune donnée réelle pour ce créneau : rien n'est inventé
     used.add(`${f.source}|${f.key}`);
     // Un verre de vin n'illustre pas une fermeture : la photo suivante, s'il y en a une.
     const photo =
-      f.source !== "photo" && mentionsAlcohol(next.title, drinks) ? ((await nextPhoto(st, dbx, drinks)) ?? next) : next;
+      f.source !== "photo" && mentionsAlcohol(next.title, drinks)
+        ? ((await nextPhoto(st, dbx, (title) => mentionsAlcohol(title, drinks))) ?? next)
+        : next;
     const caption = withHashtags(templateDraft(f, { ...info, publishDay: day }).summary, parseHashtags(st.hashtags));
     const bad = findForbiddenWords(caption, words);
     const alcohol = mentionsAlcohol(caption, drinks) || mentionsAlcohol(photo.title, drinks);

@@ -3,7 +3,7 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { postedAbsencesText } from "@/lib/team/planning";
-import { createShift, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { createShift, moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import {
   decideAbsenceRequest,
@@ -288,6 +288,48 @@ describe("compteurs de congés payés", () => {
     };
     expect(await ask(eva, true)).toEqual(["2027-12-25", "2028-01-01"]);
     expect(await ask(max, false)).toEqual([]);
+  });
+
+  it("malade l'après-midi d'un congé : le matin reste en congé (C02-277)", async () => {
+    const P = schema.planningAbsences;
+    const { id: noe } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Noe",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const pose = (date: string, kind: string, part = "journee", until?: string) =>
+      setAbsence(A.ctx, { employeeId: noe, date, until, kind, part });
+    const jours = async () =>
+      (
+        await db
+          .select({ id: P.id, d: P.date, k: P.kind, p: P.part })
+          .from(P)
+          .where(eq(P.employeeId, noe))
+          .orderBy(P.date, P.part)
+      ).map((x) => ({ id: x.id, t: `${x.d.slice(8)} ${x.k} ${x.p}` }));
+    const lus = async () => (await jours()).map((x) => x.t).sort();
+    await pose("2027-06-14", "conge_paye", "journee", "2027-06-15");
+    const r = await pose("2027-06-14", "maladie", "apres_midi");
+    // Le message dit la moitié remplacée, pas toute la journée.
+    expect(postedAbsencesText(r.replaced)).toBe("Congé payé le 14/06 (après-midi)");
+    expect(await lus()).toEqual(["14 conge_paye matin", "14 maladie apres_midi", "15 conge_paye journee"]);
+    // Même motif : c'est un congé raccourci, l'autre moitié est rendue.
+    await pose("2027-06-15", "conge_paye", "matin");
+    expect(await lus()).toContain("15 conge_paye matin");
+    expect(await lus()).toHaveLength(3);
+    // Glissée sur une journée entière d'un autre motif : même règle.
+    await pose("2027-06-16", "formation");
+    const malade = (await jours()).find((x) => x.t === "14 maladie apres_midi")!;
+    const m = await moveAbsences(A.ctx, [malade.id], { dayOffset: 2 });
+    expect(m.replaced).toEqual([{ date: "2027-06-16", kind: "formation", part: "apres_midi" }]);
+    expect(await lus()).toEqual([
+      "14 conge_paye matin",
+      "15 conge_paye matin",
+      "16 formation matin",
+      "16 maladie apres_midi",
+    ]);
   });
 
   it("un congé accepté garde l'arrêt maladie et le férié déjà posés (C02-074)", async () => {

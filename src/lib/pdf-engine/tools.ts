@@ -58,7 +58,7 @@ import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./ann
 import { alignShift, spacedText, textFreeCopy, type FontVerdict } from "./text-edit";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
-import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
+import { PdfEngineError, engineFailed, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import {
   addNote,
   changeImages,
@@ -129,7 +129,15 @@ import {
   renderPages,
   withDpi,
 } from "./page-raster";
-import { hasActiveContent, normalizedWords, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
+import {
+  hasActiveContent,
+  newPassword,
+  normalizedWords,
+  parsePageRanges,
+  parseSetting,
+  plainDashes,
+  splitPages,
+} from "./parse";
 import {
   isOwnerPassword,
   passwordError,
@@ -330,8 +338,8 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const size = optNum(o, "taille", 1, 1, 1000, "Pages par fichier");
   if (p.info.pages <= size)
     throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
-  // Un calque éteint le reste dans chaque morceau.
-  const source = await tagLayers(p.path, join(dir, "calques.pdf"));
+  // Un calque éteint le reste dans chaque morceau, un dessin prévu pour « calque éteint » ne s'ajoute pas au calque allumé.
+  const source = await tagLayers(p.path, join(dir, "calques.pdf"), true);
   await qpdfOk(dir, [source, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
   const guide = (await guideOf(p)) ?? (source === p.path ? null : emptyGuide());
@@ -1272,7 +1280,7 @@ async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
-      `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
+      `${pluriel(files.length, "pièce jointe")}. ALTAIR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
       ...(pages.length ? [`Certaines sont posées sur une page (${onPages(pages)}).`] : []),
       ...(files.length < all.length
         ? [
@@ -1827,10 +1835,11 @@ async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   };
 }
 
-function strongEnough(pw: string, label: string) {
-  if (pw.length < 8) throw new PdfEngineError(`${label} : 8 caractères au moins.`);
-  if (pw.length > 127) throw new PdfEngineError(`${label} : 127 caractères au plus.`);
-  if (/[\r\n]/.test(pw)) throw new PdfEngineError(`${label} : retours à la ligne interdits.`);
+/** Mot de passe tel qu'il sera posé : refusé s'il est trop court, ou si un autre lecteur ne le comprendrait pas pareil. */
+function strongEnough(typed: string, label: string): string {
+  const { password, refused } = newPassword(typed);
+  if (refused) throw new PdfEngineError(`${label} : ${refused}`);
+  return password;
 }
 
 async function encryptTo(dir: string, src: string, out: string, user: string, owner: string, o: Opts) {
@@ -1851,10 +1860,10 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     throw new PdfEngineError(
       "Ce PDF est déjà protégé : utilisez « Changer le mot de passe » avec son mot de passe propriétaire.",
     );
-  const user = o.ouverture ?? "";
-  strongEnough(user, "Mot de passe d'ouverture");
-  const owner = o.proprietaire || randomBytes(24).toString("base64url");
-  if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
+  const user = strongEnough(o.ouverture ?? "", "Mot de passe d'ouverture");
+  const owner = o.proprietaire
+    ? strongEnough(o.proprietaire, "Mot de passe propriétaire")
+    : randomBytes(24).toString("base64url");
   if (owner === user)
     throw new PdfEngineError(
       "Choisissez deux mots de passe différents : avec le même, toute personne qui ouvre le document pourrait lever ses restrictions.",
@@ -1870,7 +1879,7 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       }),
     ],
     notes: [
-      "Chiffrement AES-256. ALTAÏR ne garde aucun mot de passe : notez-le, il ne pourra pas être retrouvé.",
+      "Chiffrement AES-256. ALTAIR ne garde aucun mot de passe : notez-le, il ne pourra pas être retrouvé.",
       o.proprietaire
         ? ""
         : "Sans mot de passe propriétaire, un mot de passe aléatoire est posé : les droits ne pourront plus être changés.",
@@ -1908,8 +1917,7 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
     throw new PdfEngineError("Il faut le mot de passe propriétaire du document pour changer sa protection.", {
       reason: "restriction",
     });
-  const user = o.ouverture ?? "";
-  strongEnough(user, "Nouveau mot de passe");
+  const user = strongEnough(o.ouverture ?? "", "Nouveau mot de passe");
   if (user === f.password) throw new PdfEngineError("Choisissez un nouveau mot de passe différent de l'actuel.");
   // Document à un seul mot de passe : gardé comme propriétaire, l'ancien continuerait à ouvrir le document.
   const single = (await passwordRoles(dir, p.originalPath, f.password)).opens;
@@ -2093,6 +2101,7 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     "/Keywords",
   ].filter((k) => info.has(k));
   if (s.includes('"/Type": "/Metadata"')) left.push("XMP");
+  if (/"\/(?:Producer|PTEX\.InfoDict|PTEX\.FileName)":/.test(s)) left.push("fiche d'un document inséré");
   if (hasPhotoTraces(await readFile(path))) left.push("informations d'une photo");
   return {
     label: "Métadonnées effacées",
@@ -2217,7 +2226,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     const info = await inspectPdf(dir, file.path, { password: inputs[0]!.password, size: file.size }).catch(() => null);
     if (info?.locked) throw passwordError(file.name, inputs[0]!.password);
     throw new PdfEngineError(
-      "Réparation impossible : ni qpdf ni Ghostscript n'ont pu reconstruire un PDF lisible. Les données sont probablement perdues.",
+      "Réparation impossible : aucune page lisible n'a pu être retrouvée. Le contenu est probablement perdu : redemandez le fichier à la personne qui l'a envoyé.",
     );
   }
   // Ghostscript rend une page blanche même d'octets pris au hasard : ce n'est pas un document retrouvé.
@@ -2272,7 +2281,12 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
     src,
     out,
   );
-  if (r.code !== 0) throw new PdfEngineError("La compression a échoué (Ghostscript).");
+  if (r.code !== 0)
+    throw engineFailed(
+      "Ghostscript",
+      r.code,
+      "La compression a échoué. Votre document est intact : réessayez avec un autre niveau.",
+    );
   return r.changed.signs;
 }
 

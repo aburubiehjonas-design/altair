@@ -10,6 +10,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import {
   INCIDENT_KEEP_DAYS,
   INCIDENT_QUIET_HOURS,
+  SCHEDULER_SOURCE,
   mustAlert,
   planIncidents,
   taskChecks,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/platform/incidents";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { reachedSomeone } from "@/lib/services/core/notification-commun";
+import { dateFr } from "@/lib/format/premier-du-mois";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { altairAdmins } from "@/lib/services/platform/team-notice";
 import { collectChecks } from "@/lib/services/platform/supervision";
@@ -117,6 +119,45 @@ async function alertAdmins(tx: Tx, incidentId: string, c: Seen, now: Date): Prom
   if (!told) return false;
   await tx.update(I).set({ notifiedAt: now }).where(eq(I.id, incidentId));
   return true;
+}
+
+/** Une mise en ligne arrête les passes quelques minutes ; au-delà d'une heure, des rappels ont été retardés ou perdus. */
+const SCHEDULER_GAP_MS = 60 * 60_000;
+
+/**
+ * Au début et à la fin d'une passe : note l'heure. Au début, si la passe d'avant remonte à plus d'une heure, l'arrêt entre dans
+ * l'historique des incidents et les administrateurs ALTAIR l'apprennent (C16-307) : au redémarrage, tout repartait sans un mot.
+ */
+export async function noteSchedulerPass(now: Date, start: boolean, dbx: DB = defaultDb): Promise<boolean> {
+  return withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const S = schema.contextSources;
+      const [before] = await tx.select({ at: S.lastAttemptAt }).from(S).where(eq(S.source, SCHEDULER_SOURCE));
+      await tx
+        .insert(S)
+        .values({ source: SCHEDULER_SOURCE, lastAttemptAt: now, lastSuccessAt: now })
+        .onConflictDoUpdate({ target: S.source, set: { lastAttemptAt: now, lastSuccessAt: now } });
+      const gap = start && before?.at ? now.getTime() - before.at.getTime() : 0;
+      if (gap <= SCHEDULER_GAP_MS) return false;
+      const minutes = Math.round(gap / 60_000);
+      const time = (d: Date) =>
+        dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(
+          d,
+        );
+      const check: Seen = {
+        code: "planificateur_arret",
+        label: "Rappels et envois arrêtés",
+        status: "panne",
+        detail: `Aucun rappel ni envoi du ${time(before!.at!)} au ${time(now)} (${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}). Ils reprennent maintenant. Les oublis de pointage survenus pendant l'arrêt peuvent ne pas être signalés.`,
+      };
+      const [row] = await tx
+        .insert(I)
+        .values({ ...check, status: "panne", startedAt: before!.at!, endedAt: now })
+        .returning({ id: I.id });
+      await alertAdmins(tx, row!.id, check, now);
+      return true;
+    }),
+  );
 }
 
 export type PlatformIncident = {

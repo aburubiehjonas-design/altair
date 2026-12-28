@@ -1,3 +1,4 @@
+import { packName } from "@/lib/purchasing/count-units";
 import { D } from "@/lib/finance";
 
 /**
@@ -26,7 +27,7 @@ export function inPacks<L extends ReceptionLineBase>(l: L): PackedLine<L> {
     ...l,
     quantity: packs.toString(),
     unitPriceHt: shown(new D(l.unitPriceHt).times(size)),
-    unit: l.packLabel ?? "colis",
+    unit: packName(l.packLabel) ?? "colis",
     size,
     base: l,
   };

@@ -52,7 +52,7 @@ async function photo(title: string, createdAt: string) {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Tour36");
+  A = await makeTenant("Tour36", "owner", ["haccp", "rh", "achats", "marketing"]);
   const c = await createCompany(A.ctx, { legalName: "Fictif SAS" });
   est = (await createEstablishment(A.ctx, { companyId: c.id, name: "Le Fictif" })).id;
   const real = globalThis.fetch;

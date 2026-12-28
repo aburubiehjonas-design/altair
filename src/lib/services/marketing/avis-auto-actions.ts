@@ -1,14 +1,21 @@
-import { CANCELLED_BY_PERSON } from "@/lib/reputation/reponse-annulee";
+import { CANCELLED_BY_PERSON, REMOVED_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
-import { REPLY_MAX_BYTES } from "@/lib/google/business";
+import {
+  REPLY_MAX_BYTES,
+  deleteReply,
+  getReview as googleGetReview,
+  mapReview,
+  type GoogleFetcher,
+} from "@/lib/google/business";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { leftoverMarkers } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
+  accessToken,
   isConnected,
   orgConnection,
   locationOf,
@@ -245,6 +252,88 @@ export async function cancelScheduledReply(
       entityType: "review",
       entityId: reviewId,
       before: { status: p.status },
+    });
+  });
+}
+
+/**
+ * Retire de Google une réponse en ligne (appli MARKETING, tour 134) : elle se remplaçait mais ne se retirait que chez Google.
+ * Relue chez Google juste avant : seule la réponse que la personne avait sous les yeux part. L'avis redevient « à répondre »,
+ * son texte reste proposé, et la ligne gardée empêche une réponse automatique de repartir derrière la personne.
+ */
+export async function removePublishedReply(
+  ctx: AccessContext,
+  reviewId: string,
+  /** Réponse affichée au moment du geste. */
+  shown: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  f?: GoogleFetcher,
+) {
+  assertPermission(ctx, "reviews.manage");
+  const introuvable = () => new AutopublishError("Avis introuvable.", { code: "introuvable" });
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw introuvable();
+  const [r] = await dbx
+    .select()
+    .from(V)
+    .where(and(eq(V.id, reviewId), eq(V.organizationId, ctx.organizationId)));
+  if (!r) throw introuvable();
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (await orgIsDemo(ctx.organizationId, dbx))
+    throw new AutopublishError("Organisation de démonstration : rien n'est modifié sur Google.");
+  const listing = locationOf(await establishmentConnection(ctx.organizationId, r.establishmentId, dbx));
+  if (!(await canPublishReply(ctx, r, dbx)) || !r.externalName!.startsWith(`${listing}/`))
+    throw new AutopublishError("Reliez d'abord la fiche Google de cet avis (Réglages › Connexions).");
+  if (!r.replyText || r.replyOrigin === "manuel")
+    throw new AutopublishError("Aucune réponse en ligne à retirer : rechargez la page.");
+  const text = r.replyText;
+  const changed = "La réponse a changé entre-temps : rien n'est retiré. Rechargez la page et relisez-la.";
+  if (!sameReply(text, shown)) throw new AutopublishError(changed);
+  const [waiting] = await dbx
+    .select({ status: P.status })
+    .from(P)
+    .where(and(eq(P.reviewId, reviewId), eq(P.organizationId, ctx.organizationId)));
+  if (waiting?.status === "publishing") throw new AutopublishError(ALREADY_LEFT);
+  if (waiting && EDITABLE.includes(waiting.status))
+    throw new AutopublishError("Une modification de cette réponse est prévue : annulez-la d'abord, puis retirez-la.");
+  const token = await accessToken(ctx.organizationId, dbx, f, now);
+  const online = mapReview(await googleGetReview(token, r.externalName!, f))?.reply;
+  if (online && !sameReply(online.text, text)) throw new AutopublishError(changed);
+  // Refusée ou déjà retirée chez Google : rien n'y est visible, le retrait reste sans danger.
+  await deleteReply(token, r.externalName!, f);
+  const values = {
+    status: "cancelled",
+    rating: r.rating,
+    text,
+    scheduledFor: null,
+    nextAttemptAt: null,
+    lastError: REMOVED_BY_PERSON,
+    blockedWords: null,
+    replaces: null,
+    googleReplyState: "DELETED",
+    updatedAt: now,
+  };
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(V)
+      .set({ replyText: null, repliedAt: null, repliedBy: null, replyOrigin: null })
+      .where(and(eq(V.id, r.id), eq(V.organizationId, ctx.organizationId), eq(V.replyText, text)));
+    // Une modification demandée par un collègue pendant l'appel reste prévue.
+    await tx
+      .insert(P)
+      .values({ organizationId: ctx.organizationId, establishmentId: r.establishmentId, reviewId, ...values })
+      .onConflictDoUpdate({
+        target: P.reviewId,
+        set: values,
+        setWhere: sql`${P.status} NOT IN ('scheduled', 'publishing', 'blocked', 'failed')`,
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "review.reply_withdrawn",
+      entityType: "review",
+      entityId: reviewId,
+      before: { reply: text, origin: r.replyOrigin },
     });
   });
 }

@@ -36,7 +36,7 @@ const changedAt = async (code: string) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Programme");
+  A = await makeTenant("Programme", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Programme SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Premier" })).id;
   other = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Second" })).id;

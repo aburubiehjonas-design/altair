@@ -1,5 +1,7 @@
 /** Motif gardé quand une personne annule une réponse prévue sur Google. */
 export const CANCELLED_BY_PERSON = "Annulée par une personne.";
+/** Motif gardé quand une personne retire de Google une réponse en ligne. */
+export const REMOVED_BY_PERSON = "Retirée de Google par une personne.";
 /** Motif gardé quand un avis est confié à quelqu'un avant le départ de la réponse automatique. */
 export const TAKEN_BY_PERSON = "Avis confié à une personne : la réponse automatique ne part pas.";
 const CORRECTION_MS = 48 * 3_600_000;
@@ -14,7 +16,8 @@ export function cancelledReplyText(
   replyText: string | null,
   now: Date,
 ): string | null {
-  if (!pub || pub.status !== "cancelled" || pub.lastError !== CANCELLED_BY_PERSON) return null;
+  if (!pub || pub.status !== "cancelled" || ![CANCELLED_BY_PERSON, REMOVED_BY_PERSON].includes(pub.lastError ?? ""))
+    return null;
   const text = pub.text.trim();
   if (!text || text === replyText?.trim()) return null;
   if (replyText && now.getTime() - pub.updatedAt.getTime() > CORRECTION_MS) return null;

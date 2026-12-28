@@ -11,6 +11,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { GoogleError, type GoogleFetcher } from "@/lib/google/business";
 import {
   createBookingLink,
+  deleteBookingLink,
   listBookingLinks,
   planBookingLink,
   updateBookingLink,
@@ -200,4 +201,48 @@ export async function placeGoogleButton(
     });
   });
   return { action: plan.kind, link };
+}
+
+/**
+ * Retire de la fiche Google le bouton posé par ALTAIR (appli MARKETING, tour 131). Seul le lien à l'adresse d'ALTAIR part :
+ * ceux des plateformes et ceux que le restaurant a écrits lui-même ne sont jamais touchés. Possible aussi quand la page de
+ * réservation est fermée, là où le bouton ne mène plus nulle part. Rend false si le bouton n'y était déjà plus.
+ */
+export async function removeGoogleButton(
+  ctx: AccessContext,
+  establishmentId: string,
+  origin: string,
+  dbx: DB = defaultDb,
+  f?: GoogleFetcher,
+  now = new Date(),
+): Promise<boolean> {
+  assertPermission(ctx, "marketing.manage");
+  assertPermission(ctx, "reservations.settings");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await context(ctx, establishmentId, dbx);
+  if (c.demo) throw new GoogleError("Organisation de démonstration : rien n'est envoyé à Google.");
+  if (!c.location) throw new GoogleError("Reliez d'abord la fiche Google de l'établissement (Réglages › Connexions).");
+  const ours = c.token ? googleButtonUrl(origin, c.token) : null;
+  const token = await accessToken(ctx.organizationId, dbx, f, now);
+  const mine = (await listBookingLinks(token, c.location, f)).filter((l) => l.uri === ours);
+  if (mine.some((l) => !l.editable))
+    throw new GoogleError("Google ne permet pas de retirer ce lien d'ici : retirez-le dans votre fiche Google.");
+  for (const l of mine) await deleteBookingLink(token, l.name, f);
+  if (!mine.length && !c.knownName) return false;
+  const B = schema.bookingChannels;
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(B)
+      .set({ googleLinkName: null, googleLinkAt: null, updatedBy: ctx.userId, updatedAt: now })
+      .where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "google.booking_button_remove",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { links: mine.map((l) => l.name) },
+    });
+  });
+  return mine.length > 0;
 }

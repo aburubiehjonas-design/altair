@@ -1,6 +1,6 @@
 import { AlreadyCounted } from "@/components/purchasing/already-counted";
 import { AnswerOnTop } from "@/components/ui/answer-on-top";
-import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
+import { HaccpReceptionAlert, RecalledReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
@@ -149,6 +149,7 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
             canManage={canManage}
           />
         )}
+      {status === "received" && <RecalledReceptionAlert ctx={s.ctx} orderId={id} />}
       {haccpResult === "erreur" && <HaccpReceptionAlert />}
       {ok === "recue" && status === "received" && o.receivedHt && (
         <div className="mb-4">

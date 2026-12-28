@@ -28,6 +28,7 @@ import {
 } from "@/lib/social/insights";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
+import { mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -159,6 +160,13 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
   }));
 }
 
+/**
+ * Parue ou encore à paraître. Un échec, ou un accord jamais donné avant la date prévue, n'est pas une publication parue : ni
+ * l'idée ni le sujet ne sont pris.
+ */
+const counts = (p: { status: string; day: string }, today: string) =>
+  p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today);
+
 /** Avertissements de publications données : répétition, date déjà passée dans le texte (tour 93). Ne vérifie aucun droit : appelé par listPosts. */
 export async function postWarningsUnchecked(
   organizationId: string,
@@ -180,16 +188,17 @@ export async function postWarningsUnchecked(
     addDaysIso(days.at(-1)!, 90),
     dbx,
   );
+  const today = parisDay(new Date());
   for (const p of posts) {
     const st = settings.find((x) => x.e === p.establishmentId) ?? { max: 2, rep: 14 };
     const me = all.find((x) => x.id === p.id);
     if (!me || me.status === "annule") continue;
     const w = repetitionWarnings(
       me as PlannedPost,
-      all.filter((x) => x.establishmentId === p.establishmentId) as PlannedPost[],
+      all.filter((x) => x.establishmentId === p.establishmentId && counts(x, today)) as PlannedPost[],
       { maxPerDay: st.max, repeatDays: st.rep },
     );
-    const past = alerteDatePassee(me.caption, p.day, parisDay(new Date()));
+    const past = alerteDatePassee(me.caption, p.day, today);
     if (past) w.unshift(past);
     if (w.length) out.set(p.id, w);
   }
@@ -221,10 +230,7 @@ export async function socialInsights(
     addDaysIso(today, 30),
     dbx,
   );
-  // Un échec, ou un accord jamais donné avant la date prévue, n'est pas une publication parue : l'idée reste proposée.
-  const live = planned.filter(
-    (p) => p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today),
-  );
+  const live = planned.filter((p) => counts(p, today));
   // Sujet déjà traité : titre du visuel, ou nom du plat / du moment écrit dans la légende d'une photo.
   const recent = live.filter((p) => p.day >= addDaysIso(today, -repeatDays));
   const alreadyTold = (subject: string) =>
@@ -241,7 +247,7 @@ export async function socialInsights(
     closedDays(ctx.organizationId, e.id, today, addDaysIso(today, 60), dbx),
   ]);
   for (const m of seasonalMoments(today)) {
-    if (alreadyTold(m.label)) continue;
+    if (recent.some((p) => p.key === repeatKey(m.label) || mentionsMoment(p.caption, m))) continue;
     ideas.push({
       key: `moment:${m.code}`,
       kind: "moment",
@@ -333,14 +339,19 @@ export async function socialInsights(
       .orderBy(desc(RV.reviewedOn), asc(RV.id))
       .limit(500);
     // Le plus récent qu'on peut montrer : mêmes règles que les publications automatiques (C04-235).
-    let quote = "";
+    let quote = "",
+      told = false;
     for (const r of rows) {
       if (!isShowableReview({ rating: r.rating, text: r.text! })) continue;
       quote = anonymizeReviewExcerpt(r.text!, r.author, 400);
-      if (quote.length >= 20) break;
+      // Déjà cité dans une publication récente : l'avis suivant (C04-366).
+      const long = quote.length >= 20;
+      const again = long && live.some((p) => quotesReview(p.caption, quote));
+      if (long && !again) break;
+      told ||= again;
       quote = "";
     }
-    if (rows.length)
+    if (rows.length && (quote || !told))
       ideas.push({
         key: "avis",
         kind: "avis",

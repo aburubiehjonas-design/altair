@@ -70,11 +70,12 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée, solde de congés corrigé, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée ou remise, solde de congés corrigé, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
     kinds: [
       "absence_demande",
       "absence_reponse",
       "conge_retire",
+      "conge_remis",
       "conges_corriges",
       "fiche_completee",
       "fiche_correction",
@@ -89,10 +90,11 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document déposé pour vous, document que vous aviez envoyé supprimé, document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
     kinds: [
       "bulletin_disponible",
       "document_disponible",
+      "document_supprime",
       "document_a_signer",
       "document_signe",
       "document_refuse",

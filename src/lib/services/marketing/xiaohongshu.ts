@@ -13,7 +13,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { DomainError } from "@/lib/errors";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { moduleOuvert } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
@@ -1005,7 +1005,7 @@ export async function readXhsPhoto(ctx: AccessContext, id: string, n: number, db
 
 const O = schema.organizations;
 /** Accès arrêté compris (C16-164) : une sonnerie sans destinataire serait notée comme faite. */
-const running = and(eq(O.isDemo, false), organisationOuverte(O.id));
+const running = and(eq(O.isDemo, false), moduleOuvert(O.id, "marketing"));
 
 async function managers(organizationId: string, establishmentId: string, dbx: DB | Tx) {
   return (await membersWithAccess(dbx, organizationId, establishmentId))
@@ -1242,6 +1242,8 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
           inArray(S.status, ["publie", "partiel"]),
           inArray(S.kind, ["post", "carrousel"]),
           sql`'instagram' = ANY(${S.networks})`,
+          // Retirée d'Instagram depuis : elle ne repart pas sur Xiaohongshu (C04-368).
+          stillOnInstagram,
           gte(S.publishedAt, f.autoSince),
           gte(S.publishedAt, new Date(now.getTime() - 7 * 86_400_000)),
         ),
@@ -1269,6 +1271,10 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   return { n, held };
 }
 
+const GONE_FROM_INSTAGRAM = "La publication d'origine a été retirée d'Instagram.";
+/** Publication toujours visible sur Instagram, d'après la dernière lecture des statistiques (`refreshSocialStats`). */
+const stillOnInstagram = sql`${schema.socialPosts.external} -> 'instagram' ->> 'retiree' IS NULL`;
+
 /** Prête sans que personne l'ait relue : le calendrier ou les photos ont-ils changé depuis (C04-211, C04-216) ? Le texte est en chinois, l'erreur ne se voit pas. */
 async function changedSince(
   p: {
@@ -1291,6 +1297,14 @@ async function changedSince(
       ? "La fermeture annoncée n'est plus dans le calendrier."
       : null;
   if (await dishRetired(p.org, p.mediaIds, dbx)) return DISH_RETIRED;
+  if (p.source === "instagram" && p.sourceKey && isUuid(p.sourceKey)) {
+    const S = schema.socialPosts;
+    const [from] = await dbx
+      .select({ kept: sql<boolean>`${stillOnInstagram}` })
+      .from(S)
+      .where(and(eq(S.organizationId, p.org), eq(S.id, p.sourceKey)));
+    if (from && !from.kept) return GONE_FROM_INSTAGRAM;
+  }
   return closed.includes(today) ? "Le restaurant est fermé aujourd'hui." : null;
 }
 
@@ -1352,7 +1366,14 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
             entityId: p.id,
             after: {
               status: "a_valider",
-              reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
+              reason:
+                why === PHOTO_REMOVED
+                  ? "photo"
+                  : why === DISH_RETIRED
+                    ? "dish"
+                    : why === GONE_FROM_INSTAGRAM
+                      ? "instagram"
+                      : "calendar",
             },
           });
           await notify(tx, p.org, await managers(p.org, p.est, tx), {

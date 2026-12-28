@@ -1,7 +1,9 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { morceaux } from "@/lib/cache/morceaux";
 import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { lireDirect } from "@/lib/db/lecture-directe";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { parEtapes } from "@/lib/imports/par-etapes";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
@@ -377,10 +379,7 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
       `La période choisie compte plus de ${SALES_DETAIL_MAX_LINES.toLocaleString("fr-FR")} lignes de vente : c'est trop pour le détail ligne à ligne. Réduisez la période ou le nombre d'établissements.`,
     );
   }
-  return dbx
-    .select(SALE_COLUMNS)
-    .from(schema.salesEntries)
-    .where(salesWhere(ctx, establishmentIds, period));
+  return lireDirect(dbx, SALE_COLUMNS, schema.salesEntries, salesWhere(ctx, establishmentIds, period));
 }
 
 /**
@@ -411,17 +410,22 @@ export async function listSalesTotals(
 }
 
 const salesTotalsMemo = cache(
-  (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    KEPT_TOTALS.lire(
-      `${ctx.organizationId}|${ests}|${from}|${to}`,
-      () =>
-        empreinteDe(defaultDb, [
-          { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
-        ]),
-      () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
-    ),
+  async (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
+    (await Promise.all(morceaux({ from, to }).map((p) => salesTotalsKept(ctx, ests, p)))).flat(),
 );
-/** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
+const salesTotalsKept = (ctx: AccessContext, ests: string, { from, to }: Period) =>
+  KEPT_TOTALS.lire(
+    `${ctx.organizationId}|${ests}|${from}|${to}`,
+    () =>
+      empreinteDe(defaultDb, [
+        { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
+      ]),
+    () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+  );
+/**
+ * Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29), et seulement pour le passé ou le
+ * mois en cours (tour 91) : ils sont regroupés par jour, et un ticket ne couvre qu'un jour.
+ */
 const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length);
 
 /**
@@ -694,17 +698,18 @@ export async function listSalePayments(
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   const P = schema.salesPayments;
-  return dbx
-    .select()
-    .from(P)
-    .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        inArray(P.establishmentId, establishmentIds),
-        gte(P.businessDate, period.from),
-        lte(P.businessDate, period.to),
-      ),
-    );
+  const { id, establishmentId, batchId, businessDate, ticketRef, method, amountTtc, dataStatus } = P;
+  return lireDirect(
+    dbx,
+    { id, establishmentId, batchId, businessDate, ticketRef, method, amountTtc, dataStatus },
+    P,
+    and(
+      eq(P.organizationId, ctx.organizationId),
+      inArray(P.establishmentId, establishmentIds),
+      gte(P.businessDate, period.from),
+      lte(P.businessDate, period.to),
+    ),
+  );
 }
 
 export class SalesError extends DomainError {}

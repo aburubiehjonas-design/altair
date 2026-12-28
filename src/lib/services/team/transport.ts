@@ -452,7 +452,7 @@ export async function reviewPass(
         before: { review: p.review },
         after: { passId: p.id, review: "refuse", reason },
       });
-      if (e.userId)
+      if (e.userId && e.userId !== ctx.userId)
         await dispatchNotification(tx, ctx.organizationId, [e.userId], {
           category: "documents_rh",
           kind: "justificatif_transport",
@@ -510,7 +510,7 @@ export async function reviewPass(
       !toDecimal(merged.amount).eq(toDecimal(p.amount)) && "le prix",
       (merged.coverStart !== p.coverStart || merged.coverEnd !== p.coverEnd) && "les dates",
     ].filter((x) => x !== false);
-    if (fixed.length && p.source === "salarie" && e.userId)
+    if (fixed.length && p.source === "salarie" && e.userId && e.userId !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "documents_rh",
         kind: "justificatif_transport",

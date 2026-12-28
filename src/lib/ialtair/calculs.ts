@@ -48,7 +48,8 @@ export type Calcul =
   | { genre: "trimestres" }
   | { genre: "annees" }
   | { genre: "part_jours"; rangs: readonly number[]; dit: string }
-  | { genre: "financer"; montant: string; salaire: boolean }
+  /** `economie` : « si je baisse mon loyer de 500 € », la même somme dans l'autre sens. */
+  | { genre: "financer"; montant: string; salaire: boolean; economie?: true }
   | { genre: "gagner"; cible: string; couverts: boolean; par?: "jour" | "semaine" }
   | { genre: "ticket_pour"; cible: string }
   | { genre: "couverts_a"; ticket: string; cible: string }
@@ -291,6 +292,7 @@ export function calculDemande(
       genre: "financer",
       montant: montant(financer[1]!, financer[2]),
       salaire: /(?<= |^)(?:salaires?|salariee?s?|embauche\w*|recrute\w*|employee?s?|net|brut)(?= |$)/.test(texte),
+      ...(/ financer une economie de /.test(texte) ? { economie: true as const } : {}),
     };
   const caPourPart = ici(
     "(?:quel|combien de) (?:ca|chiffre(?: d affaires)?|ventes) (?:\\w+ ){0,4}?(?:pour|afin) (?:\\w+ ){0,3}?(\\d{1,2}(?:,\\d+)?) ?(?:%|pour cent|pourcents?) (?:de |d )?(masse salariale|personnel|salaires?|marchandises|food cost|cout matieres?)",
@@ -553,7 +555,7 @@ export function phraseDuCalcul(c: Calcul): string {
     case "annees":
       return "ventes par an";
     case "financer":
-      return `combien de ca pour financer ${c.salaire ? "un salaire de " : ""}${ecrit(c.montant)}`;
+      return `combien de ca pour financer ${c.salaire ? "un salaire de " : c.economie ? "une economie de " : ""}${ecrit(c.montant)}`;
     case "gagner":
       return `combien de ${c.couverts ? "couverts" : "ca"} pour gagner ${ecrit(c.cible)}`;
     case "ticket_pour":

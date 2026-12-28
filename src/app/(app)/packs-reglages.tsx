@@ -4,10 +4,20 @@ import { Check } from "lucide-react";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 import { saveModulePacksAction } from "./actions";
 import { PACK_ICON, toneStyle } from "./packs-commun";
 
-export function ReglagesModules({ packs, home }: { packs: readonly PackCode[]; home: string }) {
+export function ReglagesModules({
+  packs,
+  home,
+  reservations = 0,
+}: {
+  packs: readonly PackCode[];
+  home: string;
+  /** Tables déjà prises, à venir : elles se suivent dans Marketing. */
+  reservations?: number;
+}) {
   return (
     <Card className="mb-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
       <CardTitle
@@ -71,7 +81,13 @@ export function ReglagesModules({ packs, home }: { packs: readonly PackCode[]; h
           })}
         </div>
         <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">
-          Un module retiré garde ses données.
+          Un module masqué garde ses données. Ses publications et envois automatiques s&apos;arrêtent.
+          {reservations > 0 && packs.includes("marketing") && (
+            <span className="block font-semibold text-fg" data-reservations-a-venir>
+              {pluriel(reservations, "réservation")} à venir : sans Marketing, cette liste n&apos;est plus visible et la
+              réservation en ligne se ferme.
+            </span>
+          )}
         </p>
       </ActionForm>
     </Card>

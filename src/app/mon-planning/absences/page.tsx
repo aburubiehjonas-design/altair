@@ -9,6 +9,7 @@ import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, i
 import { leftOn } from "@/lib/team/hr";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
+import { WaitingLine } from "@/components/team/my-space/waiting-line";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
@@ -197,6 +198,16 @@ export default async function MyAbsences() {
               </div>
             </ActionForm>
           )}
+          {/* La maladie n'est pas dans les types à demander : rien ne disait où envoyer son arrêt (tour 120). */}
+          <p className="mt-2 text-xs text-muted" data-arret-maladie>
+            Malade ? Appelez votre responsable, puis{" "}
+            <Link
+              href="/mon-planning/documents#envoyer"
+              className="-my-3 inline-flex min-h-11 items-center font-medium text-accent"
+            >
+              envoyez votre arrêt
+            </Link>
+          </p>
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
             <FoldedList>
@@ -223,6 +234,7 @@ export default async function MyAbsences() {
                           : `${r.removedDays.length} jours ne sont plus au planning : voyez avec votre responsable.`}
                       </span>
                     )}
+                    {r.status === "en_attente" && <WaitingLine sentAt={r.createdAt} lastDay={r.endDate} />}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}
                   </span>
                   <span className="flex items-center gap-2">

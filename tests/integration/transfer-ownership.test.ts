@@ -4,6 +4,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember, transferOwnership, transferOwnershipByAltair } from "@/lib/services/account/members";
 import { MemberError } from "@/lib/services/account/members";
+import {
+  addGroupManager,
+  createEstablishmentGroup,
+  deleteEstablishmentGroup,
+  setGroupEstablishments,
+} from "@/lib/services/account/establishment-groups";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -152,5 +158,27 @@ describe("Propriétaire changé par ALTAIR (C14-264)", () => {
         ),
       );
     expect(new Set(told.map((x) => x.u))).toEqual(new Set([next, C.userId]));
+  });
+
+  it("gérant d'un groupe devenu propriétaire : il le reste quand le groupe est supprimé (C14-269)", async () => {
+    const P = await makeTenant("Plateforme groupe");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, P.userId));
+    const C = await makeTenant("Restaurant du groupe");
+    const co = await createCompany(C.ctx, { legalName: "Groupe SAS" });
+    const place = (await createEstablishment(C.ctx, { companyId: co.id, name: "La Table" })).id;
+    const meta = { ip: null, demande: "le propriétaire, par téléphone" };
+    const g = (await createEstablishmentGroup(P.userId, "Groupe Fictif", meta)).id;
+    await setGroupEstablishments(P.userId, g, [place], meta);
+    await addGroupManager(P.userId, g, { name: "Gérante Groupe", email: "gerante@test.local" }, meta);
+    const before = await membership("gerante@test.local", C.org.id);
+    expect(before.viaGroup).toBe(true);
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, before.userId));
+    await ask(P.userId, C.org.id, before.userId);
+    await deleteEstablishmentGroup(P.userId, g, meta);
+    expect(await membership("gerante@test.local", C.org.id)).toMatchObject({
+      role: "owner",
+      viaGroup: false,
+      allEstablishments: true,
+    });
   });
 });

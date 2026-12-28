@@ -40,15 +40,29 @@ export const isoWeekday = memoize((date: string): number => {
 export const ticketKeyOf = (x: { establishmentId: string; businessDate: string; ticketRef: string }) =>
   `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`;
 
-/** Clés de ticket et de jour d'une ligne, gardées avec elle : chaque ligne est comptée dans huit tableaux de la page. */
-const LINE_KEYS = new WeakMap<DetailLineInput, { ticket: string; day: string }>();
-export function keysOf(x: DetailLineInput) {
-  let k = LINE_KEYS.get(x);
+const CLES = Symbol("clés de vente");
+type Cles = { ticket: string; day: string };
+/** Clés des tickets du dernier jour lu : les lignes arrivent jour après jour. */
+let jourLu = { establishmentId: "", businessDate: "", day: "", tickets: new Map<string, Cles>() };
+
+/**
+ * Clés de ticket et de jour d'une ligne, gardées sur elle : chaque ligne est comptée dans huit tableaux de la page. Les
+ * lignes d'un même ticket partagent les mêmes textes, que les ensembles de tickets reconnaissent sans les relire (vitesse,
+ * tour 96 ; une table à part coûtait un cinquième du calcul). Une copie de ligne qui change de ticket ou de jour se fait donc
+ * avant le premier comptage.
+ */
+export function keysOf(x: DetailLineInput & { [CLES]?: Cles }): Cles {
+  const gardees = x[CLES];
+  if (gardees) return gardees;
+  const { establishmentId, businessDate, ticketRef } = x;
+  if (jourLu.businessDate !== businessDate || jourLu.establishmentId !== establishmentId)
+    jourLu = { establishmentId, businessDate, day: `${establishmentId}|${businessDate}`, tickets: new Map() };
+  let k = jourLu.tickets.get(ticketRef);
   if (!k) {
-    k = { ticket: ticketKeyOf(x), day: `${x.establishmentId}|${x.businessDate}` };
-    LINE_KEYS.set(x, k);
+    k = { ticket: ticketKeyOf(x), day: jourLu.day };
+    jourLu.tickets.set(ticketRef, k);
   }
-  return k;
+  return (x[CLES] = k);
 }
 
 /** Service d'une ligne : colonne « service » du fichier, sinon déduit de l'heure et des horaires réglés, sinon null. */
@@ -161,6 +175,7 @@ export interface SalesDetail {
     discountsTtc: Figure;
     compsTtc: Figure;
     refundLines: Figure;
+    refundsTtc: Figure;
   };
   previousKpis: SalesDetail["kpis"] | null;
   products: {
@@ -196,7 +211,7 @@ export interface Ctx {
 
 export function makeFig(c: Ctx, lines: readonly DetailLineInput[], period: Period) {
   const sources = ["Ventes importées (CSV) — module ALTAIR Ventes ; Cashpad reste la caisse officielle"];
-  const evidence = [...new Set(lines.map((x) => `import:${x.batchId}`))];
+  const evidence = [...new Set(lines.map((x) => x.batchId))].map((id) => `import:${id}`);
   const status: DataStatus = lines.length ? weakestStatus(lines.map((x) => x.status)) : "missing";
   const noSales = ["Aucune vente importée sur la période (ou avec ces filtres)."];
   return (
@@ -239,6 +254,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
   const ht = new ExactSum(),
     ttc = new ExactSum(),
     disc = new ExactSum(),
+    refunded = new ExactSum(),
     comp = new ExactSum(),
     qty = new ExactSum();
   let qtyLines = 0,
@@ -271,6 +287,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
       comp.add(x.compTtc);
       compLines++;
     }
+    if (isNegative(x.amountTtc)) refunded.add(x.amountTtc);
     if (isNegative(x.amountTtc) || (x.quantity && isNegative(x.quantity))) refunds++;
     if (x.covers !== null && x.covers !== undefined) {
       coverLines++;
@@ -299,6 +316,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
     discLines,
     compLines,
     refunds,
+    refunded: refunded.toMoney(),
     coverLines,
     covers,
     tickets: tickets.size,
