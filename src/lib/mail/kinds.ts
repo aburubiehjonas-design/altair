@@ -20,6 +20,7 @@ export const MAIL_KIND_LABEL: Record<string, string> = {
   devis_refuse: "Devis refusé",
   dossier_controle_lien: "Dossier de contrôle",
   echange_shift: "Échange de shift (fonction retirée)",
+  fin_acces: "Accès fermé après un départ",
   groupe_demande: "Demande de groupe",
   inscription: "Inscription (plateforme)",
   inscription_existant: "Inscription : adresse déjà inscrite",

@@ -117,14 +117,8 @@ export async function reglagesDeLEnvoi(
   // Attendra le matin si l'envoi, décidé le soir, glisse dans la nuit (nouvel essai, serveur redémarré).
   const quiet = (u: string) => !n.nightOk && !NIGHT_OK.has(kind) && quietNight(u);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
-  const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
   const mail = cat.channels.email;
   const mailByCentre = mail.mode === "choice" && !mail.parModule && n.email !== false;
-  const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
-  // Mot de passe, IBAN, compte visé : ces e-mails ont une réserve quand la boîte ALTAIR est à sa limite (C16-197).
-  const security = cat.code === "securite";
-  const cfg = needsMail ? await teamMailConfig(organizationId, dbx, security ? "securite" : "equipe") : null;
-  const noBox = !needsMail || cfg ? null : (await mailLimitReached(organizationId, dbx)) ? MAIL_LIMIT : NO_BOX;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
   const pushUsers = isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
   const subs = pushUsers.length
@@ -133,6 +127,18 @@ export async function reglagesDeLEnvoi(
         .from(S)
         .where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers)))
     : [];
+  const wantMail = (u: string) => {
+    if (n.emailToujours) return true;
+    const chosen = saved(u, "email");
+    if (!n.emailSansTelephone || chosen !== undefined) return want(u, "email");
+    // Sonnerie coupée exprès pour ce sujet : la personne ne veut pas être dérangée.
+    return !isDemo && want(u, "push") && !subs.some((s) => s.userId === u);
+  };
+  const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
+  // Mot de passe, IBAN, compte visé : ces e-mails ont une réserve quand la boîte ALTAIR est à sa limite (C16-197).
+  const security = cat.code === "securite";
+  const cfg = needsMail ? await teamMailConfig(organizationId, dbx, security ? "securite" : "equipe") : null;
+  const noBox = !needsMail || cfg ? null : (await mailLimitReached(organizationId, dbx)) ? MAIL_LIMIT : NO_BOX;
   // Personne en congé : le travail de l'équipe reste dans sa cloche, sans e-mail ni sonnerie, à condition qu'un collègue
   // présent soit prévenu sur son téléphone ou par e-mail. Seule à pouvoir l'être, elle reçoit tout comme d'habitude.
   const leave =

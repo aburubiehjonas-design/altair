@@ -283,6 +283,20 @@ export function advanceNotice(e: { firstName: string; lastName: string }, amount
   };
 }
 
+/** Pour qui n'a relié aucun téléphone (C16-339) : le montant et le motif restent dans ALTAIR. */
+const advanceMail = ({
+  firstName,
+  link,
+  cfg,
+}: {
+  firstName: string;
+  link: string | null;
+  cfg: { senderName: string };
+}) => ({
+  subject: "Votre acompte : du nouveau",
+  text: `Bonjour ${firstName},\n\nVotre responsable a mis à jour votre acompte. La réponse est dans votre espace.\n\n${link ? `${link}\n\n` : ""}${cfg.senderName}`,
+});
+
 /** Réponse à une demande : même texte à l'envoi et quand une annonce plus récente la remplace. */
 const decisionNotice = (amount: string, month: string, accept: boolean, note: string | null) => ({
   title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`,
@@ -342,7 +356,8 @@ export async function decideAdvance(
         kind: "acompte_reponse",
         ...decisionNotice(r.amount, r.monthFrom, accept, decisionNote),
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
   });
 }
@@ -443,7 +458,8 @@ export async function deleteDeduction(
         title: "Acompte annulé",
         body: `${fmtAmount(r.amount)} sur la paie ${deMois(monthName(r.monthFrom))} : il ne sera pas déduit de votre paie`,
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
   });
 }
@@ -527,7 +543,8 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
         kind: "acompte_reponse",
         ...paidNotice(r.amount, r.monthFrom, paidOn),
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
     // Déjà lue : le salarié attend l'argent. Il apprend que le versement est annulé (C16-308).
     else if (!unread)
@@ -536,7 +553,8 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
         kind: "acompte_reponse",
         ...unpaidNotice(r.amount, r.monthFrom),
         href: "/mon-planning/acompte",
-        email: false,
+        emailSansTelephone: true,
+        email: advanceMail,
       });
   });
 }

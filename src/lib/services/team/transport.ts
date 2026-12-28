@@ -459,7 +459,6 @@ export async function reviewPass(
           title: "Justificatif de transport refusé",
           body: `${passKindLabel(p.kind)} : ${reason}`,
           href: "/mon-planning/transport",
-          email: false,
         });
       return;
     }
@@ -517,7 +516,6 @@ export async function reviewPass(
         title: "Justificatif de transport validé et corrigé",
         body: `${passKindLabel(merged.kind)} : votre responsable a corrigé ${fixed.join(" et ").replace(/ et (?=.* et )/, ", ")}. Vérifiez-le dans Transport.`,
         href: "/mon-planning/transport",
-        email: false,
       });
   });
 }
@@ -560,7 +558,6 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
       title: "Justificatif de transport supprimé",
       body: `${passKindLabel(p.kind)} : votre responsable l'a retiré. Envoyez-en un autre, ou voyez avec lui si vous ne savez pas pourquoi.`,
       href: "/mon-planning/transport",
-      email: false,
     });
   });
 }
@@ -634,7 +631,6 @@ export async function sendTransportRequests(
           // « Votre abonnement arrive à échéance. Déposez-le » : on ne savait pas s'il fallait renvoyer l'ancien ou le suivant.
           body: `${t.status === "expire_bientot" ? "Déposez le nouveau" : "Déposez-le"} en photo ou en PDF pour être remboursé sur votre paie.`,
           href: "/mon-planning/transport",
-          email: false,
         });
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -727,7 +723,6 @@ export async function sendTransportSecondReminders(
           title: `Rappel : justificatif de transport pour ${monthName(month)}`,
           body: "Il manque toujours. Déposez-le en photo ou en PDF pour être remboursé sur votre paie.",
           href: "/mon-planning/transport",
-          email: false,
         });
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -1014,7 +1009,6 @@ export async function submitMyPass(
         kind: "transport_depose",
         ...passNotice(e, d),
         body: `${passKindLabel(d.kind)} à vérifier${f.duplicateOf ? " (même fichier déjà déposé)" : ""}.`,
-        email: false,
       });
     return { id: row!.id, duplicateFile: Boolean(f.duplicateOf), holderOk, amount: d.amount };
   });
