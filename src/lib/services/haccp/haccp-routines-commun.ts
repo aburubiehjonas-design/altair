@@ -1,3 +1,4 @@
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
@@ -68,10 +69,6 @@ export async function cancelRow(
 
 /** Jours de fermeture exceptionnelle d'un établissement entre deux dates (C01-355) ; droits déjà vérifiés par l'appelant. */
 export async function closuresOf(dbx: DB, establishmentId: string): Promise<(after: string, before: string) => number> {
-  const S = schema.haccpDaySettings;
-  const [st] = await dbx
-    .select({ closures: S.closures, openOn: S.openOn, openDays: S.openDays })
-    .from(S)
-    .where(eq(S.establishmentId, establishmentId));
-  return (after, before) => closureDaysBetween(st ?? null, after, before);
+  const st = await reglagesJour(dbx, establishmentId);
+  return (after, before) => closureDaysBetween(st, after, before);
 }

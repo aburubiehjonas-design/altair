@@ -4,6 +4,7 @@
  * et les assistants IA, contrôle de visibilité et suivi des annuaires (signalés « à corriger » quand une information change).
  * Aucune API d'annuaire ni de moteur n'est reliée : rien n'est publié, aucun classement n'est inventé.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -54,7 +55,7 @@ const url = z
 const list = (max: number, each: number, label: string) =>
   z
     .string()
-    .max(2000)
+    .max(2000, `${label} : 2 000 caractères au plus en tout.`)
     .transform((v) => [
       ...new Set(
         v
@@ -73,11 +74,11 @@ export const seoProfileSchema = z.object({
   priceRange: z
     .string()
     .refine((v) => v === "" || (PRICE_RANGES as readonly string[]).includes(v), "Gamme de prix invalide"),
-  phone: z.string().trim().max(30),
+  phone: z.string().trim().max(30, "Un seul numéro de téléphone dans cette case (ex. 06 12 34 56 78)."),
   email: z
     .string()
     .trim()
-    .max(200)
+    .max(200, "Adresse e-mail trop longue : 200 caractères au plus.")
     .refine(
       (v) => v === "" || z.string().email().safeParse(v).success,
       "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
@@ -512,20 +513,26 @@ export async function googleListingWeek(organizationId: string, establishmentId:
 }
 
 /** Informations de la fiche Google reliée (dernière lecture), null sinon. */
-export async function googleListingInfo(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+export function googleListingInfo(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<GoogleInsights["info"] | null> {
   const IC = schema.integrationConnections;
-  const [c] = await dbx
-    .select({ publicConfig: IC.publicConfig })
-    .from(IC)
-    .where(
-      and(
-        eq(IC.organizationId, organizationId),
-        eq(IC.establishmentId, establishmentId),
-        eq(IC.provider, GOOGLE_PROVIDER),
-        ne(IC.status, "disabled"),
-      ),
-    );
-  return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info ?? null;
+  return parAffichage(dbx, ["fiche Google", organizationId, establishmentId], async () => {
+    const [c] = await dbx
+      .select({ publicConfig: IC.publicConfig })
+      .from(IC)
+      .where(
+        and(
+          eq(IC.organizationId, organizationId),
+          eq(IC.establishmentId, establishmentId),
+          eq(IC.provider, GOOGLE_PROVIDER),
+          ne(IC.status, "disabled"),
+        ),
+      );
+    return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info ?? null;
+  });
 }
 
 /** Numéro public du restaurant (fiche ALTAIR, sinon fiche Google reliée), pour les pages sans balisage. */

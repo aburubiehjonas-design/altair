@@ -157,7 +157,7 @@ export async function checkListing(
   assertPermission(ctx, "marketing.manage");
   const v = z
     .object({
-      establishmentId: z.string().uuid(),
+      establishmentId: z.string().uuid("Établissement obligatoire"),
       directory: z.string().refine(isDirectory, "Site inconnu"),
       mismatches: z.array(z.enum(NAP_FIELDS)).max(NAP_FIELDS.length),
     })
@@ -221,7 +221,9 @@ export async function setPublicPage(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "marketing.manage");
-  const v = z.object({ establishmentId: z.string().uuid(), enabled: z.boolean() }).parse(input);
+  const v = z
+    .object({ establishmentId: z.string().uuid("Établissement obligatoire"), enabled: z.boolean() })
+    .parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
   // Sans isolation dès l'ouverture : l'adresse publique doit être libre dans TOUT ALTAIR, et une transaction garde
   // l'isolation avec laquelle elle s'ouvre (C13-219). Seule la fiche de ce restaurant est écrite.

@@ -10,7 +10,7 @@ import { balises } from "@/lib/files/balises";
 import { type Morceaux, parMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { raisedLines } from "./office-place";
-import { plainXml } from "./parse";
+import { dotted, plainXml } from "./parse";
 import type { GridCell, PlacedWord } from "./rows";
 import { ruledTables, type Rule } from "./ruled";
 import { closest, extentOf, placesOf, spacingOf, weigh, widthOf, wordEnds, type Fits, type Places } from "./font-fit";
@@ -84,7 +84,7 @@ function lineOf(xml: string, at: number): Line | null {
     if (!props || text == null) return null;
     runs.push({
       props: body.slice(props.debut, props.fin),
-      text: plainXml(text),
+      text: dotted(plainXml(text)),
       size: num(props.attributs, /\bsz="(\d+)"/) / 100,
     });
   }

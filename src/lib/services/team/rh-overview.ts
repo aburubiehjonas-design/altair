@@ -4,7 +4,7 @@
  * réservées (titre de séjour, visite médicale) seulement avec team.sensitive.
  */
 import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -12,6 +12,7 @@ import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isEmployment, movesBetween } from "@/lib/team/embauches";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { stillUseful } from "@/lib/services/team/employee-demandes";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
 import { dayRateYear, holidayRights, nightWorkersForVisits } from "@/lib/services/team/holiday-rights";
@@ -362,13 +363,15 @@ export async function absencesOfPeriod(
         ),
     () =>
       dbx
-        .select()
+        .select(getTableColumns(schema.absenceRequests))
         .from(schema.absenceRequests)
+        .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
         .where(
           and(
             eq(schema.absenceRequests.organizationId, ctx.organizationId),
             inArray(schema.absenceRequests.employeeId, ids),
             eq(schema.absenceRequests.status, "en_attente"),
+            stillUseful(),
           ),
         )
         .orderBy(desc(schema.absenceRequests.createdAt)),
@@ -398,21 +401,18 @@ export async function absencesOfPeriod(
     });
   }
   const byId = new Map(emps.map((e) => [e.id, fullName(e)]));
-  const here = new Set(emps.filter((e) => !e.archivedAt).map((e) => e.id));
   return {
     lines: lines.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr")),
     kinds: [...kinds].sort(),
-    // Une demande restée sans réponse d'une personne partie n'attend plus rien.
-    pending: requests
-      .filter((r) => here.has(r.employeeId))
-      .map((r) => ({
-        id: r.id,
-        employeeId: r.employeeId,
-        name: byId.get(r.employeeId) ?? "",
-        kind: r.kind,
-        startDate: r.startDate,
-        endDate: r.endDate,
-        createdAt: r.createdAt,
-      })),
+    // D'une personne partie : seulement pour des jours d'avant son départ (stillUseful).
+    pending: requests.map((r) => ({
+      id: r.id,
+      employeeId: r.employeeId,
+      name: byId.get(r.employeeId) ?? "",
+      kind: r.kind,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      createdAt: r.createdAt,
+    })),
   };
 }

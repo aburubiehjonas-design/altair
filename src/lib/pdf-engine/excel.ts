@@ -49,6 +49,7 @@ import {
   type NumberStyle,
   type PlacedWord,
 } from "./tables";
+import { dotted } from "./parse";
 
 type Habits = { order: DateOrder; style: NumberStyle };
 const toCell = (text: string, { order, style }: Habits): BookCell | null => {
@@ -135,7 +136,11 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   });
   let read = 0;
   const pages: PlacedWord[][] = await pageByPage(bbox.stdout.toString("utf8"), (page) =>
-    parseBbox(page).map((x) => wholeWords(readablePlaces(x.words), p.seenText[read++] ?? "")),
+    parseBbox(page).map((x) =>
+      wholeWords(readablePlaces(x.words), p.seenText[read++] ?? "")
+        .map((w) => ({ ...w, text: dotted(w.text).trim() }))
+        .filter((w) => w.text),
+    ),
   );
   // Cases voisines qui se touchent : reprises dans le dessin de la page. Un PDF que l'éditeur ne lit pas garde ses mots.
   const doc = await openFile(dir, p.viewPath).catch(logged("altair-pdf-cases", null));
@@ -290,7 +295,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
               "Un nombre comme « 4,500 » peut valoir 4500 ou 4,5 : rien dans ce document ne le dit, ces nombres restent du texte.",
             ]
           : []),
-      ...garbledNote(p.info.garbledPages),
+      ...garbledNote(p.info),
       ...(lostLinks
         ? [
             `${pluriel(lostLinks, "lien cliquable", "liens cliquables")} du PDF non repris : posé${lostLinks > 1 ? "s" : ""} sur une image, ou à plusieurs dans la même case (Excel n'en admet qu'un).`,

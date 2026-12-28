@@ -19,7 +19,8 @@ permissions:
 jobs:
   futur:
     name: horloge avancée
-    runs-on: ubuntu-latest
+    # PostgreSQL 16, comme le site : la machine « latest » n'a plus ce paquet, et ce contrôle échouait avant de commencer.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       ALTAIR_ENV: test

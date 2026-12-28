@@ -259,7 +259,7 @@ async function loadInput(
         }
       : null,
     lab: lab ? { provider: lab.providerName, visitsPerYear: lab.visitsPerYear, endsOn: lab.endsOn } : null,
-    records: summary.counts,
+    records: [...summary.counts, ...summary.suivis],
     corrective: summary.corrective,
     method: { families: profile?.productionFamilies ?? null, answers: profile?.ccpAnswers ?? null },
     today,

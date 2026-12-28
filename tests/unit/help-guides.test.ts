@@ -69,6 +69,7 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "corriger-une-publication-facebook-en-ligne": "/reseaux-sociaux/[id]",
   "prendre-un-stagiaire": "/equipe/[id]",
   "ranger-une-operation-et-les-suivantes": "/banque/operations/[id]",
   "annuler-une-liste-de-controle-remplie": "/haccp/checklists/resultats/[id]",

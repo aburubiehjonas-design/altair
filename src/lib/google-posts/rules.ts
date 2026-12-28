@@ -56,6 +56,9 @@ export const statusInfo = (s: string) =>
     tone: "neutral" as const,
   };
 /** Statuts modifiables par une personne (texte, bouton, image, annulation). */
+/** Demandé avant de valider une actualité dont l'heure est passée : Google ne reçoit rien la nuit (C04-375). */
+export const LATE_NEWS_CONFIRM =
+  "L'heure prévue est passée : une fois validée, cette actualité part dans les 15 minutes, entre 8 h et 22 h. Pour la publier plus tard, changez d'abord sa date.";
 export const EDITABLE: readonly GooglePostStatus[] = ["brouillon", "planifie", "echec", "bloque"];
 
 export const CTA_LABELS: Record<LocalPostAction, string> = {

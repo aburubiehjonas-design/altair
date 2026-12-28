@@ -4,6 +4,7 @@
  * d'achat, ADR-090). Champ vide = hériter (établissement → organisation → défaut).
  * Droits : `reviews.view` (lecture), `reviews.manage` (écriture). Le réglage de l'organisation est refusé à un accès restreint.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -46,10 +47,13 @@ const rowOf = (r: typeof P.$inferSelect | undefined): PolicyRow | null =>
     : null;
 
 async function loadRows(organizationId: string, establishmentIds: string[], dbx: DB | Tx) {
-  const org = await dbx
-    .select()
-    .from(P)
-    .where(and(eq(P.organizationId, organizationId), isNull(P.establishmentId)));
+  // L'accueil lisait la ligne de la société une fois par restaurant (C12-318).
+  const org = await parAffichage(dbx, ["règles d'avis", organizationId], async () =>
+    dbx
+      .select()
+      .from(P)
+      .where(and(eq(P.organizationId, organizationId), isNull(P.establishmentId))),
+  );
   const ests = establishmentIds.length
     ? await dbx
         .select()

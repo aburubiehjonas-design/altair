@@ -8,6 +8,27 @@ export const raccourcisEvolutions = (texte: string): string =>
       /^(?:il |ca )(?:me |nous )?(?:reste|laisse) combien (?=(?:hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce mois|cette semaine|le mois|la semaine|en \w+)(?= |$))/,
       "resultat ",
     )
+    // « Bénéfice après impôt par mois » : le tableau des mois, qui dit qu'il est avant impôt (C19-437).
+    .replace(
+      /^(?:mon |le |notre )?(resultat|benefice) apres (?:l )?impots? (?=(?:par|chaque) mois(?= |$)|mois par mois(?= |$))/,
+      "$1 net ",
+    )
+    // « Résultat net », « bénéfice net » : après l'impôt. Celui du comptable garde sa réponse (C19-437).
+    .replace(
+      /^(?:quel est |c est quoi )?(?:mon |le |notre )?(?:resultat|benefice) net(?= |$)(?! (?:comptable|(?:par|chaque) mois|mois par mois|par rapport|du (?:comptable|bilan|pre bilan)|de mon comptable|d apres|selon|chez|pour le|pour mon|d impots?|avant|apres))/,
+      "benefice apres impot",
+    )
+    // Ce qui entre en banque, les offerts, le ratio matière et personnel, l'écart de stock : dits autrement (C19-439).
+    .replace(
+      /^(?:mes |les )?(?:r?entrees? d argent|(?:encaissements|recettes|entrees) bancaires?|combien (?:est |d argent est )(?:r?entre|arrive) (?:sur|a|en|dans) (?:la |ma )?banque)(?! prevue)(?= |$)/,
+      "argent recu en banque",
+    )
+    .replace(/^(?:mes |les )?offerts(?= |$)/, "combien d offerts")
+    .replace(
+      /^(?:mon |le |quel est mon )?ratio (?:cout )?(?:matieres?|marchandises?) (?:plus|et) (?:masse salariale|personnel|salaires?)(?= |$)/,
+      "prime cost",
+    )
+    .replace(/^(?:mes |les |mon |l )?ecarts? de stocks?(?= |$)/, "ecart d inventaire")
     // « De combien mon loyer a augmenté en un an », « mon CA a-t-il doublé en un an » : l'année face à la précédente (C19-430).
     .replace(
       /^(?:de combien )?(?:est ce que )?(?:mon |ma |mes |le |la |les |l )?(ca|chiffre d affaires|ventes|loyer|electricite|energie|assurances?|charges|depenses|masse salariale|salaires|benefice|resultat|couverts) (?:a|ont)(?: t (?:il|elle|ils|elles))? (?:augmente|baisse|diminue|progresse|double|bouge|evolue|change)(?: de combien)? (?:en|sur|depuis) (?:un|1) an$/,
@@ -19,10 +40,13 @@ export const raccourcisEvolutions = (texte: string): string =>
     )
     // « Commissions moyennes par mois » : cette charge, et non les couverts ni le résultat (C19-433).
     .replace(
-      /^(?:charges de |mes |les )?commissions (?:moyennes |en moyenne )?par mois(?: en moyenne)?$/,
+      /^(?:charges de |mes |les )?commissions (?:(?:de )?(?:cartes?|cb|carte bancaire|bancaires?) )?(?:moyennes |en moyenne )?par mois(?: en moyenne)?$/,
       "frais bancaires moyens par mois",
     )
-    .replace(/^(?:charges de |mes |les )?commissions mois par mois$/, "frais bancaires mois par mois")
+    .replace(
+      /^(?:charges de |mes |les )?commissions (?:(?:de )?(?:cartes?|cb|carte bancaire|bancaires?) )?mois par mois$/,
+      "frais bancaires mois par mois",
+    )
     // « Coût du personnel par heure travaillée » (C19-434).
     .replace(
       /^(?:quel est le |le |mon )?cout (?:moyen )?(?:du personnel|de l equipe|salarial|des salaries) (?:par heure|de l heure|a l heure|par heure travaillee)(?= |$)(?: travaillee(?= |$))?/,

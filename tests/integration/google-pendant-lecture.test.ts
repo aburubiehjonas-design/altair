@@ -544,6 +544,27 @@ describe("actualités Google", () => {
       /n'est plus sur Google/,
     );
     expect((await read()).summary).toBe("La fondue est à 24 € ce soir.");
+    // Deux personnes au même moment : une seule correction part, et ALTAIR garde le texte qui est sur Google (C21-262).
+    sent.length = 0;
+    const avant = (await read()).summary;
+    const deux = await Promise.allSettled(
+      ["Texte de la première personne.", "Texte de la seconde personne."].map((t) =>
+        correctOnGoogle(A.ctx, p.id, t, versionTexte(avant), T0, db, ok),
+      ),
+    );
+    expect(deux.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(String((deux.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
+      /quelqu'un d'autre/,
+    );
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent)).toContain((await read()).summary);
+    // Double appui : envoyée une seule fois, sans message d'erreur.
+    sent.length = 0;
+    const memes = await Promise.all(
+      [1, 2].map(() => correctOnGoogle(A.ctx, p.id, "La fondue est à 24 € ce soir.", "", T0, db, ok)),
+    );
+    expect(memes.filter(Boolean)).toHaveLength(1);
+    expect(sent).toHaveLength(1);
     const waiting = await draft();
     await expect(correctOnGoogle(A.ctx, waiting.id, "Un autre texte encore.", "", T0, db, ok)).rejects.toThrow(
       /Seule une/,

@@ -166,6 +166,53 @@ export function normalizePhone(raw: string | null | undefined): string | null {
   if (/^\+330[1-9]\d{8}$/.test(p)) p = `+33${p.slice(4)}`;
   return p.length >= 6 ? p : null;
 }
+
+type Horaires = { firstTime: string; lastTime: string };
+/** Un service peut finir après minuit, jamais après 5 h : au-delà, les deux heures ont été inversées ou mal tapées (tour 160). */
+export function serviceHoursProblem(s: Horaires): string | null {
+  if (s.lastTime >= s.firstTime || s.lastTime <= "05:00") return null;
+  const h = (v: string) => v.replace(":", " h ");
+  return `La dernière arrivée (${h(s.lastTime)}) est avant la première (${h(s.firstTime)}) : vérifiez les deux heures.`;
+}
+/**
+ * Page de réservation ouverte qui ne propose jamais rien, sans que le restaurant le voie (tour 164) : aucun service ouvert, ou
+ * un nombre de personnes annoncé qu'aucun créneau ne peut prendre. `max` : la plus grande table possible.
+ */
+export function onlineDeadEnd(
+  services: readonly { active: boolean; slotCapacity: number | null; serviceCapacity: number | null }[],
+  maxCovers: number,
+): { kind: "aucun_service" } | { kind: "trop_grand"; max: number } | null {
+  const ouverts = services.filter((s) => s.active);
+  if (!ouverts.length) return { kind: "aucun_service" };
+  const places = ouverts.map((s) => Math.min(s.slotCapacity ?? Infinity, s.serviceCapacity ?? Infinity));
+  const max = Math.max(...places);
+  return max < maxCovers ? { kind: "trop_grand", max } : null;
+}
+/** Deux services ouverts le même jour aux mêmes heures : leurs places s'additionnent sur la page de réservation. */
+export function servicesOverlap(a: Horaires & { weekdays: number[] }, b: Horaires & { weekdays: number[] }): boolean {
+  const fin = (s: Horaires) => toMinutes(s.lastTime) + (s.lastTime < s.firstTime ? 1440 : 0);
+  return (
+    a.weekdays.some((d) => b.weekdays.includes(d)) &&
+    toMinutes(a.firstTime) <= fin(b) &&
+    toMinutes(b.firstTime) <= fin(a)
+  );
+}
+
+/**
+ * Ce qui empêcherait de rappeler ce numéro, ou null. Un chiffre oublié passait (« 06 12 34 56 7 ») : la réservation était
+ * prise, et le restaurant ne pouvait plus joindre le client (tour 154).
+ */
+export function phoneProblem(raw: string): string | null {
+  const p = normalizePhone(raw);
+  if (!p) return "Numéro de téléphone mal écrit ou incomplet (ex. 06 12 34 56 78).";
+  const n = p.replace(/\D/g, "").length;
+  if (p.startsWith("+") ? n > 15 : n > 13) return "Écrivez un seul numéro de téléphone.";
+  if (p.startsWith("+33") ? n !== 11 : p.startsWith("+") && n < 8)
+    return "Numéro de téléphone incomplet : vérifiez les chiffres.";
+  if (p.startsWith("0") || /^[1-9]\d{8}$/.test(p))
+    return "Numéro de téléphone à vérifier : 10 chiffres en France (06 12 34 56 78), ou l'indicatif du pays pour un numéro étranger (+32…).";
+  return null;
+}
 /** Affichage d'un numéro français : 06 12 34 56 78. */
 export function formatPhone(p: string | null | undefined): string {
   if (!p) return "";

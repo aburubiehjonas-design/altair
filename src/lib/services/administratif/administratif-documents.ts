@@ -3,12 +3,12 @@
  * les documents de l'établissement (business-docs.ts : droits, confidentialité, versions gardées, audit). Une pièce tenue
  * par un module ouvert (HACCP, RH) ne se dépose pas : elle se tient dans ce module, une seule fois.
  */
+import { packsOuverts } from "@/lib/services/account/module-packs";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PIECES, pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX, baseCode, checklistSlot } from "@/lib/business-docs/checklist";
-import { viewOf } from "@/lib/modules/packs";
 import {
   DocError,
   addDocumentDetailed,
@@ -88,11 +88,7 @@ async function noteControl(ctx: AccessContext, establishmentId: string, category
 async function heldByModule(ctx: AccessContext, def: PieceDef, dbx: DB): Promise<boolean> {
   if (def.source === "affichage") return true;
   if (def.source === "document" || def.source === "registre") return false;
-  const [org] = await dbx
-    .select({ modulePacks: schema.organizations.modulePacks })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, ctx.organizationId));
-  return viewOf(org ?? { modulePacks: null }).packs.includes(def.source);
+  return (await packsOuverts(ctx.organizationId, dbx)).includes(def.source);
 }
 
 /**

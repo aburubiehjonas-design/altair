@@ -13,8 +13,8 @@ import { dispatchNotification, settleNotifications } from "@/lib/services/core/n
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { accountToTell } from "@/lib/services/team/alertes-salarie";
 import { describeRequest } from "@/lib/services/team/employee-commun";
-import { absenceTitle } from "@/lib/services/team/employee-demandes";
-import { advanceNotice } from "@/lib/services/team/payroll-deductions";
+import { absenceAskedMail, absenceTitle } from "@/lib/services/team/employee-demandes";
+import { advanceAskedMail, advanceNotice } from "@/lib/services/team/payroll-deductions";
 import { todayParis } from "@/lib/web/scope";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -83,7 +83,7 @@ export async function tellEmployeeMoved(tx: Tx, ctx: AccessContext, employeeId: 
     body: `Arrive de ${nameOf(from)} : à ajouter à votre planning.`,
     href: `/equipe/${employeeId}`,
     establishmentId: to,
-    email: false,
+    emailSansTelephone: true,
     sansDoublon: true,
   });
   await dispatchNotification(
@@ -99,7 +99,7 @@ export async function tellEmployeeMoved(tx: Tx, ctx: AccessContext, employeeId: 
         : `Passe à ${nameOf(to)}. Aucun service à reprendre au planning.`,
       href: `/planning?e=${from}`,
       establishmentId: from,
-      email: false,
+      emailSansTelephone: true,
       sansDoublon: true,
     },
   );
@@ -131,15 +131,17 @@ export async function tellEmployeeMoved(tx: Tx, ctx: AccessContext, employeeId: 
       href: "/equipe/demandes",
       title: absenceTitle(e),
       body: describeRequest(r),
+      mail: absenceAskedMail(e),
     })),
     ...advances.map((r) => ({
       ...pay,
       kind: "acompte_demande",
       href: "/rh/acomptes",
       ...advanceNotice(e, r.amount, r.monthFrom),
+      mail: advanceAskedMail(e),
     })),
   ];
-  for (const { gone, fresh, kind, href, title, body } of waiting) {
+  for (const { gone, fresh, kind, href, title, body, mail } of waiting) {
     await settleNotifications(tx, org, { kinds: [kind], title, body, userIds: gone });
     await dispatchNotification(tx, org, fresh, {
       category: "absences",
@@ -148,7 +150,8 @@ export async function tellEmployeeMoved(tx: Tx, ctx: AccessContext, employeeId: 
       body,
       href,
       establishmentId: to,
-      email: false,
+      emailSansTelephone: true,
+      email: mail,
     });
   }
 }
@@ -202,7 +205,7 @@ export async function tellTransferred(
       body: `Passe à ${to.establishmentName} le ${day}. ${planned ? `${pluriel(planned, "service")} à donner à quelqu'un d'autre au planning.` : "Aucun service à reprendre au planning."}`,
       href: `/planning?e=${e.establishmentId}`,
       establishmentId: e.establishmentId,
-      email: false,
+      emailSansTelephone: true,
     },
   );
   await dispatchNotification(
@@ -216,7 +219,7 @@ export async function tellTransferred(
       body: `Arrive de ${place?.name ?? "votre groupe"} le ${day}. DPAE à faire avant son premier jour, puis à ajouter au planning.`,
       href: `/equipe/${to.employeeId}`,
       establishmentId: to.establishmentId,
-      email: false,
+      emailSansTelephone: true,
     },
   );
 }

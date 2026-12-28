@@ -33,6 +33,7 @@ import {
   holdReason,
   ALERT_ROLES,
   parisHour,
+  reserverAvis,
 } from "@/lib/services/marketing/avis-auto-commun";
 
 /* ───────── Répondre à tous les anciens avis (v0.329) ───────── */
@@ -188,7 +189,13 @@ export async function replyToOldReviews(
       );
     const last = queued?.at ? new Date(queued.at) : null;
     let when = inPublishWindow(last && last > now ? new Date(last.getTime() + 60_000) : now);
+    const encore = await reserverAvis(
+      tx,
+      ctx.organizationId,
+      rows.map((r) => r.id),
+    );
     for (const r of rows) {
+      if (!encore.has(r.id)) continue;
       const d = await draftFor(ctx.organizationId, e.id, r, tx, policy, facts);
       if (heldNegative(r.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);
       const blocked = isHeld(d);
@@ -453,7 +460,13 @@ export async function correctPublishedReplies(
   return dbx.transaction(async (tx) => {
     let slot = 0;
     let until = minute;
+    const encore = await reserverAvis(
+      tx,
+      ctx.organizationId,
+      list.map((b) => b.reviewId),
+    );
     for (const b of list) {
+      if (!encore.has(b.reviewId)) continue;
       if (slot > 0 && slot % BULK_PER_MINUTE === 0) minute = inPublishWindow(new Date(minute.getTime() + 60_000));
       const when = minute;
       const values = {
@@ -487,8 +500,8 @@ export async function correctPublishedReplies(
       action: "review.reply_correction",
       entityType: "establishment",
       entityId: e.id,
-      after: { scheduled: list.length, until: until.toISOString() },
+      after: { scheduled: slot, until: until.toISOString() },
     });
-    return { scheduled: list.length, until };
+    return { scheduled: slot, until };
   });
 }

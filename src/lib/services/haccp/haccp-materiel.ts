@@ -232,6 +232,10 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
   assertPermission(ctx, "haccp.manage");
   const before = await loadEquipment(ctx, id, dbx);
   if (!!before.archivedAt === archived) return;
+  // C11-168 : un autre du même nom a été ajouté entre-temps au même endroit, l'ancien reviendrait en double.
+  const jumeau = archived ? null : await equipementHomonyme(ctx, before, dbx);
+  if (jumeau)
+    throw new HaccpError(`« ${jumeau} » a été ajouté de nouveau au même endroit et sert déjà : retirez-le d'abord.`);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.equipment)

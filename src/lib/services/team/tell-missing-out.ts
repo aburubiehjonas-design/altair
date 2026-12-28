@@ -136,7 +136,7 @@ export async function tellMissingOut(
       body: `Arrivée pointée à ${parisHHMM(start).replace(":", " h ")}, départ oublié. Si l'heure est juste, touchez « Ajouter ce départ ».`,
       href,
       establishmentId: v.establishmentId,
-      email: false,
+      emailSansTelephone: true,
     });
     await settleNotifications(tx, ctx.organizationId, {
       kinds: ["depart_oublie"],

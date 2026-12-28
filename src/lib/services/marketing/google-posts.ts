@@ -15,12 +15,14 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
+import { jourTropLoin, PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { type GoogleFetcher, deleteLocalPost } from "@/lib/google/business";
 import { isGone } from "@/lib/google/moderation";
+import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import {
   isTopic,
   isDay,
@@ -189,7 +191,7 @@ export async function googlePostsOutside(
 }
 
 /* Saisie : contenu d'une actualité (formulaire). */
-const opt = (max: number, trop?: string) =>
+const opt = (max: number, trop: string) =>
   z
     .string()
     .trim()
@@ -205,14 +207,14 @@ export const contentSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null),
-  ctaUrl: opt(2000),
-  eventTitle: opt(200),
-  eventStartDate: opt(10),
-  eventStartTime: opt(5),
-  eventEndDate: opt(10),
-  eventEndTime: opt(5),
-  offerCoupon: opt(100),
-  offerUrl: opt(2000),
+  ctaUrl: opt(2000, "Lien du bouton trop long : 2 000 caractères au plus."),
+  eventTitle: opt(200, "Titre trop long : 200 caractères au plus."),
+  eventStartDate: opt(10, "Date de début invalide."),
+  eventStartTime: opt(5, "Heure de début invalide."),
+  eventEndDate: opt(10, "Date de fin invalide."),
+  eventEndTime: opt(5, "Heure de fin invalide."),
+  offerCoupon: opt(100, "Code promo trop long : 100 caractères au plus."),
+  offerUrl: opt(2000, "Lien de l'offre trop long : 2 000 caractères au plus."),
   offerTerms: opt(2000, "Conditions trop longues : 2 000 caractères au plus. Rien n'est enregistré."),
 });
 export type GooglePostContent = z.input<typeof contentSchema>;
@@ -224,8 +226,18 @@ export function parseLocalDateTime(v: string): Date {
   return parisInstant(m[1]!, m[2]!);
 }
 
+/**
+ * Heure où rien ne part : le réglage du rythme la refusait, pas une actualité écrite à la main. « Ce soir », prévue à 22 h 30,
+ * paraissait le lendemain matin, ou expirait sans jamais partir (C04-378).
+ */
+function inHours(at: Date) {
+  if (!inPublishHours(at)) throw new GooglePostError(OUT_OF_HOURS);
+}
+
 /** Un événement ou une offre déjà terminés le jour de la publication expireraient sans jamais partir : refusés tout de suite. */
 function notAfterEvent(c: { topicType: string; eventEndDate: string | null; eventEndTime?: string | null }, at: Date) {
+  if (c.eventEndDate && jourTropLoin(c.eventEndDate, at))
+    throw new GooglePostError("La fin est dans plus de deux ans : vérifiez l'année.");
   if (outdatedFacts({ ...c, facts: null }, at))
     throw new GooglePostError(
       `${c.topicType === "OFFER" ? "L'offre sera terminée" : "L'événement sera terminé"} avant la publication : corrigez une des deux dates.`,
@@ -283,6 +295,8 @@ export async function createGooglePost(
   const content = await checkContent(ctx, establishmentId, input, dbx);
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
+  inHours(at);
+  if (publicationTropLoin(at, now)) throw new GooglePostError(PUBLICATION_TROP_LOIN);
   notAfterEvent(content, at);
   const photo = input.photoId ? await chosenPhoto(ctx.organizationId, establishmentId, input.photoId, dbx) : null;
   return dbx.transaction(async (tx) => {
@@ -410,8 +424,11 @@ export async function updateGooglePost(
     throw new GooglePostError("Cette actualité n'est plus modifiable.");
   const content = await checkContent(ctx, before.establishmentId, input, dbx);
   const at = parseLocalDateTime(input.scheduledFor);
+  if (at.getTime() !== before.scheduledFor.getTime() && publicationTropLoin(at, now))
+    throw new GooglePostError(PUBLICATION_TROP_LOIN);
   if (at.getTime() !== before.scheduledFor.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new GooglePostError("La date de publication est passée.");
+  if (at.getTime() !== before.scheduledFor.getTime()) inHours(at);
   const photoMediaId = input.photoId === undefined ? before.photoMediaId : input.photoId || null;
   if (vue && vue !== versionActualite(before)) {
     // Même enregistrement renvoyé après une coupure de réseau : déjà fait.

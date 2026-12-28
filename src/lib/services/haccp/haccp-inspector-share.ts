@@ -254,7 +254,7 @@ export async function publicHaccpShareView(token: string, ip: string | null, now
       ),
     );
   if (!est) throw new ShareUnavailableError();
-  const summary = await haccpPeriodSummary(share.organizationId, share.establishmentId, period, dbx);
+  const { suivis, ...summary } = await haccpPeriodSummary(share.organizationId, share.establishmentId, period, dbx);
   await recordAccess(share, "view", ip, dbx);
   return {
     establishment: est.name,
@@ -264,6 +264,7 @@ export async function publicHaccpShareView(token: string, ip: string | null, now
     from: period.from,
     to: period.to,
     ...summary,
+    counts: [...summary.counts, ...suivis],
   };
 }
 

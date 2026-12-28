@@ -41,21 +41,40 @@ export function missingSales(
   });
 }
 
+/** Rythme d'ouverture lu dans les jours vendus ; le même sert à tous les mois d'un restaurant (vitesse, tour 110). */
+export interface SalesRhythm {
+  sold: ReadonlySet<string>;
+  first: string | null;
+  last: string | null;
+  /** Par jour de la semaine, entre la première et la dernière vente : jours passés et jours vendus. */
+  seen: readonly { all: number; sold: number }[];
+}
+
+export function salesRhythm(soldDates: readonly string[]): SalesRhythm {
+  const sold = new Set(soldDates);
+  const sorted = [...sold].sort();
+  const [first, last] = [sorted[0] ?? null, sorted.at(-1) ?? null];
+  const seen = Array.from({ length: 7 }, () => ({ all: 0, sold: 0 }));
+  if (first && last)
+    for (let d = first; d <= last; d = addDaysIso(d, 1)) {
+      const w = seen[weekdayOf(d)]!;
+      w.all++;
+      if (sold.has(d)) w.sold++;
+    }
+  return { sold, first, last, seen };
+}
+
 /**
  * Jours d'ouverture habituels sans aucune vente dans la période (C19-127, C19-128). Un jour de la semaine est « ouvert » s'il a
  * vendu au moins une fois sur deux entre la première et la dernière vente lue : la règle vaut aussi les premières semaines et
  * juste après un trou. Jours fériés et fermetures notées écartés. Aucune vente lue : rien n'est dit ici.
  */
 export function emptyOpenDays(soldDates: readonly string[], period: Period, noted: ReadonlySet<string>): string[] {
-  const sold = new Set(soldDates);
-  const sorted = [...sold].sort();
-  if (!sorted.length) return [];
-  const seen = Array.from({ length: 7 }, () => ({ all: 0, sold: 0 }));
-  for (let d = sorted[0]!; d <= sorted.at(-1)!; d = addDaysIso(d, 1)) {
-    const w = seen[weekdayOf(d)]!;
-    w.all++;
-    if (sold.has(d)) w.sold++;
-  }
+  return emptyDaysOf(salesRhythm(soldDates), period, noted);
+}
+
+function emptyDaysOf({ sold, first, seen }: SalesRhythm, period: Period, noted: ReadonlySet<string>): string[] {
+  if (!first) return [];
   const out: string[] = [];
   for (let d = period.from; d <= period.to; d = addDaysIso(d, 1)) {
     const w = seen[weekdayOf(d)]!;
@@ -82,28 +101,35 @@ export function salesHoles(
   period: Period,
   noted: readonly { establishmentId: string; date: string }[],
 ): SalesHole[] {
-  return establishmentIds.flatMap((id) => {
-    const sold = rows.filter((r) => r.establishmentId === id).map((r) => r.date);
-    const soldSet = new Set(sold);
-    const [first, last] = [[...sold].sort()[0], [...sold].sort().at(-1)];
-    if (!first || !last) return [];
-    const off = new Set(noted.filter((n) => n.establishmentId === id).map((n) => n.date));
-    const holes: SalesHole[] = [];
-    let run: SalesHole | null = null;
-    let previous = "";
-    for (const d of emptyOpenDays(sold, period, off)) {
-      if (d < first || d > last) continue;
-      let sameRun = !!run;
-      for (let x = addDaysIso(previous || d, 1); run && x < d; x = addDaysIso(x, 1))
-        if (soldSet.has(x)) sameRun = false;
-      if (run && sameRun) {
-        run.to = d;
-        run.days++;
-      } else holes.push((run = { id, from: d, to: d, days: 1 }));
-      previous = d;
-    }
-    return holes.filter((h) => h.days >= HOLE_DAYS);
-  });
+  return establishmentIds.flatMap((id) =>
+    holesOf(id, salesRhythm(rows.filter((r) => r.establishmentId === id).map((r) => r.date)), period, noted),
+  );
+}
+
+/** Trous d'un restaurant dont le rythme est déjà connu : plusieurs mois de suite sans relire toute son année. */
+export function holesOf(
+  id: string,
+  rhythm: SalesRhythm,
+  period: Period,
+  noted: readonly { establishmentId: string; date: string }[],
+): SalesHole[] {
+  const { sold, first, last } = rhythm;
+  if (!first || !last) return [];
+  const off = new Set(noted.filter((n) => n.establishmentId === id).map((n) => n.date));
+  const holes: SalesHole[] = [];
+  let run: SalesHole | null = null;
+  let previous = "";
+  for (const d of emptyDaysOf(rhythm, period, off)) {
+    if (d < first || d > last) continue;
+    let sameRun = !!run;
+    for (let x = addDaysIso(previous || d, 1); run && x < d; x = addDaysIso(x, 1)) if (sold.has(x)) sameRun = false;
+    if (run && sameRun) {
+      run.to = d;
+      run.days++;
+    } else holes.push((run = { id, from: d, to: d, days: 1 }));
+    previous = d;
+  }
+  return holes.filter((h) => h.days >= HOLE_DAYS);
 }
 
 const fr = (iso: string) => iso.split("-").reverse().join("/");

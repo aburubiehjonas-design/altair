@@ -9,7 +9,7 @@
  * Droits : assertPermission, filtrage organization_id, requireEstablishment, audit de chaque écriture.
  */
 import { rangerParNom } from "@/lib/format/ordre";
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -522,7 +522,8 @@ export async function listThermometerChecks(
       and(
         eq(C.organizationId, ctx.organizationId),
         inArray(C.establishmentId, establishmentIds),
-        parisDayBetween(C.checkedAt, period.from, period.to),
+        // La journée HACCP, comme l'historique : une vérification de 2 h du matin comptait un jour plus tard au dossier (C01-421).
+        serviceDayBetween(C.checkedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(C.checkedAt))

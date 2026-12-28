@@ -262,6 +262,14 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
       undefined,
       str(f, "vue"),
     );
+    const p = await getPost(s.ctx, str(f, "id"));
+    // En échec puis corrigée : elle repart, tout de suite si son heure est passée (C04-379).
+    if (
+      p.status === "planifie" &&
+      p.scheduledAt.getTime() < Date.now() &&
+      (await getMetaStatus(s.ctx, p.establishmentId)).state === "connected"
+    )
+      return done("Publication modifiée : son heure est passée, elle part dans les minutes qui viennent.");
   } catch (e) {
     return fail(e);
   }

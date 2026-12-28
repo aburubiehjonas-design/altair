@@ -199,7 +199,11 @@ export default async function TracePage({
                           {!t.cancelledAt && dateTapeePassee(t.dlc, todayParis(new Date(t.takenAt))) && (
                             <Badge tone="danger">Date déjà passée ce jour-là</Badge>
                           )}
-                          {t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
+                          {t.productionName && (
+                            <Badge tone="accent" className="max-w-full !whitespace-normal">
+                              {t.productionName}
+                            </Badge>
+                          )}
                           {(t.allergens ?? []).map((a) => (
                             <Badge key={a} tone="warning">
                               {allergenLabel(a)}

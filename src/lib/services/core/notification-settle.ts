@@ -365,6 +365,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
   },
   {
+    // C16-337 : contrat prolongé, renouvelé, ou date de fin corrigée. Le titre porte le dernier jour annoncé.
+    kinds: ["fin_acces"],
+    open: sql`select 1 from ${schema.employees} e join ${schema.employeeContracts} x on x.employee_id = e.id
+      where ${mine(sql`e`)} and (e.archived_at is not null or (${N}.title like '%' || to_char(x.end_date, 'DD/MM/YYYY')
+        and not exists (select 1 from ${schema.employeeContracts} y where y.employee_id = e.id
+          and coalesce(y.end_date, '9999-12-31') > x.end_date)))`,
+  },
+  {
     // C16-142 : invitation renvoyée, adresse corrigée, ou accès retiré.
     kinds: ["invitation_non_remise"],
     open: sql`select 1 from ${schema.accountInvites} x join ${schema.users} u on u.id = x.user_id
@@ -517,6 +525,13 @@ const PLACE_GONE = sql`(${PLACE} is not null and (
     and not m.all_establishments and not exists (select 1 from ${schema.membershipEstablishments} me
       where me.membership_id = m.id and me.establishment_id = ${PLACE}))))`;
 
+/**
+ * Personne partie (C16-340) : elle ne voit plus sa cloche. Revenue l'été suivant, elle y retrouvait en « non lues » les plannings et
+ * les demandes d'avant son départ.
+ */
+const MEMBER_GONE = sql`not exists (select 1 from ${schema.memberships} m
+  where m.organization_id = n.organization_id and m.user_id = n.user_id)`;
+
 /** Une seule lecture de la table pour tous les cas : la passe tourne toutes les 15 minutes. */
 export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
   const solved = STILL_OPEN.map((r) => {
@@ -528,7 +543,8 @@ export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
   });
   // Heure de lecture = heure d'arrivée : « réglée sans être lue » (même repère que `settleNotifications`).
   const res = await dbx.execute(sql`update ${schema.notifications} n set read_at = n.created_at
-    where n.read_at is null and n.created_at > now() - interval '60 days' and (${sql.join([...solved, PLACE_GONE], sql` or `)})`);
+    where n.read_at is null and ((n.created_at > now() - interval '60 days' and (${sql.join([...solved, PLACE_GONE], sql` or `)}))
+      or ${MEMBER_GONE})`);
   // Cloche coupée par la personne (C16-123) : mêmes règles, lues sur l'envoi qui attend.
   const waiting = await dbx.execute<{ id: string }>(sql`with n as (
       select d.id, d.organization_id, d.user_id, d.title, d.created_at, d.payload ->> 'kind' as kind,

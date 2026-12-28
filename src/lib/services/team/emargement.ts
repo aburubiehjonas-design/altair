@@ -70,6 +70,8 @@ export type KioskCard = {
   next: ClockKind[];
   /** Départ d'hier jamais pointé (appli Planning, tour 129) : l'arrivée du jour est proposée aussi. */
   eve: boolean;
+  /** Début de la pause en cours (ISO), sinon null : une longue pause est rappelée avant le départ (tour 131). */
+  breakSince: string | null;
   mealTaken: boolean | null;
 };
 
@@ -184,6 +186,7 @@ export async function kioskBoard(
         now,
       }),
       ...phoneNext((last?.kind ?? null) as ClockKind | null, myDay, now),
+      breakSince: last?.kind === "break_start" ? last.at.toISOString() : null,
       mealTaken: lastOut?.mealTaken ?? null,
     });
   }
@@ -211,7 +214,7 @@ const toPlanned = (s: typeof schema.shifts.$inferSelect): PlannedShift => ({
  * de la demi-journée. Avant, la borne et l'Émargement le disaient en retard dès l'heure prévue (C02-075).
  */
 const HALF_DAY = "14:00";
-const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
+export const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
   away.has(s.id) && s.startTime < HALF_DAY && (s.endTime > HALF_DAY || s.endTime <= s.startTime)
     ? { ...toPlanned(s), startTime: HALF_DAY }
     : toPlanned(s);
@@ -241,6 +244,8 @@ export type EmargementRow = {
     end: string;
     breakMinutes: number;
     breakClocked: boolean;
+    /** Fin de pause oubliée : la pause proposée va jusqu'au départ, à vérifier. */
+    breakUnended?: boolean;
     source: "valide" | "pointage" | "prevu";
   } | null;
   duration: number | null;

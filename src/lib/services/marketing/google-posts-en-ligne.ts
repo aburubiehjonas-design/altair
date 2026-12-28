@@ -34,11 +34,26 @@ export async function correctOnGoogle(
   if (vue && vue !== versionTexte(p.summary)) throw new GooglePostError(CHANGE_AVANT_SAISIE);
   if (await orgIsDemo(ctx.organizationId, dbx))
     throw new GooglePostError("Organisation de démonstration : rien n'est envoyé à Google.");
+  const token = await accessToken(ctx.organizationId, dbx, f, now).catch((e) => {
+    throw new GooglePostError(safeError(e));
+  });
+  // Texte réservé avant l'envoi : deux corrections au même moment laissaient ici un texte et un autre sur Google (C21-262).
+  const ecrire = (de: string, vers: string) =>
+    dbx
+      .update(P)
+      .set({ summary: vers, updatedAt: now })
+      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie"), eq(P.summary, de)))
+      .returning({ id: P.id });
+  if (!(await ecrire(p.summary, summary)).length) {
+    // Double appui : la même correction est déjà en route.
+    if ((await getPostRow(ctx, id, dbx)).summary === summary) return false;
+    throw new GooglePostError(CHANGE_AVANT_SAISIE);
+  }
   let state: string | null;
   try {
-    const token = await accessToken(ctx.organizationId, dbx, f, now);
     state = (await updateLocalPostText(token, p.googleName, summary, f)).state;
   } catch (e) {
+    await ecrire(summary, p.summary); // Refusée par Google : l'ancien texte, toujours en ligne, revient.
     throw new GooglePostError(
       isGone(e) ? "Cette actualité n'est plus sur Google : reprenez son texte dans une nouvelle." : safeError(e),
     );
@@ -47,7 +62,7 @@ export async function correctOnGoogle(
     const done = await tx
       .update(P)
       // Google relit le nouveau texte : son avis est suivi comme après une première publication.
-      .set({ summary, googleState: state ?? "PROCESSING", updatedAt: now })
+      .set({ googleState: state ?? "PROCESSING", updatedAt: now })
       .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
       .returning({ id: P.id });
     if (!done.length) return; // Retirée au même moment par un collègue : rien à noter.

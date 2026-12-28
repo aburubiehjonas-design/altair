@@ -14,7 +14,7 @@ const none: MarketingStopped = {
   renewal: null,
   refused: null,
   auto: null,
-  xhs: { due: [], held: 0, toConfirm: [], noPhoto: false },
+  xhs: { due: [], held: 0, toConfirm: [], noPhoto: null },
 };
 const read = (w: Partial<MarketingStopped>, name: string | null = null) =>
   fromMarketingStopped({ ...none, ...w }, TODAY, { id: "e1", name });
@@ -85,7 +85,7 @@ describe("accueil « À faire » : marketing arrêté ou ouvert à tort (C08-255
     const r = read({
       replies: true,
       posts: "arretees",
-      xhs: { due: [{ id: "x1" }], held: 2, toConfirm: [{ id: "x2" }, { id: "x3" }], noPhoto: false },
+      xhs: { due: [{ id: "x1" }], held: 2, toConfirm: [{ id: "x2" }, { id: "x3" }], noPhoto: null },
     });
     expect(r.map((t) => [t.title, t.href])).toEqual([
       ["Réponses automatiques aux avis en pause", "/reputation/reponses?e=e1"],
@@ -97,7 +97,7 @@ describe("accueil « À faire » : marketing arrêté ou ouvert à tort (C08-255
   });
 
   it("publications automatiques qui ne partent plus, photos épuisées, autorisation Facebook refusée (C04-357 à C04-360)", () => {
-    const xhs = { due: [], held: 0, toConfirm: [], noPhoto: true };
+    const xhs = { due: [], held: 0, toConfirm: [], noPhoto: "epuisees" as const };
     expect(
       read(
         { refused: "publier sur Instagram", auto: { photos: false, href: "/instagram/automatique?e=e1" }, xhs },
