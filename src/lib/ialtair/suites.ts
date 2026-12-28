@@ -61,6 +61,21 @@ const montantDit = (a: Avant): string | null => {
       return "resultat";
     case "marge":
       return "marge brute";
+    case "matiere":
+      return "cout matiere";
+    case "prime_cost":
+      return "prime cost";
+    case "tva":
+      // « TVA à 10 % » garde son taux.
+      return /(?<= |^)tva (?:a |de )?\d{1,2}(?:,\d)? ?(?:%|pour ?cent)/.exec(a.question)?.[0] ?? "tva";
+    case "seuil":
+      return "seuil de rentabilite";
+    case "paiements":
+      return (
+        /(?<= |^)(?:especes|carte(?: bancaire)?|cb|cheques?|tickets? restaurants?|titres? restaurants?|virements?|liquide)(?= |$)/.exec(
+          a.question,
+        )?.[0] ?? null
+      );
     case "personnel":
       // Un métier nommé garde sa réponse : toute la masse salariale répondrait à autre chose.
       return posteNomme(a.question) ? null : "masse salariale";
@@ -2221,14 +2236,19 @@ const SUITES: readonly Suite[] = [
   // « Dépenses de novembre », « et octobre ? », puis « compare les deux » : ces deux mois (C19-457).
   {
     mots: seule(
-      "(?:tu peux )?compare(?:r|z)?(?: moi)? (?:les deux|ces deux(?: mois| periodes)?)|(?:c est |ca fait )?(?:quoi |quelle |combien (?:de |d )?)?(?:est )?(?:la |l |une )?(?:difference|ecart)(?: entre les deux)?",
+      "(?:tu peux )?compare(?:r|z)?(?: moi)? (?:les deux|ces deux(?: mois| periodes)?)|(?:c est |ca fait )?(?:quoi |quelle |combien (?:de |d )?)?(?:est )?(?:la |l |une )?(?:difference|ecart)(?: entre les deux)?|(?:est ce que )?(?:c est|c etait) (?:beaucoup |bien )?(?:mieux|meilleur|moins bien|pire|moins bon)(?: qu avant)?",
     ),
-    apres: ["charges", "personnel", "marge"],
-    question: (a) => {
+    apres: ["charges", "personnel", "marge", "matiere", "prime_cost", "tva", "seuil", "paiements"],
+    question: (a, m) => {
       const quoi = montantDit(a);
-      return quoi && a.quand && a.avantCelle && !a.contre
-        ? `${quoi} ${duMois(a.quand)} par rapport a ${sansDe(a.avantCelle)}`
-        : null;
+      if (!quoi || !a.quand || a.contre) return null;
+      // « Masse salariale de novembre », puis « c'est mieux ? » : face au mois d'avant, et non les ventes du mois en cours (C19-466).
+      const autre = a.avantCelle
+        ? sansDe(a.avantCelle)
+        : /mieux|meilleur|bon|bien|pire/.test(m[0])
+          ? "la periode d avant"
+          : null;
+      return autre ? `${quoi} ${duMois(a.quand)} par rapport a ${autre}` : null;
     },
   },
   // « Bénéfice de novembre », puis « et par jour ? » : la moyenne du bénéfice, et non les ventes de chaque jour (C19-411).
