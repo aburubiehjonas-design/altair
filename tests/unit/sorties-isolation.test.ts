@@ -81,6 +81,7 @@ const SANS_CONTROLE: { raison: string; fonctions: Record<string, string> }[] = [
       "offer.ts": "countRealAccounts grantOffer",
       "settings.ts": "creditor",
       "session-organization.ts": "organizationModulePacks",
+      "adresses-refusees.ts": "adressesRefusees",
       "platform-family-icons.ts": "listFamilyIcons",
       "platform-settings.ts": "platformMailOrganizationId",
       "promotion.ts": "readPromotion",
