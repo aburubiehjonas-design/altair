@@ -897,7 +897,7 @@ function parisOffsetMin(at: Date): number {
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - at.getTime()) / 60000;
 }
-/** Instant d'une heure murale de Paris (heure absente au passage à l'été : l'heure qui suit ; heure doublée à l'hiver : la première). */
+/** Instant d'une heure murale de Paris (heure absente au passage à l'été : l'heure qui suit ; heure doublée à l'hiver : la seconde). */
 function parisWall(day: string, hhmm: string, plusDays: number): number {
   const guess = Date.UTC(
     +day.slice(0, 4),
