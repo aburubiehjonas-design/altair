@@ -38,7 +38,7 @@ const NOTIONS: readonly Notion[] = [
   // « L'électricité par jour » : la charge du mois n'est pas un montant par jour.
   {
     mots: /(?<= |^)(?:electricite|energie|gaz|loyer|assurances?|charges?|frais) (?:\w+ ){0,3}?(par (?:jour|couvert|client|semaine))(?= |$)/,
-    repris: /par (?:jour|couvert|client|semaine)|en moyenne/,
+    repris: /par (?:jour|couvert|client|semaine)|en moyenne|un couvert vous coute/,
   },
   // « Le café se vend mieux le matin ou l'après-midi ? » : les ventes ne sont comptées que par service.
   {

@@ -9,6 +9,7 @@
 import { cleNom } from "@/lib/format/sans-accent";
 import { toDecimal } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { dueState, type DueState } from "@/lib/business-docs/rules";
 
 export const REGISTER_KINDS = [
@@ -218,8 +219,15 @@ export const topicKey = (e: { topic: string; title?: string }) =>
 /**
  * Dernière réalisation par type et son échéance (la plus récente compte, même si une ancienne échéance reste ouverte).
  * Un type attendu (périodicité connue) jamais réalisé apparaît en « jamais fait ».
+ * Une échéance déjà enregistrée avec une année mal tapée (« 2072 ») est lue avec la périodicité connue du contrôle, sinon il ne
+ * serait plus jamais rappelé (C06-353). Sans périodicité connue, rien n'est supposé.
  */
-export function latestByTopic<T extends DatedEntry>(entries: readonly T[], expected: readonly string[], today: string) {
+export function latestByTopic<T extends DatedEntry>(
+  kind: RegisterKind,
+  entries: readonly T[],
+  expected: readonly string[],
+  today: string,
+) {
   const latest = new Map<string, T>();
   for (const e of entries) {
     const cur = latest.get(topicKey(e));
@@ -227,11 +235,23 @@ export function latestByTopic<T extends DatedEntry>(entries: readonly T[], expec
   }
   const topics = [...new Set([...expected, ...latest.keys()])];
   return topics.map((key) => {
-    const last = latest.get(key) ?? null;
+    const noted = latest.get(key) ?? null;
+    const usual =
+      noted && yearTooFar(noted.performedOn, noted.nextDueOn)
+        ? proposedNextDue(kind, noted.topic, noted.performedOn)
+        : null;
+    const last = noted && usual ? { ...noted, nextDueOn: usual } : noted;
     const due = last
       ? dueState(last.nextDueOn, REGISTER_REMINDER_DAYS, today)
       : { state: "expired" as DueState, days: null };
-    return { key, topic: last?.topic ?? key, last, state: last ? due.state : ("never" as const), days: due.days };
+    return {
+      key,
+      topic: last?.topic ?? key,
+      last,
+      state: last ? due.state : ("never" as const),
+      days: due.days,
+      corrected: !!usual,
+    };
   });
 }
 

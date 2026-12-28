@@ -167,7 +167,7 @@ function ChangerProprietaire({ c, billing }: Pick<FicheClient, "c" | "billing">)
           {!!billing?.live.length && billing.mandates.length > 0 && (
             <Alert tone="warning" title="Le même compte bancaire reste prélevé">
               {billing.mandates.map((m) => `${m.name}, IBAN ···· ${m.last4}`).join(" ; ")}. Même société : le nouveau
-              propriétaire change l&apos;IBAN dans son Administration › Abonnement. Autre société : arrêtez aussi
+              propriétaire change l&apos;IBAN dans ses Réglages › Abonnement. Autre société : arrêtez aussi
               l&apos;abonnement dans cette fiche, le repreneur signera le sien.
             </Alert>
           )}

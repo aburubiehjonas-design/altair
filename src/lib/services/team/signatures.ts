@@ -31,7 +31,13 @@ import { assertNotAssistance, inAssistance, lecteurReel } from "@/lib/services/c
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { ifSomeoneTold, membersWith, mustReach, reachedSomeone } from "@/lib/services/core/notification-commun";
+import {
+  ifSomeoneTold,
+  membersWith,
+  mustReach,
+  rangLately,
+  reachedSomeone,
+} from "@/lib/services/core/notification-commun";
 import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -968,6 +974,8 @@ async function tellManagers(
     title: answer === "signe" ? `Document signé par ${name}` : `Signature refusée par ${name}`,
     body: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
     href: `/equipe/${r.employeeId}?onglet=documents`,
+    // Contrats ou avenants envoyés à toute l'équipe : une sonnerie par heure, le reste dans la cloche. Un refus sonne toujours.
+    bellOnly: answer === "signe" ? await rangLately(tx, r.organizationId, managers, { kind: "document_signe" }) : [],
     ...(boxed || answer === "signe" ? { email: false as const } : { emailSansTelephone: true }),
   });
   return reachedSomeone(sent);

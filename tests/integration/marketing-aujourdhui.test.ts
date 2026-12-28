@@ -98,6 +98,9 @@ describe("Marketing › Aujourd'hui", () => {
     ]);
     expect(t[0]!.href).toContain(TODAY);
     expect(t[1]!.href).toMatch(/demande=[0-9a-f-]{36}#/);
+    // Le midi est passé : ce client n'attend plus de réponse, celui du soir si (C04-395).
+    await db.insert(R).values({ ...booking(TODAY, "en_attente"), startsAt: new Date(NOW.getTime() - 60_000) });
+    expect((await texts())[0]).toMatchObject({ text: expect.stringMatching(/^2 réservations à confirmer/) });
     // Sans le droit d'y répondre, rien n'est demandé.
     expect(await texts({ ...A.ctx, role: "viewer" })).toEqual([]);
     await db.delete(R);
@@ -214,6 +217,8 @@ describe("Marketing › Aujourd'hui", () => {
     await post("echec", before(9), "Refusée");
     await post("partiel", before(1));
     const late = await post("a_valider", before(3));
+    // Oubliée depuis plus de 60 jours : ni l'accueil ni la page ne la montrent, le nombre ne la compte plus (C04-393).
+    await post("a_valider", before(61));
     const failed = await failedPosts(A.ctx, est, NOW);
     expect(failed.map((p) => p.id)).toEqual([recent]);
     const t = await marketingToday(A.ctx, est, TODAY, NOW);

@@ -217,7 +217,8 @@ export function readFileUnit(raw: string | null | undefined): FileUnit | null {
       each: { quantity: new D(size!).times(m.times).toFixed(), unit: m.unit },
     };
   }
-  const box = BOX.exec(s);
+  // « x24 » : vingt-quatre pièces, « x » n'est pas un contenant.
+  const box = /^x \d/.test(s) ? null : BOX.exec(s);
   if (box) {
     const container = readWord(box[1]),
       inside = box[3] ? readWord(box[3]) : null;
@@ -239,6 +240,18 @@ export function readFileUnit(raw: string | null | undefined): FileUnit | null {
   const quantity = w && new D(one[1] ?? "1").times(w.times);
   return quantity?.gt(0) ? { quantity: quantity.toFixed(), unit: w!.unit } : null;
 }
+
+/** « Colis », « Carton » sans contenu écrit : le prix est celui du contenant, pas d'une pièce. */
+export const isBareContainer = (unit: string | null | undefined): boolean => {
+  const file = readFileUnit(unit);
+  return (
+    !!file &&
+    !file.count &&
+    !file.each &&
+    file.quantity === "1" &&
+    /^(colis|carton|caisse|pack|lot|sac|bac|plateau|palette|cageot|paquet|filet)$/.test(file.unit)
+  );
+};
 
 /** Même façon de compter : un prix « à la pièce » vaut pour tout ce qui se vend un par un, jamais pour un carton ni un kilo. */
 const sameCount = (file: string, item: { name: string; unit: string }) =>

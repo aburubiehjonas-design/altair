@@ -8,8 +8,8 @@ import { useImportFiches } from "./recipe-import-etat";
  * Import de fiches techniques (v0.325) : modèle à télécharger, dépôt du fichier, aperçu fiche par fiche
  * (ingrédient relié à quel produit, ce qui bloque), puis création des fiches cochées.
  */
-export function RecipeImport() {
-  const etat = useImportFiches();
+export function RecipeImport({ canCreateProducts }: { canCreateProducts: boolean }) {
+  const etat = useImportFiches(canCreateProducts);
   const { input, file, createMissing, setCreateMissing, state, pending, importing, preview } = etat;
   if (state.status === "done") return <ImportFini result={state.result} />;
   const plan = state.status === "preview" ? state.plan : null;
@@ -56,23 +56,31 @@ export function RecipeImport() {
           </span>
         )}
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-0.5 h-5 w-5"
-          checked={createMissing}
-          // Changée pendant l'import, la case relançait un aperçu qui remplaçait le résultat (C12-292).
-          disabled={pending && importing}
-          onChange={(e) => {
-            setCreateMissing(e.target.checked);
-            if (file) preview(file, e.target.checked);
-          }}
-        />
-        <span>
-          Créer les produits que je n&apos;ai pas encore{" "}
-          <span className="text-muted">(prix à compléter : le coût reste « Donnée manquante » jusque-là)</span>
-        </span>
-      </label>
+      {canCreateProducts ? (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5"
+            checked={createMissing}
+            // Changée pendant l'import, la case relançait un aperçu qui remplaçait le résultat (C12-292).
+            disabled={pending && importing}
+            onChange={(e) => {
+              setCreateMissing(e.target.checked);
+              if (file) preview(file, e.target.checked);
+            }}
+          />
+          <span>
+            Créer les produits que je n&apos;ai pas encore{" "}
+            <span className="text-muted">(prix à compléter : le coût reste « Donnée manquante » jusque-là)</span>
+          </span>
+        </label>
+      ) : (
+        // Créer un produit demande le droit des stocks : proposée quand même, la case faisait refuser tout l'import (CMD-383).
+        <p className="text-sm text-muted" data-creation-produits-refusee>
+          Un ingrédient que vous n&apos;avez pas encore bloque sa fiche : demandez à la personne qui gère les stocks de
+          créer le produit d&apos;abord.
+        </p>
+      )}
       {pending && (
         <p className="text-sm text-muted" aria-live="polite">
           {importing ? "Création des fiches…" : "Lecture du fichier…"}

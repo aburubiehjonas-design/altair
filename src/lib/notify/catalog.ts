@@ -4,8 +4,8 @@
  */
 
 import { cutText } from "@/lib/format/couper";
-import type { Permission } from "@/lib/auth/permissions";
 import { offerShown } from "@/lib/billing/switch";
+import type { Permission } from "@/lib/auth/permissions";
 
 export const CHANNELS = [
   { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },

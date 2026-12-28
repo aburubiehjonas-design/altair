@@ -2,7 +2,7 @@
  * Marketing › Réservations Google (v0.447) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -268,6 +268,7 @@ export async function waitingCustomers(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ): Promise<{ bookings: number; firstDay: string | null; requests: { id: string }[] }> {
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!hasPermission(ctx, "reservations.view")) return { bookings: 0, firstDay: null, requests: [] };
@@ -284,6 +285,8 @@ export async function waitingCustomers(
             eq(R.status, "en_attente"),
             isNull(R.cancelledAt),
             gte(R.day, today),
+            // Le midi est passé : ce client n'attend plus de réponse (C04-395).
+            gt(R.startsAt, now),
           ),
         )
     : [];

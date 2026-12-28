@@ -69,7 +69,7 @@ export const DSN_EARLY_HEADCOUNT = 50;
 export const DSN_SOURCE =
   "Code de la sécurité sociale, art. R133-14 : DSN le 5 du mois suivant à partir de 50 salariés, sinon le 15 (à valider par le cabinet de paie).";
 export const VAT_SOURCE =
-  "Jour fixé par le service des impôts selon l'entreprise (CGI, ann. IV, art. 39) : saisi dans Banque › Trésorerie, à confirmer avec l'expert-comptable.";
+  "Jour fixé par le service des impôts selon l'entreprise (CGI, ann. IV, art. 39) : saisi dans Finance › Trésorerie, à confirmer avec l'expert-comptable.";
 export const IS_SOURCE =
   "CGI, art. 1668 : acomptes le 15 des 3e, 6e, 9e et 12e mois de l'exercice, solde le 15 du 4e mois suivant la clôture, le 15 mai pour un exercice clos le 31 décembre (à valider par l'expert-comptable).";
 export const CFE_SOURCE =
@@ -109,7 +109,7 @@ export function buildDeadlines(
           date: p.dueDate,
           kind: "tva",
           title: `Déclaration et paiement de la TVA (${e.vatRegime === "monthly" ? monthName(p.from) : `${frDay(p.from)} au ${frDay(p.to)}`})`,
-          detail: "Déclaration CA3 et paiement en ligne. Le montant estimé est dans Banque › Trésorerie.",
+          detail: "Déclaration CA3 et paiement en ligne. Le montant estimé est dans Finance › Trésorerie.",
           source: VAT_SOURCE,
         });
       }
@@ -125,7 +125,7 @@ export function buildDeadlines(
           date: due,
           kind: "social",
           title: `DSN et cotisations URSSAF (paie ${deMois(monthName(addMonthsClamped(m, -1)))})`,
-          detail: `${pluriel(c.employed, "salarié")} sous contrat aujourd'hui : DSN le ${day} du mois. Préparée par le cabinet de paie avec les éléments variables d'ALTAIR (Équipe › Paie).`,
+          detail: `${pluriel(c.employed, "salarié")} sous contrat aujourd'hui : DSN le ${day} du mois. Préparée par le cabinet de paie avec les éléments variables d'ALTAIR (Pointeuse › Détail de la paie).`,
           source: DSN_SOURCE,
         });
       }

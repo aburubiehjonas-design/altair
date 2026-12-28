@@ -29,6 +29,12 @@ describe("offre payante masquée", () => {
     const { CATEGORIES } = await import("@/lib/notify/catalog");
     for (const c of CATEGORIES) expect(`${c.label} ${c.description}`, c.code).not.toMatch(/abonne|virement/i);
   });
+  it("réglages de notifications et aperçu partagé de l'inscription : ni abonnement, ni carte bancaire (C11-179)", async () => {
+    const { CATEGORIES } = await import("@/lib/notify/catalog");
+    expect(CATEGORIES.map((t) => t.description).join(" ")).not.toMatch(/votre abonnement/i);
+    const page = readFileSync("src/app/inscription/page.tsx", "utf8");
+    expect(page.slice(0, page.indexOf("export default"))).not.toMatch(/carte bancaire|gratuit/i);
+  });
   it("chaque page d'abonnement est fermée, même par son adresse", () => {
     const pages = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
