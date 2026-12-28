@@ -8,6 +8,7 @@ import { getRegulatoryProfile, saveRegulatoryProfile } from "@/lib/services/comp
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { todayParis } from "@/lib/web/scope";
+import { saveSiteAnswers } from "./administratif-site";
 
 const answer = z
   .enum(["oui", "non", ""])
@@ -21,6 +22,8 @@ export const activitySchema = z.object({
   music: answer,
   cameras: answer,
   fryer: answer,
+  hood: answer,
+  gas: answer,
 });
 
 export async function saveActivity(
@@ -58,6 +61,7 @@ export async function saveActivity(
     } as Parameters<typeof saveRegulatoryProfile>[2],
     dbx,
   );
+  await saveSiteAnswers(ctx, est.id, { hood: d.hood, gas: d.gas }, dbx);
   if (d.kind && d.kind !== est.kind && hasPermission(ctx, "structure.manage"))
     await dbx.transaction(async (tx) => {
       await tx

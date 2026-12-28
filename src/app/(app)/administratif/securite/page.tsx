@@ -247,6 +247,17 @@ function DueCard({
             </li>
           ))}
       </ul>
+      {est && due.some((l) => ["gaz", "hotte"].includes(l.topic) && ["never", "expired"].includes(l.state)) && (
+        <p className="mt-2 text-xs text-muted" data-site-ask>
+          Pas de gaz, ou pas de hotte ici ?{" "}
+          <Link
+            href={`/administratif/controles?e=${est}&activite=1`}
+            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+          >
+            Dites-le dans « Mon activité »
+          </Link>
+        </p>
+      )}
       {children}
     </Card>
   );

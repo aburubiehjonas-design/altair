@@ -22,6 +22,7 @@ import {
   isSafetyTopic,
   openReworks,
   resultLabel,
+  retiredTopics,
   topicsOfDevices,
   type DeviceKind,
 } from "@/lib/admin/safety";
@@ -40,6 +41,7 @@ import { fireInstructions } from "@/lib/services/compliance/compliance-postings"
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { stopsAfterAccidents, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDigest } from "./administratif-formations";
+import { siteAnswers, siteTopicsOff } from "./administratif-site";
 
 export class SafetyError extends DomainError {}
 const D = schema.safetyDevices,
@@ -93,12 +95,15 @@ export async function safetyRegister(
     ...drills.entries.map((e) => ({ ...e, kind: "exercice_incendie" as const })),
   ].sort((a, b) => Number(!!a.cancelledAt) - Number(!!b.cancelledAt) || b.performedOn.localeCompare(a.performedOn));
   const reworks = openReworks(entries.filter((e) => !e.cancelledAt));
+  const retired = await retiredControls(ctx.organizationId, establishmentId, dbx);
   const due = [
     // Un contrôle sans périodicité (commission de sécurité, « autre ») se suit dès qu'il a une date prévue ou un défaut ouvert.
     ...controls.latest
       .filter(
         (l) =>
-          isSafetyTopic(l.topic) && (topicOf("controle", l.topic)?.months || l.last?.nextDueOn || reworks.has(l.key)),
+          isSafetyTopic(l.topic) &&
+          !retired.includes(l.topic) &&
+          (topicOf("controle", l.topic)?.months || l.last?.nextDueOn || reworks.has(l.key)),
       )
       .map((l) => ({ ...l, kind: "controle" as const })),
     ...drills.latest.map((l) => ({ ...l, kind: "exercice_incendie" as const })),
@@ -233,6 +238,16 @@ export async function notedControls(organizationId: string, establishmentId: str
   return new Map(rows.map((r) => [topics.find((t) => t.code === r.topic)!.checklistCode!, r.on]));
 }
 
+/** Matériel facultatif retiré (C06-339), pas de gaz ou pas de hotte (C06-342) : les lignes restent au registre, sans rappel. */
+async function retiredControls(organizationId: string, establishmentId: string, dbx: DB) {
+  const rows = await dbx
+    .select({ kind: D.kind, active: sql<boolean>`bool_or(${D.archivedAt} is null)` })
+    .from(D)
+    .where(and(eq(D.organizationId, organizationId), eq(D.establishmentId, establishmentId)))
+    .groupBy(D.kind);
+  return [...retiredTopics(rows), ...siteTopicsOff(await siteAnswers(organizationId, establishmentId, dbx))];
+}
+
 /**
  * Lignes saisies à la main (contrôles, exercices) dont l'échéance est passée, ou dont le dernier résultat est à reprendre :
  * rappels de l'accueil et de la cloche. `within` ajoute celles prévues dans ce nombre de jours (`soon`).
@@ -271,9 +286,12 @@ export async function registerOverdue(
       .orderBy(desc(R.performedOn), desc(R.createdAt))
       .limit(1000),
   );
+  const retired = await retiredControls(organizationId, establishmentId, dbx);
   return (["exercice_incendie", "controle"] as const).flatMap((kind) => {
     // La dératisation et les analyses se suivent dans HACCP : la page du registre ne les montre pas.
-    const mine = rows.filter((x) => x.kind === kind && (kind !== "controle" || isSafetyTopic(x.topic)));
+    const mine = rows.filter(
+      (x) => x.kind === kind && (kind !== "controle" || (isSafetyTopic(x.topic) && !retired.includes(x.topic))),
+    );
     const reworks = openReworks(mine);
     return latestByTopic(mine, [], today).flatMap((l) => {
       const rework = reworks.get(l.key);
