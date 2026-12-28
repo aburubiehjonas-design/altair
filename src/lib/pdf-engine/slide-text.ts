@@ -13,7 +13,9 @@ import { raisedLines } from "./office-place";
 import { plainXml } from "./parse";
 import type { GridCell, PlacedWord } from "./rows";
 import { ruledTables, type Rule } from "./ruled";
-import { fontOf, joinLines } from "./word-layout";
+import { closest, extentOf, placesOf, spacingOf, weigh, widthOf, wordEnds, type Fits, type Places } from "./font-fit";
+import { alreadyNamed, fontOf } from "./font-names";
+import { boxOf, joinLines } from "./word-layout";
 
 const EMU = 12_700;
 /** Zones de texte d'une page au plus : au-delà, c'est un plan ou une carte, rendue telle quelle. */
@@ -40,7 +42,18 @@ const FIXED = /<a:latin typeface="[^"]*(Courier|Mono|Consolas|Menlo|Typewriter)/
 
 type Run = { props: string; text: string; size: number };
 /** Une ligne de texte, faite d'une ou de plusieurs zones collées. */
-type Line = { x0: number; y0: number; x1: number; y1: number; size: number; runs: Run[]; from: number[]; head?: Head };
+type Line = {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  size: number;
+  runs: Run[];
+  from: number[];
+  head?: Head;
+  /** Début du mot suivant de la même ligne du PDF, que LibreOffice a mis dans une autre zone. */
+  next?: number;
+};
 /** Puce ou numéro posé à part, en retrait : `text` est le bord gauche du texte qui le suit. */
 type Head = { run: Run; text: number };
 type Stroke = Rule & { across: boolean; at0: number; look: string };
@@ -123,8 +136,27 @@ function wholeLines(lines: Line[], down: Rule[]): Line[] {
     }
     const [small, big] = last && last.size < l.size ? [last, l] : [l, last];
     const gap = last ? l.x0 - last.x1 : Infinity;
+    // La même ligne du PDF continue : une espace large ne la coupe pas, un trait de tableau si. Les points de conduite d'un
+    // sommaire ou d'un formulaire sont espacés, mais d'un seul tenant.
+    const dots = !!last && /^[.\s]+$/.test(textOf(l));
+    // Le mot suivant du PDF : une espace les sépare, si mince soit-elle.
+    const follows = !!last && Math.abs((last.next ?? Infinity) - l.x0) < 1.5;
+    const goesOn =
+      !!last &&
+      (dots ? /\.\s*$/.test(textOf(last)) || last.next !== undefined : follows) &&
+      gap > 0 &&
+      gap < (dots ? 3 : 1) * big!.size &&
+      !down.some((d) => d.at > last.x1 - 1 && d.at < l.x0 + 1 && d.from < l.y1 && d.to > l.y0);
     const level = last ? Math.min(last.y1, l.y1) - Math.max(last.y0, l.y0) : 0;
-    if (!last || !big || Math.abs(gap) > 0.35 * big.size || level < 0.6 * (small.y1 - small.y0)) {
+    // Lettrine : la ligne qui la suit garde sa taille.
+    const dropCap = small!.size < 0.8 * (big?.size ?? 0) && textOf(small!).trim().length > 20;
+    if (
+      !last ||
+      !big ||
+      (Math.abs(gap) > 0.35 * big.size && !goesOn) ||
+      level < 0.6 * (small.y1 - small.y0) ||
+      dropCap
+    ) {
       out.push({ ...l, runs: [...l.runs], from: [...l.from] });
       continue;
     }
@@ -138,7 +170,7 @@ function wholeLines(lines: Line[], down: Rule[]): Line[] {
           }))
         : x.runs;
     // Complétée sur place : recopier la ligne à chaque morceau prenait un temps fou sur des milliers de morceaux.
-    const spaced = gap > 0.15 * big.size && !endsWithSpace(last) && !startsWithSpace(l);
+    const spaced = (follows || gap > 0.15 * big.size) && !endsWithSpace(last) && !startsWithSpace(l);
     const runs = lift(last);
     if (spaced) runs[runs.length - 1] = { ...runs.at(-1)!, text: `${runs.at(-1)!.text} ` };
     runs.push(...lift(l));
@@ -146,6 +178,7 @@ function wholeLines(lines: Line[], down: Rule[]): Line[] {
     Object.assign(last, {
       runs,
       x1: Math.max(last.x1, l.x1),
+      next: l.next,
       y0: big.y0,
       y1: big.y1,
       size: big.size,
@@ -185,8 +218,46 @@ function flowed(lines: Line[], justified = false): Run[] {
   return runs;
 }
 
+/** Un changement de police au milieu d'une phrase perdait l'espace qui l'accompagne : « De animaalchimique ». */
+function respaced(l: Line, places: Places): void {
+  if (l.runs.length < 2) return;
+  const said = l.runs.map((r) => r.text).join("");
+  if (said.length > 1_000) return;
+  let ends: Set<number> | undefined;
+  let n = 0;
+  l.runs.slice(0, -1).forEach((r, i) => {
+    n += r.text.replace(/\s+/g, "").length;
+    if (!n || /\s$/.test(r.text) || /^\s/.test(l.runs[i + 1]!.text) || !l.runs[i + 1]!.text) return;
+    ends ??= wordEnds(places, l.x0, l.y0, l.size, said);
+    if (ends.has(n)) r.text += " ";
+  });
+}
+
+/** Zones de LibreOffice, à la largeur de sa police de secours : la vraie fin de chaque texte vient du PDF. */
+function trueEnds(lines: Line[], places: Places): void {
+  for (const l of lines) {
+    respaced(l, places);
+    const real = extentOf(places, l.x0, l.y0, l.size, l.runs.map((r) => r.text).join(""));
+    if (real) Object.assign(l, { x1: real.x1, next: real.next });
+  }
+}
+
+/** Zone laissée seule : ses espaces retrouvées, et au moindre écart de police son dernier mot ne passe plus dessous. */
+function oneLine(xml: string, l: Line): string {
+  let out = "";
+  let from = 0;
+  let i = 0;
+  for (const t of balises(xml, "a:t")) {
+    const said = l.runs[i++]?.text;
+    if (said === undefined || said === plainXml(t.contenu ?? "")) continue;
+    out += `${xml.slice(from, t.debut)}<a:t>${esc(said)}</a:t>`;
+    from = t.fin;
+  }
+  return (out + xml.slice(from)).replace(/<a:bodyPr(?![^>]* wrap=)/, '<a:bodyPr wrap="none"');
+}
+
 /** Une ligne de la page, telle que le PDF la place. */
-export type Extent = { x0: number; x1: number; y0: number; y1: number };
+type Extent = { x0: number; x1: number; y0: number; y1: number };
 
 /** LibreOffice annonce la largeur des lettres dans sa police, sans l'étirement d'un texte justifié : la vraie vient du PDF. */
 function trueWidths(lines: Line[], page: Extent[]): void {
@@ -285,6 +356,51 @@ function paraXml(lines: Line[], x0: number, algn: string, spacing: string): stri
   return `<a:p><a:pPr ${place}>${spacing}${look}<a:buChar char="${esc(char)}"/></a:pPr>${runsXml(runs)}</a:p>`;
 }
 
+/** Largeur d'une ligne dans la police qu'Office lui donnera ; null si l'on ne la connaît pas. */
+function ownWidth(l: Line): number | null {
+  let width = 0;
+  for (const [i, r] of l.runs.entries()) {
+    const family = /<a:latin typeface="([^"]*)"/.exec(r.props)?.[1] ?? "";
+    const text = i === l.runs.length - 1 ? r.text.trimEnd() : r.text;
+    const w = widthOf(family, [{ text, bold: / b="1"/.test(r.props), italic: / i="1"/.test(r.props) }]);
+    if (w === null) return null;
+    const lettered = (num(r.props, /^<a:rPr[^>]* spc="(-?\d+)"/) || 0) / 100;
+    // Un exposant s'écrit aux deux tiers de la taille.
+    width += w * r.size * (r.props.includes('baseline="') ? 0.66 : 1) + lettered * text.length;
+  }
+  return width;
+}
+
+/**
+ * Texte qui se suit : chaque ligne du PDF doit tenir dans la zone, sinon Office en fait une de plus, posée sur le texte
+ * d'en dessous. Resserrement de toutes les lettres, en points ; 0 si tout tient, ou si la police n'est pas connue.
+ */
+function tighter(lines: Line[], room: number): number {
+  let by = 0;
+  for (const l of lines) {
+    const own = ownWidth(l);
+    if (own === null) return 0;
+    const letters = textOf(l).trimEnd().length;
+    by = Math.max(by, Math.min((own - room) / letters, 0.05 * l.size));
+  }
+  return by;
+}
+const tightened = (lines: Line[], by: number): Line[] =>
+  by < 0.005
+    ? lines
+    : lines.map((l) => ({
+        ...l,
+        runs: l.runs.map((r) => {
+          const spc = (num(r.props, /^<a:rPr[^>]* spc="(-?\d+)"/) || 0) - Math.ceil(by * 100);
+          return {
+            ...r,
+            props: r.props.replace(/^<a:rPr[^>]*/, (t) =>
+              t.replace(/ spc="-?\d+"/, "").replace("<a:rPr", `<a:rPr spc="${spc}"`),
+            ),
+          };
+        }),
+      }));
+
 function blockXml(b: Block, id: number): string {
   const x0 = Math.min(...b.lines.map((l) => l.x0));
   const x1 = Math.max(...b.lines.map((l) => l.x1));
@@ -307,7 +423,12 @@ function blockXml(b: Block, id: number): string {
   const spare = parts.some(flush) ? 1 : Math.max(1, Math.min(first.size, ...next.map((v) => v / 2)));
   const [x, w] = b.align === "l" ? [x0, x1 - x0 + spare] : [x0 - spare / 2, x1 - x0 + spare];
   const wrap = parts.every((p) => p.length === 1) ? "none" : "square";
-  const paras = parts
+  // Un texte justifié ne se resserre pas de lui-même.
+  const fitted = parts.map((p) => {
+    const room = w - (b.align === "l" ? inner(p[0]!) - x0 : 0);
+    return p.length > 1 ? tightened(p, tighter(p, room)) : p;
+  });
+  const paras = fitted
     .map((p) =>
       paraXml(p, x0, flush(p) ? "just" : b.align, `<a:lnSpc><a:spcPts val="${Math.round(b.pitch * 100)}"/></a:lnSpc>`),
     )
@@ -388,7 +509,7 @@ function tableXml(g: Grid, lines: Map<PlacedWord, Line>, strokes: Stroke[], id: 
 export function editableSlide(
   xml: string,
   room = MOST_WORK,
-  page: Extent[] = [],
+  page: PlacedWord[][] = [],
 ): { xml: string; tables: number; merged: number; work: number; left?: boolean } {
   const same = { xml, tables: 0, merged: 0, work: 0 };
   const shapes = [...balises(xml, "p:sp")];
@@ -398,11 +519,10 @@ export function editableSlide(
   const strokes = raw.flatMap((s, i) => strokeOf(s, i) ?? []);
   const down = strokes.filter((s) => !s.across);
   // Page couverte de traits : c'est un plan, aucune puce n'y est cherchée.
-  const lines = wholeLines(
-    raw.flatMap((s, i) => lineOf(s, i) ?? []),
-    down.length <= MOST_STROKES ? down : [{ at: 0, from: -Infinity, to: Infinity }],
-  );
-  trueWidths(lines, page);
+  const zones = raw.flatMap((s, i) => lineOf(s, i) ?? []);
+  trueEnds(zones, placesOf(page));
+  const lines = wholeLines(zones, down.length <= MOST_STROKES ? down : [{ at: 0, from: -Infinity, to: Infinity }]);
+  trueWidths(lines, page.map(boxOf));
   let id = Math.max(0, ...[...xml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => Number(m[1])));
   const gone = new Set<number>();
   const added = new Map<number, string>();
@@ -450,7 +570,8 @@ export function editableSlide(
     put(blockXml(b, ++id), from);
     count += from.length;
   }
-  if (!added.size) return same;
+  for (const l of zones) if (!gone.has(l.from[0]!)) raw[l.from[0]!] = oneLine(raw[l.from[0]!]!, l);
+  if (!zones.length) return same;
   let out = "";
   let at = 0;
   shapes.forEach((s, i) => {
@@ -464,14 +585,16 @@ export function editableSlide(
  * Polices nommées comme dans Office : « Inter-Regular » ou « NimbusRoman-Italic » ne s'y trouvent pas, le texte était
  * montré dans une police de secours et perdait son italique. Règle pure.
  */
-export function officeFonts(xml: string): string {
+export function officeFonts(xml: string, fits: Fits = new Map()): string {
   let out = "";
   let from = 0;
   for (const r of balises(xml, "a:rPr")) {
     const props = xml.slice(r.debut, r.fin);
     const name = plainXml(/<a:latin typeface="([^"]*)"/.exec(props)?.[1] ?? "");
-    if (!name || name.includes(" ")) continue;
-    const { font, bold, italic } = fontOf(name);
+    if (!name || alreadyNamed(name)) continue;
+    const { bold, italic, font: spelled } = fontOf(name);
+    const font = closest(name, fits) ?? spelled;
+    const spacing = Math.round(spacingOf(name, fits) * num(props, /^<a:rPr[^>]* sz="(\d+)"/)) || 0;
     const flags =
       (bold && !/^<a:rPr[^>]* b=/.test(props) ? ' b="1"' : "") +
       (italic && !/^<a:rPr[^>]* i=/.test(props) ? ' i="1"' : "");
@@ -479,12 +602,34 @@ export function officeFonts(xml: string): string {
       .replace(/(<a:(?:latin|ea|cs) typeface=")([^"]*)"/g, (all, tag: string, given: string) =>
         plainXml(given) === name ? `${tag}${esc(font).replace(/"/g, "&quot;")}"` : all,
       )
-      .replace("<a:rPr", () => `<a:rPr${flags}`);
+      .replace(/^<a:rPr[^>]*/, (tag) => {
+        const open = tag.replace("<a:rPr", `<a:rPr${flags}`);
+        if (!spacing) return open;
+        return `${open.replace(/ spc="-?\d+"/, "").replace("<a:rPr", `<a:rPr spc="${spacing}"`)}`;
+      });
     if (named === props) continue;
     out += xml.slice(from, r.debut) + named;
     from = r.fin;
   }
   return from ? out + xml.slice(from) : xml;
+}
+
+/** Polices d'une diapositive, mesurées avant d'être renommées. */
+function weighSlide(xml: string, page: PlacedWord[][], fits: Fits): void {
+  const places = placesOf(page);
+  const shapes = [...balises(xml, "p:sp")];
+  if (shapes.length > MOST_BOXES) return;
+  for (const [i, s] of shapes.entries()) {
+    const l = lineOf(xml.slice(s.debut, s.fin), i);
+    const names = new Set(l?.runs.map((r) => plainXml(/<a:latin typeface="([^"]*)"/.exec(r.props)?.[1] ?? "")));
+    if (!l || names.size !== 1 || l.runs.some((r) => r.size !== l.size)) continue;
+    const runs = l.runs.map((r) => ({
+      text: r.text,
+      bold: /^<a:rPr[^>]* b="1"/.test(r.props),
+      italic: /^<a:rPr[^>]* i="1"/.test(r.props),
+    }));
+    weigh({ name: [...names][0]!, size: l.size, x: l.x0, y: l.y0, runs }, places, fits);
+  }
 }
 
 /**
@@ -494,26 +639,29 @@ export function officeFonts(xml: string): string {
 const HIDDEN = /_x00(?:0[0-8BCEF]|1[0-9A-F]|7F)_/gi;
 
 /** Présentation entière, une diapositive à la fois. null si rien n'y était à réunir ; `left` : diapositives trop chargées. */
-export const editableSlides = (file: Uint8Array, pages: Extent[][] = []) => parMorceaux(everySlide(file, pages));
+export const editableSlides = (file: Uint8Array, pages: PlacedWord[][][] = []) => parMorceaux(everySlide(file, pages));
 
 function* everySlide(
   file: Uint8Array,
-  pages: Extent[][],
+  pages: PlacedWord[][][],
 ): Morceaux<{ file: Uint8Array; tables: number; left: number } | null> {
   const files = openZip(file);
-  let [tables, merged, work, left, moved] = [0, 0, 0, 0, 0];
+  const fits: Fits = new Map();
+  let [tables, work, left, changed] = [0, 0, 0, false];
   for (const name of Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
     yield;
     const given = strFromU8(files[name]!);
-    const placed = officeFonts(raisedLines(given.replace(HIDDEN, " ")));
-    if (placed !== given) moved++;
-    const slide = editableSlide(placed, MOST_WORK - work, pages[Number(/\d+/.exec(name)![0]) - 1]);
+    const page = pages[Number(/\d+/.exec(name)![0]) - 1] ?? [];
+    const raised = raisedLines(given.replace(HIDDEN, " "));
+    weighSlide(raised, page, fits);
+    const placed = officeFonts(raised, fits);
+    const slide = editableSlide(placed, MOST_WORK - work, page);
     if (slide.left) left++;
-    if (!slide.tables && !slide.merged && placed === given) continue;
+    if (slide.xml === given) continue;
+    changed = true;
     tables += slide.tables;
-    merged += slide.merged;
     work += slide.work;
     files[name] = strToU8(slide.xml);
   }
-  return tables || merged || moved ? { file: yield* zipParMorceaux(files), tables, left } : null;
+  return changed ? { file: yield* zipParMorceaux(files), tables, left } : null;
 }
