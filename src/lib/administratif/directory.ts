@@ -56,7 +56,13 @@ export const NATIONAL_EMERGENCY = [
 
 /** « 0199004510 » et « +33 1 99 00 45 10 » s'écrivent « 01 99 00 45 10 » ; un numéro étranger ou court reste tel que saisi. Null si illisible ou incomplet. */
 export function formatPhone(raw: string | null | undefined): string | null {
-  const text = (raw ?? "").trim();
+  const text = (raw ?? "")
+    // Collé depuis un site ou un carnet d'adresses : caractères invisibles, tirets d'imprimerie, « Tél : » (C05-173).
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim()
+    .replace(/^(?:t[ée]l(?:[ée]phone)?|portable|mobile|port)\b\.? ?:? ?/i, "")
+    .replace(/^33(?=[\s.-]*[1-9](?:[\s.-]*\d{2}){4}$)/, "+33");
   if (!text) return null;
   if (/[^\d+().\s/-]/.test(text)) return null;
   const digits = text.replace(/\(0\)/, "").replace(/[^\d+]/g, "");
@@ -113,7 +119,7 @@ export const companyKey = (name: string) =>
     .toLowerCase()
     // « S.A.R.L. » se lit comme « SARL ».
     .replace(/\b(?:[a-z]\.){2,}/g, (x) => x.replaceAll(".", "") + " ")
-    .replace(/\b(?:sarl|sas|sasu|eurl|sa|sci|ets|etablissements|societe)\b/g, " ")
+    .replace(/\b(?:sarl|sas|sasu|eurl|sa|sci|ets|etablissements|societe|et)\b/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 

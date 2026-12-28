@@ -75,7 +75,7 @@ export function publicRestaurantLd(r: PublicRestaurant, pageUrl: string): Record
   if (r.cuisines.length) ld.servesCuisine = [...r.cuisines];
   if (r.priceRange) ld.priceRange = r.priceRange;
   if (r.menuUrl) ld.hasMenu = r.menuUrl;
-  if (r.bookingUrl) {
+  if (r.bookingUrl && r.closed !== "definitif") {
     ld.acceptsReservations = true;
     ld.potentialAction = { "@type": "ReserveAction", target: r.bookingUrl };
   }

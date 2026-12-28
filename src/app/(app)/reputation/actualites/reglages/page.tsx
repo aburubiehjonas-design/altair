@@ -4,8 +4,9 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
-import { PREPARER_GONE } from "@/lib/services/marketing/google-posts-commun";
+import { NOTHING_HELP, PREPARER_GONE, nothingToTell } from "@/lib/services/marketing/google-posts-commun";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../../scope-data";
 import { DAYS, FormulaireRythme, PublicationAuto } from "./reglages-parties";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
@@ -47,6 +48,13 @@ export default async function GooglePostSettingsPage({
       {st.preparationStopped && (
         <div className="mb-4">
           <Alert tone="warning" title={PREPARER_GONE} />
+        </div>
+      )}
+      {st.nothingFor && (
+        <div className="mb-4" data-gpost-nothing>
+          <Alert tone="warning" title={nothingToTell(st.nothingFor, todayParis())}>
+            {NOTHING_HELP}
+          </Alert>
         </div>
       )}
       <p className="mb-4 text-sm text-muted" data-ai-state>

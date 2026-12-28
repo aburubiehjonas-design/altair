@@ -30,6 +30,7 @@ import {
   orgIsDemo,
   sameReply,
   type Pub,
+  reserverAvis,
 } from "@/lib/services/marketing/avis-auto-commun";
 
 /* ───────── Actions d'une personne sur une publication ───────── */
@@ -203,6 +204,7 @@ export async function publishReply(
     updatedAt: now,
   };
   await dbx.transaction(async (tx) => {
+    if (!(await reserverAvis(tx, ctx.organizationId, [reviewId])).size) throw introuvable();
     if (await dejaPrevue(tx as unknown as DB))
       throw new AutopublishError("Une réponse est déjà prévue pour cet avis : rechargez la page pour la relire.");
     const [done] = await tx
@@ -314,19 +316,22 @@ export async function removePublishedReply(
     updatedAt: now,
   };
   await dbx.transaction(async (tx) => {
-    await tx
-      .update(V)
-      .set({ replyText: null, repliedAt: null, repliedBy: null, replyOrigin: null })
-      .where(and(eq(V.id, r.id), eq(V.organizationId, ctx.organizationId), eq(V.replyText, text)));
-    // Une modification demandée par un collègue pendant l'appel reste prévue.
-    await tx
-      .insert(P)
-      .values({ organizationId: ctx.organizationId, establishmentId: r.establishmentId, reviewId, ...values })
-      .onConflictDoUpdate({
-        target: P.reviewId,
-        set: values,
-        setWhere: sql`${P.status} NOT IN ('scheduled', 'publishing', 'blocked', 'failed')`,
-      });
+    // Avis supprimé pendant l'appel à Google : la réponse y est retirée, il ne reste rien à mettre à jour ici.
+    if ((await reserverAvis(tx, ctx.organizationId, [reviewId])).size) {
+      await tx
+        .update(V)
+        .set({ replyText: null, repliedAt: null, repliedBy: null, replyOrigin: null })
+        .where(and(eq(V.id, r.id), eq(V.organizationId, ctx.organizationId), eq(V.replyText, text)));
+      // Une modification demandée par un collègue pendant l'appel reste prévue.
+      await tx
+        .insert(P)
+        .values({ organizationId: ctx.organizationId, establishmentId: r.establishmentId, reviewId, ...values })
+        .onConflictDoUpdate({
+          target: P.reviewId,
+          set: values,
+          setWhere: sql`${P.status} NOT IN ('scheduled', 'publishing', 'blocked', 'failed')`,
+        });
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -429,11 +429,17 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
     connus.length > 1 &&
     !!sur &&
     /(?<= |^)(?:gagne\w* (?:\w+ )?le plus|meilleure?s?|plus rentables?)(?= |$)/.test(d.texte);
+  // « Bénéfice net par mois » : l'impôt se calcule sur l'année, ce tableau est avant impôt et il le dit (C19-437).
+  const avantImpot =
+    connus.length && /(?<= |^)(?:resultat|benefice) net(?= |$)/.test(d.texte)
+      ? "Avant impôt : il se calcule sur l'année, je ne le répartis pas mois par mois. "
+      : "";
   return blocChiffres("resultat", d, p, {
     titre: "Résultat estimé, mois par mois",
     texte: !connus.length
       ? "Je ne peux pas estimer le résultat : il manque les ventes ou les charges de cette période."
-      : moyenne +
+      : avantImpot +
+        moyenne +
         (pertes.length
           ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
           : `${gagnant ? `Votre meilleur mois : ${dit(sur!)}. ` : ""}Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`),

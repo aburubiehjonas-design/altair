@@ -41,7 +41,7 @@ export interface MarketingStopped {
     due: readonly { id: string }[];
     held: number;
     toConfirm: readonly { id: string }[];
-    noPhoto: boolean;
+    noPhoto: "aucune" | "epuisees" | null;
   } | null;
 }
 
@@ -201,13 +201,17 @@ export function fromMarketingStopped(w: MarketingStopped, today: string, place: 
       "Confirmer",
     );
     if (w.xhs.noPhoto)
-      one("marketing-xhs-photos", "Xiaohongshu : toutes vos photos ont servi", {
-        level: "semaine",
-        minutes: 5,
-        detail: "plus rien ne se prépare",
-        href: `/instagram/photos?e=${place.id}`,
-        action: "Ajouter",
-      });
+      one(
+        "marketing-xhs-photos",
+        `Xiaohongshu : ${w.xhs.noPhoto === "aucune" ? "aucune photo à publier" : "toutes vos photos ont servi"}`,
+        {
+          level: "semaine",
+          minutes: 5,
+          detail: w.xhs.noPhoto === "aucune" ? "rien ne se prépare" : "plus rien ne se prépare",
+          href: `/instagram/photos?e=${place.id}`,
+          action: "Ajouter",
+        },
+      );
   }
   return out;
 }

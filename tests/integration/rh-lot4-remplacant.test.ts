@@ -86,7 +86,15 @@ describe("trouver un remplaçant", () => {
           team: "Bar",
           firstName,
           birthName: "Fictif",
-          contract: { ...c(weeklyHours), kind, startDate: "2027-02-01", endDate: "2027-02-28", cddReason: "usage" },
+          // Poste du bar : dès le premier jour du contrat, l'équipe suit le poste (« Serveur » donnerait « Salle »).
+          contract: {
+            ...c(weeklyHours),
+            position: "Barman",
+            kind,
+            startDate: "2027-02-01",
+            endDate: "2027-02-28",
+            cddReason: "usage",
+          },
         } as never)
       ).id;
     const extra = await hire("Ivo", "extra", "20");
