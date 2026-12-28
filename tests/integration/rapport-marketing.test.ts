@@ -11,6 +11,7 @@ import {
   runMonthlyMarketingReports,
   setMonthlyReport,
 } from "@/lib/services/marketing/monthly-report";
+import { homeTodo } from "@/lib/services/steering/home-todo";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { reportLines } from "@/lib/marketing/monthly-report";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
@@ -273,16 +274,21 @@ describe("rapport marketing du mois", () => {
     const U = schema.users;
     const told = async () =>
       (await marketingToday(A.ctx, est, "2027-01-05")).alerts.filter((a) => a.text.startsWith("Résumé du mois"));
+    const onHome = async () =>
+      (await homeTodo(A.ctx, ["marketing"])).tasks.filter((t) => t.key.startsWith("marketing-resume-mois"));
     await setMonthlyReport(A.ctx, est, true);
     await db
       .update(schema.reputationSettings)
       .set({ monthlyReportLast: null })
       .where(eq(schema.reputationSettings.establishmentId, est));
     expect(await told()).toEqual([]);
+    expect(await onHome()).toEqual([]);
     await db.update(U).set({ disabledAt: new Date() }).where(eq(U.id, A.userId));
     expect(await runMonthlyMarketingReports("2027-01-05", "09:00", null)).toEqual({ sent: 0, skipped: 1 });
     expect((await monthlyReportSetting(A.ctx, est)).receives).toBe(false);
     expect(await told()).toMatchObject([{ href: `/marketing-aujourdhui/rapport?e=${est}` }]);
+    // L'accueil du site le dit aussi, avec la même page (C08-293).
+    expect(await onHome()).toMatchObject([{ level: "temps", href: `/marketing-aujourdhui/rapport?e=${est}` }]);
     await db.update(U).set({ disabledAt: null }).where(eq(U.id, A.userId));
   });
 

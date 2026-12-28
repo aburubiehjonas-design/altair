@@ -35,6 +35,8 @@ export interface MarketingStopped {
   refused: string | null;
   /** Publications automatiques Instagram et Facebook qui ne partent plus comme réglé. */
   auto: { photos: boolean; href: string } | null;
+  /** Résumé du mois demandé, mais la personne qui le recevait n'a plus accès. */
+  reportLost?: boolean;
   xhs: {
     due: readonly { id: string }[];
     held: number;
@@ -138,6 +140,14 @@ export function fromMarketingStopped(w: MarketingStopped, today: string, place: 
         action: w.auto.photos ? "Ajouter" : "Réactiver",
       },
     );
+  if (w.reportLost)
+    one("marketing-resume-mois", "Résumé marketing du mois : personne ne le reçoit", {
+      level: "temps",
+      minutes: 1,
+      detail: "la personne qui le recevait n'a plus accès",
+      href: `/marketing-aujourdhui/rapport?e=${place.id}`,
+      action: "Reprendre",
+    });
   if (w.replies)
     one("marketing-reponses-pause", "Réponses automatiques aux avis en pause", {
       level: "semaine",
