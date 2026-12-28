@@ -44,6 +44,7 @@ type Card = {
   next: ClockKind[];
   /** Départ d'hier jamais pointé ; absent d'un tableau gardé par une ancienne version. */
   eve?: boolean;
+  breakSince?: string | null;
 };
 
 /** Cartes telles qu'elles seront une fois les pointages de la tablette envoyés : la suite proposée est toujours la bonne. */
@@ -57,6 +58,7 @@ export function withQueued<C extends Card>(cards: C[], queue: readonly Queued[])
         ...card,
         next: allowedNext(q.kind),
         eve: false,
+        breakSince: q.kind === "break_start" ? q.at : null,
         missed: null,
         status: q.kind === "out" ? "termine" : q.kind === "break_start" ? "en_pause" : "en_cours",
         clocked: {

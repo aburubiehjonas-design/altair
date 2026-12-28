@@ -19,12 +19,14 @@ const hex = z
   .toLowerCase()
   .regex(/^#[0-9a-f]{6}$/, "Couleur invalide (ex. #0c3974)");
 const line = (max: number) => z.string().trim().max(max, `${max} caractères au plus`).default("");
+const TAILLE = `Taille possible : de ${CARD_MIN_MM} à ${CARD_MAX_MM} mm de côté.`;
+const QR = `Taille du QR code : de ${QR_MIN_MM} à 80 mm.`;
 export const reviewCardSchema: z.ZodType<ReviewCard> = z.object({
   format: z.enum(["carte", "chevalet", "autocollant", "libre"]).default("carte"),
   custom: z
     .object({
-      w: z.coerce.number().min(CARD_MIN_MM).max(CARD_MAX_MM),
-      h: z.coerce.number().min(CARD_MIN_MM).max(CARD_MAX_MM),
+      w: z.coerce.number("Nombre invalide.").min(CARD_MIN_MM, TAILLE).max(CARD_MAX_MM, TAILLE),
+      h: z.coerce.number("Nombre invalide.").min(CARD_MIN_MM, TAILLE).max(CARD_MAX_MM, TAILLE),
     })
     .nullable()
     .default(null),
@@ -34,7 +36,7 @@ export const reviewCardSchema: z.ZodType<ReviewCard> = z.object({
   phrase: line(140),
   stars: z.boolean().default(true),
   logo: z.boolean().default(true),
-  qrMm: z.coerce.number().min(QR_MIN_MM).max(80).default(26),
+  qrMm: z.coerce.number("Nombre invalide.").min(QR_MIN_MM, QR).max(80, QR).default(26),
   verso: z.boolean().default(true),
   infos: z.object({ adresse: line(120), telephone: line(40), horaires: line(120), site: line(80), reseau: line(60) }),
 });

@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 19, tour 163 : hausses « en un an », part d'une charge, TVA par taux, commissions (C19-430 à C19-434). */
+/** Audit 360°, chantier 19, tour 163 : hausses « en un an », part d'une charge, TVA par taux, commissions (C19-430 à C19-434), et ce qu'un tableau ne sépare pas (C19-435 à C19-441, tours 164 à 166). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -95,10 +95,85 @@ it.each(["TVA par taux en octobre", "Ventilation de la TVA en octobre"])(
   },
 );
 
-it.each(["Commissions moyennes par mois", "Commissions en moyenne par mois"])("%s (C19-433)", async (q) => {
-  expect((await poser(q)).texte).toMatch(/^60,00 € HT par mois en moyenne/);
-});
+it.each(["Commissions moyennes par mois", "Commissions carte moyennes par mois", "Commissions en moyenne par mois"])(
+  "%s (C19-433)",
+  async (q) => {
+    expect((await poser(q)).texte).toMatch(/^60,00 € HT par mois en moyenne/);
+  },
+);
 
 it("« Coût du personnel par heure travaillée » : l'heure, et non la masse salariale (C19-434)", async () => {
   expect((await poser("Coût du personnel par heure travaillée")).titre).toBe("Coût d'une heure de travail");
+});
+
+describe("Un tableau par semaine ou par mois dit ce qu'il ne sépare pas (C19-435)", () => {
+  it.each([
+    ["Combien je gagne en moyenne par semaine en terrasse ?", "terrasse"],
+    ["Mes charges moyennes par semaine en terrasse", "terrasse"],
+    ["Combien je dépense en moyenne chaque semaine le midi", "midi"],
+    ["Couverts mois par mois en terrasse", "terrasse"],
+  ])("%s", async (q, mot) => {
+    const b = await poser(q);
+    expect(b.titre).toMatch(/, (?:mois par mois|semaine par semaine)$/);
+    expect(b.texte).toContain(`je ne sais pas isoler « ${mot} »`);
+  });
+  it.each(["Énergie mois par mois", "Bénéfice moyen par semaine"])("%s : rien à signaler", async (q) => {
+    expect((await poser(q)).texte).not.toContain("isoler");
+  });
+});
+
+describe("Le résultat net est après impôt (C19-437)", () => {
+  it.each(["Résultat net en octobre", "Mon bénéfice net du mois dernier"])("%s", async (q) => {
+    const b = await poser(q);
+    expect(b.titre).toBe("Bénéfice après impôt estimé");
+    expect(b.texte).toContain("11 140,00 € de bénéfice estimé");
+  });
+  it("« et en septembre ? » garde la question", async () => {
+    const jour = new Date("2026-11-11T11:00:00Z");
+    const un = await repondre(T.ctx, "Résultat net en octobre", vue, null, jour);
+    const deux = await repondre(T.ctx, "et en septembre ?", vue, un.contexte, jour);
+    expect(deux.blocs[0]!.titre).toBe("Bénéfice après impôt estimé");
+  });
+  it.each(["Résultat net par mois", "Bénéfice après impôt par mois"])("%s : le tableau dit avant impôt", async (q) => {
+    const b = await poser(q);
+    expect(b.titre).toBe("Résultat estimé, mois par mois");
+    expect(b.texte).toContain("Avant impôt");
+  });
+});
+
+describe("Des tournures mal lues (C19-438, C19-439)", () => {
+  it.each(["Factures en retard de paiement", "Retards de paiement fournisseurs"])("%s : à payer", async (q) => {
+    expect((await poser(q)).sujet).toBe("a_payer");
+  });
+  it.each([
+    ["Entrées d'argent en octobre", "tresorerie"],
+    ["Encaissements bancaires en octobre", "tresorerie"],
+    ["Offerts en octobre", "caisse"],
+    ["Mon ratio matière plus personnel en octobre", "prime_cost"],
+  ])("%s", async (q, sujet) => {
+    expect((await poser(q)).sujet).toBe(sujet);
+  });
+  it("« Écart de stock » n'est pas un stock sous son minimum", async () => {
+    expect((await poser("Écart de stock en octobre")).titre).toBe("Écart d'inventaire");
+  });
+});
+
+describe("Un tableau de ventes dit l'endroit qu'il ne sépare pas (C19-440)", () => {
+  it.each([
+    ["Chiffre d'affaires par mois en livraison", "livraison"],
+    ["Mes ventes par semaine au bar", "bar"],
+    ["Ventes par jour à emporter", "à emporter"],
+  ])("%s", async (q, endroit) => {
+    const b = await poser(q);
+    expect(b.texte).toContain(`je ne sais pas isoler « ${endroit} »`);
+    expect(b.certitude).toBe("partielle");
+  });
+  it("sans endroit, rien à dire", async () => {
+    expect((await poser("Mes ventes par semaine")).texte).not.toContain("isoler");
+  });
+});
+
+it("« rentré dans la caisse » : les ventes, et non la banque (C19-441)", async () => {
+  expect((await poser("Combien d'argent est rentré dans la caisse en octobre")).sujet).toBe("ca");
+  expect((await poser("Combien d'argent est rentré en octobre")).sujet).toBe("tresorerie");
 });

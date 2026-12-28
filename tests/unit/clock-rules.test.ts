@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allowedNext,
   buildSessions,
+  longBreakSince,
   compareWithPlan,
   fmtMinutes,
   parisHHMM,
@@ -46,6 +47,35 @@ describe("Pointeuse : règles", () => {
     expect(sessions).toHaveLength(2);
     expect(sessions[0]!.breakMinutes).toBe(30);
     expect(workedMinutes(sessions)).toBe(270 + 345);
+  });
+
+  it("fin de pause oubliée : signalée, au lieu de retirer le reste du service sans un mot (tour 130)", () => {
+    const jour = (pause: string, reprise?: string) =>
+      buildSessions([
+        { kind: "in", at: at("2026-11-28T10:00:00+01:00") },
+        { kind: "break_start", at: at(`2026-11-28T${pause}:00+01:00`) },
+        ...(reprise ? [{ kind: "break_end" as const, at: at(`2026-11-28T${reprise}:00+01:00`) }] : []),
+        { kind: "out", at: at("2026-11-28T18:00:00+01:00") },
+      ]);
+    const oubli = jour("14:00");
+    expect(oubli.issues).toEqual(["Fin de pause non pointée (pause commencée à 14:00)"]);
+    expect(oubli.sessions[0]).toMatchObject({ breakUnended: true, breakMinutes: 240, workedMinutes: 240 });
+    // Parti pendant sa pause, ou longue coupure bien pointée : rien à signaler.
+    expect(jour("17:20").issues).toEqual([]);
+    expect(jour("14:00", "17:00").issues).toEqual([]);
+    // « Reprendre » touché en partant : le même oubli, le reste du service compte aussi en pause.
+    expect(jour("14:00", "17:57").issues).toEqual([
+      "Fin de pause pointée juste avant le départ (pause commencée à 14:00)",
+    ]);
+    expect(jour("17:30", "17:57").issues).toEqual([]);
+  });
+
+  it("une pause qui dure est rappelée avant le départ (tour 131)", () => {
+    const debut = { kind: "break_start" as const, at: at("2026-11-28T14:00:00+01:00") };
+    expect(longBreakSince(debut, at("2026-11-28T14:59:00+01:00"))).toBeNull();
+    expect(longBreakSince(debut, at("2026-11-28T18:00:00+01:00"))).toBe("14:00");
+    expect(longBreakSince({ ...debut, kind: "break_end" }, at("2026-11-28T18:00:00+01:00"))).toBeNull();
+    expect(longBreakSince(null, at("2026-11-28T18:00:00+01:00"))).toBeNull();
   });
 
   it("départ manquant et pointage sans arrivée : signalés, jamais inventés", () => {

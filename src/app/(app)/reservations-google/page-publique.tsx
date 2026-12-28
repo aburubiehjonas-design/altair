@@ -8,7 +8,7 @@ import { Alert, Card, Input, Label } from "@/components/ui/primitives";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { LinkPlacement } from "@/lib/reservations/channels";
 import { JOURS } from "@/lib/ialtair/periode-commun";
-import { serviceWhen } from "@/lib/reservations/rules";
+import { onlineDeadEnd, serviceWhen } from "@/lib/reservations/rules";
 import { ServiceForm } from "./service-form";
 import type { googleListingInfo } from "@/lib/services/marketing/seo";
 import type { ClosedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
@@ -58,6 +58,7 @@ export function PagePublique({
   /** Peut accepter les demandes de groupe. */ canGroups: boolean;
   /** Peut ouvrir Référencement. */ canGoogle: boolean;
 }) {
+  const impasse = services.length ? onlineDeadEnd(services, online.maxCovers) : null;
   return (
     <Card data-booking-page>
       {pageCut && (
@@ -90,6 +91,30 @@ export function PagePublique({
               Avant d&apos;ouvrir la page, indiquez combien de couverts chaque service peut prendre (Modifier les
               horaires) : sinon toutes les réservations de Google seraient acceptées.
             </p>
+          )}
+          {online.enabled && !pageCut && impasse && (
+            <div className="mb-3" data-online-dead-end={impasse.kind}>
+              {impasse.kind === "aucun_service" ? (
+                <Alert
+                  tone="warning"
+                  title="Page ouverte, mais aucun service ouvert : vos clients ne trouvent aucune heure."
+                >
+                  {canSettings
+                    ? "Cochez «\u00a0Ouvert\u00a0» sur un service dans «\u00a0Modifier les horaires\u00a0», ou fermez la page."
+                    : "Prévenez la direction."}
+                </Alert>
+              ) : (
+                <Alert
+                  tone="warning"
+                  title={`Page ouverte jusqu'à ${online.maxCovers} personnes, mais un créneau en prend ${impasse.max} au plus.`}
+                >
+                  Au-delà de {impasse.max}, le client ne trouve jamais d&apos;heure.{" "}
+                  {canSettings
+                    ? "Augmentez les couverts du service, ou baissez le nombre de personnes de la page."
+                    : "Prévenez la direction."}
+                </Alert>
+              )}
+            </div>
           )}
           {closedWeekdays.length > 0 && (
             <div className="mb-3" data-closed-weekdays={closedWeekdays.join(",")}>

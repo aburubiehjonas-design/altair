@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getXhsProfile, xhsOutOfPhotos } from "@/lib/services/marketing/xiaohongshu";
+import { getXhsProfile, xhsPhotosManquantes } from "@/lib/services/marketing/xiaohongshu";
 import { XhsNotLinked, xhsScope, type SP } from "@/components/xiaohongshu/shared";
 import { XhsSettingsForm } from "@/components/xiaohongshu/settings-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const s = await requirePage("marketing.view");
   const { est, picker } = await xhsScope(s, await searchParams, "/xiaohongshu/automatique");
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [p, empty] = await Promise.all([getXhsProfile(s.ctx, est.id), xhsOutOfPhotos(s.ctx, est.id)]);
+  const [p, empty] = await Promise.all([getXhsProfile(s.ctx, est.id), xhsPhotosManquantes(s.ctx, est.id)]);
   return (
     <>
       <PageHeader
@@ -25,7 +25,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       <XhsNotLinked linked={p.linked} name={est.name} />
       {empty && (
         <div className="mb-4" data-xhs-out-of-photos>
-          <Alert tone="warning" title="Toutes vos photos ont servi : plus rien ne se prépare les jours choisis.">
+          <Alert
+            tone="warning"
+            title={
+              empty === "aucune"
+                ? "Aucune photo dans Mes photos : ALTAIR ne prépare rien, il en faut au moins une."
+                : "Toutes vos photos ont servi : plus rien ne se prépare les jours choisis."
+            }
+          >
             <Link href={`/instagram/photos?e=${est.id}`} className="underline">
               Ajouter des photos
             </Link>
