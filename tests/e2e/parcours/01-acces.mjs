@@ -43,7 +43,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     async () => {
       const ctx = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
       const p = await ctx.newPage();
-      await p.goto(BASE + "/decouvrir/tarifs", { waitUntil: "networkidle" });
+      await p.goto(BASE + "/decouvrir/demonstration", { waitUntil: "networkidle" });
       const burger = p.getByRole("button", { name: "Ouvrir le menu" });
       const drawer = p.getByRole("navigation", { name: "Menu", exact: true });
       await burger.click();
@@ -57,11 +57,32 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       // C12-314 : le lien de la page déjà ouverte referme aussi le menu.
       await p.setViewportSize({ width: 390, height: 844 });
       await burger.click();
-      await drawer.getByRole("link", { name: "Tarifs" }).click();
+      await drawer.getByRole("link", { name: "Démonstration" }).click();
       await drawer.waitFor({ state: "detached" });
       await ctx.close();
     },
   );
+
+  await step("offre payante masquée : aucun prix sur le site, inscription sans paiement", async () => {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    for (const path of [
+      "/",
+      "/decouvrir/faq",
+      "/decouvrir/demonstration",
+      "/inscription",
+      "/cgu",
+      "/confidentialite",
+    ]) {
+      await p.goto(BASE + path);
+      const text = await p.locator("body").innerText();
+      assert.doesNotMatch(text, /249|298,80|places? restante|période gratuite|essai gratuit|prélèvement SEPA/i, path);
+      assert.equal(await p.locator('a[href="/decouvrir/tarifs"]').count(), 0, path);
+    }
+    await p.goto(BASE + "/decouvrir/tarifs");
+    assert.match(p.url(), /\/decouvrir$/);
+    await ctx.close();
+  });
 
   await step("redirection vers /login sans session", async () => {
     const ctx = await browser.newContext();

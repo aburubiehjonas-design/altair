@@ -27,6 +27,9 @@ export type OpenedProduct = {
   status: OpenedStatus;
 };
 
+/** Étiquettes dont la date se surveille : entamé, préparé ou décongelé ici. */
+const USAGES_SUIVIS = ["ouverture", "production", "decongelation"] as const;
+
 /** Fermeture la plus longue suivie, avant comme après : 92 jours, le maximum d'une fermeture notée (`addClosure`). */
 const CLOSED_DAYS_MAX = 92;
 
@@ -108,7 +111,7 @@ export async function openedProductsWatch(
         eq(T.organizationId, ctx.organizationId),
         eq(T.establishmentId, establishmentId),
         isNull(T.cancelledAt),
-        inArray(T.usage, ["ouverture", "production", "decongelation"]),
+        inArray(T.usage, [...USAGES_SUIVIS]),
         between(T.dlc, from, to),
         // Déjà noté fini ou jeté : plus rien à vérifier (tour 167).
         notExists(
@@ -137,4 +140,50 @@ export async function openedProductsWatch(
         ]
       : [];
   });
+}
+
+export type ClosureLoss = { establishmentId: string; names: string[]; reopens: string };
+
+/**
+ * Le dernier jour ouvert avant une fermeture : produits entamés, décongelés ou préparés dont la date tombe pendant les jours
+ * fermés, pour l'accueil (C08-300). Rien les autres jours, ni pendant la fermeture. Mêmes produits que l'accueil HACCP, lus en
+ * une fois pour tous les restaurants ; les jours d'ouverture ne se lisent que là où un produit attend.
+ */
+export async function lostToClosure(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<ClosureLoss[]> {
+  assertPermission(ctx, "haccp.view");
+  const ids = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!ids.length) return [];
+  const today = parisDay(now),
+    tomorrow = nextDay(today);
+  const T = schema.traceLabels;
+  const products = await dbx
+    .select({ est: T.establishmentId, label: T.productLabel, made: T.productionName, dlc: T.dlc })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        inArray(T.establishmentId, ids),
+        isNull(T.cancelledAt),
+        inArray(T.usage, [...USAGES_SUIVIS]),
+        between(T.dlc, tomorrow, addDaysIso(today, CLOSED_DAYS_MAX)),
+      ),
+    )
+    .orderBy(asc(T.dlc), asc(T.productLabel));
+  const waiting = [...new Set(products.map((p) => p.est))];
+  if (!waiting.length) return [];
+  const open = await openDaysOf(dbx, waiting, [today, tomorrow]);
+  const eve = waiting.filter((id) => open.has(`${id}|${today}`) && !open.has(`${id}|${tomorrow}`));
+  const out = await Promise.all(
+    eve.map(async (id) => {
+      const reopens = await premierOuvert(dbx, id, tomorrow, 1);
+      const names = products.filter((p) => p.est === id && p.dlc! < reopens).map((p) => p.made ?? p.label);
+      return { establishmentId: id, names, reopens };
+    }),
+  );
+  return out.filter((x) => x.names.length);
 }

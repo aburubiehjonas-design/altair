@@ -156,6 +156,9 @@ export function useOrderEditor({ catalog, others, initial, supplier, group, draf
     setRows((rs) => [o, ...rs]);
     set(o.itemId, { amount: "", price: o.price ? frPrice(o.price) : "" });
     setToAdd("");
+    // Recherche ou « Masquer les produits sans quantité » : la ligne ajoutée restait invisible (CMD-371).
+    setQ("");
+    setOnlyFilled(false);
   };
   const suggestions = rows.filter((r) => r.suggested).length;
 

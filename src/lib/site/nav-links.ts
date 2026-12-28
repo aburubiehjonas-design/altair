@@ -2,6 +2,8 @@
  * Liens légers du site public (menu, pied de page) sans le catalogue : l'en-tête est un composant client, il n'emporte
  * plus les 40 Ko de textes de `catalog.ts` dans le JavaScript de chaque page (optimisation du site vitrine, v0.686).
  */
+import { offerShown } from "@/lib/billing/switch";
+
 export const SITE_HOME = "/decouvrir";
 export interface NavLink {
   href: string;
@@ -72,6 +74,10 @@ export const PAGES = {
     hint: "Hygiène, équipe, achats : les règles expliquées",
   },
 } as const satisfies Record<string, NavLink>;
+
+/** Pages montrées et mises au plan du site : la page Tarifs disparaît quand l'offre payante est masquée. */
+export const shownPages = (list: readonly NavLink[]): NavLink[] =>
+  list.filter((p) => p.href !== PAGES.tarifs.href || offerShown());
 
 /** Écrire ou téléphoner à ALTAIR : page publique, hors du plan de /decouvrir (elle sert aussi aux applications des stores). */
 export const CONTACT = { href: "/assistance", label: "Nous contacter" } as const satisfies NavLink;

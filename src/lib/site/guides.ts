@@ -44,7 +44,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
     eyebrow: "Logiciel de restaurant tout-en-un",
     h1: "Un logiciel de restaurant complet. Un seul système.",
-    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Essai gratuit.",
+    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Ouvert à tous les restaurants.",
     sections: [
       {
         h2: "Pourquoi un logiciel de restaurant tout-en-un ?",
@@ -72,7 +72,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       {
         h2: "Ce qu'ALTAIR ne remplace pas",
         paragraphs: [
-          "Votre caisse reste votre caisse officielle et votre comptabilité reste dans Pennylane, chez votre expert-comptable. ALTAIR ne fait pas la paie : il prépare un export clair des heures et des absences que vous transmettez à votre comptable. En plus de l'abonnement ALTAIR, prévoyez votre matériel (tablette, imprimante) et les logiciels que vous choisissez de garder.",
+          "Votre caisse reste votre caisse officielle et votre comptabilité reste dans Pennylane, chez votre expert-comptable. ALTAIR ne fait pas la paie : il prépare un export clair des heures et des absences que vous transmettez à votre comptable. Prévoyez votre matériel (tablette, imprimante) et les logiciels que vous choisissez de garder.",
         ],
       },
       {

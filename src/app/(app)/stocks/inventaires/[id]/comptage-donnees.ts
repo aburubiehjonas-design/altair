@@ -6,7 +6,7 @@ import { formatUnitPrice } from "@/lib/finance";
 import type { CountRow } from "./comptage-commun";
 import { inventoryGroupLabel, inventoryGroupOf } from "@/lib/stock/inventory-groups";
 import { zoneOptions } from "@/lib/stock/storage-zones";
-import type { AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 
 export type Inventaire = NonNullable<Awaited<ReturnType<typeof getInventory>>>;
 
@@ -30,7 +30,8 @@ export async function lignesACompter(ctx: AccessContext, { inv, lines }: Inventa
     ),
     stockLevels(ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true, includeArchived: true }),
   ]);
-  const late = await lateOrders(ctx, [inv.establishmentId]);
+  // Compter le stock ne demande pas le droit de voir les commandes : sans lui, la page s'ouvre sans ce rappel (CMD-374).
+  const late = hasPermission(ctx, "purchases.view") ? await lateOrders(ctx, [inv.establishmentId]) : [];
   const theo = new Map(levels.map((l) => [l.item.id, l.quantity]));
   // Attendu selon les ventes (stock compté − consommation théorique des ventes × fiches), seulement pour un produit couvert.
   const expected = new Map(

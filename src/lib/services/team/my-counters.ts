@@ -19,7 +19,7 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { todayParis } from "@/lib/services/team/employee-commun";
 import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance } from "@/lib/services/team/leave";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireOwnEstablishment } from "@/lib/services/core/scope";
 
 const MONTHS = [
   "janvier",
@@ -83,7 +83,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error("Mois au format AAAA-MM");
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
-  await requireEstablishment(ctx, me.establishmentId, dbx);
+  await requireOwnEstablishment(ctx, me, dbx);
   const from = `${ym}-01`,
     to = lastDayOf(ym);
   const firstMonday = mondayOf(from),

@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { DemoSandbox } from "@/components/site/demo";
@@ -57,7 +58,14 @@ export default async function DemoPage() {
           </ul>
         </div>
       </section>
-      <FinalCta signupOpen={signupOpen} second={{ href: PAGES.tarifs.href, label: "Voir les tarifs" }} />
+      <FinalCta
+        signupOpen={signupOpen}
+        second={
+          offerShown()
+            ? { href: PAGES.tarifs.href, label: "Voir les tarifs" }
+            : { href: PAGES.ecosysteme.href, label: "Voir les modules" }
+        }
+      />
     </>
   );
 }

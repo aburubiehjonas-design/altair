@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { EDITOR } from "@/lib/site/legal";
@@ -17,7 +18,7 @@ const Help = ({ children }: { children: React.ReactNode }) => <p className="mt-1
 /** Admin ALTAIR › Abonnements › Réglages : ce que la banque du fondateur lui a donné. Les enregistrer ouvre les abonnements. */
 export default async function BillingSettingsPage() {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  if (!offerShown() || !(await isPlatformAdmin(s.user.id))) notFound();
   const v = await settingsView(s.user.id);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2" data-reglages-abonnements>

@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -66,8 +67,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           <div className="hidden lg:block">
             <QuiAppeler c={c} owner={owner} />
           </div>
-          {billing && <BillingCard billing={billing} organizationId={c.id} />}
-          {sansOffre && <SansOffreCard organizationId={c.id} />}
+          {offerShown() && billing && <BillingCard billing={billing} organizationId={c.id} />}
+          {offerShown() && sansOffre && <SansOffreCard organizationId={c.id} />}
           <GestesSensibles c={c} protectedOrg={protectedOrg} billing={billing} usage={usage} />
         </aside>
       </div>

@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import { todayParis } from "@/lib/web/scope";
 import { routeSession } from "@/lib/auth/session";
 import { db } from "@/lib/db/pool";
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const s = await routeSession();
   if (!s || !(await isPlatformAdmin(s.user.id))) return new Response("Page introuvable", { status: 404 });
   const [d, revenue] = await Promise.all([dataRoom(s.user.id), billingRevenue(s.user.id)]);
-  const body = dataRoomCsv(d) + revenueCsv(revenue);
+  const body = dataRoomCsv(d) + (offerShown() ? revenueCsv(revenue) : "");
   const fileName = `altair-chiffres-cles-${todayParis(d.generatedAt)}.csv`;
   await withoutTenant(() =>
     writeAudit(db, {

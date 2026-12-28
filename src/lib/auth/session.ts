@@ -13,7 +13,7 @@ import { cache } from "react";
 import { getSession } from "@/lib/services/core/auth";
 import { loadAccessContext, listUserOrganizations } from "@/lib/services/core/access";
 import { getOrganization } from "@/lib/services/account/structure";
-import { droitManquant } from "@/lib/auth/droits-des-pages";
+import { droitManquant, premierePageAchats } from "@/lib/auth/droits-des-pages";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
 import {
@@ -454,6 +454,12 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   ) {
     const path = await requestPath();
     if (path === "/planning" || path.startsWith("/planning/")) redirect(PLANNING_APP);
+  }
+  // Accueil du module Achats (page de départ de l'appli COMMANDE) avec le stock seul, les achats seuls ou les fiches seules :
+  // la première page ouverte à ce compte, au lieu d'un refus dès l'ouverture (CMD-378).
+  if (!s.tablet && (await requestPath()) === "/achats/accueil") {
+    const premiere = premierePageAchats(s.ctx);
+    if (premiere !== "/achats/accueil") redirect(premiere);
   }
   if (permission && !hasPermission(s.ctx, permission))
     redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
