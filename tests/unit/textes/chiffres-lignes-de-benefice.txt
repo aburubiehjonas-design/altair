@@ -296,7 +296,6 @@ somme
     = Σ montant HT des ventes de la période ; somme des sociétés (impôt calculé société par société)
     - source Ventes importées (CSV) — module ALTAIR Ventes
     - pièce import:b1
-    - Aucune vente importée sur la période.
     - 1 société sans donnée pour ce montant.
   costOfGoods : Coût des marchandises = 750.00 (EUR, estimated, low)
     = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période ; somme des sociétés (impôt calculé société par société)
