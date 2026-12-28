@@ -184,4 +184,26 @@ describe("IA.LTAIR : un chiffre pour chacun", () => {
     // Le passé garde sa réponse.
     expect((await askOn("2027-01-04", "Combien j'ai gagné en janvier ?"))[0]!.titre).toBe("Résultat estimé");
   });
+
+  it("début de janvier sans vente reçue : chaque question d'argent a une réponse sur son sujet (C19-489 à C19-492)", async () => {
+    const dit = async (q: string) => (await askOn("2027-01-04", q))[0]!;
+    // Novembre a des ventes et un loyer dans ce jeu d'essai ; décembre n'en a pas.
+    await createExpense(A.ctx, {
+      establishmentId: id.bistrot,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      dataStatus: "real_unvalidated",
+      category: "rent",
+      label: "Loyer fictif",
+      amountHt: "900.00",
+      vatRate: "20",
+    });
+    const seuil = (await askOn("2026-12-02", "Quand est-ce que je serai rentable en janvier ?"))[0]!;
+    expect(seuil.titre).toBe("Seuil de rentabilité");
+    expect(seuil.texte).toMatch(/^Il n'y a pas encore de ventes sur cette période\./);
+    expect((await dit("Quelles charges je vais payer en janvier ?")).titre).toBe("Sorties d'argent prévues");
+    expect((await dit("Combien je vais acheter en janvier ?")).titre).toBe("Achats");
+    expect((await dit("Combien de TVA je vais payer en février ?")).texte).toContain("Je ne peux pas encore le dire");
+    expect((await dit("Quelle sera ma marge en janvier ?")).texte).toContain("Je ne prévois pas la marge");
+  });
 });

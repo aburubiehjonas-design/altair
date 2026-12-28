@@ -161,6 +161,15 @@ export const seuil: Reponseur = async (d) => {
   const p = unJour ? { ...periodeParDefaut("mois", d.today), parDefaut: false } : periodeDe(d, "seuil");
   const { breakEven: s, result, salesLate } = await profitability(d.ctx, d.ids, p.period, {}, undefined, d.today);
   const connu = !absent(s.breakEvenRevenue);
+  // « Quand je serai rentable en février ? » : pas encore de ventes, le dernier mois fini sert de repère (C19-490).
+  if (!connu && (aVenir(d, p) || (p.enCours && absent(result.revenueHt)))) {
+    const repere = await seuil({ ...d, periode: moisFini(d), contre: null });
+    if (repere && !Array.isArray(repere) && repere.certitude !== "absente")
+      return {
+        ...repere,
+        texte: `Il n'y a pas encore de ventes sur cette période. Pour situer, ${moisFini(d).dit} : ${minuscule(repere.texte)}`,
+      };
+  }
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
     connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
