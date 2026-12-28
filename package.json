@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.3266.0",
+  "version": "0.3267.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
@@ -96,6 +96,9 @@
   },
   "packageManager": "pnpm@10.28.0",
   "pnpm": {
+    "patchedDependencies": {
+      "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch"
+    },
     "onlyBuiltDependencies": [
       "esbuild"
     ],
