@@ -5,6 +5,7 @@ import { type AccessContext, assertPermission, canAccessEstablishment } from "@/
 import {
   REPLY_MAX_BYTES,
   deleteReply,
+  peutEtreFait,
   getReview as googleGetReview,
   mapReview,
   type GoogleFetcher,
@@ -302,7 +303,12 @@ export async function removePublishedReply(
   const online = mapReview(await googleGetReview(token, r.externalName!, f))?.reply;
   if (online && !sameReply(online.text, text)) throw new AutopublishError(changed);
   // Refusée ou déjà retirée chez Google : rien n'y est visible, le retrait reste sans danger.
-  await deleteReply(token, r.externalName!, f);
+  await deleteReply(token, r.externalName!, f).catch(async (e) => {
+    // Coupure après l'envoi : la réponse est peut-être déjà retirée (C21-266).
+    const brut = peutEtreFait(e) ? await googleGetReview(token, r.externalName!, f).catch(() => null) : null;
+    const lu = brut && mapReview(brut);
+    if (!lu || lu.reply) throw e;
+  });
   const values = {
     status: "cancelled",
     rating: r.rating,

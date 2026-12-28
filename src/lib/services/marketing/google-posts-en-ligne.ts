@@ -5,7 +5,7 @@
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { type GoogleFetcher, updateLocalPostText } from "@/lib/google/business";
+import { getLocalPost, type GoogleFetcher, peutEtreFait, updateLocalPostText } from "@/lib/google/business";
 import { isGone } from "@/lib/google/moderation";
 import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -51,7 +51,15 @@ export async function correctOnGoogle(
   }
   let state: string | null;
   try {
-    state = (await updateLocalPostText(token, p.googleName, summary, f)).state;
+    state = await updateLocalPostText(token, p.googleName, summary, f).then(
+      (g) => g.state,
+      async (e) => {
+        // Coupure après l'envoi : Google a peut-être pris le texte. Relu avant de dire « refusé » (C21-266).
+        const lu = peutEtreFait(e) ? await getLocalPost(token, p.googleName!, f).catch(() => null) : null;
+        if (lu?.summary?.trim() !== summary.trim()) throw e;
+        return lu.state;
+      },
+    );
   } catch (e) {
     await ecrire(summary, p.summary); // Refusée par Google : l'ancien texte, toujours en ligne, revient.
     throw new GooglePostError(

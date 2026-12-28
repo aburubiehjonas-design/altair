@@ -20,8 +20,8 @@ import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type 
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type GoogleFetcher, deleteLocalPost } from "@/lib/google/business";
-import { isGone } from "@/lib/google/moderation";
+import { type GoogleFetcher, deleteLocalPost, peutEtreFait } from "@/lib/google/business";
+import { isGone, isPostDeleted } from "@/lib/google/moderation";
 import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import {
   isTopic,
@@ -651,9 +651,10 @@ export async function removeFromGoogle(
     throw new GooglePostError("Organisation de démonstration : rien n'est envoyé à Google.");
   try {
     const token = await accessToken(ctx.organizationId, dbx, f, now);
-    // Déjà supprimée directement sur Google (404) : elle est bien retirée.
-    await deleteLocalPost(token, p.googleName, f).catch((e) => {
-      if (!isGone(e)) throw e;
+    // Déjà supprimée directement sur Google (404) : elle est bien retirée. Coupure après l'envoi : peut-être aussi, la fiche
+    // le confirme (C21-266).
+    await deleteLocalPost(token, p.googleName, f).catch(async (e) => {
+      if (!isGone(e) && !(peutEtreFait(e) && (await isPostDeleted(token, p.googleName!, f)))) throw e;
     });
   } catch (e) {
     await writeAudit(dbx, {

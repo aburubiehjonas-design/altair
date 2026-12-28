@@ -621,6 +621,46 @@ async function envoiRate(essai: Essai, e: unknown): Promise<Issue> {
   return "failed";
 }
 
+/**
+ * Essai précédent déjà en ligne : Google a pu créer l'actualité tout en répondant « indisponible » (503), et la renvoyer la
+ * mettait deux fois sur la fiche (C21-265). Cherchée avant tout nouvel essai, y compris demandé par une personne.
+ */
+async function dejaEnLigne({ claimed, dbx }: Essai, token: string, loc: string, f?: GoogleFetcher) {
+  const J = schema.auditLog;
+  const [avant] = await dbx
+    .select({ id: J.id })
+    .from(J)
+    .where(
+      and(
+        eq(J.organizationId, claimed.organizationId),
+        eq(J.entityType, "google_post"),
+        eq(J.entityId, claimed.id),
+        eq(J.action, "google_post.publish"),
+      ),
+    )
+    .limit(1);
+  if (!avant) return null;
+  const since = claimed.createdAt.getTime() - 5 * 60_000;
+  const memes = (await listLocalPosts(token, loc, f)).filter(
+    (x) => x.name && sameText(x.summary, claimed.summary) && (!x.createTime || x.createTime.getTime() >= since),
+  );
+  if (!memes.length) return null;
+  // Une autre actualité d'ALTAIR au même texte n'est pas celle-ci.
+  const connues = await dbx
+    .select({ name: P.googleName })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, claimed.organizationId),
+        inArray(
+          P.googleName,
+          memes.map((x) => x.name!),
+        ),
+      ),
+    );
+  return memes.find((x) => !connues.some((k) => k.name === x.name)) ?? null;
+}
+
 /** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
 async function publishOne(
   p: DuePost,
@@ -644,6 +684,18 @@ async function publishOne(
   const ctaUrl = await liveBookingLink(claimed.ctaUrl, p.organizationId, p.establishmentId, dbx);
   let sent: Awaited<ReturnType<typeof createLocalPost>>;
   try {
+    const trouvee = await dejaEnLigne(essai, token, loc, f);
+    if (trouvee) {
+      await finir(essai, "publie", {
+        googleName: trouvee.name,
+        googleState: trouvee.state,
+        searchUrl: trouvee.searchUrl,
+        publishedAt: trouvee.createTime ?? now,
+        lastError: null,
+        nextAttemptAt: null,
+      });
+      return "published";
+    }
     sent = await createLocalPost(
       token,
       loc,
