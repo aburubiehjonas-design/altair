@@ -13,6 +13,7 @@ import {
 /** Relevé d'heures du mois : attendus calculés à la main (audit 360°, chantier 12, tour 160). */
 const shift = (date: string, startTime: string, endTime: string, o: Partial<TimesheetShift> = {}): TimesheetShift => ({
   date,
+  establishmentId: "e",
   startTime,
   endTime,
   breakMinutes: 0,
@@ -26,6 +27,7 @@ const shift = (date: string, startTime: string, endTime: string, o: Partial<Time
 /** Pointage à l'heure de Paris (UTC + 1 en novembre). */
 const clock = (day: string, kind: string, hour: number, status = "ok"): TimesheetEvent => ({
   day,
+  establishmentId: "e",
   kind,
   status,
   at: new Date(Date.parse(`${day}T00:00:00Z`) + (hour - 1) * 3_600_000),
