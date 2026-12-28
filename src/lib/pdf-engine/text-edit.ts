@@ -18,20 +18,23 @@ import {
   PDFArray,
   PDFDict,
   PDFDocument,
+  PDFHexString,
   PDFName,
   PDFNumber,
   PDFRawStream,
   PDFRef,
   PDFStream,
+  PDFString,
   type PDFObject,
 } from "pdf-lib";
 import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
 import { openPdf } from "./open-pdf";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { joinedDrawnFonts } from "./drawn-font";
+import { fontOf } from "./font-names";
 import { plainXml } from "./parse";
 import { preparePdf, type InputFile } from "./prepare";
-import { streamBytes } from "./stream-bytes";
+import { headOf, streamBytes } from "./stream-bytes";
 
 // ————————————————————————————————————————— lignes de la page —————————————————————————————————————————
 
@@ -369,11 +372,14 @@ export function keptSpacing(
   if (n && Math.abs(each) < 0.45) {
     // Presque rien (approche des lettres, justification légère) : le même écart suffit, sans se recaler.
     if (Math.abs(each) < 0.03) return { word: each * size, letter: 0 };
-    if (each < 0 || !m) return none;
-    return { word: Math.min(0.45, Math.max(-0.06, (before.width - after.natural) / m / size)) * size, letter: 0 };
+    if (each > 0 && !m) return none;
+    if (each > 0)
+      return { word: Math.min(0.45, Math.max(-0.06, (before.width - after.natural) / m / size)) * size, letter: 0 };
   }
   const letter = extra / Math.max(1, before.text.length - 1);
-  return letter > 0.03 * size && letter < 1.5 * size ? { word: 0, letter } : none;
+  // Texte serré (titre resserré, ponctuation chinoise rapprochée) : la nouvelle ligne l'est autant, sinon elle déborderait.
+  const tight = letter < 0 && letter > -0.25 * size;
+  return tight || (letter > 0.03 * size && letter < 1.5 * size) ? { word: 0, letter } : none;
 }
 
 // ————————————————————————————————————————— encodage des polices —————————————————————————————————————————
@@ -382,6 +388,8 @@ export function keptSpacing(
 export interface FontCodes {
   bytes: number;
   map: Map<string, string>;
+  /** Autres signes de la même lettre (petites capitales, chiffres anciens) : code → lettre. */
+  twins?: Map<string, string>;
 }
 
 const hexToStr = (h: string) => {
@@ -414,6 +422,7 @@ export const fontReads = (): Reads => ({ left: 1_500_000 });
 export function parseToUnicode(cmap: string, reads = fontReads()): FontCodes {
   reads.left -= cmap.length >> 5;
   const map = new Map<string, string>();
+  const twins = new Map<string, string>();
   let bytes = 0;
   const cs = blocs(cmap, "begincodespacerange", "endcodespacerange")[0];
   if (cs !== undefined) {
@@ -425,6 +434,7 @@ export function parseToUnicode(cmap: string, reads = fontReads()): FontCodes {
     if (uni.length > 2 || [...uni].length !== 1) return; // ligatures : jamais réutilisées pour une seule lettre
     if (!bytes) bytes = code.length / 2;
     if (!map.has(uni)) map.set(uni, code.toUpperCase());
+    else if (map.get(uni) !== code.toUpperCase()) twins.set(code.toUpperCase(), uni);
   };
   for (const block of blocs(cmap, "beginbfchar", "endbfchar"))
     for (const m of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi))
@@ -447,12 +457,29 @@ export function parseToUnicode(cmap: string, reads = fontReads()): FontCodes {
       }
     }
   }
-  return { bytes: bytes || 1, map };
+  return { bytes: bytes || 1, map, ...(twins.size ? { twins } : {}) };
+}
+
+/**
+ * Codes à employer quand plusieurs signes d'une police donnent la même lettre : celui de la ligne d'origine, sinon le plus
+ * fréquent de la page. Le premier venu était parfois une petite capitale. `line`, `page` : nombre d'emplois de chaque code. Règle pure.
+ */
+export function usualCodes(codes: FontCodes, line: Map<string, number>, page: Map<string, number>): FontCodes {
+  if (!codes.twins) return codes;
+  const map = new Map(codes.map);
+  const weight = (code: string) => (line.get(code) ?? 0) * 1e6 + (page.get(code) ?? 0);
+  for (const [code, ch] of codes.twins) if (weight(code) > weight(map.get(ch)!)) map.set(ch, code);
+  return { ...codes, map };
 }
 
 /** Windows-1252 (WinAnsiEncoding) pour 0x80-0x9F ; le reste = Latin-1. */
 const CP1252_HIGH = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
 const winAnsi = (c: number) => (c >= 0x80 && c <= 0x9f ? CP1252_HIGH[c - 0x80]! : String.fromCharCode(c));
+
+/** MacRomanEncoding pour 0x80-0xFF : PDF enregistrés depuis un Mac. */
+const MAC_HIGH =
+  "ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø¿¡¬√ƒ≈∆«»…\u00a0ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄¤‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ\uf8ffÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ";
+const macRoman = (c: number) => (c >= 0x80 ? MAC_HIGH[c - 0x80]! : String.fromCharCode(c));
 
 const GLYPHS: Record<string, string> = {
   space: " ",
@@ -515,7 +542,14 @@ const GLYPHS: Record<string, string> = {
   copyright: "©",
   registered: "®",
   section: "§",
+  ff: "ﬀ",
+  fi: "ﬁ",
+  fl: "ﬂ",
+  ffi: "ﬃ",
+  ffl: "ﬄ",
 };
+/** Lettres d'un signe double (« ﬀ » → « ff »). Règle pure. */
+export const plainLigatures = (t: string) => t.replace(/[\ufb00-\ufb06]/g, (c) => c.normalize("NFKC"));
 const ACCENTS: Record<string, string> = {
   acute: "\u0301",
   grave: "\u0300",
@@ -537,8 +571,35 @@ export function glyphChar(name: string): string | null {
   return null;
 }
 
-/** Codes d'une police simple sans ToUnicode : WinAnsi + /Differences, seulement les codes ayant une largeur. */
-function simpleCodes(font: PDFDict, reads: Reads): FontCodes {
+/** Codage qu'une police Type 1 porte dans son propre fichier (« dup 27 /ff put »), comme LaTeX les écrit. Règle pure. */
+export function ownCodes(head: string): Map<number, string> {
+  const out = new Map<number, string>();
+  const from = head.indexOf("/Encoding");
+  const to = head.indexOf("eexec");
+  if (from < 0) return out;
+  for (const m of head.slice(from, to < from ? undefined : to).matchAll(/\bdup (\d{1,3}) ?\/([\w.]{1,40}) put\b/g)) {
+    const ch = glyphChar(m[2]!);
+    if (ch && Number(m[1]) < 256) out.set(Number(m[1]), ch);
+  }
+  return out;
+}
+
+/** Lettres et chiffres que la police embarquée annonce posséder (/CharSet) ; null si elle n'en dit rien. */
+function lettersInside(font: PDFDict, reads: Reads): Set<string> | null {
+  const about = font.lookup(PDFName.of("FontDescriptor"));
+  const set = about instanceof PDFDict ? about.lookup(PDFName.of("CharSet")) : undefined;
+  if (!(set instanceof PDFString || set instanceof PDFHexString)) return null;
+  const names = set.decodeText().slice(0, 20_000).split("/");
+  reads.left -= names.length;
+  const letters = new Set(names.flatMap((n) => glyphChar(n.trim()) ?? []));
+  return letters.size ? letters : null;
+}
+
+/**
+ * Codes d'une police simple sans ToUnicode : WinAnsi ou MacRoman + /Differences, seulement les codes ayant une largeur.
+ * `sure` : seulement ce que le PDF déclare lui-même, pour compléter une table ToUnicode qui ne dit pas tout (LaTeX).
+ */
+function simpleCodes(font: PDFDict, reads: Reads, sure = false): FontCodes {
   const map = new Map<string, string>();
   const first = numOf(font.lookup(PDFName.of("FirstChar"))) ?? 0;
   const widths = font.lookup(PDFName.of("Widths"));
@@ -549,8 +610,18 @@ function simpleCodes(font: PDFDict, reads: Reads): FontCodes {
   };
   const byCode = new Map<number, string>();
   const enc = font.lookup(PDFName.of("Encoding"));
-  const encName = enc instanceof PDFName ? enc.asString() : null;
-  if (encName !== "/MacRomanEncoding") for (let c = 32; c < 256; c++) byCode.set(c, winAnsi(c));
+  const base = enc instanceof PDFDict ? enc.lookup(PDFName.of("BaseEncoding")) : enc;
+  const encName = base instanceof PDFName ? base.asString() : null;
+  const letter = encName === "/MacRomanEncoding" ? macRoman : winAnsi;
+  if (!sure || encName === "/MacRomanEncoding" || encName === "/WinAnsiEncoding")
+    for (let c = 32; c < 256; c++) byCode.set(c, letter(c));
+  const about = font.lookup(PDFName.of("FontDescriptor"));
+  const file = encName || !(about instanceof PDFDict) ? undefined : about.lookup(PDFName.of("FontFile"));
+  if (file instanceof PDFRawStream && (reads.left -= 4000) > 0) {
+    const own = ownCodes(Buffer.from(headOf(file)).toString("latin1"));
+    if (own.size) byCode.clear();
+    for (const [code, ch] of own) byCode.set(code, ch);
+  }
   if (enc instanceof PDFDict) {
     const diff = enc.lookup(PDFName.of("Differences"));
     if (diff instanceof PDFArray && (reads.left -= diff.size()) > 0) {
@@ -566,7 +637,9 @@ function simpleCodes(font: PDFDict, reads: Reads): FontCodes {
       }
     }
   }
-  for (const [code, ch] of byCode) if (has(code) && !map.has(ch)) map.set(ch, pad(code, 1));
+  const inside = lettersInside(font, reads);
+  const known = (ch: string) => !inside || inside.has(ch) || !/[\p{L}\d]/u.test(ch);
+  for (const [code, ch] of byCode) if (has(code) && known(ch) && !map.has(ch)) map.set(ch, pad(code, 1));
   return { bytes: 1, map };
 }
 
@@ -585,7 +658,8 @@ export function encodeWith(codes: FontCodes, text: string): { hex: string; missi
   let hex = "";
   let blanks = 0;
   const missing: string[] = [];
-  for (const ch of text.normalize("NFC")) {
+  const letters = [...text.normalize("NFC")].flatMap((ch) => (codes.map.has(ch) ? [ch] : [...plainLigatures(ch)]));
+  for (const ch of letters) {
     const c = codes.map.get(ch) ?? (ch === "\u00a0" ? codes.map.get(" ") : undefined);
     if (c !== undefined) hex += c;
     else if (ch === " " || ch === "\u00a0") blanks++;
@@ -796,6 +870,11 @@ export function lineSize(height: number, span: number, read: number): number {
   return Math.abs(exact - read) <= 0.35 + 0.03 * read ? exact : read;
 }
 
+/** Familles à empattements, livres et articles faits avec LaTeX compris (Computer Modern : « CMR10 », « SFRM1000 »). */
+const SERIF =
+  /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni|cambria|caladea|minion|palatino|pagella|termes|century|antiqua|charter|caslon|utopia|nimbusrom|roman|^(CM(R|BX|TI|SL|CSC)|SF(RM|TI|BX|SL|CC)|LM(Roman|R))/i;
+export const isSerif = (plain: string) => SERIF.test(plain) && !/sans/i.test(plain);
+
 /** Nom d'une police. Lettres dessinées (pages imprimées par Chrome) : il n'est que dans sa description. */
 export function fontName(f: PDFDict): string {
   const about = f.lookup(PDFName.of("FontDescriptor"));
@@ -841,7 +920,16 @@ function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
   if (!codes && simple) codes = simpleCodes(f, reads);
   // Police simple : un octet par lettre, même quand sa table Unicode en annonce deux (documents faits avec InDesign).
   if (codes && simple && codes.bytes !== 1)
-    codes = { bytes: 1, map: new Map([...codes.map].map(([ch, code]) => [ch, code.slice(-2)])) };
+    codes = {
+      bytes: 1,
+      map: new Map([...codes.map].map(([ch, code]) => [ch, code.slice(-2)])),
+      ...(codes.twins ? { twins: new Map([...codes.twins].map(([code, ch]) => [code.slice(-2), ch])) } : {}),
+    };
+  if (codes && simple && tu instanceof PDFRawStream) {
+    const said = new Set([...codes.map.values(), ...(codes.twins?.keys() ?? [])]);
+    for (const [ch, code] of simpleCodes(f, reads, true).map)
+      if (!said.has(code) && !codes.map.has(ch)) codes.map.set(ch, code);
+  }
   if (!codes || !codes.map.size) return null;
   const d = desc instanceof PDFDict ? desc : null;
   const flags = numOf(d?.lookup(PDFName.of("Flags"))) ?? 0;
@@ -854,10 +942,7 @@ function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
     ref,
     codes,
     ...lineHeight(name, asc, desc_),
-    serif:
-      (flags & 2) !== 0 || /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni/i.test(plain)
-        ? !/sans/i.test(plain)
-        : false,
+    serif: isSerif(plain) || ((flags & 2) !== 0 && !/sans/i.test(plain)),
     bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
     italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
     drawn,
@@ -893,21 +978,34 @@ export function familyOf(name: string): string {
   return fam.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
 }
 
+/** Polices libres dont chaque lettre a la largeur de celle d'Office : la ligne garde son allure et sa longueur. */
+const TWINS: Record<string, string> = {
+  Calibri: "Carlito",
+  Cambria: "Caladea",
+  Arial: "Liberation Sans",
+  "Times New Roman": "Liberation Serif",
+  "Courier New": "Liberation Mono",
+};
+
 /** Police complète installée sur le serveur : même famille si possible, sinon la plus proche. */
 export async function fallbackFont(
   dir: string,
   f: Pick<DocFont, "name" | "serif" | "bold" | "italic">,
 ): Promise<{ file: string; label: string; sameFamily: boolean }> {
-  const family = familyOf(f.name);
+  const own = familyOf(f.name);
+  const twin = TWINS[fontOf(f.name).font];
   const style = f.bold && f.italic ? "Bold Italic" : f.bold ? "Bold" : f.italic ? "Italic" : "Regular";
-  const r = await runEngine("fc-match", ["-f", "%{family[0]}\t%{file}", `${family}:style=${style}`], {
-    cwd: dir,
-  }).catch(() => null);
-  if (r && r.code === 0) {
+  for (const family of twin && twin !== own ? [own, twin] : [own]) {
+    const r = await runEngine("fc-match", ["-f", "%{family[0]}\t%{file}", `${family}:style=${style}`], {
+      cwd: dir,
+    }).catch(() => null);
+    if (!r || r.code !== 0) continue;
     const [fam, file] = r.stdout.toString("utf8").split("\t");
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (fam && file && norm(fam) === norm(family) && /\.(ttf|otf)$/i.test(file) && existsSync(file))
-      return { file, label: `${fam} (installée sur le serveur)`, sameFamily: true };
+      return family === own
+        ? { file, label: `${fam} (installée sur le serveur)`, sameFamily: true }
+        : { file, label: fam, sameFamily: false };
   }
   const kind = f.serif ? "Serif" : "Sans";
   const suffix = f.bold && f.italic ? "BoldItalic" : f.bold ? "Bold" : f.italic ? "Italic" : "Regular";
@@ -928,7 +1026,12 @@ export async function fontVerdict(dir: string, fonts: DocFont[], name: string, o
   const missing = f ? encodeWith(f.codes, text).missing : [...new Set(text)];
   const fb = await fallbackFont(
     dir,
-    f ?? { name, serif: false, bold: /bold/i.test(name), italic: /italic/i.test(name) },
+    f ?? {
+      name,
+      serif: isSerif(name.replace(/^[A-Z]{6}\+/, "")),
+      bold: /bold/i.test(name),
+      italic: /italic/i.test(name),
+    },
   );
   return {
     verdict: { mode: fb.sameFamily ? "famille" : "proche", police: fb.label, manquantes: missing } as FontVerdict,
