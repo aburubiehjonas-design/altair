@@ -543,6 +543,10 @@ describe("jours fériés et travail de nuit (HCR, C02-229)", () => {
     const left = (await balancesOnExit(A.ctx, [{ id, date: "2026-11-20" }])).get(id)!;
     expect(left).toMatchObject({ holidayHalves: 2, restMin: 0, cp: { toConfirm: true } });
     expect((await balancesOnExit(B.ctx, [{ id, date: "2026-11-20" }])).size).toBe(0);
+    // Départ préparé avant la date : un congé resté posé après le 20 ne diminue pas ce qui sera payé (C02-285).
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-11-23", until: "2026-11-27", kind: "conge_paye" });
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-11-30", until: "2026-11-30", kind: "recuperation" });
+    expect((await balancesOnExit(A.ctx, [{ id, date: "2026-11-20" }])).get(id)).toEqual(left);
     // Le rappel de janvier porte sur l'année finie.
     const { rhWatch } = await import("@/lib/services/team/rh-overview");
     const { items } = await rhWatch(A.ctx, one, "2027-01-05", undefined, { staffOnly: true });

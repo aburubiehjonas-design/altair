@@ -182,6 +182,8 @@ async function computeFor(
   people: (typeof schema.employees.$inferSelect)[],
   today: string,
   dbx: DB,
+  /** Départ prévu, salarié encore dans les effectifs : les absences posées après ce jour ne comptent pas (C02-285). */
+  leaving?: string,
 ): Promise<LeaveRow[]> {
   if (!people.length) return [];
   const ids = people.map((p) => p.id);
@@ -206,6 +208,7 @@ async function computeFor(
           eq(schema.planningAbsences.organizationId, org),
           inArray(schema.planningAbsences.employeeId, ids),
           absenceWhileEmployed(),
+          leaving ? lte(schema.planningAbsences.date, leaving) : undefined,
         ),
       ),
     dbx
@@ -499,8 +502,16 @@ export async function balancesOnExit(
     if (!person) continue;
     const next = `${addDays(`${x.date.slice(0, 7)}-28`, 4).slice(0, 7)}-01`;
     const mine = <T extends { employeeId: string }>(l: readonly T[]) => l.filter((r) => r.employeeId === x.id);
-    const [row] = await computeFor(ctx, [person], next, dbx);
-    const h = (await holidayRights(ctx, mine(contracts), mine(absences), addDays(x.date, 1), dbx)).get(x.id);
+    const [row] = await computeFor(ctx, [person], next, dbx, x.date);
+    const h = (
+      await holidayRights(
+        ctx,
+        mine(contracts),
+        mine(absences).filter((a) => a.date <= x.date),
+        addDays(x.date, 1),
+        dbx,
+      )
+    ).get(x.id);
     out.set(x.id, {
       cp: row!.cp.eligible ? { days: row!.cp.total, toConfirm: row!.cp.toConfirm } : null,
       restMin: row!.rc.balanceMin,
