@@ -1,3 +1,4 @@
+import { packName } from "@/lib/purchasing/count-units";
 import { trouve } from "@/lib/format/sans-accent";
 import { Img } from "@/components/ui/img";
 import { notFound } from "next/navigation";
@@ -514,8 +515,9 @@ export default async function PlatformPurchasingPage({
                         </p>
                         <p className="text-xs text-muted">
                           Par {i.unit}
-                          {i.packSize ? ` · ${i.packLabel ?? "Colis"} de ${qty(i.packSize)} ${i.unit}` : ""} ·{" "}
-                          {CATEGORY_LABEL[i.category as keyof typeof CATEGORY_LABEL] ?? i.category} ·{" "}
+                          {i.packSize
+                            ? ` · ${packName(i.packLabel) ?? "Colis"} de ${qty(i.packSize)} ${i.unit}`
+                            : ""} · {CATEGORY_LABEL[i.category as keyof typeof CATEGORY_LABEL] ?? i.category} ·{" "}
                           <span className={i.vatRate === null ? "text-warning" : undefined} data-item-vat>
                             {i.vatRate === null ? "TVA à choisir" : `TVA ${vatLabel(i.vatRate)}`}
                           </span>{" "}

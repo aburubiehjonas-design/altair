@@ -1,5 +1,6 @@
 "use client";
 /** Comptage d'inventaire : un produit et ses cases. */
+import { packName } from "@/lib/purchasing/count-units";
 import { unitCount } from "@/lib/format/quantite";
 import { memo } from "react";
 import { Stepper } from "@/components/ui/stepper";
@@ -24,7 +25,7 @@ export const CountLine = memo(function CountLine({
   const ref = r.expected ?? r.theoretical;
   // Pas d'écart contre un théorique inconnu ou nul (stock jamais suivi) : il n'aurait aucun sens (A-08).
   const gap = total !== null && ref != null && !new D(ref).isZero() ? total.minus(ref) : null;
-  const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${unitCount(r.packSize, r.unit)}` : null;
+  const pack = r.packSize ? `${packName(r.packLabel) ?? "Colis"} de ${unitCount(r.packSize, r.unit)}` : null;
   return (
     <li
       data-ligne={r.itemId}

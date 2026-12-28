@@ -264,7 +264,7 @@ export function mercurialeSheet(data: SupplierPackageData): { head: string[]; ro
         it?.name ?? null,
         it?.family ?? null,
         o.supplierRef,
-        frNum(o.priceHt),
+        /^0+(\.0+)?$/.test(o.priceHt) ? "Donnée manquante" : frNum(o.priceHt),
         frNum(o.contentQuantity),
         o.contentUnit,
         o.packLabel,
