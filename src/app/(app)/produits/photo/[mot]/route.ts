@@ -1,3 +1,4 @@
+import { decoder } from "@/lib/web/decoder";
 import { routeSession } from "@/lib/auth/session";
 import { isPhotoWord, productIllustration } from "@/lib/purchasing/product-images";
 import { findProductPhoto } from "@/lib/services/purchasing/product-photos";
@@ -7,7 +8,7 @@ import { productPhotoStore } from "@/lib/services/purchasing/product-photo-store
 export async function GET(_req: Request, { params }: { params: Promise<{ mot: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  const word = decodeURIComponent((await params).mot);
+  const word = decoder((await params).mot);
   if (!isPhotoWord(word)) return new Response("Introuvable", { status: 404 });
   const photo = await findProductPhoto(word, fetch, Date.now(), productPhotoStore);
   if (!photo)

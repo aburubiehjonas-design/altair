@@ -38,6 +38,12 @@ export class PdfEngineError extends DomainError {
   }
 }
 
+/** Le moteur a échoué : la personne lit une phrase claire, le nom du programme et son code restent dans le journal. */
+export function engineFailed(tool: string, code: number, message: string): PdfEngineError {
+  console.error(`[altair-pdf] ${tool} : code ${code}`);
+  return new PdfEngineError(message);
+}
+
 /** Moteurs externes utilisés (paquets Debian de l'image du serveur). */
 export type Engine =
   | "qpdf"
