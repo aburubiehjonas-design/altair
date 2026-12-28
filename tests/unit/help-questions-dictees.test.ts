@@ -731,6 +731,19 @@ describe("aide : questions dictées", () => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });
 
+  it.each([
+    "mon salaire est en retard",
+    "on m'a pas payé",
+    "mon salaire n'est pas tombé",
+    "j'attends toujours ma paie",
+  ])("salarié pas encore payé : « %s »", (q) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain("date du virement"),
+  );
+  it.each(["je vais arriver en retard", "mes heures sup n'ont pas été payées", "où est ma fiche de paie"])(
+    "« %s » n'est pas un salaire en retard",
+    (q) => expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toBeNull(),
+  );
+
   it("le nombre de réponses se dit en une phrase, pour les lecteurs d'écran", () => {
     const say = (q: string) => foundText(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS));
     expect(say("je suis malade")).toMatch(/^\d+ guides? trouvés?/);

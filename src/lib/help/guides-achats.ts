@@ -1736,7 +1736,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le plat pour ouvrir sa fiche, puis descendez à la liste des ingrédients.",
       "Cherchez l'ingrédient sans prix, ou les mots Coût inconnu en orange : la phrase dit ce qui manque.",
-      "Ouvrez ce produit dans vos stocks et complétez-le : son prix, son unité ou sa contenance.",
+      "Suivez-la : touchez « Modifier » pour changer l'unité dans la recette, ou complétez le prix ou la contenance du produit dans vos stocks.",
       "Revenez sur la fiche du plat : le coût et la marge sont calculés de nouveau.",
     ],
     tip: "Souvent, la recette compte en grammes et le produit s'achète au carton : écrivez ce que contient un carton.",
