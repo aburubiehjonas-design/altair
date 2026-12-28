@@ -42,6 +42,8 @@ const RACCOURCIS: readonly (readonly [string, string])[] = [
   ["(?:jcompren?d?s?|jcomprans?|jconpren?d?s?)", "je comprends"],
   ["con+ais+ance", "connaissance"],
   ["ma(?= (?:drag|insult|touch|cri[eé]|vir[eé]|menac|frapp|tap[eé]|engueul|dit |parl)[^\\s]*)", "m'a"],
+  ["mal (?:o|au|a) (?:ker|keur|queur|coeur)", "mal au coeur"],
+  ["dal+ergie", "d'allergie"],
   ["yapa", "il y a pas"],
   ["yaplu", "il n'y a plus"],
   ["par(?= sans? pay)", "part"],

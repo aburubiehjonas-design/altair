@@ -77,6 +77,33 @@ describe("aide : écrit comme on l'entend (tour 187)", () => {
     "le poulet sent mauvais",
     "facture Metro du 12",
   ])("« %s » est bien écrit : rien n'est relu", (q) => expect(heardQuestion(q)).toBeNull());
+  // CA17-15 : un nom de famille n'est pas une faute.
+  it.each([
+    "Le contrat de Mallet",
+    "Congé de Paul Mallet",
+    "Mallet est malade",
+    "le contrat de mallet",
+    "Ajouter Menase à la carte",
+    "Le client Coupet a payé sa table",
+    "Le client Brûlet a payé sa table",
+    "le client tombet a payé sa table",
+  ])("« %s » : pas d'urgence", (q) => {
+    expect(helpEmergency(q)).toBeNull();
+    expect(searchHelp(q, gerant).missing ?? "").not.toContain("accident");
+  });
+  // CA17-16 : des urgences écrites comme on les entend.
+  it.each([
+    "mon coleg a perdu conéssance",
+    "il fé une crise dalergie",
+    "elle a mal o ker",
+    "la friteuz a pri feu",
+    "il a avalé du produi pour le four",
+    "il s'étoufe avec un os",
+    "sa sen le gaz",
+    "un cliant fé un malèze",
+    "jme sui coupé",
+    "IL S'ÉTOUF",
+  ])("« %s » : l'urgence", (q) => expect(helpEmergency(q)).not.toBeNull());
   it("le son d'un mot", () => {
     expect(son("poulé")).toBe(son("poulet"));
     expect(son("cho")).toBe(son("chaud"));
