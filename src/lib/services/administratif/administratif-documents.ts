@@ -18,7 +18,7 @@ import {
   type DocFile,
 } from "@/lib/services/finance/business-docs";
 import { logged } from "@/lib/fallback";
-import { noteDepositedControls } from "@/lib/services/compliance/registers";
+import { type DocumentBefore, noteDepositedControls } from "@/lib/services/compliance/registers";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { yearTooFar } from "@/lib/format/echeance-loin";
@@ -86,9 +86,15 @@ function pastControl(
 }
 
 /** Le registre de sécurité suit le rapport aussitôt. S'il échoue, le fichier reste rangé : le registre le reprend à son ouverture. */
-async function noteControl(ctx: AccessContext, establishmentId: string, category: string, dbx: DB) {
+async function noteControl(
+  ctx: AccessContext,
+  establishmentId: string,
+  category: string,
+  dbx: DB,
+  before?: DocumentBefore,
+) {
   if (category === "controle")
-    await noteDepositedControls(ctx, establishmentId, dbx).catch(logged("registre-depot", 0));
+    await noteDepositedControls(ctx, establishmentId, dbx, before).catch(logged("registre-depot", 0));
 }
 
 /** La pièce est-elle tenue par un module ouvert sur ce compte ? */
@@ -285,7 +291,7 @@ export async function setDocumentDates(
     null,
     dbx,
   );
-  await noteControl(ctx, d.establishmentId, d.category, dbx);
+  await noteControl(ctx, d.establishmentId, d.category, dbx, { ...d, documentId: d.id });
 }
 
 export interface DocumentEdit {
@@ -324,7 +330,7 @@ export async function editDocument(ctx: AccessContext, id: string, input: Docume
     null,
     dbx,
   );
-  await noteControl(ctx, d.establishmentId, d.category, dbx);
+  await noteControl(ctx, d.establishmentId, d.category, dbx, { ...d, documentId: d.id });
   return { noticeEnded };
 }
 

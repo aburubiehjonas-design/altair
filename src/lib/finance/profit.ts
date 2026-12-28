@@ -514,7 +514,9 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
       evidence: [...new Set(figs.flatMap((f) => f.evidence))],
       warnings: [
         ...new Set([
-          ...figs.flatMap((f) => f.warnings),
+          // « Aucune vente importée » d'une seule société démentait le CA affiché juste au-dessus (C19-480) : la phrase
+          // « 1 société sans donnée » suffit.
+          ...(key === "revenueHt" && known.length ? known : figs).flatMap((f) => f.warnings),
           ...(known.length && known.length < figs.length
             ? [`${pluriel(figs.length - known.length, "société")} sans donnée pour ce montant.`]
             : []),

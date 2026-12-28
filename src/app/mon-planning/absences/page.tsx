@@ -6,7 +6,15 @@ import { describeRequest } from "@/lib/services/team/employee-commun";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
-import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import {
+  LEAVE_UNITS,
+  SICK_CARRY_MONTHS,
+  cpCounted,
+  cpDaysBetween,
+  fmtDays,
+  fmtRestHours,
+  isNegative,
+} from "@/lib/team/leave";
 import { leftOn } from "@/lib/team/hr";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -225,7 +233,12 @@ export default async function MyAbsences() {
                       // « 4 j » d'un seul tenant : sur un petit téléphone, le « j » passait seul à la ligne.
                       <span className="whitespace-nowrap text-muted">
                         {" "}
-                        · {fmtDays(cpDaysBetween(r, leave.settings.cpUnit))}
+                        ·{" "}
+                        {fmtDays(
+                          r.postedDays
+                            ? cpCounted(r.postedDays, leave.settings.cpUnit).toString()
+                            : cpDaysBetween(r, leave.settings.cpUnit),
+                        )}
                       </span>
                     )}
                     {r.removedDays.length > 0 && (

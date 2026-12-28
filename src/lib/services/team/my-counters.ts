@@ -18,7 +18,8 @@ import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { todayParis } from "@/lib/services/team/employee-commun";
 import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
-import { myLeaveBalance } from "@/lib/services/team/leave";
+import { myLeaveBalance, myLeaveUnit } from "@/lib/services/team/leave";
+import { cpCounted } from "@/lib/team/leave";
 import { requireOwnEstablishment } from "@/lib/services/core/scope";
 
 const MONTHS = [
@@ -66,7 +67,8 @@ export interface MyMonthHours {
   contractPartial: boolean;
   weeklyHours: string | null;
   workedDays: number;
-  absences: { kind: string; label: string; days: number }[];
+  /** `counted` : jours retirés du solde de congés, seulement s'ils diffèrent des jours posés (un dimanche ne compte pas). */
+  absences: { kind: string; label: string; days: number; counted: string | null }[];
   weeks: MyWeekHours[];
   /** Semaines du mois pas encore publiées (leurs heures prévues ne sont pas comptées). */
   unpublished: number;
@@ -166,7 +168,6 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   // Shift en prêt : visible quand l'autre restaurant a publié (même règle que Mon planning), pas quand le sien l'a fait.
   const shownShift = (s: (typeof shifts)[number]) =>
     s.establishmentId === home(s.date) ? shown(s.date) : open(s.establishmentId, mondayOf(s.date), s.team);
-  const shownDays = new Set(shifts.filter(shownShift).map((s) => s.date));
   const contractOn = (d: string) =>
     contracts.filter((c) => isActiveOn(c, d)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
 
@@ -180,8 +181,6 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     const [date, est] = key.split("|") as [string, string];
     const all = shifts.filter((s) => s.date === date && s.establishmentId === est);
     const visible = all.filter(shownShift);
-    // Pointages isolés d'un autre restaurant : la journée est déjà comptée par le shift visible.
-    if (!all.length && shownDays.has(date)) continue;
     const events = clock.filter((e) => e.day === date && e.est === est);
     // Semaine pas encore publiée : seules les heures déjà faites comptent, jamais le brouillon.
     const h = visible.length
@@ -205,10 +204,11 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const clocked = inMonth.reduce((n, d) => n + d.clocked, 0);
   const workedDays = new Set(inMonth.filter((d) => minutesOf(d) > 0).map((d) => d.date)).size;
   const absByKind = new Map<string, number>();
-  for (const a of absences) {
-    if (a.date < from || a.date > to || !shown(a.date)) continue;
-    absByKind.set(a.kind, (absByKind.get(a.kind) ?? 0) + (a.part === "journee" ? 1 : 0.5));
-  }
+  const seen = absences.filter((a) => a.date >= from && a.date <= to && shown(a.date));
+  for (const a of seen) absByKind.set(a.kind, (absByKind.get(a.kind) ?? 0) + (a.part === "journee" ? 1 : 0.5));
+  // Une semaine de congés posée en entier affichait « 7 j » quand le solde en perd 6 (tour 152) ; même texte qu'en paie.
+  const paidLeave = seen.filter((a) => a.kind === "conge_paye");
+  const counted = paidLeave.length ? cpCounted(paidLeave, await myLeaveUnit(ctx, me.establishmentId, dbx)) : null;
   // Jour par jour, au prorata des jours calendaires comme le planning : embauché le 22, un salarié à 39 h lisait « 169 h »
   // pour décembre ; parti en octobre, il les lisait encore pour les mois suivants (tour 57).
   let weeklySum = 0,
@@ -258,7 +258,12 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     weeklyHours,
     workedDays,
     absences: [...absByKind]
-      .map(([kind, days]) => ({ kind, label: absenceLabel(kind), days }))
+      .map(([kind, days]) => ({
+        kind,
+        label: absenceLabel(kind),
+        days,
+        counted: kind === "conge_paye" && counted && !counted.eq(String(days)) ? counted.toString() : null,
+      }))
       .sort((a, b) => b.days - a.days),
     weeks: weekRows,
     unpublished,
