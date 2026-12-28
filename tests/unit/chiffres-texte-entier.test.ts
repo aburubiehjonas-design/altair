@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   computeOperatingResult,
   computePayrollEstimate,
+  computePayrollTracking,
+  computeSalesDetail,
+  computeServerProductivity,
+  resolveServerLinks,
+  type DetailLineInput,
   Money,
   type ExpenseInput,
   type Figure,
@@ -325,5 +330,235 @@ describe("coût des shifts d'une semaine", () => {
     ]);
     expect(r.week.cost).toBe("338.80");
     await expect(texte(r)).toMatchFileSnapshot(fichier("shifts"));
+  });
+});
+
+describe("suivi de la masse salariale", () => {
+  const ligne = <T extends object>(employeeId: string, date: string, minutes: number, over: T) => ({
+    establishmentId: "A",
+    employeeId,
+    team: employeeId === "leo" ? "Salle" : "Cuisine",
+    position: employeeId === "leo" ? null : "Second",
+    date,
+    minutes,
+    rate: "12",
+    contractWeeklyMinutes: (35 * 60) as number | null,
+    startTime: "09:00",
+    ...over,
+  });
+  const base = (over: Partial<Parameters<typeof computePayrollTracking>[0]>) =>
+    computePayrollTracking({
+      period: { from: "2026-11-02", to: "2026-11-10" },
+      today: "2026-11-05",
+      planned: [],
+      actual: [],
+      versions: [{ establishmentId: "A", effectiveFrom: "2026-01-01", employerChargePct: "50", sourceNote: null }],
+      salesByDay: new Map([
+        ["2026-11-02", "1000.00"],
+        ["2026-11-03", "500.00"],
+      ]),
+      threshold: { pct: "30", source: "parametre" },
+      pendingClock: 0,
+      paidLeavePct: "0",
+      isDemo: false,
+      now,
+      ...over,
+    });
+  it("passé, aujourd'hui et à venir ; primes ; heures en plus ; heures sans taux", async () => {
+    const publie = { published: true };
+    const r = base({
+      planned: [
+        ligne("eva", "2026-11-02", 600, publie),
+        ligne("eva", "2026-11-03", 600, publie),
+        ligne("leo", "2026-11-03", 120, { ...publie, rate: "20" }),
+        ligne("eva", "2026-11-05", 300, publie),
+        ligne("leo", "2026-11-05", 60, { ...publie, rate: "20" }),
+        ligne("eva", "2026-11-09", 600, { published: false }),
+        ligne("dir", "2026-11-09", 1, { ...publie, rate: null }),
+        ligne("eva", "2026-11-11", 600, publie),
+        ligne("eva", "2026-11-10", 0, publie),
+      ],
+      actual: [
+        // Dans le désordre : les heures en plus se comptent dans l'ordre de la semaine.
+        ligne("eva", "2026-11-03", 900, { startTime: "12:00", method: "validated" as const }),
+        ligne("eva", "2026-11-03", 300, { startTime: "08:00", method: "validated" as const, rate: "15" }),
+        ligne("eva", "2026-11-02", 1080, { method: "clock" as const }),
+        ligne("eva", "2026-11-05", 120, { method: "clock" as const }),
+        ligne("eva", "2026-11-06", 600, { method: "clock" as const }),
+      ],
+      extras: [
+        {
+          establishmentId: "A",
+          employeeId: "eva",
+          team: "Cuisine",
+          position: "Second",
+          date: "2026-11-03",
+          kind: "prime" as const,
+          gross: "0.50",
+        },
+        {
+          establishmentId: "A",
+          employeeId: "eva",
+          team: "Cuisine",
+          position: "Second",
+          date: "2026-11-09",
+          kind: "prime" as const,
+          gross: "100.00",
+        },
+        {
+          establishmentId: "A",
+          employeeId: "eva",
+          team: "Cuisine",
+          position: "Second",
+          date: "2026-11-12",
+          kind: "prime" as const,
+          gross: "999.00",
+        },
+      ],
+      pendingClock: 1,
+    });
+    // Prévu brut : 25 h + 10 h × 12 = 420, 3 h × 20 = 60, primes 100,50, soit 580,50. Réel : 18 h × 12 = 216 ; 5 h × 15 = 75 ;
+    // 15 h : 12 h au taux normal, 3 h à +10 % = 144 + 39,60 ; 2 h, 1 h à +10 % et 1 h à +20 % = 13,20 + 14,40 ; prime 0,50 ; soit 502,70.
+    expect([r.plannedGross.value, r.actualGross.value]).toEqual(["580.50", "502.70"]);
+    // Chargé (× 1,5) : 754,05 de réel. Comparable : 25 h × 12 + 0,50 = 300,50 → 450,75. Écart 303,30.
+    expect([r.actualLoaded.value, r.variance.value]).toEqual(["754.05", "303.30"]);
+    await expect(texte(r)).toMatchFileSnapshot(fichier("suivi"));
+  });
+  it("une minute sans taux ou sans coefficient suffit à le dire ; ventes réservées", async () => {
+    const r = base({
+      actual: [
+        ligne("eva", "2026-11-02", 1, { method: "validated" as const, rate: null }),
+        ligne("leo", "2026-11-02", 1, { method: "validated" as const, establishmentId: "B" }),
+      ],
+      planned: [ligne("eva", "2026-11-03", 1, { published: false })],
+      salesByDay: null,
+    });
+    expect(r.plannedGross.value).toBe("0.20");
+    await expect(texte(r)).toMatchFileSnapshot(fichier("suivi-minute"));
+  });
+});
+
+describe("ventes", () => {
+  let n = 0;
+  const ligne = (over: Partial<DetailLineInput>): DetailLineInput => ({
+    id: `l${++n}`,
+    establishmentId: "E1",
+    businessDate: "2026-11-02",
+    ticketRef: "T1",
+    amountHt: "10.00",
+    vatRate: "0.1000",
+    vatAmount: "1.00",
+    amountTtc: "11.00",
+    covers: null,
+    paymentMethod: null,
+    status: "real_unvalidated",
+    batchId: "b1",
+    formatVersion: 2,
+    ...over,
+  });
+  const lignes = [
+    ligne({
+      soldTime: "23:30:00",
+      serverName: "Eva M",
+      tableLabel: "4",
+      channel: "sur_place",
+      product: "Plat",
+      category: "Cuisine",
+      quantity: "2.000",
+      amountHt: "40.00",
+      amountTtc: "44.00",
+      covers: 1,
+    }),
+    ligne({ soldTime: "23:40:00", serverName: "Eva M", product: "Café", category: "Boissons", quantity: "1.000" }),
+    ligne({
+      ticketRef: "T2",
+      soldTime: "00:10:00",
+      serverName: "Eva",
+      product: "Café",
+      category: "Boissons",
+      quantity: "1.000",
+    }),
+    ligne({
+      ticketRef: "T3",
+      businessDate: "2026-11-03",
+      serverName: "Léo",
+      product: "Vin",
+      quantity: "0.500",
+      discountTtc: "2.20",
+    }),
+    ligne({
+      ticketRef: "T4",
+      businessDate: "2026-11-03",
+      serverName: "Inconnu",
+      soldTime: "12:00:00",
+      amountHt: "0.00",
+      amountTtc: "0.00",
+    }),
+  ];
+  const semaine = { from: "2026-11-02", to: "2026-11-08" };
+  it("vues par serveur, heure, produit : valeurs et avertissements", async () => {
+    const r = await computeSalesDetail({
+      period: semaine,
+      lines: lignes,
+      lastSyncAt: null,
+      isDemo: false,
+      now,
+      withServerDetail: true,
+    });
+    // 40 + 10 + 10 + 10 + 0 HT ; quatre tickets, 77 € TTC : 19,25 € le ticket. Un seul ticket a des couverts : 55 € pour 1.
+    expect([r.kpis.revenueHt.value, r.kpis.averageTicketTtc.value, r.kpis.averageCoverTtc.value]).toEqual([
+      "70.00",
+      "19.25",
+      "55.00",
+    ]);
+    const court = texte(r)
+      .split("\n")
+      .filter((l) => !/^ *(= |- (source|pièce) )/.test(l));
+    await expect(court.join("\n")).toMatchFileSnapshot(fichier("ventes"));
+  });
+  it("rythme par serveur : heures validées, planning, salarié sous deux noms, nom inconnu", async () => {
+    const equipe = [
+      { id: "eva", establishmentId: "E1", firstName: "Éva", lastName: "Martin" },
+      { id: "leo", establishmentId: "E1", firstName: "Léo", lastName: "Petit" },
+    ];
+    const travail = (
+      employeeId: string,
+      date: string,
+      minutes: number,
+      method: "validated" | "clock" | "planning",
+    ) => ({
+      establishmentId: "E1",
+      employeeId,
+      date,
+      minutes,
+      method,
+    });
+    const r = computeServerProductivity({
+      period: semaine,
+      lines: lignes,
+      links: resolveServerLinks(
+        ["Eva M", "Eva", "Léo", "Inconnu"].map((label) => ({ establishmentId: "E1", label })),
+        [],
+        equipe,
+      ),
+      days: [
+        travail("eva", "2026-11-02", 119, "validated"),
+        travail("eva", "2026-11-02", 1, "planning"),
+        travail("eva", "2026-11-04", 65, "planning"),
+        travail("eva", "2026-11-09", 600, "planning"),
+        travail("leo", "2026-11-03", 60, "planning"),
+      ],
+      lastSyncAt: null,
+      isDemo: false,
+      now,
+    });
+    // Eva, sous deux noms : 60 € en 2 h = 30 €/h. Léo : 10 € en 1 h.
+    expect(r.map((x) => [x.serverLabel, x.rank, x.htPerHour.value])).toEqual([
+      ["Eva M", 1, "30.00"],
+      ["Eva", 2, "30.00"],
+      ["Léo", 3, "10.00"],
+      ["Inconnu", 0, null],
+    ]);
+    await expect(texte(r)).toMatchFileSnapshot(fichier("serveurs"));
   });
 });

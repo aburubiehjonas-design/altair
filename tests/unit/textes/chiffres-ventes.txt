@@ -1,0 +1,1080 @@
+period
+  from : "2026-11-02"
+  to : "2026-11-08"
+previousPeriod : null
+filters : rien
+lineCount : 5
+v2Lines : 5
+kpis
+  revenueHt : CA HT = 70.00 (EUR, real_unvalidated, high)
+  revenueTtc : CA TTC = 77.00 (EUR, real_unvalidated, high)
+  tickets : Tickets = 4 (count, real_unvalidated, high)
+  averageTicketTtc : Ticket moyen TTC = 19.25 (EUR, real_unvalidated, high)
+  covers : Couverts = 1 (count, real_unvalidated, high)
+  averageCoverTtc : Dépense moyenne par couvert TTC = 55.00 (EUR, real_unvalidated, medium)
+    - 3 tickets sans couverts (bar, vente à emporter) : hors de ce calcul.
+  itemsPerTicket : Articles par ticket = Donnée manquante (count, missing, none)
+    - Votre fichier de caisse ne donne pas cette information : il faut la colonne « quantite » sur chaque ligne (Ventes › Formats acceptés).
+  discountsTtc : Remises TTC = 2.20 (EUR, real_unvalidated, low)
+  compsTtc : Offerts TTC (valeur carte) = Donnée manquante (EUR, missing, none)
+    - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+  refundLines : Lignes négatives (annulations, remboursements) = 0 (count, real_unvalidated, high)
+  refundsTtc : Montant remboursé TTC = 0.00 (EUR, real_unvalidated, high)
+previousKpis : null
+products
+  rows
+    0
+      key : "plat"
+      label : "Plat"
+      code : null
+      category : "Cuisine"
+      rank : 1
+      previousRank : null
+      quantity : Quantité — Plat = 2.000 (count, real_unvalidated, medium)
+      ht : CA HT — Plat = 40.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      ttc : CA TTC — Plat = 44.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      sharePct : Part du CA HT produits — Plat = 57.14 (percent, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      averagePriceTtc : Prix moyen encaissé TTC — Plat = 22.00 (EUR, real_unvalidated, medium)
+      tickets : Tickets — Plat = 1 (count, real_unvalidated, medium)
+      attachRatePct : Taux de présence — Plat = 33.33 (percent, real_unvalidated, medium)
+      compTtc : Offerts TTC — Plat = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountTtc : Remises TTC — Plat = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      previousHt : CA HT période de comparaison — Plat = Donnée manquante (EUR, missing, none)
+        - Aucune vente avec produit sur la période de comparaison : Donnée manquante.
+      previousQuantity : Quantité période de comparaison — Plat = Donnée manquante (count, missing, none)
+        - Aucune vente avec produit sur la période de comparaison : Donnée manquante.
+    1
+      key : "cafe"
+      label : "Café"
+      code : null
+      category : "Boissons"
+      rank : 2
+      previousRank : null
+      quantity : Quantité — Café = 2.000 (count, real_unvalidated, medium)
+      ht : CA HT — Café = 20.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      ttc : CA TTC — Café = 22.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      sharePct : Part du CA HT produits — Café = 28.57 (percent, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      averagePriceTtc : Prix moyen encaissé TTC — Café = 11.00 (EUR, real_unvalidated, medium)
+      tickets : Tickets — Café = 2 (count, real_unvalidated, medium)
+      attachRatePct : Taux de présence — Café = 66.67 (percent, real_unvalidated, medium)
+      compTtc : Offerts TTC — Café = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountTtc : Remises TTC — Café = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      previousHt : CA HT période de comparaison — Café = Donnée manquante (EUR, missing, none)
+        - Aucune vente avec produit sur la période de comparaison : Donnée manquante.
+      previousQuantity : Quantité période de comparaison — Café = Donnée manquante (count, missing, none)
+        - Aucune vente avec produit sur la période de comparaison : Donnée manquante.
+    2
+      key : "vin"
+      label : "Vin"
+      code : null
+      category : null
+      rank : 3
+      previousRank : null
+      quantity : Quantité — Vin = 0.500 (count, real_unvalidated, medium)
+      ht : CA HT — Vin = 10.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      ttc : CA TTC — Vin = 11.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      sharePct : Part du CA HT produits — Vin = 14.29 (percent, real_unvalidated, medium)
+        - 1 ligne sans produit : exclue du classement.
+      averagePriceTtc : Prix moyen encaissé TTC — Vin = 22.00 (EUR, real_unvalidated, medium)
+      tickets : Tickets — Vin = 1 (count, real_unvalidated, medium)
+      attachRatePct : Taux de présence — Vin = 33.33 (percent, real_unvalidated, medium)
+      compTtc : Offerts TTC — Vin = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountTtc : Remises TTC — Vin = 2.20 (EUR, real_unvalidated, medium)
+      previousHt : CA HT période de comparaison — Vin = Donnée manquante (EUR, missing, none)
+        - Aucune vente avec produit sur la période de comparaison : Donnée manquante.
+      previousQuantity : Quantité période de comparaison — Vin = Donnée manquante (count, missing, none)
+        - Aucune vente avec produit sur la période de comparaison : Donnée manquante.
+  coverage : Couverture produits = 80.00 (percent, real_unvalidated, medium)
+    - 1 ligne sans produit : exclue du classement.
+  gone : rien
+  goneCount : 0
+  previousCoverage : null
+heatmap
+  hours
+    0 : 12
+    1 : 13
+    2 : 14
+    3 : 15
+    4 : 16
+    5 : 17
+    6 : 18
+    7 : 19
+    8 : 20
+    9 : 21
+    10 : 22
+    11 : 23
+    12 : 0
+  cells
+    0
+      weekday : 1
+      hour : 12
+      ht : CA HT — Lundi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 12 h = Donnée manquante (count, missing, none)
+    1
+      weekday : 1
+      hour : 13
+      ht : CA HT — Lundi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 13 h = Donnée manquante (count, missing, none)
+    2
+      weekday : 1
+      hour : 14
+      ht : CA HT — Lundi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 14 h = Donnée manquante (count, missing, none)
+    3
+      weekday : 1
+      hour : 15
+      ht : CA HT — Lundi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 15 h = Donnée manquante (count, missing, none)
+    4
+      weekday : 1
+      hour : 16
+      ht : CA HT — Lundi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 16 h = Donnée manquante (count, missing, none)
+    5
+      weekday : 1
+      hour : 17
+      ht : CA HT — Lundi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 17 h = Donnée manquante (count, missing, none)
+    6
+      weekday : 1
+      hour : 18
+      ht : CA HT — Lundi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 18 h = Donnée manquante (count, missing, none)
+    7
+      weekday : 1
+      hour : 19
+      ht : CA HT — Lundi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 19 h = Donnée manquante (count, missing, none)
+    8
+      weekday : 1
+      hour : 20
+      ht : CA HT — Lundi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 20 h = Donnée manquante (count, missing, none)
+    9
+      weekday : 1
+      hour : 21
+      ht : CA HT — Lundi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 21 h = Donnée manquante (count, missing, none)
+    10
+      weekday : 1
+      hour : 22
+      ht : CA HT — Lundi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Lundi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Lundi 22 h = Donnée manquante (count, missing, none)
+    11
+      weekday : 1
+      hour : 23
+      ht : CA HT — Lundi 23 h = 50.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans heure : hors grille.
+      averageHt : CA HT moyen — Lundi 23 h = 50.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans heure : hors grille.
+      tickets : Tickets — Lundi 23 h = 1 (count, real_unvalidated, medium)
+    12
+      weekday : 1
+      hour : 0
+      ht : CA HT — Lundi 00 h = 10.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans heure : hors grille.
+      averageHt : CA HT moyen — Lundi 00 h = 10.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans heure : hors grille.
+      tickets : Tickets — Lundi 00 h = 1 (count, real_unvalidated, medium)
+    13
+      weekday : 2
+      hour : 12
+      ht : CA HT — Mardi 12 h = 0.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans heure : hors grille.
+      averageHt : CA HT moyen — Mardi 12 h = 0.00 (EUR, real_unvalidated, medium)
+        - 1 ligne sans heure : hors grille.
+      tickets : Tickets — Mardi 12 h = 1 (count, real_unvalidated, medium)
+    14
+      weekday : 2
+      hour : 13
+      ht : CA HT — Mardi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 13 h = Donnée manquante (count, missing, none)
+    15
+      weekday : 2
+      hour : 14
+      ht : CA HT — Mardi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 14 h = Donnée manquante (count, missing, none)
+    16
+      weekday : 2
+      hour : 15
+      ht : CA HT — Mardi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 15 h = Donnée manquante (count, missing, none)
+    17
+      weekday : 2
+      hour : 16
+      ht : CA HT — Mardi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 16 h = Donnée manquante (count, missing, none)
+    18
+      weekday : 2
+      hour : 17
+      ht : CA HT — Mardi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 17 h = Donnée manquante (count, missing, none)
+    19
+      weekday : 2
+      hour : 18
+      ht : CA HT — Mardi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 18 h = Donnée manquante (count, missing, none)
+    20
+      weekday : 2
+      hour : 19
+      ht : CA HT — Mardi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 19 h = Donnée manquante (count, missing, none)
+    21
+      weekday : 2
+      hour : 20
+      ht : CA HT — Mardi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 20 h = Donnée manquante (count, missing, none)
+    22
+      weekday : 2
+      hour : 21
+      ht : CA HT — Mardi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 21 h = Donnée manquante (count, missing, none)
+    23
+      weekday : 2
+      hour : 22
+      ht : CA HT — Mardi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 22 h = Donnée manquante (count, missing, none)
+    24
+      weekday : 2
+      hour : 23
+      ht : CA HT — Mardi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 23 h = Donnée manquante (count, missing, none)
+    25
+      weekday : 2
+      hour : 0
+      ht : CA HT — Mardi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mardi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mardi 00 h = Donnée manquante (count, missing, none)
+    26
+      weekday : 3
+      hour : 12
+      ht : CA HT — Mercredi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 12 h = Donnée manquante (count, missing, none)
+    27
+      weekday : 3
+      hour : 13
+      ht : CA HT — Mercredi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 13 h = Donnée manquante (count, missing, none)
+    28
+      weekday : 3
+      hour : 14
+      ht : CA HT — Mercredi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 14 h = Donnée manquante (count, missing, none)
+    29
+      weekday : 3
+      hour : 15
+      ht : CA HT — Mercredi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 15 h = Donnée manquante (count, missing, none)
+    30
+      weekday : 3
+      hour : 16
+      ht : CA HT — Mercredi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 16 h = Donnée manquante (count, missing, none)
+    31
+      weekday : 3
+      hour : 17
+      ht : CA HT — Mercredi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 17 h = Donnée manquante (count, missing, none)
+    32
+      weekday : 3
+      hour : 18
+      ht : CA HT — Mercredi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 18 h = Donnée manquante (count, missing, none)
+    33
+      weekday : 3
+      hour : 19
+      ht : CA HT — Mercredi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 19 h = Donnée manquante (count, missing, none)
+    34
+      weekday : 3
+      hour : 20
+      ht : CA HT — Mercredi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 20 h = Donnée manquante (count, missing, none)
+    35
+      weekday : 3
+      hour : 21
+      ht : CA HT — Mercredi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 21 h = Donnée manquante (count, missing, none)
+    36
+      weekday : 3
+      hour : 22
+      ht : CA HT — Mercredi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 22 h = Donnée manquante (count, missing, none)
+    37
+      weekday : 3
+      hour : 23
+      ht : CA HT — Mercredi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 23 h = Donnée manquante (count, missing, none)
+    38
+      weekday : 3
+      hour : 0
+      ht : CA HT — Mercredi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Mercredi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Mercredi 00 h = Donnée manquante (count, missing, none)
+    39
+      weekday : 4
+      hour : 12
+      ht : CA HT — Jeudi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 12 h = Donnée manquante (count, missing, none)
+    40
+      weekday : 4
+      hour : 13
+      ht : CA HT — Jeudi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 13 h = Donnée manquante (count, missing, none)
+    41
+      weekday : 4
+      hour : 14
+      ht : CA HT — Jeudi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 14 h = Donnée manquante (count, missing, none)
+    42
+      weekday : 4
+      hour : 15
+      ht : CA HT — Jeudi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 15 h = Donnée manquante (count, missing, none)
+    43
+      weekday : 4
+      hour : 16
+      ht : CA HT — Jeudi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 16 h = Donnée manquante (count, missing, none)
+    44
+      weekday : 4
+      hour : 17
+      ht : CA HT — Jeudi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 17 h = Donnée manquante (count, missing, none)
+    45
+      weekday : 4
+      hour : 18
+      ht : CA HT — Jeudi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 18 h = Donnée manquante (count, missing, none)
+    46
+      weekday : 4
+      hour : 19
+      ht : CA HT — Jeudi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 19 h = Donnée manquante (count, missing, none)
+    47
+      weekday : 4
+      hour : 20
+      ht : CA HT — Jeudi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 20 h = Donnée manquante (count, missing, none)
+    48
+      weekday : 4
+      hour : 21
+      ht : CA HT — Jeudi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 21 h = Donnée manquante (count, missing, none)
+    49
+      weekday : 4
+      hour : 22
+      ht : CA HT — Jeudi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 22 h = Donnée manquante (count, missing, none)
+    50
+      weekday : 4
+      hour : 23
+      ht : CA HT — Jeudi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 23 h = Donnée manquante (count, missing, none)
+    51
+      weekday : 4
+      hour : 0
+      ht : CA HT — Jeudi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Jeudi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Jeudi 00 h = Donnée manquante (count, missing, none)
+    52
+      weekday : 5
+      hour : 12
+      ht : CA HT — Vendredi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 12 h = Donnée manquante (count, missing, none)
+    53
+      weekday : 5
+      hour : 13
+      ht : CA HT — Vendredi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 13 h = Donnée manquante (count, missing, none)
+    54
+      weekday : 5
+      hour : 14
+      ht : CA HT — Vendredi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 14 h = Donnée manquante (count, missing, none)
+    55
+      weekday : 5
+      hour : 15
+      ht : CA HT — Vendredi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 15 h = Donnée manquante (count, missing, none)
+    56
+      weekday : 5
+      hour : 16
+      ht : CA HT — Vendredi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 16 h = Donnée manquante (count, missing, none)
+    57
+      weekday : 5
+      hour : 17
+      ht : CA HT — Vendredi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 17 h = Donnée manquante (count, missing, none)
+    58
+      weekday : 5
+      hour : 18
+      ht : CA HT — Vendredi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 18 h = Donnée manquante (count, missing, none)
+    59
+      weekday : 5
+      hour : 19
+      ht : CA HT — Vendredi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 19 h = Donnée manquante (count, missing, none)
+    60
+      weekday : 5
+      hour : 20
+      ht : CA HT — Vendredi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 20 h = Donnée manquante (count, missing, none)
+    61
+      weekday : 5
+      hour : 21
+      ht : CA HT — Vendredi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 21 h = Donnée manquante (count, missing, none)
+    62
+      weekday : 5
+      hour : 22
+      ht : CA HT — Vendredi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 22 h = Donnée manquante (count, missing, none)
+    63
+      weekday : 5
+      hour : 23
+      ht : CA HT — Vendredi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 23 h = Donnée manquante (count, missing, none)
+    64
+      weekday : 5
+      hour : 0
+      ht : CA HT — Vendredi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Vendredi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Vendredi 00 h = Donnée manquante (count, missing, none)
+    65
+      weekday : 6
+      hour : 12
+      ht : CA HT — Samedi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 12 h = Donnée manquante (count, missing, none)
+    66
+      weekday : 6
+      hour : 13
+      ht : CA HT — Samedi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 13 h = Donnée manquante (count, missing, none)
+    67
+      weekday : 6
+      hour : 14
+      ht : CA HT — Samedi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 14 h = Donnée manquante (count, missing, none)
+    68
+      weekday : 6
+      hour : 15
+      ht : CA HT — Samedi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 15 h = Donnée manquante (count, missing, none)
+    69
+      weekday : 6
+      hour : 16
+      ht : CA HT — Samedi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 16 h = Donnée manquante (count, missing, none)
+    70
+      weekday : 6
+      hour : 17
+      ht : CA HT — Samedi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 17 h = Donnée manquante (count, missing, none)
+    71
+      weekday : 6
+      hour : 18
+      ht : CA HT — Samedi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 18 h = Donnée manquante (count, missing, none)
+    72
+      weekday : 6
+      hour : 19
+      ht : CA HT — Samedi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 19 h = Donnée manquante (count, missing, none)
+    73
+      weekday : 6
+      hour : 20
+      ht : CA HT — Samedi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 20 h = Donnée manquante (count, missing, none)
+    74
+      weekday : 6
+      hour : 21
+      ht : CA HT — Samedi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 21 h = Donnée manquante (count, missing, none)
+    75
+      weekday : 6
+      hour : 22
+      ht : CA HT — Samedi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 22 h = Donnée manquante (count, missing, none)
+    76
+      weekday : 6
+      hour : 23
+      ht : CA HT — Samedi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 23 h = Donnée manquante (count, missing, none)
+    77
+      weekday : 6
+      hour : 0
+      ht : CA HT — Samedi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Samedi 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Samedi 00 h = Donnée manquante (count, missing, none)
+    78
+      weekday : 7
+      hour : 12
+      ht : CA HT — Dimanche 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 12 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 12 h = Donnée manquante (count, missing, none)
+    79
+      weekday : 7
+      hour : 13
+      ht : CA HT — Dimanche 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 13 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 13 h = Donnée manquante (count, missing, none)
+    80
+      weekday : 7
+      hour : 14
+      ht : CA HT — Dimanche 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 14 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 14 h = Donnée manquante (count, missing, none)
+    81
+      weekday : 7
+      hour : 15
+      ht : CA HT — Dimanche 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 15 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 15 h = Donnée manquante (count, missing, none)
+    82
+      weekday : 7
+      hour : 16
+      ht : CA HT — Dimanche 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 16 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 16 h = Donnée manquante (count, missing, none)
+    83
+      weekday : 7
+      hour : 17
+      ht : CA HT — Dimanche 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 17 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 17 h = Donnée manquante (count, missing, none)
+    84
+      weekday : 7
+      hour : 18
+      ht : CA HT — Dimanche 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 18 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 18 h = Donnée manquante (count, missing, none)
+    85
+      weekday : 7
+      hour : 19
+      ht : CA HT — Dimanche 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 19 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 19 h = Donnée manquante (count, missing, none)
+    86
+      weekday : 7
+      hour : 20
+      ht : CA HT — Dimanche 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 20 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 20 h = Donnée manquante (count, missing, none)
+    87
+      weekday : 7
+      hour : 21
+      ht : CA HT — Dimanche 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 21 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 21 h = Donnée manquante (count, missing, none)
+    88
+      weekday : 7
+      hour : 22
+      ht : CA HT — Dimanche 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 22 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 22 h = Donnée manquante (count, missing, none)
+    89
+      weekday : 7
+      hour : 23
+      ht : CA HT — Dimanche 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 23 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 23 h = Donnée manquante (count, missing, none)
+    90
+      weekday : 7
+      hour : 0
+      ht : CA HT — Dimanche 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      averageHt : CA HT moyen — Dimanche 00 h = Donnée manquante (EUR, missing, none)
+        - Aucune vente dans ce créneau.
+      tickets : Tickets — Dimanche 00 h = Donnée manquante (count, missing, none)
+  byWeekday
+    0
+      weekday : 1
+      label : "Lundi"
+      ht : CA HT — Lundi = 60.00 (EUR, real_unvalidated, high)
+      days : Jours de vente — Lundi = 1 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Lundi = 60.00 (EUR, real_unvalidated, high)
+      tickets : Tickets — Lundi = 2 (count, real_unvalidated, high)
+    1
+      weekday : 2
+      label : "Mardi"
+      ht : CA HT — Mardi = 10.00 (EUR, real_unvalidated, high)
+      days : Jours de vente — Mardi = 1 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Mardi = 10.00 (EUR, real_unvalidated, high)
+      tickets : Tickets — Mardi = 2 (count, real_unvalidated, high)
+    2
+      weekday : 3
+      label : "Mercredi"
+      ht : CA HT — Mercredi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un mercredi.
+      days : Jours de vente — Mercredi = 0 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Mercredi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un mercredi.
+      tickets : Tickets — Mercredi = Donnée manquante (count, missing, none)
+    3
+      weekday : 4
+      label : "Jeudi"
+      ht : CA HT — Jeudi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un jeudi.
+      days : Jours de vente — Jeudi = 0 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Jeudi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un jeudi.
+      tickets : Tickets — Jeudi = Donnée manquante (count, missing, none)
+    4
+      weekday : 5
+      label : "Vendredi"
+      ht : CA HT — Vendredi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un vendredi.
+      days : Jours de vente — Vendredi = 0 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Vendredi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un vendredi.
+      tickets : Tickets — Vendredi = Donnée manquante (count, missing, none)
+    5
+      weekday : 6
+      label : "Samedi"
+      ht : CA HT — Samedi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un samedi.
+      days : Jours de vente — Samedi = 0 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Samedi = Donnée manquante (EUR, missing, none)
+        - Aucune vente un samedi.
+      tickets : Tickets — Samedi = Donnée manquante (count, missing, none)
+    6
+      weekday : 7
+      label : "Dimanche"
+      ht : CA HT — Dimanche = Donnée manquante (EUR, missing, none)
+        - Aucune vente un dimanche.
+      days : Jours de vente — Dimanche = 0 (count, real_unvalidated, high)
+      averageHt : CA HT moyen — Dimanche = Donnée manquante (EUR, missing, none)
+        - Aucune vente un dimanche.
+      tickets : Tickets — Dimanche = Donnée manquante (count, missing, none)
+  max : "50.00"
+  coverage : Couverture horaire = 80.00 (percent, real_unvalidated, medium)
+    - 1 ligne sans heure : hors grille.
+services
+  rows : rien
+  coverage : Couverture = Donnée manquante (percent, missing, none)
+    - Votre fichier de caisse ne donne pas cette information : il faut la colonne « service » ou « heure » avec des horaires de service réglés (Ventes › Formats acceptés).
+servers
+  rows
+    0
+      key : "eva m"
+      label : "Eva M"
+      ht : CA HT — Eva M = 50.00 (EUR, real_unvalidated, high)
+      ttc : CA TTC — Eva M = 55.00 (EUR, real_unvalidated, high)
+      sharePct : Part du CA HT — Eva M = 71.43 (percent, real_unvalidated, high)
+      tickets : Tickets — Eva M = 1 (count, real_unvalidated, high)
+      covers : Couverts — Eva M = 1 (count, real_unvalidated, high)
+      averageTicketTtc : Ticket moyen TTC — Eva M = 55.00 (EUR, real_unvalidated, high)
+      averageCoverTtc : Dépense par couvert TTC — Eva M = 55.00 (EUR, real_unvalidated, medium)
+      items : Articles — Eva M = 3.000 (count, real_unvalidated, high)
+      itemsPerTicket : Articles par ticket — Eva M = 3.00 (count, real_unvalidated, high)
+      discountTtc : Remises TTC — Eva M = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      compTtc : Offerts TTC — Eva M = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountRatePct : Taux de remise — Eva M = Donnée manquante (percent, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      refundLines : Lignes négatives — Eva M = 0 (count, real_unvalidated, high)
+      days : Jours de vente — Eva M = 1 (count, real_unvalidated, high)
+      averageHtPerDay : CA HT moyen par jour de vente — Eva M = 50.00 (EUR, real_unvalidated, high)
+    1
+      key : "eva"
+      label : "Eva"
+      ht : CA HT — Eva = 10.00 (EUR, real_unvalidated, high)
+      ttc : CA TTC — Eva = 11.00 (EUR, real_unvalidated, high)
+      sharePct : Part du CA HT — Eva = 14.29 (percent, real_unvalidated, high)
+      tickets : Tickets — Eva = 1 (count, real_unvalidated, high)
+      covers : Couverts — Eva = Donnée manquante (count, missing, none)
+        - Couverts absents : Donnée manquante.
+      averageTicketTtc : Ticket moyen TTC — Eva = 11.00 (EUR, real_unvalidated, high)
+      averageCoverTtc : Dépense par couvert TTC — Eva = Donnée manquante (EUR, missing, none)
+        - Couverts absents : Donnée manquante.
+      items : Articles — Eva = 1.000 (count, real_unvalidated, high)
+      itemsPerTicket : Articles par ticket — Eva = 1.00 (count, real_unvalidated, high)
+      discountTtc : Remises TTC — Eva = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      compTtc : Offerts TTC — Eva = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountRatePct : Taux de remise — Eva = Donnée manquante (percent, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      refundLines : Lignes négatives — Eva = 0 (count, real_unvalidated, high)
+      days : Jours de vente — Eva = 1 (count, real_unvalidated, high)
+      averageHtPerDay : CA HT moyen par jour de vente — Eva = 10.00 (EUR, real_unvalidated, high)
+    2
+      key : "leo"
+      label : "Léo"
+      ht : CA HT — Léo = 10.00 (EUR, real_unvalidated, high)
+      ttc : CA TTC — Léo = 11.00 (EUR, real_unvalidated, high)
+      sharePct : Part du CA HT — Léo = 14.28 (percent, real_unvalidated, high)
+      tickets : Tickets — Léo = 1 (count, real_unvalidated, high)
+      covers : Couverts — Léo = Donnée manquante (count, missing, none)
+        - Couverts absents : Donnée manquante.
+      averageTicketTtc : Ticket moyen TTC — Léo = 11.00 (EUR, real_unvalidated, high)
+      averageCoverTtc : Dépense par couvert TTC — Léo = Donnée manquante (EUR, missing, none)
+        - Couverts absents : Donnée manquante.
+      items : Articles — Léo = 0.500 (count, real_unvalidated, high)
+      itemsPerTicket : Articles par ticket — Léo = 0.50 (count, real_unvalidated, high)
+      discountTtc : Remises TTC — Léo = 2.20 (EUR, real_unvalidated, high)
+      compTtc : Offerts TTC — Léo = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountRatePct : Taux de remise — Léo = 16.67 (percent, real_unvalidated, high)
+      refundLines : Lignes négatives — Léo = 0 (count, real_unvalidated, high)
+      days : Jours de vente — Léo = 1 (count, real_unvalidated, high)
+      averageHtPerDay : CA HT moyen par jour de vente — Léo = 10.00 (EUR, real_unvalidated, high)
+    3
+      key : "inconnu"
+      label : "Inconnu"
+      ht : CA HT — Inconnu = 0.00 (EUR, real_unvalidated, high)
+      ttc : CA TTC — Inconnu = 0.00 (EUR, real_unvalidated, high)
+      sharePct : Part du CA HT — Inconnu = 0.00 (percent, real_unvalidated, high)
+      tickets : Tickets — Inconnu = 1 (count, real_unvalidated, high)
+      covers : Couverts — Inconnu = Donnée manquante (count, missing, none)
+        - Couverts absents : Donnée manquante.
+      averageTicketTtc : Ticket moyen TTC — Inconnu = 0.00 (EUR, real_unvalidated, high)
+      averageCoverTtc : Dépense par couvert TTC — Inconnu = Donnée manquante (EUR, missing, none)
+        - Couverts absents : Donnée manquante.
+      items : Articles — Inconnu = Donnée manquante (count, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « quantite » sur chaque ligne (Ventes › Formats acceptés).
+      itemsPerTicket : Articles par ticket — Inconnu = Donnée manquante (count, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « quantite » sur chaque ligne (Ventes › Formats acceptés).
+      discountTtc : Remises TTC — Inconnu = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      compTtc : Offerts TTC — Inconnu = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountRatePct : Taux de remise — Inconnu = Donnée manquante (percent, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      refundLines : Lignes négatives — Inconnu = 0 (count, real_unvalidated, high)
+      days : Jours de vente — Inconnu = 1 (count, real_unvalidated, high)
+      averageHtPerDay : CA HT moyen par jour de vente — Inconnu = 0.00 (EUR, real_unvalidated, high)
+  coverage : Couverture = 100.00 (percent, real_unvalidated, high)
+serverHidden : false
+tables
+  rows
+    0
+      key : "4"
+      label : "4"
+      ht : CA HT — 4 = 40.00 (EUR, real_unvalidated, low)
+        - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+      ttc : CA TTC — 4 = 44.00 (EUR, real_unvalidated, low)
+        - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+      sharePct : Part du CA HT — 4 = 100.00 (percent, real_unvalidated, low)
+        - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+      tickets : Tickets — 4 = 1 (count, real_unvalidated, low)
+      covers : Couverts — 4 = 1 (count, real_unvalidated, low)
+      averageTicketTtc : Ticket moyen TTC — 4 = 44.00 (EUR, real_unvalidated, low)
+      averageCoverTtc : Dépense par couvert TTC — 4 = 44.00 (EUR, real_unvalidated, medium)
+      items : Articles — 4 = 2.000 (count, real_unvalidated, low)
+      itemsPerTicket : Articles par ticket — 4 = 2.00 (count, real_unvalidated, low)
+      discountTtc : Remises TTC — 4 = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      compTtc : Offerts TTC — 4 = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountRatePct : Taux de remise — 4 = Donnée manquante (percent, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      refundLines : Lignes négatives — 4 = 0 (count, real_unvalidated, low)
+      days : Services occupés — 4 = 1 (count, real_unvalidated, low)
+      averageHtPerDay : CA HT moyen par occurrence — 4 = 40.00 (EUR, real_unvalidated, low)
+      occupations : Services occupés — 4 = 1 (count, real_unvalidated, low)
+      rotation : Rotation — table 4 = 1.00 (count, real_unvalidated, low)
+        - Un ticket partagé ou transféré entre tables compte pour chaque table.
+  coverage : Couverture = 57.14 (percent, real_unvalidated, low)
+    - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+  rotation : Rotation moyenne des tables = 1.00 (count, real_unvalidated, low)
+channels
+  rows
+    0
+      key : "sur_place"
+      label : "Sur place"
+      ht : CA HT — Sur place = 40.00 (EUR, real_unvalidated, low)
+        - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+      ttc : CA TTC — Sur place = 44.00 (EUR, real_unvalidated, low)
+        - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+      sharePct : Part du CA HT — Sur place = 100.00 (percent, real_unvalidated, low)
+        - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+      tickets : Tickets — Sur place = 1 (count, real_unvalidated, low)
+      covers : Couverts — Sur place = 1 (count, real_unvalidated, low)
+      averageTicketTtc : Ticket moyen TTC — Sur place = 44.00 (EUR, real_unvalidated, low)
+      averageCoverTtc : Dépense par couvert TTC — Sur place = 44.00 (EUR, real_unvalidated, medium)
+      items : Articles — Sur place = 2.000 (count, real_unvalidated, low)
+      itemsPerTicket : Articles par ticket — Sur place = 2.00 (count, real_unvalidated, low)
+      discountTtc : Remises TTC — Sur place = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      compTtc : Offerts TTC — Sur place = Donnée manquante (EUR, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « offert_ttc » (Ventes › Formats acceptés).
+      discountRatePct : Taux de remise — Sur place = Donnée manquante (percent, missing, none)
+        - Votre fichier de caisse ne donne pas cette information : il faut la colonne « remise_ttc » (Ventes › Formats acceptés).
+      refundLines : Lignes négatives — Sur place = 0 (count, real_unvalidated, low)
+      days : Jours de vente — Sur place = 1 (count, real_unvalidated, low)
+      averageHtPerDay : CA HT moyen par jour de vente — Sur place = 40.00 (EUR, real_unvalidated, low)
+  coverage : Couverture = 57.14 (percent, real_unvalidated, low)
+    - 42,86 % du CA HT sans cette information (« Non renseigné ») : exclu de ce tableau.
+options
+  services : rien
+  servers
+    0 : "Eva"
+    1 : "Eva M"
+    2 : "Inconnu"
+    3 : "Léo"
+  channels
+    0 : "sur_place"
+  tables
+    0 : "4"
