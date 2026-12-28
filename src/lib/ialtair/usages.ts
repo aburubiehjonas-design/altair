@@ -134,6 +134,17 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 156.
+  {
+    si: [/^quand arrive l argent des titres restaurant$/],
+    dit: {
+      titre: "L'argent des titres-restaurant",
+      texte:
+        "Je ne connais pas la date : elle dépend de chaque émetteur et de la façon dont le titre a été payé. Une carte titre-restaurant est en général versée en quelques jours, comme une carte bancaire. Un titre papier n'est payé qu'après votre envoi : regroupez-les et envoyez-les chaque semaine. Le délai et la commission sont écrits dans le contrat de chaque émetteur. Vérifiez ensuite l'arrivée sur la banque.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
   // Tour 155.
   {
     si: [/^salarie qui veut travailler le dimanche$/],
@@ -579,7 +590,7 @@ const USAGES: readonly RegleDite[] = [
       mots("clients?|clientes?|passants?|quelqu un|enfant"),
       mots("tombe|tombent|glisse\\w*|chute\\w*|blesse\\w*|fait mal|se brule"),
     ],
-    sauf: mots("combien|serveu\\w+|cuisini\\w+|salariee?s?"),
+    sauf: mots("pourboires?|combien|serveu\\w+|cuisini\\w+|salariee?s?"),
     dit: {
       titre: "Un client qui se blesse chez vous",
       texte:
@@ -7234,7 +7245,7 @@ const USAGES: readonly RegleDite[] = [
     ],
     // « Qui appeler ? » demande un numéro, et non une liste (CA15-177).
     sauf: mots(
-      "combien|(?<!(?:appelle|appeler|previens|prevenir|contacte|contacter) )qui(?! (?:appeler|j appelle|appelle|on appelle|appelle t on|je dois appeler|dois je appeler|faut il appeler|il faut appeler|prevenir|je previens|contacter|je contacte)(?= |$))|liste",
+      "pourboires?|gliss\\w+ (?:un |une |des |son |sa |le |la )(?:billets?|mot|pieces?|carte|lettre|note|numero)|combien|(?<!(?:appelle|appeler|previens|prevenir|contacte|contacter) )qui(?! (?:appeler|j appelle|appelle|on appelle|appelle t on|je dois appeler|dois je appeler|faut il appeler|il faut appeler|prevenir|je previens|contacter|je contacte)(?= |$))|liste",
     ),
     dit: {
       titre: "Un client blessé",

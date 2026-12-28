@@ -3597,6 +3597,33 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // Tour 156.
+  {
+    mots: seule(
+      "(?:je |on )?risque (?:quoi|combien|une amende|gros)|(?:c est )?quelles? (?:amende|sanctions?|risques?)",
+    ),
+    dite: /(?<= |^)(?:sans contrat|(?:non|pas) declaree?s?|sans (?:le |la |les )?declarer|au noir|sans dpae)(?= |$)/,
+    question: "risque du travail dissimule",
+  },
+  {
+    mots: seule(
+      "(?:ca |je |on |j )?(?:vais |va )?(?:perds?|perdre|perdrais|couterait|coute|fait perdre)(?: de)? (?:combien|quoi)|combien (?:je |on |ca me )?(?:perds?|perdrais|coute|rapporte)",
+    ),
+    dite: /(?=.*(?<= |^)(?:arreter|quitter|stopper|supprimer)(?= |$)).*(?<= |^)(?:livraisons?|uber eats|deliveroo)(?= |$)/,
+    question: "ventes en livraison",
+  },
+  {
+    mots: seule(
+      "(?:les )?heures? (?:en plus|sup|supplementaires?|au dela)(?: (?:je |on )?(?:les |la )?(?:paie|paye|dois payer|payees?|c est)? ?combien| comment)?|(?:et )?au dela",
+    ),
+    dite: /(?=.*(?<= |^)heures?(?= |$)).*(?<= |^)(?:temps plein|temps complet|35 ?h|39 ?h)(?= |$)/,
+    question: "heures supplementaires payees combien",
+  },
+  {
+    mots: seule("(?:et |meme )?(?:pour )?(?:un |les |des )?chiens? (?:guides?|d aveugle|d assistance)"),
+    dite: /(?<= |^)(?:chiens?|animaux|animal)(?= |$)/,
+    question: "refuser un chien guide",
+  },
   // Tour 155.
   {
     mots: seule("(?:les |un |des )?(?:gros )?billets?(?: de (\\d+)(?: euros?| €)?)?"),

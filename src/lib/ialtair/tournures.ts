@@ -2430,6 +2430,31 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
   ],
+  // Tour 156. « La meilleure période pour des travaux ? » : la semaine où l'on perd le moins de ventes.
+  [
+    /^(?:quelle est |c est quoi |quelle )?(?:la |ma )?(?:meilleure|bonne) (?:periode|semaine|moment|date) (?:de l annee )?pour (?:faire (?:des |les |mes )?travaux|fermer(?: le restaurant)?|(?:prendre |mes |des |nos )*(?:conges|vacances))$|^(?:quelle est |quelle a ete )?(?:la |ma )?semaine (?:la )?plus (?:calme|faible|creuse|basse)(?: de l annee| cette annee)?$/,
+    "quelle a ete ma pire semaine cette annee",
+  ],
+  [
+    /^combien de (?:repas|couverts|personnes) (?:est ce que )?(?:je |on )(?:sers?|fais|fait) (?:par|chaque) jour$/,
+    "couverts par jour en moyenne",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux |peut )(?:garder|faire|prendre|embaucher|avoir) )?(?:un |une |mon |ma )?(?:(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|employee?) en )?cdd (?:de |pendant |sur |pour )?(?:\d+|un|deux|trois|quatre) (?:ans?|annees?|mois)(?: (?:c est |est ce )?(?:possible|legal|permis|autorise))?$/,
+    "duree maximale d un cdd",
+  ],
+  [
+    /^(?:un |une |le |la |des |les )?clients? (?:a |ont |m a |nous a )?(?:laisse|glisse|mis|donne|ajoute|paye)\w* (?:(?:un |des |le |son )?pourboires?(?: (?:sur|par|avec|en|dans) (?:la |sa |l )?(?:carte|cb|carte bleue|addition|note|especes))?|(?:un |des )(?:billets?|pieces?) (?:dans|sous|sur|avec) (?:la |l |le )?(?:addition|note|table|assiette|ticket))$/,
+    "je peux garder les pourboires",
+  ],
+  [
+    /^(?:quand |a quelle date |dans combien de temps )(?:est ce qu ?e? ?)?(?:je |on )?(?:touche|recois|recoit|recupere|sont payes?|arrivent?)(?: (?:l |mon )?argent)?(?: (?:de |des |les |mes ))?(?:tickets?|titres?|cartes?) (?:restaurants?|restos?)$/,
+    "quand arrive l argent des titres restaurant",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:faire )?signer (?:un |une |des |le |les |mes )?(?:contrats?|avenants?|documents?) (?:sur|avec|a|par) (?:une |la |un |le )?(?:tablette|telephone|distance|internet|ordinateur|mail|ligne)$|^(?:faire signer (?:un |des )?contrats? a distance|signature electronique(?: d un contrat)?)$/,
+    "comment faire signer un contrat",
+  ],
   // Tour 155. « Mon plus gros mois de l'année » : un mois à trouver, et non le total de l'année.
   [
     /^(?:quel est |c est quoi |quel a ete )?(?:mon |le )?plus (gros|fort|grand|petit|faible) mois((?: (?:de |d )(?:l |cette )?annee(?: derniere)?)?)$/,
