@@ -578,7 +578,7 @@ export function memeCalcul(ecrit: string, dite: string): string | null {
 
 /** Le prix de carte : 20 % de TVA pour un verre d'alcool, 10 % pour le reste. */
 const ttcDe = (ht: Money, q: string): string => {
-  const tva = ALCOOL.test(q) ? "20" : "10";
+  const tva = tvaDe(q);
   return `${formatEUR(ht.mul(new D(tva).div(100).plus(1)).round())} TTC avec une TVA de ${tva} %`;
 };
 
@@ -593,6 +593,11 @@ export interface Calcul {
 /** Vendu à 20 % de TVA, et non à 10 % comme un plat. */
 const ALCOOL =
   /(?<= |^)(?:vins?|bieres?|champagnes?|cocktails?|alcools?|whiskys?|rhums?|vodkas?|gins?|cidres?|aperitifs?|digestifs?)(?= |$)/;
+
+/** Une bouteille est du vin, sauf si la question nomme de l'eau ou un soda. */
+const SANS_ALCOOL = /(?<= |^)(?:eau|sodas?|jus|coca|limonade|huile|lait|sirop|the)(?= |$)/;
+const tvaDe = (q: string) =>
+  ALCOOL.test(q) || (/(?<= |^)bouteilles?(?= |$)/.test(q) && !SANS_ALCOOL.test(q)) ? "20" : "10";
 
 /** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
 export function calculer(texte: string): Calcul | null {
@@ -673,6 +678,19 @@ export function calculer(texte: string): Calcul | null {
   m ??= new RegExp(
     `(?:achete\\w*|achat|paye\\w*|paie)(?: a| de| est)? ${NOMBRE}(?=.*(?:vendu\\w*|vente|vends?|revends?|revendu\\w*)(?: a| de| est)? \\d)`,
   ).exec(q);
+  // « Je vends 30 € un produit acheté 9 € » : les mêmes deux prix, dans l'autre ordre.
+  m ??= new RegExp(`(?<= |^)(?:re)?vends?(?: a)? \\d.* (?:achete\\w*|paye\\w*)(?: a)? ${NOMBRE}(?: €)?(?= |$)`).exec(q);
+  // « Une bouteille à 30 € achetée 9 » : le prix de vente vient d'abord, sans le mot « vendu ».
+  const deuxPrix =
+    m || /(?<= |^)(?:vend|revend)/.test(q)
+      ? null
+      : new RegExp(
+          `(?<= |^)((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a ${NOMBRE}(?: €)? (?:que j ai |qu on a )?(?:achetee?|payee?)(?: a)? ${NOMBRE}(?: €)?$`,
+        ).exec(q);
+  if (deuxPrix) {
+    q = `${q.slice(0, deuxPrix.index)}${deuxPrix[1]}vendu ${deuxPrix[2]} €`;
+    m = [deuxPrix[3]!, deuxPrix[3]!] as unknown as RegExpExecArray;
+  }
   // « Un burger à 4 € de coût ».
   m ??= new RegExp(`${NOMBRE}(?: €)? de cout`).exec(q);
   if (m) {
@@ -688,7 +706,7 @@ export function calculer(texte: string): Calcul | null {
     if (vendu && !cout.isZero()) {
       // Un prix de carte s'entend TTC : lu HT sans le dire, il gonflerait la marge de la TVA.
       const ttc = vendu[2] !== "ht";
-      const tva = ALCOOL.test(q) ? "20" : "10";
+      const tva = tvaDe(q);
       const prix = Money.of(lire(vendu[1]!));
       const ht = ttc ? prix.div(new D(tva).div(100).plus(1)).round() : prix;
       if (ht.isZero()) return null;

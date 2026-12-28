@@ -1796,6 +1796,7 @@ const COURANTS: ReadonlySet<string> = new Set([
   "nul",
   "nulle",
   "voleur",
+  "volent",
   "cambrioleur",
   "cambrioleurs",
   "enfui",

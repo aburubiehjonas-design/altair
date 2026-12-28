@@ -93,8 +93,12 @@ export const nomsDe = (f: Filtre) =>
   f.fournisseurs.length > 2 ? `${f.fournisseurs.length} fournisseurs` : f.fournisseurs.join(" et ");
 
 export function fournisseurInconnu(sujet: "achats" | "a_payer" | "livraisons", d: Demande, nom: string): Bloc {
+  // « Combien j'ai payé Karim en novembre ? » : peut-être une personne de l'équipe, dont la paie reste dans sa fiche.
+  const personne = /(?<= |^)(?:paye|verse|donne)(?= |$)/.test(d.ecrit)
+    ? " Si c'est une personne de l'équipe, sa paie est dans sa fiche, ouverte aux comptes qui en ont le droit."
+    : "";
   return blocChiffres(sujet, d, null, {
-    texte: `Je ne trouve pas de fournisseur « ${nom} » dans votre liste : je préfère ne pas donner le total à la place.`,
+    texte: `Je ne trouve pas de fournisseur « ${nom} » dans votre liste : je préfère ne pas donner le total à la place.${personne}`,
     portee: null,
     chiffres: [],
     certitude: "absente",
