@@ -21,9 +21,11 @@ const [DARK_SPOT, DARK_PAGE] = [140, 110];
 const [SHADE_PAGES, SHADE_DPI] = [200, 18];
 
 /** Pages au fond sombre (menu, plaquette) : un filigrane foncé ne s'y verrait pas. */
-async function darkPages(dir: string, pdf: string, pages: number[]): Promise<Set<number>> {
+export async function darkPages(dir: string, pdf: string, pages: number[]): Promise<Set<number>> {
   const dark = new Set<number>();
-  const seen = pages.slice(0, SHADE_PAGES);
+  // Long document : des pages régulièrement espacées, chacune donnant son ton à celles qui la suivent.
+  const step = Math.ceil(pages.length / SHADE_PAGES);
+  const seen = pages.filter((_, i) => i % step === 0);
   for (let from = 0; from < seen.length; from += 20) {
     const shown = await renderPages(dir, pdf, pageRuns(seen.slice(from, from + 20)), SHADE_DPI, true).catch(
       logged("altair-pdf.filigrane.fond", null),
@@ -31,7 +33,7 @@ async function darkPages(dir: string, pdf: string, pages: number[]): Promise<Set
     for (const [n, page] of shown ?? [])
       if (shadeOf(page, 1, { x0: 0, y0: 0, x1: page.width, y1: page.height }) < DARK_PAGE) dark.add(n);
   }
-  return dark;
+  return new Set(pages.filter((_, i) => dark.has(pages[i - (i % step)]!)));
 }
 
 export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
