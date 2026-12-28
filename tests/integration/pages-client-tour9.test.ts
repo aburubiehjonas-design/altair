@@ -31,7 +31,7 @@ const byEmail = (email: string) => db.select().from(schema.customers).where(eq(s
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Tour neuf");
+  A = await makeTenant("Tour neuf", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Neuf SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Neuf" })).id;
   await db.update(schema.establishments).set({ contactPhone: "+33100000000" }).where(eq(schema.establishments.id, est));

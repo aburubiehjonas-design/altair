@@ -31,8 +31,8 @@ const tb = (label: string, x: number) => ({
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Garde");
-  B = await makeTenant("Voisin");
+  A = await makeTenant("Garde", "owner", ["haccp", "rh", "achats", "marketing"]);
+  B = await makeTenant("Voisin", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Garde SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   // Soir après minuit : 19 h – 01 h, le samedi seulement ; 4 couverts par créneau.
