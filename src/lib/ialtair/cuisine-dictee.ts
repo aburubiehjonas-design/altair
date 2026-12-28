@@ -15,7 +15,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `combien de receptions controlees ${m[1] === "ce midi" ? "ce matin" : m[1]}`,
   ],
   [
-    /^(?:quels? |les )?produits? a (?:consommer|utiliser|finir|passer)(?: (?:pour|d ici|avant))? demain$/,
+    /^(?:quels? |les )?produits? a (?:consommer|utiliser|finir|passer)(?: (?:pour|d ici|avant))? (?:demain|rapidement|vite)$/,
     () => "quels produits expirent demain",
   ],
   [
@@ -43,9 +43,10 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     ),
     (m) => `quels refroidissements ont ete rates${m[1] ? ` ${m[1]}` : ""}`,
   ],
+  // « d'hygiène » a déjà sa réponse : seul « de l'hygiène » manquait.
   [
-    /^(?:le |notre |mon |c est quand )?(?:le )?(?:prochain )?(?:controle|inspection|visite) (?:de l |d |de la |du |des )?(?:hygiene|ddpp|inspecteurs?|services? veterinaires?) (?:c est |est |sera |passe )?quand$/,
-    () => "quand passe l inspecteur de l hygiene",
+    /^(?:le |notre |mon |c est quand )?(?:le )?(?:prochain )?(?:controle|inspection|visite) de l hygiene (?:c est |est |sera |passe )?quand$/,
+    () => "le controle d hygiene c est quand",
   ],
   [
     /^(?:combien de|quels?) lots? (?:de |d )(?!.*(?:rappel|expir|perim|depass|ouvert|entame|jete|perdu|controle|recu|livre|vend|stock|bientot|proche))([a-z]+(?: [a-z]+){0,2}?)(?: (?:on a|a t on|avons nous|nous avons|j ai|ai je|avez vous))?$/,

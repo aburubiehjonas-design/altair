@@ -1014,6 +1014,14 @@ export const LIMITES: readonly {
     lien: { href: "/haccp/actions-correctives", label: "Voir les écarts" },
   },
   {
+    // Donnait les couverts (C01-504).
+    mots: /^(?:combien de|quels) lots? (?:avons nous|a t on|on a|j ai|ai je)(?: en (?:stock|cuisine))?$/,
+    titre: "Vos lots",
+    texte:
+      "Je ne compte pas tous vos lots d'un coup. Je sais retrouver ceux d'un produit : demandez « Quels lots de saumon a-t-on reçus ? ». Les autres sont dans la traçabilité.",
+    lien: { href: "/haccp/tracabilite", label: "Voir la traçabilité" },
+  },
+  {
     // Donnait le chiffre d'affaires (C01-502).
     mots: /^(?:qu est ce qu |quoi |quels? (?:plats?|produits?|lots?) )?(?:on a|a t on|j ai|ai je|nous avons|est ce qu on a|ont ete|a ete) (?:deja )?(?:congelee?s?|surgelee?s?)(?: quoi)?(?: (?:hier|aujourd hui|ce matin|cette semaine|ce mois(?: ci)?))?$|^(?:les |mes |la liste des )?(?:congelations?|produits? congelee?s?)$|^ou (?:est |sont )?(?:notee?s?|on note) ce qu on (?:congele|a congele)$/,
     titre: "Produits congelés sur place",

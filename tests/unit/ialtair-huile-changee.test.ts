@@ -6,8 +6,9 @@ describe("huile changée, écrite en action corrective (C01-497)", () => {
     "Huile changée",
     "huile du bac changée",
     "L'huile a été remplacée",
-    "Changement d'huile",
+    "Changement d'huile effectué",
     "On a changé l'huile",
+    "Huile changée tout de suite",
   ])("oui : %s", (a) => expect(huileChangee(a)).toBe(true));
   it.each([
     null,
@@ -16,5 +17,15 @@ describe("huile changée, écrite en action corrective (C01-497)", () => {
     "Huile changée demain",
     "Thermostat baissé",
     "Changer l'huile",
+    // CA01-13 : prévu, ou fait avant le contrôle.
+    "Changement d'huile",
+    "Changement d'huile ce soir",
+    "Changement d'huile à faire",
+    "Je change l'huile après le service",
+    "Huile neuve commandée",
+    "Huile changée hier",
+    "Huile changée lundi",
+    "Huile bientôt changée",
+    "Huile changée ?",
   ])("non : %s", (a) => expect(huileChangee(a)).toBe(false));
 });

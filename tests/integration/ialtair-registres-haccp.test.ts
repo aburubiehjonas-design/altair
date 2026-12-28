@@ -678,6 +678,7 @@ describe("registres remplis", () => {
       for (const q of ["Qu'est-ce qu'on a congelé ?", "On a congelé quoi hier ?"])
         expect((await dire(q)).titre).toBe("Produits congelés sur place");
       expect((await dire("Quel jour on a eu le plus d'écarts ?")).titre).toBe("Écarts par jour");
+      expect((await dire("Combien de lots avons-nous ?")).titre).toBe("Vos lots");
     });
     it("la fin et le contact d'un contrat (C01-416)", async () => {
       expect((await dire("Le contrat du labo se termine quand ?")).texte).toBe(
