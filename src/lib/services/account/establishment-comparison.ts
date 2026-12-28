@@ -40,7 +40,7 @@ import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { goodsAndRevenue, type GoodsResult } from "@/lib/services/steering/reporting";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
-import { supplierGaps } from "@/lib/services/purchasing/supplier-control";
+import { supplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
 import { listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-requests";
 import { priceRises } from "@/lib/services/purchasing/price-rises";
 import { dispatchNotification } from "@/lib/services/core/notification-center";

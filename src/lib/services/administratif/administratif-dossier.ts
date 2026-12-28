@@ -44,7 +44,7 @@ import {
   type MonthPeriod,
   type PieceView,
 } from "./administratif-board";
-import { safetyRegisterPdf } from "./administratif-registre";
+import { safetyRegisterPdf } from "./administratif-registre-pdf";
 import { todayParis } from "@/lib/web/scope";
 import { lecteurReel } from "@/lib/services/core/assistance-guard";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";

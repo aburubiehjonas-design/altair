@@ -60,9 +60,30 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Quelle est la pile de la sonde ?", "les sondes marchent"],
     ["Il y a des alertes froid ?", "quel frigo a eu le plus de releves hors limites"],
     ["Combien de relevés non conformes ce mois-ci ?", "quel frigo a eu le plus de releves hors limites ce mois ci"],
+    ["Livraisons refusées à cause de la température ?", "quelles livraisons ont ete refusees"],
+    ["Quelles sondes sont en panne ?", "les sondes marchent"],
+    ["On est en règle en hygiène ?", "on est pret pour un controle"],
+    ["Qu'est-ce qui a été contrôlé ce matin ?", "combien de controles ce matin"],
+    ["Qui a relevé le frigo hier ?", "qui a releve les temperatures hier"],
+    ["Télécharger le dossier HACCP", "ou est le dossier haccp"],
+    ["Quelles analyses étaient mauvaises ?", "les dernieres analyses conformes"],
     ["Qui a fermé l'écart ?", "les ecarts clos"],
     ["Quand on a clos les écarts hier ?", "les ecarts clos hier"],
-  ])("tours 119 et 120 (C01-458 à C01-471) : %s", (q, attendu) => {
+    ["Quelle sonde est tombée en panne cette semaine ?", "les sondes marchent"],
+    ["Combien de pannes de froid ce mois-ci ?", "combien de temps a dure la panne de froid ce mois ci"],
+    ["On a eu combien d'écarts ce mois-ci par rapport au mois dernier ?", "combien d ecarts par mois"],
+    ["Résume-moi l'hygiène de la semaine", "bilan haccp de la semaine"],
+    ["Quel fournisseur livre trop chaud ?", "quelles livraisons ont ete refusees"],
+    ["Combien de relevés en retard hier ?", "on a oublie les releves hier"],
+    ["Quel poste est le plus souvent oublié au nettoyage ?", "on a oublie des nettoyages ce mois ci"],
+    ["Quel frigo chauffe le plus ?", "quel frigo a eu le plus de releves hors limites"],
+    ["La sonde de cuisson est étalonnée ?", "quels thermometres sont a verifier"],
+    ["On a jeté combien de kilos cette semaine ?", "qu est ce qu on a jete cette semaine"],
+    ["Montre les photos d'étiquettes d'hier", "les etiquettes faites hier"],
+    ["Quand est-ce qu'il faut refaire le PMS ?", "le pms est a jour"],
+    ["Le PMS est à refaire quand ?", "le pms est a jour"],
+    ["Qu'est-ce qui est en cours de décongélation ?", "quels produits decongelent"],
+  ])("tours 119 à 125 (C01-458 à C01-495) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();

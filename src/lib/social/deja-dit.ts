@@ -1,5 +1,5 @@
 import { isPlacePhoto, type PostFacts } from "@/lib/google-posts/rules";
-import { mentionsSubject, repeatKey } from "@/lib/social/insights";
+import { mentionsSubject, repeatKey, spokenText } from "@/lib/social/insights";
 
 /**
  * Sujets que l'équipe a déjà traités de sa main (C04-365, C04-366) : ALTAIR ne reprend pas le lendemain la fête, le plat ou
@@ -24,17 +24,22 @@ const MOMENT_WORDS: Record<string, readonly string[]> = {
 };
 
 /** Un texte parle-t-il de ce moment de l'année ? */
-export function mentionsMoment(caption: string, code: string): boolean {
+export const mentionsMoment = (caption: string, code: string) => momentIn(spokenText(caption), code);
+
+/** Même question, sur un texte déjà préparé par `spokenText` (C10-142). */
+export function momentIn(text: string, code: string): boolean {
   const name = code.replace(/-\d{4}$/, "");
   const words = Object.hasOwn(MOMENT_WORDS, name) ? MOMENT_WORDS[name]! : [];
-  const text = ` ${repeatKey(caption)} `;
   return words.some((w) => text.includes(` ${w} `));
 }
 
 /** Un texte cite-t-il cet avis ? Le début suffit : la citation est coupée à des longueurs différentes. */
-export function quotesReview(caption: string, excerpt: string): boolean {
+export const quotesReview = (caption: string, excerpt: string) => reviewIn(spokenText(caption), excerpt);
+
+/** Même question, sur un texte déjà préparé par `spokenText` (C10-142). */
+export function reviewIn(text: string, excerpt: string): boolean {
   const words = repeatKey(excerpt).split(" ").slice(0, 8);
-  return words.length >= 3 && ` ${repeatKey(caption)} `.includes(` ${words.join(" ")} `);
+  return words.length >= 3 && text.includes(` ${words.join(" ")} `);
 }
 
 /** Un texte parle-t-il du plat de cette photo ? Une photo du lieu (« Terrasse ») n'a pas de sujet à répéter. */

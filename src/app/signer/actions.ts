@@ -2,14 +2,14 @@
 import { ZodError } from "zod";
 import { currentSession, requestMeta } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
 import {
-  SignatureError,
   refuseSignature,
   sendSignatureCode,
   signDocument,
   signatureView,
   type Locator,
-} from "@/lib/services/team/signatures";
+} from "@/lib/services/team/signatures-signataire";
 import { DIT_LE } from "@/lib/notify/prevenu";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm } from "@/lib/web/action-args";

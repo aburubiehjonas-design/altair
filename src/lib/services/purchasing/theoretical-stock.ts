@@ -149,6 +149,8 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   return {
     opening: a.inv,
     closing: b.inv,
+    /** Lignes des deux inventaires, déjà lues : le ratio matière les relisait pour ses totaux par zone (C10-142). */
+    countedLines: { opening: a.lines, closing: b.lines },
     establishmentName: a.establishmentName,
     method,
     period,

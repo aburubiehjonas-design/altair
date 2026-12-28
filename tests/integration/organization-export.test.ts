@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addAccident } from "@/lib/services/administratif/administratif-registre";
+import { addAccident } from "@/lib/services/administratif/administratif-registre-accidents";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { extractText, getDocumentProxy } from "unpdf";

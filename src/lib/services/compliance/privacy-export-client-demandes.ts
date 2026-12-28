@@ -2,7 +2,7 @@
 import { and, eq, asc, inArray, isNull, or } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import { type ZipEntry } from "@/lib/files/zip";
-import { memesCoordonnees } from "@/lib/services/reservations/customers";
+import { memesCoordonnees } from "@/lib/services/reservations/customers-effacement";
 import { json, csvEntry, iso } from "@/lib/services/compliance/privacy-export-commun";
 
 /** Client exporté, son organisation et le nom de ses établissements. */

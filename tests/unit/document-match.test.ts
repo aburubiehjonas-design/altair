@@ -130,7 +130,7 @@ describe("Choix de la facture d'une commande sans comparer chaque prix (C08-217)
     });
   });
   it("ne compare aucun prix pour choisir : la comparaison complète ne sert qu'à la facture retenue", () => {
-    const source = readFileSync("src/lib/services/purchasing/supplier-control.ts", "utf8");
+    const source = readFileSync("src/lib/services/purchasing/supplier-control-factures.ts", "utf8");
     const choix = source.slice(source.indexOf("candidates.toSorted("), source.indexOf("if (!chosen) return"));
     expect(choix).toContain("common(r.lines)");
     expect(choix).not.toContain("matchDocument(");

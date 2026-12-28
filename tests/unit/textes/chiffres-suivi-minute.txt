@@ -1,0 +1,348 @@
+extras : Primes et avantages en nature = Donnée manquante (EUR, missing, none)
+  = Σ primes saisies (+ 10 % de congés payés) + cotisations patronales sur les repas validés (avantage en nature), × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - Aucune prime saisie ni repas valorisé sur la période.
+days
+  0
+    date : "2026-11-02"
+    past : true
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual
+      minutes : 2
+      missingRateMinutes : 1
+      gross : "0.20"
+      loaded : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  1
+    date : "2026-11-03"
+    past : true
+    planned
+      minutes : 1
+      missingRateMinutes : 0
+      gross : "0.20"
+      loaded : "0.30"
+    actual : null
+    unconfirmedMinutes : 1
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  2
+    date : "2026-11-04"
+    past : true
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  3
+    date : "2026-11-05"
+    past : true
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  4
+    date : "2026-11-06"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  5
+    date : "2026-11-07"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  6
+    date : "2026-11-08"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  7
+    date : "2026-11-09"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  8
+    date : "2026-11-10"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+weeks
+  0
+    key : "2026-11-02"
+    planned
+      minutes : 1
+      missingRateMinutes : 0
+      gross : "0.20"
+      loaded : "0.30"
+    actual
+      minutes : 2
+      missingRateMinutes : 1
+      gross : "0.20"
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    from : "2026-11-02"
+    to : "2026-11-08"
+    salesHt : null
+teams
+  0
+    key : "Cuisine"
+    planned
+      minutes : 1
+      missingRateMinutes : 0
+      gross : "0.20"
+      loaded : "0.30"
+    actual
+      minutes : 1
+      missingRateMinutes : 1
+      gross : null
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+  1
+    key : "Salle"
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual
+      minutes : 1
+      missingRateMinutes : 0
+      gross : "0.20"
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+positions
+  0
+    key : "Second"
+    planned
+      minutes : 1
+      missingRateMinutes : 0
+      gross : "0.20"
+      loaded : "0.30"
+    actual
+      minutes : 1
+      missingRateMinutes : 1
+      gross : null
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+  1
+    key : "Poste non renseigné"
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual
+      minutes : 1
+      missingRateMinutes : 0
+      gross : "0.20"
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+plannedLoaded : Masse salariale chargée prévue = 0.30 (EUR, forecast, medium)
+  = Σ heures planifiées × taux horaire brut du contrat × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+plannedGross : Masse salariale brute prévue = 0.20 (EUR, forecast, medium)
+  = Σ heures planifiées × taux horaire brut du contrat en vigueur le jour planifié
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+actualLoaded : Masse salariale chargée réelle estimée = Donnée manquante (EUR, missing, none)
+  = Σ heures validées, sinon pointées × taux horaire brut du contrat × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+actualGross : Masse salariale brute réelle estimée = 0.20 (EUR, estimated, low)
+  = Σ heures validées, sinon pointées × taux horaire brut du contrat en vigueur le jour travaillé
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+comparablePlannedLoaded : Prévu sur les jours réalisés = Donnée manquante (EUR, missing, none)
+  = Masse salariale chargée prévue, limitée aux personnes et aux jours où le réel est connu
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+variance : Écart réel − prévu = Donnée manquante (EUR, missing, none)
+  = Masse salariale chargée réelle estimée − prévue, sur les mêmes personnes et les mêmes jours (positif : plus cher que prévu)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+projection : Projection fin de période = Donnée manquante (EUR, missing, none)
+  = Réel estimé à date + prévu (planning) des shifts d'aujourd'hui pas encore pointés et des jours restants de la période
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.
+  - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+salesHt : Chiffre d'affaires HT importé = Donnée manquante (EUR, missing, none)
+  = Σ ventes HT importées sur les jours de la période
+  - source Ventes importées — module ALTAIR Ventes
+  - Ventes non visibles avec votre rôle.
+ratioActual : Masse salariale / CA (réel) = Donnée manquante (percent, missing, none)
+  = Σ masse salariale chargée réelle estimée ÷ Σ CA HT importé × 100, jours complets (toutes les heures planifiées validées ou pointées) qui ont les deux
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - source Ventes importées — module ALTAIR Ventes
+  - Il faut, sur au moins un jour, la masse salariale chargée (heures toutes validées ou pointées) et des ventes importées.
+ratioPlanned : Masse salariale / CA (planning) = Donnée manquante (percent, missing, none)
+  = Σ masse salariale chargée prévue ÷ Σ CA HT importé × 100, jours qui ont les deux
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - source Ventes importées — module ALTAIR Ventes
+  - Il faut, sur au moins un jour, la masse salariale chargée (heures toutes validées ou pointées) et des ventes importées.
+threshold : Seuil d'alerte masse salariale / CA = 30.00 (percent, estimated, medium)
+  = Seuil saisi dans les paramètres de masse salariale, sinon objectif coût du personnel du budget du mois
+  - source Paramètres de masse salariale
+daysOverThreshold : rien
+plannedMinutes : 1
+actualMinutes : 2
+productivityBase
+  salesHt : null
+  minutes : 0
+  days : 0
+draftMinutes : 1
+hasCoefficient : true
+warnings
+  0 : "0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée."
+  1 : "Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché."
+  2 : "0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer."
+  3 : "0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse)."
+  4 : "Ventes non visibles avec votre rôle : ratios « Donnée manquante »."

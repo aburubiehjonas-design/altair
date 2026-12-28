@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { inviteMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import { disconnectMail, enqueueMail, saveMailSettings } from "@/lib/services/core/mail";
 import { deliverAllPending, deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { tellAbandonedMails, tellUndelivered } from "@/lib/services/core/mail-retours";
@@ -15,12 +15,8 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
-import {
-  cancelSignature,
-  requestSignature,
-  resendSignature,
-  runExpiredSignatures,
-} from "@/lib/services/team/signatures";
+import { cancelSignature, requestSignature, resendSignature } from "@/lib/services/team/signatures";
+import { runExpiredSignatures } from "@/lib/services/team/signatures-rappels";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

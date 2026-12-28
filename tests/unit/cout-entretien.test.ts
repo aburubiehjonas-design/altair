@@ -1,6 +1,6 @@
 /** Audit 360°, chantier 06, tour 97 (C06-254) : montants d'entretien mal tapés. */
 import { describe, expect, it } from "vitest";
-import { cost } from "@/lib/services/compliance/maintenance";
+import { cost } from "@/lib/services/compliance/maintenance-commun";
 
 const lu = (v: string | null) => {
   const r = cost.safeParse(v);

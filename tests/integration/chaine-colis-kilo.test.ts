@@ -1,4 +1,4 @@
-import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";

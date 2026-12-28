@@ -8,7 +8,8 @@ import {
   saveDuerpRisk,
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
-import { recordIntervention, reportIssue } from "@/lib/services/compliance/maintenance";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
 import { createExpense, deleteExpense } from "@/lib/services/finance/expenses";
 import { createForecastEvent } from "@/lib/services/finance/forecast-calendar";

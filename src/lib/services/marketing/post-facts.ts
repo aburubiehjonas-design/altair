@@ -24,7 +24,9 @@ import {
   type EstablishmentInfo,
   type PostFacts,
 } from "@/lib/google-posts/rules";
+import { aLieu, chezLieu, deLieu } from "@/lib/format/lieu";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 import { claimsSupported, ownWords } from "@/lib/seo/claims";
 import { shownHours } from "@/lib/seo/consistency";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
@@ -240,12 +242,46 @@ export async function dishRetired(organizationId: string, mediaIds: readonly str
 export const REVIEW_CHANGED =
   "Le client a changé ou retiré l'avis cité depuis la préparation : relisez avant de publier.";
 
+export const NAME_CHANGED =
+  "Le texte porte l'ancien nom du restaurant, changé depuis la préparation : corrigez-le avant de publier.";
+export const DISHES_GONE = "Un plat cité n'est plus à la carte : relisez avant de publier.";
+
 /** Code du journal pour une publication retenue ; sans code ici, la cause est le calendrier. */
 export const HELD_FOR: Partial<Record<string, string>> = {
   [PHOTO_REMOVED]: "photo",
   [DISH_RETIRED]: "dish",
   [REVIEW_CHANGED]: "review",
+  [NAME_CHANGED]: "name",
+  [DISHES_GONE]: "dish",
 };
+
+/** Texte réduit à des mots séparés par une espace, bordé d'espaces : un nom y est cherché entier. */
+const inWords = (t: string) =>
+  ` ${normalizeLabelKey(t)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+const cites = (text: string, name: string) => inWords(name).trim() !== "" && inWords(text).includes(inWords(name));
+
+/** Un des plats cités (« vos coups de cœur ») a été retiré de la carte depuis la préparation (C21-276). */
+async function citedDishGone(organizationId: string, written: { text: string; at: Date }, dbx: DB): Promise<boolean> {
+  const RC = schema.recipes,
+    SR = schema.salesProductRecipes;
+  // Le nom cité est celui de la caisse : il est retrouvé par sa fiche technique.
+  const gone = await dbx
+    .select({ recipe: RC.name, product: SR.matchLabel })
+    .from(RC)
+    .leftJoin(SR, and(eq(SR.recipeId, RC.id), eq(SR.organizationId, organizationId)))
+    .where(and(eq(RC.organizationId, organizationId), gte(RC.archivedAt, written.at)));
+  const cited = gone.map((g) => g.product ?? g.recipe).filter((name) => cites(written.text, name));
+  if (!cited.length) return false;
+  // Une autre fiche porte le nom cité : le plat est toujours servi.
+  const served = await dbx
+    .select({ name: RC.name })
+    .from(RC)
+    .where(and(eq(RC.organizationId, organizationId), isNull(RC.archivedAt)));
+  const names = new Set(served.map((r) => inWords(r.name)));
+  return cited.some((name) => !names.has(inWords(name)));
+}
 
 /**
  * L'avis cité existe encore, avec la même note, peut toujours être montré et contient toujours l'extrait (C21-271). Un client
@@ -279,6 +315,44 @@ async function reviewStillSaid(
   return !quote || words(anonymizeReviewExcerpt(r.text, r.author, r.text.length + 1)).includes(words(quote));
 }
 
+/** Formes d'un nom dans une phrase : « Le Soleil », « au Soleil », « du Soleil », « chez Allard ». */
+const formesDuNom = (nom: string) => [nom.trim(), aLieu(nom), deLieu(nom), chezLieu(nom)].map((x) => x.toLowerCase());
+
+/** Le texte cite-t-il encore `ancien` ? « Le Soleil » devenu « Le Soleil d'Or » : le nouveau nom ne compte pas. */
+export function citeAncienNom(texte: string, ancien: string, actuel: string): boolean {
+  const vieux = ancien.trim().toLowerCase(),
+    neuf = actuel.trim().toLowerCase();
+  if (vieux.length < 3 || vieux === neuf) return false;
+  let t = texte.toLowerCase();
+  if (neuf.includes(vieux)) for (const f of formesDuNom(actuel)) t = t.replaceAll(f, " ");
+  return formesDuNom(ancien).some((f) => t.includes(f));
+}
+
+/** Restaurant renommé depuis la préparation (tour 187) : le texte préparé partait tout seul sous l'ancien nom. */
+export async function renamedSince(
+  organizationId: string,
+  establishmentId: string,
+  written: { text: string; at: Date },
+  dbx: DB,
+): Promise<boolean> {
+  const A = schema.auditLog,
+    E = schema.establishments;
+  const rows = await dbx
+    .select({ before: sql<string | null>`${A.before}->>'name'`, now: E.name })
+    .from(A)
+    .innerJoin(E, and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)))
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "establishment"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "establishment.update"),
+        gte(A.createdAt, written.at),
+      ),
+    );
+  return rows.some((r) => !!r.before && citeAncienNom(written.text, r.before, r.now));
+}
+
 /**
  * Relecture juste avant un envoi que personne n'a validé (C04-211) : entre la préparation et l'heure prévue, une fermeture
  * a pu être ajoutée, déplacée ou retirée du calendrier. Rend la raison de ne pas l'envoyer, ou null si tout est encore vrai.
@@ -298,9 +372,12 @@ export async function noLongerTrue(
     announced: { day: string; until?: string | null } | { text: string; preparedOn: string };
     /** Avis cité : la note montrée en étoiles et l'extrait tel qu'il partirait. */
     review?: { stars: number | null; quote: string | null };
+    /** Texte qui partira, et le moment où il a été préparé. */
+    written?: { text: string; at: Date };
   },
   dbx: DB,
 ): Promise<string | null> {
+  if (p.written && (await renamedSince(p.organizationId, p.establishmentId, p.written, dbx))) return NAME_CHANGED;
   if (await photoRemoved(p.organizationId, p.mediaIds, dbx)) return PHOTO_REMOVED;
   if (p.source === "horaires") {
     const groups = closuresToAnnounce(await closureRows(p.organizationId, p.establishmentId, p.day, dbx), new Set());
@@ -318,6 +395,8 @@ export async function noLongerTrue(
   if (p.source === "avis") return (await reviewStillSaid(p, dbx)) ? null : REVIEW_CHANGED;
   if (!INVITES.includes(p.source)) return null;
   if (await dishRetired(p.organizationId, p.mediaIds, dbx)) return DISH_RETIRED;
+  if (p.source === "meilleures_ventes" && p.written && (await citedDishGone(p.organizationId, p.written, dbx)))
+    return DISHES_GONE;
   const closed = await closedDays(p.organizationId, p.establishmentId, p.day, addDaysIso(p.day, 60), dbx);
   if (closed.includes(p.day)) return "Le restaurant est fermé ce jour-là : relisez avant de publier.";
   const moment = p.source === "saison" ? seasonalMoments(p.day).find((m) => m.code === p.sourceKey) : undefined;
@@ -363,6 +442,7 @@ export async function reasonToReread(
       day: planned < today ? today : planned,
       announced: { text: p.text, preparedOn: parisDay(p.createdAt) },
       review: { stars: p.text.match(/⭐/gu)?.length ?? null, quote },
+      written: { text: p.text, at: p.createdAt },
     },
     dbx,
   );

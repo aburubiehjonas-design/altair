@@ -522,12 +522,28 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
       ],
     };
   }
+  // Le bénéfice d'une société est connu, pas son taux d'impôt (aucune vente sur l'exercice qui commence) : l'ajouter tel quel,
+  // ou l'oublier, donnerait un faux bénéfice après impôt pour l'ensemble (C12-329).
+  const sansImpot = lines.filter((l) => l.profitBeforeTax.value !== null && l.profitAfterTax.value === null).length;
+  if (sansImpot && sansImpot < lines.length)
+    out.profitAfterTax = {
+      ...out.profitAfterTax,
+      value: null,
+      status: "missing",
+      reliability: "none",
+      warnings: [
+        `${pluriel(sansImpot, "société")} sans taux d'impôt connu : le bénéfice après impôt de l'ensemble n'est pas calculé.`,
+        ...new Set(lines.flatMap((l) => l.profitAfterTax.warnings)),
+      ],
+    };
   const after = money(out.profitAfterTax),
     rev = money(out.revenueHt);
   out.netMargin = {
     ...lines[0]!.netMargin,
     value: after && rev ? pctOf(after, rev) : null,
     status: after && rev && sold(rev) ? "estimated" : "missing",
+    // Celle de l'ensemble, pas celle de la première société (C12-329).
+    reliability: after && rev ? minRel(out.profitBeforeTax.reliability, out.revenueHt.reliability) : "none",
   };
   return out;
 }
@@ -544,7 +560,8 @@ export function alignOnWhole(sum: ProfitLine, whole: ProfitLine): ProfitLine {
   }
   const before = money(out.profitBeforeTax),
     tax = money(out.tax);
-  if (before && tax) out.profitAfterTax = { ...sum.profitAfterTax, value: before.round().sub(tax).toFixed() };
+  if (before && tax && out.profitAfterTax.value !== null)
+    out.profitAfterTax = { ...sum.profitAfterTax, value: before.round().sub(tax).toFixed() };
   const after = money(out.profitAfterTax),
     rev = money(out.revenueHt);
   out.netMargin = { ...sum.netMargin, value: after && rev ? pctOf(after, rev) : sum.netMargin.value };

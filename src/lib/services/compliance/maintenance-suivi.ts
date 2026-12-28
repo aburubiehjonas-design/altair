@@ -11,7 +11,10 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DOUBLE_GESTE_SECONDES, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { MaintenanceError, getIssue, reopenStillBroken, tellIssue } from "./maintenance";
+import { MaintenanceError } from "./maintenance";
+import { getIssue } from "./maintenance-lecture";
+import { reopenStillBroken } from "./maintenance-etat";
+import { tellIssue } from "./maintenance-signalements";
 import { plannedVisits, visitDay } from "./maintenance-passages";
 
 const G = schema.auditLog,

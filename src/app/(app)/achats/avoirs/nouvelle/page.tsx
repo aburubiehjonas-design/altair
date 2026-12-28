@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listItemRefs } from "@/lib/services/purchasing/purchases-read";
-import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
 import {
   CREDIT_REASONS,
   CREDIT_STATUS_LABELS,

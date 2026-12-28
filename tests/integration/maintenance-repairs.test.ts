@@ -6,19 +6,11 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
-import {
-  cancelIntervention,
-  correctIssue,
-  readIssuePhoto,
-  equipmentForCorrection,
-  equipmentRegister,
-  equipmentSheet,
-  listInterventions,
-  recordIntervention,
-  reportIssue,
-  saveEquipmentDetails,
-  setIssueStatus,
-} from "@/lib/services/compliance/maintenance";
+import { cancelIntervention, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { correctIssue, equipmentForCorrection, reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { readIssuePhoto, listInterventions } from "@/lib/services/compliance/maintenance-lecture";
+import { equipmentRegister, equipmentSheet, saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, autoLinkInvoices, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import {

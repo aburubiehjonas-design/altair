@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { anonymizeCustomer, createCustomer, mergeCustomers } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
+import { createCustomer } from "@/lib/services/reservations/customers";
+import { mergeCustomers } from "@/lib/services/reservations/customers-doublons";
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { runRetention, runRetentionRule } from "@/lib/services/compliance/retention";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";

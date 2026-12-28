@@ -128,9 +128,10 @@ export default async function MyAdvance() {
                       action={cancelMyAdvanceAction}
                       hidden={{ id: a.id }}
                       submit="Annuler"
+                      quoi={`${fmtAmount(a.amount)}, ${monthLabel(a.monthFrom)}`}
                       confirm={{
                         title: "Retirer cette demande ?",
-                        message: "Votre responsable ne la verra plus en attente. Vous pourrez en envoyer une autre.",
+                        message: `${fmtAmount(a.amount)} pour ${monthLabel(a.monthFrom)}. Votre responsable ne la verra plus en attente. Vous pourrez en envoyer une autre.`,
                         confirmLabel: "Retirer la demande",
                       }}
                       className="space-y-0"

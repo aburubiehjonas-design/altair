@@ -1,0 +1,469 @@
+revenueHt : Chiffre d'affaires HT = 2000.00 (EUR, real_unvalidated, high)
+  = Σ montant HT des ventes de la période
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - pièce import:b1
+revenueTtc : Chiffre d'affaires TTC = Donnée manquante (EUR, missing, none)
+  = Σ montant TTC des ventes de la période
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - pièce import:b1
+covers : Couverts = 41 (count, real_unvalidated, medium)
+  = Σ couverts renseignés
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - pièce import:b1
+  - 4 lignes de vente sans nombre de couverts.
+averageTicketTtc : Panier moyen TTC par couvert = 34.15 (EUR_per_cover, real_unvalidated, medium)
+  = CA TTC des tickets avec couverts ÷ couverts
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - pièce import:b1
+  - 470,00 € TTC de tickets sans couverts (bar, vente à emporter) : hors de ce calcul.
+chargesHt : Charges d'exploitation HT = 677.60 (EUR, forecast, low)
+  = Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge) (dont achats alimentaires et boissons : consommation ou achats selon l'établissement)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - pièce charge:c1
+  - pièce charge:c2
+  - pièce transfert:t2
+  - Un seul inventaire validé : achats à la date de facture.
+  - Boissons non comptées.
+  - Écart de stock.
+  - 1 charge exclue pour double comptage probable avec les factures d'achat : 90,00 € HT (conservées, voir le détail).
+  - Dont 40,00 € HT de charges prévisionnelles (montants prévus, pas encore constatés) : ce résultat mêle du réalisé et du prévu.
+  - Une facture Pennylane sans catégorie.
+operatingResult : Résultat opérationnel estimé = 1322.40 (EUR, forecast, low)
+  = CA HT − charges d'exploitation HT proratisées (dont achats alimentaires et boissons : consommation ou achats selon l'établissement)
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce import:b1
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - pièce charge:c1
+  - pièce charge:c2
+  - pièce transfert:t2
+  - Ventes présentes sur 3 jours sur 10 : la période est incomplète ou l'établissement était fermé.
+  - Mois ou établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), par mois entiers.
+  - Un seul inventaire validé : achats à la date de facture.
+  - Boissons non comptées.
+  - Écart de stock.
+  - 1 charge exclue pour double comptage probable avec les factures d'achat : 90,00 € HT (conservées, voir le détail).
+  - Dont 40,00 € HT de charges prévisionnelles (montants prévus, pas encore constatés) : ce résultat mêle du réalisé et du prévu.
+  - Une facture Pennylane sans catégorie.
+  - Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.
+operatingMargin : Marge opérationnelle estimée = 66.12 (percent, forecast, low)
+  = Résultat opérationnel estimé ÷ CA HT × 100
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - Ventes présentes sur 3 jours sur 10 : la période est incomplète ou l'établissement était fermé.
+  - Mois ou établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), par mois entiers.
+  - Un seul inventaire validé : achats à la date de facture.
+  - Boissons non comptées.
+  - Écart de stock.
+  - 1 charge exclue pour double comptage probable avec les factures d'achat : 90,00 € HT (conservées, voir le détail).
+  - Dont 40,00 € HT de charges prévisionnelles (montants prévus, pas encore constatés) : ce résultat mêle du réalisé et du prévu.
+  - Une facture Pennylane sans catégorie.
+  - Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.
+payrollChargesHt : Salaires et cotisations (charges) = 207.60 (EUR, forecast, low)
+  = Σ charges « salaires et cotisations » HT proratisées, masse salariale chargée estimée injectée comprise
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+foodCostRatio : Coût nourriture = 14.00 (percent, estimated, low)
+  = Coût nourriture = consommation ou achats selon l'établissement « achats alimentaires », proratisée, ÷ CA HT × 100
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce import:b1
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - pièce charge:c1
+  - pièce charge:c2
+  - pièce transfert:t2
+  - Un seul inventaire validé : achats à la date de facture.
+  - Écart de stock.
+beverageCostRatio : Coût boissons = 2.50 (percent, estimated, low)
+  = Coût boissons = consommation ou achats selon l'établissement « achats boissons », proratisée, ÷ CA HT × 100
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce import:b1
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - pièce charge:c1
+  - pièce charge:c2
+  - pièce transfert:t2
+  - Un seul inventaire validé : achats à la date de facture.
+  - Boissons non comptées.
+  - Écart de stock.
+laborCostRatio : Coût du personnel = 10.38 (percent, estimated, low)
+  = Coût du personnel = (charges « salaires et cotisations » retenues + masse salariale chargée estimée) ÷ CA HT × 100 ; masse salariale = heures validées, sinon pointées, sinon planning publié × taux horaire brut du contrat × (1 + coefficient de charges patronales à valider par l'expert-comptable)
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce import:b1
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - pièce charge:c1
+  - pièce charge:c2
+  - pièce transfert:t2
+  - 1 établissement sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.
+  - 5 h reprises du planning publié (ni validées, ni pointées).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+  - Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif)).
+  - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+  - Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+primeCostRatio : Coûts principaux = 26.88 (percent, estimated, low)
+  = Coûts principaux = charges HT proratisées « achats alimentaires, achats boissons, salaires et cotisations » ÷ CA HT × 100
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce import:b1
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - pièce charge:c1
+  - pièce charge:c2
+  - pièce transfert:t2
+costOfGoods : Coût des marchandises = 330.00 (EUR, estimated, low)
+  = Achats alimentaires + boissons : consommation ou achats selon l'établissement, proratisé aux jours de la période
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce transfert:t2
+  - Un seul inventaire validé : achats à la date de facture.
+  - Boissons non comptées.
+  - Écart de stock.
+  - 1 charge exclue pour double comptage probable avec les factures d'achat : 90,00 € HT (conservées, voir le détail).
+grossMargin : Marge brute estimée = 1670.00 (EUR, estimated, low)
+  = CA HT − coût des marchandises (consommation ou achats selon l'établissement)
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+  - pièce import:b1
+  - pièce inventaire:i1
+  - pièce inventaire:i2
+  - pièce achat:a1
+  - pièce achat:a2
+  - pièce transfert:t1
+  - pièce transfert:t2
+  - Un seul inventaire validé : achats à la date de facture.
+  - Boissons non comptées.
+  - Écart de stock.
+  - Estimation de gestion : ne remplace pas la marge comptable établie dans Pennylane.
+grossMarginRate : Taux de marge brute estimé = 83.50 (percent, estimated, low)
+  = Marge brute estimée ÷ CA HT × 100, arrondie à 0,01
+  - source Ventes importées (CSV) — module ALTAIR Ventes
+  - source Pennylane › balance du comptable (comptes 70)
+  - source Charges saisies — module ALTAIR Finance
+  - source Factures et avoirs d'achat — module ALTAIR Achats
+  - source Inventaires validés — module ALTAIR Stocks (valorisation : dernier prix)
+  - source Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)
+  - source Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)
+chargesByCategory
+  0
+    category : "food"
+    label : "Achats alimentaires"
+    amountHt : "280.00"
+    entries : 3
+  1
+    category : "beverage"
+    label : "Achats boissons"
+    amountHt : "50.00"
+    entries : 1
+  2
+    category : "payroll"
+    label : "Salaires et cotisations"
+    amountHt : "207.60"
+    entries : 1
+  3
+    category : "rent"
+    label : "Loyer et charges locatives"
+    amountHt : "100.00"
+    entries : 1
+  4
+    category : "energy"
+    label : "Énergie (électricité, gaz, eau)"
+    amountHt : "40.00"
+    entries : 1
+dailyRevenueHt
+  0
+    date : "2026-11-01"
+    amountHt : "0.00"
+  1
+    date : "2026-11-02"
+    amountHt : "1000.00"
+  2
+    date : "2026-11-03"
+    amountHt : "500.00"
+  3
+    date : "2026-11-04"
+    amountHt : "200.00"
+  4
+    date : "2026-11-05"
+    amountHt : "0.00"
+  5
+    date : "2026-11-06"
+    amountHt : "0.00"
+  6
+    date : "2026-11-07"
+    amountHt : "0.00"
+  7
+    date : "2026-11-08"
+    amountHt : "0.00"
+  8
+    date : "2026-11-09"
+    amountHt : "0.00"
+  9
+    date : "2026-11-10"
+    amountHt : "0.00"
+salesDaysCovered : 3
+revenueFromBooks : "some"
+periodDays : 10
+missingCategories : rien
+cogsMethod
+  method : "mixed"
+  label : "Méthode différente selon l'établissement (voir le détail)"
+  detail
+    0
+      establishmentId : "A"
+      method : "stock_variation"
+      reason : "Deux inventaires."
+      inventories : rien
+      segments : rien
+      fallbackCategories : rien
+      reliability : "medium"
+      warnings
+        0 : "Écart de stock."
+      transferIds
+        0 : "transfert:t2"
+    1
+      establishmentId : "B"
+      method : "purchases"
+      reason : "Un seul inventaire validé : achats à la date de facture."
+      inventories : rien
+      segments : rien
+      fallbackCategories
+        0
+          category : "beverage"
+          reason : "Boissons non comptées"
+      reliability : "low"
+      warnings : rien
+      transferIds : rien
+excludedExpenses
+  0
+    id : "x1"
+    category : "food"
+    amountHt : "90.00"
+    confidence : "probable"
+    reason : "Même montant"
+    invoiceIds
+      0 : "a1"
+payrollGross : Masse salariale brute estimée = 164.00 (EUR, estimated, medium)
+  = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - 5 h reprises du planning publié (ni validées, ni pointées).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+payrollLoaded : Masse salariale chargée estimée = 207.60 (EUR, estimated, low)
+  = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - pièce masse-salariale:A:2026-11-02:2026-11-03
+  - 1 établissement sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.
+  - 5 h reprises du planning publié (ni validées, ni pointées).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+  - Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif)).
+  - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+  - Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+payrollMethod
+  label : "Masse salariale chargée estimée injectée : masse salariale = heures validées, sinon pointées, sinon planning publié × taux horaire brut du contrat × (1 + coefficient de charges patronales à valider par l'expert-comptable)"
+  detail
+    0
+      establishmentId : "A"
+      grossHt : Masse salariale brute estimée = 144.00 (EUR, estimated, medium)
+        = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
+        - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+        - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+        - pièce masse-salariale:A:2026-11-02:2026-11-03
+        - 5 h reprises du planning publié (ni validées, ni pointées).
+        - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+        - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+      loadedHt : Masse salariale chargée estimée = 207.60 (EUR, estimated, medium)
+        = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
+        - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+        - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+        - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+        - pièce masse-salariale:A:2026-11-02:2026-11-03
+        - À valider par l'expert-comptable — Cabinet (fictif).
+        - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+        - 5 h reprises du planning publié (ni validées, ni pointées).
+        - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+        - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+      coefficient : Coefficient de charges patronales = 50.00 (percent, estimated, low)
+        = Pourcentage du brut saisi par l'établissement, version en vigueur le jour travaillé
+        - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+        - pièce parametre-masse-salariale:A:2026-11-03
+        - À valider par l'expert-comptable — Cabinet (fictif).
+        - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
+      chargeRate
+        establishmentId : "A"
+        effectiveFrom : "2026-11-03"
+        employerChargePct : "50"
+        sourceNote : "Cabinet (fictif)"
+      hours
+        validated : 420
+        clock : 0
+        planning : 300
+      monthlyConvertedMinutes : 0
+      missingRate : rien
+      draftMinutes : 0
+      pendingClock : 0
+      overtime
+        complementary : 0
+        comp10 : 0
+        comp25 : 0
+        ot10 : 0
+        ot20 : 0
+        ot50 : 0
+      replacedDays : rien
+      reliability : "medium"
+      injected : true
+      confidential : false
+      warnings
+        0 : "5 h reprises du planning publié (ni validées, ni pointées)."
+        1 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas)."
+        2 : "Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif))."
+        3 : "Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour)."
+    1
+      establishmentId : "B"
+      grossHt : Masse salariale brute estimée = 20.00 (EUR, estimated, high)
+        = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
+        - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+        - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+        - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).
+        - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+      loadedHt : Masse salariale chargée estimée = Donnée manquante (EUR, missing, none)
+        = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
+        - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+        - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+        - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+        - Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé.
+      coefficient : Coefficient de charges patronales = Donnée manquante (percent, missing, none)
+        = Pourcentage du brut saisi par l'établissement, version en vigueur le jour travaillé
+        - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+        - Coefficient de charges patronales : Donnée manquante — à renseigner (taux fourni par l'expert-comptable ou le cabinet de paie, ALTAIR ne propose aucun taux par défaut).
+      chargeRate : null
+      hours
+        validated : 60
+        clock : 0
+        planning : 0
+      monthlyConvertedMinutes : 0
+      missingRate : rien
+      draftMinutes : 0
+      pendingClock : 0
+      overtime
+        complementary : 0
+        comp10 : 0
+        comp25 : 0
+        ot10 : 0
+        ot20 : 0
+        ot50 : 0
+      replacedDays : rien
+      reliability : "none"
+      injected : false
+      confidential : false
+      warnings
+        0 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas)."
+        1 : "Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé."
+payrollOverlaps : rien
+payrollDetail
+  0
+    establishmentId : "A"
+    employeeId : "eva"
+    name : null
+    minutes : 720
+    missingMinutes : 0
+    grossHt : "144.00"
+    rateMethod : "hourly"
+  1
+    establishmentId : "B"
+    employeeId : "leo"
+    name : null
+    minutes : 60
+    missingMinutes : 0
+    grossHt : "20.00"
+    rateMethod : "hourly"

@@ -9,7 +9,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays } from "@/lib/finance";
 import { categoryKey, isUncategorized, pennylaneChargeLines, suggestTarget } from "@/lib/pennylane/categories";
 import { COGS_CATEGORIES } from "@/lib/finance";
-import { pennylaneChargeInputs } from "@/lib/services/steering/reporting";
+import { pennylaneChargeInputs } from "@/lib/services/steering/reporting-entrees";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";

@@ -89,7 +89,7 @@ export async function homeFigures(
     monthGoals(ctx, establishmentIds, month.from, dbx),
     laborAlertThresholds(ctx, establishmentIds, today, dbx),
     firstSalesUnchecked(ctx.organizationId, establishmentIds, dbx),
-    enteredClosures(ctx, establishmentIds, recent, dbx),
+    enteredClosures(ctx, establishmentIds, recent, dbx, true),
   ]);
   const now = moneyCards(cur, NO_LOSS),
     before = moneyCards(prev, NO_LOSS);

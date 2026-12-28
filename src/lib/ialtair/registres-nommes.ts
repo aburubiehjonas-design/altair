@@ -6,7 +6,7 @@
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
 export type Nomme =
-  | { quoi: "refroidi" | "origine" | "poste" | "servir"; nom: string }
+  | { quoi: "refroidi" | "origine" | "poste" | "methode" | "servir"; nom: string }
   | { quoi: "livraisons"; nom: string | null; temperature: boolean }
   | { quoi: "contrat"; de: "labo" | "nuisibles" }
   | { quoi: "formation" | "signature" };
@@ -63,6 +63,20 @@ const POSTES = [
   ),
 ];
 
+/** « Avec quel produit nettoyer la hotte ? » : le produit et la fréquence écrits dans le plan de nettoyage (C01-494). */
+const DU_CORPS = mot(
+  "(?<!lave )mains?|peau|plaies?|coupures?|brulures?|blessures?|doigts?|bras|yeux|visage|cheveux|corps",
+);
+const NETTOYER = "(?:nettoyer|nettoie|nettoyons|laver|lave|desinfecter|desinfecte|degraisser|degraisse)";
+const METHODES = [
+  new RegExp(
+    `^(?:avec )?(?:quels? produits?|quoi) (?:est ce que? )?(?:(?:pour|faut il pour|on utilise pour|utiliser pour|(?:je|on|nous|il faut|je dois|on doit)) )?${NETTOYER} ${ARTICLE}(.+)$`,
+  ),
+  new RegExp(
+    `^(?:tous les combien|quand|a quelle frequence|combien de fois(?: par (?:jour|semaine|mois))?) (?:est ce que? )?(?:(?:je|on|nous|il faut|faut il|je dois|on doit|doit on) )?${NETTOYER} (?!(?:la |les |ma )?hottes?(?= |$))${ARTICLE}(.+)$`,
+  ),
+];
+
 /** « C'est bon ? », « on peut servir quand même ? » : ces mots ne nomment aucun produit. */
 const PAS_UN_NOM =
   /^(?:c|ca|cela|ceci|tout|il|elle|ils|elles|on|celui ci|celle ci|quand meme|encore|maintenant|demain|a manger|les clients|le midi|le soir)$/;
@@ -75,8 +89,20 @@ export function nommeDansRegistre(texte: string): Nomme | null {
     const nom = lire(re);
     if (nom && !PAS_UN_NOM.test(nom)) return { quoi: "servir", nom };
   }
+  // « Le dernier refroidissement a duré combien de temps ? » récitait la règle des deux heures (C01-477).
+  if (
+    /^(?:(?:en )?combien de temps a dure |est ce que )?(?:le |mon )?dernier refroidissement(?: (?:a dure combien de temps|a dure|(?:etait |est )?(?:bon|conforme|reussi)))?$/.test(
+      texte,
+    )
+  )
+    return { quoi: "refroidi", nom: "" };
   const duree = lire(DUREE);
   if (duree) return { quoi: "refroidi", nom: duree };
+  for (const re of METHODES) {
+    const nom = lire(re);
+    // « Quand laver les mains ? » n'est pas le poste « lave-mains », ni une plaie un poste (CA01-12).
+    if (nom && !DU_CORPS.test(nom)) return { quoi: "methode", nom };
+  }
   if (CONSEIL.test(texte)) return null;
   // « Quel est le numéro de certibiocide ? » renvoyait aux fiches de l'équipe (C01-434).
   if (mot("numeros?").test(texte) && mot("certibiocides?").test(texte)) return { quoi: "contrat", de: "nuisibles" };

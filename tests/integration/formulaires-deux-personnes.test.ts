@@ -24,7 +24,7 @@ import { saveFeeRule } from "@/lib/services/purchasing/fee-rules";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre";
+import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
 import { createReservation } from "@/lib/services/reservations/reservations";
 import { saveService } from "@/lib/services/reservations/reservations-services";
 import { addDays } from "@/lib/reservations/rules";

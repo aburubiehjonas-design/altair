@@ -35,12 +35,11 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { hashToken, sousLimite } from "@/lib/services/core/auth";
 import { notify } from "@/lib/services/core/feedback";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
+import { offerPricesForSuppliers, pickOffer } from "@/lib/services/purchasing/supplier-offers-lecture";
 import {
-  offerPricesForSuppliers,
-  pickOffer,
   recordOfferPriceUnchecked,
   syncCatalogFromOfferUnchecked,
-} from "@/lib/services/purchasing/supplier-offers";
+} from "@/lib/services/purchasing/supplier-offers-prix";
 import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";

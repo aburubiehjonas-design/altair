@@ -9,6 +9,7 @@
 
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
 import { suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
+import { securiteDite } from "@/lib/ialtair/securite-dites";
 import { suiteSecurite } from "@/lib/ialtair/suite-securite";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { definir } from "@/lib/ialtair/savoir";
@@ -91,6 +92,23 @@ export async function repondre(
   // « Et la hotte ? » après « quels contrôles sont en retard ? », « et s'il est allergique ? » après une piqûre (C06-357).
   const securite = suiteSecurite(normaliser(brut), avant?.derniere ?? avant?.question);
   if (securite) return repondre(ctx, securite, vue, avant, now);
+  // « Et la sécurité, on en est où ? », « combien de risques on a ? » : les mots du registre, et l'établissement nommé (C06-365).
+  // « La sécurité à Cantine Fictive ? » : la phrase se lit aussi sans ce nom (C06-370).
+  const texteSite = normaliser(brut);
+  const seule = securiteDite(texteSite);
+  if (seule || /(?<= |^)(?:securite|hotte)(?= |$)/.test(texteSite)) {
+    const lieu = (await listEstablishments(ctx))
+      .map((r) => normaliser(r.e.name))
+      .find((n) => n && ` ${texteSite} `.includes(` ${n} `) && !seule?.includes(n));
+    const sansLieu = lieu
+      ? ` ${texteSite} `
+          .replace(` ${lieu} `, " ")
+          .replace(/ (?:a|au|de|du|chez|pour) (?=(?:date|remonte) | $|$)/, " ")
+          .trim()
+      : null;
+    const dite = seule ?? (sansLieu ? securiteDite(sansLieu) : null);
+    if (dite) return repondre(ctx, lieu ? `${dite} a ${lieu}` : dite, vue, null, now);
+  }
   // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
   const aExpliquer = calculNomme(normaliser(brut));
   if (aExpliquer && !definir(normaliser(brut))) {

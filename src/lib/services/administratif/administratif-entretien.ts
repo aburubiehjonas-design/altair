@@ -318,6 +318,19 @@ async function remindersOf(
   return out;
 }
 
+/** Matériel à l'arrêt et entretiens dépassés, pour le point sécurité d'IA.LTAIR. Aucun montant (C06-368). */
+export async function stoppedEquipment(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<MaintenanceReminder[]> {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const list = await remindersOf(ctx.organizationId, establishmentId, today, { follow: true, quotes: false }, dbx);
+  return list.filter((r) => r.key === "bloquantes" || r.key === "entretiens");
+}
+
 /** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Huit lignes au plus. */
 export async function maintenanceTodos(
   ctx: AccessContext,

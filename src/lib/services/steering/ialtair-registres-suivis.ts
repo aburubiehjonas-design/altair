@@ -11,7 +11,7 @@ import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
-import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
+import { listProductTemperatures, listTraces, UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 import { listSorties, sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
@@ -324,6 +324,34 @@ export async function etiquettes(d: Demande): Promise<Bloc> {
     ),
     aSavoir: nonLus(d),
     liens: [lienSite(d, "/haccp/etiquettes", "Voir les étiquettes")],
+  });
+}
+
+/** Les photos d'étiquettes à identifier, ou celles sans numéro de lot, sur les 30 jours de la page Traçabilité (C01-478). */
+export async function aIdentifier(d: Demande): Promise<Bloc> {
+  const p = { from: addDaysIso(d.today, -29), to: d.today };
+  const sansLot = /(?<= )lot$/.test(d.texte);
+  const xs = (
+    await listTraces(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+    )
+  ).filter((t) => !t.cancelledAt && (sansLot ? !t.lotNumber : t.productLabel === UNIDENTIFIED_TRACE_LABEL));
+  const quoi = sansLot ? "sans numéro de lot" : "à identifier";
+  return blocChiffres("haccp", d, null, {
+    titre: sansLot ? "Étiquettes sans lot" : "Étiquettes à identifier",
+    texte: `${xs.length ? pluriel(xs.length, "étiquette") : "Aucune étiquette"} ${quoi} : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › traçabilité"],
+    ...lignesDe(
+      xs.map((t) => [avecSite(d, t.establishmentName, t.productLabel), quand(t.takenAt), t.dlc ? jour(t.dlc) : "—"]),
+      ["Produit", "Enregistrée le", "Date limite"],
+      "étiquettes",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/tracabilite", "Voir la traçabilité")],
   });
 }
 

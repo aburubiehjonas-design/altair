@@ -5,13 +5,10 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import {
-  MaintenanceError,
-  cancelIntervention,
-  correctIssue,
-  reportIssue,
-  setIssueStatus,
-} from "@/lib/services/compliance/maintenance";
+import { MaintenanceError } from "@/lib/services/compliance/maintenance";
+import { cancelIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { correctIssue, reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, detachInvoice, invoiceElsewhere } from "@/lib/services/compliance/maintenance-factures";
 import { db } from "@/lib/db/pool";

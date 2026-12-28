@@ -1,6 +1,6 @@
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { myTransport } from "@/lib/services/team/transport";
+import { myTransport } from "@/lib/services/team/transport-salarie";
 import { fmtAmount } from "@/lib/services/team/payroll-deductions";
 import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
@@ -138,9 +138,10 @@ export default async function MyTransport() {
                       action={withdrawMyPassAction}
                       hidden={{ id: p.id }}
                       submit="Retirer"
+                      quoi={`${p.label}, ${fr(p.coverStart)} au ${fr(p.coverEnd)}`}
                       confirm={{
                         title: "Retirer ce justificatif ?",
-                        message: "Votre responsable ne le vérifiera pas. Vous pourrez en envoyer un autre.",
+                        message: `${p.label}, du ${fr(p.coverStart)} au ${fr(p.coverEnd)}. Votre responsable ne le vérifiera pas. Vous pourrez en envoyer un autre.`,
                         confirmLabel: "Retirer le justificatif",
                       }}
                       className="space-y-0"

@@ -7,7 +7,7 @@ import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
 import { makeTenant, resetTestDatabase } from "./helpers";

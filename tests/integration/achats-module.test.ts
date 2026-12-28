@@ -11,11 +11,11 @@ import {
 import { createProduct } from "@/lib/services/purchasing/products";
 import {
   saveOffer,
-  listAllOffers,
   setOfferHidden,
   archiveOffer,
   archiveSupplierOffers,
 } from "@/lib/services/purchasing/supplier-offers";
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { getOrder, listOrders, orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { supplierCatalogUnchecked } from "@/lib/services/purchasing/orders-lecture";

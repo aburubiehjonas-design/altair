@@ -18,12 +18,19 @@ import * as objectifs from "@/lib/services/administratif/administratif-objectifs
 import * as envois from "@/lib/services/administratif/administratif-objectifs-envois";
 import * as postes from "@/lib/services/administratif/administratif-postes";
 import { quizResults } from "@/lib/services/administratif/administratif-qcm";
-import * as registre from "@/lib/services/administratif/administratif-registre";
+import * as registreBase from "@/lib/services/administratif/administratif-registre";
+import * as registreAccidents from "@/lib/services/administratif/administratif-registre-accidents";
+import * as registreEquipements from "@/lib/services/administratif/administratif-registre-equipements";
+import * as registrePdf from "@/lib/services/administratif/administratif-registre-pdf";
 import { supplierVigilance, workGear, workGearPdf } from "@/lib/services/administratif/administratif-remises";
 import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
 import { createAdminShare, revokeAdminShare } from "@/lib/services/administratif/administratif-share";
 import * as ventes from "@/lib/services/administratif/administratif-ventes";
-import * as maintenance from "@/lib/services/compliance/maintenance";
+import * as maintenanceBase from "@/lib/services/compliance/maintenance";
+import * as maintenanceEtat from "@/lib/services/compliance/maintenance-etat";
+import * as maintenanceInterventions from "@/lib/services/compliance/maintenance-interventions";
+import * as maintenanceLecture from "@/lib/services/compliance/maintenance-lecture";
+import * as maintenanceSignalements from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { planEquipmentVisit } from "@/lib/services/compliance/maintenance-passages";
 import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
@@ -38,6 +45,15 @@ import { createEmployee } from "@/lib/services/team/team";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+const registre = { ...registreBase, ...registreAccidents, ...registreEquipements, ...registrePdf };
+const maintenance = {
+  ...maintenanceBase,
+  ...maintenanceEtat,
+  ...maintenanceInterventions,
+  ...maintenanceLecture,
+  ...maintenanceSignalements,
+};
 
 const T = todayParis();
 const month = T.slice(0, 7);

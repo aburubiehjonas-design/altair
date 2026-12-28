@@ -6,7 +6,7 @@ import { formatPhone } from "@/lib/contact";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { hygieneTrainingState } from "@/lib/haccp/personnel";
-import { formatTemperature } from "@/lib/haccp/rules";
+import { cleaningFrequencyLabel, formatTemperature } from "@/lib/haccp/rules";
 import { dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { ALIMENT } from "@/lib/ialtair/constats";
 import { periodeTexte } from "@/lib/ialtair/periode";
@@ -35,11 +35,11 @@ const ids = (d: Demande) => lus(d).map((s) => s.id);
 const JOURS = 90;
 const relu = (d: Demande) => d.periode?.entiere ?? { from: addDaysIso(d.today, -JOURS), to: d.today };
 
-/** « La blanquette a refroidi ? » : ses refroidissements, et non ceux de toute la cuisine (C01-414). */
+/** Sans nom : le dernier de la cuisine (C01-477). « La blanquette a refroidi ? » : ses refroidissements, et non ceux de toute la cuisine (C01-414). */
 async function refroidi(d: Demande, nom: string): Promise<Bloc | null> {
   const p = relu(d);
   const xs = (await listCoolings(d.ctx, ids(d), p)).filter(
-    (x) => !x.row.cancelledAt && correspond(x.row.productLabel, nom),
+    (x) => !x.row.cancelledAt && (nom ? correspond(x.row.productLabel, nom) : x.row.status !== "en_cours"),
   );
   const x = xs[0];
   if (!x) return null;
@@ -281,6 +281,43 @@ async function poste(d: Demande, nom: string): Promise<Bloc | null> {
   return { ...b, texte: `${etat} ${b.texte}` };
 }
 
+/** « Avec quel produit nettoyer la hotte ? » : ce que le plan de nettoyage écrit pour ce poste (C01-494). */
+async function methode(d: Demande, nom: string): Promise<Bloc | null> {
+  const xs = (
+    await Promise.all(
+      lus(d).map(async (s) =>
+        (await cleaningPlan(d.ctx, s.id, { now: d.now })).flatMap((z) =>
+          z.tasks
+            .filter((t) => !t.archivedAt && (correspond(t.name, nom) || correspond(z.zone.name, nom)))
+            .map((t) => ({ s, t })),
+        ),
+      ),
+    )
+  ).flat();
+  const x = xs[0];
+  if (!x) return null;
+  const produitDe = (m: string | null) => m?.trim() || "Donnée manquante";
+  return blocChiffres("haccp", d, null, {
+    titre: `Plan de nettoyage : ${nom}`,
+    texte:
+      xs.length > 1
+        ? `${xs.length} postes du plan de nettoyage portent ce nom.`
+        : `${avecSite(d, x.s.name, x.t.name)} : ${cleaningFrequencyLabel(x.t.frequency).toLowerCase()}. ${x.t.method?.trim() ? `Produit et méthode : ${x.t.method.trim().replace(/\.$/, "")}.` : "Le produit n'est pas écrit dans le plan : ajoutez-le à ce poste."}`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › plan de nettoyage"],
+    ...(xs.length > 1
+      ? lignesDe(
+          xs.map(({ s, t }) => [avecSite(d, s.name, t.name), cleaningFrequencyLabel(t.frequency), produitDe(t.method)]),
+          ["Poste", "Fréquence", "Produit et méthode"],
+          "postes",
+        )
+      : {}),
+    aSavoir: ["Suivez le dosage écrit sur le bidon et ne mélangez jamais deux produits.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
+  });
+}
+
 export async function nomme(d: Demande, n: Nomme): Promise<Bloc | null> {
   switch (n.quoi) {
     case "refroidi":
@@ -295,6 +332,8 @@ export async function nomme(d: Demande, n: Nomme): Promise<Bloc | null> {
       return produit(d, n.nom, "date");
     case "poste":
       return poste(d, n.nom);
+    case "methode":
+      return methode(d, n.nom);
     default:
       return deLaPersonne(d, n.quoi);
   }

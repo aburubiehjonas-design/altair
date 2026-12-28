@@ -1,0 +1,369 @@
+gain
+  revenueHt : Chiffre d'affaires HT = 1000.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  costOfGoods : Coût des marchandises = 250.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - Boissons manquantes : marge surestimée.
+  payroll : Masse salariale et charges de personnel = 300.00 (EUR, estimated, low)
+    = Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+  otherCharges : Autres charges (loyer, énergie, assurances…) = 100.00 (EUR, real_unvalidated, low)
+    = Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Loyer ou énergie absents sur la période. Le bénéfice est surestimé.
+  profitBeforeTax : Bénéfice avant impôt estimé = 350.00 (EUR, estimated, low)
+    = CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats boissons, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+  tax : Impôt sur les sociétés estimé = 76.33 (EUR, estimated, low)
+    = Bénéfice avant impôt × taux effectif 21,81 % (IS annuel du bénéfice de l'exercice en cours couvert par ALTAIR, du 03/08/2026 au 10/11/2026, ramené à 365 jours, soit 133 225,00 € : 15 % jusqu'à 42 500 € puis 25 %)
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.
+    - Exercice partiel : ALTAIR n'a des ventes que depuis le 03/08/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+  profitAfterTax : Bénéfice après impôt estimé = 273.67 (EUR, estimated, low)
+    = Bénéfice avant impôt estimé − impôt sur les sociétés estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.
+    - Exercice partiel : ALTAIR n'a des ventes que depuis le 03/08/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+  netMargin : Marge nette estimée = 27.37 (percent, estimated, low)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+perte
+  revenueHt : Chiffre d'affaires HT = 200.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  costOfGoods : Coût des marchandises = 250.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - Boissons manquantes : marge surestimée.
+  payroll : Masse salariale et charges de personnel = Donnée manquante (EUR, missing, none)
+    = Aucune heure valorisée ni charge de personnel sur la tranche
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:x
+    - Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé.
+  otherCharges : Autres charges (loyer, énergie, assurances…) = 100.00 (EUR, real_unvalidated, low)
+    = Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:x
+    - Loyer ou énergie absents sur la période. Le bénéfice est surestimé.
+  profitBeforeTax : Bénéfice avant impôt estimé = -150.00 (EUR, estimated, low)
+    = CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:x
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats boissons, salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+  tax : Impôt sur les sociétés estimé = 0.00 (EUR, estimated, low)
+    = Bénéfice avant impôt × taux effectif 21,81 % (IS annuel du bénéfice de l'exercice en cours couvert par ALTAIR, du 01/01/2026 au 10/04/2026, ramené à 365 jours, soit 133 225,00 € : 15 % jusqu'à 42 500 € puis 25 %)
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:x
+    - Perte sur la période : pas d'impôt sur une perte (l'impôt réel se calcule sur l'exercice entier).
+    - Exercice partiel : ALTAIR n'a des ventes que du 01/01/2026 au 10/04/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+  profitAfterTax : Bénéfice après impôt estimé = -150.00 (EUR, estimated, low)
+    = Bénéfice avant impôt estimé − impôt sur les sociétés estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:x
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Perte sur la période : pas d'impôt sur une perte (l'impôt réel se calcule sur l'exercice entier).
+    - Exercice partiel : ALTAIR n'a des ventes que du 01/01/2026 au 10/04/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+  netMargin : Marge nette estimée = -75.00 (percent, estimated, low)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+sansVente
+  revenueHt : Chiffre d'affaires HT = Donnée manquante (EUR, missing, none)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - Aucune vente importée sur la période.
+  costOfGoods : Coût des marchandises = 250.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - Boissons manquantes : marge surestimée.
+  payroll : Masse salariale et charges de personnel = 300.00 (EUR, estimated, medium)
+    = Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+  otherCharges : Autres charges (loyer, énergie, assurances…) = 100.00 (EUR, real_unvalidated, low)
+    = Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Loyer ou énergie absents sur la période.
+    - Jour sans vente (fermeture ?) : il porte sa part des charges fixes, réparties par jour calendaire. Comparez plutôt des semaines ou des mois entiers.
+  profitBeforeTax : Bénéfice avant impôt estimé = Donnée manquante (EUR, missing, none)
+    = CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Ventes présentes sur 0 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats boissons, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+  tax : Impôt sur les sociétés estimé = Donnée manquante (EUR, missing, none)
+    = Bénéfice avant impôt × taux effectif 21,81 % (IS annuel du bénéfice de l'exercice en cours couvert par ALTAIR, du 01/01/2026 au 10/04/2026, ramené à 365 jours, soit 133 225,00 € : 15 % jusqu'à 42 500 € puis 25 %)
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Exercice partiel : ALTAIR n'a des ventes que du 01/01/2026 au 10/04/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+  profitAfterTax : Bénéfice après impôt estimé = Donnée manquante (EUR, missing, none)
+    = Bénéfice avant impôt estimé − impôt sur les sociétés estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Exercice partiel : ALTAIR n'a des ventes que du 01/01/2026 au 10/04/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+  netMargin : Marge nette estimée = Donnée manquante (percent, missing, none)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+sansTaux
+  revenueHt : Chiffre d'affaires HT = 1000.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  costOfGoods : Coût des marchandises = 250.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - Boissons manquantes : marge surestimée.
+  payroll : Masse salariale et charges de personnel = 300.00 (EUR, estimated, low)
+    = Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+  otherCharges : Autres charges (loyer, énergie, assurances…) = 100.00 (EUR, real_unvalidated, low)
+    = Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Loyer ou énergie absents sur la période. Le bénéfice est surestimé.
+  profitBeforeTax : Bénéfice avant impôt estimé = 350.00 (EUR, estimated, low)
+    = CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats boissons, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+  tax : Impôt sur les sociétés estimé = Donnée manquante (EUR, missing, none)
+    = Bénéfice avant impôt × taux effectif Donnée manquante (IS annuel du bénéfice de l'exercice en cours, du 01/01/2026 au 10/11/2026, ramené à 365 jours, pas encore connu : 15 % jusqu'à 42 500 € puis 25 %)
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.
+    - Taux d'impôt : Donnée manquante (aucune vente ou aucune charge connue sur l'exercice en cours) : impôt et bénéfice après impôt non estimés.
+  profitAfterTax : Bénéfice après impôt estimé = Donnée manquante (EUR, missing, none)
+    = Bénéfice avant impôt estimé − impôt sur les sociétés estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.
+    - Taux d'impôt : Donnée manquante (aucune vente ou aucune charge connue sur l'exercice en cours) : impôt et bénéfice après impôt non estimés.
+  netMargin : Marge nette estimée = Donnée manquante (percent, missing, none)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+sansIs
+  revenueHt : Chiffre d'affaires HT = 1000.00 (EUR, real_unvalidated, high)
+    = Σ montant HT des ventes de la période
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+  costOfGoods : Coût des marchandises = 250.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - Boissons manquantes : marge surestimée.
+  payroll : Masse salariale et charges de personnel = 300.00 (EUR, estimated, low)
+    = Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+  otherCharges : Autres charges (loyer, énergie, assurances…) = 100.00 (EUR, real_unvalidated, low)
+    = Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Loyer ou énergie absents sur la période. Le bénéfice est surestimé.
+  profitBeforeTax : Bénéfice avant impôt estimé = 350.00 (EUR, estimated, low)
+    = CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats boissons, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+  tax : Impôt sur les sociétés estimé = 0.00 (EUR, estimated, low)
+    = Société non soumise à l'impôt sur les sociétés : aucun impôt estimé
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Société déclarée non soumise à l'impôt sur les sociétés (Réglages › Mes restaurants) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.
+  profitAfterTax : Bénéfice après impôt estimé = 350.00 (EUR, estimated, low)
+    = Bénéfice avant impôt estimé − impôt sur les sociétés estimé
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Société déclarée non soumise à l'impôt sur les sociétés (Réglages › Mes restaurants) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.
+  netMargin : Marge nette estimée = 35.00 (percent, estimated, low)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+somme
+  revenueHt : Chiffre d'affaires HT = 1200.00 (EUR, estimated, low)
+    = Σ montant HT des ventes de la période ; somme des sociétés (impôt calculé société par société)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - pièce import:b1
+    - Aucune vente importée sur la période.
+    - 1 société sans donnée pour ce montant.
+  costOfGoods : Coût des marchandises = 750.00 (EUR, estimated, low)
+    = Achats alimentaires + boissons : achats nets à la date de facture (factures − avoirs), proratisé aux jours de la période ; somme des sociétés (impôt calculé société par société)
+    - source Charges saisies — module ALTAIR Finance
+    - pièce charge:a
+    - Boissons manquantes : marge surestimée.
+  payroll : Masse salariale et charges de personnel = 600.00 (EUR, estimated, low)
+    = Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche ; somme des sociétés (impôt calculé société par société)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé.
+    - 1 société sans donnée pour ce montant.
+  otherCharges : Autres charges (loyer, énergie, assurances…) = 300.00 (EUR, real_unvalidated, low)
+    = Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel ; somme des sociétés (impôt calculé société par société)
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Loyer ou énergie absents sur la période. Le bénéfice est surestimé.
+    - Loyer ou énergie absents sur la période.
+    - Jour sans vente (fermeture ?) : il porte sa part des charges fixes, réparties par jour calendaire. Comparez plutôt des semaines ou des mois entiers.
+  profitBeforeTax : Bénéfice avant impôt estimé = 200.00 (EUR, estimated, low)
+    = CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche) ; somme des sociétés (impôt calculé société par société)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Ventes présentes sur 1 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - Catégories essentielles sans charge saisie : achats boissons, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Catégories essentielles sans charge saisie : achats boissons, salaires et cotisations, loyer et charges locatives, énergie (électricité, gaz, eau). Le résultat est surestimé.
+    - Ventes présentes sur 0 jour sur 10 : la période est incomplète ou l'établissement était fermé.
+    - 1 société sans donnée pour ce montant.
+  tax : Impôt sur les sociétés estimé = 76.33 (EUR, estimated, low)
+    = Bénéfice avant impôt × taux effectif 21,81 % (IS annuel du bénéfice de l'exercice en cours couvert par ALTAIR, du 03/08/2026 au 10/11/2026, ramené à 365 jours, soit 133 225,00 € : 15 % jusqu'à 42 500 € puis 25 %) ; somme des sociétés (impôt calculé société par société)
+    - source Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.
+    - Exercice partiel : ALTAIR n'a des ventes que depuis le 03/08/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+    - Perte sur la période : pas d'impôt sur une perte (l'impôt réel se calcule sur l'exercice entier).
+    - Exercice partiel : ALTAIR n'a des ventes que du 01/01/2026 au 10/04/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+    - 1 société sans donnée pour ce montant.
+  profitAfterTax : Bénéfice après impôt estimé = 123.67 (EUR, estimated, low)
+    = Bénéfice avant impôt estimé − impôt sur les sociétés estimé ; somme des sociétés (impôt calculé société par société)
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance
+    - pièce import:b1
+    - pièce charge:a
+    - pièce charge:s
+    - pièce charge:x
+    - Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.
+    - Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.
+    - Exercice partiel : ALTAIR n'a des ventes que depuis le 03/08/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+    - Perte sur la période : pas d'impôt sur une perte (l'impôt réel se calcule sur l'exercice entier).
+    - Exercice partiel : ALTAIR n'a des ventes que du 01/01/2026 au 10/04/2026. Le bénéfice de ces 100 jours est ramené à une année : taux fragile, à confirmer par l'expert-comptable.
+    - 1 société sans donnée pour ce montant.
+  netMargin : Marge nette estimée = 10.31 (percent, estimated, low)
+    = Bénéfice après impôt estimé ÷ CA HT × 100
+    - source Ventes importées (CSV) — module ALTAIR Ventes
+    - source Charges saisies — module ALTAIR Finance

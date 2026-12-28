@@ -17,10 +17,12 @@ import { dangerDit } from "@/lib/ialtair/urgences";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { stopsAfterAccidents, stopsToDeclare } from "@/lib/services/administratif/administratif-declaration";
-import { listAccidents, safetyRegister } from "@/lib/services/administratif/administratif-registre";
+import { listAccidents } from "@/lib/services/administratif/administratif-registre-accidents";
+import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { workGear } from "@/lib/services/administratif/administratif-remises";
 import { accidentStops } from "@/lib/services/compliance/accident-stops";
-import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
+import { equipmentRegister } from "@/lib/services/compliance/maintenance";
+import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { costLines } from "@/lib/services/compliance/maintenance-couts";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
@@ -89,7 +91,7 @@ const REMPLACER = lire(
 );
 /** Une pièce se change sans remplacer l'appareil. */
 const PIECE = lire("huiles?|filtres?|joints?|ampoules?|produits?|sel|bacs?|temperature|reglages?");
-const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|combien|emplacements?|nombre");
+const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|(?:est|sont) ou|combien|emplacements?|nombre");
 const REGLE = lire("obligatoires?|oblige\\w*|faut|doit|dois|tous les|cout\\w*|prix|acheter|loi|norme|m2|panne");
 const SECOURS: readonly (readonly [RegExp, string])[] = [
   [lire("extincteurs?"), "extincteur"],

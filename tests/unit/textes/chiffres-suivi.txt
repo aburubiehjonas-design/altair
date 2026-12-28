@@ -1,0 +1,382 @@
+extras : Primes et avantages en nature = 150.75 (EUR, estimated, medium)
+  = Σ primes saisies (+ 10 % de congés payés) + cotisations patronales sur les repas validés (avantage en nature), × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 2 primes, 0 service avec repas.
+  - Valeur du repas et traitement des primes à valider par l'expert-comptable.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+days
+  0
+    date : "2026-11-02"
+    past : true
+    planned
+      minutes : 600
+      missingRateMinutes : 0
+      gross : "120.00"
+      loaded : "180.00"
+    actual
+      minutes : 1080
+      missingRateMinutes : 0
+      gross : "216.00"
+      loaded : "324.00"
+    unconfirmedMinutes : 0
+    salesHt : "1000.00"
+    ratioActual : "32.40"
+    ratioPlanned : "18.00"
+    overThreshold : true
+  1
+    date : "2026-11-03"
+    past : true
+    planned
+      minutes : 720
+      missingRateMinutes : 0
+      gross : "160.50"
+      loaded : "240.75"
+    actual
+      minutes : 1200
+      missingRateMinutes : 0
+      gross : "259.10"
+      loaded : "388.65"
+    unconfirmedMinutes : 120
+    salesHt : "500.00"
+    ratioActual : "77.73"
+    ratioPlanned : "48.15"
+    overThreshold : true
+  2
+    date : "2026-11-04"
+    past : true
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  3
+    date : "2026-11-05"
+    past : true
+    planned
+      minutes : 360
+      missingRateMinutes : 0
+      gross : "80.00"
+      loaded : "120.00"
+    actual
+      minutes : 120
+      missingRateMinutes : 0
+      gross : "27.60"
+      loaded : "41.40"
+    unconfirmedMinutes : 60
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  4
+    date : "2026-11-06"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  5
+    date : "2026-11-07"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  6
+    date : "2026-11-08"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  7
+    date : "2026-11-09"
+    past : false
+    planned
+      minutes : 601
+      missingRateMinutes : 1
+      gross : "220.00"
+      loaded : "330.00"
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+  8
+    date : "2026-11-10"
+    past : false
+    planned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    actual : null
+    unconfirmedMinutes : 0
+    salesHt : null
+    ratioActual : null
+    ratioPlanned : null
+    overThreshold : false
+weeks
+  0
+    key : "2026-11-02"
+    planned
+      minutes : 1680
+      missingRateMinutes : 0
+      gross : "360.50"
+      loaded : "540.75"
+    actual
+      minutes : 2400
+      missingRateMinutes : 0
+      gross : "502.70"
+      loaded : "754.05"
+    comparablePlanned
+      minutes : 1500
+      missingRateMinutes : 0
+      gross : "300.50"
+      loaded : "450.75"
+    from : "2026-11-02"
+    to : "2026-11-08"
+    salesHt : "1500.00"
+  1
+    key : "2026-11-09"
+    planned
+      minutes : 601
+      missingRateMinutes : 1
+      gross : "220.00"
+      loaded : "330.00"
+    actual
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    from : "2026-11-09"
+    to : "2026-11-10"
+    salesHt : null
+teams
+  0
+    key : "Cuisine"
+    planned
+      minutes : 2101
+      missingRateMinutes : 1
+      gross : "520.50"
+      loaded : "780.75"
+    actual
+      minutes : 2400
+      missingRateMinutes : 0
+      gross : "502.70"
+      loaded : "754.05"
+    comparablePlanned
+      minutes : 1500
+      missingRateMinutes : 0
+      gross : "300.50"
+      loaded : "450.75"
+  1
+    key : "Salle"
+    planned
+      minutes : 180
+      missingRateMinutes : 0
+      gross : "60.00"
+      loaded : "90.00"
+    actual
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+positions
+  0
+    key : "Second"
+    planned
+      minutes : 2101
+      missingRateMinutes : 1
+      gross : "520.50"
+      loaded : "780.75"
+    actual
+      minutes : 2400
+      missingRateMinutes : 0
+      gross : "502.70"
+      loaded : "754.05"
+    comparablePlanned
+      minutes : 1500
+      missingRateMinutes : 0
+      gross : "300.50"
+      loaded : "450.75"
+  1
+    key : "Poste non renseigné"
+    planned
+      minutes : 180
+      missingRateMinutes : 0
+      gross : "60.00"
+      loaded : "90.00"
+    actual
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+    comparablePlanned
+      minutes : 0
+      missingRateMinutes : 0
+      gross : null
+      loaded : null
+plannedLoaded : Masse salariale chargée prévue = 870.75 (EUR, forecast, low)
+  = Σ heures planifiées × taux horaire brut du contrat × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+plannedGross : Masse salariale brute prévue = 580.50 (EUR, forecast, low)
+  = Σ heures planifiées × taux horaire brut du contrat en vigueur le jour planifié
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+actualLoaded : Masse salariale chargée réelle estimée = 754.05 (EUR, estimated, low)
+  = Σ heures validées, sinon pointées × taux horaire brut du contrat × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+actualGross : Masse salariale brute réelle estimée = 502.70 (EUR, estimated, low)
+  = Σ heures validées, sinon pointées × taux horaire brut du contrat en vigueur le jour travaillé
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+comparablePlannedLoaded : Prévu sur les jours réalisés = 450.75 (EUR, forecast, medium)
+  = Masse salariale chargée prévue, limitée aux personnes et aux jours où le réel est connu
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+variance : Écart réel − prévu = 303.30 (EUR, estimated, low)
+  = Masse salariale chargée réelle estimée − prévue, sur les mêmes personnes et les mêmes jours (positif : plus cher que prévu)
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+projection : Projection fin de période = 1114.05 (EUR, forecast, low)
+  = Réel estimé à date + prévu (planning) des shifts d'aujourd'hui pas encore pointés et des jours restants de la période
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - 0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.
+  - 10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
+  - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
+  - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
+  - 1 pointage à valider ignoré.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
+salesHt : Chiffre d'affaires HT importé = 1500.00 (EUR, real_unvalidated, medium)
+  = Σ ventes HT importées sur les jours de la période
+  - source Ventes importées — module ALTAIR Ventes
+  - 2 jours avec des ventes sur 9.
+ratioActual : Masse salariale / CA (réel) = 32.40 (percent, estimated, low)
+  = Σ masse salariale chargée réelle estimée ÷ Σ CA HT importé × 100, jours complets (toutes les heures planifiées validées ou pointées) qui ont les deux
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - source Ventes importées — module ALTAIR Ventes
+  - Calculé sur 1 jour qui ont les deux.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+ratioPlanned : Masse salariale / CA (planning) = 28.05 (percent, forecast, low)
+  = Σ masse salariale chargée prévue ÷ Σ CA HT importé × 100, jours qui ont les deux
+  - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
+  - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
+  - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
+  - source Ventes importées — module ALTAIR Ventes
+  - Calculé sur 2 jours qui ont les deux.
+  - Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+threshold : Seuil d'alerte masse salariale / CA = 30.00 (percent, estimated, medium)
+  = Seuil saisi dans les paramètres de masse salariale, sinon objectif coût du personnel du budget du mois
+  - source Paramètres de masse salariale
+daysOverThreshold
+  0 : "2026-11-02"
+  1 : "2026-11-03"
+plannedMinutes : 2281
+actualMinutes : 2400
+productivityBase
+  salesHt : "1000.00"
+  minutes : 1080
+  days : 1
+draftMinutes : 600
+hasCoefficient : true
+warnings
+  0 : "0 h 01 sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée."
+  1 : "10 h planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer."
+  2 : "3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse)."
+  3 : "5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable."
+  4 : "1 pointage à valider ignoré."

@@ -214,6 +214,15 @@ const ECRASEE: Definition = {
   certitude: "partielle",
 };
 
+const COUPURE_LEGERE = {
+  titre: "Une coupure",
+  texte:
+    "Lavez-vous les mains, rincez la plaie à l'eau et au savon, puis appuyez avec un linge propre jusqu'à l'arrêt du saignement. Pansement et gant avant de retoucher aux aliments. Il faut un médecin dans les 6 heures si les bords s'écartent, si la plaie est profonde ou sale, si le doigt est engourdi, ou si ça saigne après 15 minutes. Ça coule beaucoup ou un bout de doigt est coupé : appelez le 15 ou le 112. Vérifiez le vaccin contre le tétanos. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
+  source: {
+    label: "Ameli, coupure de la peau",
+    url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
+  },
+};
 const COUPURE_GRAVE = {
   titre: "Une coupure grave",
   texte:
@@ -701,15 +710,16 @@ const URGENCES: readonly RegleDite[] = [
         "^(?:aie |zut |merde )?(?:je me suis|(?:il|elle|on|quelqu un|(?:mon |ma |un |une |l |le |la |notre |cette? )?(?:\\w+ )?(?:apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue|jeune)(?: \\w+)?) (?:s est|vient de se)) (?:\\w+ )?(?:coupee?s?|couper|entaillee?|entailler)(?: (?:au|a la|a l|le|la|l|un) (?:doigt|main|pouce|index|bras|jambe|pied|genou|avant bras))?(?: (?:hier|hier soir|ce matin|ce midi|ce soir|tout a l heure|a l instant|maintenant|en cuisine|en travaillant|avec (?:un |une |le |la |du )?\\w+))*$",
       ),
     ],
-    dit: {
-      titre: "Une coupure",
-      texte:
-        "Lavez-vous les mains, rincez la plaie à l'eau et au savon, puis appuyez avec un linge propre jusqu'à l'arrêt du saignement. Pansement et gant avant de retoucher aux aliments. Il faut un médecin dans les 6 heures si les bords s'écartent, si la plaie est profonde ou sale, si le doigt est engourdi, ou si ça saigne après 15 minutes. Ça coule beaucoup ou un bout de doigt est coupé : appelez le 15 ou le 112. Vérifiez le vaccin contre le tétanos. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
-      source: {
-        label: "Ameli, coupure de la peau",
-        url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
-      },
-    },
+    dit: COUPURE_LEGERE,
+  },
+  // « Quel produit pour nettoyer une plaie ? » donnait les contrôles du jour (CA01-12).
+  {
+    si: [
+      mots("nettoyer|nettoie|laver|lave|desinfecter|desinfecte|rincer"),
+      mots("plaies?|une (?:petite )?coupure|(?:la|sa|ma) (?:petite )?coupure|entaille"),
+    ],
+    sauf: mots("combien|courant|electricite|eau|planning|horaires?"),
+    dit: COUPURE_LEGERE,
   },
   // « Mon commis s'est brûlé, il a des cloques » : la brûlure d'abord (CA15-240).
   {

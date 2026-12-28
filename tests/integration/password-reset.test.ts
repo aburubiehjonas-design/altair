@@ -5,7 +5,8 @@ import { seal } from "@/lib/auth/secret-box";
 import { requestMeta, setDeviceCookie } from "@/lib/auth/session";
 import { MAX_FAILED_LOGINS, THROTTLE_MAX_FAILURES, login } from "@/lib/services/core/auth";
 import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
-import { inviteMember, listMembers, memberResetLink } from "@/lib/services/account/members";
+import { inviteMember, memberResetLink } from "@/lib/services/account/members-invitations";
+import { listMembers } from "@/lib/services/account/members";
 import { reconnaitreSiReseauBloque } from "@/lib/web/retenir-appareil";
 import {
   MotDePasseDejaBon,

@@ -10,7 +10,10 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { DomainError } from "@/lib/errors";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import * as gp from "@/lib/services/marketing/google-posts";
-import * as xhs from "@/lib/services/marketing/xiaohongshu";
+import * as xhsBase from "@/lib/services/marketing/xiaohongshu";
+import * as xhsCommun from "@/lib/services/marketing/xiaohongshu-commun";
+import * as xhsPublications from "@/lib/services/marketing/xiaohongshu-publications";
+import * as xhsAuto from "@/lib/services/marketing/xiaohongshu-auto";
 import * as so from "@/lib/services/marketing/social";
 import { disconnectMeta } from "@/lib/services/marketing/social-connexion";
 import * as en from "@/lib/services/marketing/social-engagement";
@@ -21,6 +24,8 @@ import * as mf from "@/lib/services/marketing/marketing-files";
 import * as rc from "@/lib/services/marketing/review-card";
 import { tinyMp4 } from "../fixtures/mp4";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+const xhs = { ...xhsBase, ...xhsCommun, ...xhsPublications, ...xhsAuto };
 
 const NOW = new Date();
 const JOUR = `${new Date(NOW.getTime() + 3 * 86_400_000).toISOString().slice(0, 10)}T12:00`;

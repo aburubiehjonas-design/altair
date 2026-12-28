@@ -705,11 +705,27 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
   return null;
 }
 
+const REFROIDI_TROP_LENT: Definition = {
+  titre: "Refroidir un plat",
+  texte: `Le refroidissement est raté : un plat cuit doit passer de ${HAUT} °C à moins de 10 °C en moins de deux heures. Jetez-le, sauf si votre plan de maîtrise sanitaire prévoit ce cas, et notez ce que vous avez fait. La prochaine fois, partagez-le en petits bacs peu remplis. Source : arrêté du 21 décembre 2009.`,
+  page: { href: "/haccp/refroidissement", label: "Noter un refroidissement" },
+};
+
 /** « Mon plat est descendu à 10 °C en 3 heures, c'est bon ? » : comparé à la règle du refroidissement. */
 function refroidiEn(texte: string): Definition | null {
+  // « La sauce n'est pas descendue sous 10 en 2 heures » : le refroidissement est raté (C01-486).
+  if (
+    /(?<= |^)pas (?:ete )?(?:refroidie?s?|descendue?s?|passee?s?) (?:(?:en dessous|au dessous) de|sous|a) (?:les )?10 ?(?:°c?|degres?|c)? ?(?:en|au bout de|apres) (?:2|deux) ?h/.test(
+      texte,
+    )
+  )
+    return REFROIDI_TROP_LENT;
+  // « Le prix est descendu à 12 en 2 heures » n'est pas un plat (C01-492).
+  if (/(?<= |^)(?:prix|ca|chiffre|notes?|avis|couverts?|ventes?|stocks?|cout|tarifs?|marge)(?= |$)/.test(texte))
+    return null;
   if (!/(?<= |^)(?:refroidi\w*|descend\w*|baisse|passe\w*)(?= |$)/.test(texte)) return null;
   const m =
-    /(?<= )(?:a )?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c) (?:en|apres|au bout de) (\d{1,3}(?:,\d)?) ?(h(?:eures?)?|min(?:utes?)?)(?= |$)/.exec(
+    /(?<= )(?:a )?(\d{1,2}(?:,\d)?)(?: ?(?:°c?|degres?|c)|(?<=descendue?s? a \d{1,2})) (?:en|apres|au bout de) (\d{1,3}(?:,\d)?) ?(h(?:eures?)?|min(?:utes?)?)(?= |$)/.exec(
       texte,
     );
   if (!m) return null;

@@ -6,15 +6,13 @@ import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
+import { archiveOffer, saveOffer, setOfferHidden } from "@/lib/services/purchasing/supplier-offers";
+import { listOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import {
-  archiveOffer,
-  listOffers,
   offerComparison,
   offersOverview,
-  saveOffer,
-  setOfferHidden,
   supplierComparison,
-} from "@/lib/services/purchasing/supplier-offers";
+} from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";

@@ -7,13 +7,14 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, getInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, deleteProduct, getProduct } from "@/lib/services/purchasing/products";
-import { listOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
-import { offerPriceHistory, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerPriceHistory } from "@/lib/services/purchasing/supplier-offers-prix";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

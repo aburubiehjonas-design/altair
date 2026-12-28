@@ -4,7 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { correctIssue, equipmentForCorrection, getIssue, reportIssue } from "@/lib/services/compliance/maintenance";
+import { correctIssue, equipmentForCorrection, reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { getIssue } from "@/lib/services/compliance/maintenance-lecture";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

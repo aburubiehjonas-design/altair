@@ -3,6 +3,7 @@
  * d'une période, quel que soit le module. Lecture seule, droits haccp.view ; s'appuie sur les listes existantes
  * (filtrage organisation et établissements déjà fait par chacune).
  */
+import { bonLivraison } from "@/lib/haccp/bon-livraison";
 import { minutesEntamees } from "@/lib/haccp/service-time";
 import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import type { Period } from "@/lib/finance";
@@ -321,7 +322,7 @@ async function ownHistory(
           establishmentName,
           item: c.supplierName,
           detail: [
-            c.deliveryNote ? `BL ${c.deliveryNote}` : null,
+            c.deliveryNote ? bonLivraison(c.deliveryNote) : null,
             ...lines.map((l) => (l.lotNumber ? `${l.label} (lot ${l.lotNumber})` : l.label)),
           ]
             .filter(Boolean)

@@ -1,0 +1,820 @@
+--- page 2 : 841.89 × 595.28
+0.0471 0.2235 0.4549 rg
+1 0 0 1 18 573.28 cm
+0 0 m
+0 4 l
+22 4 l
+22 0 l
+h
+f
+0.7686 0.1843 0.2 rg
+1 0 0 1 40 573.28 cm
+0 0 m
+0 4 l
+8 4 l
+8 0 l
+h
+f
+0.1098 0.1098 0.1294 rg
+/Nom 16 Tf
+24 TL
+1 0 0 1 18 553.28 Tm
+« Signatures des salariés »
+0.451 0.451 0.4784 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 18 538.28 Tm
+« Brasserie Fictive · novembre 2026 »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 18 515.28 Tm
+« Salarié »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 188 515.28 Tm
+« Horaires du mois »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 515.28 Tm
+« Périodes signées (date et heure de la signature) »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 746.6 515.28 Tm
+« Signature »
+0.0471 0.2235 0.4549 RG
+1 w
+18 509.28 m
+18 509.28 m
+823.89 509.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 496.28 Tm
+« Fictif Personne0 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 496.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 496.28 Tm
+« Période 1 : 01/12 à 09:00 »
+1 0 0 1 707.89 481.08 cm
+112 0 0 22.4 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 475.28 m
+18 475.28 m
+823.89 475.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 462.28 Tm
+« Fictif PersonnePersonne1 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 462.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 462.28 Tm
+« Période 1 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 452.28 Tm
+« Période 2 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 442.28 Tm
+« Période 3 : 01/12 à 09:00 »
+1 0 0 1 760.69 439.28 cm
+6.4 0 0 32 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 435.28 m
+18 435.28 m
+823.89 435.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 422.28 Tm
+« Fictif PersonnePersonnePersonne2 »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 422.28 Tm
+« Signés en partie »
+0.451 0.451 0.4784 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 188 411.28 Tm
+« 3 jours signés sur 5, reste la derni... »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 422.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 401.28 m
+18 401.28 m
+823.89 401.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 388.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 388.28 Tm
+« Modifiés après signature »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 388.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 367.28 m
+18 367.28 m
+823.89 367.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 354.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6392 0.1412 0.1647 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 354.28 Tm
+« Non signés »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 354.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 333.28 m
+18 333.28 m
+823.89 333.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 320.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.451 0.451 0.4706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 320.28 Tm
+« Aucune journée au planning »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 320.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 299.28 m
+18 299.28 m
+823.89 299.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 286.28 Tm
+« Fictif Personne6 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 286.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 286.28 Tm
+« Période 1 : 01/12 à 09:00 »
+1 0 0 1 707.89 271.08 cm
+112 0 0 22.4 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 265.28 m
+18 265.28 m
+823.89 265.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 252.28 Tm
+« Fictif PersonnePersonne7 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 252.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 252.28 Tm
+« Période 1 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 242.28 Tm
+« Période 2 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 232.28 Tm
+« Période 3 : 01/12 à 09:00 »
+1 0 0 1 760.69 229.28 cm
+6.4 0 0 32 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 225.28 m
+18 225.28 m
+823.89 225.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 212.28 Tm
+« Fictif PersonnePersonnePersonne8 »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 212.28 Tm
+« Signés en partie »
+0.451 0.451 0.4784 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 188 201.28 Tm
+« 3 jours signés sur 5, reste la derni... »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 212.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 191.28 m
+18 191.28 m
+823.89 191.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 178.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 178.28 Tm
+« Modifiés après signature »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 178.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 157.28 m
+18 157.28 m
+823.89 157.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 144.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6392 0.1412 0.1647 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 144.28 Tm
+« Non signés »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 144.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 123.28 m
+18 123.28 m
+823.89 123.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 110.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.451 0.451 0.4706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 110.28 Tm
+« Aucune journée au planning »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 110.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 89.28 m
+18 89.28 m
+823.89 89.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 76.28 Tm
+« Fictif Personne12 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 76.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 76.28 Tm
+« Période 1 : 01/12 à 09:00 »
+1 0 0 1 707.89 61.08 cm
+112 0 0 22.4 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 55.28 m
+18 55.28 m
+823.89 55.28 l
+S
+--- page 3 : 841.89 × 595.28
+0.0471 0.2235 0.4549 rg
+1 0 0 1 18 573.28 cm
+0 0 m
+0 4 l
+22 4 l
+22 0 l
+h
+f
+0.7686 0.1843 0.2 rg
+1 0 0 1 40 573.28 cm
+0 0 m
+0 4 l
+8 4 l
+8 0 l
+h
+f
+0.1098 0.1098 0.1294 rg
+/Nom 16 Tf
+24 TL
+1 0 0 1 18 553.28 Tm
+« Signatures des salariés (suite) »
+0.451 0.451 0.4784 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 18 538.28 Tm
+« Brasserie Fictive · novembre 2026 »
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 502.28 Tm
+« Fictif PersonnePersonne13 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 502.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 502.28 Tm
+« Période 1 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 492.28 Tm
+« Période 2 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 482.28 Tm
+« Période 3 : 01/12 à 09:00 »
+1 0 0 1 760.69 479.28 cm
+6.4 0 0 32 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 475.28 m
+18 475.28 m
+823.89 475.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 462.28 Tm
+« Fictif PersonnePersonnePersonne14 »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 462.28 Tm
+« Signés en partie »
+0.451 0.451 0.4784 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 188 451.28 Tm
+« 3 jours signés sur 5, reste la derni... »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 462.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 441.28 m
+18 441.28 m
+823.89 441.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 428.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 428.28 Tm
+« Modifiés après signature »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 428.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 407.28 m
+18 407.28 m
+823.89 407.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 394.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6392 0.1412 0.1647 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 394.28 Tm
+« Non signés »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 394.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 373.28 m
+18 373.28 m
+823.89 373.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 360.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.451 0.451 0.4706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 360.28 Tm
+« Aucune journée au planning »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 360.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 339.28 m
+18 339.28 m
+823.89 339.28 l
+S
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 18 18 Tm
+« Signature tracée par le salarié dans Mon planning. Preuve complète (compte, date, IP, appareil, empreinte des horaires) dans ALTAIR. Planning modifié : à re-signer. »
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 741.19 18 Tm
+« ALTAIR · 01/12/2026 à 10:00 »
+--- page 4 : 841.89 × 595.28
+0.0471 0.2235 0.4549 rg
+1 0 0 1 18 573.28 cm
+0 0 m
+0 4 l
+22 4 l
+22 0 l
+h
+f
+0.7686 0.1843 0.2 rg
+1 0 0 1 40 573.28 cm
+0 0 m
+0 4 l
+8 4 l
+8 0 l
+h
+f
+0.1098 0.1098 0.1294 rg
+/Nom 16 Tf
+24 TL
+1 0 0 1 18 553.28 Tm
+« Règles de paie des absences du mois »
+0.451 0.451 0.4784 rg
+/Nom 9 Tf
+24 TL
+1 0 0 1 18 538.28 Tm
+« Brasserie Fictive · novembre 2026 »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 18 515.28 Tm
+« Code »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 58 515.28 Tm
+« Type »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 211.85 515.28 Tm
+« Jours »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 254 515.28 Tm
+« Règle à appliquer en paie »
+0.0471 0.2235 0.4549 RG
+1 w
+18 509.28 m
+18 509.28 m
+823.89 509.28 l
+S
+0.9255 0.9176 0.8941 rg
+0.7882 0.7647 0.7216 RG
+0.4 w
+1 0 0 1 18 495.28 cm
+0 0 m
+0 11 l
+28 11 l
+28 0 l
+h
+B
+0.3686 0.3686 0.3882 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 29.47 498.28 Tm
+« R »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 58 498.28 Tm
+« Repos hebdomadaire »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 220.67 498.28 Tm
+« - »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 498.28 Tm
+« Repos hebdomadaire : pas d'incidence sur la paie. »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 492.78 m
+18 492.78 m
+823.89 492.78 l
+S
+0.851 0.9333 0.8667 rg
+0.7882 0.7647 0.7216 RG
+0.4 w
+1 0 0 1 18 478.78 cm
+0 0 m
+0 11 l
+28 11 l
+28 0 l
+h
+B
+0.1216 0.4196 0.2275 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 27.14 481.78 Tm
+« CP »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 58 481.78 Tm
+« Congé payé »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 217.55 481.78 Tm
+« 90 »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 481.78 Tm
+« Payé : indemnité de congés payés (la plus favorable entre maintien du salaire et 1/10e). Décompté du solde de CP. »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 476.28 m
+18 476.28 m
+823.89 476.28 l
+S
+0.9725 0.8353 0.8392 rg
+0.7882 0.7647 0.7216 RG
+0.4 w
+1 0 0 1 18 462.28 cm
+0 0 m
+0 11 l
+28 11 l
+28 0 l
+h
+B
+0.6392 0.1412 0.1647 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 26.56 465.28 Tm
+« AM »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 58 465.28 Tm
+« Arrêt maladie »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 220.67 465.28 Tm
+« - »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 465.28 Tm
+« Non payé par l'employeur pendant les 3 jours de carence de la Sécurité sociale (IJSS ensuite). Maintien de salaire légal après 1 an d'ancienneté, à partir du 8e »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 454.78 Tm
+« jour d'absence (ou selon convention / prévoyance). Joindre l'avis d'arrêt. Ouvre 2 jours ouvrables de CP par mois d'arrêt. »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 449.28 m
+18 449.28 m
+823.89 449.28 l
+S
+0.9647 0.851 0.7686 rg
+0.7882 0.7647 0.7216 RG
+0.4 w
+1 0 0 1 18 435.28 cm
+0 0 m
+0 11 l
+28 11 l
+28 0 l
+h
+B
+0.6039 0.2902 0.0706 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 25.7 438.28 Tm
+« ATJ »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 58 438.28 Tm
+« Accident de trajet »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 217.55 438.28 Tm
+« 90 »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 438.28 Tm
+« Traité comme un accident du travail par la Sécurité sociale (IJSS sans carence). Déclaration à la CPAM sous 48 h. Maintien de salaire légal comme pour une »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 427.78 Tm
+« maladie : après 1 an d'ancienneté, à partir du 8e jour d'absence. Assimilé à du travail effectif pour les CP. »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 422.28 m
+18 422.28 m
+823.89 422.28 l
+S
+0.8627 0.902 0.9608 rg
+0.7882 0.7647 0.7216 RG
+0.4 w
+1 0 0 1 18 408.28 cm
+0 0 m
+0 11 l
+28 11 l
+28 0 l
+h
+B
+0.0471 0.2235 0.4549 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 26.95 411.28 Tm
+« RB »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 58 411.28 Tm
+« Récupération bande d'heures »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 217.55 411.28 Tm
+« 72 »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 411.28 Tm
+« Payé : récupération de la bande d'heures (lissage), le salaire du contrat est maintenu. »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 405.78 m
+18 405.78 m
+823.89 405.78 l
+S
+0.902 0.8784 0.9529 rg
+0.7882 0.7647 0.7216 RG
+0.4 w
+1 0 0 1 18 391.78 cm
+0 0 m
+0 11 l
+28 11 l
+28 0 l
+h
+B
+0.2941 0.2275 0.4784 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 27.53 394.78 Tm
+« EF »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 58 394.78 Tm
+« Évènement familial »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 217.55 394.78 Tm
+« 72 »
+0.1098 0.1098 0.1294 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 254 394.78 Tm
+« Payé par l'employeur, durées légales : mariage ou PACS 4 j, naissance ou adoption 3 j, décès conjoint, parent, frère ou sur 3 j, décès d'un enfant 12 à 14 j »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 389.28 m
+18 389.28 m
+823.89 389.28 l
+S
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 18 18 Tm
+« Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact selon l'ancienneté, la prévoyance et les accords de l'entreprise. »
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 741.19 18 Tm
+« ALTAIR · 01/12/2026 à 10:00 »

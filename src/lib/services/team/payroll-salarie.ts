@@ -2,7 +2,7 @@
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { isActiveOn } from "@/lib/team/hr";
 import { doneDay, type LegalPerson } from "@/lib/services/team/payroll-legal";
-import { type DoneDay, shiftsWithoutBreak, workRegime } from "@/lib/team/heures-legales";
+import { type DoneDay, doneRanges, doubledMinutes, shiftsWithoutBreak, workRegime } from "@/lib/team/heures-legales";
 import { addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
@@ -145,7 +145,11 @@ function compterJournee(
   );
   if (d) {
     done.push(d);
-    if (d.doubled) row.doubledDays.push({ date: day, minutes: d.doubled });
+    if (d.doubled) {
+      // L'autre service peut être dans un autre restaurant : l'émargement d'ici n'en montre alors qu'un (C02-301).
+      const across = d.doubled > doubledMinutes(doneRanges(day, mine, ev, h.method));
+      row.doubledDays.push({ date: day, minutes: d.doubled, ...(across && { across }) });
+    }
     const here = h.method === "validated" || h.method === "clock" ? worked : 0;
     if (d.minutes > here) row.legalAcross = true;
   }

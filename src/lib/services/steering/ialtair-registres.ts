@@ -9,11 +9,12 @@ import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 import { sansSite } from "@/lib/ialtair/registres-suite";
 import type { IntentionId } from "@/lib/ialtair/intentions";
-import { lotCherche, produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
+import { DUREE_FROID, lotCherche, produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
 import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listCorrectiveActions, openGaps } from "@/lib/services/haccp/haccp-corrective";
+import { dureesDesEcarts } from "@/lib/services/haccp/haccp-pannes-sonde";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { receptionProblemText } from "@/lib/services/haccp/haccp-livraisons";
 import { badProductsRefused } from "@/lib/services/haccp/reception-haccp";
@@ -224,6 +225,59 @@ async function ecartsRecents(d: Demande, quoi: "dernier" | "malades"): Promise<B
     ),
     aSavoir: [
       ...(quoi === "malades" ? ["Un arrêt maladie d'un salarié est dans les absences, pas ici."] : []),
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/actions-correctives", "Voir les écarts")],
+  });
+}
+
+/** « Combien de temps le frigo est resté trop chaud ? » : la même phrase que sur l'écart et dans le dossier (C01-484). */
+async function dureesFroid(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -30), to: d.today };
+  // « Le frigo » vaut pour tous ; « le frigo du bar », « la vitrine » pour ceux qui portent ce nom.
+  const nom = DUREE_FROID.exec(d.texte)
+    ?.slice(1)
+    .find(Boolean)
+    ?.replace(/^(?:frigos?|appareils?)(?= |$)/, "")
+    .replace(/^ ?(?:de la|de l|du|des|de)(?= )/, "")
+    .trim();
+  const lignes = (
+    await listCorrectiveActions(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      { status: "toutes", period: p, limit: ECARTS_LUS },
+    )
+  )
+    .filter(
+      ({ action: a }) =>
+        (a.source === "sonde_hors_plage" || a.source === "releve_hors_plage") && (!nom || correspond(a.title, nom)),
+    )
+    .sort((a, b) => b.action.detectedAt.getTime() - a.action.detectedAt.getTime());
+  const durees = await dureesDesEcarts(
+    d.ctx,
+    lignes.map(({ action: a }) => a),
+  );
+  const xs = lignes.filter(({ action: a }) => durees.has(a.id));
+  const x = xs[0];
+  return blocChiffres("haccp", d, null, {
+    titre: "Durée hors plage",
+    texte: x
+      ? `${avecSite(d, x.establishmentName, x.action.title)}. ${durees.get(x.action.id)}${xs.length > 1 ? ` ${xs.length} écarts de température au total : ${periodeTexte(p)}.` : ""}`
+      : `Aucun écart de température n'est noté${nom ? ` pour « ${nom} »` : ""} : ${periodeTexte(p)}. Si un appareil est trop chaud, relevez-le maintenant.`,
+    chiffres: [],
+    certitude: x ? "sure" : "absente",
+    sources: ["HACCP › actions correctives", "HACCP › températures"],
+    ...lignesDe(
+      xs.map(({ action: a, establishmentName }) => [
+        avecSite(d, establishmentName, a.title),
+        quand(a.detectedAt),
+        durees.get(a.id)!,
+      ]),
+      ["Écart", "Constaté le", "Durée"],
+      "écarts",
+    ),
+    aSavoir: [
+      ...(x ? ["Sans certitude sur la durée, ne servez pas un produit fragile : jetez-le."] : []),
       ...nonLus(d),
     ],
     liens: [lienSite(d, "/haccp/actions-correctives", "Voir les écarts")],
@@ -590,6 +644,8 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
       const perdus = await pertes({ ...d, today, periode: d.periode ?? lirePeriode("7 derniers jours", today) });
       return perdus.certitude === "absente" ? [notes] : [notes, perdus];
     },
+    durees: async () => [await dureesFroid(d)],
+    a_identifier: async () => [await suivis.aIdentifier(d)],
     huiles: async () => [await huiles(d)],
     clos: async () => [await ecartsClos(d)],
     a_relever: async () => [await haccp({ ...d, texte: "temperatures", ecrit: "temperatures", periode: null })],

@@ -1,4 +1,5 @@
 /** Dossier HACCP : registres tenus chaque jour (températures, réceptions, nettoyage, traçabilité). */
+import { bonLivraison } from "@/lib/haccp/bon-livraison";
 import { type Block } from "@/lib/documents/pdf";
 import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
 import { entryNote } from "@/lib/haccp/offline-time";
@@ -159,7 +160,7 @@ export const receptionBlocks = ({ receptionDetails }: DossierRows): Block[] => [
             fmtDateTime(c.receivedAt),
             join(
               c.supplierName,
-              c.deliveryNote ? `BL ${c.deliveryNote}` : null,
+              c.deliveryNote ? bonLivraison(c.deliveryNote) : null,
               c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : null,
               c.truckTemperature ? `camion ${t(c.truckTemperature)}` : null,
               c.vehicleClean === false ? "camion sale" : null,

@@ -187,6 +187,21 @@ export function realDuration(start: string, end: string, breakMinutes: number): 
   return Math.max(0, r.end - r.start - breakMinutes);
 }
 
+/**
+ * Services d'une même journée dont les heures réelles se chevauchent pour la même personne (C02-300) : ces heures seraient
+ * payées deux fois. Dit à la saisie, sans attendre la fin de mois.
+ */
+export function overlappingKeys(
+  lines: readonly { key: string; employeeId: string; start: string; end: string }[],
+): Set<string> {
+  const out = new Set<string>();
+  const ranges = lines.map((l) => ({ ...l, ...shiftRange({ startTime: l.start, endTime: l.end }) }));
+  for (const [i, a] of ranges.entries())
+    for (const b of ranges.slice(i + 1))
+      if (a.employeeId === b.employeeId && a.start < b.end && b.start < a.end) out.add(a.key).add(b.key);
+  return out;
+}
+
 /** Au plus 4 h de part et d'autre de 5 h : les deux heures se suivent, elles ne sont pas à un jour d'écart. */
 const AROUND_CUTOFF_MINUTES = 24 * 60 - 4 * 60;
 

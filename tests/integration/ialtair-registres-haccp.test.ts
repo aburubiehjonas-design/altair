@@ -9,6 +9,7 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { controlsIn } from "@/lib/haccp/now";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
+import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 import { startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
@@ -266,6 +267,18 @@ describe("registres remplis", () => {
       expect(b.texte).not.toContain("à faire");
     },
   );
+  it("les étiquettes à identifier, au lieu des tâches du jour (C01-478)", async () => {
+    await db.insert(schema.traceLabels).values({
+      ...org(),
+      productLabel: UNIDENTIFIED_TRACE_LABEL,
+      usage: "reception",
+      takenAt: new Date("2026-12-23T09:00:00Z"),
+      recordedBy: A.userId,
+    });
+    const b = await dire("Combien d'étiquettes à identifier ?");
+    expect(b.texte).toContain("1 étiquette à identifier");
+    expect((await dire("Quelles étiquettes n'ont pas de lot ?")).titre).toBe("Étiquettes sans lot");
+  });
   it("les contrôles restants comptent chaque appareil, comme sur le HACCP du jour (C01-474)", async () => {
     const r = await haccpNow(A.ctx, est, NOW);
     const b = await dire("Combien de contrôles il reste ?");
@@ -396,6 +409,60 @@ describe("registres remplis", () => {
         "Aucune étiquette des 90 derniers jours",
       );
     });
+  });
+  it("le produit et la fréquence écrits au plan de nettoyage (C01-494)", async () => {
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Pâtisserie" });
+    await saveCleaningTask(A.ctx, null, {
+      zoneId: zone.id,
+      name: "Laminoir",
+      frequency: "semaine",
+      method: "Dégraissant alimentaire, rinçage",
+    } as never);
+    const b = await dire("Avec quel produit nettoyer le laminoir ?");
+    expect(b.titre).toBe("Plan de nettoyage : laminoir");
+    expect(b.texte).toContain("chaque semaine. Produit et méthode : Dégraissant alimentaire, rinçage.");
+  });
+  it("la durée d'une panne de froid vient des relevés, par appareil (C01-484)", async () => {
+    const armoire = await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Armoire dessert",
+      kind: "refrigerateur",
+      tempMin: "0",
+      tempMax: "4",
+    } as never);
+    const relever = async (temperature: string, conform: boolean, readAt: string) =>
+      (
+        await db
+          .insert(schema.temperatureReadings)
+          .values({
+            ...org(),
+            equipmentId: armoire.id,
+            temperature,
+            conform,
+            correctiveAction: conform ? null : "Produits déplacés",
+            tempMin: "0",
+            tempMax: "4",
+            readAt: new Date(readAt),
+            recordedBy: A.userId,
+          })
+          .returning()
+      )[0]!;
+    await relever("3", true, "2026-12-24T05:00:00Z");
+    const chaud = await relever("9", false, "2026-12-24T07:00:00Z");
+    await relever("3", true, "2026-12-24T09:30:00Z");
+    await db.insert(schema.haccpCorrectiveActions).values({
+      ...org(),
+      source: "releve_hors_plage",
+      sourceId: chaud.id,
+      title: "Armoire dessert : 9 °C (plage 0 à 4 °C)",
+      detectedAt: chaud.readAt,
+      createdBy: A.userId,
+    });
+    const b = await dire("Combien de temps l'armoire dessert est restée trop chaude ?");
+    expect(b.titre).toBe("Durée hors plage");
+    expect(b.texte).toContain("Armoire dessert");
+    expect(b.texte).toContain("2 h");
+    expect((await dire("Depuis quand la vitrine est trop chaude ?")).texte).toContain("Aucun écart");
   });
   describe("dates, analyses, personnel et sondes (C01-404 à 408)", () => {
     beforeAll(async () => {

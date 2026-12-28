@@ -12,13 +12,15 @@ import { profitability } from "@/lib/services/finance/forecast";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { countTicketsByAmount, salesGrouped } from "@/lib/services/finance/sales";
 import { purchasesSummary } from "@/lib/services/purchasing/purchases-analyse";
-import { normaliser } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { unitesEnPlus } from "@/lib/services/steering/ialtair-produits";
 import {
   absent,
   achatsIncomplets,
+  anneeDecoupee,
   blocChiffres,
   borneDite,
+  decoupage,
   douzeMois,
   moisDe,
   moisFini,
@@ -29,6 +31,7 @@ import {
   lienPeriode,
   periodeDe,
   references,
+  ventesCoupees,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 import { chargeDite } from "@/lib/services/steering/ialtair-postes";
@@ -950,42 +953,43 @@ async function duree(d: Demande, c: De<"duree">): Promise<Bloc> {
   });
 }
 
-/** « Le meilleur trimestre » : ceux de l'année dite ; le trimestre en cours est montré, pas classé. */
+/** « Le meilleur trimestre », « CA par semestre » : ceux de l'année dite ; celui en cours est montré, pas classé. */
 async function trimestres(d: Demande): Promise<Bloc> {
+  const { mois, nom, titre } = decoupage(d);
   // « Le meilleur trimestre en 2025 » : l'année dite, et non le trimestre en cours.
-  const lue = lirePeriode(d.texte.replace(/(?<= |^)trimestres?(?= |$)/g, ""), d.today);
-  const p = lue && addDaysIso(lue.period.from, 180) <= lue.period.to ? lue : lirePeriode("cette annee", d.today)!;
+  const lue = lirePeriode(d.texte.replace(/(?<= |^)(?:trimestre|semestre)s?(?= |$)/g, ""), d.today);
+  const p = lue && addDaysIso(lue.period.from, 180) <= lue.period.to ? lue : anneeDecoupee(d.texte, d.today, mois);
   const v = await ventes(d, p.period);
-  if (absent(v.ca)) return sansVente(d, p, "Ventes par trimestre");
+  if (absent(v.ca)) return sansVente(d, p, titre);
   const par = new Map<string, Money>();
   for (const [j, m] of v.parJour) {
-    const cle = `${j.slice(0, 4)}-${Math.floor((Number(j.slice(5, 7)) - 1) / 3)}`;
+    const cle = `${j.slice(0, 4)}-${Math.floor((Number(j.slice(5, 7)) - 1) / mois)}`;
     par.set(cle, (par.get(cle) ?? Money.zero()).add(m));
   }
   const xs = [...par]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([cle, m]) => {
       const [an, n] = cle.split("-");
-      const from = `${an}-${String(Number(n) * 3 + 1).padStart(2, "0")}-01`,
-        to = monthOf(addDaysIso(from, 70)).to;
+      const from = `${an}-${String(Number(n) * mois + 1).padStart(2, "0")}-01`,
+        to = monthOf(addDaysIso(from, mois * 30 - 20)).to;
       return {
-        nom: `${n === "0" ? "1er" : `${Number(n) + 1}e`} trimestre ${an}`,
+        nom: `${n === "0" ? "1er" : `${Number(n) + 1}e`} ${nom} ${an}`,
         m,
-        plein: from >= p.period.from && to <= p.period.to,
+        plein: from >= p.period.from && to <= p.period.to && !ventesCoupees(d, to),
       };
     });
   const finis = xs.filter((x) => x.plein).sort((a, b) => b.m.compare(a.m));
   return blocChiffres("ca", d, p, {
-    titre: "Ventes par trimestre",
+    titre,
     texte:
       finis.length > 1
         ? `Le meilleur : ${finis[0]!.nom}, ${formatEUR(finis[0]!.m)} HT. Le plus faible : ${finis.at(-1)!.nom}, ${formatEUR(finis.at(-1)!.m)} HT.`
-        : "Il n'y a pas assez de trimestres finis pour les comparer.",
+        : `Il n'y a pas assez de ${nom}s finis pour les comparer.`,
     chiffres: [],
     certitude: finis.length > 1 ? "sure" : "absente",
     sources: v.ca.sources,
     tableau: {
-      colonnes: ["Trimestre", "CA HT"],
+      colonnes: [majuscule(nom), "CA HT"],
       nombres: [1],
       lignes: xs.map((x) => [`${x.nom}${x.plein ? "" : " (incomplet)"}`, formatEUR(x.m)]),
     },

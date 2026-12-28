@@ -5,7 +5,7 @@ import { type Figure, Money, toDecimal, type Period, type OperatingResult } from
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, MOIS_FR } from "@/lib/ialtair/periode";
 import { minuscule, valeur } from "@/lib/ialtair/reponse";
-import { getSalesMetrics } from "@/lib/services/steering/reporting";
+import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 import {
   type Demande,
   pct1,
