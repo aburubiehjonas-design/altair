@@ -1,4 +1,5 @@
 "use client";
+import { offerShown } from "@/lib/billing/switch";
 import { deNom } from "@/lib/format/lieu";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
@@ -47,22 +48,27 @@ export function adminSections(baseAchats: boolean): Section[] {
         },
       ],
     },
-    {
-      key: "abonnements",
-      label: "Abonnements",
-      icon: CreditCard,
-      hint: "Membres abonnés, prélèvements, impayés",
-      groups: [
-        {
-          pages: [
-            { href: "/plateforme/abonnements", label: "Membres" },
-            { href: "/plateforme/abonnements/prelevements", label: "Prélèvements" },
-            { href: "/plateforme/abonnements/impayes", label: "Impayés" },
-            { href: "/plateforme/abonnements/reglages", label: "Réglages" },
-          ],
-        },
-      ],
-    },
+    // Offre payante masquée : ni onglet, ni pages (src/lib/billing/switch.ts).
+    ...(offerShown()
+      ? [
+          {
+            key: "abonnements",
+            label: "Abonnements",
+            icon: CreditCard,
+            hint: "Membres abonnés, prélèvements, impayés",
+            groups: [
+              {
+                pages: [
+                  { href: "/plateforme/abonnements", label: "Membres" },
+                  { href: "/plateforme/abonnements/prelevements", label: "Prélèvements" },
+                  { href: "/plateforme/abonnements/impayes", label: "Impayés" },
+                  { href: "/plateforme/abonnements/reglages", label: "Réglages" },
+                ],
+              },
+            ],
+          },
+        ]
+      : []),
     {
       key: "demandes",
       label: "Demandes",

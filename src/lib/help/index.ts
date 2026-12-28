@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
 import { listen, voiceOf, type Voice } from "./voice";
@@ -40,7 +41,8 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   ...ACHATS_GUIDES,
   ...GESTION_GUIDES,
   ...SALARIE_GUIDES,
-];
+  // Offre payante masquée : aucun guide ne parle de l'abonnement à ALTAIR.
+].filter((g) => g.href !== "/administration/abonnement" || offerShown());
 
 /** Guides réunis avec un autre : leur ancienne adresse mène au guide qui reste. */
 export const RENAMED: Readonly<Record<string, string>> = {

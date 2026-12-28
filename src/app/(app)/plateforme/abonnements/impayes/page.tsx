@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { dayFr, daysBetween, parisDay } from "@/lib/billing/calendar";
@@ -24,7 +25,7 @@ export default async function UnpaidPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  if (!offerShown() || !(await isPlatformAdmin(s.user.id))) notFound();
   const [{ owed, received }, sp] = await Promise.all([unpaidView(s.user.id), searchParams]);
   const q = uneLigne(param(sp.q)).slice(0, 100);
   const payer = (i: (typeof owed)[number]) => i.accountRef;

@@ -1,0 +1,36 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** Offre payante masquée (demande du porteur du 28/12/2026) : état réel du site en ligne, sans la variable des tests. */
+describe("offre payante masquée", () => {
+  beforeEach(() => {
+    vi.stubEnv("ALTAIR_OFFRE_PAYANTE", "");
+    vi.resetModules();
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("interrupteur fermé : la remise en vente est un choix du porteur", async () => {
+    expect((await import("@/lib/billing/switch")).offerShown()).toBe(false);
+  });
+  it("site : la page Tarifs sort du plan du site, du résumé pour assistants et des questions", async () => {
+    expect((await import("@/lib/site/nav")).ALL_SITE_PATHS).not.toContain("/decouvrir/tarifs");
+    const text = await (await import("@/app/llms.txt/route")).GET().text();
+    expect(text).not.toMatch(/249|tarifs|période gratuite|essai gratuit|abonne[rz]/i);
+  });
+  it("aide : aucun guide ne parle de l'abonnement à ALTAIR", async () => {
+    const { HELP_GUIDES } = await import("@/lib/help");
+    expect(HELP_GUIDES.filter((g) => g.href === "/administration/abonnement")).toEqual([]);
+    expect(HELP_GUIDES.length).toBeGreaterThan(100);
+  });
+  it("chaque page d'abonnement est fermée, même par son adresse", () => {
+    const pages = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? pages(join(dir, e.name)) : e.name === "page.tsx" ? [join(dir, e.name)] : [],
+      );
+    const all = ["administration/abonnement", "plateforme/abonnements"].flatMap((d) => pages(join("src/app/(app)", d)));
+    expect(all.length).toBeGreaterThan(5);
+    for (const f of all) expect(readFileSync(f, "utf8"), f).toMatch(/if \(!offerShown\(\)[^\n]*notFound\(\)/);
+    expect(existsSync("src/app/cgu/article-prix.tsx")).toBe(true);
+  });
+});
