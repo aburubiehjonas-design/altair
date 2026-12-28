@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15920.0)** : Google, tours 109 et 110 de l'audit : une proposition devenue fausse est signalée au moment de la valider ; chiffres de la fiche recalculés sur 500 jours (C21-274).
+**28/12/2026 (v0.3227.0)** : Google, tours 109 et 110 de l'audit : une proposition devenue fausse est signalée au moment de la valider ; chiffres de la fiche recalculés sur 500 jours (C21-274).
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
 
 **28/12/2026 (v0.3203.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
