@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 04 Marketing, tours 114 à 116 (v0.3093.0) : congés notés hors des réservations, dates changées sur Xiaohongshu (C04-371, C04-372).
+- [x] v0.3097.0 (audit 360°, chantier 20, tours 87 à 89) : AltairPDF, dans Word : texte vertical gardé, police d'Office la plus proche avec son gras, largeur des textes du PDF, illustrations et titres d'un scan cherchable ; « PDF en PowerPoint » : espaces et ordre des phrases retrouvés, mots qui ne se chevauchent plus (CA20-218 à 221)
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).
 - [x] v0.3082.0 : aide : geste sexuel, client ivre, alarme incendie et fumée montrent qui appeler (audit 360°, tours 141 à 143).
 - [x] v0.3089.0 : audit 360° chantier 11, tours 120 et 121 : recherches par mots dans n'importe quel ordre (C11-163), listes rangées avec les accents (C11-164).

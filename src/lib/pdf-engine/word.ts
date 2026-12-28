@@ -21,10 +21,11 @@ import { centered, pageView } from "./geometry";
 import { tiltedSize } from "./skew";
 import type { PreparedPdf } from "./prepare";
 import { RULES_DPI, pageRules, ruledTables, tooVast, type Rules } from "./ruled";
+import { searchableScans } from "./hidden-layer";
 import { inkOf } from "./ink";
 import { drawnWords, findDrawings, labelledBoxes, plainTable } from "./drawings";
 import type { PlacedWord } from "./rows";
-import { scanLayout } from "./scan-words";
+import { certainWords, scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
 import { linksIn } from "./page-links";
 import { uprightText } from "./upright";
@@ -423,13 +424,20 @@ export async function editableWord(
   vast: number;
   scans: number;
   read: string;
+  /** Pages dont le texte invisible a été remplacé par une relecture de l'image. */
+  reread: number[];
   /** Nombres suivis d'un exposant : [collé, séparé]. */
   signed: [string, string][];
 }> {
   const upright = await uprightText(dir, source.viewPath);
-  const scans = await readScans(dir, source, upright.path, upright.pages);
+  // Scan rendu cherchable : son texte invisible n'a ni taille ni graisse, l'image les donne. Elle est relue comme un scan simple.
+  const layered = await searchableScans(upright.path).catch(logged("altair-pdf-scans-cherchables", new Set<number>()));
+  const bare = upright.pages.map((page, i) => (layered.has(i + 1) ? { ...page, blocks: [] } : page));
+  const many = bare.filter((page) => !page.blocks.length).length > OCR_MAX_PAGES_PER_JOB;
+  const scans = await readScans(dir, source, upright.path, many ? upright.pages : bare);
   const p = { ...source, viewPath: scans.path };
   const layout = upright.pages;
+  const reread = [...layered].filter((n) => scans.words.has(n));
   const html = await runEngine(
     "pdftohtml",
     ["-xml", "-i", "-stdout", "-q", "-fontfullname", "-zoom", String(ZOOM), p.viewPath],
@@ -455,18 +463,25 @@ export async function editableWord(
     const scale = page.w / words.width;
     Object.assign(
       page,
-      scanLayout(words.list, scale, (b) => lookAt(seen, b)),
+      scanLayout(certainWords(words.list, true), scale, (b) => lookAt(seen, b)),
       { scan: true },
     );
     read.push(...page.blocks.flat(2).map((w) => w.text));
   }
-  const { left, drawn: written } = await placeImages(dir, p, pages, new Set(scans.words.keys()));
+  const photographed = new Set(scans.words.keys());
+  // Trop nombreuses, ou presque sans mot : leur texte est repris tel quel, et leurs dessins se cherchent dans l'image.
+  for (const n of layered)
+    if (!photographed.has(n) && pages[n - 1]?.blocks.length) {
+      pages[n - 1]!.scan = true;
+      photographed.add(n);
+    }
+  const { left, drawn: written } = await placeImages(dir, p, pages, photographed);
   const { rules, drawings, drawn, vast } = await takeDrawings(
     dir,
     p.viewPath,
     pages,
     (n) => paperOf(shown.get(n)),
-    new Set(scans.words.keys()),
+    photographed,
   );
 
   const signed: [string, string][] = [];
@@ -585,6 +600,7 @@ export async function editableWord(
     vast,
     scans: scans.words.size,
     read: read.join(" "),
+    reread,
     signed,
   };
 }
