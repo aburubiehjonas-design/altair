@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.3229.0)** : Marketing, tours 144 à 146 : une copie annulée se recopie, une actualité Google écartée se remet (C04-401 à C04-404).
+
 **28/12/2026 (v0.3219.0)** : Marketing, tours 141 à 143 : le service de midi passé n'est plus compté à confirmer, à venir ni à prévenir (C04-396 à C04-400).
 
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).

@@ -4085,7 +4085,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Changez le texte s'il parle d'une date passée, puis choisissez le jour et l'heure.",
       "Touchez « Planifier l'actualité ».",
     ],
-    tip: "Un événement ou une offre ? Remettez aussi ses dates de début et de fin.",
+    tip: "Un événement ou une offre ? Remettez aussi ses dates de début et de fin. Écartée par erreur, son heure pas encore passée ? Ouvrez-la et touchez « Remettre » : elle revient à valider.",
     href: "/reputation/actualites",
     open: "Actualités Google",
     needs: ["reviews.view", "reviews.manage"],

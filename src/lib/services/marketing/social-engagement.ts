@@ -431,10 +431,13 @@ export async function copyPostToEstablishments(
     // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
     await unSeulGeste(tx, `recopie:${p.id}`);
     const done = await tx
-      .select({ establishmentId: P.establishmentId })
+      .select({ id: P.id, establishmentId: P.establishmentId, status: P.status })
       .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.sourceKey, key), ne(P.status, "annule")));
-    const already = new Set(done.map((d) => d.establishmentId));
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.source, "manuel"), eq(P.sourceKey, key)))
+      .for("update");
+    const already = new Set(done.filter((d) => d.status !== "annule").map((d) => d.establishmentId));
+    // Une seule ligne par origine : une copie annulée est reprise. En créer une autre échouait, sans explication (C04-401).
+    const dropped = new Map(done.filter((d) => d.status === "annule").map((d) => [d.establishmentId, d.id]));
     const created: string[] = [],
       closed: string[] = [];
     let skipped = 0;
@@ -452,23 +455,41 @@ export async function copyPostToEstablishments(
       );
       const pb = captionProblems(caption, p.networks, p.kind as "post");
       if (pb.length) throw new SocialError(`${to.name} : ${pb.join(" ")}`);
-      const [r] = await tx
-        .insert(P)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId: t,
-          source: "manuel",
-          sourceKey: key,
-          kind: p.kind,
-          mediaIds: p.mediaIds,
-          networks: p.networks,
-          caption,
-          scheduledAt: at,
-          status: "a_valider",
-          publicToken: randomBytes(24).toString("base64url"),
-          createdBy: ctx.userId,
-        })
-        .returning({ id: P.id });
+      const content = {
+        kind: p.kind,
+        mediaIds: p.mediaIds,
+        networks: p.networks,
+        caption,
+        scheduledAt: at,
+        status: "a_valider",
+        createdBy: ctx.userId,
+      };
+      const again = dropped.get(t);
+      const [r] = again
+        ? await tx
+            .update(P)
+            .set({
+              ...content,
+              approvedBy: null,
+              approvedAt: null,
+              attempts: 0,
+              lastError: null,
+              external: {},
+              updatedAt: now,
+            })
+            .where(eq(P.id, again))
+            .returning({ id: P.id })
+        : await tx
+            .insert(P)
+            .values({
+              ...content,
+              organizationId: ctx.organizationId,
+              establishmentId: t,
+              source: "manuel",
+              sourceKey: key,
+              publicToken: randomBytes(24).toString("base64url"),
+            })
+            .returning({ id: P.id });
       created.push(r!.id);
       if (shut.has(t)) closed.push(to.name);
       await writeAudit(tx, {

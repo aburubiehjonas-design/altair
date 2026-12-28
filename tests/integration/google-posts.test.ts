@@ -30,6 +30,7 @@ import {
   googlePostsOutside,
   listGooglePosts,
   publishGooglePostNow,
+  restoreGooglePost,
   retryGooglePost,
   updateGooglePost,
 } from "@/lib/services/marketing/google-posts";
@@ -558,6 +559,29 @@ describe("validation et publication", () => {
     expect(p).toMatchObject({ status: "planifie", attempts: 0, lastError: AWAITING_API });
     expect(p.nextAttemptAt!.getTime() - at.getTime()).toBe(6 * 3_600_000);
     await cancelGooglePost(A.ctx, id, at);
+  });
+
+  it("écartée par erreur : « Remettre » la rend à valider, rien ne part sans un nouvel accord (C04-402)", async () => {
+    const id = await createGooglePost(
+      A.ctx,
+      est1,
+      MANUAL("2026-12-02T10:00", "Notre velouté de potimarron est là."),
+      T,
+    );
+    await expect(restoreGooglePost(A.ctx, id, T)).rejects.toThrow(/déjà validée/);
+    await cancelGooglePost(A.ctx, id, T);
+    await expect(restoreGooglePost({ ...A.ctx, role: "viewer" }, id, T)).rejects.toThrow(PermissionDeniedError);
+    // Heure passée depuis plus d'un jour, ou annulée par ALTAIR : le texte se reprend, elle ne se remet pas.
+    await expect(restoreGooglePost(A.ctx, id, new Date("2026-12-03T10:00:00Z"))).rejects.toThrow(/Reprendre ce texte/);
+    await db.update(G).set({ lastError: SETTINGS_RHYTHM_CHANGED }).where(eq(G.id, id));
+    await expect(restoreGooglePost(A.ctx, id, T)).rejects.toThrow(/Reprendre ce texte/);
+    await db.update(G).set({ lastError: "Annulée par une personne." }).where(eq(G.id, id));
+    await restoreGooglePost(A.ctx, id, T);
+    expect(await postOf(id)).toMatchObject({ status: "brouillon", approvedBy: null, lastError: null });
+    const n = posts();
+    await publishDueGooglePosts(new Date("2026-12-02T09:05:00Z"), null, db, fake);
+    expect(posts()).toBe(n);
+    await cancelGooglePost(A.ctx, id, T);
   });
 
   it("mot interdit ajouté après validation : bloquée juste avant l'envoi, rien publié", async () => {
