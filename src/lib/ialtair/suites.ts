@@ -2428,12 +2428,23 @@ const SUITES: readonly Suite[] = [
       return `${quoi} par ${m[1]}${an ? ` en ${an}` : ""}`;
     },
   },
+  // « Mes achats par mois », puis « et en 2025 ? » : toujours mois par mois (C19-485).
+  {
+    mots: seule("(?:en |pour )?(20\\d\\d|cette annee|l annee derniere)"),
+    apres: ["achats"],
+    dite: DECOUPE,
+    ecrite: true,
+    question: (a, m) =>
+      [a.question, a.derniere ?? ""].some((q) => pasDeLaMoyenne(q))
+        ? null
+        : `achats par mois ${/^2/.test(m[1]!) ? "en " : ""}${m[1]}`,
+  },
   // « CA par trimestre », puis « et la masse salariale ? » : le même découpage ; « par mois » aussi (C19-476).
   {
     mots: seule(
-      "(?:la |le |les |ma |mon |mes )?(ca|resultat|benefice|charges|masse salariale|marge(?: brute)?|cout matiere|tva|loyer|couverts|ticket moyen)",
+      "(?:la |le |les |ma |mon |mes )?(ca|resultat|benefice|charges|masse salariale|marge(?: brute)?|cout matiere|tva|loyer|couverts|ticket moyen|achats)",
     ),
-    apres: ["ca", "ventes_detail", "resultat", "charges", "personnel", "marge", "matiere", "tva", "couverts"],
+    apres: ["ca", "ventes_detail", "resultat", "charges", "personnel", "marge", "matiere", "tva", "couverts", "achats"],
     dite: DECOUPE,
     ecrite: true,
     question: (a, m) => {
