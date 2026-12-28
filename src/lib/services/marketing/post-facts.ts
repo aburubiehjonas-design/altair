@@ -26,6 +26,7 @@ import {
 } from "@/lib/google-posts/rules";
 import { aLieu, chezLieu, deLieu } from "@/lib/format/lieu";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 import { claimsSupported, ownWords } from "@/lib/seo/claims";
 import { shownHours } from "@/lib/seo/consistency";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
@@ -243,6 +244,7 @@ export const REVIEW_CHANGED =
 
 export const NAME_CHANGED =
   "Le texte porte l'ancien nom du restaurant, changé depuis la préparation : corrigez-le avant de publier.";
+export const DISHES_GONE = "Un plat cité n'est plus à la carte : relisez avant de publier.";
 
 /** Code du journal pour une publication retenue ; sans code ici, la cause est le calendrier. */
 export const HELD_FOR: Partial<Record<string, string>> = {
@@ -250,7 +252,36 @@ export const HELD_FOR: Partial<Record<string, string>> = {
   [DISH_RETIRED]: "dish",
   [REVIEW_CHANGED]: "review",
   [NAME_CHANGED]: "name",
+  [DISHES_GONE]: "dish",
 };
+
+/** Texte réduit à des mots séparés par une espace, bordé d'espaces : un nom y est cherché entier. */
+const inWords = (t: string) =>
+  ` ${normalizeLabelKey(t)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+const cites = (text: string, name: string) => inWords(name).trim() !== "" && inWords(text).includes(inWords(name));
+
+/** Un des plats cités (« vos coups de cœur ») a été retiré de la carte depuis la préparation (C21-276). */
+async function citedDishGone(organizationId: string, written: { text: string; at: Date }, dbx: DB): Promise<boolean> {
+  const RC = schema.recipes,
+    SR = schema.salesProductRecipes;
+  // Le nom cité est celui de la caisse : il est retrouvé par sa fiche technique.
+  const gone = await dbx
+    .select({ recipe: RC.name, product: SR.matchLabel })
+    .from(RC)
+    .leftJoin(SR, and(eq(SR.recipeId, RC.id), eq(SR.organizationId, organizationId)))
+    .where(and(eq(RC.organizationId, organizationId), gte(RC.archivedAt, written.at)));
+  const cited = gone.map((g) => g.product ?? g.recipe).filter((name) => cites(written.text, name));
+  if (!cited.length) return false;
+  // Une autre fiche porte le nom cité : le plat est toujours servi.
+  const served = await dbx
+    .select({ name: RC.name })
+    .from(RC)
+    .where(and(eq(RC.organizationId, organizationId), isNull(RC.archivedAt)));
+  const names = new Set(served.map((r) => inWords(r.name)));
+  return cited.some((name) => !names.has(inWords(name)));
+}
 
 /**
  * L'avis cité existe encore, avec la même note, peut toujours être montré et contient toujours l'extrait (C21-271). Un client
@@ -364,6 +395,8 @@ export async function noLongerTrue(
   if (p.source === "avis") return (await reviewStillSaid(p, dbx)) ? null : REVIEW_CHANGED;
   if (!INVITES.includes(p.source)) return null;
   if (await dishRetired(p.organizationId, p.mediaIds, dbx)) return DISH_RETIRED;
+  if (p.source === "meilleures_ventes" && p.written && (await citedDishGone(p.organizationId, p.written, dbx)))
+    return DISHES_GONE;
   const closed = await closedDays(p.organizationId, p.establishmentId, p.day, addDaysIso(p.day, 60), dbx);
   if (closed.includes(p.day)) return "Le restaurant est fermé ce jour-là : relisez avant de publier.";
   const moment = p.source === "saison" ? seasonalMoments(p.day).find((m) => m.code === p.sourceKey) : undefined;
@@ -409,6 +442,7 @@ export async function reasonToReread(
       day: planned < today ? today : planned,
       announced: { text: p.text, preparedOn: parisDay(p.createdAt) },
       review: { stars: p.text.match(/⭐/gu)?.length ?? null, quote },
+      written: { text: p.text, at: p.createdAt },
     },
     dbx,
   );

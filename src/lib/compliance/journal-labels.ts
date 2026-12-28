@@ -382,7 +382,7 @@ const EXACT: Record<string, string> = {
   "marketing.monthly_report_sent": "Marketing : rapport mensuel envoyé",
   "google_post.campaign_draft": "Publication Google : brouillon créé depuis une campagne",
   "google_post.reconcile": "Publication Google : vérifiée chez Google",
-  "google_post.unapproved": "Publication Google : validation retirée, droits insuffisants",
+  "google_post.unapproved": "Publication Google : remise à valider",
   "seo.profile.field": "Référencement : information modifiée",
   "seo.profile.copy": "Référencement : informations copiées d'un établissement à l'autre",
   "social.meta_instagram_found": "Réseaux sociaux : compte Instagram trouvé",
