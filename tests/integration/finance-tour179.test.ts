@@ -104,6 +104,10 @@ describe("Un mois fini dont les dernières ventes manquent", () => {
     expect(texte).toContain("Ventes reçues jusqu'au 10/12/2026 seulement.");
     expect(texte).toContain("1 690,00 €");
   });
+  it("demandé six mois plus tard, sans vente depuis, il le dit encore (C19-474)", async () => {
+    const { texte } = await poser("2027-07-01", "Résultat de décembre 2026");
+    expect(texte).toContain("Ventes reçues jusqu'au 10/12/2026 seulement.");
+  });
   it("un mois complet n'a pas cette phrase (C19-473)", async () => {
     expect((await poser("2027-01-04", "Résultat de novembre")).texte).not.toContain("Ventes reçues");
   });
