@@ -213,3 +213,10 @@ export const lostNewcomer = (asked: string): boolean =>
 /** Tour 190 : « mon collègue fume dans la cuisine » : une cigarette. Toute la phrase doit le dire, un mot de plus garde l'alerte. */
 export const SMOKER =
   /^ (?:(?:il y a|y a|j ai|mon|ma|mes|un|une|des|le|la|les|l) )*(?:collegue|chef|cuisinier|cuisiniere|commis?|plongeur|serveur|serveuse|barman|patron|patronne|responsable|apprenti|salarie|client|cliente|personne|quelqu un)s? (?:qui )?(?:fume|fument)(?: (?:une|des|sa|cigarettes?|dan|dans|en|a|devant|la|le|les|l|cuisine|reserve|vestiaire|toilette|porte|salle|interieur|cour|service|pendant|souvent|toujours?))* $/;
+
+/**
+ * Contre-audit de la PR 2825 : « l'imprimante fume », « ma tablette fume », « le chef fume, l'huile fume ». Une chose qui fume
+ * ou fait des étincelles donne l'alerte, même quand une personne qui fume est aussi citée. Un plat chaud ou un barbecue, non.
+ */
+export const THING_SMOKES =
+  / (?:imprimante|tablette|ordinateur|ecran|telephone|portable|chargeur|batterie|terminal|caisse|borne|machine|cafetiere|bouilloire|micro onde|grille pain|toaster|lave vaisselle|lave linge|plonge|radiateur|chauffage|climatisation|clim|ventilateur|lampe|ampoule|neon|spot|multiprise|rallonge|fil|cable|moteur|robot|mixeur|trancheur|congelateur|vitrine|poele|cheminee|conduit|poubelle|carton|torchon|huile|graisse|salamandre|plancha|plaque|toilette|vestiaire|reserve|cave)s? (?:(?!(?:chef|collegue|client|cliente|cuisinier|cuisiniere|serveur|serveuse|commi|commis|plongeur|patron|patronne|il|elle|on|personne|quelqu)s? )\w+ ){0,3}(?:fume|fument|fumer|fumait|etincelles?)|^ (?:ca|tout) fume(?: (?:partout|beaucoup|dan|dans|la|cuisine|salle|reserve))* $/;

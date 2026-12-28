@@ -8,12 +8,12 @@ import { searchKey } from "@/lib/search/pages";
 import { aLOreille } from "./oreille";
 import { isWord } from "./sense";
 import { enToutesLettres } from "./sms";
-import { SMOKER, someoneHurt, stolen, unreachable } from "./search-rules";
+import { SMOKER, someoneHurt, stolen, THING_SMOKES, unreachable } from "./search-rules";
 import type { HelpGuide } from "./types";
 
 /** « Risque de brûlure », « en cas d'incendie », « où noter une petite coupure » : un papier ou une règle, pas un danger. */
 const PAPER =
-  / (?:risque|duerp|prevention|registre|travaux|en cas de?|declar\w*|attestation|affich\w*|note|noter|imprim\w*|arret apre|assurance|formation|exercice|formulaire|a accouche|crise de nerf|autrefoi|(?:l an|la semaine|le moi) (?:dernier|derniere)|hier) /;
+  / (?:risque|duerp|prevention|registre|travaux|en cas de?|declar\w*|attestation|affich\w*|note|noter|imprim(?!ante)\w*|arret apre|assurance|formation|exercice|formulaire|a accouche|crise de nerf|autrefoi|(?:l an|la semaine|le moi) (?:dernier|derniere)|hier) /;
 /** « Mal au cœur » : une nausée, ou le cœur ; la consigne générale dit quand appeler (CA17-16). */
 const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au coeur /;
 
@@ -45,7 +45,12 @@ function consigne(q: string): Emergency | null {
   if (PAPER.test(asked) || stolen.test(asked) || unreachable.test(asked) || SMOKER.test(asked)) return null;
   // « Mon commis s'est brûlé la main », « un malaise » : la consigne générale, qui dit quand appeler.
   const hurt = MALAISE.test(asked) || someoneHurt(asked) === "oui";
-  return emergencyFor(q) ?? (hurt ? emergencyFor("je ne me sens pas bien") : null);
+  const smoke = THING_SMOKES.test(asked) && !/ (?:cigarette electronique|fumoir|barbecue) /.test(asked);
+  return (
+    emergencyFor(q) ??
+    (smoke ? emergencyFor("la machine fume") : null) ??
+    (hurt ? emergencyFor("je ne me sens pas bien") : null)
+  );
 }
 
 /** Une vie en jeu : des numéros à appeler. Une fuite d'eau n'en a pas, ses guides restent à côté de la consigne. */

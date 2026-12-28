@@ -503,6 +503,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["ordinateur est cassé", "ordinateur est en panne", "ordinateur marche plus", "ordinateur ne marche plus"],
+    unless: ["fume", "fument", "fumée", "brûle", "brûlé", "étincelle", "étincelles"],
     text: "Rien n'est perdu : vos données ne sont pas dans l'ordinateur. Connectez-vous depuis un autre appareil, même un téléphone, avec votre e-mail et votre mot de passe. L'ancien part en réparation ? Déconnectez-le d'abord.",
     guide: "deconnecter-un-appareil-perdu",
     gerant: true,
@@ -566,7 +567,23 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:tablette|ecran|page|appli|application|altair) (?:\w+ ){0,4}(?:blanc|blanche|noir|noire|fige|figee|gele|gelee) /.test(
         asked,
       ),
-    unless: ["frigo", "congélateur", "marche", "visite", "liste", "supprimer", "retirer", "pdf"],
+    unless: [
+      "fume",
+      "fument",
+      "fumée",
+      "brûle",
+      "brûlé",
+      "étincelle",
+      "étincelles",
+      "frigo",
+      "congélateur",
+      "marche",
+      "visite",
+      "liste",
+      "supprimer",
+      "retirer",
+      "pdf",
+    ],
     text: "Fermez l'application complètement, puis rouvrez-la. Rien ne change ? Vérifiez le Wi-Fi, puis éteignez et rallumez l'appareil. Ce que vous avez déjà enregistré n'est pas perdu. En attendant, notez vos relevés sur papier, avec l'heure.",
     guide: "comprendre-un-message-derreur",
     gerant: true,
@@ -1883,7 +1900,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["ticket ne sort pas", "ticket sort pas", "imprimante de cuisine", "plus de rouleau"],
-    unless: ["étiquette"],
+    unless: ["fume", "fument", "fumée", "brûle", "brûlé", "étincelle", "étincelles", "étiquette"],
     text: "Regardez le rouleau de papier et si l'imprimante est allumée. Éteignez-la, rallumez-la. Rien ne sort ? Prévenez la cuisine et passez les commandes à la main, avec le numéro de table et les allergies. ALTAIR ne pilote pas cette imprimante.",
   },
   {

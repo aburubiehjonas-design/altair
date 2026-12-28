@@ -20,8 +20,30 @@ describe("aide : fumer n'est pas un incendie (tour 190)", () => {
     "mon collègue crie, la friteuse fume",
     "mon collègue fume, il brûle",
     "il y a de la fumée dans la cuisine",
+    "le ticket ne sort pas et l'imprimante fume",
+    "imprimante de cuisine qui fume",
+    "l'imprimante fait des étincelles",
+    "ma tablette fume",
+    "l'ordinateur fume",
+    "le poêle fume dans la salle",
+    "mon collègue a jeté sa cigarette, la poubelle fume",
+    "le chef fume, l'huile fume",
+    "ça fume",
   ])("« %s » : l'alerte reste", (q) => expect(helpEmergency(q)).not.toBeNull());
 });
+
+it.each([
+  "le saumon fume",
+  "la soupe fume",
+  "le chef fume devant la réserve",
+  "à la caisse un client fume",
+  "le barbecue fume",
+  "où ranger le saumon fumé",
+  "la tablette est lente",
+])("aide : « %s » n'est pas une alerte", (q) => expect(helpEmergency(q)).toBeNull());
+
+it("aide : une imprimante qui fume ne se rallume pas", () =>
+  expect(salarie("le ticket ne sort pas et l'imprimante fume").missing ?? "").not.toContain("rallumez"));
 
 describe("aide : questions du quotidien (tour 190)", () => {
   it.each([
