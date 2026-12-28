@@ -181,4 +181,31 @@ describe("Propriétaire changé par ALTAIR (C14-264)", () => {
       allEstablishments: true,
     });
   });
+
+  it("transferts au même instant, par ALTAIR et par le propriétaire : jamais bloqués, un seul propriétaire (C14-272)", async () => {
+    const P = await makeTenant("Plateforme course");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, P.userId));
+    for (let k = 0; k < 6; k++) {
+      const C = await makeTenant(`Course ${k}`);
+      for (const n of ["un", "deux"])
+        await inviteMember(C.ctx, { name: n, email: `${n}${k}@course.test`, role: "manager", allEstablishments: true });
+      const [a, b] = [
+        await membership(`un${k}@course.test`, C.org.id),
+        await membership(`deux${k}@course.test`, C.org.id),
+      ];
+      for (const x of [a, b])
+        await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, x.userId));
+      const done = await Promise.allSettled([
+        ask(P.userId, C.org.id, a.userId),
+        ask(P.userId, C.org.id, b.userId),
+        transferOwnership(C.ctx, a.id),
+      ]);
+      for (const d of done) if (d.status === "rejected") expect(d.reason).toBeInstanceOf(MemberError);
+      const owners = await db
+        .select({ id: schema.memberships.id })
+        .from(schema.memberships)
+        .where(and(eq(schema.memberships.organizationId, C.org.id), eq(schema.memberships.role, "owner")));
+      expect(owners).toHaveLength(1);
+    }
+  });
 });
