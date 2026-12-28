@@ -9,7 +9,7 @@ import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { kgText } from "@/lib/haccp/cooling-text";
+import { avisDepartRefroidissement, kgText } from "@/lib/haccp/cooling-text";
 import { HACCP_WAIT_MS, TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
@@ -36,6 +36,7 @@ export type MethodChoice = {
   name: string;
   method: string;
   hint: string;
+  targetTemp: string;
   maxQuantityKg: string | null;
   container: string | null;
 };
@@ -62,7 +63,7 @@ export function StartCoolingForm({
     setTemp("");
   }
   const m = methods.find((x) => x.id === methodId);
-  const low = temp !== "" && !Number.isNaN(num(temp)) && num(temp) < 63;
+  const avis = temp !== "" && avisDepartRefroidissement(num(temp), m?.targetTemp ?? "10");
   return (
     <form ref={ref} action={action} onSubmit={submit} className="space-y-4" data-testid="cooling-start">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -144,11 +145,7 @@ export function StartCoolingForm({
           />
         </div>
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
-        {low && (
-          <p className="mt-1 text-xs text-warning">
-            Départ sous 63&nbsp;°C&nbsp;: le chrono part quand même de cette mesure (noté au registre).
-          </p>
-        )}
+        {avis && <p className="mt-1 text-xs text-warning">{avis}</p>}
       </div>
       <div>
         <Label htmlFor="cr-c">Commentaire</Label>
