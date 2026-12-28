@@ -26,6 +26,7 @@ import { drawnWords, findDrawings, labelledBoxes, plainTable } from "./drawings"
 import type { PlacedWord } from "./rows";
 import { scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
+import { linksIn } from "./page-links";
 import { uprightText } from "./upright";
 import { flowPages, loneFoot, spareRoom, takeBand } from "./word-flow";
 import {
@@ -476,6 +477,8 @@ export async function editableWord(
     await setImmediate();
   }
   await markWords(dir, p.viewPath, pages);
+  const linked = await linksIn(dir, p.viewPath);
+  if (linked.length === pages.length) pages.forEach((page, i) => (page.links = linked[i]!.links));
 
   const groups: { from: number; pages: WordPage[] }[] = [];
   pages.forEach((page, i) => {

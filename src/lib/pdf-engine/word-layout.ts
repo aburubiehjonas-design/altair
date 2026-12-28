@@ -7,6 +7,7 @@
 import type { Raster } from "./page-raster";
 import { readablePlaces } from "./right-to-left";
 import { numeric, toRows, type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
+import { linkedWords, type PageLink } from "./page-links";
 import { plainXml } from "./parse";
 import type { Panel } from "./drawings";
 import { findRules, ruledTables, type Rule, type Rules } from "./ruled";
@@ -36,6 +37,8 @@ export type WordPage = {
   /** Page lue par OCR. */
   scan?: boolean;
   marks?: Marks;
+  /** Liens lus dans le PDF ; sans eux, ceux de Poppler, un seul par ligne. */
+  links?: PageLink[];
 };
 /** Mots soulignés ou barrés. */
 type Marks = Map<PlacedWord, "under" | "strike">;
@@ -582,6 +585,10 @@ export function pageItems(
     return best?.z.style ?? fallback;
   };
   const styles = new Map(words.map((w) => [w, styleAt(w)]));
+  if (page.links) {
+    const linked = linkedWords(page.links, words);
+    for (const w of words) styles.set(w, { ...styles.get(w)!, link: linked.get(w) });
+  }
   if (!page.scan) {
     for (const [w, mark] of page.marks ?? []) if (styles.has(w)) styles.set(w, { ...styles.get(w)!, mark });
     for (const w of words) {

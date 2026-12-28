@@ -48,6 +48,8 @@ import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
 import { boxOf, parseLayout } from "./word-layout";
 import { pageByPage } from "./page-by-page";
+import { linksIn, type LinkedPage } from "./page-links";
+import { linkedFrames, linkedSlides } from "./slide-links";
 import { pdfwrite } from "./pdfwrite";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
@@ -553,7 +555,10 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
         ? [
             `--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1,${CSV_AS_WRITTEN}`,
           ]
-        : [];
+        : // Lue comme une page web, elle sortait sans aucun lien cliquable.
+          /^html?$/.test(fmt.ext)
+          ? ["--infilter=HTML (StarWriter)"]
+          : [];
     let fitted = 0;
     let pdf: string;
     try {
@@ -825,6 +830,8 @@ export async function pdfVersOffice(
   if (mode !== "modifiable") refuse();
   let file = "";
   let resized = 0;
+  /** Liens cliquables, page par page : LibreOffice ne les reprend pas. */
+  let linked: LinkedPage[] = [];
   let [slideTables, slidesLeft, rewritten] = [0, 0, false];
   let checks: Reread = [];
   /** Essais refusés, le plus fidèle d'abord. */
@@ -856,7 +863,11 @@ export async function pdfVersOffice(
     const made = files.map((f) => f.replace(/pdf$/, "docx"));
     const weights = await Promise.all(made.map((f) => stat(f).catch(() => null)));
     if (weights.some((w) => !w) || weights.reduce((n, w) => n + w!.size, 0) > MOST_FRAMED_BYTES) throw refused;
-    const read = await Promise.all(made.map((f) => readFile(f)));
+    const read: Uint8Array[] = await Promise.all(made.map((f) => readFile(f)));
+    for (const [i, page] of (linked.length === read.length ? linked : []).entries()) {
+      const frames = parMorceaux(linkedFrames(read[i]!, page.links, sizes[i]!.blocks.flat(2)));
+      read[i] = (await frames.catch(logged("altair-pdf-liens", null))) ?? read[i]!;
+    }
     const together = async (name: string, from: number, to: number) => {
       const whole = await framedPages(read.slice(from, to), sizes.slice(from, to));
       if (!whole) throw refused;
@@ -1000,6 +1011,8 @@ export async function pdfVersOffice(
   }
   refuse();
   if (mode !== "texte" && !long) {
+    // Lus avant : dessiner les champs dans la page retire les liens.
+    linked = await linksIn(dir, from);
     from = await framesFrom();
     if (target === "pptx") {
       const same = await onePageSize(dir, from).catch(logged("altair-pdf-formats", null));
@@ -1025,6 +1038,15 @@ export async function pdfVersOffice(
         [done, rewritten] = [again, true];
     }
     ({ file, checks, tables: slideTables, left: slidesLeft } = done);
+    if (target === "pptx" && linked.some((page) => page.links.length) && file) {
+      const made = await parMorceaux(linkedSlides(await readFile(file), linked, await layoutOf(from))).catch(
+        logged("altair-pdf-liens", null),
+      );
+      if (made) {
+        file = join(dir, "avec-liens.pptx");
+        await writeFile(file, made);
+      }
+    }
   }
   const asRun = (texte: boolean): Run => ({
     outputs: [{ name: `${stem(p.name)}.${target}`, path: file, mime: MIME[target], checks }],

@@ -17,6 +17,7 @@ import { setImmediate } from "node:timers/promises";
 import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
+import { readSettings, writeSettings } from "./document-settings";
 import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
 import { createHash, randomBytes } from "node:crypto";
@@ -2285,6 +2286,9 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
   return r.changed.signs;
 }
 
+/** Part du poids de départ qu'on accepte de ne pas gagner pour garder les repères des lecteurs d'écran. */
+const TAGS_WORTH = 0.1;
+
 async function compressOne(
   dir: string,
   f: InputFile,
@@ -2313,16 +2317,18 @@ async function compressOne(
   let fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
   /** Signes qui ne se copient plus tels quels, pour chaque version écrite par Ghostscript. */
   const changed = new Map<string, string[]>();
-  const lighten = async (out: string, dpi: number, settings: string) => {
-    changed.delete(out);
-    if (!fragile) {
-      if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
-      changed.set(out, await gsCompress(dir, p.path, out, dpi, settings));
-      return;
-    }
+  const own = await readSettings(dir, p.path);
+  const onlyImages = async (out: string, dpi: number) => {
     const draft = `${out}.images`;
     const done = await shrinkImages(dir, lossless, draft, dpi);
     await qpdfOk(dir, [done ? draft : lossless, "--object-streams=generate", out], "Compression");
+  };
+  const lighten = async (out: string, dpi: number, settings: string) => {
+    changed.delete(out);
+    if (fragile) return onlyImages(out, dpi);
+    if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
+    changed.set(out, await gsCompress(dir, p.path, out, dpi, settings));
+    await writeSettings(dir, out, own.kept);
   };
   const lightest = async () => {
     let path = lossless;
@@ -2330,6 +2336,12 @@ async function compressOne(
       const g = join(dir, `c${i}-gs.pdf`);
       await lighten(g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
       if ((await stat(g)).size < (await stat(path)).size) path = g;
+      // Repères pour lecteurs d'écran : gardés quand alléger les seules images donne presque le même poids.
+      if (own.tagged && path === g && !fragile) {
+        const whole = join(dir, `c${i}-reperes.pdf`);
+        await onlyImages(whole, GS_PRESET[level]!.dpi);
+        if ((await stat(whole)).size <= (await stat(g)).size + before * TAGS_WORTH) path = whole;
+      }
     } else if (level === "cible") {
       const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
       const ladder = [200, 150, 110, 72].slice(0, TARGET_SIZE_MAX_ATTEMPTS - 1);
@@ -2387,13 +2399,20 @@ async function compressOne(
         detail: `Non atteinte : ${frBytes(after)} au mieux sans rendre le texte illisible.`,
       });
   }
+  // Seules les versions écrites par Ghostscript perdent ces deux qualités.
+  const lost = changed.has(path)
+    ? [
+        own.tagged ? "les repères de lecture pour lecteurs d'écran" : "",
+        own.archive ? "la marque d'archivage PDF/A" : "",
+      ].filter(Boolean)
+    : [];
   const kept = [
     p.info.formFields ? "champs à remplir" : "",
     p.info.attachments.length ? pluriel(p.info.attachments.length, "fichier joint", "fichiers joints") : "",
   ].filter(Boolean);
   return {
     out: res,
-    note: `${p.name} : ${frBytes(before)} → ${frBytes(after)}.${kept.length ? ` Gardés : ${kept.join(" et ")}.` : ""}`,
+    note: `${p.name} : ${frBytes(before)} → ${frBytes(after)}.${kept.length ? ` Gardés : ${kept.join(" et ")}.` : ""}${lost.length ? ` Non repris dans la copie : ${lost.join(" et ")}. Gardez l'original si vous en avez besoin.` : ""}`,
     engines,
   };
 }
