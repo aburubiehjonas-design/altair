@@ -288,6 +288,7 @@ async function nextGroups(ctx: AccessContext, establishmentId: string, today: st
   const g = await listGroupBookings(ctx, establishmentId, today, dbx);
   return {
     toValidate: g.stats.toValidate,
+    gone: g.items.filter((i) => i.goneSince).map((i) => i.id),
     next: g.items
       .filter((i) => i.state !== "annulee")
       .slice(0, 3)
@@ -315,6 +316,7 @@ async function reservationAlerts(
   establishmentId: string,
   today: string,
   toValidate: number | null,
+  gone: readonly string[],
   dbx: DB,
 ): Promise<TodayAlert[]> {
   const alerts: TodayAlert[] = [];
@@ -339,6 +341,13 @@ async function reservationAlerts(
       tone: "warning",
       text: `${toValidate} groupe${toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${establishmentId}`,
+    });
+  // Groupe retiré du site du Club sans annulation : peut-être plus personne ce jour-là (C04-381).
+  if (gone.length)
+    alerts.push({
+      tone: "warning",
+      text: `${pluriel(gone.length, "groupe")} à venir ${gone.length > 1 ? "ne sont" : "n'est"} plus sur le site du Club : vérifiez avec lui.`,
+      href: gone.length === 1 ? `/groupes/${gone[0]}` : `/groupes?e=${establishmentId}`,
     });
   // Page fermée ou coupée : plus rien n'est réservable, le dire contredirait l'alerte « Page de réservation coupée » (C04-352).
   const open = toValidate !== null && !!(await openBookingToken(ctx.organizationId, establishmentId, dbx));
@@ -573,7 +582,7 @@ export async function marketingToday(
   const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx) : null;
 
   const alerts: TodayAlert[] = [];
-  alerts.push(...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, dbx)));
+  alerts.push(...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], dbx)));
   if (hasPermission(ctx, "reservations.view")) alerts.push(...(await bookingAlerts(ctx, est.id, today, now, dbx)));
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk)
