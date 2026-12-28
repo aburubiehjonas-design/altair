@@ -2,6 +2,7 @@ import { KeptSelect } from "@/components/ui/kept-select";
 import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, CircleCheck, FlaskConical, Inbox, Info, TriangleAlert } from "lucide-react";
 import { buttonClass, type Variant } from "./button-class";
+import { insecable } from "@/lib/format/espaces";
 import { cn } from "./cn";
 import { Bulle } from "./bulle";
 import { MonthInput } from "./month-input";
@@ -298,7 +299,7 @@ export function Alert({
     >
       <I aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", t)} />
       <div className="min-w-0">
-        <p className={cn("font-semibold", t)}>{title}</p>
+        <p className={cn("font-semibold", t)}>{insecable(title)}</p>
         {children && (
           <div className="mt-1 leading-relaxed text-muted [&_a:not(.inline-flex)]:underline">{children}</div>
         )}

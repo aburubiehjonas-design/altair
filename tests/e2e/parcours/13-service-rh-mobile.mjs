@@ -159,7 +159,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.locator("[data-pref-saved]").first().waitFor();
     await g.page.waitForLoadState("networkidle");
     await g.page.locator('button:has-text("M\'envoyer un essai")').click();
-    await g.page.getByText(/Essai envoyé : cloche/).waitFor();
+    await g.page.getByText(/Essai envoyé\s: cloche/).waitFor();
     await g.page.reload();
     assert.equal(await g.page.getByLabel("Bulletins de paie et documents : E-mail").isChecked(), true);
     await shot(g.page, "73-notifications-preferences");

@@ -1435,6 +1435,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Ouvrez « Planning » une première fois avec du réseau.",
       "Ensuite, les horaires gardés s'affichent même sans réseau.",
+      "Vous pouvez aussi toucher « Pointer » sans réseau : le pointage part tout seul au retour de la connexion, puis votre responsable l'accepte.",
       "Touchez « Ajouter mes shifts à l'agenda du téléphone » pour les avoir aussi dans votre agenda.",
     ],
     href: "/mon-planning",

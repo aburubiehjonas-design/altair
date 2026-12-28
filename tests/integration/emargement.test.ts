@@ -430,13 +430,37 @@ describe("Émargement", () => {
     // Deux touchers en même temps : un seul compte.
     const r = await Promise.allSettled([approveDay(A.ctx, est, JOUR), approveDay(A.ctx, est, JOUR)]);
     expect(r.flatMap((x) => (x.status === "fulfilled" ? [x.value] : []))).toEqual([
-      { approved: 3, alreadyValidated: [] },
+      { approved: 3, leftAside: 0, alreadyValidated: [] },
     ]);
     const jour = await emargementDay(A.ctx, est, JOUR);
     expect(jour.pendingOffline).toBe(0);
     // Le lendemain et l'autre restaurant attendent toujours.
     const reste = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.status, "a_valider"));
     expect(reste.filter((e) => e.organizationId === A.ctx.organizationId)).toHaveLength(2);
+  });
+
+  it("arrivée gardée sans réseau en plus de celle de la borne : laissée à part, la journée garde ses heures (tour 155)", async () => {
+    const jour = "2026-11-12";
+    const pointage = (kind: "in" | "out", hhmm: string, sansReseau: boolean) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: ana,
+      kind,
+      day: jour,
+      at: new Date(`${jour}T${hhmm}:00+01:00`),
+      source: sansReseau ? ("hors_ligne" as const) : ("borne" as const),
+      status: sansReseau ? ("a_valider" as const) : ("ok" as const),
+      createdBy: A.ctx.userId,
+    });
+    await db
+      .insert(schema.clockEvents)
+      .values([pointage("in", "10:00", false), pointage("in", "10:12", true), pointage("out", "15:00", true)]);
+    expect(await approveDay(A.ctx, est, jour)).toMatchObject({ approved: 1, leftAside: 1 });
+    expect((await dayBoard(A.ctx, est, jour)).rows.find((r) => r.employee.id === ana)).toMatchObject({
+      worked: 300,
+      pending: 1,
+    });
+    await expect(approveDay(A.ctx, est, jour)).rejects.toThrow("en répètent d'autres");
   });
 
   it("départ oublié la veille : la borne laisse commencer le service du lendemain (appli Planning, tour 129)", async () => {
