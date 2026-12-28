@@ -30,6 +30,7 @@ const pointe = (from: string, to: string | null, workedMinutes: number | null = 
   start: h(from),
   end: to ? h(to) : null,
   breakMinutes: 0,
+  breaks: [],
   workedMinutes,
   openBreak: false,
   ...o,
