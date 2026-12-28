@@ -4,6 +4,7 @@
  * dans le journal, qui n'est jamais effacé, et la dernière écriture compte.
  */
 import { and, asc, eq, sql } from "drizzle-orm";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -18,11 +19,13 @@ export interface SiteAnswers {
 }
 
 /** Réponses en vigueur ; `null` : jamais répondu, ou réponse retirée. L'appelant a vérifié les droits et l'établissement. */
-export async function siteAnswers(
-  organizationId: string,
-  establishmentId: string,
-  dbx: Pick<DB, "select">,
-): Promise<SiteAnswers> {
+export const siteAnswers = (organizationId: string, establishmentId: string, dbx: DB): Promise<SiteAnswers> =>
+  // Lues trois fois pour une seule page Sécurité (C10-143) ; dans une transaction ou une action, toujours relues.
+  parAffichage(dbx, ["réponses du site", organizationId, establishmentId], () =>
+    readSiteAnswers(organizationId, establishmentId, dbx),
+  );
+
+async function readSiteAnswers(organizationId: string, establishmentId: string, dbx: DB): Promise<SiteAnswers> {
   const rows = await dbx
     .select({
       gas: sql<boolean | null>`(${G.after}->>'gas')::boolean`,
