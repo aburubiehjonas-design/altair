@@ -2293,7 +2293,7 @@ const SUITES: readonly Suite[] = [
   // « Qui a posé des congés en janvier ? », puis « il reste assez de monde ? » : le planning de ce moment-là (C15-1112).
   {
     mots: seule(
-      "(?:et )?(?:est ce qu )?(?:il |on )?(?:me |nous )?(?:reste|y a|a|aura|restera|sera)(?: t il)? (?:toujours |encore )?assez (?:de monde|de personnel|nombreux|d equipe)|(?:et )?assez de monde",
+      "(?:et )?(?:est ce qu )?(?:il |on )?(?:me |nous )?(?:reste|y a|a|aura|restera|sera)(?: t il)? (?:toujours |encore )?assez (?:de monde|de personnel|nombreux|d equipe)|(?:et )?assez de monde|(?:et )?(?:est ce qu )?on (?:est|sera) assez(?: nombreux)?",
     ),
     apres: ["absences"],
     question: (a) => (a.quand ? `assez de monde ${duMois(a.quand)}` : null),
@@ -6623,6 +6623,108 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)primes?(?= |$)/,
     question: (m) => `combien coute une prime de ${m[1]} euros`,
+  },
+  // Tour 131.
+  {
+    mots: seule("(?:et )?(?:les |des |mes |pour les )?(?:softs?|boissons? sans alcool|sodas?|sans alcool)"),
+    dite: /(?<= |^)alcools?(?= |$)/,
+    question: "mes ventes de boissons sans alcool",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |ce sont |ca c est )?(?:qui|lesquels|lesquelles)(?: exactement| alors)?|(?:et )?(?:leurs|les) noms",
+    ),
+    dite: /(?<= |^)(?:combien|plus de) .*(?<= )\d{2} ?(?:h|heures?)(?= |$)/,
+    question: "qui a fait plus de 35 heures cette semaine",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:tu |vous )?(?:(?:en )?(?:connais|connaissez|as|avez|trouves|proposes)|ou (?:en )?trouver) (?:un |d |des )?(?:autres?|moins chers?|mieux)(?: moins chers?)?",
+    ),
+    dite: /(?<= |^)fournisseurs?(?= |$)/,
+    question: "trouver un fournisseur moins cher",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |puis je )?(?:baisser|reduire|diminuer|couper) (?:les |leurs |des |ses )heures?(?: de (?:l equipe|chacun|tout le monde))?",
+    ),
+    dite: /(?<= |^)(?:personnel|masse salariale|equipe|salaries?|salaires?)(?= |$)/,
+    question: "je peux baisser les heures d un contrat",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:s il |si il |s |si elle |si ca )(?:recommence|continue|refait|le refait|se repete)(?: encore)?",
+    ),
+    dite: /(?<= |^)(?:en retard|retards?|absente?s?|absences?)(?= |$)/,
+    question: "un salarie toujours en retard",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:de combien )?(?:il |elle )?(?:a |a t il )?(?:bouge|change|evolue|varie|augmente|monte|baisse)(?: de combien)? depuis janvier",
+    ),
+    dite: /(?<= |^)ticket moyen(?= |$)/,
+    question: "evolution du ticket moyen depuis janvier",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:dois |doit |faut |il faut )?(?:prevenir|avertir|appeler|declarer (?:a )?)(?: ca)? ?(?:a )?qui|(?:et )?qui (?:je dois |dois je |faut il |on doit |il faut )?(?:prevenir|avertir|appeler)|(?:et )?(?:je |on )?(?:garde|garder|dois garder) quoi(?: comme preuves?)?|(?:et )?(?:quelles?|quoi comme) preuves?(?: garder)?",
+    ),
+    dite: /(?<= |^)(?:malades?|intoxi\w*|vomi\w*)(?= ).*(?<= )(?:mange|repas|plat|chez nous|restaurant|huitres?|poisson|viande)(?= |$)|(?<= |^)intoxi\w*/,
+    question: "un client a ete malade apres avoir mange",
+  },
+  {
+    mots: seule("(?:et )?(?:la |pour la |ma |sur la |en )terrasse"),
+    dite: /(?<= |^)(?:ouvrir|ouvert|fermer|fermeture)(?= ).*(?<= )(?:heure|tard|minuit)(?= |$)/,
+    question: "jusqu a quelle heure ouvrir la terrasse",
+  },
+  {
+    mots: seule(
+      "(?:l |son |le )?(?:ecole|cfa|centre) (?:m |nous )?(?:a |ont )?(?:appelee?|ecrit|prevenue?|contactee?)|(?:l |le )(?:ecole|cfa) (?:m |nous )?(?:appelle|ecrit)",
+    ),
+    dite: /(?<= |^)apprentie?s?(?= |$)/,
+    question: "mon apprenti rate les cours",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |la )?(?:vends|vend|vendre) (?:a )?combien|(?:et )?(?:a )?(?:quel prix|combien)(?: (?:je |on )?(?:le |la )?(?:vends|vend|vendre))",
+    ),
+    dite: /(?<= |^)(?:coute|cout|revient)(?= ).*(?<= )(?:plat|dessert|entree|menu|formule)(?= |$)/,
+    question: "fixer le prix d un plat",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:j |je |on )?(?:enleve|retire|supprime|garde|enlever|retirer) (?:quoi|lesquels|quels plats|lequel)",
+    ),
+    dite: /(?<= |^)(?:carte|menu)(?= ).*(?<= )(?:courte?|longue?|reduire|petite?)(?= |$)|(?<= |^)(?:raccourcir|reduire|alleger) (?:ma |la )?carte/,
+    question: "quels sont mes produits les moins vendus",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:suis |est |sommes )?(?:obligee?s? (?:d |de l |de )?(?:accepter|dire oui)?|peux refuser|peut refuser|dois accepter|dois dire oui)",
+    ),
+    dite: /(?<= |^)(?:temps partiel|mi temps|80 pour cent)(?= |$)/,
+    question: "refuser un temps partiel demande par un salarie",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |puis je )?(?:le |la |les )?(?:fais|fait|faire) (?:payer|rembourser)(?: (?:par |a |au |la |le |l )?(?:la |l )?(?:serveu\\w+|equipe|salariee?|employee?|note|addition))*",
+    ),
+    dite: /(?<= |^)(?:sans payer|impayee?)(?= |$)/,
+    question: "retenir une perte sur le salaire d un serveur",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:dois |doit |faut il )?(?:la |le |les )?(?:paie|paye|payer|regle|regler)(?: quand meme| (?:les )?deux| la deuxieme)?",
+    ),
+    dite: /(?<= |^)facturee?s?(?= ).*(?<= )(?:deux fois|double|trop|en trop|pas recue?s?|non recue?s?)(?= |$)/,
+    question: "une facture ne correspond pas a la livraison que faire",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:(?:qui|lesquels|lequel) (?:finit|finissent|se termine|se terminent|s arrete|s arretent)|(?:ils |il |ca )?(?:finit|finissent|se terminent?) quand|jusqu a quand)(?: bientot| en premier)?",
+    ),
+    dite: /(?<= |^)cdd(?= |$)/,
+    question: "quels cdd finissent bientot",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

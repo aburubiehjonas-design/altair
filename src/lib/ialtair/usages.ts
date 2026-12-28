@@ -106,6 +106,105 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 131.
+  {
+    si: [mots("bornes? de (?:commande|caisse)|commander sur (?:une )?borne|kiosque de commande")],
+    sauf: mots("combien (?:de |j ai )|recharge|panne"),
+    dit: {
+      titre: "Une borne de commande",
+      texte:
+        "Elle sert surtout à un restaurant rapide, avec une file au comptoir et une carte simple. Avant de signer, demandez le prix total sur trois ans : borne, abonnement, installation, dépannage et commission par paiement. Vérifiez qu'elle parle à votre caisse, qu'elle affiche les allergènes et qu'un client peut toujours commander à une personne. Demandez un mois d'essai et comparez le ticket moyen avant et après.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fauteuils? roulants?|handicap\\w*|mobilite reduite|pmr|malvoyante?s?|sourde?s?|chien guide"),
+      mots("clients?|clientes?|restaurant|salle|accueil\\w*|acces\\w*|reserv\\w*|table"),
+    ],
+    sauf: mots("evacu\\w*|incendie|combien|embauch\\w*|salariee?s?|travailleurs?|sourde? oreille"),
+    dit: {
+      titre: "Accueillir une personne handicapée",
+      texte:
+        "Dites oui et demandez simplement de quoi la personne a besoin. Prévoyez une table facile d'accès, sans marche, avec une chaise en moins et un passage libre jusqu'aux toilettes. Un chien guide entre toujours. Refuser quelqu'un à cause de son handicap est un délit. Votre restaurant doit être accessible, sauf dérogation accordée, et tenir un registre d'accessibilité que le public peut lire. Source pour l'accès et le registre : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, accessibilité d'un établissement recevant du public",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32873",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:fin d annee|fin de l annee|fin d exercice|avant le 31 decembre|cloture de l exercice)"),
+      mots("(?:faire|fais|faut|preparer?|prevoir|penser|oublier|checklist|liste)"),
+    ],
+    sauf: mots("combien|primes?|chiffre|ca|ventes?|resultat|menus?|fetes?|cadeaux?|repas|bilan haccp|solde"),
+    dit: {
+      titre: "Préparer la fin de l'année",
+      texte:
+        "Comptez le stock le soir du dernier jour : votre comptable en a besoin. Retrouvez les factures manquantes et relancez les clients qui doivent payer. Regardez les congés pas encore pris. Vérifiez les contrats et assurances qui se renouvellent seuls, et les CDD qui finissent. Faites la clôture annuelle de la caisse et gardez-la. Demandez à votre comptable la date de votre clôture : elle n'est pas toujours au 31 décembre.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:fixer|calculer|trouver|decider|choisir) (?:le |un |mon |son |les |mes )?prix(?: de vente)?|je le vends combien",
+      ),
+      mots("plats?|dessert|entree|menu|formule|carte"),
+    ],
+    sauf: mots("combien coute|fournisseurs?|achat|vins?|\\d+"),
+    dit: {
+      titre: "Fixer le prix d'un plat",
+      texte:
+        "Partez du coût des ingrédients pour une assiette, garniture et sauce comprises. Beaucoup de restaurants visent 30 % de coût : divisez alors le coût hors taxe par 0,30, puis ajoutez la TVA. Demandez-moi par exemple « Quel prix pour un plat qui me coûte 4 euros ? ». Comparez ensuite avec deux restaurants voisins et avec vos autres plats : le bon prix est aussi celui que vos clients acceptent.",
+      page: { href: "/menus", label: "Ouvrir les menus" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("cautions?|depots? de garantie"), mots("local|locaux|bail|proprietaire|bailleur|loyers?|murs")],
+    sauf: mots("appartement|logement|salariee?s?|materiel|bouteilles?|futs?|consignes?"),
+    dit: {
+      titre: "Le dépôt de garantie d'un local",
+      texte:
+        "Il est écrit dans le bail et se négocie, mais il est plafonné à un trimestre de loyer pour un bail commercial signé ou renouvelé depuis la loi de simplification de 2026. Un bail plus ancien peut prévoir davantage. À votre départ, le propriétaire le rend dans les 3 mois après la remise des clés, moins les réparations dues : faites un état des lieux à l'entrée et à la sortie. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, loi de simplification et bail commercial",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18929",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("terrasses?"),
+      mots("jusqu a|jusqu|quelle heure|fermer|ranger|tard|horaires?"),
+      mots("ouvrir|ouverte?|fermer|servir|ranger|laisser|tard|droit|peux|peut"),
+    ],
+    sauf: mots("combien|ventes?|chauff\\w*|meteo|pluie|pleut|il fait|froid|rapporte"),
+    dit: {
+      titre: "L'heure de fin de la terrasse",
+      texte:
+        "Elle est écrite dans votre autorisation de terrasse, ou dans un arrêté de la mairie : elle change d'une ville à l'autre, et peut finir avant la salle. Lisez votre arrêté ou appelez la mairie. Même dans les heures permises, le bruit des clients peut être puni : baissez le ton de la terrasse en fin de soirée et rentrez les tables sans les traîner.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ma |la |notre )terrasse (?:est |reste |etait )?(?:toujours |souvent |presque )?(?:vide|deserte|calme)|personne (?:ne va |ne vient |ne s installe )?(?:en|sur (?:la|ma)) terrasse",
+      ),
+    ],
+    sauf: mots("combien|vent|vide ordures?"),
+    dit: {
+      titre: "Une terrasse vide",
+      texte:
+        "Regardez-la depuis le trottoir : on doit voir une table dressée, la carte et les prix. Installez les premiers clients devant, car une terrasse vide n'attire pas. Vérifiez l'ombre, le vent et le bruit. Essayez une offre courte pour le dehors : un café et un dessert, un apéritif à partager. Dites sur votre fiche Google que la terrasse est ouverte. Notez les ventes des jours de beau temps pour comparer.",
+      certitude: "partielle",
+    },
+  },
   // Tour 130.
   {
     si: [mots("stagiaires?|stage"), mots("contrat|convention|papiers?|signer")],

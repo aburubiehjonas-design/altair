@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves des tours 125 à 130. */
+/** IA.LTAIR : questions neuves des tours 125 à 131. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -349,4 +349,38 @@ describe("tour 130", () => {
     [["Mon poulet vient de quel pays ?"], /^(?!L'origine des viandes)/],
     [["Faut-il un contrat pour un stagiaire de 3 jours ?"], /convention de stage/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});
+
+describe("tour 131", () => {
+  it.each([
+    [["Mes ventes d'alcool montent ou baissent ?", "et les softs ?"], /boissons sans alcool/],
+    [["Combien de salariés ont plus de 35 heures cette semaine ?"], /Heures de travail/],
+    [["Combien de salariés ont plus de 35 heures cette semaine ?", "c'est qui ?"], /Heures de travail/],
+    [["Mon fournisseur de légumes est trop cher", "tu connais un moins cher ?"], /Changer de fournisseur/],
+    [["Le personnel me coûte trop cher", "je peux baisser les heures ?"], /Changer le salaire ou les horaires/],
+    [["Un salarié est arrivé 30 minutes en retard", "et s'il recommence ?"], /se répètent/],
+    [["Quel est mon ticket moyen ?", "de combien il a bougé depuis janvier ?"], /Ticket moyen, mois par mois/],
+    [["Une caution pour un local, c'est combien de mois ?"], /dépôt de garantie/],
+    [["Un client dit qu'il a été malade après avoir mangé chez nous", "je garde quoi comme preuve ?"], /malade/],
+    [["Je peux ouvrir jusqu'à quelle heure ?", "et la terrasse ?"], /terrasse/],
+    [["Mon apprenti rate les cours", "l'école m'a appelé"], /apprenti absent/],
+    [["Combien coûte mon plat du jour ?", "je le vends combien ?"], /Fixer le prix/],
+    [["Je veux faire une carte plus courte"], /longueur de la carte/],
+    [["Je veux faire une carte plus courte", "j'enlève quoi ?"], /moins vendus/],
+    [["Ma terrasse est vide"], /terrasse vide/],
+    [["Je dois mettre combien de côté pour les impôts ?"], /Impôt sur les bénéfices/],
+    [["Un salarié veut passer à temps partiel", "je suis obligé d'accepter ?"], /Refuser un temps partiel/],
+    [["Une table est partie sans payer", "je fais payer le serveur ?"], /Casse ou perte par un salarié/],
+    [["On m'a facturé deux fois", "je paie quand même ?"], /facture qui ne correspond pas/],
+    [["Je dois faire quoi à la fin de l'année ?"], /fin de l'année/],
+    [["Un client en fauteuil roulant veut réserver"], /handicapée/],
+    [["Combien j'ai de personnes en CDI ?", "et en CDD ?"], /Effectif/],
+    [["Combien j'ai de personnes en CDI ?", "et en CDD ?", "qui finit bientôt ?"], /Contrats qui se terminent/],
+    [["On me propose une borne de commande"], /borne de commande/],
+    [["Quelles sont les règles pour les toilettes ?"], /Toilettes du restaurant/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("garde le jour demandé pour dire si l'équipe suffit", async () => {
+    const b = await dire("Qui est en repos demain ?", "et après-demain ?", "on est assez ?");
+    expect(JSON.stringify(b)).toMatch(/26 décembre|2026-12-26/);
+  });
 });
