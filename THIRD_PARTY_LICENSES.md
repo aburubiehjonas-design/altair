@@ -147,7 +147,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | ms | 2.1.3 | MIT |  |
 | nanoid | 3.3.20 | MIT | Andrey Sitnik |
 | next | 16.5.3 | MIT |  |
-| node-forge | 1.4.5 | (BSD-3-Clause OR GPL-2.0) | Digital Bazaar, Inc. |
+| node-forge | 1.5.0 | (BSD-3-Clause OR GPL-2.0) | Digital Bazaar, Inc. |
 | node-releases | 2.0.69 | MIT | Sergey Rubanov |
 | nodemailer | 11.2.0 | MIT-0 | Andris Reinman |
 | object-keys | 1.1.1 | MIT | Jordan Harband |
