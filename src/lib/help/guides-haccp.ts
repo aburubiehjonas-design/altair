@@ -649,6 +649,33 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     words: ["thermomètre faux", "thermomètre juste", "étalonner", "eau glacée", "thermomètre cassé"],
   },
   {
+    slug: "remettre-un-thermometre-retire",
+    area: "haccp",
+    title: "Remettre un thermomètre retiré par erreur",
+    steps: [
+      "En bas de la liste, ouvrez « Thermomètres retirés ».",
+      "À côté de son nom, touchez « Remettre » : il revient avec toutes ses vérifications.",
+    ],
+    href: "/haccp/thermometres",
+    open: "Thermomètres",
+    needs: ["haccp.view", "haccp.manage"],
+    words: ["thermomètre supprimé", "thermomètre retiré", "sonde supprimée par erreur", "retrouver un thermomètre"],
+  },
+  {
+    slug: "remettre-une-personne-retiree",
+    area: "haccp",
+    title: "Remettre une personne retirée du registre d'hygiène",
+    steps: [
+      "En bas de la liste des personnes, ouvrez « Personnes retirées ».",
+      "À côté de son nom, touchez « Remettre » : son attestation et sa signature reviennent avec elle.",
+    ],
+    href: "/haccp/personnel",
+    open: "Personnel",
+    needs: ["haccp.view", "team.manage"],
+    when: "equipe-dans-haccp",
+    words: ["personne retirée par erreur", "remettre une personne", "supprimé quelqu'un de l'hygiène"],
+  },
+  {
     slug: "declarer-une-intoxication",
     area: "haccp",
     title: "Réagir si un client est malade",
