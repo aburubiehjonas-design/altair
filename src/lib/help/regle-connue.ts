@@ -9,6 +9,7 @@ import { type Definition, regleDuTravail } from "@/lib/ialtair/savoir";
 import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { usageDemande } from "@/lib/ialtair/usages";
+import { redMessage } from "@/lib/help/message-rouge";
 
 export type KnownRule = Pick<Definition, "titre" | "texte" | "source"> & {
   /** « Corriger un inventaire » : la question nomme un geste, le guide passe avant la règle. */ after: boolean;
@@ -226,6 +227,9 @@ export function ruleTitle(q: string): string | null {
 }
 
 export function knownRule(q: string): KnownRule | null {
+  // Un message rouge recopié parle d'ALTAIR, jamais du restaurant (tour 164).
+  const red = redMessage(q);
+  if (red) return { ...red, after: false };
   const asked = normaliser(q).trim();
   // Une question sur ALTAIR lui-même (« installer ALTAIR sur mon iPhone ») est celle des guides.
   if (!asked || /(?:^| )altair(?: |$)/.test(asked)) return null;

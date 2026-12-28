@@ -1075,6 +1075,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "changer-ou-annuler-une-reservation",
   },
   {
+    words: ["sert altair", "c'est quoi altair", "fait altair"],
+    text: "ALTAIR réunit la gestion du restaurant au même endroit : hygiène, planning, achats, papiers et chiffres. Vous ne voyez que les modules ouverts pour vous. Commencez par « Bien démarrer ».",
+    guide: "bien-demarrer",
+  },
+  {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
     text: "ALTAIR s'affiche toujours sur fond clair, sans mode sombre.",
   },
@@ -1820,7 +1825,7 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
 
 /** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
 const DEFINES =
-  / (?:c est quoi|c quoi|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+  / (?:c est quoi|c quoi|a quoi (?:ca |cela )?ser(?:t|vent)|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
 /**
  * Le mot est-il écrit dans la question ? Son nom, un sigle ou une expression, pas un mot de tous les jours : « le chèque du
  * fournisseur est parti » expliquait les heures complémentaires, et une brûlure la masse salariale (CA17-01, tour 55).
@@ -1914,12 +1919,18 @@ export function searchHelp(
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
     return hits.filter((r) => r.points >= hits[0]!.points * 0.5);
   };
-  const terms = useful.length
-    ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
-        .filter((r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.5 : all.length < 3 && r.share >= 0.99))
-        .slice(0, 4)
-        .map((r) => r.x)
-    : [];
+  // « C'est quoi un avoir ? » : le mot nommé suffit, ses voisins embrouillent (tour 165).
+  const defined = DEFINES.test(asked) ? GLOSSARY.filter((t) => names(asked, t)) : [];
+  const terms = defined.length
+    ? defined.slice(0, 2)
+    : useful.length
+      ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
+          .filter(
+            (r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.75 : all.length < 3 && r.share >= 0.99),
+          )
+          .slice(0, 4)
+          .map((r) => r.x)
+      : [];
   // Trois avis sont réunis : les mots, le sens, et la façon de parler.
   const byWords = useful.length ? rank(guides, guideIndex) : [];
   const read = all.map(spelled).join(" ");
@@ -1939,7 +1950,8 @@ export function searchHelp(
     (heard ? 0.04 * Math.max(-10, Math.min(8, loudest - heard.off)) : 0) +
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
   const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
-  if (!exact && (!heard || off < OFF_MAYBE)) return { ...NOTHING, offTopic: true };
+  const meaning = defined.length ? { ...NOTHING, terms } : null;
+  if (!exact && (!heard || off < OFF_MAYBE)) return meaning ?? { ...NOTHING, offTopic: true };
   const ranked = guides
     .map((g, i) => ({
       g,
@@ -1984,11 +1996,24 @@ export function searchHelp(
         )
       : [];
   const unknown = lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2);
-  if (!exact && off < (lost.length ? OFF_LIMIT_UNKNOWN : OFF_LIMIT))
+  if (!exact && off < (lost.length ? OFF_LIMIT_UNKNOWN : OFF_LIMIT)) {
+    if (meaning) return meaning;
     return off < (lost.length ? OFF_MAYBE_UNKNOWN : OFF_MAYBE)
       ? { ...NOTHING, offTopic: true }
       : { ...NOTHING, offTopic: true, unknown, maybe: found.slice(0, 3) };
-  const list = saferFirst(asked, found).slice(0, limit);
+  }
+  // « Que veut dire EBE ? » : sous le sens du mot, seulement les guides qui parlent de lui, jamais « Dire qu'une panne dure ».
+  const about = defined.length
+    ? useful.filter((x) =>
+        defined.some((t) =>
+          answerKey([t.term, ...t.words].join(" "))
+            .split(" ")
+            .includes(x),
+        ),
+      )
+    : [];
+  const near = about.length ? found.filter((g) => about.some((x) => wordScore(x, once(g, guideIndex)) > 0)) : found;
+  const list = saferFirst(asked, near).slice(0, limit);
   return {
     guides: list,
     sure: sure(list),

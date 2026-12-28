@@ -11,6 +11,7 @@ import {
   type HelpGuide,
   type HelpHits,
 } from "@/lib/help";
+import { redMessage } from "@/lib/help/message-rouge";
 import { themesOf } from "@/lib/help/themes";
 import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
 import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
@@ -53,6 +54,7 @@ export default async function MyHelpPage({
   const found = q ? searchHelp(q, help.guides, 4, help.answers) : null;
   const hits: HelpHits | null =
     found && urgent ? { guides: guidesAfter(found.guides), terms: [], missing: found.missing, unknown: [] } : found;
+  const red = hits && !hits.missing && !urgent ? redMessage(q) : null;
   // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
   const here = from && !hits ? guidesForPage(from, help.guides) : [];
@@ -82,7 +84,9 @@ export default async function MyHelpPage({
         q={q}
         action="/mon-planning/aide"
         placeholder="Ex. poser un congé"
-        found={danger ? "Une consigne d'urgence, juste en dessous." : hits && foundText(hits)}
+        found={
+          danger ? "Une consigne d'urgence, juste en dessous." : red ? "Une réponse trouvée." : hits && foundText(hits)
+        }
       />
       {danger && (
         <div className="mb-6">
@@ -99,6 +103,31 @@ export default async function MyHelpPage({
           {!urgent && <CallNumbers text={hits.missing} />}
         </p>
       )}
+      {red && (
+        <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs" data-help-red>
+          <h2 className="mb-1 text-body font-bold text-fg">{red.titre}</h2>
+          <p className="text-body text-fg">{red.texte}</p>
+        </section>
+      )}
+      {hits && !urgent && hits.terms.length > 0 && (
+        <section
+          aria-labelledby="aide-mots"
+          className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs"
+          data-help-terms
+        >
+          <h2 id="aide-mots" className="mb-2 text-body font-bold text-fg">
+            En clair
+          </h2>
+          <dl className="space-y-3 text-body text-fg">
+            {hits.terms.map((t) => (
+              <div key={t.slug}>
+                <dt className="font-semibold">{t.term}</dt>
+                <dd>{t.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       {here.length > 0 && (
         <section aria-labelledby="aide-ici" className="mb-6">
           <h2 id="aide-ici" className="mb-2 text-body font-bold text-fg">
@@ -111,7 +140,7 @@ export default async function MyHelpPage({
       )}
       {guides.length > 0 && (
         <section aria-label="Guides">
-          {hits && <UnknownWords words={hits.unknown} />}
+          {hits && !red && <UnknownWords words={hits.unknown} />}
           {hits && <h2 className="mb-2 text-body font-bold text-fg">Comment faire</h2>}
           {/* Tour 94 : sans recherche, un titre par thème, que le lecteur d'écran annonce et saute. */}
           <div className={hits ? box : "space-y-5"} data-my-help>
@@ -146,7 +175,14 @@ export default async function MyHelpPage({
       <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
         <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
         <p className="leading-relaxed text-muted">
-          {hits && !urgent && !guides.length && !maybe.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
+          {hits &&
+            !urgent &&
+            !red &&
+            !guides.length &&
+            !maybe.length &&
+            !hits.terms.length &&
+            !hits.missing &&
+            `Rien trouvé pour « ${q} ». `}
           Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
           l&apos;application, écrivez à ALTAIR.
         </p>
