@@ -2415,6 +2415,129 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:j ai|on a|il y a) (?:beaucoup )?trop de stocks?( (?:de |d )(?!quoi|quels?|quelles?)[a-z ]+)$/,
     (m) => `j ai trop de stock${m[1]} a ecouler comment faire`,
   ],
+  // « Elle ne répond plus au téléphone et elle habite seule » : sa santé d'abord (CA15-258).
+  [
+    /^(?=.*(?<= |^)(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|apprentie?|extra)(?= |$))(?=.*(?<= )(?:repond (?:plus|pas)|decroche (?:plus|pas)|injoignable|sans nouvelles)(?= |$)).*(?<= )(?:(?:habite|vit) seule?|(?:suis|sommes|est) inquiete?s?|m inquiete|peur pour (?:lui|elle)|(?:etait|est) malade)$/,
+    "salarie injoignable et inquietude",
+  ],
+  // « Je peux payer les fournisseurs en retard ? » : ce que coûte le retard, et non les livraisons (CA15-259).
+  [
+    /^(?:est ce que |que se passe t il si |je risque quoi si )?(?:(?:je|on) (?:peux|peut|risque) )?(?:je |on )?(?:ne pas )?(?:payer?|paie|regler?) (?:les |mes |un |mon |le |nos )?(?:fournisseurs?|factures?(?: (?:de |des |d un )?fournisseurs?)?) (?:en retard|plus tard|a temps|avec du retard|apres la date)$|^factures? (?:de |d un )?fournisseurs? payees? en retard$/,
+    "je risque quoi si je paie une facture en retard",
+  ],
+  // Relecture du 28/12 (CA15-256 et salaire d'un poste).
+  [
+    /^(?:est ce qu )?(?:on|je|le restaurant|nous) (?:est|suis|sommes) (?:bien )?(?:en regle|aux normes|a jour) (?:pour|avec|cote|niveau|sur) (?:le |l )?(?:installation (?:de |d )?)?(gaz|electricite)$/,
+    (m) => (m[1] === "gaz" ? "controle du gaz obligatoire" : "controle de l electricite obligatoire"),
+  ],
+  [
+    /^(?:c est )?(?:quel|quelle est le|c est quoi le) (?:salaire|paie) (?:pour|d) (?:un |une )(?:serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|manager|patissi(?:er|ere)|pizzaiolo)$/,
+    "quel salaire proposer a un cuisinier",
+  ],
+  // Tour 152. « Le CA d'hier, c'est bon ou pas ? » : ce jour comparé à d'habitude.
+  [
+    /^(?:mon |le |mes |les )?(?:ca|chiffre d affaires|chiffre|ventes?) d hier(?:,)? (?:c est |c etait |est |etait |sont |etaient )?(?:il |elles )?(?:bon|bonnes?|bien|correct|correctes?|pas mal)(?: ou (?:pas|non|mauvais))?$/,
+    "le ca d hier est il normal",
+  ],
+  [
+    /^(?:mon |ma |un |une |le |la )?(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|apprentie?|extra) (?:refuse|ne veut pas|veut pas) (?:de )?(?:travailler|venir|venir travailler) (?:le |a |au |un )?(?:1er janvier|jour de l an|nouvel an|25 decembre|noel|14 juillet|15 aout|8 mai|11 novembre|1er novembre|toussaint|jours? feries?|ascension|lundi de paques|lundi de pentecote)$/,
+    "obliger un salarie a travailler un jour ferie",
+  ],
+  [
+    /^(?:on m a livre |j ai (?:recu )?|on a (?:recu )?)?(?:comment )?(?:je |on )?(?:conserver?|garder?|stocker?|conserve)? ?(?:des |les |mes )?huitres?(?:,)?(?: vivantes)?(?: (?:je |on )?(?:les )?(?:garder?|conserver?|conserve|stocke|stocker?|se gardent|se conservent)?(?: comment| combien de temps| combien de jours| ou)?)?$/,
+    (m) => (/gard|conserv|stock/.test(m[0]) ? "conserver des huitres vivantes" : m[0]),
+  ],
+  [
+    /^(?:est ce que )?(?:j ai le droit de |je peux |on peut |je dois |je veux |je pense )?(?:fermer?|ne pas ouvrir) (?:exceptionnellement )?(?:le |a )?(?:(?:24|25|31)(?: decembre)?|1er janvier|noel|reveillon|jour de l an|un|ce) ?(?:au |le )?soir$/,
+    "fermer un soir de fete",
+  ],
+  [
+    /^(?:il y a |ca |on a |j ai )?(?:une |des |la |sent |pue )?(?:(?:mauvaises? |drole d )?odeurs?(?: \w+)?|mauvais|bizarre|le moisi)? ?(?:dans |sort de |vient de )(?:le |la |mon |ma |un |l )?(?:chambre froide|frigos?|refrigerateur|congelateur)$/,
+    (m) => (/odeur|sent|pue/.test(m[0]) ? "odeur dans un appareil froid" : m[0]),
+  ],
+  [
+    /^(?:la |ma |notre )?(?:hotte|extraction) (?:n )?(?:aspire|extrait|tire) (?:(?:plus|pas)(?: (?:bien|assez|tres bien))?|mal|moins(?: bien)?|plus rien)$/,
+    "extracteur de cuisine trop faible",
+  ],
+  [
+    /^(?:les |des |mes |un )?(?:clients? (?:se plaint|se plaignent|parlent|me parlent) (?:d une |de l |des |d )(?:mauvaises? )?odeurs?|(?:il y a |on a |j ai )?(?:une |des )?(?:mauvaises? )?odeurs?(?: desagreables?)?)(?: (?:en|dans la) salle| dans le restaurant| dans les toilettes)?$/,
+    "mauvaise odeur en salle",
+  ],
+  // Tour 151. « Je peux payer mes salariés en retard ? » : ce que la loi demande, et non un geste refusé ni la banque.
+  [
+    /^(?:est ce que |que se passe t il si |je risque quoi si )?(?:(?:je|on) (?:peux|peut|risque|dois) )?(?:je |j |on )?(?:payer?|paie|verser?|virer?) (?:tous )?(?:les |mes |nos |des )?(?:salaires?|salariee?s?|employee?s?|serveurs?|equipe|paies?|l equipe|mon equipe) (?:en retard|plus tard|avec (?:du |un peu de )?retard|le mois prochain|apres la date)(?:,? (?:je|on|ca) risque(?: quoi)?)?$|^(?:un |le |les |des )?(?:retard de )?(?:salaires?|paies?)(?: du mois)? (?:payee?s? |versee?s? )?en retard(?:,? (?:c est grave|c est possible|je risque quoi|on risque quoi|que risque t on))?$/,
+    "est ce que je peux payer les salaires en retard",
+  ],
+  [
+    /^(?:est ce que )?(?:je veux |je voudrais |je dois |on veut |comment |je peux )?(?:embaucher?|recruter?|prendre|faire) (?:quelqu un |du monde |une personne |un salarie |un serveur |une serveuse |un cuisinier )?(?:(?:en |un |avec un )(?:cdd|contrat) (?:pour (?:l ete|l hiver|la saison|les vacances)|saisonnier)|(?:un |des )saisonniers?|pour la saison)$|^(?:un |le |c est quoi un )?(?:contrat|cdd) saisonnier(?:,? c est quoi)?$|^je cherche (?:un |une |des )saisonni(?:er|ere)s?$/,
+    "embaucher en contrat saisonnier",
+  ],
+  [
+    /^(?:mon |ma |le |la |un |une |notre )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|apprentie?|extra) (?:ne )?(?:repond (?:plus|pas) (?:au telephone|a mes appels|a mes messages)|decroche (?:plus|pas)|est injoignable)(?: depuis .+)?$/,
+    "un salarie est injoignable",
+  ],
+  [
+    /^(?:mon |ma |le |la |mes |les |notre |l )?(?:(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|cheffe|second|barman|barmaid|runner|apprentie?|extra)|equipe|cuisine|cuisiniers?|serveurs?) command(?:e|ent) (?:beaucoup |vraiment |toujours )?trop(?: (?:de |d )(?:marchandises?|produits?|choses|stock|tout))?$/,
+    "mon equipe commande trop de marchandises",
+  ],
+  [
+    /^(?:(?:on me demande|ou (?:trouver|est|je trouve)|quel est|c est quoi|il me faut|j ai besoin de|un client (?:me )?demande|un fournisseur (?:me )?demande) )?(?:mon |notre |le )?(?:numero|code) (?:de )?tva(?: intracommunautaire)?$/,
+    "ou est ecrit le code de tva de ma societe",
+  ],
+  // « Combien il me reste en caisse ? » : l'argent disponible, et non le résultat ni les ventes.
+  [
+    /^(?:combien (?:d argent )?(?:il )?(?:me |nous )?(?:reste|ai je|j ai|on a|y a)(?: t il)?(?: d argent)? (?:en|dans la|dans les) caisses?(?: (?:ce soir|aujourd hui|maintenant))?|(?:l )?argent en caisse|combien d argent en caisse|(?:il )?(?:me |nous )?reste combien (?:en|dans la) caisse(?: (?:ce soir|aujourd hui|maintenant))?)$/,
+    // « Dans la caisse » : les espèces ; « en caisse » : l'argent disponible.
+    (m) => (/dans l/.test(m[0]) ? "combien j ai en especes dans la caisse" : "quel solde en banque"),
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )?(?:dois|doit|faut|il faut|suis oblige de|est oblige de) (?:t il )?faire (?:un |l |mon )inventaire (?:au |le |du |fin |en fin d |a la fin d |de fin d )(?:31 decembre|31 12|decembre|annee|l annee)$/,
+    "l inventaire de fin d annee est obligatoire",
+  ],
+  [/^(?:comment )?(?:organiser?|preparer?|bien faire) (?:l |un |mon |son )inventaire$/, "comment faire un inventaire"],
+  [
+    /^(?:mes |les )?(?:salariee?s?|employee?s?|serveurs?|l equipe|mon equipe) (?:veulent|veut|demandent|demande|reclament|reclame|attendent|attend) (?:une |la |leur |sa )prime(?: de (?:noel|fin d annee))?$|^quelle prime de (?:noel|fin d annee) (?:donner|verser|faire)$|^(?:la |une )?prime de (?:noel|fin d annee)$/,
+    "la prime de noel est obligatoire",
+  ],
+  [
+    /^(?:il )?(?:on )?(?:manque|manquer|a plus|a pas assez|y a plus|y a pas assez) (?:de |d )(?:couverts|assiettes|verres|fourchettes|couteaux|cuilleres|tasses|vaisselle)(?! .*(?:mois|semaine|annee|combien))(?: (?:pour|ce|en|au) .+)?$|^il (?:nous |me )?manque des (?:couverts|assiettes|verres|fourchettes|couteaux|cuilleres|tasses)(?: .+)?$/,
+    "la vaisselle manque pour le service",
+  ],
+  [
+    /^(?:combien (?:d |de )?)(?:heures? (?:sup|supp|supplementaires?)) (?:a |ont |on a )(?:fait )?(?:l equipe|toute l equipe|mes salaries|les salaries|mon equipe)( .+)?$/,
+    (m) => `heures supplementaires de l equipe${m[1] ?? ""}`,
+  ],
+  [
+    /^(?:quelle (?:est|a ete|etait) )?(?:la |ma )?journee (?:la |le )plus (?:faible|mauvaise|calme|creuse) ((?:en|de|du|d) .+)$/,
+    (m) => `ma pire journee ${m[1]}`,
+  ],
+  // « Le stock de farine est à combien ? » : la quantité, et non le prix.
+  [/^(?:le |mon )?stock (?:de |d )([a-z ]+?) (?:est|en est) a combien$/, (m) => `il reste combien de ${m[1]}`],
+  [
+    /^(?:est ce que )?(?:l |mon |mes |les )?(?:equipe|salariee?s?|serveurs?|cuisiniers?) (?:a |ont )(?:fait |travaille )?trop (?:d heures|travaille)(?: (ce mois ci|ce mois|cette semaine|la semaine derniere|le mois dernier))?$/,
+    (m) => `heures supplementaires de l equipe ${m[1] ?? "ce mois ci"}`,
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )?(?:dois|doit|faut|il faut)(?: il)? former (?:mes |les |le |l |mon |tous les |tous mes |toute l )?(?:salariee?s?|employee?s?|equipe|serveurs?|cuisiniers?|personnel)(?: (?:a|sur) (?:l |la )?(?:hygiene|haccp))$|^former (?:mes |les |le |tous les |tous mes |toute l |l |mon )(?:salariee?s?|employee?s?|equipe|personnel) (?:a l hygiene|a la haccp)$/,
+    "formation hygiene obligatoire",
+  ],
+  [
+    /^(?:je fais |je gagne |on fait |on gagne |il me reste |ca me rapporte )?combien (?:de |d )?(?:je (?:fais|gagne) (?:de |d )?)?(?:benefices?|marge|argent)? ?(?:je (?:fais|gagne) )?(?:sur|avec) (?:un |une |chaque |le |la |mon |ma )([a-z]+(?: (?!de|du|en|ce|cette|mois|semaine)[a-z]+)?)$/,
+    (m) =>
+      /^(?:budgets?|objectifs?|comptes?|mois|semaines?|jours?|annees?|samedis?|dimanches?|midis?|soirs?|tables?|clients?|clientes?|couverts?|livraisons?|personnel|plateformes?|terrasse|factures?|services?|repas)(?= |$)/.test(
+        m[1]!,
+      )
+        ? m[0]
+        : `marge sur le ${m[1]}`,
+  ],
+  [
+    /^(?:un |une |mon |des )?clients? (?:veut|veulent|demande|demandent|reclame|voudrait) (?:une |la |sa )?(?:copie de sa )?facture (?:d il y a|d un (?:ancien|vieux) repas|de l an dernier|du mois dernier|de l ete dernier).*$|^refaire (?:une|la) (?:note|facture) (?:pour|a|d) un (?:ancien )?client$/,
+    "un client demande une ancienne facture",
+  ],
+  [
+    /^(?:le |mon |notre )?controle (?:d hygiene |sanitaire |de la ddpp )?(?:est|a ete|s est) (?:passe |mal passe )?(?:et )?(?:c est |c etait |il est )?(?:tres |vraiment )?(?:mauvais|mal passe|pas bon|rate|catastrophique)$|^(?:un |on a eu un |j ai eu un )?mauvais (?:resultat|controle)(?: (?:au |d |du )(?:controle )?(?:hygiene|sanitaire|d hygiene))$/,
+    "mauvaise note au controle d hygiene",
+  ],
   // Tour 150. « Je peux m'offrir un four à 4 000 € ? » : la banque, une fois cette somme partie.
   [
     /^(?:est ce que )?(?:je peux |on peut |j ai |on a )(?:me |m |se |s |nous )?(?:offrir|payer|permettre|les moyens d acheter|les moyens de payer|de quoi acheter|de quoi payer) (un|une|des) (?!.*(?:salariee?|serveu|cuisini|commis|plongeu|extra|apprenti|personne|employe|barman|chef))((?:[a-z]+ ){1,4})(?:a |de |pour )?(\d+) ?(?:€|euros?)$/,
