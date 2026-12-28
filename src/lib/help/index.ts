@@ -536,7 +536,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     // F2839 : 5 jours ouvrables avant l'entretien ; F2234 : deux mois pour agir.
-    words: ["faute grave", "faute lourde", "mettre à pied", "mise à pied"],
+    words: [
+      "renvoyer un salarié",
+      "renvoyer un employé",
+      "faute grave",
+      "faute lourde",
+      "mettre à pied",
+      "mise à pied",
+    ],
     when: (asked) => / (?:licencier|licenciement|virer) /.test(asked),
     unless: ["économique", "indemnité", "combien", "calculer"],
     text: "ALTAIR ne fait pas cette procédure. Il faut une lettre de convocation, 5 jours ouvrables, un entretien, puis 2 jours ouvrables avant d'écrire. Vous avez 2 mois après les faits pour agir. Voyez un avocat avant la première lettre.",
@@ -991,6 +998,72 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Sur téléphone, agrandissez le texte dans les réglages du téléphone : ALTAIR suit. Sur ordinateur, appuyez sur Ctrl et + (Cmd et + sur Mac).",
   },
   {
+    words: [
+      "mon salaire de gérant",
+      "salaire du gérant",
+      "me payer un salaire",
+      "me verser un salaire",
+      "dividendes",
+      "me verser des dividendes",
+    ],
+    text: "ALTAIR ne calcule pas votre rémunération : elle dépend de votre société et de vos cotisations, votre cabinet la fixe avec vous. Pour savoir si l'argent est là, regardez le résultat du mois et la trésorerie.",
+    guide: "suivre-la-tresorerie",
+  },
+  {
+    words: ["subvention", "subventions", "crédit d'impôt", "aide de l'état", "aides de l'état"],
+    unless: ["noter", "banque", "opération"],
+    text: "ALTAIR ne cherche pas les aides à votre place. Demandez à votre cabinet et à votre chambre de commerce : elles connaissent celles de votre ville. Une aide se demande souvent avant de payer les travaux.",
+  },
+  {
+    // Code du travail L3131-1, comme la réponse donnée au salarié.
+    words: ["repos entre deux services", "repos entre deux journées"],
+    when: (asked) => / (?:fini|finis|termine) .*(?:\d|minuit).*(?:reprend|recommence|commence) .*\d/.test(asked),
+    unless: ["coupure", "pause"],
+    text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante, et 12 heures à 16 ou 17 ans. Quelques cas permettent moins, avec du repos en plus ensuite. Le planning vous alerte quand c'est trop court.",
+    guide: "verifier-les-durees-de-travail",
+  },
+  {
+    words: ["taxe de séjour"],
+    text: "La taxe de séjour concerne les hôtels et les locations, pas la restauration. Vous louez aussi des chambres ? Demandez à votre mairie : ALTAIR ne la calcule pas.",
+  },
+  {
+    // Tour 171 : questions du gérant restées sans réponse juste.
+    words: [
+      "fusionner deux fiches salarié",
+      "deux fiches salarié",
+      "deux fiches pour le même salarié",
+      "salarié en double",
+    ],
+    text: "ALTAIR ne réunit pas deux fiches d'un salarié. Gardez celle qui porte le contrat et les heures. L'autre est vide ? Supprimez-la. Elle contient déjà des heures ou des papiers ? Enregistrez son départ, avec la bonne date.",
+    guide: "supprimer-une-fiche-salarie",
+  },
+  {
+    words: [
+      "anniversaire des salariés",
+      "anniversaires des salariés",
+      "anniversaire de l'équipe",
+      "liste des anniversaires",
+    ],
+    unless: ["client", "cliente", "clients"],
+    text: "ALTAIR ne rappelle pas les anniversaires de l'équipe. La date de naissance se lit sur la fiche de chaque salarié. Pour les clients, elle se note sur leur fiche.",
+  },
+  {
+    words: ["wifi pour les clients", "wifi client", "wifi des clients"],
+    text: "ALTAIR ne gère pas le wifi de la salle. Demandez à votre fournisseur Internet un réseau « invité » : les clients naviguent, sans jamais voir votre caisse ni vos tablettes.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:cheque|carte|bon) cadeau /.test(asked) && / (?:salarie|equipe|employe|personnel) /.test(asked),
+    text: "Cela ne s'achète pas dans ALTAIR. Un petit cadeau à l'équipe est en général sans cotisations sous un plafond fixé chaque année : demandez-le à votre cabinet avant d'acheter. Notez ensuite la dépense.",
+  },
+  {
+    words: ["j'ai deux comptes", "deux comptes altair", "réunir mes deux comptes"],
+    unless: ["banque", "bancaire", "bancaires"],
+    text: "ALTAIR ne réunit pas deux comptes. Choisissez l'e-mail à garder et faites-le inviter dans chaque restaurant : un seul compte les ouvre tous. Vérifiez que tout est là, puis retirez l'autre accès.",
+    guide: "inviter-un-collegue",
+  },
+  {
     words: ["bon cadeau", "carte cadeau", "chèque cadeau"],
     text: "ALTAIR ne vend pas de bons cadeaux. Notez-les dans votre caisse.",
   },
@@ -1089,6 +1162,57 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [
+      "chef a pas validé",
+      "chef n'a pas validé",
+      "pas encore validé",
+      "heures pas validées",
+      "heures non validées",
+    ],
+    unless: ["congé", "absence", "vacances"],
+    text: "Vos heures restent comptées en attendant : rien n'est perdu. Regardez dans « Mes heures » si elles sont justes, puis demandez à votre responsable de les valider. Seules les heures validées partent vers la paie.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["prolonger mon contrat", "renouveler mon contrat", "je veux un cdi", "passer en cdi", "avoir un cdi"],
+    text: "Cela ne se demande pas dans ALTAIR : parlez-en à votre responsable avant la fin de votre contrat. S'il est d'accord, vous recevrez un document à signer ici. La date de fin se lit sur votre contrat.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["vu un rat", "vu une souris", "vu un cafard", "vu des cafards", "vu une blatte", "vu des souris"],
+    text: "Dites-le tout de suite à votre responsable, avec l'endroit et l'heure. Ne touchez pas l'animal. Mettez les aliments à l'abri et jetez ce qui a été touché. Ce n'est pas votre faute : plus c'est dit tôt, mieux c'est réglé.",
+  },
+  {
+    // Tour 171. Code du travail L3131-1 : 11 heures de repos entre deux journées.
+    words: [],
+    when: (asked) =>
+      / (?:fini|finis|termine|sor|ferme) .*(?:\d|minuit).*(?:reprend|recommence|commence|ouvre) .*\d/.test(asked) ||
+      / repos entre deux (?:service|jour|shift)/.test(asked),
+    unless: ["coupure", "pause"],
+    text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante. Quelques cas permettent moins, avec du repos en plus ensuite. Montrez les deux horaires à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement.",
+    guide: "voir-mon-planning",
+  },
+  {
+    // Service-Public : heures supplémentaires (F2391) et complémentaires (F32428).
+    words: [],
+    when: (asked) =>
+      / (?:refuser|dire non|oblige\w*) /.test(asked) &&
+      / heure (?:sup|supplementaire|complementaire|en plu)/.test(asked),
+    text: "À temps plein, en général non, si vous êtes prévenu assez tôt et payé pour ces heures. À temps partiel, vous pouvez refuser quand on vous prévient moins de 3 jours avant, ou si cela dépasse ce que dit le contrat.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "pointeuse marche pas",
+      "borne marche pas",
+      "pointeuse en panne",
+      "borne est en panne",
+      "borne est éteinte",
+    ],
+    text: "Prévenez votre responsable tout de suite et donnez-lui votre heure d'arrivée : il peut la saisir lui-même. Votre restaurant l'a permis ? Pointez avec votre téléphone.",
+    guide: "pointer-avec-mon-telephone",
+  },
   // Tour 145 : les coups durs du salarié. Règles relues sur Service-Public, justice.fr et code.travail.gouv.fr (12/2026).
   {
     // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
@@ -1155,7 +1279,14 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "demander-une-absence",
   },
   {
-    words: ["fait trop chaud", "canicule", "trop chaud en cuisine", "chaleur en cuisine"],
+    words: [
+      "fait trop chaud",
+      "canicule",
+      "trop chaud en cuisine",
+      "chaleur en cuisine",
+      "cuisine trop chaude",
+      "cuisine est trop chaude",
+    ],
     when: (asked) => / il fait (?:3|4)\d (?:degre)? ?/.test(asked),
     text: "Buvez souvent et faites des pauses au frais. Votre employeur doit donner de l'eau fraîche et adapter le travail. Tête qui tourne, nausées, peau brûlante ? Arrêtez tout, allez au frais et prévenez. Quelqu'un perd connaissance ? Appelez le 15.",
   },
