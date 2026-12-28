@@ -1746,4 +1746,26 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     words: ["coût inconnu", "coût manquant", "coût incomplet", "marge ne s'affiche plus"],
     pages: ["/menus/[id]"],
   },
+  {
+    slug: "changer-un-produit",
+    area: "achats",
+    title: "Changer un produit du stock",
+    steps: [
+      "Dans la liste, touchez le produit.",
+      "Au téléphone, ouvrez « Voir et modifier la fiche ».",
+      "Corrigez le nom, la catégorie, le fournisseur habituel ou les allergènes.",
+      "Touchez « Enregistrer le produit ».",
+    ],
+    tip: "Changer l'unité d'un produit déjà utilisé fausse ses anciennes quantités : ALTAIR vous prévient avant.",
+    href: "/stocks",
+    open: "Stock",
+    needs: ["stock.view", "stock.manage"],
+    words: [
+      "renommer un produit",
+      "modifier un produit",
+      "corriger un produit",
+      "changer la catégorie d'un produit",
+      "produit mal écrit",
+    ],
+  },
 ];

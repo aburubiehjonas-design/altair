@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.18000.0)** : aide : onze guides pour changer ce qui existe déjà et pour les PDF (audit 360°, tours 155 à 157).
 **28/12/2026 (v0.17800.0)** : aide : cinq guides pour les dernières nouveautés, guides rejoués à l'écran (audit 360°, tours 152 à 154).
 
 
