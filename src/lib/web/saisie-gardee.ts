@@ -183,6 +183,13 @@ function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
   return at > 0 ? { ouverteLe: at } : {};
 }
 
+const champDe = (e: Element): Champ => ({
+  name: nomDe(e),
+  type: e.type,
+  value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
+  ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
+});
+
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
   const debut = debutDe(form);
   const fenetre = form.closest?.("dialog")?.getAttribute("aria-label");
@@ -195,12 +202,7 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
     ids: idsDe(form),
     bouton: boutonDe(form),
     appuis: appuisDe(form),
-    champs: champsDe(form).map((e) => ({
-      name: nomDe(e),
-      type: e.type,
-      value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
-      ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
-    })),
+    champs: champsDe(form).map(champDe),
   };
 }
 
@@ -224,6 +226,21 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
   return communs / Math.max(a.length, b.length, 1);
 }
 
+/**
+ * Un choix de la saisie change les champs du formulaire : le type « Offre » d'une actualité en ajoute huit et en retire deux,
+ * et la page rouverte montrait encore ceux du type par défaut (C11-184). Reconnu seulement si ce choix diffère bien, avec au
+ * moins trois champs communs ; la fiche et le bouton doivent de toute façon être les mêmes.
+ */
+export function autreChoix(rouvert: Champ[], saisie: Champ[]): boolean {
+  const cs = cles(saisie);
+  const communs = cles(rouvert).flatMap((k, i) => {
+    const j = cs.indexOf(k);
+    return j < 0 ? [] : [[rouvert[i]!, saisie[j]!] as const];
+  });
+  if (communs.length < 3 || communs.length < 0.6 * Math.min(rouvert.length, saisie.length)) return false;
+  return communs.some(([a, b]) => a.type === "select-one" && a.value !== b.value);
+}
+
 /** Restaurant choisi dans une liste : s'il n'y est plus proposé, ce texte n'est pas pour ce formulaire. */
 const autreRestaurant = (form: HTMLFormElement, champs: Champ[]) => {
   const voulu = champs.find((c) => c.name === "establishmentId")?.value;
@@ -233,10 +250,13 @@ const autreRestaurant = (form: HTMLFormElement, champs: Champ[]) => {
 
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
-  const proches = Array.from(doc.forms).filter(
-    (f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6 && !autreRestaurant(f, saisie.champs),
-  );
-  const trouves = proches.filter((f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton);
+  const possibles = Array.from(doc.forms).filter((f) => !autreRestaurant(f, saisie.champs));
+  const proches = possibles.filter((f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6);
+  const vise = (f: HTMLFormElement) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton;
+  const exacts = proches.filter(vise);
+  const trouves = exacts.length
+    ? exacts
+    : possibles.filter((f) => vise(f) && autreChoix(champsDe(f).map(champDe), saisie.champs));
   if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
   // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
   const appuis = saisie.appuis ?? [];
