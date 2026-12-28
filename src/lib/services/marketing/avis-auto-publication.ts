@@ -268,7 +268,15 @@ export async function publishDueReplies(
       }
     }
     for (const w of work) {
-      const r = await publishOne(w.p, w.ctx, w.levels, token, now, dbx, f);
+      let r: Issue;
+      try {
+        r = await publishOne(w.p, w.ctx, w.levels, token, now, dbx, f);
+      } catch (e) {
+        // Une réponse qui ne s'enregistre pas ne retient jamais les suivantes ; déjà partie, elle sera relue chez Google.
+        console.error("[avis Google] publication", w.p.id, safeError(e));
+        res.failed++;
+        continue;
+      }
       if (r === "stop") {
         res.paused = true;
         return res;
@@ -356,21 +364,9 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
 export const REPLY_CHANGED =
   "La réponse a changé sur Google entre-temps : votre modification n'a pas été envoyée. Relisez la version en ligne.";
 
-/**
- * Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait), "stop" (arrêt d'urgence), "google_down"
- * (panne commune à tout le compte : la passe s'arrête) ou "no_access" (accès refusé ou fiche introuvable : cet établissement attend).
- */
-async function publishOne(
-  p: Pub,
-  ctx: AccessContext,
-  levels: AutopublishLevels | null,
-  token: string,
-  now: Date,
-  dbx: DB,
-  f?: GoogleFetcher,
-): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | "google_down" | "no_access" | null> {
-  // Réservation atomique, arrêt d'urgence relu dans la même transaction.
-  const claimed = await dbx.transaction(async (tx) => {
+/** Réservation atomique, arrêt d'urgence relu dans la même transaction. */
+const reserver = (p: Pub, now: Date, dbx: DB) =>
+  dbx.transaction(async (tx) => {
     const [st] = await tx
       .select({ paused: schema.automationSettings.paused })
       .from(schema.automationSettings)
@@ -393,81 +389,96 @@ async function publishOne(
       .returning();
     return c ?? null;
   });
-  if (claimed === "stop") return "stop";
-  if (!claimed) return null;
-  const attempts = claimed.attempts;
-  const finish = async (
-    status: "published" | "failed" | "skipped" | "blocked" | "cancelled" | "scheduled",
-    extra: Partial<Pub> = {},
-    review: Partial<typeof V.$inferSelect> | null = null,
-    replacing: string | null = null,
-    abandoned = false,
-  ) =>
-    dbx.transaction(async (tx) => {
-      const [done] = await tx
-        .update(P)
-        .set({
-          status,
-          updatedAt: new Date(),
-          ...(["published", "skipped", "cancelled"].includes(status) ? { replaces: null } : {}),
-          ...extra,
-        })
-        // Annulée pendant l'appel (fiche Google changée, C12-055) : elle le reste, sauf si elle est vraiment en ligne.
-        .where(and(eq(P.id, p.id), status === "published" ? undefined : eq(P.status, "publishing")))
-        .returning({ id: P.id });
-      if (!done) return false;
-      // Jamais d'écrasement d'une réponse déjà enregistrée dans ALTAIR (saisie à la main pendant la publication, par exemple).
-      if (review)
-        await tx
-          .update(V)
-          .set(review)
-          .where(
-            and(
-              eq(V.id, p.reviewId),
-              eq(V.organizationId, p.organizationId),
-              replacing === null ? isNull(V.replyText) : eq(V.replyText, replacing),
-            ),
-          );
-      await writeAudit(tx, {
-        organizationId: p.organizationId,
-        userId: ctx.userId,
-        action: "review.autopublish",
-        entityType: "review",
-        entityId: p.reviewId,
-        after: { status, attempts, error: extra.lastError ?? null, blockedWords: extra.blockedWords ?? null },
-      });
-      // Plus aucun essai : l'alerte part avec l'abandon (C16-220).
-      if (abandoned) {
-        await tellAbandoned(tx, p, extra.lastError ?? "");
-      }
-      return true;
+
+type Issue = "published" | "failed" | "skipped" | "blocked" | "stop" | "google_down" | "no_access" | null;
+/** Essai en cours : la réponse réservée, au nom de qui elle part, et le nombre d'essais avec celui-ci. */
+type Essai = { p: Pub; ctx: AccessContext; attempts: number; now: Date; dbx: DB };
+/** L'avis tel qu'enregistré dans ALTAIR, et ce que la réponse a le droit de remplacer. */
+type Vise = { review: typeof V.$inferSelect; marked: boolean; editing: boolean; correcting: boolean };
+
+/** Fin de l'essai. Renvoie false si la réponse avait été annulée pendant l'appel. */
+async function finir(
+  { p, ctx, attempts, dbx }: Essai,
+  status: "published" | "failed" | "skipped" | "blocked" | "cancelled" | "scheduled",
+  extra: Partial<Pub> = {},
+  review: Partial<typeof V.$inferSelect> | null = null,
+  replacing: string | null = null,
+  abandoned = false,
+) {
+  return dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(P)
+      .set({
+        status,
+        updatedAt: new Date(),
+        ...(["published", "skipped", "cancelled"].includes(status) ? { replaces: null } : {}),
+        ...extra,
+      })
+      // Annulée pendant l'appel (fiche Google changée, C12-055) : elle le reste, sauf si elle est vraiment en ligne.
+      .where(and(eq(P.id, p.id), status === "published" ? undefined : eq(P.status, "publishing")))
+      .returning({ id: P.id });
+    if (!done) return false;
+    // Jamais d'écrasement d'une réponse déjà enregistrée dans ALTAIR (saisie à la main pendant la publication, par exemple).
+    if (review)
+      await tx
+        .update(V)
+        .set(review)
+        .where(
+          and(
+            eq(V.id, p.reviewId),
+            eq(V.organizationId, p.organizationId),
+            replacing === null ? isNull(V.replyText) : eq(V.replyText, replacing),
+          ),
+        );
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: ctx.userId,
+      action: "review.autopublish",
+      entityType: "review",
+      entityId: p.reviewId,
+      after: { status, attempts, error: extra.lastError ?? null, blockedWords: extra.blockedWords ?? null },
     });
-  const [review] = await dbx
-    .select()
-    .from(V)
-    .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
-  if (!review) return null;
-  // Avis 1-2 ★ dont la note n'a pas « Publier toute seule » (ou prévu avant la v0.611.4) : retenu, à relire.
-  if (levels && heldNegative(review.rating, levels)) {
-    await finish("blocked", { lastError: `À relire : ${NEVER_AUTO_REASON}.`, nextAttemptAt: null });
-    return "blocked";
-  }
-  // Réponse demandée à la main (anciens avis) : publiée quel que soit le réglage de la publication automatique.
-  if (levels && !levels[levelOf(review.rating)].enabled) {
-    await finish("cancelled", {
-      lastError: "Publication automatique désactivée pour cette note.",
-      nextAttemptAt: null,
-    });
-    return "skipped";
-  }
+    // Plus aucun essai : l'alerte part avec l'abandon (C16-220).
+    if (abandoned) {
+      await tellAbandoned(tx, p, extra.lastError ?? "");
+    }
+    return true;
+  });
+}
+
+function viser(p: Pub, review: typeof V.$inferSelect): Vise {
   // Correction d'une réponse publiée avec un marqueur (« @[Prénom] ») : demandée par une personne, elle remplace l'ancienne.
   const marked = !!p.requestedBy && hasLeftoverMarker(review.replyText);
   // Réponse en ligne modifiée par une personne : elle remplace celle qu'elle avait sous les yeux, jamais une autre.
   const editing = !!p.requestedBy && !!p.replaces;
   const correcting = marked || (editing && review.replyText === p.replaces);
+  return { review, marked, editing, correcting };
+}
+
+/** Ce qui interdit l'envoi sans interroger Google : réglage de la note, réponse déjà là, note changée, mots interdits. */
+async function refusAvantEnvoi(
+  essai: Essai,
+  { review, editing, correcting }: Vise,
+  levels: AutopublishLevels | null,
+): Promise<Issue | undefined> {
+  const { p, ctx, dbx } = essai;
+  // Avis 1-2 ★ dont la note n'a pas « Publier toute seule » (ou prévu avant la v0.611.4) : retenu, à relire.
+  if (levels && heldNegative(review.rating, levels)) {
+    await finir(essai, "blocked", { lastError: `À relire : ${NEVER_AUTO_REASON}.`, nextAttemptAt: null });
+    return "blocked";
+  }
+  // Réponse demandée à la main (anciens avis) : publiée quel que soit le réglage de la publication automatique.
+  if (levels && !levels[levelOf(review.rating)].enabled) {
+    await finir(essai, "cancelled", {
+      lastError: "Publication automatique désactivée pour cette note.",
+      nextAttemptAt: null,
+    });
+    return "skipped";
+  }
   if (review.replyText && !correcting) {
     // La modification d'une personne qui ne part pas lui est dite, comme un échec.
-    await finish(
+    await finir(
+      essai,
       "skipped",
       { lastError: editing ? REPLY_CHANGED : "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null },
       null,
@@ -478,7 +489,8 @@ async function publishOne(
   }
   // Réponse rédigée pour une autre note (avis modifié) : jamais publiée telle quelle (la synchronisation la refait pour la nouvelle note).
   if (review.rating !== p.rating) {
-    await finish(
+    await finir(
+      essai,
       "cancelled",
       {
         lastError: `Note de l'avis modifiée (${p.rating} ★ → ${review.rating} ★) : réponse non publiée.`,
@@ -496,7 +508,7 @@ async function publishOne(
   // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
   const markers = leftoverMarkers(p.text);
   if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
-    const bloquee = await finish("blocked", {
+    const bloquee = await finir(essai, "blocked", {
       blockedWords: bad.length ? bad : null,
       lastError: bad.length
         ? "Mot interdit dans la réponse."
@@ -523,124 +535,179 @@ async function publishOne(
     );
     return "blocked";
   }
+  return undefined;
+}
+
+/** Relecture chez Google juste avant l'envoi : avis supprimé, réponse déjà présente, note changée, arrêt d'urgence. */
+async function refusApresRelecture(
+  essai: Essai,
+  { review, marked, editing, correcting }: Vise,
+  externalName: string,
+  token: string,
+  f?: GoogleFetcher,
+): Promise<Issue | undefined> {
+  const { p, ctx, attempts, now, dbx } = essai;
+  // Jamais d'écrasement : updateReply remplace une réponse existante, on relit donc l'avis chez Google.
+  let g: Record<string, unknown>;
+  try {
+    g = await googleGetReview(token, externalName, f);
+  } catch (e) {
+    if (!(e instanceof GoogleError) || e.status !== 404) throw e;
+    // 404 sur l'avis : la fiche répond-elle ? Oui → l'avis a été supprimé chez Google, rien à publier ni à corriger.
+    if (!(await listingAnswers(token, externalName, now, f))) {
+      throw new GoogleError(
+        "Fiche Google introuvable ou non vérifiée : vérifiez la connexion dans Réglages › Connexions.",
+        404,
+        false,
+        "no_access",
+        "listing",
+      );
+    }
+    await finir(essai, "skipped", { lastError: REVIEW_GONE, nextAttemptAt: null });
+    return "skipped";
+  }
+  const existing = (g.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
+  if (
+    existing &&
+    typeof existing.comment === "string" &&
+    existing.comment.trim() &&
+    // Réponse refusée par Google (invisible) : la nouvelle la remplace.
+    !isRejected(replyStateOf(g)) &&
+    !(marked && hasLeftoverMarker(existing.comment)) &&
+    !(editing && sameReply(existing.comment, p.replaces!))
+  ) {
+    // Notre réponse est déjà arrivée chez Google (essai interrompu juste après l'envoi) : c'est une réussite, pas un conflit.
+    if (sameReply(existing.comment, p.text)) {
+      await finir(
+        essai,
+        "published",
+        { publishedAt: now, googleReplyState: replyStateOf(g)?.state ?? null, lastError: null, nextAttemptAt: null },
+        { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
+        correcting ? review.replyText : null,
+      );
+      return "published";
+    }
+    const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
+    await finir(
+      essai,
+      "skipped",
+      {
+        lastError: editing ? REPLY_CHANGED : "Réponse déjà présente sur Google.",
+        nextAttemptAt: null,
+      },
+      {
+        replyText: existing.comment.trim().slice(0, 5000),
+        repliedAt: Number.isNaN(at.getTime()) ? now : at,
+        repliedBy: null,
+        replyOrigin: "google",
+      },
+      correcting ? review.replyText : null,
+      editing,
+    );
+    return "skipped";
+  }
+  // Note changée chez Google depuis la dernière synchronisation (ou illisible) : rien n'est publié ; nouvel essai plus tard,
+  // la synchronisation aura entre-temps refait la réponse pour la nouvelle note.
+  const googleStars = starRating(g.starRating);
+  if (googleStars !== p.rating) {
+    const final = attempts >= MAX_ATTEMPTS;
+    await finir(
+      essai,
+      "failed",
+      {
+        lastError: googleStars
+          ? `Note modifiée sur Google (${p.rating} ★ → ${googleStars} ★) : réponse non publiée.`
+          : "Note de l'avis illisible chez Google : réponse non publiée.",
+        nextAttemptAt: final ? null : new Date(now.getTime() + 30 * 60_000),
+      },
+      null,
+      null,
+      final,
+    );
+    return "skipped";
+  }
+  // Arrêt d'urgence déclenché pendant la passe : on remet la publication en attente, sans compter l'essai.
+  if ((await automationState(p.organizationId, dbx)).paused) {
+    await finir(essai, "scheduled", { attempts: attempts - 1 });
+    return "stop";
+  }
+  // Réponse enregistrée dans ALTAIR pendant la relecture chez Google : la publication automatique s'efface devant elle.
+  const [now2] = await dbx
+    .select({ replyText: V.replyText })
+    .from(V)
+    .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
+  if (!now2 || (now2.replyText && !(correcting && now2.replyText === review.replyText))) {
+    await finir(essai, "skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null });
+    return "skipped";
+  }
+  return undefined;
+}
+
+/** Google refuse ou ne répond pas : attendre, réessayer plus tard ou abandonner en le disant. */
+async function envoiRate(essai: Essai, e: unknown): Promise<Issue> {
+  const { p, attempts, now, dbx } = essai;
+  if (e instanceof GoogleError && e.code === "no_access") {
+    await deferAll(p, attempts, safeError(e), now, dbx, e.detail === "listing");
+    return "no_access";
+  }
+  const retry = e instanceof GoogleError ? e.retryable : true;
+  const final = !retry || attempts >= MAX_ATTEMPTS;
+  const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
+  await finir(essai, "failed", { lastError: safeError(e), nextAttemptAt: next }, null, null, final);
+  const down = e instanceof GoogleError && e.retryable && (e.status === null || e.status < 500);
+  return down ? "google_down" : "failed";
+}
+
+/**
+ * Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait), "stop" (arrêt d'urgence), "google_down"
+ * (panne commune à tout le compte : la passe s'arrête) ou "no_access" (accès refusé ou fiche introuvable : cet établissement attend).
+ */
+async function publishOne(
+  p: Pub,
+  ctx: AccessContext,
+  levels: AutopublishLevels | null,
+  token: string,
+  now: Date,
+  dbx: DB,
+  f?: GoogleFetcher,
+): Promise<Issue> {
+  const claimed = await reserver(p, now, dbx);
+  if (claimed === "stop") return "stop";
+  if (!claimed) return null;
+  const essai: Essai = { p, ctx, attempts: claimed.attempts, now, dbx };
+  const [review] = await dbx
+    .select()
+    .from(V)
+    .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
+  if (!review) return null;
+  const vise = viser(p, review);
+  const refus = await refusAvantEnvoi(essai, vise, levels);
+  if (refus !== undefined) return refus;
   if (!review.externalName) {
-    await finish("failed", {
+    await finir(essai, "failed", {
       lastError: "Avis sans identifiant Google : publication impossible.",
       nextAttemptAt: null,
     });
     return "failed";
   }
+  let sent: Awaited<ReturnType<typeof updateReply>>;
   try {
-    // Jamais d'écrasement : updateReply remplace une réponse existante, on relit donc l'avis chez Google.
-    let g: Record<string, unknown>;
-    try {
-      g = await googleGetReview(token, review.externalName, f);
-    } catch (e) {
-      if (!(e instanceof GoogleError) || e.status !== 404) throw e;
-      // 404 sur l'avis : la fiche répond-elle ? Oui → l'avis a été supprimé chez Google, rien à publier ni à corriger.
-      if (!(await listingAnswers(token, review.externalName, now, f))) {
-        throw new GoogleError(
-          "Fiche Google introuvable ou non vérifiée : vérifiez la connexion dans Réglages › Connexions.",
-          404,
-          false,
-          "no_access",
-          "listing",
-        );
-      }
-      await finish("skipped", { lastError: REVIEW_GONE, nextAttemptAt: null });
-      return "skipped";
-    }
-    const existing = (g.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
-    if (
-      existing &&
-      typeof existing.comment === "string" &&
-      existing.comment.trim() &&
-      // Réponse refusée par Google (invisible) : la nouvelle la remplace.
-      !isRejected(replyStateOf(g)) &&
-      !(marked && hasLeftoverMarker(existing.comment)) &&
-      !(editing && sameReply(existing.comment, p.replaces!))
-    ) {
-      // Notre réponse est déjà arrivée chez Google (essai interrompu juste après l'envoi) : c'est une réussite, pas un conflit.
-      if (sameReply(existing.comment, p.text)) {
-        await finish(
-          "published",
-          { publishedAt: now, googleReplyState: replyStateOf(g)?.state ?? null, lastError: null, nextAttemptAt: null },
-          { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
-          correcting ? review.replyText : null,
-        );
-        return "published";
-      }
-      const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
-      await finish(
-        "skipped",
-        {
-          lastError: editing ? REPLY_CHANGED : "Réponse déjà présente sur Google.",
-          nextAttemptAt: null,
-        },
-        {
-          replyText: existing.comment.trim().slice(0, 5000),
-          repliedAt: Number.isNaN(at.getTime()) ? now : at,
-          repliedBy: null,
-          replyOrigin: "google",
-        },
-        correcting ? review.replyText : null,
-        editing,
-      );
-      return "skipped";
-    }
-    // Note changée chez Google depuis la dernière synchronisation (ou illisible) : rien n'est publié ; nouvel essai plus tard,
-    // la synchronisation aura entre-temps refait la réponse pour la nouvelle note.
-    const googleStars = starRating(g.starRating);
-    if (googleStars !== p.rating) {
-      const final = attempts >= MAX_ATTEMPTS;
-      await finish(
-        "failed",
-        {
-          lastError: googleStars
-            ? `Note modifiée sur Google (${p.rating} ★ → ${googleStars} ★) : réponse non publiée.`
-            : "Note de l'avis illisible chez Google : réponse non publiée.",
-          nextAttemptAt: final ? null : new Date(now.getTime() + 30 * 60_000),
-        },
-        null,
-        null,
-        final,
-      );
-      return "skipped";
-    }
-    // Arrêt d'urgence déclenché pendant la passe : on remet la publication en attente, sans compter l'essai.
-    if ((await automationState(p.organizationId, dbx)).paused) {
-      await finish("scheduled", { attempts: attempts - 1 });
-      return "stop";
-    }
-    // Réponse enregistrée dans ALTAIR pendant la relecture chez Google : la publication automatique s'efface devant elle.
-    const [now2] = await dbx
-      .select({ replyText: V.replyText })
-      .from(V)
-      .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
-    if (!now2 || (now2.replyText && !(correcting && now2.replyText === review.replyText))) {
-      await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null });
-      return "skipped";
-    }
-    const r = await updateReply(token, review.externalName, p.text, f);
-    await finish(
-      "published",
-      { publishedAt: now, googleReplyState: r.state, lastError: null, nextAttemptAt: null },
-      { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
-      correcting ? review.replyText : null,
-    );
-    return "published";
+    const relu = await refusApresRelecture(essai, vise, review.externalName, token, f);
+    if (relu !== undefined) return relu;
+    sent = await updateReply(token, review.externalName, p.text, f);
   } catch (e) {
-    if (e instanceof GoogleError && e.code === "no_access") {
-      await deferAll(p, attempts, safeError(e), now, dbx, e.detail === "listing");
-      return "no_access";
-    }
-    const retry = e instanceof GoogleError ? e.retryable : true;
-    const final = !retry || attempts >= MAX_ATTEMPTS;
-    const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
-    await finish("failed", { lastError: safeError(e), nextAttemptAt: next }, null, null, final);
-    const down = e instanceof GoogleError && e.retryable && (e.status === null || e.status < 500);
-    return down ? "google_down" : "failed";
+    return envoiRate(essai, e);
   }
+  // Hors du `try` : en ligne chez Google, une panne d'enregistrement ici n'est pas un refus. La réponse reste « en cours »
+  // et la relecture chez Google la retrouve.
+  await finir(
+    essai,
+    "published",
+    { publishedAt: now, googleReplyState: sent.state, lastError: null, nextAttemptAt: null },
+    { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
+    vise.correcting ? review.replyText : null,
+  );
+  return "published";
 }
 
 /**

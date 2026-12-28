@@ -338,10 +338,11 @@ export default async function parcours({ browser, step, shot, owner }) {
         "base64",
       ),
     });
-    await m.locator('img[alt="Photo de la panne"]').waitFor();
+    // Touché aussitôt : l'envoi attend la photo (C06-293).
     await m.click("button:has-text('Signaler la panne')");
     await m.waitForURL(/\/maintenance\/pannes\/[0-9a-f-]+\?ok=1/);
     await m.getByText("Panne signalée.", { exact: false }).waitFor();
+    await m.locator('main img[alt="Photo de la panne"]').waitFor();
     const scrollW = await m.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
     await shot(m, "48-cuisine-panne-mobile");

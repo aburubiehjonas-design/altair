@@ -96,12 +96,25 @@ export async function NetworkAuto({
           </Alert>
         </div>
       )}
+      {a.approvalForced && (
+        <div className="mb-4" data-social-auto-forced>
+          <Alert
+            tone="warning"
+            title="Plus rien ne part seul : la personne qui avait réglé ces publications n'a plus accès."
+          >
+            {manage
+              ? "Chacune attend votre accord. Enregistrez de nouveau pour qu'elles repartent seules."
+              : "Chacune attend un accord. Prévenez la direction."}
+          </Alert>
+        </div>
+      )}
       <Card className="max-w-3xl" data-social-auto>
         <div className="mb-3 flex flex-wrap items-center gap-2" data-social-auto-state>
           <Badge tone={a.enabled ? "success" : "neutral"}>{a.enabled ? "Activé" : "Désactivé"}</Badge>
           {a.enabled && (
             <span className="text-sm">
-              {a.requireApproval ? "À valider avant de partir" : "Part sans validation"}, sur {names}
+              {a.requireApproval || a.approvalForced ? "À valider avant de partir" : "Part sans validation"}, sur{" "}
+              {names}
               {a.next && a.hasPhoto && !a.paused && <> · prochaine : {when.format(a.next)}</>}
             </span>
           )}
