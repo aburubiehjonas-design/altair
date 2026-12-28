@@ -226,6 +226,13 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     const fresh = await supplierLink(A.ctx, id, s2, "https://altair.test", { email: false });
     await expect(publicPriceRequest(old)).rejects.toThrow(/plus valable/);
     expect((await publicPriceRequest(token(fresh.link))).supplier).toBe("Primeur Deux");
+    // Achats masqué : personne ne lirait la réponse (C14-277). Le lien revient avec le module.
+    const packs = (modulePacks: string[]) =>
+      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, A.org.id));
+    await packs(["haccp"]);
+    await expect(publicPriceRequest(token(fresh.link))).rejects.toThrow(/plus valable/);
+    await packs([]);
+    expect((await publicPriceRequest(token(fresh.link))).supplier).toBe("Primeur Deux");
     await expect(getPriceRequest(B.ctx, id)).rejects.toThrow(PriceRequestError);
     expect(await listPriceRequests(B.ctx, [])).toEqual([]);
     expect((await listPriceRequests(A.ctx, [est]))[0]).toMatchObject({ suppliers: 3, answered: 2, lines: 2 });

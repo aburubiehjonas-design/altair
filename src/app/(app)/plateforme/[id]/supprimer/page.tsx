@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { clientDeletionPreview } from "@/lib/services/platform/platform-admin";
+import { clientUpcomingTables } from "@/lib/services/platform/platform-accounts";
 import { billingBeforeDeletion } from "@/lib/services/billing/billing-admin";
 import { centsLabel } from "@/lib/billing/pricing";
 import { AdminCodeField } from "../../admin-code-field";
@@ -33,7 +34,10 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
     if (e instanceof PlatformActionError) notFound();
     throw e;
   });
-  const billing = await billingBeforeDeletion(s.user.id, id);
+  const [billing, tables] = await Promise.all([
+    billingBeforeDeletion(s.user.id, id),
+    clientUpcomingTables(s.user.id, c.id),
+  ]);
   return (
     <div className="mx-auto max-w-lg">
       <Link
@@ -62,6 +66,13 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
                     ? `${pluriel(billing.invoices, "facture")} de ${centsLabel(billing.ttcCents)} ${billing.invoices > 1 ? "restent dues" : "reste due"} : le prélèvement ou le virement suit son cours après l'effacement. Pour y renoncer, annulez-${billing.invoices > 1 ? "les" : "la"} d'abord par un avoir, depuis sa fiche.`
                     : "Aucune facture en cours."}{" "}
                   Les factures déjà émises sont gardées dix ans, comme la loi le demande.
+                </Alert>
+              </div>
+            )}
+            {tables > 0 && (
+              <div className="mt-4" data-suppression-reservations>
+                <Alert tone="warning" title={`${pluriel(tables, "réservation")} à venir`}>
+                  Ces clients viendront quand même, et le restaurant n&apos;aura plus la liste : prévenez-le avant.
                 </Alert>
               </div>
             )}

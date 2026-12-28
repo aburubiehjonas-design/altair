@@ -15,6 +15,7 @@ import { adminJournal, exportAdminJournal, listPlatformAdministrators } from "@/
 import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
 import {
+  clientUpcomingTables,
   clientUsage,
   closeAccountSessions,
   correctAccountEmail,
@@ -26,6 +27,10 @@ import {
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { systemChecks } from "@/lib/services/platform/supervision";
 import { expireStaleMails } from "@/lib/services/core/mail-envoi";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createReservation } from "@/lib/services/reservations/reservations";
+import { addDays } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° chantier 14 (v0.901). Comptes fictifs, aucun e-mail réel.
@@ -181,8 +186,29 @@ describe("modules et usage d'un client", () => {
       { module: "RH & Planning", actions: 1 },
     ]);
     expect(u.lastActionAt).toBeInstanceOf(Date);
+    expect(u.upcomingTables).toBe(0);
     const idle = await clientUsage(A.userId, C.org.id);
     expect(idle).toMatchObject({ lastActionAt: null, people30: 0, actions30: 0, modules: [] });
+  });
+});
+
+describe("réservations à venir d'un client (C14-276)", () => {
+  it("comptées pour l'administrateur seul, sans les passées, les annulées ni celles d'un autre client", async () => {
+    const company = await createCompany(C.ctx, { legalName: "Café Fictif" });
+    const est = await createEstablishment(C.ctx, { companyId: company.id, name: "Café" });
+    const table = { establishmentId: est.id, time: "20:00", covers: 2, name: "Client Fictif", phone: "0600000000" };
+    const day = (n: number) => addDays(todayParis(), n);
+    await createReservation(C.ctx, { ...table, day: day(2) });
+    await createReservation(C.ctx, { ...table, day: day(3) });
+    const annulee = await createReservation(C.ctx, { ...table, day: day(4) });
+    await db
+      .update(schema.reservations)
+      .set({ status: "annulee" })
+      .where(eq(schema.reservations.id, annulee.reservation.id));
+    expect((await clientUsage(A.userId, C.org.id)).upcomingTables).toBe(2);
+    expect(await clientUpcomingTables(A.userId, C.org.id)).toBe(2);
+    expect(await clientUpcomingTables(A.userId, R.org.id)).toBe(0);
+    await expect(clientUpcomingTables(R.userId, C.org.id)).rejects.toThrow(PlatformAccessError);
   });
 });
 

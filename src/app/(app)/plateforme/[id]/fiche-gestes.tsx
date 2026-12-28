@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { Ban, KeyRound, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -17,7 +18,12 @@ const sideButton =
   "inline-flex h-10 w-full items-center justify-center gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong disabled:opacity-50";
 
 /** Suspendre, réactiver, annuler un effacement, supprimer : le code de l'application est demandé. */
-export function GestesSensibles({ c, protectedOrg, billing }: Pick<FicheClient, "c" | "protectedOrg" | "billing">) {
+export function GestesSensibles({
+  c,
+  protectedOrg,
+  billing,
+  usage,
+}: Pick<FicheClient, "c" | "protectedOrg" | "billing" | "usage">) {
   return (
     <Card data-gestes-sensibles className="print:hidden">
       <CardTitle
@@ -66,6 +72,11 @@ export function GestesSensibles({ c, protectedOrg, billing }: Pick<FicheClient, 
                   <Alert tone="info" title="Client abonné">
                     Les mois de la suspension ne lui sont pas facturés. Une facture déjà émise reste due et sera
                     prélevée, sauf si vous l&apos;annulez dans Abonnements.
+                  </Alert>
+                )}
+                {usage.upcomingTables > 0 && (
+                  <Alert tone="warning" title={`${pluriel(usage.upcomingTables, "réservation")} à venir`}>
+                    Ces clients viendront quand même, et le restaurant n&apos;aura plus la liste : prévenez-le avant.
                   </Alert>
                 )}
                 <label htmlFor="pf-suspend-reason" className="mb-1 block text-xs font-medium text-muted">
