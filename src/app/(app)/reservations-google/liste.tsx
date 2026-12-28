@@ -6,6 +6,7 @@ import { matchesBooking } from "@/lib/reservations/recherche";
 import { Card, EmptyState, Input } from "@/components/ui/primitives";
 import { BookingDay, BookingRow, CancelledRow, FoldedDay } from "./booking-rows";
 import { AddBooking, type BookingValues } from "./booking-form";
+import { TO_RECORD_DAYS } from "@/lib/services/reservations/reservations-google";
 import type { ExpectedGroup } from "@/lib/services/reservations/reservations-groupes";
 import { H2, small, type AVenir } from "./commun";
 
@@ -135,6 +136,7 @@ export function ListeReservations({
         </details>
       )}
       {canManage && upcoming.toRecord.length > 0 && <VenuesANoter upcoming={upcoming} today={today} />}
+      {canManage && upcoming.recorded.length > 0 && <VenuesNotees rows={upcoming.recorded} today={today} />}
     </div>
   );
 }
@@ -178,7 +180,7 @@ function Trouvees({
 }) {
   const rows = [
     ...[...upcoming.days, ...upcoming.later].flatMap((d) => d.rows),
-    ...(canManage ? upcoming.toRecord : []),
+    ...(canManage ? [...upcoming.toRecord, ...upcoming.recorded] : []),
   ].filter((r) => matchesBooking(r, q));
   const cancelled = upcoming.cancelled.filter((r) => matchesBooking(r, q));
   const found = rows.length + cancelled.length;
@@ -277,6 +279,33 @@ function VenuesANoter({ upcoming, today }: { upcoming: AVenir; today: string }) 
           <p className="border-t border-border px-5 py-3 text-xs text-muted" data-to-record-rest>
             {toRecordRest === 1 ? "Une autre s'affichera" : `${toRecordRest} autres s'afficheront`} ici à mesure que
             vous notez celles-ci.
+          </p>
+        )}
+      </Card>
+    </details>
+  );
+}
+
+/** « Non venue » touchée par erreur le lendemain : la ligne disparaissait, et le client gardait une absence sur sa fiche. */
+function VenuesNotees({ rows, today }: { rows: AVenir["recorded"]; today: string }) {
+  const rest = rows.length - TO_RECORD_SHOWN;
+  return (
+    <details data-recorded>
+      <summary className={`${small} cursor-pointer list-none`}>
+        Venues notées ces {TO_RECORD_DAYS} derniers jours : {rows.length}
+      </summary>
+      <Card className="mt-3 !p-0">
+        <p className="border-b border-border px-5 py-3 text-xs text-muted">
+          Une erreur ? « Corriger » la remet dans les venues à noter.
+        </p>
+        <ul className="divide-y divide-border">
+          {rows.slice(0, TO_RECORD_SHOWN).map((r) => (
+            <BookingRow key={r.id} r={r} today={today} manage showDay />
+          ))}
+        </ul>
+        {rest > 0 && (
+          <p className="border-t border-border px-5 py-3 text-xs text-muted">
+            Et {pluriel(rest, "autre", "autres")} : cherchez le client par son nom.
           </p>
         )}
       </Card>

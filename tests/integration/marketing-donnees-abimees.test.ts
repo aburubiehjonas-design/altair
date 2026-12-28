@@ -16,6 +16,8 @@ import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
 import * as gpVisuels from "@/lib/services/marketing/google-posts-visuels";
 import * as xhs from "@/lib/services/marketing/xiaohongshu";
 import * as soBase from "@/lib/services/marketing/social";
+import * as el from "@/lib/services/marketing/social-en-ligne";
+import * as goEl from "@/lib/services/marketing/google-posts-en-ligne";
 import * as soConnexion from "@/lib/services/marketing/social-connexion";
 import * as soImages from "@/lib/services/marketing/social-images";
 import * as soPage from "@/lib/services/marketing/social-page";
@@ -78,6 +80,7 @@ const FICHES: Record<string, Geste> = {
   publishGooglePostNow: (c, i) => gp.publishGooglePostNow(c, i),
   retryGooglePost: (c, i) => gp.retryGooglePost(c, i),
   cancelGooglePost: (c, i) => gp.cancelGooglePost(c, i),
+  correctOnGoogle: (c, i) => goEl.correctOnGoogle(c, i, "Texte corrigé en ligne"),
   removeFromGoogle: (c, i) => gp.removeFromGoogle(c, i),
   regenerateSuggestion: (c, i) => gp.regenerateSuggestion(c, i),
   getXhsPost: (c, i) => xhs.getXhsPost(c, i),
@@ -94,6 +97,8 @@ const FICHES: Record<string, Geste> = {
   approvePost: (c, i) => so.approvePost(c, i),
   cancelPost: (c, i) => so.cancelPost(c, i),
   retryPost: (c, i) => so.retryPost(c, i),
+  correctFacebookPost: (c, i) => el.correctFacebookPost(c, i, "Texte"),
+  removeFacebookPost: (c, i) => el.removeFacebookPost(c, i),
   replyToPostComment: (c, i) =>
     en.replyToPostComment(c, { postId: i, network: "facebook", commentId: "1", message: "Merci !" }),
   setCommentAside: (c, i) => en.setCommentAside(c, { postId: i, network: "facebook", commentId: "1234", aside: true }),

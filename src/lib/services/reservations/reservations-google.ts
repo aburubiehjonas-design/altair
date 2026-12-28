@@ -250,6 +250,8 @@ export async function upcomingReservations(
     days: [...days.values()].filter((d) => d.day <= lastDay),
     later: [...days.values()].filter((d) => d.day > lastDay),
     cancelled: cancelled.map(({ email, ...r }) => ({ ...r, told: mailReady && !!email })),
+    /** Venues déjà notées de ces 7 jours, les plus récentes d'abord : un appui à côté se corrige (tour 142). */
+    recorded: rows.filter((r) => r.day < today && (r.status === "arrivee" || r.status === "no_show")).reverse(),
     toRecord: rows.filter((r) => r.day < today && (r.status === "confirmee" || r.status === "en_attente")),
     fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
     pending: future.filter((r) => r.status === "en_attente").length,
