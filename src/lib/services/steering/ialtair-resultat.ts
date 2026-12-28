@@ -263,7 +263,8 @@ export const personnel: Reponseur = async (d) => {
       ? `Environ ${formatEUR(Money.of(r.payrollChargesHt.value!).div(nbJours(p.period)).round())} par jour, jours de fermeture compris. `
       : "";
   // « Combien je vais payer de salaires en janvier ? » : rien n'est encore posé, le dernier mois complet sert de repère.
-  const dernier = !connu && aVenir(d, p) ? lirePeriode("le mois dernier", d.today) : null;
+  // Un mois commencé sans aucune heure posée est dans le même cas (C19-489).
+  const dernier = !connu && (aVenir(d, p) || p.enCours) ? lirePeriode("le mois dernier", d.today) : null;
   const passe = dernier ? (await resultats(d, dernier)).r : null;
   if (passe && !absent(passe.payrollChargesHt))
     return blocChiffres("personnel", d, p, {
@@ -301,11 +302,13 @@ export async function pasEncoreConnu(
   quoi: string,
   dire: (r: Awaited<ReturnType<typeof resultats>>["r"]) => string | null,
 ) {
-  if (!aVenir(d, p)) return null;
+  // Le 4 janvier, « en janvier » a commencé sans aucune vente reçue : même réponse (C19-490).
+  const commence = !aVenir(d, p);
+  if (commence && !(p.enCours && absent((await resultats(d, p)).r.revenueHt))) return null;
   const dernier = lirePeriode("le mois dernier", d.today)!;
   const { r } = await resultats(d, { ...dernier, parDefaut: true });
   const situe = dire(r);
-  return `Je ne prévois pas ${quoi} : cette période n'a pas commencé, et je ne prévois que les ventes.${situe ? ` Pour situer, ${minuscule(dernier.dit)} : ${situe}.` : ""}`;
+  return `Je ne prévois pas ${quoi} : ${commence ? "aucune vente de cette période n'est encore reçue" : "cette période n'a pas commencé"}, et je ne prévois que les ventes.${situe ? ` Pour situer, ${minuscule(dernier.dit)} : ${situe}.` : ""}`;
 }
 
 export const matiere: Reponseur = async (d) => {

@@ -74,7 +74,7 @@ const TVA_DU_MOIS =
   /(?<= |^)tva (?:\w+ ){0,4}?(?:payer|verser|regler|declarer|reverser) (?:en |pour |au mois d(?:e )?)(?!.*(?:20\d\d|dernier|passe))/;
 
 /** Le mois demandé ; pour un mois à venir, celui dont les ventes seront déclarées. */
-function moisDeLaTva(d: Demande) {
+async function moisDeLaTva(d: Demande) {
   const lue = periodeDe(d, "tva");
   // « TVA à payer en janvier », demandée en décembre : le mois de janvier qui vient, et non le dernier passé (CA15-51).
   const prochain =
@@ -83,8 +83,10 @@ function moisDeLaTva(d: Demande) {
       : null;
   const voulue: typeof lue = prochain ? { ...prochain, parDefaut: false } : lue;
   // « La TVA que je vais payer en janvier » : celle des ventes du mois d'avant, quand la déclaration est mensuelle.
+  // Le 4 janvier, sans vente reçue : même réponse, le mois commencé n'a encore rien à déclarer (C19-492).
+  const vierge = voulue.enCours && demandeTvaDue(d.texte) && absent((await metriques(d, voulue.period)).vatCollected);
   const deja =
-    aVenir(d, voulue) && voulue.nature === "mois"
+    (vierge || aVenir(d, voulue)) && voulue.nature === "mois"
       ? lirePeriode(normaliser(nomMois(addDaysIso(voulue.entiere.from, -1))), d.today)
       : null;
   const p = deja && !aVenir(d, deja) ? deja : voulue;
@@ -139,7 +141,7 @@ function tvaAuTaux(d: Demande, p: PeriodeLue, m: Awaited<ReturnType<typeof metri
 }
 
 export const tva: Reponseur = async (d) => {
-  const { voulue, p } = moisDeLaTva(d);
+  const { voulue, p } = await moisDeLaTva(d);
   const [m, due] = await Promise.all([
     metriques(d, p.period),
     demandeTvaDue(d.texte) && hasPermission(d.ctx, "bank.view") ? tvaDue(d, p) : null,
@@ -159,7 +161,10 @@ export const tva: Reponseur = async (d) => {
     ...(due?.connus.length ? { titre: "TVA à payer, estimation" } : {}),
     points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
-      ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
+      ? aPayerTva ||
+        (demandeTvaDue(d.texte) && p.entiere.to >= d.today
+          ? `Je ne peux pas encore le dire : la TVA se calcule sur les ventes, et aucune n'est reçue (${periodeTexte(p.entiere)}).`
+          : "Aucune vente importée sur cette période : pas de TVA à calculer.")
       : `${moyen}${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.${parTaux}`,
     chiffres: [
       ...(due?.total
