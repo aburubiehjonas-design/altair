@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.19530 : aide, réponses à côté corrigées, texte d'employeur retiré de l'aide des salariés.
+- [x] v0.3238 : aide, réponses à côté corrigées, texte d'employeur retiré de l'aide des salariés.
 - [x] v0.18990.0 : aide, 3 guides et réponses du quotidien (audit 360°, tours 170 à 172)
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3216.0 : audit 360° chantier 11, tours 140 à 143 : après une session expirée, le message nomme les champs secrets à retaper (C11-183), actualité Offre ou Événement retrouvée (C11-184), affiches, durées de conservation et notes du planning (C11-185), « Suivant » d'une liste ouvert sur la première ligne (C11-186).
