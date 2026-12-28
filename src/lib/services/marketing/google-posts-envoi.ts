@@ -342,21 +342,10 @@ async function pauseAutopublish(dbx: DB, st: Settings, reason: string, now: Date
   });
 }
 
-/** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
-async function publishOne(
-  p: DuePost,
-  st: Settings | null,
-  token: string,
-  loc: string,
-  appUrl: string | null,
-  now: Date,
-  dbx: DB,
-  f?: GoogleFetcher,
-): Promise<"published" | "failed" | "waiting" | "blocked" | "stop" | null> {
-  // Qui publie : la personne qui a validé, sinon celle qui a activé la publication automatique (droits relus).
-  let actor: AccessContext | null;
+/** Qui publie : la personne qui a validé, sinon celle qui a activé la publication automatique (droits relus). null : rien ne part. */
+async function auteurDeLEnvoi(p: DuePost, st: Settings | null, now: Date, dbx: DB): Promise<AccessContext | null> {
   if (p.approvedBy) {
-    actor = await activeCtx(p.approvedBy, p.organizationId, p.establishmentId, dbx);
+    const actor = await activeCtx(p.approvedBy, p.organizationId, p.establishmentId, dbx);
     if (!actor) {
       await dbx.transaction(async (tx) => {
         const r = await tx
@@ -393,9 +382,11 @@ async function publishOne(
       });
       return null;
     }
-  } else if (st?.enabled && st.autopublish && !st.pausedReason) {
+    return actor;
+  }
+  if (st?.enabled && st.autopublish && !st.pausedReason) {
     // Publication sans validation seulement tant que la préparation automatique ET la publication automatique sont actives.
-    actor = await activeCtx(st.enabledBy, p.organizationId, p.establishmentId, dbx);
+    const actor = await activeCtx(st.enabledBy, p.organizationId, p.establishmentId, dbx);
     if (!actor) {
       await pauseAutopublish(
         dbx,
@@ -405,63 +396,67 @@ async function publishOne(
       );
       return null;
     }
-  } else {
-    await dbx
+    return actor;
+  }
+  await dbx
+    .update(P)
+    .set({
+      status: "brouillon",
+      nextAttemptAt: null,
+      lastError: "Publication automatique désactivée : à valider.",
+      updatedAt: now,
+    })
+    .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"])));
+  return null;
+}
+
+/** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216). */
+async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolean> {
+  if (p.approvedBy || !(p.sourceKey || p.photoMediaId)) return false;
+  const facts = p.facts as { day?: string; until?: string | null } | null;
+  const why = await noLongerTrue(
+    {
+      organizationId: p.organizationId,
+      establishmentId: p.establishmentId,
+      source: p.source,
+      sourceKey: p.sourceKey,
+      mediaIds: p.photoMediaId ? [p.photoMediaId] : [],
+      day: parisDay(now),
+      announced: { day: facts?.day ?? "", until: facts?.until },
+    },
+    dbx,
+  );
+  if (!why) return false;
+  await dbx.transaction(async (tx) => {
+    const r = await tx
       .update(P)
-      .set({
-        status: "brouillon",
-        nextAttemptAt: null,
-        lastError: "Publication automatique désactivée : à valider.",
-        updatedAt: now,
-      })
-      .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"])));
-    return null;
-  }
-  // Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216).
-  if (!p.approvedBy && (p.sourceKey || p.photoMediaId)) {
-    const facts = p.facts as { day?: string; until?: string | null } | null;
-    const why = await noLongerTrue(
-      {
-        organizationId: p.organizationId,
-        establishmentId: p.establishmentId,
-        source: p.source,
-        sourceKey: p.sourceKey,
-        mediaIds: p.photoMediaId ? [p.photoMediaId] : [],
-        day: parisDay(now),
-        announced: { day: facts?.day ?? "", until: facts?.until },
-      },
-      dbx,
+      .set({ status: "brouillon", nextAttemptAt: null, lastError: why, updatedAt: now })
+      .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"]), isNull(P.approvedBy)))
+      .returning({ id: P.id });
+    if (!r.length) return;
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: null,
+      action: "google_post.unapproved",
+      entityType: "google_post",
+      entityId: p.id,
+      after: { reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
+    });
+    await alert(
+      tx,
+      p.organizationId,
+      p.establishmentId,
+      "Actualité Google retenue",
+      `${why} Rien n'est parti.`,
+      `/reputation/actualites/${p.id}`,
     );
-    if (why) {
-      await dbx.transaction(async (tx) => {
-        const r = await tx
-          .update(P)
-          .set({ status: "brouillon", nextAttemptAt: null, lastError: why, updatedAt: now })
-          .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"]), isNull(P.approvedBy)))
-          .returning({ id: P.id });
-        if (!r.length) return;
-        await writeAudit(tx, {
-          organizationId: p.organizationId,
-          userId: null,
-          action: "google_post.unapproved",
-          entityType: "google_post",
-          entityId: p.id,
-          after: { reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
-        });
-        await alert(
-          tx,
-          p.organizationId,
-          p.establishmentId,
-          "Actualité Google retenue",
-          `${why} Rien n'est parti.`,
-          `/reputation/actualites/${p.id}`,
-        );
-      });
-      return null;
-    }
-  }
-  // Réservation atomique, arrêt d'urgence relu dans la même transaction.
-  const claimed = await dbx.transaction(async (tx) => {
+  });
+  return true;
+}
+
+/** Réservation atomique, arrêt d'urgence relu dans la même transaction. */
+const reserver = (p: DuePost, now: Date, dbx: DB) =>
+  dbx.transaction(async (tx) => {
     const [as] = await tx
       .select({ paused: schema.automationSettings.paused })
       .from(schema.automationSettings)
@@ -481,48 +476,56 @@ async function publishOne(
       .returning();
     return c ?? null;
   });
-  if (claimed === "stop") return "stop";
-  if (!claimed) return null;
-  const attempts = claimed.attempts;
-  /**
-   * Fin de l'essai, seulement si l'actualité est toujours « en cours de publication » : annulée entre-temps (fiche changée, compte
-   * déconnecté), elle le reste et n'est jamais relancée. Exception : une actualité réellement créée chez Google est enregistrée
-   * « publiée » (avec son nom Google) pour pouvoir être retirée. Renvoie false si l'actualité avait été annulée.
-   */
-  const finish = async (
-    status: GooglePostStatus,
-    extra: Partial<typeof P.$inferInsert>,
-    /** Alerte écrite avec le statut (C16-225) : l'une ne part pas sans l'autre. */
-    tell?: { title: string; body: string },
-  ) =>
-    dbx.transaction(async (tx) => {
-      const from: GooglePostStatus[] = status === "publie" ? ["publishing", "annule"] : ["publishing"];
-      const done = await tx
-        .update(P)
-        .set({ status, updatedAt: new Date(), ...extra })
-        .where(and(eq(P.id, p.id), inArray(P.status, from)))
-        .returning({ id: P.id });
-      await writeAudit(tx, {
-        organizationId: p.organizationId,
-        userId: actor!.userId,
-        action: "google_post.publish",
-        entityType: "google_post",
-        entityId: p.id,
-        after: done.length
-          ? {
-              status,
-              attempts,
-              error: extra.lastError ?? null,
-              googleName: extra.googleName ?? null,
-              blockedWords: extra.blockedWords ?? null,
-            }
-          : { status: "annule", attempts, cancelledDuringSend: true, error: extra.lastError ?? null },
-      });
-      if (done.length && tell)
-        await alert(tx, p.organizationId, p.establishmentId, tell.title, tell.body, `/reputation/actualites/${p.id}`);
-      return done.length > 0;
+
+/** Essai en cours : l'actualité réservée, qui publie, et le nombre d'essais avec celui-ci. */
+type Essai = { p: DuePost; claimed: DuePost; actor: AccessContext; now: Date; dbx: DB };
+type Issue = "published" | "failed" | "waiting" | "blocked" | "stop" | null;
+
+/**
+ * Fin de l'essai, seulement si l'actualité est toujours « en cours de publication » : annulée entre-temps (fiche changée, compte
+ * déconnecté), elle le reste et n'est jamais relancée. Exception : une actualité réellement créée chez Google est enregistrée
+ * « publiée » (avec son nom Google) pour pouvoir être retirée. Renvoie false si l'actualité avait été annulée.
+ */
+async function finir(
+  { p, claimed: { attempts }, actor, dbx }: Essai,
+  status: GooglePostStatus,
+  extra: Partial<typeof P.$inferInsert>,
+  /** Alerte écrite avec le statut (C16-225) : l'une ne part pas sans l'autre. */
+  tell?: { title: string; body: string },
+) {
+  return dbx.transaction(async (tx) => {
+    const from: GooglePostStatus[] = status === "publie" ? ["publishing", "annule"] : ["publishing"];
+    const done = await tx
+      .update(P)
+      .set({ status, updatedAt: new Date(), ...extra })
+      .where(and(eq(P.id, p.id), inArray(P.status, from)))
+      .returning({ id: P.id });
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: actor.userId,
+      action: "google_post.publish",
+      entityType: "google_post",
+      entityId: p.id,
+      after: done.length
+        ? {
+            status,
+            attempts,
+            error: extra.lastError ?? null,
+            googleName: extra.googleName ?? null,
+            blockedWords: extra.blockedWords ?? null,
+          }
+        : { status: "annule", attempts, cancelledDuringSend: true, error: extra.lastError ?? null },
     });
-  // Mots interdits et règles revérifiés avec les réglages du moment.
+    if (done.length && tell)
+      await alert(tx, p.organizationId, p.establishmentId, tell.title, tell.body, `/reputation/actualites/${p.id}`);
+    return done.length > 0;
+  });
+}
+
+/** Mots interdits et règles revérifiés avec les réglages du moment. undefined : rien ne s'y oppose. */
+async function bloquee(essai: Essai): Promise<Issue | undefined> {
+  const { p, claimed, actor, dbx } = essai;
+  const attempts = claimed.attempts;
   const bad = findForbiddenWords(
     [claimed.summary, claimed.eventTitle, claimed.offerTerms].filter(Boolean).join("\n"),
     await forbiddenFor(actor, p.establishmentId, dbx),
@@ -530,7 +533,8 @@ async function publishOne(
   const problems = postProblems(claimed);
   if (bad.length || problems.length) {
     if (
-      !(await finish(
+      !(await finir(
+        essai,
         "bloque",
         {
           attempts: attempts - 1,
@@ -547,6 +551,83 @@ async function publishOne(
       return null;
     return "blocked";
   }
+  return undefined;
+}
+
+/** Envoi refusé par Google ou sans réponse : attendre, vérifier, réessayer ou abandonner. */
+async function envoiRate(essai: Essai, e: unknown): Promise<Issue> {
+  const { p, claimed, now, dbx } = essai;
+  const attempts = claimed.attempts;
+  if (e instanceof GoogleError && e.code === "no_access" && e.detail === "quota") {
+    // Accès API non accordé (quota 0) : en attente, sans consommer d'essai (borné par MAX_LATE_HOURS, voir expireGoogleDrafts).
+    if (
+      !(await finir(essai, "planifie", {
+        attempts: attempts - 1,
+        lastError: AWAITING_API,
+        nextAttemptAt: new Date(now.getTime() + 6 * 3_600_000),
+      }))
+    )
+      return null;
+    return "waiting";
+  }
+  // Fiche suspendue ou introuvable pour le moment : comme les réponses aux avis, l'actualité attend, dans la même limite.
+  if (e instanceof GoogleError && e.status === 404) {
+    if (
+      !(await finir(essai, "planifie", {
+        attempts: attempts - 1,
+        lastError: `En attente : ${safeError(e)}`,
+        nextAttemptAt: new Date(now.getTime() + 6 * 3_600_000),
+      }))
+    )
+      return null;
+    return "waiting";
+  }
+  // Pas de réponse de Google (délai dépassé, coupure, panne) : l'actualité est peut-être créée. Elle reste « en cours »
+  // et `reconcile` la cherche chez Google avant tout nouvel essai, pour ne jamais la publier deux fois.
+  if (e instanceof GoogleError && e.retryable && (e.status === null || [500, 502, 504].includes(e.status))) {
+    await dbx
+      .update(P)
+      .set({
+        lastError: "Google n'a pas répondu : ALTAIR vérifie si l'actualité est en ligne avant de réessayer.",
+        updatedAt: now,
+      })
+      .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
+    return "waiting";
+  }
+  // Droits insuffisants sur la fiche (403) ou autre erreur définitive : échec, alerte, jamais d'attente sans fin.
+  const retry = e instanceof GoogleError ? e.retryable : true;
+  const final = !retry || attempts >= MAX_ATTEMPTS;
+  if (
+    !(await finir(
+      essai,
+      "echec",
+      { lastError: safeError(e), nextAttemptAt: final ? null : retryAt(now, attempts) },
+      final ? { title: "Échec de publication d'une actualité Google", body: safeError(e) } : undefined,
+    ))
+  )
+    return null;
+  return "failed";
+}
+
+/** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
+async function publishOne(
+  p: DuePost,
+  st: Settings | null,
+  token: string,
+  loc: string,
+  appUrl: string | null,
+  now: Date,
+  dbx: DB,
+  f?: GoogleFetcher,
+): Promise<Issue> {
+  const actor = await auteurDeLEnvoi(p, st, now, dbx);
+  if (!actor || (await retenueCarPerimee(p, now, dbx))) return null;
+  const claimed = await reserver(p, now, dbx);
+  if (claimed === "stop") return "stop";
+  if (!claimed) return null;
+  const essai: Essai = { p, claimed, actor, now, dbx };
+  const refus = await bloquee(essai);
+  if (refus !== undefined) return refus;
   const imageUrl = appUrl && claimed.image ? `${appUrl}/api/google-posts/image/${claimed.publicToken}` : null;
   const ctaUrl = await liveBookingLink(claimed.ctaUrl, p.organizationId, p.establishmentId, dbx);
   let sent: Awaited<ReturnType<typeof createLocalPost>>;
@@ -563,58 +644,11 @@ async function publishOne(
       f,
     );
   } catch (e) {
-    if (e instanceof GoogleError && e.code === "no_access" && e.detail === "quota") {
-      // Accès API non accordé (quota 0) : en attente, sans consommer d'essai (borné par MAX_LATE_HOURS, voir expireGoogleDrafts).
-      if (
-        !(await finish("planifie", {
-          attempts: attempts - 1,
-          lastError: AWAITING_API,
-          nextAttemptAt: new Date(now.getTime() + 6 * 3_600_000),
-        }))
-      )
-        return null;
-      return "waiting";
-    }
-    // Fiche suspendue ou introuvable pour le moment : comme les réponses aux avis, l'actualité attend, dans la même limite.
-    if (e instanceof GoogleError && e.status === 404) {
-      if (
-        !(await finish("planifie", {
-          attempts: attempts - 1,
-          lastError: `En attente : ${safeError(e)}`,
-          nextAttemptAt: new Date(now.getTime() + 6 * 3_600_000),
-        }))
-      )
-        return null;
-      return "waiting";
-    }
-    // Pas de réponse de Google (délai dépassé, coupure, panne) : l'actualité est peut-être créée. Elle reste « en cours »
-    // et `reconcile` la cherche chez Google avant tout nouvel essai, pour ne jamais la publier deux fois.
-    if (e instanceof GoogleError && e.retryable && (e.status === null || [500, 502, 504].includes(e.status))) {
-      await dbx
-        .update(P)
-        .set({
-          lastError: "Google n'a pas répondu : ALTAIR vérifie si l'actualité est en ligne avant de réessayer.",
-          updatedAt: now,
-        })
-        .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
-      return "waiting";
-    }
-    // Droits insuffisants sur la fiche (403) ou autre erreur définitive : échec, alerte, jamais d'attente sans fin.
-    const retry = e instanceof GoogleError ? e.retryable : true;
-    const final = !retry || attempts >= MAX_ATTEMPTS;
-    if (
-      !(await finish(
-        "echec",
-        { lastError: safeError(e), nextAttemptAt: final ? null : retryAt(now, attempts) },
-        final ? { title: "Échec de publication d'une actualité Google", body: safeError(e) } : undefined,
-      ))
-    )
-      return null;
-    return "failed";
+    return envoiRate(essai, e);
   }
   // Hors du `try` : en ligne chez Google, une panne d'enregistrement ici ne doit jamais programmer un second envoi.
   // L'actualité reste « en cours » et `reconcile` la retrouve.
-  await finish("publie", {
+  await finir(essai, "publie", {
     ctaUrl,
     googleName: sent.name,
     googleState: sent.state,

@@ -24,6 +24,8 @@ export interface Passe {
   fresh: NewGoogleReview[];
   /** Réponses demandées par une personne, retirées parce que le client a changé sa note. */
   withdrawn: WithdrawnReply[];
+  /** Avis dont le changement vient d'être dit (C16-299). */
+  told: Set<string>;
 }
 type Reponse = Partial<Pick<typeof V.$inferInsert, "replyText" | "repliedAt" | "repliedBy" | "replyOrigin">>;
 
@@ -123,7 +125,7 @@ export async function enregistrerAvis(passe: Passe, g: AvisLu) {
 
 /** Avis déjà lu : ce que le client ou le restaurant a changé chez Google depuis. */
 async function avisRelu(
-  { tx, ctx, establishmentId, now, result, fresh, withdrawn }: Passe,
+  { tx, ctx, establishmentId, now, result, fresh, withdrawn, told }: Passe,
   g: AvisLu,
   same: typeof V.$inferSelect,
   reply: Reponse,
@@ -161,14 +163,17 @@ async function avisRelu(
   // Sujet sensible (hygiène, intoxication…) ajouté par le client dans un avis déjà lu.
   const known = new Set(seriousTopics(same.rating, same.text));
   const topics = seriousTopics(g.rating, g.text).filter((t) => !known.has(t));
-  if (same.rating !== g.rating || topics.length)
-    await reviewRewritten(tx, ctx.organizationId, establishmentId, same.id, {
+  if (
+    (same.rating !== g.rating || topics.length) &&
+    (await reviewRewritten(tx, ctx.organizationId, establishmentId, same.id, {
       from: same.rating,
       to: g.rating,
       topics,
       answered: !!(same.replyText || g.reply),
       settled: !!g.reply && g.reply.at > g.externalUpdatedAt,
-    });
+    }))
+  )
+    told.add(same.id);
   if (copyReply) await cancelPending(tx, same.id, now);
   else if ((same.rating !== g.rating || same.text !== g.text) && !same.replyText) {
     // Avis réécrit, même note : seule la réponse prévue par ALTAIR est refaite (un avis devenu sensible est retenu) ;

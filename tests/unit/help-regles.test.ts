@@ -44,6 +44,25 @@ describe("règles de la recherche d'aide", () => {
     expect(slugs(q)[0]).not.toBe(HURT_GUIDES[0]);
   });
 
+  it.each([
+    "un client a fait un malaise",
+    "quelqu'un s'étouffe dans la salle",
+    "une cliente s'est évanouie",
+    "un client ne respire plus",
+    "un client fait une crise cardiaque",
+  ])("« %s » : le 15 d'abord, pour le gérant comme pour le salarié", (q) => {
+    expect(searchHelp(q, guides).missing).toContain("le 15 ou le 112");
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain("le 15 ou le 112");
+  });
+
+  it.each([
+    "un client de ma connaissance veut une remise",
+    "personne ne vient travailler",
+    "un client en crise de nerfs",
+  ])("« %s » n'est pas une urgence vitale", (q) =>
+    expect(searchHelp(q, guides).missing ?? "").not.toContain("le 15 ou le 112"),
+  );
+
   it("un salarié qui se blesse lit qu'il doit prévenir son responsable", () => {
     for (const q of ["je me suis ouvert la main", "je suis tombé dans l'escalier", "la friteuse m'a brûlé"])
       expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing, q).toContain("Prévenez votre responsable");

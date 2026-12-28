@@ -381,21 +381,25 @@ export async function syncGoogleReviews(
       const inserted: Passe["inserted"] = [];
       const fresh: NewGoogleReview[] = [];
       const withdrawn: WithdrawnReply[] = [];
+      const told = new Set<string>();
       const answered = mapped.flatMap((g) => (g?.reply ? [g.externalId] : []));
       await repliesBack(tx, ctx.organizationId, establishmentId, answered, now);
-      const passe: Passe = { tx, ctx, establishmentId, now, result, inserted, fresh, withdrawn };
+      const passe: Passe = { tx, ctx, establishmentId, now, result, inserted, fresh, withdrawn, told };
       for (const g of mapped) if (g) await enregistrerAvis(passe, g);
       if (inserted.length)
-        await applyReviewRules(
-          tx,
-          ctx,
-          establishmentId,
-          inserted,
-          todayParis(now),
-          inserted.length === 1 ? "single" : "import",
-          { actorId: null },
-        );
-      const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
+        for (const id of (
+          await applyReviewRules(
+            tx,
+            ctx,
+            establishmentId,
+            inserted,
+            todayParis(now),
+            inserted.length === 1 ? "single" : "import",
+            { actorId: null },
+          )
+        ).told)
+          told.add(id);
+      const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now, told);
       await keepWithdrawnReplies(tx, ctx, establishmentId, withdrawn, now);
       result.scheduled = sch.scheduled + (await releaseLanguageHolds(tx, ctx, establishmentId, now));
       result.blocked = sch.blocked;

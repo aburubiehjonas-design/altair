@@ -17,6 +17,8 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "publier-une-photo-deja-la": ["publier une photo que j'ai déjà"],
+  "dire-quand-un-fournisseur-livre": ["mon fournisseur livre aujourd'hui même"],
   "choisir-son-prenom-sur-la-tablette": [
     "la tablette est restée au nom d'un collègue",
     "je me suis trompé de prénom sur la tablette",
@@ -630,7 +632,10 @@ const SALARIE_44: Record<string, string[]> = {
   "me-deconnecter": ["c'est le téléphone de quelqu'un d'autre"],
   "envoyer-mon-justificatif-de-transport": ["j'ai reçu mon titre de transport", "la carte de bus est remboursée"],
   "etre-prevenu-sur-mon-telephone": ["l'appli ne sonne pas quand mon planning change"],
-  "envoyer-un-papier-a-mon-responsable": ["donner mon rib", "envoyer mon diplôme"],
+  "completer-ma-fiche": ["donner mon rib", "on me demande mon numéro de sécu"],
+  "changer-mon-identifiant": ["j'ai une nouvelle adresse mail"],
+  "voir-la-liste-de-mes-collegues": ["comment s'appelle la nouvelle serveuse"],
+  "envoyer-un-papier-a-mon-responsable": ["envoyer mon diplôme"],
   "changer-mes-coordonnees": [
     "changer mon adresse mail",
     "j'ai changé de nom de famille",
@@ -677,7 +682,7 @@ const SALARIE: Record<string, string[]> = {
     "j'ai changé de banque",
   ],
   "changer-mon-mot-de-passe": ["mot de passe perdu"],
-  "etre-prevenu-sur-mon-telephone": ["je reçois pas les notifications"],
+  "essayer-mes-notifications": ["je reçois pas les notifications"],
   "signer-un-document": ["mon contrat a signer"],
   "faire-mon-attestation-employeur": ["papier pour la caf", "papier pour louer un appartement"],
   "envoyer-un-papier-a-mon-responsable": [

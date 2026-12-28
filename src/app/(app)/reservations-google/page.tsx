@@ -1,3 +1,4 @@
+import { DeuxColonnes } from "@/components/ui/deux-colonnes";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -25,7 +26,7 @@ import { GoogleButtonState } from "./bouton-google";
 import { Chiffres } from "./chiffres";
 import { Clients } from "./clients";
 import { H2 } from "./commun";
-import { ListeReservations } from "./liste";
+import { ListeReservations, nombreDeReservations } from "./liste";
 import { listLeads } from "@/lib/services/marketing/commercial";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { formatPhone } from "@/lib/contact";
@@ -97,6 +98,7 @@ export default async function ReservationsGooglePage({
   const pageCut = online.enabled && Boolean(online.token) && !(await isPublicBookingOpen(online.token!));
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
+  const q = bookingQuery(sp.q);
   const ready = online.enabled && services.some((x) => x.active);
   return (
     <>
@@ -111,7 +113,8 @@ export default async function ReservationsGooglePage({
 
       <Chiffres covers={covers} groups={groups.filter((g) => g.day <= near)} upcoming={upcoming} clients={clients} />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      {/* Téléphone : dès qu'il y a une réservation, la liste vient avant les réglages. */}
+      <DeuxColonnes droiteDabord={nombreDeReservations(upcoming) > 0 || Boolean(q)}>
         <div className="min-w-0 space-y-4">
           <H2 n={canGoogle ? 1 : undefined}>Votre page de réservation</H2>
           <PlacesDesGroupes
@@ -170,20 +173,19 @@ export default async function ReservationsGooglePage({
             canWhatsapp={canGoogle}
           />
         </div>
-
         <ListeReservations
           est={est}
           today={today}
           jour={jour}
           onlyGoogle={onlyGoogle}
-          q={bookingQuery(sp.q)}
+          q={q}
           upcoming={upcoming}
           canManage={canManage}
           closed={closed}
           groups={groups}
           from={from}
         />
-      </div>
+      </DeuxColonnes>
     </>
   );
 }
