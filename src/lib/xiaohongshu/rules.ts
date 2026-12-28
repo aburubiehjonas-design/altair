@@ -150,6 +150,10 @@ export interface Proposal {
 export const len = (s: string) => [...s].length;
 const cap = (s: string) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
 
+/** Ligne d'un texte proposé qui commence par ce mot (« 价格 », « 地址 », « 营业时间 », « 供应日期 »), ou null. */
+export const factLine = (body: string, word: string): string | null =>
+  body.split("\n").find((l) => l.startsWith(`${word}：`)) ?? null;
+
 /** `turn` : numéro d'ordre d'une publication préparée seule ; deux de suite ne disent jamais la même chose (C04-227). */
 export function propose(s: Subject, f: XhsFacts, turn = 0): Proposal {
   const place = f.paris ? "巴黎" : "法国",
