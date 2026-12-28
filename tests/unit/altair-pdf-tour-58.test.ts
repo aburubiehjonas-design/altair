@@ -6,7 +6,8 @@ import { signsChanged } from "@/lib/pdf-engine/retention";
 import type { PlacedWord } from "@/lib/pdf-engine/rows";
 import { gridText, pageRules, ruledTables } from "@/lib/pdf-engine/ruled";
 import { readMoney } from "@/lib/pdf-engine/tables";
-import { pageItems, type WordPage } from "@/lib/pdf-engine/word-layout";
+import { type WordPage } from "@/lib/pdf-engine/word-layout";
+import { pageItems } from "@/lib/pdf-engine/word-page";
 
 const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 /** Ancien document Office : un contenu posé au deuxième secteur. */

@@ -5,15 +5,8 @@ import { findDrawings } from "@/lib/pdf-engine/drawings";
 import type { PlacedWord } from "@/lib/pdf-engine/rows";
 import { scanLayout } from "@/lib/pdf-engine/scan-words";
 import { turnOf } from "@/lib/pdf-engine/upright";
-import {
-  fontOf,
-  joinLines,
-  looseTables,
-  pageItems,
-  parseLayout,
-  parseStyles,
-  type WordPage,
-} from "@/lib/pdf-engine/word-layout";
+import { fontOf, joinLines, looseTables, parseLayout, parseStyles, type WordPage } from "@/lib/pdf-engine/word-layout";
+import { pageItems } from "@/lib/pdf-engine/word-page";
 
 /** Mots posés sur une ligne : 5 points par lettre, 10 points de haut. */
 const line = (text: string, x: number, y: number): PlacedWord[] => {
