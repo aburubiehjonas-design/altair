@@ -1,7 +1,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { type PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { mapLimit } from "@/lib/db/concurrency";
-import { and, count, eq, gt, isNotNull, min, sql, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, eq, gt, isNotNull, min, ne, sql, type SQL } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -20,6 +20,31 @@ export async function shiftsAfter(tx: Pick<DB, "select">, organizationId: string
         eq(schema.shifts.organizationId, organizationId),
         eq(schema.shifts.employeeId, employeeId),
         gt(schema.shifts.date, endDate),
+      ),
+    );
+  return left?.count && left.first ? { count: left.count, first: left.first } : null;
+}
+
+/**
+ * Jours d'absence encore posés après la fin prévue, hors repos hebdomadaires. Une fois le salarié sorti, ils ne comptent plus ;
+ * avant, la préparation de la paie du mois les compte encore (C02-287).
+ */
+export async function absencesAfter(
+  tx: Pick<DB, "select">,
+  organizationId: string,
+  employeeId: string,
+  endDate: string,
+) {
+  const A = schema.planningAbsences;
+  const [left] = await tx
+    .select({ count: countDistinct(A.date), first: min(A.date) })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.employeeId, employeeId),
+        gt(A.date, endDate),
+        ne(A.kind, "repos_hebdo"),
       ),
     );
   return left?.count && left.first ? { count: left.count, first: left.first } : null;

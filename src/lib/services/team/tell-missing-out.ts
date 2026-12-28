@@ -1,5 +1,5 @@
 /**
- * Départ oublié (tour 125) : le salarié dit son heure de départ depuis « Mes heures ». Le rappel lui demandait de la dire à son
+ * Départ oublié (tour 125) ou reprise après la pause (tour 135) : le salarié dit son heure depuis « Mes heures ». Le rappel lui demandait de la dire à son
  * responsable, sans moyen de le faire. Aucun pointage n'est créé : le responsable l'ajoute, ou non, sur la page Pointeuse.
  */
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
@@ -14,16 +14,21 @@ import { requireEstablishment, requireOwnEstablishment } from "@/lib/services/co
 import { ClockError, isoDate, parisInstant } from "@/lib/services/team/clock-commun";
 import { frDay } from "@/lib/services/team/employee-commun";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { buildSessions, NIGHT_SERVICE_MAX_MS, parisHHMM, type ClockKind } from "@/lib/team/clock";
+import { buildSessions, missesBreakEnd, NIGHT_SERVICE_MAX_MS, parisHHMM, type ClockKind } from "@/lib/team/clock";
 
-const ACTION = "clock.missing_out_told";
+/** Pointage oublié que le salarié peut dire. */
+export type ToldKind = "out" | "break_end";
+const ACTION: Record<ToldKind, string> = {
+  out: "clock.missing_out_told",
+  break_end: "clock.missing_break_end_told",
+};
 const L = schema.auditLog,
   CE = schema.clockEvents;
 
 const inputSchema = z.object({
   establishmentId: z.string().uuid("Établissement invalide"),
   day: isoDate,
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Indiquez votre heure de départ."),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Indiquez l'heure."),
 });
 
 /** Heures déjà dites, par jour et restaurant (« 2026-12-03|<id> ») : la dernière l'emporte. */
@@ -31,6 +36,7 @@ export async function toldOuts(
   organizationId: string,
   employeeId: string,
   days: readonly string[],
+  kind: ToldKind = "out",
   dbx: DB = defaultDb,
 ): Promise<Map<string, string>> {
   if (!days.length) return new Map();
@@ -42,7 +48,7 @@ export async function toldOuts(
         eq(L.organizationId, organizationId),
         eq(L.entityType, "employee"),
         eq(L.entityId, employeeId),
-        eq(L.action, ACTION),
+        eq(L.action, ACTION[kind]),
         inArray(sql`${L.after}->>'day'`, [...days]),
       ),
     )
@@ -55,12 +61,13 @@ export async function toldOuts(
   );
 }
 
-/** Pour le responsable : heures dites par ces salariés (départ encore manquant) pour cette journée, par salarié. */
+/** Pour le responsable : heures dites par ces salariés (pointage encore manquant) pour cette journée, par salarié. */
 export async function toldOutsOfDay(
   ctx: AccessContext,
   establishmentId: string,
   day: string,
   employeeIds: readonly string[],
+  kind: ToldKind = "out",
   dbx: DB = defaultDb,
 ): Promise<Map<string, string>> {
   assertPermission(ctx, "clock.manage");
@@ -74,7 +81,7 @@ export async function toldOutsOfDay(
         eq(L.organizationId, ctx.organizationId),
         eq(L.entityType, "employee"),
         inArray(L.entityId, [...employeeIds]),
-        eq(L.action, ACTION),
+        eq(L.action, ACTION[kind]),
         sql`${L.after}->>'day' = ${day}`,
         sql`${L.after}->>'establishmentId' = ${establishmentId}`,
       ),
@@ -83,11 +90,22 @@ export async function toldOutsOfDay(
   return new Map(rows.map((r) => [r.employeeId!, (r.after as { time: string }).time]));
 }
 
-export async function tellMissingOut(
+type Input = z.input<typeof inputSchema>;
+/** Départ oublié. */
+export const tellMissingOut = (ctx: AccessContext, input: Input, now: Date = new Date(), dbx: DB = defaultDb) =>
+  tell(ctx, input, "out", now, dbx);
+/** Fin de pause oubliée : sans elle, tout le reste du service est compté en pause. */
+export const tellMissingBreakEnd = (ctx: AccessContext, input: Input, now: Date = new Date(), dbx: DB = defaultDb) =>
+  tell(ctx, input, "break_end", now, dbx);
+
+const hm = (t: string) => t.replace(":", " h ");
+
+async function tell(
   ctx: AccessContext,
-  input: z.input<typeof inputSchema>,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
+  input: Input,
+  kind: ToldKind,
+  now: Date,
+  dbx: DB,
 ): Promise<{ day: string; time: string }> {
   assertNotAssistance((m) => new ClockError(m));
   assertPermission(ctx, "self.view");
@@ -109,44 +127,61 @@ export async function tellMissingOut(
       ),
     )
     .orderBy(asc(CE.at));
-  const open = buildSessions(events.map((e) => ({ kind: e.kind as ClockKind, at: e.at }))).sessions.filter(
-    (s) => !s.end,
-  );
-  if (!open.length) throw new ClockError("Aucun départ ne manque ce jour-là : la page vient d'être mise à jour.");
-  if (open.length > 1)
-    throw new ClockError("Plusieurs départs manquent ce jour-là : voyez-les avec votre responsable.");
-  const start = open[0]!.start;
+  const { sessions } = buildSessions(events.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
+  const out = kind === "out";
+  const missing = sessions.filter((s) => (out ? !s.end : missesBreakEnd(s)));
+  if (!missing.length)
+    throw new ClockError(
+      `Aucun${out ? " départ" : "e reprise"} ne manque ce jour-là : la page vient d'être mise à jour.`,
+    );
+  if (missing.length > 1)
+    throw new ClockError(
+      `Plusieurs ${out ? "départs" : "reprises"} manquent ce jour-là : voyez-les avec votre responsable.`,
+    );
+  const start = missing[0]!.start;
   // Heure d'hiver, 2 h a lieu deux fois : la première suffit, le responsable précise en la saisissant.
   const at = parisInstant(v.day, v.time, "ete");
-  if (at <= start || at.getTime() - start.getTime() > NIGHT_SERVICE_MAX_MS)
-    throw new ClockError(`Votre départ doit être après votre arrivée, à ${parisHHMM(start).replace(":", " h ")}.`);
+  if (out) {
+    if (at <= start || at.getTime() - start.getTime() > NIGHT_SERVICE_MAX_MS)
+      throw new ClockError(`Votre départ doit être après votre arrivée, à ${hm(parisHHMM(start))}.`);
+  } else {
+    const pause = missing[0]!.breaks.at(-1)!;
+    if (at <= pause.start || at >= pause.end)
+      throw new ClockError(
+        `Votre reprise doit être entre ${hm(parisHHMM(pause.start))} (début de pause) et ${hm(parisHHMM(pause.end))} (départ).`,
+      );
+  }
   if (at > now) throw new ClockError("Cette heure n'est pas encore passée.");
   await dbx.transaction(async (tx) => {
     const managers = await membersWith(tx, ctx.organizationId, "clock.manage", v.establishmentId, ctx.userId);
     if (!managers.length)
-      throw new ClockError("Aucun responsable ne peut le recevoir dans ALTAIR : dites-lui votre heure de vive voix.");
+      throw new ClockError("Aucun responsable ne peut le recevoir dans ALTAIR : dites-lui l'heure de vive voix.");
     // `s` : le salarié, pour régler l'alerte dès que son départ est ajouté (notification-settle).
     const href = `/pointeuse?e=${v.establishmentId}&d=${v.day}&s=${me.id}`;
     // Heure corrigée par le salarié : seule la dernière reste à traiter.
-    await settleNotifications(tx, ctx.organizationId, { kinds: ["depart_indique"], href });
+    const alert = out ? "depart_indique" : "reprise_indiquee";
+    await settleNotifications(tx, ctx.organizationId, { kinds: [alert], href });
     await dispatchNotification(tx, ctx.organizationId, managers, {
       category: "planning",
-      kind: "depart_indique",
-      title: `${me.firstName} ${(me.lastName || me.birthName).toUpperCase()} indique son départ du ${frDay(v.day)} : ${v.time.replace(":", " h ")}`,
-      body: `Arrivée pointée à ${parisHHMM(start).replace(":", " h ")}, départ oublié. Si l'heure est juste, touchez « Ajouter ce départ ».`,
+      kind: alert,
+      title: `${me.firstName} ${(me.lastName || me.birthName).toUpperCase()} indique ${out ? "son départ" : "sa reprise après la pause"} du ${frDay(v.day)} : ${hm(v.time)}`,
+      body: out
+        ? `Arrivée pointée à ${hm(parisHHMM(start))}, départ oublié. Si l'heure est juste, touchez « Ajouter ce départ ».`
+        : `Pause commencée à ${hm(parisHHMM(missing[0]!.breaks.at(-1)!.start))}, fin oubliée. Si l'heure est juste, touchez « Ajouter cette reprise ».`,
       href,
       establishmentId: v.establishmentId,
       emailSansTelephone: true,
     });
-    await settleNotifications(tx, ctx.organizationId, {
-      kinds: ["depart_oublie"],
-      href: `/mon-planning/heures?mois=${v.day.slice(0, 7)}`,
-      userIds: [ctx.userId],
-    });
+    if (out)
+      await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["depart_oublie"],
+        href: `/mon-planning/heures?mois=${v.day.slice(0, 7)}`,
+        userIds: [ctx.userId],
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action: ACTION,
+      action: ACTION[kind],
       entityType: "employee",
       entityId: me.id,
       establishmentId: v.establishmentId,

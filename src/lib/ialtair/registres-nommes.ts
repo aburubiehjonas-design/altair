@@ -21,7 +21,12 @@ const CONSEIL = mot(
 const REFROIDI = new RegExp(
   `^(?:est ce que )?${ARTICLE}(.+?) (?:a|ont|est|sont|a t elle|a t il) (?:(?:bien|deja|assez|ete) )*refroidie?s?$`,
 );
+/** « Combien de temps a mis la blanquette à refroidir ? » (C01-433). */
+const DUREE = new RegExp(
+  `^(?:en )?combien de temps (?:a mis ${ARTICLE}(.+?)|${ARTICLE}(.+?) a mis) (?:a|pour) (?:bien )?refroidir$`,
+);
 const ORIGINES = [
+  new RegExp(`^quels? lots? (?:de |d |du )${ARTICLE}(.+?) (?:j ai|ai je|on a|a t on|nous avons|avons nous) recus?$`),
   new RegExp(
     `^(?:qui|quels? fournisseurs?|quel est le fournisseur qui) (?:(?:nous|vous|m|t) )?(?:a|ont) (?:livre|fourni|apporte) ${ARTICLE}(.+)$`,
   ),
@@ -37,7 +42,7 @@ const ORIGINES = [
   new RegExp(`^(?:c est qui |quel est )?le fournisseur (?:du |de la |de l |des |de |d )(.+)$`),
 ];
 const LIVRAISONS =
-  /(?<= |^)(?:receptions?|dernieres? livraisons?) (?:de chez |chez |de la |de l |du |des |de |d )(.+)$|^(.+?) (?:nous )?a livre quand$|^quand (?:est ce que )?(.+?) (?:nous )?a livre$/;
+  /^qui a (?:controle|recu|receptionne|verifie) la (?:livraison|reception) (?:de chez |chez |de la |de l |du |des |de |d )(.+)$|(?<= |^)(?:receptions?|dernieres? livraisons?) (?:de chez |chez |de la |de l |du |des |de |d )(.+)$|^(.+?) (?:nous )?a livre quand$|^quand (?:est ce que )?(.+?) (?:nous )?a livre$/;
 const TEMPERATURE =
   /(?<= |^)temperatures? (?:\w+ ){0,3}(?:(?:livraisons?|receptions?|camions?)(?: (?:de chez |chez |de la |de l |du |des |de |d )(.+))?)$/;
 const CAMION =
@@ -58,15 +63,23 @@ const POSTES = [
   ),
 ];
 
+/** « C'est bon ? », « on peut servir quand même ? » : ces mots ne nomment aucun produit. */
+const PAS_UN_NOM =
+  /^(?:c|ca|cela|ceci|tout|il|elle|ils|elles|on|celui ci|celle ci|quand meme|encore|maintenant|demain|a manger|les clients|le midi|le soir)$/;
+
 /** Ce que la question nomme, ou `null`. */
 export function nommeDansRegistre(texte: string): Nomme | null {
   const sansDate = texte.replace(DATE_FINALE, "");
   const lire = (re: RegExp) => re.exec(sansDate)?.slice(1).find(Boolean)?.trim();
   for (const re of SERVIR) {
     const nom = lire(re);
-    if (nom) return { quoi: "servir", nom };
+    if (nom && !PAS_UN_NOM.test(nom)) return { quoi: "servir", nom };
   }
+  const duree = lire(DUREE);
+  if (duree) return { quoi: "refroidi", nom: duree };
   if (CONSEIL.test(texte)) return null;
+  // « Quel est le numéro de certibiocide ? » renvoyait aux fiches de l'équipe (C01-434).
+  if (mot("numeros?").test(texte) && mot("certibiocides?").test(texte)) return { quoi: "contrat", de: "nuisibles" };
 
   // « Le contrat du labo se termine quand ? », « le numéro du labo ? » (C01-416).
   const labo = mot("labos?|laboratoires?").test(texte);

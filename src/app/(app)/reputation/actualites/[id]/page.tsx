@@ -13,6 +13,7 @@ import {
   postStatus,
   type GooglePostStatus,
 } from "@/lib/google-posts/rules";
+import { announcesClosure } from "@/lib/social/deja-dit";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import { googlePostPhotos } from "@/lib/services/marketing/google-posts-visuels";
@@ -50,7 +51,7 @@ export default async function GooglePostPage({
   const past = EDITABLE.includes(p.status as GooglePostStatus) ? alerteDatePassee(p.summary, p.day, today) : null;
   // Annoncer une fermeture ce jour-là est normal ; pour tout le reste, le dire avant que les clients se déplacent (C04-342).
   const closed =
-    EDITABLE.includes(p.status as GooglePostStatus) && p.source !== "horaires"
+    EDITABLE.includes(p.status as GooglePostStatus) && p.source !== "horaires" && !announcesClosure(p.summary)
       ? (await closedDays(s.ctx.organizationId, p.establishmentId, p.day, p.day, db)).length > 0
       : false;
   return (

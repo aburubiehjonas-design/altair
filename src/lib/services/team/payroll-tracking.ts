@@ -480,10 +480,16 @@ function trackingOf(read: PeriodRead, period: Period) {
   for (const x of shifts) g(x.employeeId!, x.date).shifts.push(x);
   for (const e of events) g(e.employeeId, e.day).events.push(e);
   const actual: ActualRow[] = [];
+  const plannedOf = new Map<DayShift, PlannedRow>(shifts.map((x, i) => [x, planned[i]!]));
   let pendingClock = 0;
   for (const v of groups.values()) {
-    const h = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
-    if (inPeriod(v.day)) pendingClock += h.pendingClock;
+    const chosen = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
+    if (inPeriod(v.day)) pendingClock += chosen.pendingClock;
+    // Coupure validée à moitié, sans pointage : le service validé est réel, l'autre reste à confirmer (C02-293).
+    const done = v.shifts.filter((x) => x.validatedAt);
+    const half = chosen.method === null && done.length > 0;
+    if (half) for (const x of v.shifts) plannedOf.get(x)!.confirmed = !!x.validatedAt;
+    const h = half ? chooseDayMinutes(done, [], { plannedFallback: "published", published: false }) : chosen;
     if (h.method !== "validated" && h.method !== "clock") continue;
     // Équipe : celle du (premier) shift du jour, sinon l'équipe de la fiche (pointage sans shift).
     const team = v.shifts[0]?.team ?? teamOf.get(v.emp) ?? "Sans équipe";

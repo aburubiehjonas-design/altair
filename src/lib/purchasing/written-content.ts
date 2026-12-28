@@ -34,6 +34,11 @@ const oneNumber = (head: string): string =>
       /(?<![\w.,/])(\d{1,4})\s?(?:pi[èe]ces?|pces?|bouteilles?|bo[iî]tes?|pots?|sachets?|barquettes?|briques?|canettes?)\s(?:de\s|x\s?)?(?=\d{1,5}(?:[.,]\d{1,3})?\s?(?:kg|gr?|l|cl|ml)(?![a-zà-ÿ]))/gi,
       "$1 x ",
     )
+    // « Lait 1L brique x6 » se lit « 1L x6 » : six litres, et non un (C03-393).
+    .replace(
+      /(\d\s?(?:kg|gr?|l|cl|ml))\s(?:bouteilles?|bo[iî]tes?|pots?|sachets?|barquettes?|briques?|bricks?|canettes?|plaquettes?|bidons?|pet|vp)(?=\s?[x×*]\s?\d)/gi,
+      "$1",
+    )
     .replace(/(?<![\w.,/])(\d{1,2})\s?(?:kg|kilo)\s?(\d{3})(?:\s?gr?)?(?![\w.,]|\s?[a-zà-ÿ])/gi, "$1,$2 kg")
     .replace(/(?<![\w.,/])(\d{1,2})l(\d{1,2})(?![\w.,])/gi, "$1,$2 L")
     .replace(/(?<![\w.,/])1\s?\/\s?([24])(?=\s?(?:kg|kilo|litre|l)(?![a-zà-ÿ]))/gi, (_, n: string) =>

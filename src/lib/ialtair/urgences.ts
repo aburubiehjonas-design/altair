@@ -207,6 +207,16 @@ const ECRASEE: Definition = {
   certitude: "partielle",
 };
 
+const COUPURE_GRAVE = {
+  titre: "Une coupure grave",
+  texte:
+    "Appuyez fort sur la plaie avec un linge propre, et appelez le 15 ou le 112 si elle est profonde, si un bout de doigt est coupé ou si ça saigne encore beaucoup malgré l'appui. Si les bords s'écartent, si le doigt est engourdi ou bouge mal, ou si ça saigne après 15 minutes, il faut un médecin dans les 6 heures au plus. La personne ne reprend pas le service. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+  source: {
+    label: "Ameli, coupure de la peau",
+    url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
+  },
+};
+
 const URGENCES: readonly RegleDite[] = [
   {
     si: [
@@ -329,7 +339,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|^(?:il|elle|on|quelqu un) (?:s est|vient de se) (?:\\w+ )?(?:brulee?s?|bruler)|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -665,10 +675,29 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|courant|electricite|gaz|robinet|cheveux|ongles?|barbe|bout de (?:pain|viande|fromage|tissu)"),
+    dit: COUPURE_GRAVE,
+  },
+  // « Il faut des points de suture à mon commis » : la même plaie, dite sans « coupé » (CA15-243).
+  {
+    si: [
+      mots("points? de suture|(?:doit|faut|va falloir) (?:\\w+ ){0,3}(?:recoudre|suturer)"),
+      mots("faut|doit|besoin|falloir|necessite|surement|peut etre"),
+    ],
+    sauf: mots("combien|pantalon|chemise|veste|tablier|nappes?|rideaux?|retirer|enlever"),
+    dit: COUPURE_GRAVE,
+  },
+  // « Je me suis coupé », « il s'est coupé hier » : les gestes, jamais un chiffre (CA15-243).
+  // Un apprenti ou un extra aussi : les soins, jamais son salaire ni un planning (CA15-245).
+  {
+    si: [
+      mots(
+        "^(?:aie |zut |merde )?(?:je me suis|(?:il|elle|on|quelqu un|(?:mon |ma |un |une |l |le |la |notre |cette? )?(?:\\w+ )?(?:apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue|jeune)(?: \\w+)?) (?:s est|vient de se)) (?:\\w+ )?(?:coupee?s?|couper|entaillee?|entailler)(?: (?:au|a la|a l|le|la|l|un) (?:doigt|main|pouce|index|bras|jambe|pied|genou|avant bras))?(?: (?:hier|hier soir|ce matin|ce midi|ce soir|tout a l heure|a l instant|maintenant|en cuisine|en travaillant|avec (?:un |une |le |la |du )?\\w+))*$",
+      ),
+    ],
     dit: {
-      titre: "Une coupure grave",
+      titre: "Une coupure",
       texte:
-        "Appuyez fort sur la plaie avec un linge propre, et appelez le 15 ou le 112 si elle est profonde, si un bout de doigt est coupé ou si ça saigne encore beaucoup malgré l'appui. Si les bords s'écartent, si le doigt est engourdi ou bouge mal, ou si ça saigne après 15 minutes, il faut un médecin dans les 6 heures au plus. La personne ne reprend pas le service. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+        "Lavez-vous les mains, rincez la plaie à l'eau et au savon, puis appuyez avec un linge propre jusqu'à l'arrêt du saignement. Pansement et gant avant de retoucher aux aliments. Il faut un médecin dans les 6 heures si les bords s'écartent, si la plaie est profonde ou sale, si le doigt est engourdi, ou si ça saigne après 15 minutes. Ça coule beaucoup ou un bout de doigt est coupé : appelez le 15 ou le 112. Vérifiez le vaccin contre le tétanos. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
       source: {
         label: "Ameli, coupure de la peau",
         url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
@@ -682,7 +711,7 @@ const URGENCES: readonly RegleDite[] = [
         `(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)|a (?:brule|ebouillante) (?:un|une|le|la|mon|ma|notre) (?:${PERSONNES}|plongeu\\w+|chef|commis|barman|apprentie?)`,
       ),
       mots(
-        "huile|eau|vapeur|friteuse|four|lave (?:vaisselle|verres?)|plancha|grill|machine|cafe|the|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau",
+        "huile|eau|vapeur|friteuse|four|lave (?:vaisselle|verres?)|plancha|grill|machine|cafe|the|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau|apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue",
       ),
     ],
     sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),

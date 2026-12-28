@@ -32,6 +32,7 @@ import {
   initials,
   kioskStatus,
   missedShift,
+  forgottenArrival,
   matchesPlan,
   offPlan,
   realDuration,
@@ -72,6 +73,8 @@ export type KioskCard = {
   eve: boolean;
   /** Début de la pause en cours (ISO), sinon null : une longue pause est rappelée avant le départ (tour 131). */
   breakSince: string | null;
+  /** Début d'un service commencé depuis une heure sans arrivée pointée, sinon null (tour 133). */
+  forgottenIn: string | null;
   mealTaken: boolean | null;
 };
 
@@ -186,6 +189,11 @@ export async function kioskBoard(
         now,
       }),
       ...phoneNext((last?.kind ?? null) as ClockKind | null, myDay, now),
+      forgottenIn: forgottenArrival({
+        shifts: mine.map((s) => awaited(s, away)),
+        last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
+        now,
+      }),
       breakSince: last?.kind === "break_start" ? last.at.toISOString() : null,
       mealTaken: lastOut?.mealTaken ?? null,
     });

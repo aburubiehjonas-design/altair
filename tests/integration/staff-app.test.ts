@@ -323,6 +323,14 @@ describe("salarié prêté : pointage par téléphone dans le restaurant du renf
     expect([await phoneClockOpen(_leoCtx, DAY), await phoneClockOpen(_leoCtx, next)]).toEqual([true, false]);
     await setHome(home.phoneEnabled);
     const spots = await myPhoneClock(_leoCtx, DAY);
+    // Arrivée oubliée (tour 133) : dite une heure après le début, seulement si son planning est publié.
+    const oubli = async (hhmm: string) =>
+      (await myPhoneClock(_leoCtx, new Date(`2026-11-30T${hhmm}:00+01:00`))).find((x) => x.establishmentId === est2)!
+        .forgottenIn;
+    expect(await oubli("11:30")).toBeNull();
+    const semaine = { organizationId: A.ctx.organizationId, establishmentId: est2, weekStart: "2026-11-30" };
+    await db.insert(schema.planningWeeks).values({ ...semaine, publishedAt: DAY });
+    expect([await oubli("10:20"), await oubli("11:30")]).toEqual([null, "10:00"]);
     expect(spots.map((x) => [x.establishmentName, x.loan])).toEqual([
       ["Bistrot Appli", false],
       ["Annexe Appli", true],

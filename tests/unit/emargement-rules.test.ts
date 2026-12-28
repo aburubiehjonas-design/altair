@@ -7,6 +7,7 @@ import {
   assignSessions,
   emargementStatus,
   initials,
+  forgottenArrival,
   kioskStatus,
   offPlan,
   realDuration,
@@ -40,6 +41,20 @@ describe("Émargement : règles", () => {
     expect(kioskStatus({ shifts, last: { kind: "out", at: t("22:01") }, now: t("22:05") })).toBe("termine");
     expect(kioskStatus({ shifts, last: null, now: t("22:30") })).toBe("absent");
     expect(kioskStatus({ shifts: [], last: null, now: t("12:00") })).toBe("sans_shift");
+  });
+
+  it("arrivée oubliée : dite après une heure, jamais pour un simple retard ni un service déjà fait (tour 133)", () => {
+    const midi = S("a", "10:00", "14:30"),
+      soir = S("b", "18:30", "22:30");
+    const dit = (hhmm: string, last: Parameters<typeof forgottenArrival>[0]["last"] = null) =>
+      forgottenArrival({ shifts: [midi, soir], last, now: t(hhmm) });
+    expect([dit("09:00"), dit("10:40"), dit("11:00"), dit("14:35")]).toEqual([null, null, "10:00", "10:00"]);
+    expect(dit("12:00", { kind: "in", at: t("10:02") })).toBeNull();
+    // Coupure : le midi est fait, seul le soir peut manquer.
+    const parti = { kind: "out" as const, at: t("14:32") };
+    expect([dit("15:00", parti), dit("18:50", parti), dit("19:45", parti)]).toEqual([null, null, "18:30"]);
+    expect(dit("23:00", { kind: "out", at: t("22:31") })).toBeNull();
+    expect(forgottenArrival({ shifts: [], last: null, now: t("12:00") })).toBeNull();
   });
 
   it("coupure : après le départ du midi, le shift du soir redevient à venir puis en retard", () => {

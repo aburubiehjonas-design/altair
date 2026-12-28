@@ -12,6 +12,7 @@ import {
   parisTime,
   type SocialStatus,
 } from "@/lib/social/rules";
+import { announcesClosure } from "@/lib/social/deja-dit";
 import { AWAITING_ACCESS } from "@/lib/services/marketing/social-envoi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { getPost, postWarnings, sourceText } from "@/lib/services/marketing/social";
@@ -59,7 +60,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const planned = parisDay(p.scheduledAt),
     day = planned < today ? today : planned;
   const closed =
-    toRead && p.source !== "fermeture"
+    toRead && p.source !== "fermeture" && !announcesClosure(p.caption)
       ? (await closedDays(s.ctx.organizationId, p.establishmentId, day, day, db)).length > 0
       : false;
   const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];

@@ -33,7 +33,9 @@ describe("campagnes de groupe", () => {
     expect(campaignSiteState("echec", "publie")).toBe("echec");
     expect(campaignSiteState("expire", null)).toBe("expire");
     expect(campaignSiteState("expire", "publie")).toBe("expire");
-    expect(campaignSiteState("retire", "annule")).toBe("annule");
+    // Parue puis retirée : ce n'est pas un refus ; encore en ligne ailleurs, elle reste « publiée » (C04-387).
+    expect(campaignSiteState("retire", "annule")).toBe("retire");
+    expect(campaignSiteState("retire", "publie")).toBe("publie");
     expect(campaignSiteState(null, null)).toBe("annule");
   });
 

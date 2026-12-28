@@ -12,3 +12,9 @@ it("contraste forcé : le choix d'une liste de boutons se voit, qu'il soit un bo
   ])
     expect(bloc).toContain(choix);
 });
+
+it("contraste forcé : une case ou un rond coché reprend le dessin du système, les fonds étant effacés (C07-193)", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const bloc = css.slice(css.indexOf("@media (forced-colors: active)")).split("\n}")[0]!;
+  expect(bloc).toMatch(/input:is\(\[type="checkbox"\], \[type="radio"\]\)[^{]*\{ appearance: auto !important; \}/);
+});

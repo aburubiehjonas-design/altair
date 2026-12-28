@@ -8,12 +8,13 @@ import {
   type Period,
   type WorkedDay,
 } from "@/lib/finance";
-import { listSales } from "@/lib/services/finance/sales";
+import { listSales, salesPrint } from "@/lib/services/finance/sales";
 import { toLine } from "@/lib/services/finance/sales-detail";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { getOrganization } from "@/lib/services/account/structure";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { lastSalesImport } from "@/lib/services/steering/reporting";
+import { CalculsGardes } from "@/lib/cache/memes-entrees";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 
@@ -86,9 +87,8 @@ export async function getServerProductivity(
   await guard(ctx, establishmentIds, dbx);
   if (!establishmentIds.length) return { rows: [], employees: [], isDemo: false };
   const L = schema.salesServerLinks;
-  const [org, sales, stored, payroll, lastSyncAt] = await Promise.all([
+  const [org, stored, payroll, lastSyncAt] = await Promise.all([
     getOrganization(ctx, dbx),
-    listSales(ctx, establishmentIds, period, dbx),
     dbx
       .select()
       .from(L)
@@ -107,7 +107,64 @@ export async function getServerProductivity(
     ],
     dbx,
   );
-  const lines = sales.map(toLine);
+  const isDemo = org?.isDemo ?? false;
+  const load = () =>
+    productivityRows(ctx, establishmentIds, period, { stored, payroll, employees, lastSyncAt, isDemo }, dbx);
+  // Dans une transaction, un changement annulé ensuite resterait en mémoire : calcul direct.
+  const rows =
+    dbx !== defaultDb
+      ? await load()
+      : await KEPT_ROWS.lireLong(
+          payroll,
+          JSON.stringify([
+            new Date().toISOString().slice(0, 13),
+            ctx.organizationId,
+            establishmentIds,
+            period.from,
+            period.to,
+            stored,
+            employees,
+            lastSyncAt,
+            isDemo,
+            await salesPrint(ctx, establishmentIds, period, dbx),
+          ]),
+          load,
+        );
+  const names = Object.fromEntries(employees.map((e) => [e.id, `${e.firstName} ${e.lastName}`.trim()]));
+  return {
+    rows: rows.map((r) => ({ ...r, employeeName: r.employeeId ? (names[r.employeeId] ?? null) : null })),
+    employees: employees.filter((e) => !e.archived),
+    isDemo,
+  };
+}
+
+/**
+ * Tableau des serveurs, gardé avec les heures lues (`payrollCostInputs`, un autre objet dès qu'une heure change) tant que
+ * ventes, associations et salariés sont les mêmes (C10-136) : chaque ouverture relisait toutes les lignes de caisse.
+ * L'heure est dans la clé : « Calculé le » a une heure au plus.
+ */
+const KEPT_ROWS = new CalculsGardes<ReturnType<typeof computeServerProductivity>>(12);
+
+async function productivityRows(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  {
+    stored,
+    payroll,
+    employees,
+    lastSyncAt,
+    isDemo,
+  }: {
+    stored: (typeof schema.salesServerLinks.$inferSelect)[];
+    payroll: Awaited<ReturnType<typeof payrollCostInputs>>;
+    employees: Awaited<ReturnType<typeof employeesOf>>;
+    lastSyncAt: Awaited<ReturnType<typeof lastSalesImport>>;
+    isDemo: boolean;
+  },
+  dbx: DB,
+) {
+  const lines = (await listSales(ctx, establishmentIds, period, dbx)).map(toLine);
   const servers = new Map<string, { establishmentId: string; label: string }>();
   for (const l of lines) {
     const label = l.serverName?.trim();
@@ -123,13 +180,7 @@ export async function getServerProductivity(
     minutes: d.minutes,
     method: d.method,
   }));
-  const rows = computeServerProductivity({ period, lines, links, days, lastSyncAt, isDemo: org?.isDemo ?? false });
-  const names = Object.fromEntries(employees.map((e) => [e.id, `${e.firstName} ${e.lastName}`.trim()]));
-  return {
-    rows: rows.map((r) => ({ ...r, employeeName: r.employeeId ? (names[r.employeeId] ?? null) : null })),
-    employees: employees.filter((e) => !e.archived),
-    isDemo: org?.isDemo ?? false,
-  };
+  return computeServerProductivity({ period, lines, links, days, lastSyncAt, isDemo });
 }
 
 /**

@@ -138,7 +138,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
             <CardTitle hint="Le restaurant voit « ALTAIR », jamais votre nom.">Répondre</CardTitle>
             {!r.authorActive && (
               <div className="mb-3">
-                <Alert tone="warning" title="L'auteur n'a plus accès à ce restaurant : il ne sera pas prévenu." />
+                <Alert
+                  tone="warning"
+                  title="L'auteur n'a plus accès à ce restaurant : le propriétaire sera prévenu à sa place."
+                />
               </div>
             )}
             {r.organizationSuspended && (

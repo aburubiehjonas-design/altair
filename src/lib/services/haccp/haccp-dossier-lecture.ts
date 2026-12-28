@@ -14,6 +14,7 @@ import { listReadings, sensorReadingsByDay } from "@/lib/services/haccp/haccp-te
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
+import { sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listThermometerChecks } from "@/lib/services/haccp/haccp-thermometers";
@@ -106,6 +107,8 @@ export async function readDossier(
     .orderBy(ascOrder(K.producedAt))
     .limit(limit);
   const thaws = kitchen.filter(({ k }) => k.kind === "decongelation");
+  // Produits entamés notés finis ou jetés (tour 168) : la preuve attendue pour une DLC dépassée.
+  const sorties = await sortiesNotees(ctx, [...traces.map((t) => t.id), ...thaws.map(({ k }) => k.traceLabelId)], dbx);
   const witnesses = kitchen.filter(({ k }) => k.kind === "temoin");
   // C01-024 : analyses du laboratoire, avec leur résultat (un résultat attendu est dit, jamais présenté conforme).
   const LV = schema.labVisits;
@@ -165,6 +168,7 @@ export async function readDossier(
     sensorDays,
     pests,
     thaws,
+    sorties,
     witnesses,
     labs,
     thermoChecks,

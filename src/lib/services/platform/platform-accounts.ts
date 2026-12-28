@@ -31,6 +31,7 @@ import { RESET_MAX_PER_HOUR, requestPasswordReset } from "@/lib/services/account
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { adressesRefusees } from "@/lib/services/platform/adresses-refusees";
 import { listRequests } from "@/lib/services/platform/platform-feedback";
 import { loadOrg } from "@/lib/services/platform/platform-admin";
 import { moduleOfAction, usageReel, type DataRoomModule } from "@/lib/services/platform/data-room";
@@ -42,6 +43,7 @@ export const ACCOUNT_FILTERS = [
   { key: "tous", label: "Tous" },
   { key: "bloques", label: "Connexion bloquée" },
   { key: "non-confirmes", label: "Adresse non confirmée" },
+  { key: "refuses", label: "E-mails refusés" },
   { key: "jamais", label: "Jamais connectés" },
   { key: "desactives", label: "Désactivés" },
 ] as const;
@@ -64,6 +66,8 @@ export type PlatformAccount = {
   lock: AccountLock | null;
   /** Connexions ouvertes en ce moment (téléphones, ordinateurs), sans les assistances d'ALTAIR. */
   sessions: number;
+  /** Dernier refus définitif de son adresse, si rien n'est arrivé depuis : ses liens et ses alertes se perdent. */
+  mailRefusedAt: Date | null;
   restaurants: { id: string; name: string; role: string; suspended: boolean }[];
 };
 
@@ -107,10 +111,14 @@ export async function searchAccounts(
       .from(u)
       .where(isNull(u.disabledAt));
     const locked = [...(await accountLocks(active, dbx)).keys()];
+    const refused = await adressesRefusees(dbx);
     const only: Record<AccountFilter, SQL> = {
       tous: sql`true`,
       bloques: locked.length ? inArray(u.id, locked) : sql`false`,
       "non-confirmes": sql`(${u.emailVerificationPending} AND ${u.disabledAt} IS NULL)`,
+      refuses: refused.size
+        ? sql`(${inArray(sql`lower(${u.email})`, [...refused.keys()])} AND ${u.disabledAt} IS NULL)`
+        : sql`false`,
       jamais: sql`(${u.lastLoginAt} IS NULL AND ${u.disabledAt} IS NULL)`,
       desactives: sql`${u.disabledAt} IS NOT NULL`,
     };
@@ -120,6 +128,7 @@ export async function searchAccounts(
         tous: sql<number>`count(*)::int`,
         bloques: sql<number>`count(*) filter (where ${only.bloques})::int`,
         "non-confirmes": sql<number>`count(*) filter (where ${only["non-confirmes"]})::int`,
+        refuses: sql<number>`count(*) filter (where ${only.refuses})::int`,
         jamais: sql<number>`count(*) filter (where ${only.jamais})::int`,
         desactives: sql<number>`count(*) filter (where ${only.desactives})::int`,
       })
@@ -190,6 +199,7 @@ export async function searchAccounts(
         platformAdmin: x.platformAdmin,
         unconfirmed: x.unconfirmed && !x.disabledAt,
         lock: locks.get(x.id) ?? null,
+        mailRefusedAt: x.disabledAt ? null : (refused.get(x.email.toLowerCase()) ?? null),
         sessions: open.find((s) => s.userId === x.id)?.n ?? 0,
         restaurants: links
           .filter((l) => l.userId === x.id)

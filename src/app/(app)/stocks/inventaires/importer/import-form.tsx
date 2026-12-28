@@ -45,11 +45,13 @@ export function InventoryImportForm({
   establishments,
   defaultEstablishmentId,
   today,
+  defaultDate,
   items,
 }: {
   establishments: { id: string; name: string }[];
   defaultEstablishmentId: string;
   today: string;
+  defaultDate: string;
   items: PickItem[];
 }) {
   const [s, a, p] = useActionState(previewSansCoupure, { status: "idle" } as ImportState);
@@ -108,6 +110,7 @@ export function InventoryImportForm({
           establishments={establishments}
           defaultEstablishmentId={defaultEstablishmentId}
           today={today}
+          defaultDate={defaultDate}
           items={items}
         />
       )}
@@ -183,12 +186,14 @@ function Preview({
   establishments,
   defaultEstablishmentId,
   today,
+  defaultDate,
   items,
 }: {
   state: Extract<ImportState, { status: "preview" }>;
   establishments: { id: string; name: string }[];
   defaultEstablishmentId: string;
   today: string;
+  defaultDate: string;
   items: PickItem[];
 }) {
   const [s, a, p] = useActionState(sansCoupure(applyInventoryImportAction), {
@@ -199,7 +204,7 @@ function Preview({
   const [est, setEst] = useState(defaultEstablishmentId);
   // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
   if (useChanged(defaultEstablishmentId)) setEst(defaultEstablishmentId);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(defaultDate);
   const [choices, setChoices] = useState<Choice[]>(() =>
     state.rows.map((r) => ({
       include: r.quantity !== null && (r.itemId !== null || r.create !== null) && r.status !== "unite_incompatible",

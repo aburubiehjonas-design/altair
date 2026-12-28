@@ -251,7 +251,7 @@ export default async function HaccpPage({
             },
           ]}
         />
-        <OpenedCard opened={opened} query={q} />
+        <OpenedCard opened={opened} query={q} canRecord={canRecord} />
       </div>
     </>
   );

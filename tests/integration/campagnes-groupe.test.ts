@@ -221,6 +221,20 @@ describe("campagnes de groupe", () => {
       social: null,
     });
     expect(c!.counts).toMatchObject({ aValider: 0, expire: 1, annule: 1 });
+    // Parue, puis retirée directement chez Google ou de ses deux réseaux : plus dite « Publiée » (C04-387).
+    await db.update(G).set({ status: "publie", googleState: "DELETED" }).where(eq(G.id, gParis!.id));
+    await db.update(G).set({ status: "publie", googleState: "LIVE" }).where(eq(G.id, gLyon!.id));
+    const at = NOW.toISOString();
+    const social = (external: typeof schema.socialPosts.$inferInsert.external) =>
+      db.update(schema.socialPosts).set({ status: "publie", external }).where(eq(schema.socialPosts.id, sLyon!.id));
+    await social({ instagram: { id: "1", retiree: at }, facebook: { id: "2" } });
+    [c] = await listGroupCampaigns(A.ctx);
+    const lyonnais = () => c!.sites.find((s) => s.name === "Le Bistrot")!;
+    expect(lyonnais().social?.status).toBe("publie");
+    expect(c!.counts).toMatchObject({ publie: 1, retire: 1, annule: 1 });
+    await social({ instagram: { id: "1", retiree: at }, facebook: { id: "2", retiree: at } });
+    [c] = await listGroupCampaigns(A.ctx);
+    expect(lyonnais()).toMatchObject({ state: "publie", social: { status: "retire" } });
   });
 
   it("un responsable d'établissement ne voit que le sien, sans budget ; isolation des organisations", async () => {

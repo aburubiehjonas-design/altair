@@ -4,6 +4,7 @@
  * Feuille : les 20 produits qui pèsent le plus dans l'établissement (pur : src/lib/purchasing/express-count.ts), avec le stock
  * attendu. Enregistrement : les quantités comptées et les écarts sont figés dans `express_counts`. Ce n'est pas un inventaire
  * validé : rien ne change dans le stock, la valorisation ou le coût matière.
+ * Compté le dimanche après minuit, il reste celui de la semaine qui finit (C11-173).
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq } from "drizzle-orm";
@@ -20,7 +21,7 @@ import {
   weekStart,
   type ExpressCandidate,
 } from "@/lib/purchasing/express-count";
-import { parisDate } from "@/lib/team/clock";
+import { serviceDay } from "@/lib/team/clock";
 import { DomainError } from "@/lib/errors";
 
 export class ExpressCountError extends DomainError {}
@@ -54,7 +55,7 @@ export async function expressCountSheet(
   await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await stockLevels(ctx, establishmentId, {}, dbx);
   const items = pickExpressItems(rows.map(candidateOf));
-  const today = parisDate(now);
+  const today = serviceDay(now);
   const history = await listExpressCounts(ctx, establishmentId, dbx);
   const thisWeek = history.find((h) => h.countDate >= weekStart(today)) ?? null;
   return { items, today, thisWeek, history };
@@ -80,7 +81,7 @@ export async function expressDoneThisWeek(
   now: Date = new Date(),
 ): Promise<boolean> {
   const [last] = await listExpressCounts(ctx, establishmentId, dbx, 1);
-  return !!last && last.countDate >= weekStart(parisDate(now));
+  return !!last && last.countDate >= weekStart(serviceDay(now));
 }
 
 /**
@@ -122,7 +123,7 @@ export async function saveExpressCount(
       .values({
         organizationId: ctx.organizationId,
         establishmentId,
-        countDate: parisDate(now),
+        countDate: serviceDay(now),
         lines,
         gapValue,
         createdBy: ctx.userId,
