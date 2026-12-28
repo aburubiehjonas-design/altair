@@ -462,9 +462,11 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         );
         const list = all.filter((r) => r.key !== "declarer");
         if (!list.length) continue;
-        const shown = list
-          .slice(0, 4)
-          .map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
+        // Le nom d'une action est écrit par le restaurant : « EPI à acheter » devenait « ePI à acheter » (C06-375).
+        const shown = list.slice(0, 4).map((r) => {
+          const own = r.key === "duerp-actions" || r.key === "duerp-prevoir";
+          return `${r.label} (${own ? r.detail : r.detail.charAt(0).toLowerCase() + r.detail.slice(1)})`;
+        });
         messages.push({
           who,
           body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
