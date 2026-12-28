@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openFileData } from "@/lib/team/file-crypt";
 import { and, eq } from "drizzle-orm";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -82,6 +82,19 @@ describe("Bulletins en un seul dépôt", () => {
         today: "2026-12-13",
       }),
     ).rejects.toThrow(PayslipBatchError);
+  });
+
+  it("réponse qui disparaîtrait au découpage : refusé avec la marche à suivre, rien n'est gardé (C02-294)", async () => {
+    const doc = await PDFDocument.load(await pdf([`${head}\nLou FICTIF`]));
+    const field = doc.getForm().createTextField("cachet");
+    field.setText("CACHET EMPLOYEUR");
+    field.addToPage(doc.getPage(0), { x: 40, y: 200, width: 200, height: 24 });
+    for (const w of field.acroField.getWidgets()) w.dict.delete(PDFName.of("AP"));
+    const bytes = await doc.save({ updateFieldAppearances: false });
+    await expect(
+      createPayslipBatch(A.ctx, { establishmentId: est, fileName: "b.pdf", bytes, today: "2026-12-13" }),
+    ).rejects.toThrow(/contient des champs.*imprimez-le « en PDF »/);
+    expect(await db.select().from(schema.payslipBatches)).toHaveLength(0);
   });
 
   it("PDF coupé en route (téléchargement interrompu) : message clair, pas d'erreur technique", async () => {
