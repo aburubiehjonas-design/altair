@@ -22,11 +22,13 @@ export const REGLES_SUITE: readonly RegleDite[] = [
   {
     si: [
       mots("reserves?|non conformites?"),
-      mots(
-        "(?:c est quoi|qu est ce qu(?:e|une?)?|definition|veut dire|signifie)|comment (?:\\w+ ){0,3}lever|lever (?:\\w+ ){0,2}reserves?|que faire",
-      ),
+      // « Ma réserve est pleine, que faire ? » parle du local : il faut un mot du contrôle.
+      mots("rapports?|controle\\w*|verificat\\w*|commission|lever|levees?|non conformites?"),
+      mots("c est quoi|qu est ce qu(?:e|une?)?|definition|veut dire|signifie|comment|que faire"),
     ],
-    sauf: mots(`${CHIFFRE}|stocks?|produits?|livraisons?|reservations?|banques?|accident\\w*|sont|quelles`),
+    sauf: mots(
+      `${CHIFFRE}|stocks?|produits?|livraisons?|reservations?|banques?|accident\\w*|sont|quelles|legales?|pleines?|vides?|rangee?s?|froides?|sales?|fuites?`,
+    ),
     dit: {
       titre: "Une réserve dans un rapport de contrôle",
       texte:
