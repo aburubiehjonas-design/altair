@@ -32,6 +32,8 @@ vi.mock("@/lib/services/haccp/haccp-trace", async (original) => ({
   ...(await original<object>()),
   tracePage: async () => ({ rows: [], total: 0, pending: 0, page: 1, pages: 1, toComplete: null }),
 }));
+vi.mock("@/lib/services/haccp/haccp-opened", () => ({ expiredWatchStart: async () => "2026-12-26" }));
+vi.mock("@/lib/services/haccp/haccp-sorties", () => ({ sortiesNotees: async () => new Map() }));
 vi.mock("@/lib/services/haccp/haccp-livraisons-lecture", () => ({ receptionChoices: async () => null }));
 
 import AvoirsPage from "@/app/(app)/achats/avoirs/page";

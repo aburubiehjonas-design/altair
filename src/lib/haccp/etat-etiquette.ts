@@ -2,14 +2,18 @@
  * État d'une ligne du registre de décongélation (C01-274). Le registre garde 90 jours : sans limite, chaque produit
  * servi depuis des semaines criait encore « à jeter », et le seul vraiment à jeter se perdait au milieu.
  */
-export type EtatDecongelation = "annulee" | "a-jeter" | "dernier-jour" | "demain" | "en-cours" | "passee";
-type Ligne = { cancelledAt: Date | null; dlc: string };
+export type EtatDecongelation =
+  "annulee" | "fini" | "jete" | "a-jeter" | "dernier-jour" | "demain" | "en-cours" | "passee";
+/** Produit noté fini ou jeté par l'équipe (tour 167). */
+export type Sortie = "fini" | "jete";
+type Ligne = { cancelledAt: Date | null; dlc: string; sortie?: Sortie | null };
 
 const lendemain = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /** `rappel` : premier jour encore rappelé à l'équipe (dernier jour ouvert), le même que l'accueil HACCP. */
 export function etatDecongelation(r: Ligne, today: string, rappel: string): EtatDecongelation {
   if (r.cancelledAt) return "annulee";
+  if (r.sortie) return r.sortie;
   if (r.dlc < rappel) return "passee";
   if (r.dlc < today) return "a-jeter";
   if (r.dlc === today) return "dernier-jour";
@@ -34,6 +38,7 @@ export function badgeEtiquette(
   today: string,
   rappel: string,
 ): { t: string; tone: "danger" | "neutral" } | null {
+  if (r.sortie && !r.cancelledAt) return { t: r.sortie === "jete" ? "Jeté" : "Fini", tone: "neutral" };
   if (r.kind === "ouverture" && r.originalDateKind === "ddm") return null;
   const e = etatDecongelation(r, today, rappel);
   if (e !== "a-jeter" && e !== "passee") return null;

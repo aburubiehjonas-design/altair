@@ -4,7 +4,7 @@
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
  */
-import { and, asc, between, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNull, notExists } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
@@ -76,7 +76,7 @@ export async function expiredWatchStart(
 }
 
 /**
- * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, quel
+ * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, produit ni fini ni jeté, quel
  * que soit son âge : une sauce ouverte il y a deux mois et valable deux mois est aussi à jeter (C01-109). Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
  * qui a expiré le premier jour fermé est encore signalé (C01-006), alors qu'il disparaissait sans avoir été vu.
  */
@@ -93,7 +93,8 @@ export async function openedProductsWatch(
     debutRappel(dbx, establishmentId, today),
     finRappel(dbx, establishmentId, today),
   ]);
-  const T = schema.traceLabels;
+  const T = schema.traceLabels,
+    O = schema.traceLabelOutcomes;
   const rows = await dbx
     .select({
       id: T.id,
@@ -112,6 +113,13 @@ export async function openedProductsWatch(
         isNull(T.cancelledAt),
         inArray(T.usage, [...USAGES_SUIVIS]),
         between(T.dlc, from, to),
+        // Déjà noté fini ou jeté : plus rien à vérifier (tour 167).
+        notExists(
+          dbx
+            .select({ id: O.id })
+            .from(O)
+            .where(and(eq(O.traceLabelId, T.id), isNull(O.removedAt))),
+        ),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));

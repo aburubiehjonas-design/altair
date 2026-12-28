@@ -29,6 +29,19 @@ describe("registre de décongélation (C01-274)", () => {
   });
 });
 
+describe("produit noté fini ou jeté (appli HACCP, tour 167)", () => {
+  const jete = { ...l("4", "2026-12-24"), sortie: "jete" as const };
+  it("il ne crie plus « à jeter » et ne remonte plus en tête", () => {
+    expect(etatDecongelation(jete, today, "2026-12-24")).toBe("jete");
+    expect(etatDecongelation({ ...jete, cancelledAt: new Date() }, today, "2026-12-24")).toBe("annulee");
+    expect(urgentsDAbord([l("1", "2026-12-28"), jete], today, "2026-12-24").map((r) => r.id)).toEqual(["1", "4"]);
+    expect(badgeEtiquette({ ...jete, kind: "production", originalDateKind: null }, today, "2026-12-24")).toEqual({
+      t: "Jeté",
+      tone: "neutral",
+    });
+  });
+});
+
 describe("badge de date des étiquettes imprimées (C01-275)", () => {
   const e = (kind: string, dlc: string, originalDateKind: string | null = null) =>
     badgeEtiquette({ kind, dlc, originalDateKind, cancelledAt: null }, today, "2026-12-24");

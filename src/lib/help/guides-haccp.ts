@@ -1134,6 +1134,22 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "produit-fini-ou-jete",
+    area: "haccp",
+    title: "Retirer de la liste un produit entamé terminé",
+    steps: [
+      "Sur l'accueil HACCP ou la tablette, descendez aux produits entamés et préparations à DLC.",
+      "À côté du produit, touchez « Fini » s'il a été utilisé, « Jeté » s'il est parti à la poubelle.",
+      "Il quitte la liste. Son étiquette reste au registre, avec le nom et l'heure.",
+    ],
+    tip: "Un appui par erreur ? Page Traçabilité, retrouvez le produit et remettez-le dans la liste.",
+    href: "/haccp",
+    open: "HACCP",
+    needs: ["haccp.view", "haccp.record"],
+    words: ["entamé fini", "entamé jeté", "vider la liste des entamés"],
+    pages: ["/haccp/tracabilite", "/haccp/decongelation"],
+  },
+  {
     slug: "annuler-une-etiquette",
     area: "haccp",
     title: "Annuler une étiquette DLC faite par erreur",
