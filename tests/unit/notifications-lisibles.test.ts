@@ -10,8 +10,8 @@ it("chaque sujet du catalogue a son dessin dans la liste, et aucun dessin ne res
   expect(Object.keys(NOTIFICATION_ICON).sort()).toEqual(CATEGORIES.map((c) => c.code).sort());
 });
 
-it("une alerte urgente ou de sécurité se lit en entier (C16-256)", () => {
-  expect(LIST).toContain('urgent || category === "securite" ? "" : "line-clamp-6"');
+it("une alerte urgente ou de sécurité se lit en entier (C16-256), sans lien aussi (C16-360)", () => {
+  expect(LIST).toContain('urgent || category === "securite" || !href ? "" : "line-clamp-6"');
 });
 
 it("titre et texte : « : » ne commence jamais une ligne au téléphone (C16-255)", () => {

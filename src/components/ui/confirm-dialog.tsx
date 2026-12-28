@@ -129,7 +129,7 @@ export function ConfirmHost() {
         e.preventDefault();
         done(false);
       }}
-      className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
+      className="@container m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
     >
       {current && texts && (
         <div className="p-6">
@@ -137,7 +137,7 @@ export function ConfirmHost() {
             {current.danger !== false && (
               <span
                 aria-hidden
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-danger/10 text-danger"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full @max-[15rem]:hidden bg-danger/10 text-danger"
               >
                 <TriangleAlert className="h-5 w-5" />
               </span>

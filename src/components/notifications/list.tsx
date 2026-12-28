@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { FilterChips } from "@/components/ui/filter-chips";
-import { Pager } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { clearNotificationsAction, readAllNotificationsAction } from "@/app/(app)/notifications/actions";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -18,6 +17,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { NOTIFICATION_ICON } from "./icons";
 import { MarkRead } from "./mark-read";
 import { NotificationLine } from "./line";
+import { NotificationPager } from "./pager";
 
 const quiet =
   "inline-flex h-10 items-center rounded-btn px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-50 pointer-coarse:h-11";
@@ -40,7 +40,7 @@ export async function NotificationList({
   settings: string;
   /** Lien à ouvrir pour cette personne, ou null si la page ne lui est pas ouverte. */
   linkFor: (href: string) => string | null;
-  search: { page?: string | string[]; filtre?: string | string[] };
+  search: { page?: string | string[]; filtre?: string | string[]; moins?: string | string[] };
 }) {
   // Avant la lecture : ce qui arrive ensuite n'est pas touché par « Tout supprimer » ni « Tout marquer comme lu ».
   const now = new Date();
@@ -49,6 +49,7 @@ export async function NotificationList({
   const [l, elsewhere] = await Promise.all([
     listNotifications(ctx, {
       page: onlyUnread ? 1 : Number(search.page) || 1,
+      less: Number(search.moins) || 0,
       filter: onlyUnread ? "non_lues" : "toutes",
     }),
     unreadElsewhere(ctx),
@@ -133,7 +134,7 @@ export async function NotificationList({
           {[...days].map(([day, groups]) => (
             <section key={day} className="[&:not(:has(li))]:hidden">
               <h2 className="mb-1.5 px-1 text-sm font-semibold text-muted first-letter:uppercase">{day}</h2>
-              <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+              <ul className="@container divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
                 {groups.map(({ first: n, count, oldestAt, unread, ids }) => {
                   const href = n.href ? linkFor(n.href) : null;
                   const category = categoryOf(n.kind).code;
@@ -141,9 +142,10 @@ export async function NotificationList({
                   const I = NOTIFICATION_ICON[category] ?? Bell;
                   const inner = (
                     <div className="flex gap-3 py-3 pl-3 pr-1 sm:pl-4">
+                      {/* Très gros caractères sur un petit téléphone : l'icône laissait un ou deux mots par ligne. */}
                       <span
                         aria-hidden
-                        className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full ${urgent ? "bg-danger/8 text-danger" : "bg-surface-2 text-muted"}`}
+                        className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full @max-[15rem]:hidden ${urgent ? "bg-danger/8 text-danger" : "bg-surface-2 text-muted"}`}
                       >
                         <I className="h-[18px] w-[18px]" />
                         {unread && (
@@ -170,9 +172,9 @@ export async function NotificationList({
                         </p>
                         {n.body && (
                           // Alerte urgente ou de sécurité en entier : sur un téléphone, le dernier frigo ou « changez votre mot de
-                          // passe » étaient coupés (C16-256).
+                          // passe » étaient coupés (C16-256). Sans lien à ouvrir, rien d'autre ne dirait la suite (C16-360).
                           <p
-                            className={`mt-0.5 text-sm leading-snug text-muted ${urgent || category === "securite" ? "" : "line-clamp-6"}`}
+                            className={`mt-0.5 text-sm leading-snug text-muted ${urgent || category === "securite" || !href ? "" : "line-clamp-6"}`}
                           >
                             {lisible(n.body)}
                           </p>
@@ -219,7 +221,7 @@ export async function NotificationList({
               </Link>
             )
           ) : (
-            <Pager page={l.page} pages={l.pages} href={(p) => (p > 1 ? `${base}?page=${p}` : base)} />
+            <NotificationPager page={l.page} pages={l.pages} base={base} less={l.less} total={l.total} />
           )}
         </div>
       )}
