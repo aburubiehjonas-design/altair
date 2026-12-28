@@ -327,7 +327,9 @@ const REGLES: readonly RegleDite[] = [
     // Dit par la personne qui les porte : « mes chaussures sont usées », « j'ai reçu quels équipements ? » (C06-369).
     si: [
       /^(?:je (?:veux|voudrais)|j ai besoin|il me faut|j ai pas|je n ai pas|mes|j ai (?:recu|eu) quels?|quels?) /,
-      mots("gants? (?:de )?(?:anti ?coupures?|thermiques?)|chaussures|equipements?(?: de protection)?|epi"),
+      mots(
+        "gants? (?:de )?(?:anti ?coupures?|thermiques?)|chaussures|equipements? de protection|epi|(?:recu|eu) quels? equipements?|quels? equipements? j ai (?:recu|eu)",
+      ),
       mots(
         "je (?:veux|voudrais)|besoin|il me faut|j ai pas|n ai pas|usee?s?|trouee?s?|abimee?s?|glissent|cassee?s?|trop (?:petit|grand)\\w*|(?:recu|eu) quels?|j ai (?:recu|eu)",
       ),

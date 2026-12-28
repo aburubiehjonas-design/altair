@@ -43,7 +43,7 @@ describe("ce que la personne annonce (CA15-97)", () => {
     ["J'ai trop de tomates", "Un produit en trop"],
     ["La bière est chaude", "Des boissons pas assez fraîches"],
     ["Les prix de metro ont explosé", "Un fournisseur devenu trop cher"],
-    ["La clim est en panne", "Un appareil de cuisine en panne"],
+    ["La clim est en panne", "La climatisation est en panne"],
     ["Réservation de 20 personnes annulée", "Des clients qui annulent ou ne viennent pas"],
     ["Le chiffre de la caisse est faux", "Des ventes fausses ou absentes"],
     ["Mes ventes ne remontent pas", "Des ventes fausses ou absentes"],
