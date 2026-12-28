@@ -452,6 +452,16 @@ export async function myLeaveBalance(ctx: AccessContext, opts: { today?: string 
     : null;
 }
 
+/** Décompte des congés (jours ouvrables ou ouvrés) dans le restaurant du salarié connecté. */
+export async function myLeaveUnit(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<LeaveUnit> {
+  assertPermission(ctx, "self.view");
+  return ((await settingsFor(ctx, [establishmentId], dbx)).get(establishmentId) ?? DEFAULT_LEAVE_SETTINGS).cpUnit;
+}
+
 /** Soldes de plusieurs salariés (ex. pour afficher le solde à côté des demandes d'absence). */
 export async function leaveBalancesFor(ctx: AccessContext, employeeIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");

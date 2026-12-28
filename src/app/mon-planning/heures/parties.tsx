@@ -103,7 +103,15 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
         {m.absences.map((a) => (
           <div key={a.kind} className="flex justify-between py-1.5">
             <dt>{a.label}</dt>
-            <dd className="num whitespace-nowrap font-semibold">{String(a.days).replace(".", ",")} j</dd>
+            <dd className="num whitespace-nowrap font-semibold">
+              {String(a.days).replace(".", ",")} j
+              {a.counted !== null && (
+                <span className="font-normal text-muted" data-conges-decomptes>
+                  {" "}
+                  dont {a.counted.replace(".", ",")} {Number(a.counted) >= 2 ? "décomptés" : "décompté"}
+                </span>
+              )}
+            </dd>
           </div>
         ))}
       </dl>

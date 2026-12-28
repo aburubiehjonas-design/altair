@@ -1,4 +1,5 @@
 import { formatDiffere } from "@/lib/format/format-differe";
+import { workedMinutes as shiftMinutes } from "./heures-murales";
 
 /**
  * Pointeuse (phase 4, module « Pointeuse ») : règles pures, sans base de données.
@@ -264,7 +265,8 @@ export function serviceMinutes(hhmm: string): number {
   return h < SERVICE_DAY_CUTOFF_HOUR ? v + 1440 : v;
 }
 
-export type PlannedShift = { startTime: string; endTime: string; breakMinutes: number };
+/** `date` connue : la nuit du changement d'heure compte le temps réellement écoulé, comme au planning (tour 151). */
+export type PlannedShift = { startTime: string; endTime: string; breakMinutes: number; date?: string };
 
 /** Début et fin d'un shift en minutes de journée de service (fin après minuit : au-delà de 24 h). */
 const plannedRange = (s: PlannedShift) => {
@@ -475,8 +477,7 @@ export function fmtMinutes(m: number | null | undefined): string {
 
 /** Durée prévue d'un shift (pause déduite), fin après minuit gérée. */
 export function plannedMinutes(s: PlannedShift): number {
-  const r = plannedRange(s);
-  return Math.max(0, r.end - r.start - s.breakMinutes);
+  return shiftMinutes(s);
 }
 
 /**
