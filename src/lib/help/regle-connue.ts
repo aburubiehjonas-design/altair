@@ -225,6 +225,7 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
  * rejouant toutes les phrases des guides (tour 174). La règle est tue quand la question porte un de ces mots.
  */
 const A_COTE: Readonly<Record<string, RegExp>> = {
+  "Il manque des produits dans une livraison": mots("oublie|du monde|personnel|quelqu un"),
   "Un avis injuste ou faux": mots("reponses?|pdf|fichier|document"),
   "Coupures à temps partiel": mots(
     "internet|wifi|reseau|courant|electricite|gants?|brulures?|badges?|pointages?|jeter|jete|risques?|midi et soir|main|doigt|couteau",
