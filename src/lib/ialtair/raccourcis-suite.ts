@@ -198,9 +198,10 @@ export const raccourcisMargesEtReservations = (texte: string): string =>
       /^combien (?:(?:il |ca )?(?:me |nous )?reste(?: t il)?|(?:j ai|on a|ai je)) (?:encore )?(?:a|pour) (?:depenser|acheter|commander)(?: (?:en|pour|d|de|des|les|mes))?(?: (?:achats|marchandises|nourriture|courses))?(?= |$)/,
       "budget achats",
     )
-    // « Factures en retard de chez Metro » : ce qui reste à lui payer. « De novembre » est une date.
+    // « Factures en retard de chez Metro » : ce qui reste à lui payer. « De novembre » est une date,
+    // et aucun fournisseur ne s'appelle « paiement » (C19-438).
     .replace(
-      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?:de chez|chez|de|du) (?!(?:la |ce|cette|l |plus|moins|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|jour|semaine))(?=\w{3,})/,
+      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?:de chez|chez|de|du) (?!(?:la |ce|cette|l |plus|moins|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|jour|semaine|paiement|reglement))(?=\w{3,})/,
       "factures a payer chez ",
     );
 
