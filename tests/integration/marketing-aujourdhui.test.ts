@@ -1,6 +1,6 @@
 /** Marketing › Aujourd'hui (v0.634, audit Marketing lot 1) : chiffres lus, avis à relire, isolation, jamais de 0 inventé. */
 import { avisChange } from "@/lib/reputation/avis-change";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { REVIEW_GONE } from "@/lib/google/moderation";
@@ -265,7 +265,11 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.toReviewCount).toBe(start.toReviewCount + 1);
     expect(t.toReview.map((r) => r.author)).toContain("Arrêtée");
     // Le bouton d'Aujourd'hui ouvre exactement ces avis.
-    const list = await listReviews(A.ctx, { selection: est, filter: "a_relire" }, TODAY);
+    // Même jour que NOW : après le 18/01/2027, l'horloge réelle sortait ces réponses des 30 jours (tour 95).
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const list = await listReviews(A.ctx, { selection: est, filter: "a_relire" }, TODAY).finally(() =>
+      vi.useRealTimers(),
+    );
     expect(list.rows.map((r) => r.author)).toContain("Arrêtée");
     expect(list.rows.some((r) => r.reviewedOn === "2026-06-02" || r.reviewedOn === "2026-06-04")).toBe(false);
   });

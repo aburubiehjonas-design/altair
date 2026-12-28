@@ -39,6 +39,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
 import { lireCoutPaie } from "@/lib/services/team/payroll-cost-lectures";
+import { assembler } from "@/lib/services/team/payroll-cost-morceaux";
 import { tauxParJour } from "@/lib/services/team/payroll-cost-taux";
 import { heuresRetenues, repasValides } from "@/lib/services/team/payroll-cost-heures";
 
@@ -99,41 +100,9 @@ const payrollCostInputsMemo = cache(
  * plus loin que la semaine, donc chaque morceau se calcule seul et l'estimation est la même.
  */
 async function payrollCostInputsByParts(ctx: AccessContext, establishmentIds: string[], period: Period) {
-  const parts = await Promise.all(
-    morceaux(period, mondayOf(debutDuCourant())).map((p) => payrollCostInputsKept(ctx, establishmentIds, p)),
-  );
-  return parts.reduce(joinPayrollInputs);
-}
-
-/** Deux périodes qui se suivent, mises bout à bout. Les paramètres de la seconde contiennent ceux de la première. */
-export function joinPayrollInputs(a: PayrollCostInputs, b: PayrollCostInputs): PayrollCostInputs {
-  const notes = new Map(a.notes.map((n) => [n.establishmentId, n]));
-  for (const n of b.notes) {
-    const x = notes.get(n.establishmentId);
-    notes.set(
-      n.establishmentId,
-      x
-        ? {
-            establishmentId: n.establishmentId,
-            draftMinutes: x.draftMinutes + n.draftMinutes,
-            pendingClock: x.pendingClock + n.pendingClock,
-            supersededMinutes: (x.supersededMinutes ?? 0) + (n.supersededMinutes ?? 0),
-            unvaluedMeals: (x.unvaluedMeals ?? 0) + (n.unvaluedMeals ?? 0),
-          }
-        : n,
-    );
-  }
-  return {
-    days: [...a.days, ...b.days],
-    versions: b.versions,
-    notes: [...notes.values()],
-    employeeNames: { ...a.employeeNames, ...b.employeeNames },
-    bonuses: [...a.bonuses, ...b.bonuses],
-    contextDays: [...a.contextDays, ...b.contextDays],
-    leaveDays: [...a.leaveDays, ...b.leaveDays],
-    siblingDays: [...a.siblingDays, ...b.siblingDays],
-    companyOf: { ...a.companyOf, ...b.companyOf },
-  };
+  const periodes = morceaux(period, mondayOf(debutDuCourant()));
+  const [passe, suite] = await Promise.all(periodes.map((p) => payrollCostInputsKept(ctx, establishmentIds, p)));
+  return suite ? assembler(passe!, suite, periodes[0]!.to) : passe!;
 }
 
 const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length);

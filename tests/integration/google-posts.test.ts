@@ -1255,7 +1255,13 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     await expect(createGooglePost(E.ctx, est, ev, NOW)).rejects.toThrow(/sera terminé avant la publication/);
     await expect(createGooglePost(E.ctx, est, { ...ev, scheduledFor: "2027-03-10T10:00" }, NOW)).resolves.toBeTruthy();
     // Fini à 14 h, publication à 18 h le même jour (C21-240).
-    const midi = { ...ev, eventStartTime: "11:00", eventEndTime: "14:00" };
+    // Autre texte : le même, enregistré « à l'instant », est refusé quand l'horloge réelle dépasse NOW (tour 95).
+    const midi = {
+      ...ev,
+      summary: "Déjeuner jazz ce vendredi en terrasse.",
+      eventStartTime: "11:00",
+      eventEndTime: "14:00",
+    };
     await expect(createGooglePost(E.ctx, est, { ...midi, scheduledFor: "2027-03-12T18:00" }, NOW)).rejects.toThrow(
       /sera terminé avant la publication/,
     );
@@ -1326,7 +1332,6 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
       .set({ enabled: false })
       .where(eq(schema.googlePostSettings.establishmentId, est));
     await db.delete(G).where(eq(G.establishmentId, est));
-    const real = Date.now();
     const a = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:00", "Première actualité de la semaine."), NOW);
     const b = await createGooglePost(E.ctx, est, MANUAL("2027-03-01T10:05", "Deuxième actualité de la semaine."), NOW);
     let sent = 0;
@@ -1337,13 +1342,17 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
       const body = JSON.parse(await r.text()) as object;
       return res(200, { ...body, searchUrl: "https://g.test/\u0000" });
     };
-    const out = await publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken);
+    // Le faux Google date ses actualités de l'horloge : elle est mise au jour de l'essai (tour 95).
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-01T09:10:00Z") });
+    const out = await publishDueGooglePosts(new Date("2027-03-01T09:10:00Z"), null, db, broken).finally(() =>
+      vi.useRealTimers(),
+    );
     expect(out).toMatchObject({ published: 1, failed: 1 });
     expect((await postOf(a)).status).toBe("publishing");
     expect((await postOf(b)).status).toBe("publie");
     await db
       .update(G)
-      .set({ updatedAt: new Date(real - 3_600_000) })
+      .set({ updatedAt: new Date("2027-03-01T09:10:00Z") })
       .where(eq(G.id, a));
     const again = await publishDueGooglePosts(new Date("2027-03-01T09:50:00Z"), null, db, fake);
     expect(again).toMatchObject({ reconciled: 1 });

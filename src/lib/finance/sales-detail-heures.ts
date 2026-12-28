@@ -11,13 +11,13 @@ import {
   keysOf,
   pct2,
   WEEKDAYS,
-  type DetailLineInput,
+  type AnalysisLineInput,
   type Fig,
   type HeatCell,
   type Heatmap,
 } from "./sales-detail-commun";
 
-export function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
+export function heatmapOf(fig: Fig, ls: readonly AnalysisLineInput[]): Heatmap {
   const timed = ls.filter((x) => x.soldTime);
   const daysByWeekday = new Map<number, Set<string>>();
   for (const x of ls) {
@@ -92,7 +92,7 @@ export function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
     s.add(keysOf(x).day);
     timedDays.set(w, s);
   }
-  const cells = new Map<string, DetailLineInput[]>();
+  const cells = new Map<string, AnalysisLineInput[]>();
   for (const x of timed) {
     const k = `${isoWeekday(x.businessDate)}|${Number(x.soldTime!.slice(0, 2))}`;
     const c = cells.get(k);

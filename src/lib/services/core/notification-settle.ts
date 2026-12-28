@@ -6,6 +6,7 @@ import { LISTING_PHOTO_GONE } from "@/lib/google/listing-photos";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { awayAtStart } from "@/lib/services/team/expected-shifts";
+import { rappelDe } from "@/lib/services/core/notification-rappel";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 
 /**
@@ -22,6 +23,9 @@ const HREF = sql`coalesce(n.href, '')`;
 /** Même société, et même restaurant quand le lien de l'alerte le nomme (`?e=`). */
 const sameScope = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id
   and (${HREF} !~ '[?&]e=' or ${HREF} ~ ('[?&]e=' || ${t}.establishment_id::text))`;
+
+/** Restaurant nommé par un lien. */
+const estIn = (href: SQL) => sql`substring(${href} from '[?&]e=([0-9a-f-]{36})')`;
 
 /** Salarié à qui l'alerte s'adresse. */
 const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t}.user_id = ${N}.user_id`;
@@ -121,12 +125,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and ${HREF} like '/automatisations/brouillons/' || x.id::text || '%')`,
   },
   {
-    // Le titre nomme le salarié sorti : réglé quand cette personne n'a plus d'accès.
+    // Réglé quand cette personne n'a plus d'accès, ou revient dans l'équipe. Le lien donne son compte (C16-322) : reconnue au nom du
+    // titre, l'alerte s'éteignait dès que ce nom était corrigé, l'accès toujours ouvert. Le titre sert pour les anciennes.
     kinds: ["acces_conserve"],
     open: sql`select 1 from ${schema.memberships} x join ${schema.employees} e
         on e.user_id = x.user_id and e.organization_id = x.organization_id
-      where x.organization_id = ${N}.organization_id
-        and ${N}.title like '%' || trim(e.first_name || ' ' || coalesce(nullif(e.last_name, ''), e.birth_name))`,
+      where x.organization_id = ${N}.organization_id and ${HREF} not like '%?membre=%'
+        and ${N}.title like '%' || trim(e.first_name || ' ' || coalesce(nullif(e.last_name, ''), e.birth_name))
+      union all select 1 from ${schema.memberships} x where x.organization_id = ${N}.organization_id
+        and ${HREF} like '%?membre=' || x.user_id::text and not exists (select 1 from ${schema.employees} e
+          where e.user_id = x.user_id and e.organization_id = x.organization_id and e.archived_at is null)`,
   },
   {
     // Équipe ALTAIR : demande d'un restaurant déjà traitée (elle appartient à la société qui l'a écrite).
@@ -449,10 +457,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
             and (o2.kind = 'signature_demande' or (o2.kind = 'signature_relance' and o2.to_email <> o.to_email)))`,
   },
   {
-    // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
+    // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ». Jamais celui d'un autre
+    // restaurant du même nom (C16-320).
     kinds: ["emails_abandonnes", "entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
       and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.created_at > ${N}.created_at
+      and coalesce(${rappelDe(sql`x.id`)} = ${rappelDe(sql`${N}.id`)}, ${estIn(sql`x.href`)} = ${estIn(sql`${N}.href`)}, true)
       and (x.title = ${N}.title or (x.href = ${N}.href and x.title like '%à vérifier' and ${N}.title like '%à vérifier')))`,
   },
   {

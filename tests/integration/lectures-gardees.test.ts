@@ -143,6 +143,37 @@ describe("masse salariale d'une année", () => {
     await run(sql`DELETE FROM shifts WHERE employee_id = ${lea}`);
   });
 
+  it("un pointage du jour garde la paie des mois finis, une correction ancienne la refait (C10-129)", async () => {
+    const today = jourParis(),
+      PERIODE = { from: `${addDays(today, -150).slice(0, 7)}-01`, to: today };
+    const vieux = addDays(PERIODE.from, 9);
+    const MOIS = { from: PERIODE.from, to: addDays(PERIODE.from, 27) };
+    const shift = (day: string) =>
+      sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, validated_at, created_by)
+        VALUES (${org()}, ${est}, ${lea}, 'Cuisine', ${day}, '09:00', '15:00', now(), ${user()})`;
+    await run(shift(vieux));
+    await run(shift(today));
+    const paie = async (periode: typeof MOIS, dbx?: DB) =>
+      operatingResultFromInputs(await loadOperatingInputs(A.ctx, [est], PERIODE, dbx), periode, [est], true)
+        .payrollGross;
+    const chiffres = (e: Awaited<ReturnType<typeof paie>>) =>
+      JSON.parse(JSON.stringify(e, (k, v) => (k === "computedAt" ? null : v)));
+    const mois = await paie(MOIS),
+      entier = await paie(PERIODE);
+    await run(sql`UPDATE shifts SET end_time = '17:00' WHERE employee_id = ${lea} AND date = ${today}`);
+    // L'année demandée deux fois (résultat, puis taux d'impôt) : un seul calcul.
+    expect((await paie(PERIODE)).evidence).toBe((await paie(PERIODE)).evidence);
+    // Mois fini : le même objet, pas un nouveau calcul. La période entière, elle, compte les deux heures de plus.
+    expect((await paie(MOIS)).evidence).toBe(mois.evidence);
+    expect((await paie(PERIODE)).value).not.toBe(entier.value);
+    expect(chiffres(await paie(PERIODE))).toEqual(chiffres(await horsMemoire((dbx) => paie(PERIODE, dbx))));
+    await run(sql`UPDATE shifts SET end_time = '18:00' WHERE employee_id = ${lea} AND date = ${vieux}`);
+    const corrige = await paie(MOIS);
+    expect(corrige.value).not.toBe(mois.value);
+    expect(chiffres(corrige)).toEqual(chiffres(await horsMemoire((dbx) => paie(MOIS, dbx))));
+    await run(sql`DELETE FROM shifts WHERE employee_id = ${lea}`);
+  });
+
   it("suit chaque table lue", async () => {
     await suivre(lire, [
       [

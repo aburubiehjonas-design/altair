@@ -10,7 +10,7 @@ import {
   V2_MISSING,
   aggregate,
   pct2,
-  type DetailLineInput,
+  type AnalysisLineInput,
   type Fig,
   type GroupBreakdown,
   type GroupRow,
@@ -20,13 +20,13 @@ interface GroupOptions {
   formula: string;
   missing: string;
   order?: (a: GroupRow, b: GroupRow) => number;
-  dayKey?: (x: DetailLineInput) => string;
+  dayKey?: (x: AnalysisLineInput) => string;
   daysLabel?: string;
 }
 
 /** Une ligne du tableau : `share` est sa part du CA, null si elle n'est pas calculable. */
 function groupRow(
-  e: { key: string; label: string; lines: DetailLineInput[]; a: ReturnType<typeof aggregate> },
+  e: { key: string; label: string; lines: AnalysisLineInput[]; a: ReturnType<typeof aggregate> },
   share: Money | null,
   { fig, prefix, opts, rel, warn }: { fig: Fig; prefix: string; opts: GroupOptions; rel: Reliability; warn: string[] },
 ): GroupRow {
@@ -176,12 +176,12 @@ function groupRow(
 
 export function groupBy(
   fig: Fig,
-  ls: readonly DetailLineInput[],
+  ls: readonly AnalysisLineInput[],
   prefix: string,
-  keyFn: (x: DetailLineInput) => { key: string; label: string } | null,
+  keyFn: (x: AnalysisLineInput) => { key: string; label: string } | null,
   opts: GroupOptions,
 ): GroupBreakdown {
-  const map = new Map<string, { label: string; lines: DetailLineInput[] }>();
+  const map = new Map<string, { label: string; lines: AnalysisLineInput[] }>();
   const knownSum = new ExactSum(),
     allSum = new ExactSum();
   let known = 0;

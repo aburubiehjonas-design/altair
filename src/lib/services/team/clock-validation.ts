@@ -1,5 +1,5 @@
 import { chacun } from "@/lib/ops/chacun";
-import { sql, and, eq, asc, isNotNull, inArray, or, isNull } from "drizzle-orm";
+import { sql, and, eq, asc, gt, gte, isNotNull, inArray, lt, or, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
@@ -7,9 +7,10 @@ import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { closedMonthsIn, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { addDays } from "@/lib/team/development";
 import { isoDate, ClockError, fullName } from "@/lib/services/team/clock-commun";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 
@@ -196,23 +197,47 @@ export async function applyToPlanning(
 /** Heure de Paris à partir de laquelle la journée de service de la veille est reportée (fermetures tardives terminées). */
 export const AUTO_APPLY_HOUR = 6;
 
+/** Au plus un mois repris après une fermeture : au-delà, la paie est faite. */
+const CATCH_UP_DAYS = 31;
+
+/** Journées pointées depuis le dernier report, avant la veille : la société était fermée, ou le serveur arrêté. */
+async function missedDays(r: typeof schema.clockQrSettings.$inferSelect, day: string, dbx: DB): Promise<string[]> {
+  if (!r.autoAppliedDay) return [];
+  const CE = schema.clockEvents;
+  const rows = await dbx
+    .selectDistinct({ day: CE.day })
+    .from(CE)
+    .where(
+      and(
+        eq(CE.organizationId, r.organizationId),
+        eq(CE.establishmentId, r.establishmentId),
+        gt(CE.day, r.autoAppliedDay),
+        gte(CE.day, addDays(day, -CATCH_UP_DAYS)),
+        lt(CE.day, day),
+      ),
+    )
+    .orderBy(asc(CE.day));
+  return rows.map((x) => x.day);
+}
+
 /**
  * Chaque matin, reporte dans le planning les heures pointées de la veille (journées complètes seulement, mêmes règles
  * que le bouton « Reporter »), pour les établissements qui l'ont activé. Agit avec les droits de la personne qui a activé
  * le report ; si elle ne les a plus, rien n'est reporté et l'audit le dit. Une seule passe par jour et par établissement.
+ * Société fermée (suspendue, accès arrêté) : rien n'est fait ni marqué. À la réouverture, les journées pointées depuis le
+ * dernier report sont reprises (C14-275 : celles de la veille de la suspension manquaient à la paie).
  */
 export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaultDb) {
   if (Number(parisHHMM(now).slice(0, 2)) < AUTO_APPLY_HOUR) return { establishments: 0, applied: 0 };
   const today = serviceDay(now);
-  const t = new Date(`${today}T12:00:00Z`);
-  t.setUTCDate(t.getUTCDate() - 1);
-  const day = t.toISOString().slice(0, 10);
+  const day = addDays(today, -1);
   const rows = await dbx
     .select()
     .from(schema.clockQrSettings)
     .where(
       and(
         eq(schema.clockQrSettings.autoApply, true),
+        organisationOuverte(schema.clockQrSettings.organizationId),
         or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`),
       ),
     );
@@ -251,13 +276,17 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
         await marquer();
         continue;
       }
-      const res = await applyToPlanning(actor, r.establishmentId, day, now, dbx);
       establishments++;
-      applied += res.applied;
+      for (const d of [...(await missedDays(r, day, dbx)), day])
+        try {
+          applied += (await applyToPlanning(actor, r.establishmentId, d, now, dbx)).applied;
+        } catch (e) {
+          // Refus normal (planning verrouillé…) : la personne le voit dans l'émargement. Une vraie erreur est signalée (C12-028).
+          if (e instanceof DomainError) console.warn("[pointeuse:report-auto]", r.establishmentId, e.message);
+          else suite.rater(`établissement ${r.establishmentId}`, e);
+        }
     } catch (e) {
-      // Refus normal (planning verrouillé…) : la personne le voit dans l'émargement. Une vraie erreur est signalée (C12-028).
-      if (e instanceof DomainError) console.warn("[pointeuse:report-auto]", r.establishmentId, e.message);
-      else suite.rater(`établissement ${r.establishmentId}`, e);
+      suite.rater(`établissement ${r.establishmentId}`, e);
     }
     await marquer().catch((e) => suite.rater(`établissement ${r.establishmentId}, journée faite`, e));
   }
