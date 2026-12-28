@@ -38,7 +38,7 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/haccp/controle-officiel", "Contrôles officiels HACCP", "haccp.view", ["ddpp", "inspection"]),
     page("/haccp/controleur", "Accès contrôleur", "haccp.manage", ["inspecteur"]),
     page("/haccp/nettoyage/plan", "Modifier le plan de nettoyage", "haccp.manage"),
-    page("/haccp/checklists/modeles", "Nouvelle liste de contrôle", "haccp.manage"),
+    page("/haccp/checklists/modeles", "Nouvelle liste de contrôle", "haccp.manage", ["modèle de liste de contrôle"]),
     page("/haccp/refroidissement/methodes", "Méthodes et volumes de refroidissement", "haccp.manage"),
     page("/haccp/heures", "Heures et rappels HACCP", "haccp.manage", [
       "ouvert dimanche",
@@ -113,15 +113,21 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/stocks/produits/nouveau", "Nouveau produit", "stock.manage", ["ajouter un produit"], "/stocks"),
     page("/stocks/seuils", "Seuils de stock", "stock.manage", ["stock minimum", "alerte de stock"], "/stocks"),
     page("/stocks/rotation", "Rotation du stock", "stock.view", [], "/stocks"),
-    page("/stocks/transferts", "Transferts entre établissements", "stock.view", [], "/stocks"),
+    page("/stocks/transferts", "Transferts entre établissements", "stock.view", ["transferts de stock"], "/stocks"),
     page("/stocks/transferts/nouveau", "Nouveau transfert", "stock.manage", [], "/stocks"),
-    page("/achats/factures/nouvelle", "Saisir une facture ou un avoir", "purchases.manage", [], "/achats"),
+    page(
+      "/achats/factures/nouvelle",
+      "Saisir une facture ou un avoir",
+      "purchases.manage",
+      ["nouvelle facture d'achat"],
+      "/achats",
+    ),
     page("/menus/nouvelle", "Nouvelle fiche technique", "recipes.manage", ["ajouter un plat", "nouvelle recette"]),
     page("/menus/importer", "Importer des fiches techniques", "recipes.manage", [
       "importer ma carte",
       "importer mes recettes",
     ]),
-    page("/menus/categories", "Catégories de plats", "recipes.manage"),
+    page("/menus/categories", "Catégories de plats", "recipes.manage", ["catégories des fiches techniques"]),
     page("/menus/allergenes", "Matrice des allergènes", "recipes.view", ["allergie", "sans gluten"]),
     page("/menus/mise-en-place", "Mise en place en cuisine", "recipes.view", ["fiche de fabrication"]),
     page("/menus/repas-personnel", "Repas du personnel", "recipes.view"),
@@ -134,7 +140,7 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
       "remise en banque",
       "prélèvement bancaire",
     ]),
-    page("/banque/operations", "Opérations bancaires", "bank.view", ["mouvements"]),
+    page("/banque/operations", "Opérations bancaires", "bank.view", ["mouvements", "opérations des relevés"]),
     page("/banque/comptes", "Comptes bancaires et règles", "bank.view"),
     page("/banque/import", "Importer un relevé bancaire", "bank.manage"),
     page("/banque/releves", "Relevés bancaires importés", "bank.view"),
@@ -172,7 +178,7 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/reputation/actualites/nouvelle", "Écrire une actualité Google", "reviews.manage"),
     page("/reputation/actualites/reglages", "Rythme des actualités Google", "reviews.view", ["rythme et publication"]),
     page("/reputation/reponses", "Réponses aux avis", "reviews.view"),
-    page("/reputation/anciens-avis", "Anciens avis sans réponse", "reviews.manage"),
+    page("/reputation/anciens-avis", "Anciens avis sans réponse", "reviews.manage", ["anciens avis : aperçu"]),
     page("/reputation/lien", "Lien et QR code d'avis", "reviews.view"),
     page("/referencement", "Référencement Google", "marketing.view", ["seo", "position sur google"]),
     page("/referencement/mots-cles", "Mots-clés Google", "marketing.view"),
@@ -243,6 +249,23 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/aide/applications", "Les applications ALTAIR", "dashboard.view", ["app store", "installer l'application"]),
   ],
 };
+
+/**
+ * Pages ouvertes à tous, même quand leur catégorie n'est pas dans le menu du compte : un chef de cuisine tapait « signaler une
+ * panne », « aide » ou « notifications » sans jamais voir la page (C08-297). Seule la panne demande un droit.
+ */
+const POUR_TOUS: ReadonlySet<string> = new Set([
+  "/maintenance/panne",
+  "/notifications",
+  "/ialtair",
+  "/aide",
+  "/aide/lexique",
+  "/aide/applications",
+]);
+export const pagesPourTous = (can: (permission: string) => boolean): readonly SubPage[] =>
+  Object.values(SUB_PAGES)
+    .flat()
+    .filter((p) => POUR_TOUS.has(p.href) && (p.permission === "dashboard.view" || can(p.permission)));
 
 /** Pages ajoutées d'une catégorie que ce compte peut ouvrir. */
 export const subPagesOf = (c: NavCategory, can: (permission: string) => boolean): readonly SubPage[] =>
