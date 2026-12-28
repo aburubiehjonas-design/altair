@@ -22,7 +22,8 @@ import {
   pendingCredits,
   recoveredCredits,
 } from "@/lib/services/purchasing/order-control";
-import { pennylaneInvoiceControl, supplierGaps } from "@/lib/services/purchasing/supplier-control";
+import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
+import { supplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays, Money } from "@/lib/finance";

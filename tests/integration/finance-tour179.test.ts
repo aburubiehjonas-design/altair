@@ -104,7 +104,59 @@ describe("Un mois fini dont les dernières ventes manquent", () => {
     expect(texte).toContain("Ventes reçues jusqu'au 10/12/2026 seulement.");
     expect(texte).toContain("1 690,00 €");
   });
+  it("demandé six mois plus tard, sans vente depuis, il le dit encore (C19-474)", async () => {
+    const { texte } = await poser("2027-07-01", "Résultat de décembre 2026");
+    expect(texte).toContain("Ventes reçues jusqu'au 10/12/2026 seulement.");
+  });
   it("un mois complet n'a pas cette phrase (C19-473)", async () => {
     expect((await poser("2027-01-04", "Résultat de novembre")).texte).not.toContain("Ventes reçues");
+  });
+});
+
+describe("Tour 182 : un montant par trimestre ou par semestre (C19-475)", () => {
+  // 110 € TTC par jour en 2025, 220 € en 2026, à 10 % : 10 € puis 20 € de TVA par jour.
+  it("« TVA par trimestre » : la TVA de chaque trimestre, et non les ventes", async () => {
+    const b = await poser("2026-12-01", "TVA par trimestre");
+    expect(b.titre).toBe("TVA des ventes, trimestre par trimestre");
+    expect(b.texte).toContain("Le trimestre le plus haut : 3e trimestre 2026, 1 840,00 €.");
+    expect(b.texte).toContain("Le plus bas : 1er trimestre 2026, 1 800,00 €.");
+    expect(b.tableau?.lignes.at(-1)?.[0]).toBe("4e trimestre 2026 (incomplet)");
+  });
+  it("« couverts par semestre » compare les semestres finis", async () => {
+    // 4 couverts par jour, 181 puis 184 jours.
+    const { texte } = await poser("2026-12-01", "Couverts par semestre");
+    expect(texte).toContain("Le semestre le plus haut : 2e semestre 2025, 736 couverts.");
+  });
+  it.each([
+    [["TVA par mois", "Et par trimestre ?"], "TVA des ventes, trimestre par trimestre"],
+    [["TVA de novembre", "Et par semestre ?"], "TVA des ventes, semestre par semestre"],
+    [["CA par trimestre", "Et la TVA ?"], "TVA des ventes, trimestre par trimestre"],
+    [["TVA par trimestre", "Et le CA ?"], "Ventes par trimestre"],
+    [["Couverts par mois", "Et par trimestre ?"], "Couverts, trimestre par trimestre"],
+    // C19-476 : « par mois » aussi garde son découpage.
+    [["Couverts par mois", "Et la TVA ?"], "TVA des ventes, mois par mois"],
+    [["CA par mois", "Et les couverts ?"], "Couverts, mois par mois"],
+    [["TVA par mois", "Et le CA ?"], "Ventes par mois"],
+  ])("%s", async (questions, titre) => {
+    expect((await poser("2026-12-01", ...questions)).titre).toBe(titre);
+  });
+  it("« par trimestre en 2025 », puis « et par semestre ? » : encore 2025", async () => {
+    const { texte } = await poser("2026-12-01", "TVA par trimestre en 2025", "Et par semestre ?");
+    expect(texte).toContain("2e semestre 2025, 1 840,00 €");
+    expect(texte).not.toContain("2026");
+  });
+  it("un trimestre sans ses dernières ventes n'est pas « le plus bas »", async () => {
+    const { texte } = await poser("2027-01-04", "TVA par trimestre");
+    expect(texte).toContain("Le plus bas : 1er trimestre 2026, 1 800,00 €.");
+    expect(texte).not.toContain("4e trimestre 2026");
+  });
+  it.each([
+    ["La TVA de chaque trimestre", "TVA des ventes, trimestre par trimestre"],
+    ["Couverts de chaque semestre", "Couverts, semestre par semestre"],
+    ["TVA de chaque mois", "TVA des ventes, mois par mois"],
+  ])("« %s » : le tableau, sans dire qu'il manque quelque chose (C19-477)", async (q, titre) => {
+    const b = await poser("2026-12-01", q);
+    expect(b.titre).toBe(titre);
+    expect(b.texte).not.toContain("isoler");
   });
 });

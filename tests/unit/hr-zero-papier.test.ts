@@ -10,7 +10,7 @@ import { renderPdf } from "@/lib/documents/pdf";
 import { dossierCompletion, dossierItems, type DossierInput } from "@/lib/team/dossier";
 import { finalSettlementDoc, settlementTotal } from "@/lib/team/templates";
 import { hm, monthDays, timesheetDays, timesheetTotals } from "@/lib/team/timesheet";
-import { nextReminderAt } from "@/lib/services/team/signatures";
+import { nextReminderAt } from "@/lib/services/team/signatures-rappels";
 import type { Employer, Person } from "@/lib/team/documents";
 import { testPng, testPngDataUrl } from "../fixtures/png";
 

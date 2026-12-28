@@ -10,7 +10,7 @@ import {
   listKnownDevices,
   noteLoginDevice,
 } from "@/lib/services/account/login-devices";
-import { inviteMember } from "@/lib/services/account/members";
+import { inviteMember } from "@/lib/services/account/members-invitations";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

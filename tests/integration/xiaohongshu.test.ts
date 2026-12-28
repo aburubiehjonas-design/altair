@@ -10,29 +10,29 @@ import {
   cancelXhsPost,
   listXhsCancelled,
   restoreXhsPost,
+  listXhsOlder,
+  listXhsPosts,
+  markXhsPublished,
+  markXhsScheduledThere,
+  readXhsPhoto,
+  saveXhsPost,
+  saveXhsStats,
+  snoozeXhsPost,
+  xhsCommentsSeen,
+  xhsCommentsToSee,
+  xhsFigures,
+  type XhsPostInput,
+} from "@/lib/services/marketing/xiaohongshu-publications";
+import {
   getXhsFacts,
   getXhsPost,
   getXhsProfile,
   linkXhsAccount,
-  listXhsOlder,
-  listXhsPosts,
-  xhsWarnings,
-  markXhsPublished,
-  markXhsScheduledThere,
-  prepareXhsPosts,
-  readXhsPhoto,
-  runXhsReminders,
-  saveXhsPost,
   saveXhsSettings,
-  saveXhsStats,
-  snoozeXhsPost,
   unlinkXhsAccount,
-  xhsCommentsSeen,
-  xhsCommentsToSee,
   xhsComposer,
-  xhsFigures,
-  type XhsPostInput,
 } from "@/lib/services/marketing/xiaohongshu";
+import { xhsWarnings, prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu-auto";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
@@ -424,6 +424,72 @@ describe("préparation automatique", () => {
       expect(await prepareXhsPosts(new Date("2027-02-08T09:00:00Z"))).toBe(1);
     } finally {
       await db.delete(schema.setMenus);
+    }
+  });
+  it("prix, menu ou adresse changés après la préparation : le texte chinois est faux, rien ne sonne (tour 190)", async () => {
+    const N = schema.setMenus,
+      R = schema.recipes,
+      E = schema.establishments;
+    const image = await photo(est, "Tartare de bœuf");
+    const [dish] = await db
+      .insert(R)
+      .values({ organizationId: A.org.id, name: "Tartare de bœuf", sellingPriceTtc: "19.00", createdBy: A.ctx.userId })
+      .returning({ id: R.id });
+    const lines = (unitPriceTtc: string) => [{ label: "Menu", description: null, unitPriceTtc, vatRate: "10" }];
+    const [menu] = await db
+      .insert(N)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        name: "Menu du marché",
+        category: "carte",
+        lines: lines("45.00"),
+        createdAt: later(1),
+      })
+      .returning({ id: N.id });
+    const [avant] = await db.select().from(E).where(eq(E.id, est));
+    await db.update(E).set({ addressLine: "1 rue Fictive", postalCode: "75001", city: "Paris" }).where(eq(E.id, est));
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoPhotos: true, autoMenus: true, autoReady: true }, NOW, undefined, {
+      weekdays: [5],
+    });
+    try {
+      expect(await prepareXhsPosts(later(2))).toBe(2);
+      const rows = await db.select().from(P).where(eq(P.establishmentId, est));
+      const of = (source: string) => rows.find((r) => r.source === source)!;
+      expect(of("photo").body).toContain("价格：19");
+      expect(of("menu").body).toContain("价格：45");
+      const said = async () => {
+        const w = await xhsWarnings(A.ctx, est, rows, later(2));
+        return [w.get(of("photo").id), w.get(of("menu").id)];
+      };
+      expect(await said()).toEqual([undefined, undefined]);
+      await db.update(R).set({ sellingPriceTtc: "21.00" }).where(eq(R.id, dish!.id));
+      await db
+        .update(N)
+        .set({ lines: lines("48.00") })
+        .where(eq(N.id, menu!.id));
+      expect(await said()).toEqual([expect.stringMatching(/Le prix/), expect.stringMatching(/Le prix/)]);
+      await runXhsReminders(of("photo").scheduledAt);
+      expect((await getXhsPost(A.ctx, of("photo").id)).status).toBe("a_valider");
+      await db.update(R).set({ sellingPriceTtc: "19.00" }).where(eq(R.id, dish!.id));
+      await db
+        .update(N)
+        .set({ lines: lines("45.00"), active: false })
+        .where(eq(N.id, menu!.id));
+      expect(await said()).toEqual([undefined, "Le menu annoncé n'est plus proposé."]);
+      await db.update(N).set({ active: true }).where(eq(N.id, menu!.id));
+      await db.update(E).set({ addressLine: "2 rue Fictive" }).where(eq(E.id, est));
+      expect(await said()).toEqual([expect.stringMatching(/adresse/), expect.stringMatching(/adresse/)]);
+    } finally {
+      await db
+        .update(E)
+        .set({ addressLine: avant!.addressLine, postalCode: avant!.postalCode, city: avant!.city })
+        .where(eq(E.id, est));
+      await db.delete(P);
+      await db.delete(N);
+      await db.delete(R).where(eq(R.id, dish!.id));
+      await db.delete(schema.mediaAssets).where(eq(schema.mediaAssets.id, image));
     }
   });
   it("congés allongés ou avancés après la préparation : dates chinoises devenues fausses, rien ne sonne (C04-372)", async () => {

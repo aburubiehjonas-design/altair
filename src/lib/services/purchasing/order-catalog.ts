@@ -32,7 +32,7 @@ import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
-import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { orderPack, type OrderPack } from "@/lib/purchasing/pack-count";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";

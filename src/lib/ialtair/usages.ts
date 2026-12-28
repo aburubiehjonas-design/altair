@@ -125,12 +125,130 @@ const USAGES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "cles?|clients?|livreu\\w+|artisans?|societe|salariee?s?|serveu\\w+|cuisini\\w+|frigo|four|chambre froide|congelateur|combien|ballon|vent|tempete|grele|orage|toilettes",
+      "clotur\\w*|cles?|clients?|livreu\\w+|artisans?|societe|salariee?s?|serveu\\w+|cuisini\\w+|frigo|four|chambre froide|congelateur|combien|ballon|vent|tempete|grele|orage|toilettes",
     ),
     dit: {
       titre: "Une porte ou une serrure forcée",
       texte:
         "C'est peut-être un vol. N'entrez pas seul : si quelqu'un peut être encore là, éloignez-vous et appelez le 17. Ne touchez à rien, ni à la serrure ni à la caisse, et prenez des photos. Portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Gardez les images des caméras. Faites poser une fermeture provisoire, et changer la serrure seulement après l'accord de l'assurance.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 150.
+  {
+    si: [
+      mots(
+        "(?:quels? salaires?|combien|quelle paie|a combien) (?:\\w+ ){0,4}(?:proposer|payer|paie|paye|offrir|donner)|salaire (?:\\w+ )?(?:conseille|minimum|minimal|de depart)|grille des salaires|minimum (?:pour|d) un",
+      ),
+      mots(
+        "(?:un|une|d un|d une|a un|a une) (?:nouveau |nouvelle |futur |future )?(?:cuisini\\w+|chef|cheffe|serveu\\w+|commis|plongeu\\w+|barman|barmaid|second|patissi\\w+|pizzaiolo|runner|receptionniste|manager)|(?:salaires?|grille) (?:\\w+ )?(?:cuisini\\w+|chef|serveu\\w+|commis|plongeu\\w+|barman)",
+      ),
+    ],
+    sauf: mots(
+      "heures?|extra|apprentie?|stagiaire|retard|acompte|amende|casse\\w*|ce mois|hier|semaine|dernier|facture",
+    ),
+    dit: {
+      titre: "Quel salaire proposer",
+      texte:
+        "Jamais moins que le SMIC, ni que le minimum de la convention des hôtels, cafés et restaurants pour son niveau et son échelon : une personne qualifiée est au-dessus du bas de la grille. Regardez les offres d'emploi du même poste dans votre quartier, et ce que gagne déjà votre équipe, pour rester juste. Comptez les cotisations, les repas et les heures supplémentaires dans votre budget. Demandez-moi « Combien coûte un salarié à 2 200 € brut ? » pour voir le coût. Je ne donne pas la paie d'une personne de l'équipe.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  // Relecture du 28/12 (CA15-254).
+  {
+    si: [
+      mots(
+        "(?:forcer?|obliger?|contraindre) (?:\\w+ ){0,3}(?:salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|extra|quelqu un|equipe|apprentie?) a (?:travailler|bosser|venir|rester|revenir)",
+      ),
+    ],
+    sauf: mots(
+      "dimanche|feries?|nuit|malade|maladie|arret|conges?|enceinte|greve|repos|mineure?|noel|heures? sup\\w*|combien",
+    ),
+    dit: {
+      titre: "Obliger un salarié à travailler",
+      texte:
+        "Vous fixez les horaires prévus par son contrat, publiés à l'avance : ne pas venir sans raison est une faute, et les heures non faites ne sont pas payées. Mais on ne force jamais quelqu'un sur place. Il peut refuser un jour de repos, un congé déjà accordé, un horaire hors contrat ou changé trop tard, un danger, et bien sûr pendant un arrêt. Demandez-lui d'abord pourquoi, notez les faits, et prenez conseil avant toute sanction.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 149.
+  {
+    si: [
+      mots("conges?"),
+      mots("(?:non|pas) (?:encore )?(?:pris|poses?|utilises?)|perd(?:re|u|us|ent)?|reporte\\w*|report"),
+      mots("perd(?:re|u|us|ent)?|report\\w*"),
+    ],
+    sauf: mots(
+      "combien|(?:un|une|son|sa|ses) (?:proche|pere|mere|fils|fille|mari|femme)|clients?|chiffre|argent|ventes?",
+    ),
+    dit: {
+      titre: "Des congés non pris",
+      texte:
+        "En principe, les congés non pris à la fin de la période sont perdus. Ils sont reportés si vous êtes d'accord, si votre convention ou un accord le prévoit, ou si la personne n'a pas pu les prendre à cause d'une maladie, d'un congé maternité ou d'adoption. Vous n'êtes pas obligé d'accepter un report, mais prévenez chacun assez tôt des jours qui lui restent, par écrit. Demandez-moi « Congés payés restants » pour voir les soldes.",
+      source: {
+        label: "Justice.fr, reporter ses congés non pris",
+        url: "https://www.justice.fr/fiche/salarie-reporter-jours-conges-non-pris-annee-suivante",
+      },
+      page: { href: "/equipe/conges", label: "Voir les congés" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|poulets?|volailles?|produits?|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|creme|oeufs?|moules|fruits de mer|plats?",
+      ),
+      mots(
+        "douteu\\w+|sent(?:ent)?(?: \\w+)? (?:fort|mauvais)|qui sent(?:ent)?|abimee?s?|perimee?s?|avariee?s?|tournee?s?",
+      ),
+      mots(
+        "(?:cuire|cuit|cuisson|cuisant|cuisiner|frire) (?:quand meme|suffit|bien|longtemps|tout de meme)|bien cuit\\w*",
+      ),
+    ],
+    sauf: mots("combien|clients?|prix"),
+    dit: {
+      titre: "Cuire un produit douteux",
+      texte:
+        "Non, jetez-le. La cuisson ne rattrape pas un produit abîmé : dans un poisson mal conservé, l'histamine rend malade et ni la cuisson ni la congélation ne la détruisent, d'après l'Anses. Notez la perte. S'il vient d'être livré, prenez une photo avec l'étiquette et demandez un avoir. Vérifiez aussi la température du frigo et les autres produits du même lot.",
+      source: {
+        label: "Anses, l'histamine dans le poisson",
+        url: "https://www.anses.fr/en/content/what-histamine-and-what-can-be-done-prevent-poisoning",
+      },
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
+      mots("oeufs?"),
+      mots(
+        "ou est ce que|(?:garde\\w*|range\\w*|stocke\\w*|conserve\\w*|met\\w*) (?:\\w+ ){0,3}(?:ou|comment|au frigo|au frais)|(?:ou|comment) (?:\\w+ ){0,4}(?:garde\\w*|range\\w*|stocke\\w*|conserve\\w*|mettre|mets)|(?:au frigo|au frais|dehors) ou",
+      ),
+    ],
+    sauf: mots("combien|crus?|veille|mayonnaise|mousse|achete\\w*|cherche"),
+    dit: {
+      titre: "Ranger les œufs",
+      texte:
+        "Au réfrigérateur, au frais du début à la fin, loin des produits prêts à manger : l'Anses les place dans la porte pour un frigo de maison. Gardez la boîte ou l'étiquette, pour la date et le numéro de lot. Jetez un œuf fêlé et lavez-vous les mains après les avoir touchés. Une préparation aux œufs crus, comme une mayonnaise, va dans la zone la plus froide. Votre plan de maîtrise sanitaire fixe vos propres règles.",
+      source: {
+        label: "Anses, ranger son réfrigérateur",
+        url: "https://www.anses.fr/fr/system/files/ANSES-12-DocLt-Refri.pdf?download=1",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vins?|bouteilles?|champagne"),
+      mots("au verre"),
+      mots("carte|propose\\w*|vend(?:re|s)|servir|mettre|mets"),
+    ],
+    sauf: mots("combien|prix|ventes?|vendue?s?|coute\\w*|marge"),
+    dit: {
+      titre: "Proposer un vin au verre",
+      texte:
+        "Oui, c'est une bonne façon d'écouler un vin que vous avez en quantité. Choisissez-en deux ou trois, faciles à accorder avec vos plats. Notez le jour d'ouverture sur la bouteille et fixez combien de jours vous la gardez. Écrivez sur la carte le prix et la contenance du verre. Regardez après deux semaines ce qui part et ce qui se jette. Demandez-moi « Quel prix pour un verre de vin ? » pour le tarif.",
       certitude: "partielle",
     },
   },
@@ -2615,7 +2733,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("(?:faire|lancer|proposer|ouvrir|commencer|demarrer) (?:\\w+ ){0,3}(?:livraison|uber eats|uber|deliveroo)"),
+      mots(
+        "(?:faire|lancer|proposer|ouvrir|commencer|demarrer|me lance|s inscrire|m inscrire|aller) (?:\\w+ ){0,3}(?:livraison|uber eats|uber|deliveroo|just eat)|(?:propose\\w*|demarche\\w*|contacte\\w*) (?:\\w+ ){0,3}(?:uber eats|uber|deliveroo|just eat)|(?:uber eats|uber|deliveroo|just eat) (?:\\w+ ){0,3}(?:propose|demarche|contacte)\\w*|(?:penses?|vaut le coup|interessant|bonne idee) (?:\\w+ ){0,4}(?:uber eats|uber|deliveroo|just eat)|(?:uber eats|uber|deliveroo|just eat) (?:\\w+ ){0,4}(?:penses?|vaut le coup|interessant|bonne idee)",
+      ),
     ],
     sauf: mots("combien|commande|fournisseur|livreur|jour de|quand|comment (?:noter|enregistrer)"),
     dit: {
@@ -5613,7 +5733,7 @@ const USAGES: readonly RegleDite[] = [
       mots("nettoy\\w*|nettoie\\w*|laver|degraiss\\w*|desinfect\\w*|degivr\\w*|ramon\\w*"),
     ],
     // La hotte a sa propre règle, plus précise.
-    sauf: mots("hottes?|hier|semaine derniere|ete|a t on|on a|j ai"),
+    sauf: mots("hottes?|(?<!lave )mains|hier|semaine derniere|ete|a t on|on a|j ai"),
     dit: {
       titre: "Fréquence de nettoyage",
       texte:
@@ -5810,7 +5930,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [mots("mains?"), mots("lave\\w*|laver|lavage|savon|desinfect\\w*")],
-    sauf: mots("combien|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
+    sauf: mots("combien(?! de fois)|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
     dit: {
       titre: "Le lavage des mains",
       texte:

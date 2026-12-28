@@ -129,3 +129,20 @@ export function splitSteps(text: string): { intro: string; steps: string[] } {
     steps: starts.map((x, i) => text.slice(x.from, starts[i + 1]?.at).trim()),
   };
 }
+
+/**
+ * Fin d'un refroidissement non conforme, à l'écran (C01-499) : champ encore vide, le refus dit d'abord pourquoi une action est
+ * demandée ; « dites en quelques mots ce qui a été fait » seul ne disait pas que le plat était encore trop chaud.
+ */
+export function refusFinRefroidissement(
+  ecrit: string,
+  r: { objectifAtteint: boolean; objectif: string; delai: string },
+): string | null {
+  const probleme = correctiveTextProblem(ecrit);
+  if (!probleme) return null;
+  if (ecrit.trim()) return `Action corrective : ${probleme}`;
+  const raison = r.objectifAtteint
+    ? `Le délai de ${r.delai} est dépassé`
+    : `Le plat n'est pas descendu sous ${r.objectif.replace(/[.,]0+$/, "").replace(".", ",")} °C`;
+  return `${raison} : pour terminer, écrivez ce que vous faites du produit (jeté, consommé tout de suite…).`;
+}

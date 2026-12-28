@@ -21,7 +21,8 @@ import {
   suspendOrganization,
 } from "@/lib/services/platform/platform";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
-import { MemberError, transferOwnershipByAltair } from "@/lib/services/account/members";
+import { MemberError } from "@/lib/services/account/members-commun";
+import { transferOwnershipByAltair } from "@/lib/services/account/members-transfert";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { setClientModules } from "@/lib/services/platform/platform-accounts";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";

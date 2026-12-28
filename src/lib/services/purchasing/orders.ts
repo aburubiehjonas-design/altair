@@ -18,7 +18,7 @@ import { D, Money, deliveryFee, allocate, formatEUR } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
-import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
+import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
 import { parisDate } from "@/lib/team/clock";

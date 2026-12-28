@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { offerPriceHistory, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerPriceHistory } from "@/lib/services/purchasing/supplier-offers-prix";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

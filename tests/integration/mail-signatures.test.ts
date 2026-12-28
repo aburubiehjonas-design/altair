@@ -5,7 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { seal } from "@/lib/auth/secret-box";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { inviteMember, resendInvite } from "@/lib/services/account/members";
+import { inviteMember, resendInvite } from "@/lib/services/account/members-invitations";
 import { createEmployee } from "@/lib/services/team/team";
 import { rectifyContract } from "@/lib/services/team/employee-file";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
@@ -24,21 +24,23 @@ import {
   saveMailSettings,
 } from "@/lib/services/core/mail";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
+import { SignatureError } from "@/lib/services/team/signatures-commun";
 import {
-  SignatureError,
   cancelSignature,
   listSignatures,
-  mySignatures,
-  refuseSignature,
   requestSignature,
   resendSignature,
-  runSignatureReminders,
+  signaturePdfForManager,
+} from "@/lib/services/team/signatures";
+import {
+  mySignatures,
+  refuseSignature,
   sendSignatureCode,
   signDocument,
   signatureDocument,
-  signaturePdfForManager,
   signatureView,
-} from "@/lib/services/team/signatures";
+} from "@/lib/services/team/signatures-signataire";
+import { runSignatureReminders } from "@/lib/services/team/signatures-rappels";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { mondayOf } from "@/lib/team/planning";
 import { accesArrete, connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";

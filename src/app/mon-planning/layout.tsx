@@ -10,7 +10,7 @@ import { ManifestSync } from "@/components/shell/manifest-sync";
 import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
-import { mySignatures } from "@/lib/services/team/signatures";
+import { mySignatures } from "@/lib/services/team/signatures-signataire";
 import { phoneClockOpen } from "@/lib/services/team/clock-telephone";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import Link from "next/link";

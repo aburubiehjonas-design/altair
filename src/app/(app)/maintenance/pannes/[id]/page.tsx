@@ -4,13 +4,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import {
-  MaintenanceError,
-  canCorrectIssue,
-  equipmentForCorrection,
-  issuesTakenBy,
-  listInterventions,
-} from "@/lib/services/compliance/maintenance";
+import { MaintenanceError } from "@/lib/services/compliance/maintenance";
+import { canCorrectIssue, equipmentForCorrection } from "@/lib/services/compliance/maintenance-signalements";
+import { issuesTakenBy, listInterventions } from "@/lib/services/compliance/maintenance-lecture";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { canSayStillBroken, issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";

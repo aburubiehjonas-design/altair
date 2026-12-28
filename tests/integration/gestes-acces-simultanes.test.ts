@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
-import { inviteMember, listMembers, memberResetLink, removeMember, resendInvite } from "@/lib/services/account/members";
+import { inviteMember, memberResetLink, resendInvite } from "@/lib/services/account/members-invitations";
+import { listMembers, removeMember } from "@/lib/services/account/members";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveMailSettings } from "@/lib/services/core/mail";
-import { anonymizeCustomer, createCustomer, setConsent, updateCustomer } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
+import { createCustomer, setConsent, updateCustomer } from "@/lib/services/reservations/customers";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess, revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { updateEmployer } from "@/lib/services/team/hr-documents";

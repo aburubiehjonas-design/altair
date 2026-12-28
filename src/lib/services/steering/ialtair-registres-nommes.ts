@@ -6,7 +6,7 @@ import { formatPhone } from "@/lib/contact";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { hygieneTrainingState } from "@/lib/haccp/personnel";
-import { formatTemperature } from "@/lib/haccp/rules";
+import { cleaningFrequencyLabel, formatTemperature, type ReceptionCategory } from "@/lib/haccp/rules";
 import { dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { ALIMENT } from "@/lib/ialtair/constats";
 import { periodeTexte } from "@/lib/ialtair/periode";
@@ -136,15 +136,42 @@ async function origine(d: Demande, nom: string): Promise<Bloc | null> {
   });
 }
 
+/** « Poisson », « viande » : une famille de la réception, que le nom du produit n'écrit pas (« Saumon »). */
+const FAMILLES: Partial<Record<string, ReceptionCategory>> = {
+  poisson: "poisson",
+  viande: "viande",
+  volaille: "volaille",
+  surgele: "surgele",
+  abat: "abats",
+};
+
 /** « La dernière livraison de Halles », « quelle température avait la livraison de Marée ? » (C01-415). */
 async function livraisons(d: Demande, nom: string | null, temperature: boolean): Promise<Bloc | null> {
   const p = relu(d);
-  const xs = await receptionLinesFor(
-    (await listReceptionControls(d.ctx, ids(d), p)).filter(
-      (x) => !x.control.cancelledAt && (!nom || correspond(x.control.supplierName, nom)),
-    ),
-  );
+  const tous = (await listReceptionControls(d.ctx, ids(d), p)).filter((x) => !x.control.cancelledAt);
+  const duFournisseur = nom ? tous.filter((x) => correspond(x.control.supplierName, nom)) : tous;
+  // C01-500 : « la dernière réception de poisson » nomme un produit ou une famille, pas un fournisseur.
+  const parProduit = !!nom && !duFournisseur.length;
+  const famille = nom ? FAMILLES[nom.replace(/s$/, "")] : undefined;
+  const xs = parProduit
+    ? (await receptionLinesFor(tous)).flatMap((x) => {
+        const lines = x.lines.filter((l) => l.category === famille || correspond(l.label, nom));
+        // Une autre marchandise du camion ne répond pas de celle-ci : seules les lignes nommées restent.
+        return lines.length ? [{ ...x, lines, control: { ...x.control, truckTemperature: null } }] : [];
+      })
+    : await receptionLinesFor(duFournisseur);
   const x = xs[0];
+  // « Dernière livraison de viande » sans réception contrôlée : les commandes reçues répondent encore.
+  if (!x && famille && (temperature || /(?<= |^)receptions?(?= |$)/.test(d.texte)))
+    return blocChiffres("haccp", d, null, {
+      titre: `Réceptions : ${nom}`,
+      texte: `Aucune réception de ${nom} n'est notée dans HACCP : ${periodeTexte(p)}.`,
+      chiffres: [],
+      certitude: "absente",
+      sources: ["HACCP › réceptions"],
+      aSavoir: nonLus(d),
+      liens: [lienSite(d, "/haccp/receptions", "Voir les réceptions")],
+    });
   if (!x) return null;
   const degres = (y: (typeof xs)[number]) =>
     [
@@ -155,7 +182,11 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
     c.decision === "refuse" ? "Refusée" : c.conform ? "Conforme" : "Non conforme";
   const lu = degres(x);
   return blocChiffres("haccp", d, null, {
-    titre: temperature ? "Température à la réception" : "Réceptions de ce fournisseur",
+    titre: temperature
+      ? "Température à la réception"
+      : parProduit
+        ? `Réceptions : ${nom}`
+        : "Réceptions de ce fournisseur",
     texte: temperature
       ? `${avecSite(d, x.establishmentName, x.control.supplierName)}, réception du ${quand(x.control.receivedAt)} : ${lu === "Donnée manquante" ? "aucune température n'est notée" : lu}.`
       : `${pluriel(xs.length, "réception notée", "réceptions notées")} : ${periodeTexte(p)}. La dernière : ${x.control.supplierName}, le ${quand(x.control.receivedAt)}, ${etat(x.control).toLowerCase()}.`,
@@ -281,6 +312,43 @@ async function poste(d: Demande, nom: string): Promise<Bloc | null> {
   return { ...b, texte: `${etat} ${b.texte}` };
 }
 
+/** « Avec quel produit nettoyer la hotte ? » : ce que le plan de nettoyage écrit pour ce poste (C01-494). */
+async function methode(d: Demande, nom: string): Promise<Bloc | null> {
+  const xs = (
+    await Promise.all(
+      lus(d).map(async (s) =>
+        (await cleaningPlan(d.ctx, s.id, { now: d.now })).flatMap((z) =>
+          z.tasks
+            .filter((t) => !t.archivedAt && (correspond(t.name, nom) || correspond(z.zone.name, nom)))
+            .map((t) => ({ s, t })),
+        ),
+      ),
+    )
+  ).flat();
+  const x = xs[0];
+  if (!x) return null;
+  const produitDe = (m: string | null) => m?.trim() || "Donnée manquante";
+  return blocChiffres("haccp", d, null, {
+    titre: `Plan de nettoyage : ${nom}`,
+    texte:
+      xs.length > 1
+        ? `${xs.length} postes du plan de nettoyage portent ce nom.`
+        : `${avecSite(d, x.s.name, x.t.name)} : ${cleaningFrequencyLabel(x.t.frequency).toLowerCase()}. ${x.t.method?.trim() ? `Produit et méthode : ${x.t.method.trim().replace(/\.$/, "")}.` : "Le produit n'est pas écrit dans le plan : ajoutez-le à ce poste."}`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › plan de nettoyage"],
+    ...(xs.length > 1
+      ? lignesDe(
+          xs.map(({ s, t }) => [avecSite(d, s.name, t.name), cleaningFrequencyLabel(t.frequency), produitDe(t.method)]),
+          ["Poste", "Fréquence", "Produit et méthode"],
+          "postes",
+        )
+      : {}),
+    aSavoir: ["Suivez le dosage écrit sur le bidon et ne mélangez jamais deux produits.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
+  });
+}
+
 export async function nomme(d: Demande, n: Nomme): Promise<Bloc | null> {
   switch (n.quoi) {
     case "refroidi":
@@ -295,6 +363,8 @@ export async function nomme(d: Demande, n: Nomme): Promise<Bloc | null> {
       return produit(d, n.nom, "date");
     case "poste":
       return poste(d, n.nom);
+    case "methode":
+      return methode(d, n.nom);
     default:
       return deLaPersonne(d, n.quoi);
   }

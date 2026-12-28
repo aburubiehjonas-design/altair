@@ -13,16 +13,15 @@ import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import {
   MAX_NOTE_PAGES,
-  SupplierControlError,
-  acknowledgeSupplierGaps,
   deliveryNoteControl,
-  pennylaneInvoiceControl,
   deliveryNotePages,
   readDeliveryNoteFile,
   scanDeliveryNote,
   removeDeliveryNoteScan,
-  supplierGaps,
 } from "@/lib/services/purchasing/supplier-control";
+import { SupplierControlError } from "@/lib/services/purchasing/supplier-control-commun";
+import { acknowledgeSupplierGaps, supplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
+import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";

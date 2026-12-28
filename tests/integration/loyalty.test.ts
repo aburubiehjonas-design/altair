@@ -3,7 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { anonymizeCustomer, createCustomer, mergeCustomers, setConsent } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
+import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
+import { mergeCustomers } from "@/lib/services/reservations/customers-doublons";
 import {
   adjustLoyalty,
   customerLoyalty,

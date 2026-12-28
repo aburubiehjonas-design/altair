@@ -17,7 +17,7 @@ import { failedByPage, failedPosts, postsToApprove } from "@/lib/services/market
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { acceptedNotBooked } from "@/lib/services/marketing/commercial";
 import { leadHref } from "@/lib/commercial/rules";
-import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
+import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu-publications";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
 import {
   bookingsWhileClosed,

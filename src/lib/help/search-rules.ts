@@ -206,6 +206,6 @@ export const dismisses = (asked: string): boolean =>
 
 /** « Bonjour », « aide moi », « je comprends rien » : la phrase entière, sans sujet. La personne ne sait pas par où commencer. */
 export const lostNewcomer = (asked: string): boolean =>
-  /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous|nou)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprend|comprends|sais|sai) (?:rien|pas)(?: du tout| a altair)?|je sais pas quoi faire|je ne sais pas quoi faire|je sai pas quoi faire|je suis nul(?:le)?(?: en informatique)?|c est trop complique|c est complique|bonjour|salut|bonsoir|coucou) $/.test(
+  /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous|nou)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprend|comprends|sais|sai) (?:rien|pas)(?: du tout| a altair)?|je sais pas quoi faire|je ne sais pas quoi faire|je sai pas quoi faire|je (?:suis|sui) nul(?:le)?(?: en informatique| avec (?:les ordinateurs?|l ordinateur|internet))?|c est (?:trop |tre |tres )?complique(?: pour moi)?|(?:je dois? faire|je doi faire|on fait|je fais|je fai) quoi|(?:je )?commence(?:r)? par (?:ou|quoi)|quoi faire(?: en premier)?|comment ca marche|bonjour|salut|bonsoir|coucou) $/.test(
     asked,
   );

@@ -13,8 +13,8 @@ import {
   addSafetyDevice,
   archiveSafetyDevice,
   restoreSafetyDevice,
-  safetyRegister,
-} from "@/lib/services/administratif/administratif-registre";
+} from "@/lib/services/administratif/administratif-registre-equipements";
+import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
 import { addRegisterEntry, restoreRegisterEntry } from "@/lib/services/compliance/registers";
 import { repondre } from "@/lib/services/steering/ialtair";

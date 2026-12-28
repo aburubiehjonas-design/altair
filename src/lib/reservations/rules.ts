@@ -2,6 +2,7 @@
  * Réservations (lot 6, étape 2) : statuts, provenances, créneaux et conversions d'heure de Paris.
  * Fonctions pures, partagées par le service et les écrans.
  */
+import { formatDiffere } from "@/lib/format/format-differe";
 import { isoWeekday } from "@/lib/ops/rules";
 
 export const RESERVATION_STATUSES = [
@@ -103,17 +104,19 @@ export function serviceWhen(s: { weekdays: readonly number[]; firstTime: string;
   return `${days}, de ${hourText(s.firstTime)} à ${hourText(s.lastTime)}`;
 }
 
+/** Préparé une fois : créé à chaque appel, il l'était 252 fois pour ouvrir Marketing du jour (C10-143). */
+const PARIS = formatDiffere("en-US", {
+  timeZone: "Europe/Paris",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 /** Décalage de Paris par rapport à UTC (en minutes) à un instant donné. */
 function parisOffset(at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Paris",
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(at);
+  const parts = PARIS.formatToParts(at);
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   return (
     (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - Math.floor(at.getTime() / 60000) * 60000) /

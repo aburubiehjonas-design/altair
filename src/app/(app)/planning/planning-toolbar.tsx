@@ -1,3 +1,4 @@
+import { suiteVue } from "@/lib/team/vue-planning";
 import { MonthInput } from "@/components/ui/month-input";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, PenLine, Printer } from "lucide-react";
@@ -15,6 +16,7 @@ import type { PlanningView } from "./view-data";
 export function PlanningToolbar({ v }: { v: PlanningView }) {
   const { scope, est, today, monday, vue, jour, w, canManage, teamFilter, eq, base, weekHref, c, weekLabel, hourBank } =
     v;
+  const memeVue = suiteVue(vue, jour);
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2" data-planning-toolbar>
@@ -25,10 +27,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
             options={scope.establishments.map((e) => ({ id: e.id, name: e.name }))}
             value={est.id}
             hrefFor={Object.fromEntries(
-              scope.establishments.map((e) => [
-                e.id,
-                `/planning?e=${e.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`,
-              ]),
+              scope.establishments.map((e) => [e.id, `/planning?e=${e.id}&semaine=${monday}${memeVue}`]),
             )}
           />
         )}
@@ -140,7 +139,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
             </Link>
             {canManage && (
               <Link
-                href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`}
+                href={`${base}&semaine=${monday}&panneau=suppression${memeVue}`}
                 scroll={false}
                 className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2"
               >
@@ -161,7 +160,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
             <div className="mt-1 border-t border-border pt-1">
               <p className="px-2.5 py-1 text-xs text-muted">Équipe affichée</p>
               <Link
-                href={`/planning?e=${est.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`}
+                href={`/planning?e=${est.id}&semaine=${monday}${memeVue}`}
                 aria-current={!teamFilter ? "page" : undefined}
                 className={cn("block rounded-lg px-2.5 py-1.5 hover:bg-surface-2", !teamFilter && "font-semibold")}
               >
@@ -170,7 +169,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
               {w.teams.map((t) => (
                 <Link
                   key={t}
-                  href={`/planning?e=${est.id}&semaine=${monday}&equipe=${encodeURIComponent(t)}${vue !== "semaine" ? `&vue=${vue}` : ""}`}
+                  href={`/planning?e=${est.id}&semaine=${monday}&equipe=${encodeURIComponent(t)}${memeVue}`}
                   aria-current={teamFilter === t ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-surface-2",

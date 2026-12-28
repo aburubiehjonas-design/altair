@@ -16,15 +16,7 @@ import {
   hasPermission,
   type AccessContext,
 } from "@/lib/auth/permissions";
-import {
-  GoogleError,
-  isLocationName,
-  listAccounts,
-  listLocations,
-  mapReview,
-  type GoogleFetcher,
-  type GoogleLocation,
-} from "@/lib/google/business";
+import { GoogleError, isLocationName, mapReview, type GoogleFetcher, type GoogleLocation } from "@/lib/google/business";
 import { locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -67,6 +59,13 @@ import {
   forgetSyncedReviews,
   releaseGooglePostData,
 } from "@/lib/services/marketing/google-review-cleanup";
+import {
+  memeFiche,
+  reglagesSuivis,
+  retrouverFiche,
+  suivreAdresses,
+  toutesLesFiches,
+} from "@/lib/services/marketing/google-fiche-deplacee";
 import { recheckListingPhotos } from "@/lib/services/marketing/google-listing-photos";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { recordGoogleRating } from "@/lib/services/marketing/review-platforms";
@@ -152,18 +151,7 @@ export async function listGoogleLocations(
   assertPermission(ctx, "connect.manage");
   await requireConnected(ctx, dbx);
   const token = await accessToken(ctx.organizationId, dbx, f, now);
-  const out: GoogleLocation[] = [];
-  let refused: unknown = null;
-  for (const a of await listAccounts(token, f)) {
-    try {
-      out.push(...(await listLocations(token, a.name, f)));
-    } catch (e) {
-      if (!(e instanceof GoogleError)) throw e;
-      refused = e;
-      skipped.push(a.accountName ?? a.name);
-    }
-  }
-  if (!out.length && refused) throw refused;
+  const out = await toutesLesFiches(token, f, skipped);
   // Une même fiche vue par deux comptes (personnel et groupe) n'apparaît qu'une fois : celle déjà choisie, sinon la première.
   const used = new Set((await establishmentConnections(ctx.organizationId, dbx)).map(locationOf));
   const byId = new Map<string, GoogleLocation>();
@@ -216,13 +204,10 @@ async function setEstablishmentLocationUneFois(
     const before = await establishmentConnection(ctx.organizationId, establishmentId, tx);
     const prev = locationOf(before);
     // Même fiche choisie à nouveau : ses chiffres et sa note restent affichés, elle est seulement relue.
-    const kept =
-      loc && prev === loc.locationName ? ((before!.publicConfig ?? {}) as GoogleEstConfig) : { lastSync: null };
+    const same = !!loc && memeFiche(prev, loc.locationName);
     const publicConfig: GoogleEstConfig = loc
       ? {
-          ...kept,
-          accountName: loc.accountName,
-          locationName: loc.locationName,
+          ...reglagesSuivis(same ? ((before!.publicConfig ?? {}) as GoogleEstConfig) : { lastSync: null }, loc),
           title: loc.title,
           address: loc.address,
           reviewUri: loc.reviewUri,
@@ -246,7 +231,10 @@ async function setEstablishmentLocationUneFois(
       publicationsCancelled = 0,
       postsCancelled = 0,
       postAutopublishReset = 0;
-    if (prev && prev !== locationName) {
+    // Même fiche passée sous un autre compte Google : rien n'est perdu, seules les adresses gardées suivent (C21-277).
+    if (same && prev !== loc!.locationName)
+      await suivreAdresses(tx, ctx.organizationId, establishmentId, prev!, loc!.locationName);
+    if (prev && prev !== locationName && !same) {
       // La publication automatique a été confirmée pour l'ancienne fiche : elle ne vaut pas pour une autre fiche (ni après
       // un « délier puis relier »). Publications ouvertes annulées et réglage effacé AVANT d'oublier les avis, pour qu'aucun
       // historique relu ensuite ne soit publié sans nouvelle confirmation.
@@ -353,7 +341,7 @@ export async function syncGoogleReviews(
       dbx,
       f,
     );
-    const { items, rating, insights, insightsError, backfillToken, backfillDone, backfillError, backfillFailures } = lu;
+    const { items, rating, insights, insightsError, backfillToken } = lu;
     let { insightsRefresh } = lu;
     result.truncated = !!backfillToken;
     const mapped = items.map(mapReview);
@@ -419,9 +407,10 @@ export async function syncGoogleReviews(
             insightsError,
             insightsRefresh,
             backfillToken,
-            backfillDone,
-            backfillError,
-            backfillFailures,
+            backfillDone: lu.backfillDone,
+            backfillError: lu.backfillError,
+            backfillFailures: lu.backfillFailures,
+            backfillCheckedAt: lu.backfillCheckedAt,
             accessAlertAt: null,
             // Fiche renommée ou déplacée sur Google (tour 81) : ALTAIR gardait le nom et l'adresse du jour de la liaison.
             ...(insights?.info?.title ? { title: insights.info.title } : {}),
@@ -445,10 +434,16 @@ export async function syncGoogleReviews(
     const error = safeError(e);
     if (e instanceof ListingChangedError) return { ...result, error };
     if (!(e instanceof GoogleError)) console.error("[google] synchronisation", establishmentId, e);
+    if (refusDurable(e) && (await retrouverFiche(conn, ctx.userId, now, dbx, f)))
+      return syncGoogleReviews(ctx, establishmentId, now, dbx, f);
     await noterErreur(e, error, { ctx, conn, location, establishmentId, result, now, dbx });
     return { ...result, error };
   }
 }
+
+/** Droits retirés sur la fiche, ou fiche introuvable à cette adresse : réessayer ne suffit pas. */
+const refusDurable = (e: unknown) =>
+  e instanceof GoogleError && ((e.code === "no_access" && e.detail === "rights") || e.status === 404);
 
 /** L'erreur reste sur CETTE fiche : un refus de Google sur une fiche (ou un quota passager) ne coupe jamais les autres
  * établissements ni la connexion du compte. Seul un accès retiré par Google (`invalid_grant`) met le compte en erreur.
@@ -476,7 +471,7 @@ async function noterErreur(
 ) {
   const prev = (conn.publicConfig ?? {}) as GoogleEstConfig;
   // Refus durable (droits, fiche introuvable) : les personnes qui gèrent les connexions sont prévenues une seule fois.
-  const lasting = e instanceof GoogleError && ((e.code === "no_access" && e.detail === "rights") || e.status === 404);
+  const lasting = refusDurable(e);
   const alert = lasting && !prev.accessAlertAt;
   await dbx.transaction(async (tx) => {
     const [mine] = await tx.select().from(C).where(eq(C.id, conn.id)).for("update");

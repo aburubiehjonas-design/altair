@@ -410,6 +410,18 @@ describe("registres remplis", () => {
       );
     });
   });
+  it("le produit et la fréquence écrits au plan de nettoyage (C01-494)", async () => {
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Pâtisserie" });
+    await saveCleaningTask(A.ctx, null, {
+      zoneId: zone.id,
+      name: "Laminoir",
+      frequency: "semaine",
+      method: "Dégraissant alimentaire, rinçage",
+    } as never);
+    const b = await dire("Avec quel produit nettoyer le laminoir ?");
+    expect(b.titre).toBe("Plan de nettoyage : laminoir");
+    expect(b.texte).toContain("chaque semaine. Produit et méthode : Dégraissant alimentaire, rinçage.");
+  });
   it("la durée d'une panne de froid vient des relevés, par appareil (C01-484)", async () => {
     const armoire = await saveEquipment(A.ctx, null, {
       establishmentId: est,
@@ -655,6 +667,18 @@ describe("registres remplis", () => {
       );
       // Un produit jamais noté suit son chemin habituel : rien n'est inventé.
       expect((await dire("Quel fournisseur a livré le caviar ?")).titre).not.toBe("Fournisseur de ce produit");
+    });
+    it("les réceptions d'un produit ou d'une famille, et la congélation sans registre (C01-500, C01-502)", async () => {
+      const lait = await dire("Les dernières réceptions de beurre");
+      expect(lait.titre).toBe("Réceptions : beurre");
+      expect(lait.texte).toMatch(/^1 réception notée/);
+      expect((await dire("La livraison de volaille était à quelle température ?")).texte).toMatch(
+        /^Aucune réception de volaille n'est notée/,
+      );
+      for (const q of ["Qu'est-ce qu'on a congelé ?", "On a congelé quoi hier ?"])
+        expect((await dire(q)).titre).toBe("Produits congelés sur place");
+      expect((await dire("Quel jour on a eu le plus d'écarts ?")).titre).toBe("Écarts par jour");
+      expect((await dire("Combien de lots avons-nous ?")).titre).toBe("Vos lots");
     });
     it("la fin et le contact d'un contrat (C01-416)", async () => {
       expect((await dire("Le contrat du labo se termine quand ?")).texte).toBe(

@@ -69,15 +69,42 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Quelles analyses étaient mauvaises ?", "les dernieres analyses conformes"],
     ["Qui a fermé l'écart ?", "les ecarts clos"],
     ["Quand on a clos les écarts hier ?", "les ecarts clos hier"],
-  ])("tours 119 à 121 (C01-458 à C01-482) : %s", (q, attendu) => {
+    ["Quelle sonde est tombée en panne cette semaine ?", "les sondes marchent"],
+    ["Combien de pannes de froid ce mois-ci ?", "combien de temps a dure la panne de froid ce mois ci"],
+    ["On a eu combien d'écarts ce mois-ci par rapport au mois dernier ?", "combien d ecarts par mois"],
+    ["Résume-moi l'hygiène de la semaine", "bilan haccp de la semaine"],
+    ["Quel fournisseur livre trop chaud ?", "quelles livraisons ont ete refusees"],
+    ["Combien de relevés en retard hier ?", "on a oublie les releves hier"],
+    ["Quel poste est le plus souvent oublié au nettoyage ?", "on a oublie des nettoyages ce mois ci"],
+    ["Quel frigo chauffe le plus ?", "quel frigo a eu le plus de releves hors limites"],
+    ["La sonde de cuisson est étalonnée ?", "quels thermometres sont a verifier"],
+    ["On a jeté combien de kilos cette semaine ?", "qu est ce qu on a jete cette semaine"],
+    ["Montre les photos d'étiquettes d'hier", "les etiquettes faites hier"],
+    ["Quand est-ce qu'il faut refaire le PMS ?", "le pms est a jour"],
+    ["Quand refaire le PMS ?", "le pms est a jour"],
+    ["Le PMS est à refaire quand ?", "le pms est a jour"],
+    ["Qu'est-ce qui est en cours de décongélation ?", "quels produits decongelent"],
+    ["Qui a fait la plonge hier ?", "qui a nettoye la plonge hier"],
+    ["Quels plats refroidissent trop lentement ?", "quels refroidissements ont ete rates"],
+    ["Le contrôle de l'hygiène c'est quand ?", "le controle d hygiene c est quand"],
+    ["Combien de lots de saumon ?", "quels lots de saumon a t on recus"],
+    ["On a fait la réception ce matin ?", "combien de receptions controlees ce matin"],
+    ["Les produits à consommer demain", "quels produits expirent demain"],
+    ["Quels produits à consommer rapidement ?", "quels produits expirent demain"],
+    ["Quelle température pour la soupe au service ?", "a quelle temperature servir un plat chaud"],
+    ["Les huiles usagées sont collectées quand ?", "que faire des huiles usagees"],
+    ["Est-ce que j'ai le droit de resservir le pain ?", "on peut resservir le pain des tables"],
+  ])("tours 119 à 128 (C01-458 à C01-503) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();
   });
-  it.each(["Des rappels à faire aux clients ?", "Combien de personnes ce soir ?", "Le contrôle Urssaf c'est quand ?"])(
-    "ne touche pas : %s",
-    (q) => expect(clair(q)).toBeNull(),
-  );
+  it.each([
+    "Des rappels à faire aux clients ?",
+    "Combien de lots de saumon rappelés ?",
+    "Combien de personnes ce soir ?",
+    "Le contrôle Urssaf c'est quand ?",
+  ])("ne touche pas : %s", (q) => expect(clair(q)).toBeNull());
   it.each(["aujourd'hui", "ce matin", "ce midi", "ce soir", "hier"])(
     "combien de relevés %s : les températures, jamais les tâches du jour (C01-449)",
     (jour) => {

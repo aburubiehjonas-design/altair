@@ -324,6 +324,39 @@ const REGLES: readonly RegleDite[] = [
     },
   },
   {
+    // Dit par la personne qui les porte : « mes chaussures sont usées », « j'ai reçu quels équipements ? » (C06-369).
+    si: [
+      /^(?:je (?:veux|voudrais)|j ai besoin|il me faut|j ai pas|je n ai pas|mes|j ai (?:recu|eu) quels?|quels?) /,
+      mots(
+        "gants? (?:de )?(?:anti ?coupures?|thermiques?)|chaussures|equipements? de protection|epi|(?:recu|eu) quels? equipements?|quels? equipements? j ai (?:recu|eu)",
+      ),
+      mots(
+        "je (?:veux|voudrais)|besoin|il me faut|j ai pas|n ai pas|usee?s?|trouee?s?|abimee?s?|glissent|cassee?s?|trop (?:petit|grand)\\w*|(?:recu|eu) quels?|j ai (?:recu|eu)",
+      ),
+    ],
+    sauf: mots(
+      "commander|acheter|vendre|combien|prix|fournisseurs?|pannes?|frigos?|fours?|numero|salariee?s?|entretien|garantie",
+    ),
+    dit: {
+      titre: "Vos équipements de protection",
+      texte:
+        "L'employeur les fournit gratuitement et les remplace quand ils sont usés. Demandez-les à la direction avant de refaire une tâche qui coupe, brûle ou glisse. Chaque remise se note au registre de sécurité : c'est là que la direction voit ce que vous avez déjà reçu. Source : INRS.",
+      source: { label: "INRS, protection individuelle", url: "https://www.inrs.fr/demarche/protection-individuelle" },
+      page: { href: "/administratif/securite#equipements", label: "Noter une remise" },
+    },
+  },
+  {
+    si: [
+      /^(?:quels? sont )?(?:les |quels? )?(?:risques?|dangers?) (?:(?:de|a|sur|pour) mon (?:poste|travail|metier)|(?:au|de) (?:mon )?poste)$|^ou (?:puis je |je peux |est ce que je peux )?(?:lire|voir|consulter|trouver) (?:le )?(?:document unique|duerp)$/,
+    ],
+    dit: {
+      titre: "Les risques de votre poste",
+      texte:
+        "Ils sont écrits dans le document unique (DUERP) de votre restaurant, avec ce qui est prévu pour vous protéger. Chaque salarié a le droit de le lire. Dans Mon espace, page Documents, touchez « Risques au travail » : c'est la dernière version publiée. La ligne n'y est pas ? Demandez le document à la direction.",
+      page: { href: "/mon-planning/documents", label: "Ouvrir mes documents" },
+    },
+  },
+  {
     si: [mots("harcel\\w*")],
     sauf: mots("combien|clients?|fournisseurs?|telephoni\\w*|demarch\\w*|appels?|avis"),
     dit: {

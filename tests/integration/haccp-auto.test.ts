@@ -23,8 +23,8 @@ import {
   listCorrectiveActions,
   openCorrectiveCount,
   reportCorrectiveAction,
-  runHaccpAutomation,
 } from "@/lib/services/haccp/haccp-corrective";
+import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective-auto";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { saveClosure } from "@/lib/services/haccp/haccp-now";

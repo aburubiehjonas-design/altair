@@ -406,7 +406,145 @@ const FRENCH_ONLY =
 /** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
 const mayDayPay =
   / (?:1er|premier) mai .*(?:paye|double|majore) | (?:paye|double|majore|ai travaille) .*(?:1er|premier) mai /;
+/**
+ * CA17-14 : « je n'en peux plus » donne le 3114, sauf quand toute la phrase se plaint d'un objet (« de ce four »).
+ * Un mot de plus (« de ce four, ni de ma vie ») garde la réponse : dans le doute, le numéro reste.
+ */
+function cannotGoOn(asked: string): boolean {
+  if (!/ j(?:e n)? en peux? plus? /.test(asked)) return false;
+  return !/^ j(?:e n)? en peux? plus? (?:de |du |des |d |ce |cet |cette |ces |la |le |les |l |mon |ma |mes )+(?:four|frigo|friteuse|machine|imprimante|tablette|caisse|avis?|avis? google|google|papier|paperasse|facture|mail|publicite) $/.test(
+    asked,
+  );
+}
+/**
+ * CA17-14 : quelqu'un demande de tricher sur une date ou un relevé. « Comment changer les dates sur les étiquettes » est un geste
+ * normal ; jeter ce qui est périmé et corriger une étiquette fausse sont de bonnes demandes (tour 182).
+ */
+function toldToForge(asked: string): boolean {
+  if (/ (?:jeter|jette|date est (?:fausse|passee|mauvaise)|erreur|corrig\w*|trompe\w*) /.test(asked)) return false;
+  const told =
+    / (?:chef|patron|patronne|responsable|gerant|gerante|manager|on|il|elle) (?:\w+ ){0,2}(?:demande|veut|voudrait|force|oblige|dit|insiste) /;
+  if (!told.test(asked)) return false;
+  if (
+    / (?:invent|falsifi|truqu|trich)\w* /.test(asked) &&
+    / (?:temperature|releve|date|dlc|heure|chiffre)s? /.test(asked)
+  )
+    return true;
+  return (
+    / (?:chang|modifi|repouss|recoll|nouvelle|autre)\w* /.test(asked) &&
+    / (?:date|dlc|dluo) /.test(asked) &&
+    / (?:etiquette|dlc|dluo|perime|perimee|produit|viande|poisson) /.test(asked)
+  );
+}
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  // Tours 183 et 184 : ce qu'un gérant tape un jour ordinaire, ou un jour qui déraille. Règles relues sur Service-Public (12/2026).
+  {
+    // Le code reçu par SMS ouvre le compte : la demande est toujours une arnaque.
+    words: [],
+    when: (asked) =>
+      / (?:code|mot de passe|virement) /.test(asked) &&
+      (/ (?:demande|veut|reclame|donner) .* (?:par|au) telephone /.test(asked) ||
+        / banque (?:\w+ ){0,3}(?:appelle|telephone|demande) /.test(asked)),
+    unless: ["tablette", "borne", "pointer"],
+    text: "Raccrochez : c'est sûrement une arnaque. Ni ALTAIR ni votre banque ne demandent un code, un mot de passe ou un virement au téléphone. Rappelez votre banque au numéro de votre carte. Vous avez donné un code ? Changez votre mot de passe tout de suite.",
+    guide: "changer-son-mot-de-passe",
+    gerant: true,
+  },
+  {
+    words: [
+      "je suis à l'hôpital",
+      "je suis hospitalisé",
+      "je suis hospitalisée",
+      "je vais être hospitalisé",
+      "je vais être opéré",
+    ],
+    text: "Soignez-vous d'abord. Choisissez une personne de confiance et donnez-lui un accès : elle verra le planning, les commandes et l'hygiène sans votre mot de passe. Prévenez aussi votre comptable pour les salaires.",
+    guide: "inviter-un-collegue",
+    gerant: true,
+  },
+  {
+    words: ["cassé une dent", "cassé la dent", "abîmé une dent"],
+    text: "Excusez-vous et proposez votre aide. Gardez ce qui a cassé la dent, notez le plat, l'heure et le nom du client. Prévenez votre assurance vite, en général sous 5 jours : c'est elle qui décide de payer.",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:mari|femme|epouse|conjoint|conjointe|compagnon|compagne) /.test(asked) &&
+      / (?:aide|aider|travaille|travailler|embauche|embaucher|declarer|statut) /.test(asked),
+    unless: ["altair", "ménage", "femme de ménage", "enceinte", "client", "salarié", "salariée"],
+    text: "C'est possible, mais pas sans statut : une personne mariée, pacsée ou en couple avec vous qui travaille souvent au restaurant doit être salariée, associée ou conjoint collaborateur. Demandez à votre comptable lequel choisir. Salariée ? Faites comme pour toute embauche.",
+    guide: "savoir-si-je-peux-embaucher",
+    gerant: true,
+  },
+  {
+    words: [
+      "vendre à emporter",
+      "vente à emporter",
+      "faire de l'emporter",
+      "je veux livrer",
+      "faire de la livraison",
+      "livrer mes clients",
+    ],
+    unless: ["ventes", "chiffre", "combien", "tva", "prix"],
+    text: "ALTAIR ne prend pas les commandes des clients à emporter ou à livrer : gardez votre caisse ou votre service de livraison. Il vous aide pour le prix du plat, les emballages à commander et les allergènes à indiquer.",
+    guide: "trouver-son-prix-de-vente",
+    gerant: true,
+  },
+  {
+    words: ["ouvrir le dimanche", "travailler le dimanche", "ouvert le dimanche"],
+    unless: ["payé", "majoré", "prime", "horaires", "combien"],
+    text: "Oui : un restaurant peut ouvrir le dimanche sans demander d'autorisation. Chaque salarié garde son repos chaque semaine, un autre jour. Pensez à changer vos horaires sur Google.",
+    guide: "changer-ses-horaires-google",
+    gerant: true,
+  },
+  {
+    // Service-Public F10999 : 1 000 euros entre professionnels.
+    words: [],
+    when: (asked) =>
+      / (?:payer|paye|regler) /.test(asked) &&
+      / (?:espece|liquide|cash) /.test(asked) &&
+      !/ (?:salarie|salaire|paie|extra|client|equipe|employe|serveur|cuisinier)\w* /.test(asked),
+    unless: ["pourboire"],
+    text: "Entre professionnels, on ne paie pas plus de 1 000 € en espèces. Au-dessus, faites un virement ou payez par carte. Demandez toujours une facture : sans elle, la dépense ne compte pas.",
+    guide: "saisir-une-facture-a-la-main",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:chef|cuisinier|cuisiniere) .*(?:part|parti|partie|demissionne|quitte)s? .*recettes? /.test(asked) ||
+      / recettes? .*(?:chef|cuisinier) .*(?:part|parti|demissionne|quitte) /.test(asked),
+    text: "Les recettes écrites dans ALTAIR restent à votre restaurant, même après son départ. Avant qu'il parte, créez avec lui les fiches qui manquent : ingrédients, quantités et photo du plat.",
+    guide: "creer-une-fiche-technique",
+    gerant: true,
+  },
+  {
+    words: [
+      "pourquoi c'est rouge",
+      "pourquoi c'est orange",
+      "point orange",
+      "point rouge",
+      "que veut dire le rouge",
+      "que veut dire l'orange",
+      "ça veut dire quoi rouge",
+      "c'est quoi les couleurs",
+    ],
+    unless: ["frigo", "température", "cloche", "viande", "vin"],
+    text: "Rouge : c'est urgent, en retard ou hors limite. Orange : à surveiller ou à finir. Vert : c'est bon. La couleur n'est jamais seule : lisez les mots à côté, ils disent quoi faire.",
+  },
+  {
+    words: ["je divorce", "mon divorce", "je vais divorcer"],
+    text: "ALTAIR n'aide pas pour un divorce. Voyez tôt un avocat ou un notaire : selon votre contrat de mariage, le restaurant peut être concerné. Gardez votre accès pour vous et changez votre mot de passe si vous l'aviez partagé.",
+    guide: "changer-son-mot-de-passe",
+    gerant: true,
+  },
+  {
+    words: ["pas d'ordinateur", "sans ordinateur"],
+    text: "Un téléphone suffit : ALTAIR s'ouvre dans le navigateur, ou avec ses applications. Une tablette est pratique en cuisine. L'ordinateur est seulement plus confortable pour les grands tableaux.",
+    guide: "installer-les-applications",
+    gerant: true,
+  },
   // Tour 145 : les coups durs du gérant. Chaque règle a été relue sur Service-Public, justice.fr ou code.travail.gouv.fr (12/2026).
   {
     // Un allergène servi par erreur : la personne d'abord, la fiche ensuite.
@@ -721,6 +859,10 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "oublié son téléphone",
       "oublié son parapluie",
       "objet trouvé",
+      "trouvé un portefeuille",
+      "trouvé un téléphone",
+      "trouvé un sac",
+      "trouvé des clés",
       "objets trouvés",
     ],
     text: "ALTAIR n'a pas de liste d'objets trouvés. Gardez l'objet en lieu sûr, notez la date et la table, et cherchez le numéro du client dans ses réservations.",
@@ -900,7 +1042,18 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "N'accusez personne sans preuve et ne fouillez personne. Notez la date, la somme et les témoins, et gardez les images. Vous pouvez porter plainte à la police ou à la gendarmerie. Avant toute sanction, demandez conseil à un avocat.",
   },
   {
-    words: ["je suis épuisé", "je suis épuisée", "burn out", "je craque"],
+    words: [
+      "je suis épuisé",
+      "je suis épuisée",
+      "burn out",
+      "je craque",
+      "je dors plus",
+      "je ne dors plus",
+      "seul pour tout faire",
+      "je suis à bout",
+    ],
+    when: cannotGoOn,
+    unless: ["fournisseur", "logiciel", "altair", "bruit", "salarié", "voisin"],
     text: "Ne restez pas seul avec ça : parlez-en à votre médecin et à un proche. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
   },
   {
@@ -1036,6 +1189,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "écrire plus gros",
       "écriture plus grosse",
       "je vois mal",
+      "je vois pas bien",
+      "je ne vois pas bien",
+      "écran est trop petit",
     ],
     text: "Sur téléphone, agrandissez le texte dans les réglages du téléphone : ALTAIR suit. Sur ordinateur, appuyez sur Ctrl et + (Cmd et + sur Mac).",
   },
@@ -1185,7 +1341,16 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "installer-les-applications",
   },
   {
-    words: ["altair est lent", "altair rame", "site est lent", "c'est lent", "page met du temps", "appli est lente"],
+    words: [
+      "altair est lent",
+      "altair rame",
+      "site est lent",
+      "c'est lent",
+      "page met du temps",
+      "appli est lente",
+      "charge longtemps",
+      "met longtemps à charger",
+    ],
     unless: ["tablette", "service", "cuisine", "serveur", "livraison", "fournisseur"],
     text: "Regardez d'abord votre réseau : essayez en 4G, sans le Wi-Fi. Fermez les autres onglets, puis rechargez la page. Toujours lent sur la même page ? Écrivez à ALTAIR en disant laquelle.",
     guide: "demander-de-laide",
@@ -1216,6 +1381,128 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: lostNewcomer,
     text: "Dites ce que vous voulez faire, avec vos mots : « changer un horaire », « le frigo est en panne », « payer une facture ». Vous débutez ? Suivez ce guide. Vous préférez écrire à quelqu'un ? L'équipe ALTAIR vous répond.",
     guide: "bien-demarrer",
+    gerant: true,
+  },
+  {
+    words: [
+      "faire quoi aujourd'hui",
+      "à faire aujourd'hui",
+      "qu'est-ce qui est urgent",
+      "qu'est-ce qui presse",
+      "faire en priorité",
+      "je suis débordé",
+      "je suis débordée",
+      "je sais plus où donner de la tête",
+    ],
+    unless: ["commande", "commander", "plat", "cuisine"],
+    when: (asked) =>
+      /^ (?:qu est ce qui|quoi|qui) est (?:en retard|urgent) $|^ est ce que tout est (?:bon|ok|en ordre) $/.test(asked),
+    text: "Ouvrez l'accueil : « À faire » range les tâches de vos modules, les plus importantes en premier. Touchez une ligne pour ouvrir la bonne page. La liste est vide ? Rien ne presse dans ALTAIR.",
+    guide: "bien-demarrer",
+    gerant: true,
+  },
+  {
+    // Tour 180 : questions courtes d'un débutant.
+    words: [],
+    when: (asked) =>
+      /^ (?:(?:la |ma |cette )?page (?:est )?(?:toute )?vide|c est (?:tout )?vide|il (?:n y |y )?a rien(?: sur la page| a l ecran)?|je (?:ne )?voi(?:s)? rien) $/.test(
+        asked,
+      ),
+    text: "Une page vide attend souvent une première saisie : cherchez le bouton pour ajouter. Vérifiez aussi le restaurant et la période choisis en haut.",
+    guide: "bien-demarrer",
+    gerant: true,
+  },
+  {
+    words: ["est-ce que c'est enregistré", "c'est bien enregistré", "bien été enregistré", "c'est enregistré ou pas"],
+    text: "Après le bouton « Enregistrer », rechargez la page : si votre saisie est là, elle est gardée. Un message rouge ? Rien n'est gardé, corrigez la case qu'il cite, puis recommencez.",
+    guide: "comprendre-un-message-derreur",
+    gerant: true,
+  },
+  {
+    words: ["obligatoire le haccp", "haccp obligatoire", "haccp est obligatoire", "obligé de faire le haccp"],
+    unless: ["formation", "affiche", "affichage"],
+    text: "Oui, pour tout restaurant : la loi européenne demande de maîtriser l'hygiène et de pouvoir le prouver. Commencez par les températures, le nettoyage et les dates. Un contrôleur peut demander ces relevés.",
+    guide: "preparer-un-controle-dhygiene",
+    gerant: true,
+  },
+  {
+    words: [
+      "traduire la facture",
+      "traduire une facture",
+      "traduire un contrat",
+      "traduire le contrat",
+      "traduire un document",
+      "traduire un pdf",
+      "traduire la carte",
+      "traduire le menu",
+    ],
+    text: "ALTAIR ne traduit pas les papiers ni la carte. Copiez le texte dans un traducteur gratuit, puis faites relire ce qui engage le restaurant : un contrat, un prix, un allergène.",
+  },
+  // Tour 181 : imprévus de la salle.
+  {
+    words: [],
+    when: (asked) => / (?:trouve|ramass\w*|laisse|jeter|traine|y a) (?:\w+ ){0,4}(?:seringue|aiguille) /.test(asked),
+    text: "Jamais à main nue. Éloignez tout le monde, prenez-la avec une pince et des gants, puis posez-la dans une bouteille en plastique dur. Demandez à la mairie où la déposer. Piqûre ? Appelez le 15.",
+    gerant: true,
+  },
+  {
+    words: ["client fume", "clients fument", "quelqu'un fume", "fume dans les toilettes", "fume en salle"],
+    unless: ["friteuse", "four", "électronique", "cigarette électronique"],
+    text: "Demandez-lui calmement d'aller dehors : fumer est interdit dans le restaurant. Il refuse ? Vous pouvez arrêter de le servir. Gardez l'affiche d'interdiction bien visible à l'entrée.",
+    guide: "imprimer-laffichage-obligatoire",
+    gerant: true,
+  },
+  {
+    words: ["peur d'un client", "client me fait peur", "client fait peur", "client me suit"],
+    text: "Ne restez pas seul avec cette personne : appelez un collègue et gardez de la distance. Vous vous sentez en danger ? Appelez le 17 tout de suite. Notez ensuite l'heure et ce qui s'est passé.",
+  },
+  {
+    words: ["coups de fil malveillants", "appels malveillants", "appels anonymes", "appelle sans arrêt", "canulars"],
+    unless: ["fournisseur", "démarchage"],
+    text: "Ne discutez pas et raccrochez. Notez chaque appel : date, heure, numéro et mots dits. Bloquez le numéro sur le téléphone. Cela continue ou on vous menace ? Portez plainte avec ces notes ; en danger, appelez le 17.",
+    gerant: true,
+  },
+  {
+    words: [
+      "filme mon restaurant",
+      "filme le restaurant",
+      "filme la salle",
+      "filme les clients",
+      "filme mes salariés",
+      "client filme",
+      "nous filme",
+    ],
+    text: "Demandez-lui calmement d'arrêter : chez vous, vous pouvez refuser qu'on filme, surtout les clients et l'équipe. Ne prenez jamais son téléphone. Une vidéo est déjà en ligne ? Demandez son retrait au site.",
+    gerant: true,
+  },
+  {
+    words: ["police est là", "gendarmes sont là", "police arrive", "police veut entrer", "gendarmerie est là"],
+    text: "Restez calme et accueillez-les à l'écart de la salle. Demandez la raison de leur venue et prévenez le gérant. Gardez les papiers du restaurant prêts, et notez leurs noms et ce qu'ils emportent.",
+    guide: "ranger-les-papiers-du-restaurant",
+    gerant: true,
+  },
+  {
+    words: ["journaliste", "interview", "la télé veut", "la presse veut"],
+    text: "Rien ne vous oblige à répondre. Demandez le nom du média, le sujet et la date de parution, puis rappelez. Une seule personne parle pour le restaurant. Pas de réponse à chaud sur un incident.",
+    gerant: true,
+  },
+  {
+    words: [
+      "il neige",
+      "tempête de neige",
+      "verglas",
+      "grève des transports",
+      "grève des trains",
+      "pas de transport ce soir",
+    ],
+    unless: ["navigo", "remboursement"],
+    text: "Appelez l'équipe pour savoir qui peut venir, puis réduisez la carte ou les heures. Prévenez les clients qui ont réservé et corrigez vos horaires sur Google. Un retard dû à la route n'est pas une faute.",
+    guide: "voir-qui-travaille",
+    gerant: true,
+  },
+  {
+    words: ["manifestation devant", "manifestation dans la rue", "casseurs"],
+    text: "Rentrez la terrasse, fermez la porte et éloignez les clients des vitres. En danger, appelez le 17. Des dégâts ? Prenez des photos, portez plainte, et prévenez l'assurance dans les 5 jours.",
     gerant: true,
   },
   {
@@ -1257,6 +1544,404 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  // Tour 184 : les imprévus d'un service.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:verre|plastique|metal|bois|agrafe|cheveu|insecte|mouche) (?:\w+ ){0,3}(?:dan|dans|sur) (?:\w+ ){0,2}(?:salade|plat|assiette|sauce|soupe|bac|preparation|pate|glace|glacon|pain|dessert)s? /.test(
+        asked,
+      ),
+    unless: ["vin", "client", "cliente"],
+    text: "Arrêtez tout et ne servez rien de ce bac. Prévenez votre responsable. Du verre ? On jette toute la préparation, même si le morceau est retiré : on ne voit pas les petits éclats. Un plat est déjà parti en salle ? Reprenez-le vite.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:tombee?|renversee?|renverse) (?:\w+ ){0,3}(?:par terre|sol) /.test(asked) &&
+      /^ (?:(?:j ai|on a) (?:\w+ ){0,3})?(?:la |le |les |l |un |une |des |du |mon |ma )?(?:sauce|plat|viande|poulet|poisson|pain|salade|pate|frite|dessert|assiette|legume|fromage|gateau|nourriture|steak|oeuf|pizza|burger|glace|creme|tomate|preparation|riz) /.test(
+        asked,
+      ),
+    unless: ["huile", "produit", "javel"],
+    text: "Ce qui est tombé se jette, même ramassé tout de suite. Essuyez le sol avant tout, quelqu'un pourrait glisser. Lavez-vous les mains, puis dites en cuisine qu'il faut refaire.",
+  },
+  {
+    words: [
+      "trompé de table",
+      "trompée de table",
+      "donné le mauvais plat",
+      "servi le mauvais plat",
+      "trompé de plat",
+      "trompée de plat",
+      "trompé dans la commande",
+      "trompée dans la commande",
+      "oublié une commande",
+      "oublié un plat",
+    ],
+    text: "Excusez-vous et dites-le en cuisine tout de suite. Un plat déjà posé devant un client ne se sert pas à un autre. Le client a commencé à manger et il est allergique ? Prévenez votre responsable sans attendre.",
+  },
+  {
+    words: [
+      "client attend depuis longtemps",
+      "table attend depuis longtemps",
+      "clients attendent",
+      "client s'impatiente",
+    ],
+    text: "Allez le voir avant qu'il appelle. Demandez en cuisine combien de temps il reste, et dites-lui la vérité. Proposez de l'eau ou du pain. C'est vraiment trop long ? Appelez votre responsable, lui seul peut offrir quelque chose.",
+  },
+  {
+    words: ["client veut changer de table", "client veut une autre table"],
+    text: "Demandez d'abord à votre responsable : la table libre est peut-être réservée. Elle ne l'est pas ? Déplacez le client, puis prévenez la cuisine et la caisse du nouveau numéro de table.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:il n y a|y a|on n a|on a|j ai) plu (?:de |d )/.test(asked) &&
+      / (?:pain|gants?|savon|papier|sel|lait|eau|glacon|serviette|verre|assiette|couvert|produit|sac|cafe|sucre|torchon|charlotte)s? /.test(
+        asked,
+      ),
+    unless: ["eau chaude"],
+    text: "Dites-le à votre responsable, avec ce qui manque et combien il en reste : c'est lui qui commande. Plus de savon ou plus d'eau ? Arrêtez de toucher aux aliments jusqu'à ce que ce soit réglé.",
+  },
+  {
+    words: [
+      "toilettes sont bouchées",
+      "toilettes bouchées",
+      "wc bouchés",
+      "wc est bouché",
+      "toilettes débordent",
+      "évier est bouché",
+      "évier bouché",
+    ],
+    text: "Fermez, mettez un mot sur la porte et prévenez votre responsable. N'y versez pas de produit sans son accord. Vous avez touché l'eau sale ? Lavez-vous bien les mains et changez de tenue avant de retourner en cuisine.",
+  },
+  {
+    words: [
+      "livreur attend",
+      "livreur est là",
+      "signer pour le livreur",
+      "signe pour le livreur",
+      "signe quoi pour le livreur",
+      "signer le bon de livraison",
+      "recevoir le livreur",
+    ],
+    text: "Appelez votre responsable. S'il n'est pas là : comptez les cartons et regardez le froid avant de signer. Il manque quelque chose, ou c'est abîmé ? Écrivez-le sur le bon, puis signez. Rangez d'abord ce qui va au frais.",
+  },
+  {
+    words: ["venir plus tôt", "commencer plus tôt", "arriver plus tôt"],
+    text: "Ce temps est du travail : pointez quand vous commencez. Demandez l'horaire par écrit, même un simple message. Vous n'êtes pas libre ? Dites-le tout de suite, votre responsable pourra demander à quelqu'un d'autre.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "je suis fatigué",
+      "je suis fatiguée",
+      "je suis crevé",
+      "je suis crevée",
+      "j'ai soif",
+      "je peux m'asseoir",
+      "je peux boire",
+    ],
+    text: "Buvez de l'eau et prenez votre pause : votre employeur doit fournir de l'eau fraîche et un siège près de votre poste. Dites que vous êtes fatigué avant de couper ou de porter du chaud. La tête tourne, vous vous sentez partir ? Asseyez-vous et appelez à l'aide.",
+  },
+  {
+    words: [
+      "je peux fumer",
+      "pause cigarette",
+      "je peux vapoter",
+      "utiliser mon téléphone au travail",
+      "je peux utiliser mon téléphone",
+      "garder mon téléphone",
+    ],
+    text: "Votre restaurant fixe la règle : demandez à votre responsable. En général, c'est pendant la pause, jamais en cuisine ni devant les clients. Lavez-vous les mains avant de reprendre. Vous attendez un appel urgent ? Prévenez avant le service.",
+  },
+  {
+    words: ["porte trop lourd", "c'est trop lourd", "porter des charges", "carton trop lourd", "caisse trop lourde"],
+    text: "Ne le portez pas seul : demandez un collègue ou un chariot, ou videz le carton en deux fois. Pliez les genoux, gardez la charge près de vous. Cela arrive tous les jours, ou le dos vous fait mal ? Parlez-en à la médecine du travail.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    words: [
+      "comprends pas le chef",
+      "comprends pas ce que dit le chef",
+      "comprends pas ce qu'on me demande",
+      "rien à faire",
+      "je m'ennuie",
+    ],
+    unless: ["paie", "planning", "contrat"],
+    text: "Demandez simplement : « Vous pouvez me montrer ? ». Personne ne vous en voudra, et c'est plus sûr que de deviner. Pour un allergène, une cuisson ou un produit de ménage, ne devinez jamais. Vous avez fini ? Demandez quoi faire ensuite.",
+  },
+  // Tours 183 et 184 : ce qu'un salarié tape en plein service. Hygiène : règlement 852/2004, annexe II, et Service-Public F32189.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:diarrhee|vomi|vomis|vomir|gastro|mal au ventre) /.test(asked) ||
+      (/ (?:enrhume|enrhumee|rhume|fievre|grippe|malade|plaie|panaris) /.test(asked) &&
+        / (?:cuisiner|cuisine|servir|toucher) /.test(asked)),
+    unless: [
+      "client",
+      "cliente",
+      "clients",
+      "enfant",
+      "fils",
+      "fille",
+      "bébé",
+      "arrêt",
+      "collègue",
+      "congé",
+      "chef",
+      "patron",
+      "cuisinier",
+    ],
+    text: "Ne touchez pas aux aliments si vous vomissez, avez la diarrhée, de la fièvre ou une plaie infectée. Prévenez votre responsable avant de venir, et voyez un médecin. Un simple rhume ? Dites-le aussi : mains lavées souvent, et masque en cuisine.",
+    guide: "envoyer-mon-arret-maladie",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:date|dlc|dluo) (?:\w+ ){0,2}(?:passee?|depassee?|perimee?) | (?:perime|perimee|perimes) /.test(asked) &&
+      !toldToForge(asked),
+    unless: ["mot de passe", "contrat", "titre de séjour", "carte", "congé", "lien"],
+    text: "« À consommer jusqu'au » est passé ? Ne le servez pas et ne le cuisinez pas : mettez-le à part et dites-le à votre responsable, il le note et on le jette. « De préférence avant » : c'est lui qui décide. Ne changez jamais l'étiquette.",
+  },
+  {
+    // Le produit douteux : jamais goûté, jamais servi, et la décision revient au responsable.
+    words: [],
+    when: (asked) =>
+      / (?:poulet|viande|poisson|creme|lait|oeuf|sauce|plat|produit|jambon|fromage|crevette|chambre froide|frigo)s? /.test(
+        asked,
+      ) &&
+      / (?:sent (?:mauvais?|bizarre|fort|pas bon)|drole d odeur|mauvaise odeur|odeur bizarre|pue|reste\w* (?:dehors?|sorti\w*|sur la table|sur le plan)|oublie\w* dehors?|couleur bizarre|tourne|moisi\w*|verdatre) | (?:laisse|oublie)\w* .*(?:dehors?|sur le plan de travail|sur la table) /.test(
+        asked,
+      ),
+    unless: ["entretien", "ménage", "nettoyage", "javel", "gaz", "brûlé"],
+    text: "Ne le goûtez pas et ne le servez pas. Mettez-le à part et prévenez tout de suite votre responsable : dites depuis quand il est comme ça. Ne le remettez pas au froid pour le servir plus tard. Dans le doute, on jette.",
+  },
+  {
+    words: [
+      "frigo est chaud",
+      "frigo est trop chaud",
+      "frigo ne fait plus de froid",
+      "frigo est en panne",
+      "chambre froide est chaude",
+      "chambre froide est en panne",
+      "congélateur est en panne",
+      "frigo ne marche plus",
+      "température est trop haute",
+    ],
+    text: "Prévenez votre responsable tout de suite et gardez la porte fermée. Ne servez rien de ce frigo avant qu'il ait mesuré la température des produits. Notez l'heure où vous l'avez vu.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / temperatures? /.test(asked) &&
+      / (?:fausse|fausser|inventer|invente|tricher|au hasard|oublie|trompe|trompee) /.test(asked) &&
+      !toldToForge(asked),
+    text: "N'inventez jamais une température : elle protège les clients. Mesurez maintenant et notez ce que vous lisez, à la vraie heure. Un oubli ou une erreur ? Dites-le à votre responsable, il le corrigera avec vous.",
+  },
+  {
+    words: [
+      "où noter les températures",
+      "où noter la température",
+      "où je note les températures",
+      "où je note la température",
+      "prendre la température",
+      "prendre les températures",
+      "faire les températures",
+      "noter les températures",
+    ],
+    unless: ["corps", "fièvre"],
+    text: "Le relevé se fait sur la tablette d'hygiène du restaurant, ou dans ALTAIR si votre responsable vous a donné l'accès. Lisez le thermomètre, notez le vrai chiffre. Il est trop haut ? Prévenez votre responsable tout de suite.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:oublie\w*|pas mis|pas de|sans) (?:\w+ ){0,3}(?:etiquette|date) /.test(asked) &&
+      !/ (?:conge|naissance|contrat|paie) /.test(asked),
+    unless: ["pointer", "absence"],
+    text: "N'inventez pas la date. Demandez à votre responsable quand le produit a été ouvert ou préparé, puis collez l'étiquette. Personne ne sait ? On le jette.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:client|cliente|clients|table) /.test(asked) &&
+      / (?:gluten|allerg\w*|arachide|cacahuete|noix|lactose|composition|vegan|halal|porc) /.test(asked) &&
+      / (?:demande|veut|dit|est|s il y a|il y a|sait) /.test(asked),
+    unless: ["erreur", "trompé", "trompée", "mangé", "gonfle", "respire", "servi", "malaise"],
+    text: "Ne répondez jamais de mémoire. Demandez en cuisine ou à votre responsable : ils voient les allergènes de chaque plat. Personne n'est sûr ? Dites-le au client, il choisira autre chose.",
+  },
+  {
+    words: [
+      "client part sans payer",
+      "client est parti sans payer",
+      "table partie sans payer",
+      "clients partis sans payer",
+      "client ne veut pas payer",
+    ],
+    text: "Ne le retenez pas et ne courez pas après lui. Prévenez votre responsable, gardez la note, et notez la table, l'heure et à quoi il ressemble. On ne peut pas prendre cette somme sur votre paie.",
+  },
+  {
+    words: [
+      "client est ivre",
+      "client est saoul",
+      "client est bourré",
+      "client a trop bu",
+      "cliente a trop bu",
+      "clients sont ivres",
+    ],
+    text: "Ne lui servez plus d'alcool, c'est interdit, et prévenez votre responsable. Proposez de l'eau et un taxi. Il devient violent ? Éloignez-vous et appelez le 17. Il se sent mal ? Appelez le 15.",
+  },
+  {
+    words: ["client me drague", "client me fait des avances", "client me colle", "client est lourd"],
+    text: "Vous n'avez pas à l'accepter. Demandez à un collègue de prendre la table et prévenez votre responsable : c'est à lui de vous protéger. Il vous touche ou vous attend dehors ? Appelez le 17.",
+  },
+  {
+    words: [
+      "client veut parler au patron",
+      "client veut voir le patron",
+      "client veut le responsable",
+      "client veut parler au responsable",
+      "client n'est pas content",
+      "client se plaint",
+      "client est mécontent",
+    ],
+    text: "Écoutez-le calmement, excusez-vous et dites que vous appelez votre responsable. Allez le chercher tout de suite. Ne promettez rien, ni geste ni remboursement : c'est lui qui décide.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:mains?|peau|doigts?) (?:\w+ ){0,3}(?:abime\w*|gratte\w*|seche\w*|crevasse\w*|irrite\w*) /.test(asked) ||
+      / allergique (?:au|aux|a ce|a un|a une) (?:produits?|gants?|latex|javel|lessive|savon) /.test(asked),
+    text: "Rincez à l'eau claire et montrez vos mains à votre responsable, avec le nom du produit. Demandez des gants adaptés et une crème. Cela dure ? Voyez un médecin, ou la médecine du travail : son numéro est affiché au restaurant.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    words: [
+      "coupé mon gant",
+      "gant est coupé",
+      "gant est percé",
+      "gant est déchiré",
+      "percé mon gant",
+      "déchiré mon gant",
+    ],
+    text: "Vous êtes blessé ? Lavez et couvrez la plaie, et prévenez votre responsable. Sinon, jetez le gant, lavez-vous les mains et mettez-en un neuf. Il manque un bout de gant ? Jetez ce que vous prépariez.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:j ai|passer|passe|reviser) (?:\w+ ){0,3}(?:examens?|concours?) | (?:passer|passe|reviser) (?:\w+ ){0,2}cap /.test(
+        asked,
+      ),
+    text: "Demandez une absence dès que vous avez la date, et donnez votre convocation. Vous êtes apprenti ? La loi vous donne 5 jours de plus, payés, dans le mois avant l'examen, pour réviser.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["ramadan", "prier", "prière", "aïd", "fête religieuse"],
+    text: "Parlez-en tôt à votre responsable : il peut changer vos horaires ou votre pause, mais il n'est pas obligé. Pour une fête, demandez une absence. La prière se fait pendant la pause. Vous jeûnez et vous sentez faible ? Dites-le et asseyez-vous.",
+    guide: "demander-une-absence",
+  },
+  {
+    // Service-Public : l'écrit est obligatoire pour un contrat court ou à temps partiel.
+    words: [],
+    when: (asked) =>
+      / (?:pas|jamais|sans) (?:\w+ ){0,3}contrat /.test(asked) &&
+      !/ (?:compren\w*|trouve|ouvr\w*|voi\w*|lire|marche) /.test(asked),
+    unless: ["appli", "altair", "application"],
+    text: "Demandez-le à votre responsable, par écrit. Pour un contrat court, un apprentissage ou un temps partiel, l'écrit est obligatoire. Notez vos jours et vos heures en attendant. Rien ne vient ? L'inspection du travail répond gratuitement.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / heures? (?:sup|supplementaires?|en plus?) /.test(asked) &&
+      / (?:pas|jamais|non) (?:\w+ ){0,2}(?:paye\w*|compte\w*) | (?:paye|paie|paient) (?:pas|jamais) /.test(asked),
+    text: "Comparez « Mes heures » avec votre fiche de paie, et notez les jours qui manquent. Montrez-les à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement. Vous avez 3 ans pour réclamer un salaire.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "rester après la fermeture",
+      "rester après le service",
+      "rester après mon heure",
+      "finir plus tard",
+      "fermeture n'est pas payée",
+    ],
+    text: "Ranger, nettoyer et fermer, c'est du travail : ce temps compte. Pointez votre départ quand vous partez vraiment, puis regardez vos heures. Il manque du temps ? Dites-le à votre responsable le jour même.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "collègue ne vient pas",
+      "collègue n'est pas là",
+      "collègue n'est pas venu",
+      "collègue n'est pas arrivé",
+      "je suis tout seul",
+      "je suis toute seule",
+    ],
+    unless: ["planning", "horaires"],
+    text: "Prévenez votre responsable tout de suite : c'est à lui de trouver quelqu'un ou de changer le service. En attendant, faites le plus urgent, sans courir. Ne remplacez personne sans son accord.",
+    guide: "voir-qui-travaille-avec-moi",
+  },
+  {
+    words: [
+      "premier jour",
+      "je commence aujourd'hui",
+      "je débute aujourd'hui",
+      "mettre mes affaires",
+      "je mets mes affaires",
+      "ranger mes affaires",
+      "poser mes affaires",
+      "vestiaire",
+    ],
+    unless: ["congé", "absence", "arrêt", "mois", "semaine"],
+    text: "Arrivez dix minutes avant et demandez votre responsable. Demandez-lui où ranger vos affaires, quelle tenue porter, où sont les gants et la trousse de secours, et à qui parler en cas de souci. Vos horaires sont dans ALTAIR.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: [],
+    when: (asked) => / (?:trouve|ramass\w*|laisse|jeter|traine|y a) (?:\w+ ){0,4}(?:seringue|aiguille) /.test(asked),
+    text: "Jamais à main nue. Éloignez tout le monde, prenez-la avec une pince et des gants, puis posez-la dans une bouteille en plastique dur. Demandez à la mairie où la déposer. Piqûre ? Appelez le 15.",
+  },
+  {
+    words: ["sent l'alcool", "est ivre", "est saoul", "est bourré"],
+    unless: ["client", "cliente"],
+    text: "Prévenez votre responsable tout de suite, à l'écart des autres : couteaux, feu et machines deviennent dangereux. Ne le laissez pas conduire. Il va mal ? Appelez le 15.",
+  },
+  {
+    words: ["demande de mentir", "demande de tricher", "faire un faux", "signer un faux"],
+    when: toldToForge,
+    text: "Vous pouvez refuser : ne signez rien de faux, même si on insiste. Notez la date et ce qu'on vous a demandé. L'inspection du travail peut vous conseiller, gratuitement et sans dire votre nom.",
+  },
+  {
+    // Tour 180 : questions courtes d'un débutant.
+    words: [],
+    when: (asked) =>
+      /^ (?:ca |l appli |altair )?(?:ne )?marche (?:pas|plu) $|^ (?:la |ma )?page (?:est )?(?:vide|blanche) $/.test(
+        asked,
+      ),
+    text: "Fermez l'application complètement, puis rouvrez-la, avec du réseau. Une liste vide veut souvent dire que votre responsable n'a encore rien publié ou envoyé. Toujours pareil ? Montrez-lui l'écran.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: ["vu ma demande", "reçu ma demande", "lu ma demande", "demande est envoyée", "demande est partie"],
+    text: "Votre demande est dans « Absences » ou « Acompte ». Tant que votre responsable n'a pas répondu, elle reste en attente. Vous recevez une alerte dès sa réponse. C'est pressé ? Dites-le-lui de vive voix.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [
+      "sais pas lire",
+      "parle pas bien français",
+      "parle mal français",
+      "comprends pas le français",
+      "comprend pas le français",
+    ],
+    text: "Votre téléphone peut lire l'écran à voix haute : cherchez « Accessibilité » dans ses réglages. Dans un navigateur, vous pouvez aussi traduire la page. Un papier à signer ? Faites-le expliquer avant.",
+  },
+  {
+    words: ["supprimer l'appli", "supprimer l'application", "désinstaller", "effacer l'appli"],
+    unless: ["compte"],
+    text: "Oui : vos horaires et vos papiers restent dans ALTAIR. Réinstallez l'application quand vous voulez, avec le même compte. Mais sans elle, vous ne recevez plus les alertes sur ce téléphone.",
+    guide: "etre-prevenu-sur-mon-telephone",
+  },
   {
     words: [],
     when: lostNewcomer,
@@ -1434,9 +2119,12 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     words: [
       "chaussures de sécurité",
       "chaussures antidérapantes",
+      "chaussures glissent",
       "pas de gants",
       "sol glisse",
       "sol glissant",
+      "huile est tombée",
+      "huile par terre",
       "ma tenue",
       "mon tablier",
     ],
@@ -1628,7 +2316,14 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "N'accusez personne devant les autres. Dites à votre responsable, en privé, ce que vous avez vu, avec le jour et l'heure. C'est lui qui s'en occupe.",
   },
   {
-    words: ["repas du personnel", "repas gratuit", "manger au travail", "manger gratuit"],
+    words: [
+      "repas du personnel",
+      "repas gratuit",
+      "manger au travail",
+      "manger gratuit",
+      "manger au restaurant",
+      "payer mon repas",
+    ],
     when: (asked) =>
       / (?:allergique|allergie|intolerant|intolerante|vegetarien|vegetarienne) /.test(asked) && / je /.test(asked),
     text: "Le repas se voit avec votre responsable : gratuit ou non, il est compté sur votre fiche de paie. Une allergie ? Dites-le-lui, et au cuisinier, avant de manger, et lisez l'étiquette des produits.",
@@ -1641,13 +2336,14 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "burn out",
       "mal au dos",
       "je craque",
-      "je n'en peux plus du travail",
+      "je suis à bout",
       "trop de stress",
       "je dors plus",
       "je dors mal",
     ],
+    when: cannotGoOn,
     unless: ["glissé", "tombé", "tombée", "accident", "blessé", "blessée", "chute"],
-    text: "Ne restez pas seul avec ça : parlez-en à votre médecin. Vous pouvez aussi demander une visite à la médecine du travail, à tout moment. Son numéro est dans « Affichage du restaurant », dans Documents.",
+    text: "Ne restez pas seul avec ça : parlez-en à votre médecin, ou demandez une visite à la médecine du travail (numéro dans « Affichage du restaurant »). Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
     guide: "lire-laffichage-du-restaurant",
   },
   {
@@ -1921,6 +2617,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "agressée",
       "me parle mal",
       "me crie dessus",
+      "chef crie",
+      "patron crie",
       "m'insulte",
       "insulté",
       "insultée",
@@ -2068,6 +2766,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "photo de la borne",
       "photo quand je pointe",
       "demande une photo",
+      "prenne ma photo",
+      "prendre ma photo",
+      "prendre en photo pour pointer",
     ],
     text: "La borne peut prendre une photo quand vous pointez, si votre restaurant l'a choisi : elle montre que c'est bien vous. Elle est effacée au bout de 31 jours.",
   },

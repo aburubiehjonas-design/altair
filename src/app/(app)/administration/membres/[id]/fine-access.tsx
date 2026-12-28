@@ -2,7 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { ChevronDown } from "lucide-react";
 import { viewNeededBy, visiblePermissionGroups } from "@/lib/auth/permission-catalog";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
-import { getMemberAccess } from "@/lib/services/account/members";
+import { getMemberAccess } from "@/lib/services/account/members-droits";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/primitives";
 import { applyJobProfileAction, resetMemberPermissionsAction, setMemberPermissionsAction } from "../../member-actions";

@@ -20,6 +20,14 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "haccp-corrective-commun.ts":
+    "action corrective ouverte dans la transaction d'un relevé déjà contrôlé, ou par le contrôle automatique ; journalisée",
+  "haccp-corrective-rappels.ts": "rappels du planificateur : aucune action d'une personne",
+  "haccp-jours-ouverts.ts": "aucune écriture en base : les seuls « delete » retirent un jour d'un ensemble en mémoire",
+  "signatures-rappels.ts":
+    "rappels et demandes expirées, lancés par le planificateur ; chaque changement est journalisé",
+  "transport-commun.ts":
+    "justificatif rangé et relance rouverte dans la transaction de transport.ts ou transport-salarie.ts, déjà gardés",
   "establishment-deletion-suites.ts":
     "appelé par establishment-deletion et company-deletion, qui vérifient le droit de supprimer (assertCanDeleteStructure)",
   "avis-paiement-reprise.ts":
@@ -86,6 +94,8 @@ const NO_PERMISSION: Record<string, string> = {
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
   "google-moderation.ts":
     "relecture des publications chez Google par le planificateur, sans personne connectée ; la publication relue était déjà gardée",
+  "google-fiche-deplacee.ts":
+    "appelé seulement par syncGoogleReviews et setEstablishmentLocation, qui vérifient le droit et l'établissement (google-business.ts)",
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",

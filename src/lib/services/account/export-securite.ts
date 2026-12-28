@@ -11,7 +11,8 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
-import { accidentsPdf, registerDigest, safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre";
+import { accidentsPdf, safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
+import { registerDigest } from "@/lib/services/administratif/administratif-registre";
 import { workGearPdf } from "@/lib/services/administratif/administratif-remises";
 import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
 

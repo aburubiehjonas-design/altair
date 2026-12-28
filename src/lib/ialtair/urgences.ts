@@ -151,6 +151,13 @@ const VIOLENCES_AU_FOYER: Definition = {
     url: "https://www.info.gouv.fr/actualite/violences-conjugales-les-aides-de-l-etat-pour-sortir-d-une-situation-d-emprise",
   },
 };
+/** Une seringue ou une aiguille qui a déjà servi (CA17-11) : le délai compte, et rien ne le disait. */
+const SERINGUE: Definition = {
+  titre: "Une piqûre de seringue ou d'aiguille",
+  texte:
+    "Ne faites pas saigner la plaie. Lavez-la à l'eau et au savon, rincez, puis désinfectez au moins 5 minutes avec du Dakin. Voyez un médecin dans l'heure, aux urgences : un traitement peut être utile, et il se commence au mieux dans les 4 heures. Appelez le 15 pour savoir où aller. Ne touchez pas l'aiguille à main nue. C'est une agression ? Appelez aussi le 17. Pour un salarié, déclarez l'accident du travail dans les 48 heures. Source : INRS.",
+  source: { label: "INRS, accident exposant au sang", url: "https://inrs.fr/dam/inrs/CatalogueAffiche/TI-A-775.pdf" },
+};
 const PIQURE: Definition = {
   titre: "Une piqûre de guêpe ou d'abeille",
   texte:
@@ -214,6 +221,15 @@ const ECRASEE: Definition = {
   certitude: "partielle",
 };
 
+const COUPURE_LEGERE = {
+  titre: "Une coupure",
+  texte:
+    "Lavez-vous les mains, rincez la plaie à l'eau et au savon, puis appuyez avec un linge propre jusqu'à l'arrêt du saignement. Pansement et gant avant de retoucher aux aliments. Il faut un médecin dans les 6 heures si les bords s'écartent, si la plaie est profonde ou sale, si le doigt est engourdi, ou si ça saigne après 15 minutes. Ça coule beaucoup ou un bout de doigt est coupé : appelez le 15 ou le 112. Vérifiez le vaccin contre le tétanos. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
+  source: {
+    label: "Ameli, coupure de la peau",
+    url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
+  },
+};
 const COUPURE_GRAVE = {
   titre: "Une coupure grave",
   texte:
@@ -346,7 +362,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|^(?:il|elle|on|quelqu un) (?:s est|vient de se) (?:\\w+ )?(?:brulee?s?|bruler)|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|(?:doigts?|mains?|bras|poignets?|visage|jambes?|pieds?) (?:est|sont) (?:tout |toute |tres |un peu )?brulee?s?|^(?:il|elle|on|quelqu un) (?:s est|vient de se) (?:\\w+ )?(?:brulee?s?|bruler)|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -463,6 +479,16 @@ const URGENCES: readonly RegleDite[] = [
         url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
       },
     },
+  },
+  {
+    si: [
+      mots("seringues?|aiguilles?"),
+      mots("piqu\\w*|plante\\w*|enfonce\\w*|marche|blesse\\w*|coupee?|main|doigt|pied|bras"),
+    ],
+    sauf: mots(
+      "combien|couture|coudre|insuline|diabet\\w*|vaccin\\w*|montre|pendule|horloge|balance|manometre|pression|viande|cuisson",
+    ),
+    dit: SERINGUE,
   },
   // « Une guêpe a piqué un client allergique » donnait la liste des allergènes de la carte (C06-354).
   {
@@ -701,15 +727,16 @@ const URGENCES: readonly RegleDite[] = [
         "^(?:aie |zut |merde )?(?:je me suis|(?:il|elle|on|quelqu un|(?:mon |ma |un |une |l |le |la |notre |cette? )?(?:\\w+ )?(?:apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue|jeune)(?: \\w+)?) (?:s est|vient de se)) (?:\\w+ )?(?:coupee?s?|couper|entaillee?|entailler)(?: (?:au|a la|a l|le|la|l|un) (?:doigt|main|pouce|index|bras|jambe|pied|genou|avant bras))?(?: (?:hier|hier soir|ce matin|ce midi|ce soir|tout a l heure|a l instant|maintenant|en cuisine|en travaillant|avec (?:un |une |le |la |du )?\\w+))*$",
       ),
     ],
-    dit: {
-      titre: "Une coupure",
-      texte:
-        "Lavez-vous les mains, rincez la plaie à l'eau et au savon, puis appuyez avec un linge propre jusqu'à l'arrêt du saignement. Pansement et gant avant de retoucher aux aliments. Il faut un médecin dans les 6 heures si les bords s'écartent, si la plaie est profonde ou sale, si le doigt est engourdi, ou si ça saigne après 15 minutes. Ça coule beaucoup ou un bout de doigt est coupé : appelez le 15 ou le 112. Vérifiez le vaccin contre le tétanos. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
-      source: {
-        label: "Ameli, coupure de la peau",
-        url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
-      },
-    },
+    dit: COUPURE_LEGERE,
+  },
+  // « Quel produit pour nettoyer une plaie ? » donnait les contrôles du jour (CA01-12).
+  {
+    si: [
+      mots("nettoyer|nettoie|laver|lave|desinfecter|desinfecte|rincer"),
+      mots("plaies?|une (?:petite )?coupure|(?:la|sa|ma) (?:petite )?coupure|entaille"),
+    ],
+    sauf: mots("combien|courant|electricite|eau|planning|horaires?"),
+    dit: COUPURE_LEGERE,
   },
   // « Mon commis s'est brûlé, il a des cloques » : la brûlure d'abord (CA15-240).
   {

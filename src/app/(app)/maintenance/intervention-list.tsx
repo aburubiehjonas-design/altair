@@ -1,4 +1,4 @@
-import type { listInterventions } from "@/lib/services/compliance/maintenance";
+import type { listInterventions } from "@/lib/services/compliance/maintenance-lecture";
 import { interventionKindLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { LongList } from "../administratif/long-list";

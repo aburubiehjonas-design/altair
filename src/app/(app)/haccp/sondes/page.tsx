@@ -287,8 +287,9 @@ export default async function SensorsPage({
                         <Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" />
                       </div>
                       <p className="text-xs text-muted">
-                        Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle&nbsp;:{" "}
-                        <code>/api/haccp/sondes</code> (POST, JSON {'{ "temperature": "3.4" }'}).
+                        Toute mesure hors plage est toujours gardée, sauf une valeur impossible pour un frigo (sonde
+                        débranchée). Adresse à donner à la passerelle&nbsp;: <code>/api/haccp/sondes</code> (POST, JSON{" "}
+                        {'{ "temperature": "3.4" }'}).
                       </p>
                     </ActionForm>
                   )}

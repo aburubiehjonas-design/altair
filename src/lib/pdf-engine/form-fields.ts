@@ -5,6 +5,7 @@
  * état « coché » (`on`), et la valeur du champ est l'état choisi.
  */
 import {
+  PDFBool,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
@@ -252,6 +253,30 @@ export function hideAnswered(doc: PDFDocument, names: string[]): (() => void) | 
   return () => back.forEach((b) => b());
 }
 
+/** Réglage de l'auteur, rangé dans le champ quand une réponse longue a fait baisser la taille. */
+const OWN_DA = PDFName.of("AltairDA");
+
+/** Réponse remplacée : le champ retrouve d'abord la taille choisie par l'auteur du formulaire. */
+function authorSize(f: PDFTextField | Choices): void {
+  for (const { dict } of [f.acroField, ...f.acroField.getWidgets()]) {
+    const da = dict.get(OWN_DA);
+    if (da) dict.set(DA, da);
+    dict.delete(OWN_DA);
+  }
+}
+
+/** Garde la taille baissée, et de quoi retrouver celle de l'auteur. */
+function keepSize(f: PDFTextField | Choices, back: () => void): void {
+  const dicts = [f.acroField, ...f.acroField.getWidgets()].map((h) => h.dict);
+  const sized = dicts.map((d) => d.get(DA));
+  back();
+  dicts.forEach((d, i) => {
+    const own = d.get(DA);
+    if (own) d.set(OWN_DA, own);
+    if (sized[i]) d.set(DA, sized[i]);
+  });
+}
+
 /** Fixe la taille du texte le temps d'écrire l'aspect ; rend de quoi remettre le réglage du formulaire. */
 function withSize(f: PDFTextField | Choices, size: number): () => void {
   const holders = [f.acroField, ...f.acroField.getWidgets()];
@@ -289,6 +314,8 @@ function* fillParts(doc: PDFDocument, values: { n: string; v: string }[], own?: 
   const font = own ?? doc.getForm().getDefaultFont();
   const pen = memoPen((t) => font.widthOfTextAtSize(t, 1), font.heightAtSize(1) * 1.2);
   const tight = new Set<string>();
+  // Formulaire qui demande aux lecteurs de redessiner ses réponses : ils ignorent notre aspect et suivent le réglage du champ.
+  const redrawn = doc.getForm().acroForm.dict.lookup(PDFName.of("NeedAppearances")) === PDFBool.True;
   let work = 0;
   /** Écrit l'aspect du champ, à la taille qui tient dans tous ses cadres. */
   const draw = function* (f: PDFTextField | Choices, text: string): Morceaux<void> {
@@ -306,6 +333,7 @@ function* fillParts(doc: PDFDocument, values: { n: string; v: string }[], own?: 
       );
     yield;
     let restore: (() => void) | null = null;
+    authorSize(f);
     const value = f.acroField.dict.get(V);
     try {
       const combed = f instanceof PDFTextField && f.isCombed();
@@ -314,7 +342,10 @@ function* fillParts(doc: PDFDocument, values: { n: string; v: string }[], own?: 
         const set = [f.acroField, ...widgets].reduce((n, h) => Math.max(n, sizeOf(h.getDefaultAppearance())), 0);
         const fit = yield* fitText(text, multiline, textRooms(widgets), set, pen);
         if (!fit.fits && f instanceof PDFTextField) tight.add(labelOf(f));
-        restore = withSize(f, f instanceof PDFOptionList ? Math.min(12, fit.size) : fit.size);
+        const size = f instanceof PDFOptionList ? Math.min(12, fit.size) : fit.size;
+        const back = withSize(f, size);
+        // Réponse plus grande que son cadre : la taille qui tient reste écrite, sinon elle s'y verrait coupée.
+        restore = redrawn && size < set ? () => keepSize(f, back) : back;
         // pdf-lib lit la valeur pour la dessiner : lignes coupées le temps du dessin seulement.
         if (multiline) f.acroField.dict.set(V, PDFHexString.fromText(fit.text));
       }

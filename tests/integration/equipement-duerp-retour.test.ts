@@ -8,12 +8,11 @@ import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-
 import {
   equipmentRegister,
   equipmentSheet,
-  interventionRef,
-  recordIntervention,
-  reportIssue,
   retiredEquipment,
   saveEquipmentDetails,
 } from "@/lib/services/compliance/maintenance";
+import { interventionRef, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import {
   archiveDuerpRisk,
   archiveDuerpUnit,

@@ -187,13 +187,25 @@ export async function repondrePrevention(e: Echange, c: Cloture): Promise<Repons
       ],
       [],
     );
+  if (quoi === "point" && !hasPermission(ctx, "compliance.view"))
+    return c.fin(
+      [
+        bloc({
+          sujet: "definition",
+          titre: "Point sécurité",
+          texte:
+            "Le registre de sécurité est réservé à la direction : je ne peux pas vous dire ce qui reste à faire. Vous voyez un danger ? Dites-le tout de suite à la personne responsable du service. Pour un appareil ou les locaux, signalez la panne dans ALTAIR.",
+          certitude: "partielle",
+          liens: [{ href: "/maintenance/panne", label: "Signaler une panne" }],
+        }),
+      ],
+      [],
+    );
   if (!quoi || sujetPermis(ctx, vue.view, "documents") !== "oui") return null;
   const choisis = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!choisis.length) return null;
   const sites = choisis.slice(0, SITES_MAX);
-  // Sans le droit d'ouvrir le registre, la question suit son chemin habituel.
-  if (quoi === "point")
-    return hasPermission(ctx, "compliance.view") ? pointSecurite(e, c, sites, choisis.length) : null;
+  if (quoi === "point") return pointSecurite(e, c, sites, choisis.length);
   const lus = await Promise.all(
     sites.map(async (s) => ({
       nom: s.name,

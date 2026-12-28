@@ -24,7 +24,7 @@ import {
   copyDuerp,
   type DuerpSnapshot,
 } from "@/lib/services/compliance/compliance-duerp";
-import { addAccident } from "@/lib/services/administratif/administratif-registre";
+import { addAccident } from "@/lib/services/administratif/administratif-registre-accidents";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
@@ -560,10 +560,10 @@ describe("DUERP : tours 74 et 75", () => {
       accident: T,
       changes: [{ kind: "modification", what: "Cuisine : Sol mouillé", points: ["évaluation"] }],
     });
-    // Remis comme avant : modifié, mais le contenu est le même.
+    // Remis comme avant : le contenu est celui de la version, seul l'accident reste à relire (C06-373).
     await saveDuerpRisk(A.ctx, { ...saisie, id: r.id });
-    expect((await getDuerp(A.ctx, est)).state).toBe("a_publier");
-    expect((await review()).changes).toEqual([]);
+    expect((await getDuerp(A.ctx, est)).state).toBe("a_jour");
+    expect(await review()).toEqual({ accident: T, changes: null });
     await publishDuerp(A.ctx, est, { note: "Accident", authorName: "Test" });
     expect(await review()).toEqual({ accident: null, changes: null });
   });

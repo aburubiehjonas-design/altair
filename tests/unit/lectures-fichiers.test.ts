@@ -28,7 +28,8 @@ const AVEC_FICHIER: Record<string, string> = {
   "team/clock-preuves.ts clockEventPhotos": "la photo elle-même",
   "team/employee-fichiers.ts employeeFiles": "téléchargement",
   "team/payslip-batches.ts payslipBatches": "découpe du PDF",
-  "team/signatures.ts signatureRequests": "document à signer",
+  "team/signatures-commun.ts signatureRequests": "document à signer, un geste de la direction",
+  "team/signatures-signataire.ts signatureRequests": "document à signer",
   "team/team-development.ts employeeReviews": "fiche d'entretien, un geste",
 };
 

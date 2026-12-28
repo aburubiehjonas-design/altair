@@ -13,6 +13,8 @@ import { realWorkedMinutes, shiftMeals } from "./planning";
 export type HoursMethod = "validated" | "clock" | "planning";
 
 export interface DayShift {
+  /** Jour du service (AAAA-MM-JJ) : sans lui, la nuit du changement d'heure compte ses heures affichées. */
+  date?: string;
   startTime: string;
   endTime: string;
   breakMinutes: number;

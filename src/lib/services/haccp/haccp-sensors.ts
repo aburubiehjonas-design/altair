@@ -11,14 +11,21 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
-import { hashSensorToken, keepSensorReading, newSensorToken, sensorMeasuredAt } from "@/lib/haccp/automation";
+import { isConform, formatRange, formatTemperature } from "@/lib/haccp/rules";
+import {
+  hashSensorToken,
+  keepSensorReading,
+  newSensorToken,
+  parseSensorTemperature,
+  sensorMeasuredAt,
+} from "@/lib/haccp/automation";
 import { aMoment, jourParis } from "@/lib/format/date-heure";
 import { dureeMinutes } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { closeForRetiredSensorsTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForRetiredSensorsTx } from "@/lib/services/haccp/haccp-corrective";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective-commun";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { pushToHaccpTablets } from "@/lib/services/core/notification-envois";
@@ -418,15 +425,9 @@ async function ingestForSensor(
 ): Promise<IngestResult> {
   if (row.equipment.archivedAt || !row.equipment.tempTracked)
     throw new HaccpError("Équipement archivé ou non suivi en température.");
-  const raw =
-    typeof payload.temperature === "number"
-      ? String(payload.temperature)
-      : typeof payload.temperature === "string"
-        ? payload.temperature
-        : "";
   let t: string;
   try {
-    t = parseTemperature(raw);
+    t = parseSensorTemperature(payload.temperature, row.equipment.tempMax);
   } catch (e) {
     throw new HaccpError((e as Error).message);
   }

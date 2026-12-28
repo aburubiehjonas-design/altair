@@ -4,13 +4,11 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  listIssues,
-  recordIntervention,
-  reportIssue,
-  saveEquipmentDetails,
-  setIssueStatus,
-} from "@/lib/services/compliance/maintenance";
+import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
+import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
+import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, autoLinkInvoices, invoiceElsewhere } from "@/lib/services/compliance/maintenance-factures";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
