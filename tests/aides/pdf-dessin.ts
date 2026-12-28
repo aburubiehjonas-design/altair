@@ -1,6 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream, type PDFObject } from "pdf-lib";
 
-const arrondi = (n: string) => String(Math.round(Number(n) * 100) / 100);
+/** Places au centième de point ; couleurs au dix-millième, pour voir une teinte voisine. */
+const arrondi = (n: string, k: number) => String(Math.round(Number(n) * k) / k);
 
 /**
  * Tout ce qu'un PDF dessine, page par page et dans l'ordre : textes, traits, aplats, couleurs, places au centième de point.
@@ -19,7 +20,7 @@ export async function dessinDuPdf(octets: Uint8Array, depuis = 1): Promise<strin
       const lignes = flux
         .join("\n")
         .split("\n")
-        .map((l) => l.replace(/(?<![\w<-])-?\d+\.\d+(?![\w>])/g, arrondi).trim())
+        .map((l) => l.replace(/(?<![\w<-])-?\d+\.\d+(?![\w>])/g, (n) => arrondi(n, /rg$/i.test(l) ? 1e4 : 100)).trim())
         // Sans dessin : noms des polices, tirés au hasard à chaque fabrication, et repères de l'état graphique.
         .filter((l) => l && !/^(q|Q|BT|ET|T\*|0 w|\[\] 0 d|1 0 0 1 0 0 cm)$/.test(l))
         .map((l) => l.replace(/^\/[\w-]+ /, "/Nom "))

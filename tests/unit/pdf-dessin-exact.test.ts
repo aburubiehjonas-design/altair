@@ -32,7 +32,7 @@ describe("mise en page au point près", () => {
         ["Fictif Primeurs", long, "2,25", "6"],
         ["Fictif Marée", "Bar", "Donnée manquante", null],
       ],
-      { note: Array.from({ length: 40 }, () => "remarque").join(" "), footer: "essai" },
+      { title: long, subtitle: long, note: Array.from({ length: 40 }, () => "remarque").join(" "), footer: "essai" },
     );
     await fige("dessin-mercuriale.txt", await renderExportPdf(t));
   });
@@ -43,7 +43,10 @@ describe("mise en page au point près", () => {
   it("mercuriale sur deux pages : la note passe à la suite", async () => {
     const pleine = Array.from({ length: 30 }, (_, i) => [`F${i}`, "P", "1,1", "2"]);
     const note = Array.from({ length: 60 }, () => "remarque").join(" ");
-    await fige("dessin-mercuriale-suite.txt", await renderExportPdf(table(pleine, { note })));
+    await fige(
+      "dessin-mercuriale-suite.txt",
+      await renderExportPdf(table(pleine, { note, title: "Mercuriale ".repeat(30) })),
+    );
   });
   it("planning du mois : signatures, images et règles de paie", async () => {
     const signe = (png: Uint8Array | null, n: number): MonthGridSignature => ({
