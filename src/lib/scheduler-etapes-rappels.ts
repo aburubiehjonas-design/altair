@@ -8,6 +8,7 @@ import { indexDocumentContents } from "@/lib/services/administratif/administrati
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
+import { runExitNotices } from "@/lib/services/team/depart-annonce";
 import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { todayParis } from "@/lib/web/scope";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
@@ -38,6 +39,14 @@ export const etapesRappels = (now: Date): SchedulerStep[] => [
     run: async () => {
       const r = await runRhDeadlineReminders(now, { hour: parisHour(now) });
       if (r.reminders) info(`échéances RH : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
+    },
+  },
+  // C16-337 : une semaine avant son dernier jour, le salarié sait qu'il doit télécharger ses fiches de paie.
+  {
+    name: "départs annoncés",
+    run: async () => {
+      const n = await runExitNotices(now, { hour: parisHour(now) });
+      if (n) info(`salariés prévenus de la fin de leur accès : ${n}`);
     },
   },
   // Demandes d'absence et d'acompte sans réponse (C16-113) : un seul rappel par demande, entre 8 h et 20 h.

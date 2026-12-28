@@ -19,6 +19,7 @@ import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
+import { tellAccessClosed } from "@/lib/services/team/depart-annonce";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Executor = DB | Tx;
@@ -118,6 +119,8 @@ export async function offboardEmployee(
       const keep = exitKeepReason({ role: m.role as Role, userId, establishmentIds: scope }, actor);
       if (keep) membership = keep;
       else {
+        // Avant le retrait : une alerte ne part qu'à un membre.
+        await tellAccessClosed(tx, org, { id: employee.id, userId });
         await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
         membership = "revoked";
         revokedRole = m.role as Role;
