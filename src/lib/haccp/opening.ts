@@ -49,6 +49,12 @@ export function closureDaysBetween(
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** « 1990 » ou « 2062 » tapé à la place de l'année : la fermeture était notée, et les vrais congés restaient attendus (C01-518). */
+export function closureTooFar(from: string, today: string): boolean {
+  const jours = (Date.parse(`${from}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  return Math.abs(jours) > 730;
+}
+
 /** Ajoute une fermeture (dates ISO, `to` ≥ `from`, 92 jours au plus), triée ; refuse un chevauchement. */
 export function addClosure(list: readonly Closure[], c: Closure): Closure[] {
   if (!ISO.test(c.from) || !ISO.test(c.to)) throw new Error("Dates invalides.");
