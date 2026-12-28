@@ -1,11 +1,11 @@
 # Feuille de route
 
 **27/12/2026 (v0.3038.0)** : Marketing, tours 105 à 107 : publications automatiques qui gardent leur auteur, mot interdit à corriger avant de valider, résumé du mois jamais envoyé à un compte bloqué.
-**28/12/2026 (v0.3053.0)** : HACCP, tours 100 et 101 : lot noté à la réception sans date limite gardé au registre, lot rappelé dit sur la commande, DDM passée sans faux écart, export filtré coupé qui le dit.
+**28/12/2026 (v0.3053.0)** : HACCP, tours 100 à 103 : lot noté à la réception sans date limite gardé au registre, lot rappelé dit sur la commande, DDM passée sans faux écart, export filtré coupé qui le dit, date limite et lot qui suivent un transfert, analyses de toute la période au dossier.
 **28/12/2026 (v0.3055.0)** : Achats, audit 360° chantier 03, tours 92 à 94 : colonnes des fichiers importés, colis nommé une seule fois, prix inconnu jamais exporté à 0 € (C03-372 à C03-377).
 **28/12/2026 (v0.3058.0)** : une agression écrite dans l'aide montre qui appeler (audit 360°, tours 135 à 137).
 
-**28/12/2026 (v0.15300.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
+**28/12/2026 (v0.3041.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
 
 **27/12/2026 (v0.3023.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.3029.0)** : Sécurité, tours 120 à 122 : photo de panne jamais perdue, registre gardé dans le dossier du contrôle, document unique à relire dit dans les contrôles.

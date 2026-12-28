@@ -88,7 +88,7 @@ const MAX_DAYS_BEFORE_ORDER = 300;
 
 /**
  * Lot sans date limite, noté par une personne sans accès au registre HACCP (C01-386) : il reste écrit sur la commande.
- * Les autres le retrouvent au registre des réceptions, et un lot daté dans les dates limites du stock.
+ * Les autres le retrouvent à la traçabilité ou au registre des réceptions, et un lot daté dans les dates limites du stock.
  */
 const noteWithLot = (
   g: { note: string | null; expiry?: { expiresOn: string | null; lotNumber: string | null } },

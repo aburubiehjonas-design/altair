@@ -8,6 +8,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { ReceptionCategory } from "@/lib/haccp/rules";
 import { createReceptionControl, receptionLineCheck } from "@/lib/services/haccp/haccp-livraisons";
+import { receivedWithOrder } from "@/lib/services/haccp/haccp-alerts";
+import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 
 export type ReceptionTemperature = {
   lineId: string;
@@ -37,7 +39,10 @@ export async function recordReceptionTemperatures(
     visual?: "ok" | "ko" | null;
     /** Note écrite sur chaque ligne de la commande : dit quel produit est abîmé. */
     notes?: Record<string, string>;
-    /** N° de lot notés sans température ni date limite (C01-386) : gardés au registre, retrouvés par la recherche d'un lot. */
+    /**
+     * N° de lot notés sans température ni date limite (C01-386), retrouvés par la recherche d'un lot. Seuls, ils vont à la
+     * traçabilité : un contrôle à réception ferait croire que la livraison a été vérifiée (CA01-10).
+     */
     lots?: { lineId: string; lotNumber: string }[];
   } = {},
 ) {
@@ -83,7 +88,31 @@ export async function recordReceptionTemperatures(
       lotNumber: l.lotNumber,
       note: "N° de lot noté, température non relevée",
     }));
-  if (!measured.length && !traced.length && visual !== "ko") return null;
+  if (!measured.length && visual !== "ko") {
+    await dbx.transaction(async (tx) => {
+      const [sup] = await tx
+        .select({ name: schema.suppliers.name })
+        .from(schema.suppliers)
+        .where(and(eq(schema.suppliers.id, o.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+      for (const t of traced)
+        await recordTrace(
+          ctx,
+          {
+            establishmentId: o.establishmentId,
+            itemId: t.itemId,
+            productLabel: t.label.slice(0, 160),
+            supplierName: sup?.name.slice(0, 120),
+            usage: "reception",
+            lotNumber: t.lotNumber,
+            comment: receivedWithOrder(o.number ?? "sans numéro"),
+          },
+          null,
+          tx,
+          now,
+        );
+    });
+    return null;
+  }
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
   const noted = lines.flatMap((l) => {
     const note = opts.notes?.[l.id]?.trim();
