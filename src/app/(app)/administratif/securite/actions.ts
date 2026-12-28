@@ -121,6 +121,14 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
   );
 }
 
+type DatedRow = { nextDueOn: string | null };
+/** Équipement remis ou attestation : la date à refaire est déjà passée, comme pour un contrôle (C06-362). */
+const dueOf = (rows: readonly DatedRow[]) =>
+  dueAlready(
+    rows.map((r) => r.nextDueOn),
+    todayParis(),
+  );
+
 const gearOf = (f: FormData) => ({
   topic: str(f, "topic"),
   title: str(f, "title"),
@@ -135,7 +143,7 @@ export async function addGearAction(_p: FormState, f: FormData): Promise<FormSta
   f = asForm(f);
   return run(
     f,
-    (rows: unknown[]) => (rows.length > 1 ? `${rows.length} équipements notés.` : "Équipement noté."),
+    (rows: DatedRow[]) => (rows.length > 1 ? `${rows.length} équipements notés.` : "Équipement noté.") + dueOf(rows),
     (ctx) =>
       addHandover(
         ctx,
@@ -148,8 +156,10 @@ export async function addGearAction(_p: FormState, f: FormData): Promise<FormSta
 
 export async function correctGearAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Équipement corrigé. L'ancienne ligne reste au registre, annulée.", (ctx) =>
-    correctGear(ctx, str(f, "id"), gearOf(f), todayParis()),
+  return run(
+    f,
+    (row: DatedRow) => "Équipement corrigé. L'ancienne ligne reste au registre, annulée." + dueOf([row]),
+    (ctx) => correctGear(ctx, str(f, "id"), gearOf(f), todayParis()),
   );
 }
 
@@ -209,7 +219,8 @@ export async function correctTrainingAction(_p: FormState, f: FormData): Promise
   // Corrigée vers une date ou une formation déjà notée, elle compterait deux fois (C06-312).
   return run(
     f,
-    (already: string[]) => "Formation corrigée." + twins(already, "Si c'est la même formation"),
+    ({ already, due }: { already: string[]; due: string }) =>
+      "Formation corrigée." + due + twins(already, "Si c'est la même formation"),
     async (ctx) => {
       const other = await changedByOther(
         ctx,
@@ -218,8 +229,13 @@ export async function correctTrainingAction(_p: FormState, f: FormData): Promise
         db,
       );
       if (other) throw new DomainError(other);
-      const establishmentId = await updateSafetyTraining(ctx, id, trainingOf(f), todayParis());
-      return alreadyTrained(ctx, establishmentId, [{ id }]).catch(logged<string[]>("formation corrigée, doublon", []));
+      const { establishmentId, validUntil } = await updateSafetyTraining(ctx, id, trainingOf(f), todayParis());
+      return {
+        due: dueOf([{ nextDueOn: validUntil }]),
+        already: await alreadyTrained(ctx, establishmentId, [{ id }]).catch(
+          logged<string[]>("formation corrigée, doublon", []),
+        ),
+      };
     },
   );
 }
@@ -245,18 +261,21 @@ export async function restoreTrainingAction(_p: FormState, f: FormData): Promise
 
 export async function addVigilanceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Attestation notée.", (ctx) =>
-    addRegisterEntry(
-      ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        kind: "vigilance",
-        topic: "urssaf",
-        supplierId: str(f, "supplierId"),
-        performedOn: str(f, "performedOn"),
-      },
-      todayParis(),
-    ),
+  return run(
+    f,
+    (row: DatedRow) => "Attestation notée." + dueOf([row]),
+    (ctx) =>
+      addRegisterEntry(
+        ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          kind: "vigilance",
+          topic: "urssaf",
+          supplierId: str(f, "supplierId"),
+          performedOn: str(f, "performedOn"),
+        },
+        todayParis(),
+      ),
   );
 }
 

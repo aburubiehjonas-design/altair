@@ -64,7 +64,8 @@ export const REGLES_SALLE: readonly RegleDite[] = [
       mots("secouristes?|sst|secourisme"),
       mots("quand|refaire|renouvel\\w*|recycl\\w*|rappel|perimee?s?|expire\\w*|tous les combien|mise a jour"),
     ],
-    sauf: mots(CHIFFRE),
+    // « La formation SST de qui expire bientôt ? » : les formations notées, et non la règle (C06-363).
+    sauf: mots(`${CHIFFRE}|de qui|qui (?:doit|doivent) (?:re\\w+)`),
     dit: {
       titre: "Refaire la formation de secouriste",
       texte:
