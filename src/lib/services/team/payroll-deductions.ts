@@ -283,6 +283,12 @@ export function advanceNotice(e: { firstName: string; lastName: string }, amount
   };
 }
 
+/** Réponse à une demande : même texte à l'envoi et quand une annonce plus récente la remplace. */
+const decisionNotice = (amount: string, month: string, accept: boolean, note: string | null) => ({
+  title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`,
+  body: `${fmtAmount(amount)} sur la paie ${deMois(monthName(month))}${note ? ` · ${note}` : ""}`,
+});
+
 export async function decideAdvance(
   ctx: AccessContext,
   id: string,
@@ -330,12 +336,11 @@ export async function decideAdvance(
         kinds: ["acompte_demande"],
         ...advanceNotice(e, r.amount, r.monthFrom),
       });
-    if (e?.userId)
+    if (e?.userId && e.userId !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "absences",
         kind: "acompte_reponse",
-        title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`,
-        body: `${fmtAmount(r.amount)} sur la paie ${deMois(monthName(r.monthFrom))}${decisionNote ? ` · ${decisionNote}` : ""}`,
+        ...decisionNotice(r.amount, r.monthFrom, accept, decisionNote),
         href: "/mon-planning/acompte",
         email: false,
       });
@@ -428,7 +433,10 @@ export async function deleteDeduction(
       .select({ userId: schema.employees.userId })
       .from(schema.employees)
       .where(eq(schema.employees.id, r.employeeId));
-    if (e?.userId)
+    if (!e?.userId) return;
+    // « Acceptée » ou « versé » encore non lue : elle dirait le contraire de celle-ci (C16-308).
+    await settleAdvance(tx, ctx, e.userId, r);
+    if (e.userId !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "absences",
         kind: "acompte_reponse",
@@ -445,6 +453,31 @@ const paidNotice = (amount: string, month: string, paidOn: string) => ({
   title: "Acompte versé",
   body: `${fmtAmount(amount)} sur la paie ${deMois(monthName(month))}, versé le ${paidOn.split("-").reverse().join("/")}`,
 });
+
+/** Versement noté par erreur, puis annulé. */
+const unpaidNotice = (amount: string, month: string) => ({
+  title: "Versement de l'acompte annulé",
+  body: `${fmtAmount(amount)} sur la paie ${deMois(monthName(month))} : l'acompte reste accepté, il n'est pas encore versé`,
+});
+
+/** Annonces de cet acompte encore non lues (acceptée, versé, versement annulé) : la suivante les remplace. Rend celles du versement. */
+async function settleAdvance(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  ctx: AccessContext,
+  userId: string,
+  r: { amount: string; monthFrom: string; decisionNote: string | null; paidOn: string | null },
+): Promise<number> {
+  const one = { kinds: ["acompte_reponse"], userIds: [userId] };
+  await settleNotifications(tx, ctx.organizationId, {
+    ...one,
+    ...decisionNotice(r.amount, r.monthFrom, true, r.decisionNote),
+  });
+  if (!r.paidOn) {
+    await settleNotifications(tx, ctx.organizationId, { ...one, ...unpaidNotice(r.amount, r.monthFrom) });
+    return 0;
+  }
+  return settleNotifications(tx, ctx.organizationId, { ...one, ...paidNotice(r.amount, r.monthFrom, r.paidOn) });
+}
 
 /**
  * Marque un acompte accepté comme versé (date du versement), ou annule ce marquage (`paidOn` null). Le salarié qui l'avait
@@ -487,17 +520,21 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
       .where(eq(schema.employees.id, r.employeeId));
     if (!e?.userId || e.userId === ctx.userId) return;
     // Versement annulé ou date reprise : l'annonce précédente ne reste pas « à lire ».
-    if (r.paidOn)
-      await settleNotifications(tx, ctx.organizationId, {
-        kinds: ["acompte_reponse"],
-        ...paidNotice(r.amount, r.monthFrom, r.paidOn),
-        userIds: [e.userId],
-      });
+    const unread = await settleAdvance(tx, ctx, e.userId, r);
     if (paidOn)
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "absences",
         kind: "acompte_reponse",
         ...paidNotice(r.amount, r.monthFrom, paidOn),
+        href: "/mon-planning/acompte",
+        email: false,
+      });
+    // Déjà lue : le salarié attend l'argent. Il apprend que le versement est annulé (C16-308).
+    else if (!unread)
+      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+        category: "absences",
+        kind: "acompte_reponse",
+        ...unpaidNotice(r.amount, r.monthFrom),
         href: "/mon-planning/acompte",
         email: false,
       });

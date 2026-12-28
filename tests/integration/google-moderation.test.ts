@@ -14,7 +14,13 @@ import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { versionTexte } from "@/lib/marketing/version-vue";
-import { canPublishReply, editScheduledReply, publishReply } from "@/lib/services/marketing/avis-auto-actions";
+import {
+  canPublishReply,
+  editScheduledReply,
+  publishReply,
+  removePublishedReply,
+} from "@/lib/services/marketing/avis-auto-actions";
+import { REMOVED_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -80,6 +86,11 @@ const fake: GoogleFetcher = async (url, init) => {
   const r = list.find((x) => x.reviewId === m[2]);
   if (!r) return res(404, {});
   if (!m[3]) return res(200, shown(r));
+  if (init.method === "DELETE") {
+    if (!r.reply) return res(404, {});
+    delete r.reply;
+    return res(200, {});
+  }
   if (putRefused) return res(400, { error: { status: "INVALID_ARGUMENT", message: "bad" } });
   const { comment } = JSON.parse(init.body!) as { comment: string };
   r.reply = { comment, updateTime: new Date().toISOString(), reviewReplyState: "PENDING" };
@@ -493,5 +504,54 @@ describe("réponses abandonnées", () => {
     const [n, ...others] = all.filter((x) => !x.readAt);
     expect(others).toHaveLength(0);
     expect(n!.href).toBe(`/reputation?e=${establishmentId}&f=a_repondre`);
+  });
+});
+
+describe("Retirer sa réponse", () => {
+  it("retirer de Google une réponse en ligne : seulement celle qui est affichée, sans réponse automatique derrière (tour 134)", async () => {
+    const g = addReview(LOC1, "retrait", "2026-12-23T08:00:00Z");
+    g.reply = { comment: "Merci, à bientôt.", updateTime: "2026-12-23T08:30:00Z", reviewReplyState: "APPROVED" };
+    await runGoogleReviews(at("2026-12-23T09:20:00Z"), db, fake);
+    const { id } = await review("retrait");
+    const shown = "Merci, à bientôt.";
+    const when = at("2026-12-23T10:00:00Z");
+    const go = (ctx = A.ctx, text = shown) => removePublishedReply(ctx, id, text, when, db, fake);
+    const deletes = () => calls.filter((c) => c.startsWith("DELETE") && c.includes("/retrait/")).length;
+    await expect(go({ ...A.ctx, role: "viewer" })).rejects.toThrow(PermissionDeniedError);
+    await expect(go(B.ctx)).rejects.toThrow(/introuvable/);
+    await expect(go(A.ctx, "Un autre texte")).rejects.toThrow(/a changé/);
+    // Changée chez Google depuis la dernière lecture : jamais retirée sans être relue.
+    g.reply = { ...g.reply, comment: "Réécrite là-bas." };
+    await expect(go()).rejects.toThrow(/a changé/);
+    g.reply = { ...g.reply, comment: shown };
+    // Modification prévue : elle repartirait après le retrait.
+    await publishReply(A.ctx, id, "Merci beaucoup !", at("2026-12-23T09:59:00Z"), db, shown);
+    await expect(go()).rejects.toThrow(/modification.*prévue/);
+    await db.delete(P).where(eq(P.reviewId, id));
+    expect(deletes()).toBe(0);
+    await go();
+    expect(deletes()).toBe(1);
+    expect(g.reply).toBeUndefined();
+    expect(await review("retrait")).toMatchObject({ replyText: null, repliedAt: null, replyOrigin: null });
+    expect(await pub(id)).toMatchObject({ status: "cancelled", text: shown, lastError: REMOVED_BY_PERSON });
+    expect(await audits("review.reply_withdrawn")).toHaveLength(1);
+    await expect(go()).rejects.toThrow(/Aucune réponse en ligne/);
+    // Les lectures suivantes ne remettent rien ; la personne peut publier de nouveau.
+    const before = puts();
+    await runGoogleReviews(at("2026-12-23T10:10:00Z"), db, fake);
+    expect(puts()).toBe(before);
+    expect(await pub(id)).toMatchObject({ status: "cancelled" });
+    await publishReply(A.ctx, id, "Merci pour votre visite.", at("2026-12-23T10:20:00Z"));
+    await runGoogleReviews(at("2026-12-23T10:21:00Z"), db, fake);
+    expect((await review("retrait")).replyText).toBe("Merci pour votre visite.");
+    // Retirée chez Google pendant ce temps : le geste aboutit quand même.
+    delete g.reply;
+    await removePublishedReply(A.ctx, id, "Merci pour votre visite.", at("2026-12-23T10:22:00Z"), db, fake);
+    expect((await review("retrait")).replyText).toBeNull();
+    store.set(
+      LOC1,
+      store.get(LOC1)!.filter((x) => x !== g),
+    );
+    await db.delete(V).where(eq(V.id, id));
   });
 });

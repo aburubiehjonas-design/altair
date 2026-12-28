@@ -86,7 +86,7 @@ export const isOwnerPassword = async (dir: string, path: string, password?: stri
 export const passwordError = (name: string, password?: string | null) =>
   new PdfEngineError(
     password
-      ? `${name} : mot de passe incorrect. ALTAÏR ne cherche jamais à retrouver un mot de passe inconnu.`
+      ? `${name} : mot de passe incorrect. ALTAIR ne cherche jamais à retrouver un mot de passe inconnu.`
       : `${name} est protégé par un mot de passe d'ouverture : indiquez-le pour continuer.`,
     { reason: "mot_de_passe" },
   );

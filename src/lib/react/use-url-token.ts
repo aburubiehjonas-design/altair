@@ -1,3 +1,4 @@
+import { decoder } from "@/lib/web/decoder";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -37,11 +38,7 @@ function toTab(page: string, jeton: string): void {
 
 export function readUrlToken(legacyQuery: boolean, onglet: boolean): string | null {
   const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-  const fromUrl = m?.[1]
-    ? decodeURIComponent(m[1])
-    : legacyQuery
-      ? new URLSearchParams(window.location.search).get("t")
-      : null;
+  const fromUrl = m?.[1] ? decoder(m[1]) : legacyQuery ? new URLSearchParams(window.location.search).get("t") : null;
   const page = window.location.pathname;
   if (fromUrl) {
     if (onglet && kept.get(page) !== fromUrl) toTab(page, fromUrl);

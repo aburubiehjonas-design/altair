@@ -245,7 +245,8 @@ export async function replyToOldReviews(
       await notify(
         tx,
         ctx.organizationId,
-        people.map((p) => p.id),
+        // Celui qui vient de le demander lit le même compte à l'écran (C16-313).
+        people.map((p) => p.id).filter((id) => id !== ctx.userId),
         {
           kind: "avis_alerte",
           title: `Anciens avis : ${out.blocked} réponse${out.blocked > 1 ? "s" : ""} à relire`,

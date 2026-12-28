@@ -1,5 +1,5 @@
 import { D, type DecimalInput } from "@/lib/finance/decimal";
-import { COUNT_UNITS } from "./count-units";
+import { COUNT_UNITS, packName } from "./count-units";
 const CONTENT = "(?:cl|ml|cc|litres?|lt|l|kg|gr|g)";
 /** Ce qui suit un nombre sans en faire un colis : contenance, dimension, durée, degré, pourcentage. */
 const NOT_A_COUNT = `(?![\\d.]|\\s?(?:${CONTENT}|cm|mm|m|mois|ans?|jours?|heures?|h)\\b|\\s?[%°])`;
@@ -64,8 +64,9 @@ export function orderPack(
   item: { name: string; unit: string; packSize: string | null; packLabel: string | null },
   offer?: { packSize: string | null; packLabel: string | null } | null,
 ): OrderPack {
-  if (offer?.packSize) return { size: offer.packSize, label: offer.packLabel ?? item.packLabel ?? "Colis" };
-  if (item.packSize) return { size: item.packSize, label: item.packLabel ?? "Colis" };
+  if (offer?.packSize)
+    return { size: offer.packSize, label: packName(offer.packLabel) ?? packName(item.packLabel) ?? "Colis" };
+  if (item.packSize) return { size: item.packSize, label: packName(item.packLabel) ?? "Colis" };
   const fromName = namePackSize(item);
   return fromName ? { size: fromName, label: "Pack" } : { size: null, label: item.packLabel };
 }

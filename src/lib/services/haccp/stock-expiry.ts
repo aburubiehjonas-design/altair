@@ -19,6 +19,7 @@ import { inflowDaysUnchecked } from "@/lib/services/purchasing/stocks-mouvements
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo, lotsInCurrentUnitUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
+import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { lotDuCode } from "@/lib/stock/gs1";
@@ -67,7 +68,9 @@ export const receptionExpirySchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date limite incomplète : choisissez le jour, le mois et l'année."),
+    .refine((v) => v === null || isCalendarDay(v), "Date limite incomplète : choisissez le jour, le mois et l'année.")
+    // Année mal tapée (C01-390) : le lot ne prévenait plus jamais, et le registre HACCP refusait toute la livraison.
+    .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   kind: z
     .enum(["dlc", "ddm"])
     .optional()
@@ -81,7 +84,7 @@ export const expiryLotSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   itemId: z.string().uuid("Produit obligatoire"),
   kind: z.enum(["dlc", "ddm"], { message: "Type de date : DLC ou DDM" }),
-  expiresOn: isoDate,
+  expiresOn: isoDate.refine((v) => !dlcTropLoin(v), DLC_TROP_LOIN),
   receivedOn: isoDate,
   quantity: qty,
   lotNumber: lotNo,
@@ -205,7 +208,7 @@ export interface ExpiryRow {
 export { allocateFifo };
 
 /** Lots ouverts d'un établissement avec reste estimé et état, du plus urgent au moins urgent. Sans droit : l'appelant vérifie. */
-async function openLotsUnchecked(
+export async function openLotsUnchecked(
   ctx: AccessContext,
   establishmentId: string,
   asOf: string,

@@ -34,6 +34,7 @@ import {
   takeDocument,
   checkAmounts,
   extractedJson,
+  fillAmounts,
 } from "@/lib/services/compliance/maintenance-repairs-commun";
 
 /* ──────────────── Factures ──────────────── */
@@ -483,8 +484,7 @@ export async function attachInvoice(
     // Même règle que pour une pièce Pennylane : un remboursement ne se compte pas comme une dépense (C06-126).
     if (read?.creditNote)
       throw new MaintenanceError("Ce document est un avoir, pas une facture : déposez la facture de la réparation.");
-    const amountHt = d.amountHt ?? read?.totalHt ?? null;
-    const amountTtc = d.amountTtc ?? (d.amountHt ? null : (read?.totalTtc ?? null));
+    const { amountHt, amountTtc } = fillAmounts(d, read);
     if (!amountHt && !amountTtc) {
       throw new MaintenanceError(
         file

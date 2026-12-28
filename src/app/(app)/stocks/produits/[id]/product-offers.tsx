@@ -1,3 +1,4 @@
+import { packName } from "@/lib/purchasing/count-units";
 import { deNom } from "@/lib/format/lieu";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { unitCount } from "@/lib/format/quantite";
@@ -113,7 +114,8 @@ export function ProductOffers({
                   </p>
                   {pack && unitPrice && (
                     <p className="num text-xs font-medium" data-offer-pack-price>
-                      {o.packLabel ?? "Colis"} x{plain(pack)} : {formatEUR(Money.of(unitPrice.times(pack)).round())} HT
+                      {packName(o.packLabel) ?? "Colis"} x{plain(pack)} :{" "}
+                      {formatEUR(Money.of(unitPrice.times(pack)).round())} HT
                     </p>
                   )}
                 </div>

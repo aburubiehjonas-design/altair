@@ -28,7 +28,7 @@ const SOURCES = [
   { key: "srcPhotos", label: "Mes photos", hint: "Avec leur titre. La même ne revient pas avant deux semaines." },
   { key: "srcClosures", label: "Fermetures exceptionnelles", hint: "Annoncées en premier, dès qu'elles sont notées." },
   { key: "srcBestSellers", label: "Plats les plus vendus", hint: "Des 4 dernières semaines." },
-  { key: "srcSeasonal", label: "Moments de l'année", hint: "Fêtes et saisons." },
+  { key: "srcSeasonal", label: "Moments de l'année", hint: "Fêtes et saisons. Déjà annoncé par vous : pas redit." },
   { key: "srcReviews", label: "Beaux avis clients", hint: "Extrait sans nom. Toujours à relire avant de partir." },
 ] as const;
 

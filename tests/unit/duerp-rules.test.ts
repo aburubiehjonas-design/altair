@@ -114,4 +114,21 @@ describe("DUERP : ce qui change depuis la dernière version (C06-209)", () => {
       { kind: "modification", what: "Bar et salle : Chambre froide", points: ["situation réécrite"] },
     ]);
   });
+
+  it("situation réécrite avec une nouvelle évaluation, ou rangée sous un autre danger : tout est dit (C06-303, C06-304)", () => {
+    expect(
+      duerpChanges(
+        [unit("Bar", [risk("Froid", { hazard: "thermique" }), risk("Verre cassé", { hazard: "coupure" })])],
+        [
+          unit("Bar", [
+            risk("Chambre froide", { hazard: "thermique", gravity: 3, probability: 2 }),
+            risk("Verre cassé", { hazard: "chute_plain_pied" }),
+          ]),
+        ],
+      ),
+    ).toEqual([
+      { kind: "modification", what: "Bar : Chambre froide", points: ["situation réécrite", "évaluation"] },
+      { kind: "modification", what: "Bar : Verre cassé", points: ["type de danger"] },
+    ]);
+  });
 });

@@ -23,6 +23,22 @@ export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): P
 }
 
 /**
+ * Ce qu'il faut ranger quand un module masqué revient. Finance : les factures payées entre-temps sont classées sans e-mail,
+ * comme à la première activation. Sinon les fournisseurs recevaient d'un coup des avis de paiement vieux de plusieurs mois
+ * (C07-184).
+ */
+export async function modulesDeRetour(
+  tx: Pick<DB, "update">,
+  organizationId: string,
+  avant: readonly PackCode[],
+  apres: readonly PackCode[],
+): Promise<void> {
+  if (avant.includes("finance") || !apres.includes("finance")) return;
+  const T = schema.supplierPaymentNoticeSettings;
+  await tx.update(T).set({ baselineEstablishments: [] }).where(eq(T.organizationId, organizationId));
+}
+
+/**
  * Change les packs de l'organisation (direction : structure.manage). Au moins un pack ; tracé dans l'audit.
  * `vus` : modules cochés à l'ouverture de la page. Seules les cases touchées changent alors, et un module qu'une autre
  * personne vient d'activer n'est pas coupé pour toute l'équipe (C07-095).
@@ -56,6 +72,7 @@ export async function setModulePacks(
       .update(schema.organizations)
       .set({ modulePacks: [...next], modulesChosenAt: new Date() })
       .where(eq(schema.organizations.id, ctx.organizationId));
+    await modulesDeRetour(tx, ctx.organizationId, actuels, next);
     // Achats ajouté (v0.336) : départ vide, le restaurant crée lui-même ses fournisseurs, produits et prix.
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

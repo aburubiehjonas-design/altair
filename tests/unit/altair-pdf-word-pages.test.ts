@@ -4,14 +4,8 @@ import { describe, expect, it } from "vitest";
 import { docx, PAGE_MARK, PAGES_MARK, type Item, type Para, type Table } from "@/lib/pdf-engine/docx";
 import type { PlacedWord } from "@/lib/pdf-engine/rows";
 import { flowPages, loneFoot, spareRoom, takeBand } from "@/lib/pdf-engine/word-flow";
-import {
-  gatherSigns,
-  markedWords,
-  pageItems,
-  sideBySide,
-  solidLine,
-  type WordPage,
-} from "@/lib/pdf-engine/word-layout";
+import { gatherSigns, markedWords, solidLine, type WordPage } from "@/lib/pdf-engine/word-layout";
+import { pageItems, sideBySide } from "@/lib/pdf-engine/word-page";
 
 // Chantier 20, tour 43 : ce qui passe d'une page à l'autre dans « PDF en Word ».
 const line = (text: string, y: number, x = 50, h = 10): PlacedWord[] => {
