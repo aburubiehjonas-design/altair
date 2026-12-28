@@ -135,6 +135,16 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 158.
+  {
+    si: [/^ajouter un supplement pour le service$/],
+    dit: {
+      titre: "Un supplément pour le service",
+      texte:
+        "Pas en plus des prix de la carte. L'addition donne chaque prix taxes et service compris, et ces prix doivent être ceux affichés dehors et dedans. Si le service vous coûte plus, augmentez les prix de la carte et écrivez « prix service compris ». Un pourboire reste libre : le client choisit. Source : Justice.fr, réglementation des bars et restaurants.",
+      certitude: "partielle",
+    },
+  },
   // Tour 157.
   {
     si: [/^le restaurant demenage$/],

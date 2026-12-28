@@ -2446,6 +2446,31 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
   ],
+  // Tour 158. « Mon serveur m'a prévenu qu'il sera en retard » : que faire maintenant, et non les retards du mois.
+  [
+    /^(?:(?:mon|ma|un|une|le|la) )?(?:serveu(?:r|se)|cuisini(?:er|ere)|chef|commis|plongeu(?:r|se)|salariee?|employee?|barman|extra)(?: (?:vient de |me |m a |nous a |a )*(?:previent|prevenir|prevenue?|dit|dire|appele|ecrit|annonce)(?: pour (?:me )?dire)?)? qu (?:il|elle) (?:sera|serait|va etre|aura|arrive(?:ra)?)(?: \w+){0,3} (?:en |de )?retard(?: (?:d|de) .{1,25})?$/,
+    "mon serveur est en retard",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|dois) )?(?:ajouter|facturer|compter|mettre|faire payer|demander) (?:un |des |le |les )?(?:supplements?|frais|pourcentage)?(?: ?(?:pour|de|du))?(?: le)? ?service(?: (?:aux clients?|en plus|sur l addition|sur la note))*$/,
+    "ajouter un supplement pour le service",
+  ],
+  [
+    /^(?:on a|j ai|nous avons|un salarie a) (?:perdu|egare) (?:un|une|deux|trois|des|\d+) (?:cartons?|caisses?|bouteilles?|bacs?|colis|sacs?|futs?|cagettes?|kilos?)(?: (?:de |d )\w+)?(?: en stock| dans la reserve)?$/,
+    "noter une perte",
+  ],
+  [
+    /^(?:et )?(?:c est quoi |quelle est |quel est )?(?:la )?tva (?:sur|pour|du|de la|de l|des) (?:le |la |les |l )?(vins?|bieres?|alcools?|champagne|cocktails?|aperitifs?)$/,
+    "taux de tva du vin",
+  ],
+  [
+    /^(?:mon |ma |un |une )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis) (?:me |m a )?(?:demande|veut|reclame) un acompte (?:de |d )\d+(?: ?(?:€|euros?))?(?: sur (?:son |sa )?(?:salaire|paie))?$/,
+    "je dois accepter un acompte sur salaire",
+  ],
+  [
+    /^(?:(?:une table|un groupe|un client|des clients) (?:me |m a )?(?:reserve|a reserve)(?:e|ent)? pour \d+(?: personnes?)?|(?:une )?(?:table|reservation) (?:de|pour) \d+(?: personnes?)?) (?:est ce que )?(?:je |on )?(?:peux |dois |peut |doit )?(?:demande|demander) (?:des |un |les )?(?:arrhes|acompte)$/,
+    "demander des arrhes pour une reservation",
+  ],
   // Tour 157. « Combien de couverts j'attends le 31 ? » : ce qui vient, et non un jour déjà passé.
   [
     /^combien de (?:couverts|clients|personnes|monde|gens) (?:est ce que )?(?:j |on |je )(?:attends?|vais avoir|va avoir) ((?:le |la |ce |cette |pour |demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi).*)$/,

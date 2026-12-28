@@ -201,6 +201,23 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Tour 158. « Mon record de ventes », puis « et en couverts ? » : la meilleure journée en couverts.
+  {
+    mots: seule("en (?:nombre de )?(?:couverts|clients)"),
+    apres: ["ventes_detail"],
+    question: (a) =>
+      /record|meilleure? jour/.test(a.derniere ?? "")
+        ? `quel jour j ai eu le plus de couverts ${a.quand || "cette annee"}`
+        : null,
+  },
+  // « C'est quand la prochaine TVA ? », puis « combien je vais payer ? ».
+  {
+    mots: seule(
+      "(?:ca fait |ce sera )?combien (?:je |on )?(?:vais |va |dois |doit )?(?:payer|paye|paie|a payer)?|(?:je |on )(?:vais |va |dois )?(?:payer|paye|paie) combien",
+    ),
+    apres: ["echeances", "tva"],
+    question: (a) => (/(?<= |^)tva(?= |$)/.test(a.derniere ?? "") ? "tva a payer" : null),
+  },
   // Tour 157. « Mes ventes de vin ce mois-ci », puis « et par rapport à l'an dernier ? » : le même mois, pour ce produit.
   {
     mots: seule("(?:compare a |compare |par rapport a )(?:l an dernier|l annee derniere|l an passe|un an avant)"),
@@ -3606,6 +3623,40 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // Tour 158.
+  {
+    mots: seule("(?:et )?(?:si )?(?:c est |c etait )(?:une |la |sa )?(?:ddm|dluo|date de durabilite)"),
+    dite: /(?<= |^)(?:dlc|perimee?s?|date (?:limite|depassee|passee))(?= |$)/,
+    question: "un produit a depasse sa ddm",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:je |on )(?:le |la |les )?(?:change|modifie|publie|donne|previens|dis)(?: (?:un |l |le |son )?(?:horaires?|planning))?(?: (?:que |seulement ))?(?: la veille| le jour meme| au dernier moment)",
+    ),
+    dite: /(?<= |^)(?:planning|horaires?)(?= |$)/,
+    question: "changer le planning la veille",
+  },
+  {
+    mots: seule(
+      "(?:mais )?(?:il|elle|le client|la cliente|ils) (?:ne )?(?:veut|veulent|refuse|refusent)(?: pas)?(?: de)? (?:payer|regler)(?: l addition| la note)?",
+    ),
+    dite: /(?<= |^)clients?(?= |$)/,
+    question: "un client ne veut pas payer",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:s |si )?(?:ils?|elles?|le client|le groupe|la table) (?:annulent?|viennent? pas|ne viennent? pas)(?: (?:je |on )(?:les |le |la |l )?(?:garde|rends|rend|rembourse)(?: tout)?)?",
+    ),
+    dite: /(?<= |^)(?:arrhes|acomptes?)(?= |$)/,
+    question: "un client annule sa reservation arrhes ou acompte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:avec |pour )?(?:un cout de |une matiere de )?(\\d+(?:,\\d+)?) ?(?:€|euros?) (?:de |d )(?:matieres?(?: premieres?)?|cout|ingredients?|marchandises?|produits?)",
+    ),
+    dite: /(?<= |^)prix(?= |$)/,
+    question: (m) => `prix de vente pour un cout de ${m[1]} euros`,
+  },
   // Tour 157.
   {
     mots: seule("(?:pour )?(?:a |un jeune de |un apprenti de )?(1[4-7]) ans"),
