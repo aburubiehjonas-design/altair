@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.16480.0)** : aide : la recherche mène à la règle, cinq questions du contre-audit corrigées (audit 360°, tours 150 et 151).
+
 **28/12/2026 (v0.16420.0)** : aide : la règle répond avant les guides, treize règles ajoutées, questions très courtes du salarié (audit 360°, tours 147 à 149).
 
 **28/12/2026 (v0.15980.0)** : aide : réponses aux coups durs du gérant et du salarié, numéros à appeler d'un toucher (audit 360°, tours 144 à 146).

@@ -13,6 +13,8 @@ describe("aide : la règle demandée", () => {
     ["combien d'heures max par semaine", "48 h"],
     ["renouveler un cdd", "deux fois"],
     ["un salarié vomit en cuisine", "ne doit pas toucher"],
+    ["un client demande le remboursement d'un acompte", "devis signé"],
+    ["arrhes ou acompte", "devis signé"],
     // Tour 148 : les règles que IA.LTAIR n'avait pas.
     ["produit qui a dépassé sa date d'un jour", "À consommer jusqu'au"],
     ["les gants sont obligatoires", "Aucune règle"],

@@ -67,6 +67,7 @@ export function useRechercheRapide({
         expired: false,
         suggestion: null,
         answer: null,
+        rule: null,
         ask: false,
         emergency: null,
       }));
@@ -77,6 +78,7 @@ export function useRechercheRapide({
         expired: r.expired,
         suggestion: r.suggestion,
         answer: r.answer,
+        rule: r.rule,
         ask: r.ask,
         emergency: r.emergency,
       });

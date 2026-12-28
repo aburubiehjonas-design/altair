@@ -193,6 +193,12 @@ const EN_PLUS: readonly { si: RegExp; et?: RegExp; sauf?: RegExp; dit: Omit<Know
 const enPlus = (asked: string) =>
   EN_PLUS.find((r) => r.si.test(asked) && (!r.et || r.et.test(asked)) && !r.sauf?.test(asked))?.dit ?? null;
 
+/** Titre de la règle, pour y mener depuis la recherche : le texte entier et sa source se lisent dans l'aide (tour 151). */
+export function ruleTitle(q: string): string | null {
+  const rule = knownRule(q);
+  return rule && !rule.after ? rule.titre : null;
+}
+
 export function knownRule(q: string): KnownRule | null {
   const asked = normaliser(q).trim();
   // Une question sur ALTAIR lui-même (« installer ALTAIR sur mon iPhone ») est celle des guides.

@@ -14,6 +14,7 @@ import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
 import { helpGroup, missingAnswer } from "@/lib/help";
+import { ruleTitle } from "@/lib/help/regle-connue";
 import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { guidesOf } from "@/lib/help/access";
@@ -32,6 +33,7 @@ export async function quickSearchAction(raw: string): Promise<{
   expired?: boolean;
   suggestion?: string | null;
   answer?: string | null;
+  rule?: string | null;
   ask?: boolean;
   emergency?: Emergency | null;
 }> {
@@ -72,12 +74,15 @@ export async function quickSearchAction(raw: string): Promise<{
             open.filter((g) => g.key !== help?.key),
           ),
         ).catch(logged("recherche-proposition", null));
+  const answer = french ? motFrancais(french) : missingAnswer(q);
+  const emergency = emergencyFor(words);
   return {
     groups: open,
     incomplete,
     suggestion,
-    answer: french ? motFrancais(french) : missingAnswer(q),
+    answer,
+    rule: answer || emergency ? null : ruleTitle(words),
     ask: isQuestion(q) && peutDemander(ctx),
-    emergency: emergencyFor(words),
+    emergency,
   };
 }

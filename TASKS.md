@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.16480.0 : aide, règles dans la recherche et contre-audit (tours 150 et 151)
 - [x] v0.16420.0 : aide, règles connues et questions courtes (tours 147 à 149)
 - [x] v0.15980.0 : aide, coups durs et numéros à appeler (audit 360°, chantier 17, tours 144 à 146).
 - [x] Audit 360°, chantier 04 Marketing, tours 114 à 116 (v0.3093.0) : congés notés hors des réservations, dates changées sur Xiaohongshu (C04-371, C04-372).
