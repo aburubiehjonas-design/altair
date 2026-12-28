@@ -139,6 +139,35 @@ describe("relevé CSV", () => {
   });
 });
 
+describe("relevé CSV : colonnes dans un autre ordre", () => {
+  it("montant ou libellé en première colonne, montant vide remplacé par débit et crédit", () => {
+    expect(brief(csv("Montant;Date;Libellé", "12,00;01/12/2026;Café", "-3,00;02/12/2026;Thé"))).toEqual([
+      [2, "2026-12-01", "Café", 12],
+      [3, "2026-12-02", "Thé", -3],
+    ]);
+    expect(
+      brief(csv("Libellé;Date;Montant;Débit;Crédit", "Café;01/12/2026;;4,00;", "Remise;01/12/2026;;;9,00")),
+    ).toEqual([
+      [2, "2026-12-01", "Café", -4],
+      [3, "2026-12-01", "Remise", 9],
+    ]);
+  });
+  it("lignes de solde passées, libellé coupé à 300 caractères, fichier vide sans période", () => {
+    const r = csv(
+      "Date;Libellé;Montant",
+      "01/12/2026;SOLDE CRÉDITEUR AU 30/11/2026;500,00",
+      `01/12/2026;${"a".repeat(301)};1,00`,
+    );
+    expect(r.rows.map((x) => x.label)).toEqual(["a".repeat(300)]);
+    const vide = csv("Date;Libellé;Montant", "01/12/2026;Rien;0,00");
+    expect([vide.rows, vide.errors, vide.periodFrom, vide.periodTo]).toEqual([[], [], null, null]);
+  });
+  it("trois opérations identiques gardent trois empreintes", () => {
+    const l = "01/12/2026;Café;2,00";
+    expect(new Set(csv("Date;Libellé;Montant", l, l, l).rows.map((x) => x.rowHash)).size).toBe(3);
+  });
+});
+
 describe("relevé OFX", () => {
   it("nom et mémo réunis sans répétition, identifiant de la banque, opération à zéro passée", () => {
     const r = ofx(
