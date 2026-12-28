@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3182.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
 - [x] Audit 360°, chantier 04 Marketing, tours 135 à 137 (v0.3190.0) : avis à revoir, réponses qui partent seules, avis supprimés de Google (C04-390 à C04-392).
 - [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3190.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
+- [x] v0.3192.0 : aide, exports, QCM, rôles, gratuité (tours 158 à 160)
 - [x] Audit 360°, chantier 04 Marketing, tours 129 à 131 (v0.3161.0) : publications et réponses retirées (C04-383 à C04-386).
 - [x] v0.3163.0 (audit 360°, chantier 08, tours 142 à 144) : produits à finir avant une fermeture sur l'accueil, accueil et pages hors du menu trouvés par la recherche (C08-298 à C08-301).
 - [x] v0.3174.0 : Achats, tours 103 à 106 de l'audit 360° (C03-392 à C03-402)
