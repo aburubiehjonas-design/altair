@@ -89,7 +89,7 @@ async function sondesMuettes({ now, today, dbx, suite, rep, open }: PasseHaccp) 
             sourceId: s.id,
             dedupKey: `sonde_muette:${s.id}:${today}`,
             title: `Sonde « ${s.name} » (${eqName}) muette`,
-            detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
+            detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le branchement, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
             detectedAt: now,
           })
         ) {
