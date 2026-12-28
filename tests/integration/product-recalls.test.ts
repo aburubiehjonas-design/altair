@@ -122,6 +122,13 @@ describe("veille RappelConso", () => {
       ]);
     const byCode = await recallOverview(A.ctx, est, { search: "3760001234565", days: 365 });
     expect(byCode.recent).toHaveLength(1);
+    // C01-385 : code du carton, seul ou avec la date et le lot dans la même lecture de douchette.
+    for (const search of ["13760001234562", "01137600012345621727011510L9999", "01130176204220001727011510L2401"])
+      expect((await recallOverview(A.ctx, est, { search, days: 365 })).recent.map((x) => x.label)).toEqual([
+        "Comté AOP 18 mois",
+      ]);
+    const autre = "01130176204220001727011510L9999";
+    expect((await recallOverview(A.ctx, est, { search: autre, days: 365 })).recent).toEqual([]);
     // C01-229 : le lot de l'emballage, quelle que soit son écriture.
     for (const search of ["Lot L-2401", "L2401", "2401"])
       expect((await recallOverview(A.ctx, est, { search, days: 365 })).recent.map((x) => x.label)).toEqual([

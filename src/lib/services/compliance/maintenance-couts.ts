@@ -3,6 +3,7 @@ import { eq, and, isNull, sql, isNotNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, PermissionDeniedError, canReadResult } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
+import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { type Figure } from "@/lib/finance/data-status";
 import { type CostLine, kindOfIntervention, buildCostReport, htKnown, shareOfRevenue } from "@/lib/maintenance/rules";
 import { billedVisit, MaintenanceError } from "@/lib/services/compliance/maintenance";
@@ -144,7 +145,8 @@ export async function maintenanceCostReport(
     end = `${year}-12-31`,
     to = end < today ? end : today;
   const prevFrom = `${year - 1}-01-01`,
-    prevTo = `${year - 1}${to.slice(4)}`;
+    // Le 29 février n'existe pas l'année d'avant (C06-288).
+    prevTo = addMonthsClamped(to, -12);
   const lines = await costLines(ctx, establishmentId, prevFrom, end, dbx);
   const report = buildCostReport(year, lines);
   const prevSame = buildCostReport(

@@ -90,10 +90,12 @@ export async function recordTemperatures(
   }
   let filled = data.entries.filter((e) => e.temperature.trim() !== "");
   const refs = filled.map((e) => e.clientRef).filter((r): r is string => !!r);
+  /** Relevés du renvoi déjà reçus hors plage : la réponse perdue n'a pas pu le dire. */
+  let knownBad = 0;
   if (refs.length) {
     // Renvoi d'un relevé déjà reçu (réseau coupé pendant la réponse) : ignoré, jamais en double.
     const known = await dbx
-      .select({ ref: schema.temperatureReadings.clientRef })
+      .select({ ref: schema.temperatureReadings.clientRef, conform: schema.temperatureReadings.conform })
       .from(schema.temperatureReadings)
       .where(
         and(
@@ -102,8 +104,9 @@ export async function recordTemperatures(
         ),
       );
     const seen = new Set(known.map((k) => k.ref));
+    knownBad = known.filter((k) => !k.conform).length;
     filled = filled.filter((e) => !e.clientRef || !seen.has(e.clientRef));
-    if (!filled.length) return { count: 0, nonConform: 0, duplicates: refs.length };
+    if (!filled.length) return { count: 0, nonConform: 0, duplicates: refs.length, knownBad };
   }
   if (!filled.length) throw new HaccpError("Saisissez au moins une température.");
   if (new Set(filled.map((e) => e.equipmentId)).size !== filled.length)
@@ -257,6 +260,7 @@ export async function recordTemperatures(
       nonConform: inserted.filter((r) => !r.conform).length,
       ...(told === undefined ? {} : { told }),
       ...(duplicates ? { duplicates } : {}),
+      ...(knownBad ? { knownBad } : {}),
       ...(refused.length ? { refused } : {}),
     };
   });

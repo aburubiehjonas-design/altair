@@ -8,6 +8,7 @@ import { D } from "@/lib/finance";
 import { readFileUnit } from "@/lib/purchasing/file-unit";
 import {
   PriceListError,
+  dotThousands,
   fractionCell,
   isTotalRow,
   normalizeLabel,
@@ -147,6 +148,10 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
       "En-tête introuvable : le fichier doit avoir une colonne « Désignation » (ou « Produit », « Article ») et une colonne « Quantité » (ou « Stock »).",
     );
   const rows: InventoryFileRow[] = [];
+  const thousands = dotThousands(
+    table.slice(h.line + 1).map((r) => cell(r, h.idx.quantity) ?? ""),
+    true,
+  );
   for (let i = h.line + 1; i < table.length; i++) {
     const r = table[i]!;
     const name = cell(r, h.idx.name),
@@ -158,7 +163,8 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
     if (isTotalRow({ ref, name }) || (!written && !ref && !cell(r, h.idx.unit) && /^total\b/i.test(name ?? "")))
       continue;
     if (written && written === cell(h.labels, h.idx.quantity) && name === cell(h.labels, h.idx.name)) continue;
-    const read = readQuantity(written, cell(r, h.idx.unit) ?? h.said);
+    const unit = cell(r, h.idx.unit) ?? h.said;
+    const read = readQuantity(thousands(written, unit), unit);
     rows.push({
       line: i + 1,
       ref,
