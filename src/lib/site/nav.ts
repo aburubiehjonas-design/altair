@@ -3,7 +3,7 @@ import { MODULES } from "./catalog";
 import { CONSEILS, conseilPath } from "./conseils";
 
 export { CONTACT, SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
-import { SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
+import { SITE_HOME, GUIDE_LINKS, PAGES, shownPages, type NavLink } from "./nav-links";
 
 export const MODULE_LINKS: NavLink[] = MODULES.map((m) => ({
   href: `/decouvrir/modules/${m.slug}`,
@@ -14,7 +14,7 @@ export const MODULE_LINKS: NavLink[] = MODULES.map((m) => ({
 /** Toutes les pages publiques (plan du site, test des liens). */
 export const ALL_SITE_PATHS: string[] = [
   SITE_HOME,
-  ...Object.values(PAGES).map((p) => p.href),
+  ...shownPages(Object.values(PAGES)).map((p) => p.href),
   ...MODULE_LINKS.map((m) => m.href),
   ...GUIDE_LINKS.map((g) => g.href),
   ...CONSEILS.map((c) => conseilPath(c.slug)),

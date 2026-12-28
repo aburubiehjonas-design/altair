@@ -10,7 +10,7 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireEstablishment, requireOwnEstablishment } from "@/lib/services/core/scope";
 import { ClockError, isoDate, parisInstant } from "@/lib/services/team/clock-commun";
 import { frDay } from "@/lib/services/team/employee-commun";
 import { myEmployee } from "@/lib/services/team/my-employee";
@@ -94,7 +94,7 @@ export async function tellMissingOut(
   const v = inputSchema.parse(input);
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new ClockError("Votre compte n'est relié à aucune fiche salarié.");
-  await requireEstablishment(ctx, me.establishmentId, dbx);
+  await requireOwnEstablishment(ctx, me, dbx);
   const events = await dbx
     .select({ kind: CE.kind, at: CE.at })
     .from(CE)

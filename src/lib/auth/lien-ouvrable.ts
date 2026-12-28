@@ -4,9 +4,10 @@ import { hasPermission, type Permission, type PermissionSubject } from "@/lib/au
 /**
  * Liens vers une page réservée, montrés depuis une page ouverte à plus de monde (audit 360°, chantier 11) : le comptable, la
  * RH, le chef ou un compte en lecture seule tombaient sur « Accès refusé ». Chaque ligne donne le droit exigé par la page (le même
- * que son `requirePage`, un test le vérifie) et, s'il y en a une, la page de lecture équivalente.
+ * que son `requirePage`, un test le vérifie) et, s'il y en a une, la page de lecture équivalente. `ou` : second droit qui
+ * suffit aussi, pour une page qui fait le contrôle elle-même.
  */
-export const PAGES_RESERVEES: readonly { page: string; droit: Permission; lecture?: string }[] = [
+export const PAGES_RESERVEES: readonly { page: string; droit: Permission; ou?: Permission; lecture?: string }[] = [
   { page: "/pointeuse/emargement", droit: "clock.manage", lecture: "/rh/presence" },
   { page: "/pointeuse/borne", droit: "clock.kiosk" },
   { page: "/planning/signatures", droit: "team.manage", lecture: "/planning" },
@@ -32,6 +33,8 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; lectur
   { page: "/facebook/avis", droit: "reviews.view" },
   // Pages nommées par les réponses d'IA.LTAIR, ouvert à toute l'équipe (chantier 06, C06-323).
   { page: "/administratif", droit: "compliance.view" },
+  // Affiches du personnel pour les RH, toutes les affiches avec la conformité (C06-333).
+  { page: "/administratif/affichage", droit: "compliance.view", ou: "team.view" },
   { page: "/administratif/annuaire", droit: "compliance.view" },
   { page: "/administratif/controles", droit: "compliance.view" },
   { page: "/administratif/documents", droit: "compliance.view" },
@@ -75,6 +78,23 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; lectur
   { page: "/reservations-google", droit: "reservations.view" },
   { page: "/clients", droit: "customers.view" },
   { page: "/administration/membres", droit: "members.manage" },
+  { page: "/finance", droit: "finance.view" },
+  { page: "/finance/a-payer", droit: "finance.view" },
+  { page: "/finance/budget", droit: "finance.view" },
+  { page: "/finance/comptable", droit: "accounting.view" },
+  { page: "/finance/pre-bilan", droit: "finance.view" },
+  { page: "/finance/previsions", droit: "finance.view" },
+  { page: "/haccp/decongelation", droit: "haccp.view" },
+  { page: "/haccp/huiles", droit: "haccp.view" },
+  { page: "/haccp/rappels", droit: "haccp.view" },
+  { page: "/haccp/refroidissement", droit: "haccp.view" },
+  { page: "/haccp/temperatures-produit", droit: "haccp.view" },
+  { page: "/marketing", droit: "marketing.view" },
+  { page: "/planning/proposition", droit: "team.view" },
+  { page: "/pointeuse", droit: "clock.view" },
+  { page: "/reseaux-sociaux/idees", droit: "marketing.view" },
+  { page: "/rh/acomptes", droit: "team.sensitive" },
+  { page: "/ventes/tickets", droit: "sales.view" },
 ];
 
 /** L'adresse à ouvrir pour ce compte : la même, sa version de lecture, ou null quand aucune page ne s'ouvrirait. */
@@ -82,6 +102,7 @@ export function lienOuvrable(ctx: PermissionSubject, href: string): string | nul
   const chemin = href.split(/[?#]/)[0]!;
   const r = PAGES_RESERVEES.find((x) => x.page === chemin);
   if (!r) return droitManquant(ctx, href) ? null : href;
-  if (hasPermission(ctx, r.droit) && !droitManquant(ctx, href)) return href;
+  const permis = hasPermission(ctx, r.droit) || (!!r.ou && hasPermission(ctx, r.ou));
+  if (permis && !droitManquant(ctx, href)) return href;
   return r.lecture ? lienOuvrable(ctx, r.lecture + href.slice(chemin.length)) : null;
 }

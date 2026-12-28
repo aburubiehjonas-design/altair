@@ -2,11 +2,15 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 129 à 131 (v0.3161.0) : publications et réponses retirées (C04-383 à C04-386).
+- [x] v0.3163.0 (audit 360°, chantier 08, tours 142 à 144) : produits à finir avant une fermeture sur l'accueil, accueil et pages hors du menu trouvés par la recherche (C08-298 à C08-301).
 - [x] Audit 360°, chantier 04 Marketing, tours 126 à 128 (v0.3154.0) : groupes disparus du site du Club, groupe annulé (C04-381, C04-382).
 - [x] Audit 360°, chantier 04 Marketing, tours 123 à 125 (v0.3140.0) : actualité Google la nuit, publication en échec corrigée (C04-378 à C04-380).
 - [x] v0.3145.0 (audit 360°, chantier 08, tours 139 à 141) : recherche, pages ouvertes à tous trouvées par chaque rôle, bonne page gardée pendant la frappe, titres des pages (C08-295 à C08-297).
 - [x] v0.3149.0 : aide, nouveautés 0.3081 à 0.3131 et guides rejoués (tours 152 à 154)
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 145 à 147 (v0.3151.0) : lien de mot de passe pour un gérant de plusieurs sociétés et depuis un Wi-Fi bloqué, raison dite quand rien ne part (C14-281 à C14-283).
+- [x] v0.3162.0 : aide, changer ce qui existe déjà, outils PDF (tours 155 à 157)
+- [x] v0.17800.0 : aide, nouveautés 0.3081 à 0.3131 et guides rejoués (tours 152 à 154)
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
@@ -41,6 +45,7 @@
 - [x] v0.15300.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
+- [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3137.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 135 à 137. Boutons d'IA.LTAIR vers une page interdite retirés (C06-323), questions de sécurité posées par la cuisine et la salle (C06-324 à C06-326), femme enceinte et charges (C06-327), règles de locaux et de santé au travail (C06-328 à C06-331).
 - [x] Audit 360°, chantier 06 Sécurité, tours 129 à 131 (v0.3083.0) : mot redit sur une panne noté, doublon de formation signalé, réponses d'IA.LTAIR sur les échéances et les règles de sécurité.
 - [x] Audit 360°, chantier 06 Sécurité, tours 126 à 128 (v0.3068.0) : HT mal lu écarté, changements du document unique tous dits, risque jamais remis en double, réponses d'IA.LTAIR sur les réparations et les risques.

@@ -2,7 +2,7 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireOwnEstablishment } from "@/lib/services/core/scope";
 import { toldOuts } from "@/lib/services/team/tell-missing-out";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { buildSessions, NIGHT_SERVICE_MAX_MS, parisHHMM, workedMinutes, type ClockKind } from "@/lib/team/clock";
@@ -40,7 +40,7 @@ export async function myClockDays(
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error("Mois au format AAAA-MM");
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
-  await requireEstablishment(ctx, me.establishmentId, dbx);
+  await requireOwnEstablishment(ctx, me, dbx);
   const E = schema.clockEvents;
   const to = addDays(`${addDays(`${ym}-01`, 31).slice(0, 7)}-01`, -1);
   const rows = await dbx

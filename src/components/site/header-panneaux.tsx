@@ -3,7 +3,7 @@
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import type { SiteModule } from "@/lib/site/catalog";
-import { CONTACT, GUIDE_LINKS, PAGES } from "@/lib/site/nav-links";
+import { CONTACT, GUIDE_LINKS, PAGES, shownPages } from "@/lib/site/nav-links";
 import { SiteIcon } from "./icons";
 
 /** Ce que le menu montre d'un module : le catalogue complet reste sur le serveur (il pesait 40 Ko dans chaque page). */
@@ -120,7 +120,7 @@ export function Tiroir({
         <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
         <DrawerGroup
           title="En savoir plus"
-          links={[PAGES.demonstration, PAGES.tarifs, PAGES.conseils, PAGES.securite, PAGES.faq, CONTACT]}
+          links={shownPages([PAGES.demonstration, PAGES.tarifs, PAGES.conseils, PAGES.securite, PAGES.faq, CONTACT])}
         />
         <div className="grid gap-3 pb-10 pt-2">
           <Link href={cta.href} className="st-btn st-btn-red">

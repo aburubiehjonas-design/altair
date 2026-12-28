@@ -3,6 +3,7 @@
  * e-mails ; et ouverture de l'offre aux membres déjà inscrits (Admin ALTAIR). Les e-mails partent de la boîte de la
  * plateforme, une seule fois chacun.
  */
+import { offerShown } from "@/lib/billing/switch";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, notExists, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -518,6 +519,7 @@ async function purge(dbx: DB, now: Date) {
 /** Planificateur. Un compte en erreur n'arrête pas les autres ; il est repris à la passe suivante. */
 export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
   const r = { invoices: 0, mails: 0, failed: 0 };
+  if (!offerShown()) return r;
   const attempt = async (what: string, fn: () => Promise<void>) => {
     try {
       await fn();

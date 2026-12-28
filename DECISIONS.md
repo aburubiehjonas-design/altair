@@ -1122,6 +1122,7 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - Un fichier non confirmé ne ferme aucun compte : l'oubli vient de l'éditeur. Un fichier n'est jamais modifié ; il s'abandonne en entier si la banque ne l'a pas pris.
 - Écarté : contrat Core remplacé par B2B (mandat à faire enregistrer par chaque membre dans sa banque) ; coupure immédiate d'une équipe quand un restaurant s'ajoute (sept jours pour le virement).
 - Retour arrière : supprimer la ligne `billing_settings` ferme les abonnements ; plus personne n'est coupé et aucune facture ne part.
+- 28/12/2026 (v0.3164) : offre masquée à la demande du porteur, sans rien supprimer. Un seul interrupteur, `src/lib/billing/switch.ts`, lu par le site, les pages et les tâches ; remise en vente dans `docs/modules/offre-payante.md`.
 
 ## ADR-520 : connexions ouvertes et invitations cloisonnées, réglages communs en lecture seule (v0.2687, 27/12/2026)
 - Contexte : dernier reste de K-773. `sessions` et `account_invites` n'avaient pas la barrière de la base ; quelques tables communes d'ALTAIR restaient modifiables sous le rôle des restaurants.

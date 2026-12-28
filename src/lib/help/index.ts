@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
 import { listen, voiceOf, type Voice } from "./voice";
@@ -40,7 +41,8 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   ...ACHATS_GUIDES,
   ...GESTION_GUIDES,
   ...SALARIE_GUIDES,
-];
+  // Offre payante masquée : aucun guide ne parle de l'abonnement à ALTAIR.
+].filter((g) => g.href !== "/administration/abonnement" || offerShown());
 
 /** Guides réunis avec un autre : leur ancienne adresse mène au guide qui reste. */
 export const RENAMED: Readonly<Record<string, string>> = {
@@ -999,9 +1001,33 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Les entretiens annuels ne se font pas dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
   },
   {
-    words: ["prix d'altair", "coûte altair", "prix altair", "prix du logiciel"],
-    guide: "voir-le-prix-daltair",
-    text: "L'abonnement, la période gratuite et vos factures ALTAIR se voient sur le site, depuis un navigateur, dans Réglages › Abonnement. Seul le propriétaire du compte ouvre cette page. Une question ? Écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
+    words: [
+      "prix d'altair",
+      "coûte altair",
+      "prix altair",
+      "prix du logiciel",
+      ...(offerShown()
+        ? []
+        : [
+            "abonnement altair",
+            "abonnement à altair",
+            "payer altair",
+            "facture altair",
+            "altair est gratuit",
+            "altair gratuit",
+            "altair est payant",
+            "altair c'est payant",
+            "altair payant",
+          ]),
+    ],
+    ...(offerShown()
+      ? {
+          guide: "voir-le-prix-daltair",
+          text: "L'abonnement, la période gratuite et vos factures ALTAIR se voient sur le site, depuis un navigateur, dans Réglages › Abonnement. Seul le propriétaire du compte ouvre cette page. Une question ? Écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
+        }
+      : {
+          text: "ALTAIR ne facture rien aujourd'hui et ne demande aucun moyen de paiement. Un prix vous serait annoncé au moins 30 jours à l'avance.",
+        }),
   },
   {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
@@ -1432,6 +1458,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "acompte est toujours en attente",
     ],
     text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
+  },
+  {
+    // C. trav. L3121-28 et L3123-10 : heures supplémentaires demandées par l'employeur, refus possible à temps partiel.
+    words: ["rester plus tard", "finir plus tard", "rester après mon service", "refuser des heures sup"],
+    unless: ["fini", "terminé", "oublié"],
+    text: "Votre employeur peut demander des heures en plus : elles se paient ou se récupèrent. À temps partiel, vous pouvez refuser si vous êtes prévenu moins de 3 jours avant. Un empêchement ? Dites-le tout de suite.",
+  },
+  {
+    // C. trav. L3132-12 et R3132-5 : les restaurants peuvent donner le repos un autre jour que le dimanche.
+    when: (asked) => / (?:refuser|oblige|obligee|droit) .*dimanche /.test(asked),
+    words: ["refuser le dimanche"],
+    unless: ["férié"],
+    text: "Un restaurant peut ouvrir le dimanche et donner le repos un autre jour. Regardez ce que dit votre contrat. Vous n'êtes pas libre ? Notez-le dans Disponibilités et parlez-en à votre responsable.",
   },
   {
     // Tour 139 : durées lues dans `team/absence-rules.ts` et `team/leave-caps.ts` (Service-Public).

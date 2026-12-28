@@ -4,6 +4,7 @@ import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { StoreBadges } from "@/components/site/stores";
 import { frNode } from "@/lib/site/typo";
 import { CONTACT, GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
+import { shownPages } from "@/lib/site/nav-links";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine) (jamais le numéro de version). */
 export function SiteFooter({
@@ -23,7 +24,7 @@ export function SiteFooter({
     {
       title: "ALTAIR",
       links: [
-        PAGES.tarifs,
+        ...shownPages([PAGES.tarifs]),
         PAGES.pourquoi,
         PAGES.securite,
         PAGES.faq,

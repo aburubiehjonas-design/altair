@@ -50,6 +50,19 @@ export function droitsEnPlus(href: string): readonly Permission[] {
 export const droitManquant = (sujet: PermissionSubject, href: string): Permission | null =>
   droitsEnPlus(href).find((p) => !hasPermission(sujet, p)) ?? null;
 
+/**
+ * Première page du module Achats qu'un compte peut ouvrir (CMD-378). L'accueil du module demande les achats ET le stock :
+ * un barman (stock seul) ou la fonction « Finance » (achats seuls) y était refusé dès l'ouverture de l'appli COMMANDE, alors
+ * que ses propres pages lui étaient ouvertes. Sans aucun de ces droits : l'accueil, qui explique le refus.
+ */
+export function premierePageAchats(sujet: PermissionSubject): string {
+  const achats = hasPermission(sujet, "purchases.view");
+  const stock = hasPermission(sujet, "stock.view");
+  if (achats) return stock ? "/achats/accueil" : "/achats/commandes";
+  if (stock) return "/stocks/inventaires";
+  return hasPermission(sujet, "recipes.view") ? "/menus" : "/achats/accueil";
+}
+
 type Entree = { href: string; children?: { href: string }[] };
 
 /** Menu sans les pages que ce compte ne pourrait pas ouvrir ; une catégorie vide disparaît, son lien suit sa première page. */

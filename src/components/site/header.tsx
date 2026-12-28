@@ -1,4 +1,5 @@
 "use client";
+import { offerShown } from "@/lib/billing/switch";
 import { SiteLink as Link } from "@/components/site/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -162,7 +163,7 @@ export function SiteHeader({
           ))}
           {/* « FAQ » n'est plus dans la barre (v0.512) : avec elle, le menu tenait à 22 px de « Connexion » et le passait dessous
               selon le rendu des polices. Elle reste dans le tiroir et le pied de page. */}
-          {[PAGES.demonstration, PAGES.tarifs, PAGES.pourquoi].map((p) => (
+          {[PAGES.demonstration, offerShown() ? PAGES.tarifs : PAGES.securite, PAGES.pourquoi].map((p) => (
             <Link
               key={p.href}
               href={p.href}
