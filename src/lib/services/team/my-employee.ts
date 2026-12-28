@@ -42,3 +42,17 @@ export function contractDates(organizationId: string, employeeId: string, dbx: P
     .from(C)
     .where(and(eq(C.organizationId, organizationId), eq(C.employeeId, employeeId)));
 }
+
+/**
+ * Premier jour d'un contrat à venir, quand aucun ne court aujourd'hui ; null sinon. Un salarié invité avant son arrivée lisait
+ * « Pas de shift » toute la semaine, sans savoir si l'application connaissait sa date (tour 153).
+ */
+export function startsOn(contracts: readonly { startDate: string; endDate: string | null }[], today: string) {
+  if (contracts.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today))) return null;
+  return (
+    contracts
+      .map((c) => c.startDate)
+      .filter((d) => d > today)
+      .sort()[0] ?? null
+  );
+}

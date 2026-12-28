@@ -7,6 +7,7 @@ import { qrOtherCompany, qrPunchInfo } from "@/lib/services/team/clock-qr";
 import { COMPANY_PARAM, companyKey, companySwitchUrl } from "@/lib/notify/company-link";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL, CLOCK_STATE_LABEL } from "@/lib/team/clock";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { NotFromCopy } from "@/components/team/my-space/not-from-copy";
 import { QrPunch } from "@/app/(app)/moi/pointer/punch";
 import { PhonePunch } from "@/app/(app)/moi/pointer/phone";
 
@@ -110,6 +111,7 @@ export async function PunchScreen({
   }
 
   const spots = await myPhoneClock(s.ctx);
+  const preparedAt = new Date().toISOString();
   return (
     <>
       <PageHeader
@@ -129,13 +131,15 @@ export async function PunchScreen({
               {p.establishmentName}
               {p.loan && <span className="ml-2 text-xs font-medium text-muted">renfort aujourd&apos;hui</span>}
             </p>
-            <p className="text-sm text-muted">
-              {CLOCK_STATE_LABEL[p.state]}
-              {p.since ? ` depuis ${p.eve ? "hier, " : ""}${p.since.replace(":", " h ")}` : ""}
-            </p>
-            {p.phoneEnabled && p.eve && <EveNotice />}
-            {p.phoneEnabled && p.forgottenIn && !p.eve && <ForgottenInNotice start={p.forgottenIn} />}
-            {p.phoneEnabled && p.longBreak && !p.eve && <LongBreakNotice />}
+            <NotFromCopy preparedAt={preparedAt}>
+              <p className="text-sm text-muted">
+                {CLOCK_STATE_LABEL[p.state]}
+                {p.since ? ` depuis ${p.eve ? "hier, " : ""}${p.since.replace(":", " h ")}` : ""}
+              </p>
+              {p.phoneEnabled && p.eve && <EveNotice />}
+              {p.phoneEnabled && p.forgottenIn && !p.eve && <ForgottenInNotice start={p.forgottenIn} />}
+              {p.phoneEnabled && p.longBreak && !p.eve && <LongBreakNotice />}
+            </NotFromCopy>
             {p.phoneEnabled ? (
               <PhonePunch
                 userId={s.user.id}
@@ -143,6 +147,7 @@ export async function PunchScreen({
                 establishmentId={p.establishmentId}
                 next={p.next}
                 zoneRadius={p.zone?.radiusM ?? null}
+                preparedAt={preparedAt}
               />
             ) : (
               <p className="mt-3 text-sm text-muted">
@@ -150,21 +155,23 @@ export async function PunchScreen({
                 {p.qrEnabled ? ", ou scannez le QR code qu'elle affiche" : ""}.
               </p>
             )}
-            {p.today.length > 0 && (
-              <div className="mt-4 border-t border-border pt-3">
-                <p className="mb-1 text-xs font-medium text-muted">{p.eve ? "Hier" : "Aujourd'hui"}</p>
-                <ul className="space-y-0.5 text-sm">
-                  {p.today.map((x, i) => (
-                    <li key={i} className="flex justify-between gap-2">
-                      <span>{CLOCK_KIND_LABEL[x.kind]}</span>
-                      <span className="text-muted">
-                        <span className="font-mono">{x.time}</span> · {CLOCK_SOURCE_LABEL[x.source] ?? x.source}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <NotFromCopy preparedAt={preparedAt}>
+              {p.today.length > 0 && (
+                <div className="mt-4 border-t border-border pt-3">
+                  <p className="mb-1 text-xs font-medium text-muted">{p.eve ? "Hier" : "Aujourd'hui"}</p>
+                  <ul className="space-y-0.5 text-sm">
+                    {p.today.map((x, i) => (
+                      <li key={i} className="flex justify-between gap-2">
+                        <span>{CLOCK_KIND_LABEL[x.kind]}</span>
+                        <span className="text-muted">
+                          <span className="font-mono">{x.time}</span> · {CLOCK_SOURCE_LABEL[x.source] ?? x.source}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </NotFromCopy>
           </Card>
         ))}
       </div>
