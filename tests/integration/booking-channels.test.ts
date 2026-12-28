@@ -41,8 +41,8 @@ const choice = (o: Record<string, string> = {}) => ({
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Bouton");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Bouton", "owner", ["haccp", "rh", "achats", "marketing"]);
+  B = await makeTenant("Autre", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Bouton SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });

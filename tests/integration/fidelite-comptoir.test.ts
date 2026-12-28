@@ -46,7 +46,7 @@ const visit = async (startsAt: Date, day = TODAY) => {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Comptoir");
+  A = await makeTenant("Comptoir", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Comptoir SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Comptoir" })).id;
   await saveMailSettings(

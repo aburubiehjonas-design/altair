@@ -174,6 +174,185 @@ const rule = (s: PSupplier) =>
     .filter(Boolean)
     .join(" · ");
 
+/** Ajouter un prix à la fiche ouverte. */
+function NouvelleOffre({ s }: { s: PSupplier }) {
+  return (
+    <ActionForm action={saveCatalogOfferAction} submit="Ajouter le prix" hidden={{ supplierId: s.id }} reset>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <div className="sm:col-span-2">
+          <Label htmlFor={`o-${s.id}-item`} required>
+            Produit
+          </Label>
+          <Input
+            id={`o-${s.id}-item`}
+            name="item"
+            list="catalog-items"
+            required
+            placeholder="Choisir un produit de la base"
+          />
+        </div>
+        <div>
+          <Label htmlFor={`o-${s.id}-ref`}>Référence</Label>
+          <Input id={`o-${s.id}-ref`} name="supplierRef" maxLength={60} />
+        </div>
+        <div>
+          <Label htmlFor={`o-${s.id}-price`} required>
+            Prix HT
+          </Label>
+          <Input id={`o-${s.id}-price`} name="priceHt" inputMode="decimal" required />
+        </div>
+        <div>
+          <Label htmlFor={`o-${s.id}-pack`}>Conditionnement</Label>
+          <Select id={`o-${s.id}-pack`} name="packLabel" defaultValue="">
+            <option value="">À l&apos;unité</option>
+            {PACK_CHOICES.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor={`o-${s.id}-qty`}>Contenu</Label>
+          <Input id={`o-${s.id}-qty`} name="contentQuantity" inputMode="decimal" placeholder="1" />
+        </div>
+        <div>
+          <Label htmlFor={`o-${s.id}-net`}>Poids / volume</Label>
+          <Input id={`o-${s.id}-net`} name="netQuantity" inputMode="decimal" placeholder="Ex. 0,75" />
+        </div>
+        <div>
+          <Label htmlFor={`o-${s.id}-nu`}>Unité</Label>
+          <Select id={`o-${s.id}-nu`} name="netUnit" defaultValue="">
+            <option value="">—</option>
+            {NET_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+    </ActionForm>
+  );
+}
+
+/** Qui utilise ce fournisseur : un appui l'ajoute ou le retire. */
+function Etablissements({ s, users, clients }: { s: PSupplier; users: Set<string>; clients: Client[] }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5" data-supplier-accounts={s.name}>
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Établissements</span>
+      {clients.map((c) => {
+        const on = users.has(c.id);
+        return (
+          <ActionForm
+            key={c.id}
+            action={setSupplierForAccountAction}
+            submit={c.name}
+            hidden={{ id: s.id, org: c.id, use: on ? "0" : "1" }}
+            className="space-y-0"
+            confirm={
+              on
+                ? `Retirer « ${s.name} » ${deLieu(c.name)} ? Sa fiche y est archivée (commandes et factures gardées) et ses prix ne sont plus proposés.`
+                : undefined
+            }
+            buttonClass={
+              on
+                ? "rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent hover:bg-accent/15"
+                : "rounded-full bg-surface-2 px-2.5 py-0.5 text-xs text-muted line-through hover:text-fg"
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function Fournisseur({
+  s,
+  list,
+  n,
+  users,
+  opened,
+  clients,
+  account,
+  families,
+  href,
+}: {
+  s: PSupplier;
+  list: Offer[];
+  n: number;
+  users: Set<string>;
+  opened: boolean;
+  clients: Client[];
+  account: Client | null;
+  families: string[];
+  href: (id: string | null) => string;
+}) {
+  return (
+    <li id={`f-${s.id}`} className="scroll-mt-24 px-4 py-3" data-catalog-supplier={s.name}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">
+            {s.name}
+            {s.hiddenAt && (
+              <Badge tone="warning" className="ml-2">
+                Masqué
+              </Badge>
+            )}
+          </p>
+          <p className="text-xs text-muted">
+            {rule(s) || "Sans planning"} · {list.length} prix · chez {n} restaurant{n > 1 ? "s" : ""}
+          </p>
+          {s.orderNote && <p className="text-xs font-medium text-danger">{s.orderNote}</p>}
+          {account && !users.has(account.id) && (
+            <p className="text-xs font-medium text-muted" data-supplier-not-used>
+              Pas utilisé par {account.name}
+            </p>
+          )}
+        </div>
+        <ActionForm
+          action={setCatalogSupplierHiddenAction}
+          submit={s.hiddenAt ? "Afficher" : "Masquer"}
+          hidden={{ id: s.id, hidden: s.hiddenAt ? "0" : "1" }}
+          buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
+          className="space-y-0"
+        />
+        <ActionForm
+          action={deleteCatalogSupplierAction}
+          submit="Supprimer"
+          hidden={{ id: s.id }}
+          confirm={`Supprimer « ${s.name} » et ses prix de la base ? Retiré aussi chez les restaurants qui ne l'utilisent pas.`}
+          buttonClass="text-xs font-medium text-danger hover:underline"
+          className="space-y-0"
+        />
+      </div>
+      {clients.length > 0 && <Etablissements s={s} users={users} clients={clients} />}
+      {!opened ? (
+        <Link href={href(s.id)} className="mt-1 inline-block text-xs font-medium text-accent">
+          Fiche et prix
+        </Link>
+      ) : (
+        <div className="mt-3 space-y-4" data-catalog-supplier-open>
+          <ActionForm action={updateCatalogSupplierAction} submit="Enregistrer la fiche" hidden={{ id: s.id }}>
+            <SupplierFields s={s} prefix={`s-${s.id}`} families={families} />
+          </ActionForm>
+          {list.length > 0 && (
+            <ul className="divide-y divide-border rounded-xl border border-border" data-catalog-offers>
+              {list.map((o) => (
+                <OfferEditor key={o.id} o={o} title={o.itemName} clients={clients} account={account} />
+              ))}
+            </ul>
+          )}
+          <NouvelleOffre s={s} />
+          <Link href={href(null)} scroll={false} className="inline-block text-xs font-medium text-muted hover:text-fg">
+            Fermer
+          </Link>
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** Vue Fournisseurs et prix de la base Achats commune (v0.227). */
 export function SuppliersView({
   suppliers,
@@ -286,189 +465,20 @@ export function SuppliersView({
                   <span className="text-xs text-muted">{rows.length}</span>
                 </h2>
                 <ul className="divide-y divide-border rounded-2xl border border-border bg-surface shadow-xs">
-                  {rows.map((s) => {
-                    const list = bySupplier.get(s.id) ?? [];
-                    const n = restaurantsPerSupplier.get(s.id) ?? 0;
-                    const users = usedBy.get(s.id) ?? new Set<string>();
-                    return (
-                      <li key={s.id} id={`f-${s.id}`} className="scroll-mt-24 px-4 py-3" data-catalog-supplier={s.name}>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="min-w-0 flex-1">
-                            <p className="font-medium">
-                              {s.name}
-                              {s.hiddenAt && (
-                                <Badge tone="warning" className="ml-2">
-                                  Masqué
-                                </Badge>
-                              )}
-                            </p>
-                            <p className="text-xs text-muted">
-                              {rule(s) || "Sans planning"} · {list.length} prix · chez {n} restaurant{n > 1 ? "s" : ""}
-                            </p>
-                            {s.orderNote && <p className="text-xs font-medium text-danger">{s.orderNote}</p>}
-                            {account && !users.has(account.id) && (
-                              <p className="text-xs font-medium text-muted" data-supplier-not-used>
-                                Pas utilisé par {account.name}
-                              </p>
-                            )}
-                          </div>
-                          <ActionForm
-                            action={setCatalogSupplierHiddenAction}
-                            submit={s.hiddenAt ? "Afficher" : "Masquer"}
-                            hidden={{ id: s.id, hidden: s.hiddenAt ? "0" : "1" }}
-                            buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
-                            className="space-y-0"
-                          />
-                          <ActionForm
-                            action={deleteCatalogSupplierAction}
-                            submit="Supprimer"
-                            hidden={{ id: s.id }}
-                            confirm={`Supprimer « ${s.name} » et ses prix de la base ? Retiré aussi chez les restaurants qui ne l'utilisent pas.`}
-                            buttonClass="text-xs font-medium text-danger hover:underline"
-                            className="space-y-0"
-                          />
-                        </div>
-                        {clients.length > 0 && (
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-supplier-accounts={s.name}>
-                            <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                              Établissements
-                            </span>
-                            {clients.map((c) => {
-                              const on = users.has(c.id);
-                              return (
-                                <ActionForm
-                                  key={c.id}
-                                  action={setSupplierForAccountAction}
-                                  submit={c.name}
-                                  hidden={{ id: s.id, org: c.id, use: on ? "0" : "1" }}
-                                  className="space-y-0"
-                                  confirm={
-                                    on
-                                      ? `Retirer « ${s.name} » ${deLieu(c.name)} ? Sa fiche y est archivée (commandes et factures gardées) et ses prix ne sont plus proposés.`
-                                      : undefined
-                                  }
-                                  buttonClass={
-                                    on
-                                      ? "rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent hover:bg-accent/15"
-                                      : "rounded-full bg-surface-2 px-2.5 py-0.5 text-xs text-muted line-through hover:text-fg"
-                                  }
-                                />
-                              );
-                            })}
-                          </div>
-                        )}
-                        {open !== s.id ? (
-                          <Link href={href(s.id)} className="mt-1 inline-block text-xs font-medium text-accent">
-                            Fiche et prix
-                          </Link>
-                        ) : (
-                          <div className="mt-3 space-y-4" data-catalog-supplier-open>
-                            <ActionForm
-                              action={updateCatalogSupplierAction}
-                              submit="Enregistrer la fiche"
-                              hidden={{ id: s.id }}
-                            >
-                              <SupplierFields s={s} prefix={`s-${s.id}`} families={supplierFamilies} />
-                            </ActionForm>
-                            {list.length > 0 && (
-                              <ul
-                                className="divide-y divide-border rounded-xl border border-border"
-                                data-catalog-offers
-                              >
-                                {list.map((o) => (
-                                  <OfferEditor
-                                    key={o.id}
-                                    o={o}
-                                    title={o.itemName}
-                                    clients={clients}
-                                    account={account}
-                                  />
-                                ))}
-                              </ul>
-                            )}
-                            <ActionForm
-                              action={saveCatalogOfferAction}
-                              submit="Ajouter le prix"
-                              hidden={{ supplierId: s.id }}
-                              reset
-                            >
-                              <div className="grid gap-2 sm:grid-cols-4">
-                                <div className="sm:col-span-2">
-                                  <Label htmlFor={`o-${s.id}-item`} required>
-                                    Produit
-                                  </Label>
-                                  <Input
-                                    id={`o-${s.id}-item`}
-                                    name="item"
-                                    list="catalog-items"
-                                    required
-                                    placeholder="Choisir un produit de la base"
-                                  />
-                                </div>
-                                <div>
-                                  <Label htmlFor={`o-${s.id}-ref`}>Référence</Label>
-                                  <Input id={`o-${s.id}-ref`} name="supplierRef" maxLength={60} />
-                                </div>
-                                <div>
-                                  <Label htmlFor={`o-${s.id}-price`} required>
-                                    Prix HT
-                                  </Label>
-                                  <Input id={`o-${s.id}-price`} name="priceHt" inputMode="decimal" required />
-                                </div>
-                                <div>
-                                  <Label htmlFor={`o-${s.id}-pack`}>Conditionnement</Label>
-                                  <Select id={`o-${s.id}-pack`} name="packLabel" defaultValue="">
-                                    <option value="">À l&apos;unité</option>
-                                    {PACK_CHOICES.map((p) => (
-                                      <option key={p} value={p}>
-                                        {p}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </div>
-                                <div>
-                                  <Label htmlFor={`o-${s.id}-qty`}>Contenu</Label>
-                                  <Input
-                                    id={`o-${s.id}-qty`}
-                                    name="contentQuantity"
-                                    inputMode="decimal"
-                                    placeholder="1"
-                                  />
-                                </div>
-                                <div>
-                                  <Label htmlFor={`o-${s.id}-net`}>Poids / volume</Label>
-                                  <Input
-                                    id={`o-${s.id}-net`}
-                                    name="netQuantity"
-                                    inputMode="decimal"
-                                    placeholder="Ex. 0,75"
-                                  />
-                                </div>
-                                <div>
-                                  <Label htmlFor={`o-${s.id}-nu`}>Unité</Label>
-                                  <Select id={`o-${s.id}-nu`} name="netUnit" defaultValue="">
-                                    <option value="">—</option>
-                                    {NET_UNITS.map((u) => (
-                                      <option key={u} value={u}>
-                                        {u}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </div>
-                              </div>
-                            </ActionForm>
-                            <Link
-                              href={href(null)}
-                              scroll={false}
-                              className="inline-block text-xs font-medium text-muted hover:text-fg"
-                            >
-                              Fermer
-                            </Link>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
+                  {rows.map((s) => (
+                    <Fournisseur
+                      key={s.id}
+                      s={s}
+                      list={bySupplier.get(s.id) ?? []}
+                      n={restaurantsPerSupplier.get(s.id) ?? 0}
+                      users={usedBy.get(s.id) ?? new Set<string>()}
+                      opened={open === s.id}
+                      clients={clients}
+                      account={account}
+                      families={supplierFamilies}
+                      href={href}
+                    />
+                  ))}
                 </ul>
               </section>
             );

@@ -9,6 +9,7 @@
  * - Refusé sur un compte d'administrateur ALTAIR. Chaque geste est écrit au journal du restaurant.
  */
 import { rangerParNom } from "@/lib/format/ordre";
+import { modulesDeRetour } from "@/lib/services/account/module-packs";
 import { uneLigne } from "@/lib/platform/texte";
 import { and, desc, eq, exists, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -378,6 +379,7 @@ export async function setClientModules(
         .update(schema.organizations)
         .set({ modulePacks: [...next], modulesChosenAt: org.modulesChosenAt ?? new Date() })
         .where(eq(schema.organizations.id, org.id));
+      await modulesDeRetour(tx, org.id, before, next);
       await writeAudit(tx, {
         organizationId: org.id,
         userId: adminUserId,

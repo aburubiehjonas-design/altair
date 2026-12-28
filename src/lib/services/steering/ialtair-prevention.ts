@@ -27,9 +27,15 @@ const ETAT = lire(
 const DERNIERE_VERSION = lire(
   "(?:quand|date) (?:\\w+ ){0,5}(?:mis a jour|publiee?|relue?|modifiee?|(?:derniere )?(?:version|publication|mise a jour))",
 );
+/** « Où sont les anciennes versions du DUERP ? » donnait aussi sa définition (C06-310). */
+const VERSIONS = lire(
+  "(?:anciennes|precedentes|autres) versions|versions (?:\\w+ ){0,2}(?:precedentes|publiees|anciennes)",
+);
 const ACTIONS = lire("actions? (?:\\w+ ){0,3}prevention|preventions? (?:\\w+ ){0,3}(?:en retard|a faire)");
 /** « Combien de risques restent à évaluer ? » : ceux du document unique, même s'il n'est pas nommé (C06-266). */
-const RISQUES = lire("risques? (?:\\w+ ){0,3}(?:a (?:re)?evaluer|non evalues?|pas evalues?|eleves?|professionnels?)");
+const RISQUES = lire(
+  "risques? (?:\\w+ ){0,3}(?:a (?:re)?evaluer|non evalues?|pas (?:(?:encore|ete) ){0,2}evalues?|eleves?|professionnels?)",
+);
 const AUTRE_RISQUE = lire(
   "ruptures?|stocks?|allerg\\w*|impayes?|clients?|tresorerie|produits?|faillite|perte|hygiene|sanitaires?|alimentaires?|vol|fraude",
 );
@@ -48,6 +54,7 @@ export function preventionDemandee(texte: string): "duerp" | "secouristes" | "fo
   if (FORMATIONS.test(texte) && A_REFAIRE.test(texte) && !HYGIENE.test(texte)) return "formations";
   if (DUERP.test(texte) && DERNIERE_VERSION.test(texte) && !/(?<= |^)(?:faut|doit|dois)(?= |$)/.test(texte))
     return "duerp";
+  if (DUERP.test(texte) && VERSIONS.test(texte)) return "duerp";
   if (REGLE.test(texte)) return null;
   if (
     ACTIONS.test(texte) ||
@@ -104,7 +111,7 @@ export async function repondrePrevention(e: Echange, c: Cloture): Promise<Repons
   const { ctx, vue, l, site, tousSites, compte } = e;
   const regle = regleSecurite(e.ditBrut) ?? regleSecurite(l.texte);
   if (regle) return c.fin([blocDefinition(regle, vue.view)], []);
-  const quoi = compte || l.ordre || l.ouComment ? null : preventionDemandee(l.texte);
+  const quoi = compte || l.ordre || (l.ouComment && !VERSIONS.test(l.texte)) ? null : preventionDemandee(l.texte);
   if (!quoi || sujetPermis(ctx, vue.view, "documents") !== "oui") return null;
   const choisis = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!choisis.length) return null;

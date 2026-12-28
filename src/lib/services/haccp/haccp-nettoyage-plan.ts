@@ -57,6 +57,9 @@ async function loadZone(ctx: AccessContext, id: string, dbx: DB | Tx) {
   return z0;
 }
 
+/** Retirée par un collègue pendant que la page restait ouverte : la modification disait « enregistré » sans effet (C01-397). */
+const ZONE_RETIREE = "Cette zone a été retirée du plan : réactivez-la avant de la modifier.";
+
 export async function saveZone(
   ctx: AccessContext,
   id: string | null,
@@ -69,6 +72,7 @@ export async function saveZone(
   return dbx.transaction(async (tx) => {
     if (id) {
       const before = await loadZone(ctx, id, tx);
+      if (before.archivedAt) throw new HaccpError(ZONE_RETIREE);
       const [row] = await tx
         .update(schema.cleaningZones)
         .set({ name: data.name })
@@ -119,7 +123,7 @@ export async function saveCleaningTask(
   assertPermission(ctx, "haccp.manage");
   const data = cleaningTaskSchema.parse(input);
   const zone = await loadZone(ctx, data.zoneId, dbx);
-  if (zone.archivedAt) throw new HaccpError("Cette zone est archivée.");
+  if (zone.archivedAt) throw new HaccpError(ZONE_RETIREE);
   const values = {
     zoneId: data.zoneId,
     name: data.name,
@@ -135,6 +139,7 @@ export async function saveCleaningTask(
         .from(schema.cleaningTasks)
         .where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
       if (!before) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
+      if (before.archivedAt) throw new HaccpError("Ce poste a été retiré du plan : réactivez-le avant de le modifier.");
       const oldZone = await loadZone(ctx, before.zoneId, tx);
       if (oldZone.establishmentId !== zone.establishmentId)
         throw new HaccpError("Un poste reste dans son établissement.");

@@ -8,6 +8,7 @@ import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { cleNom } from "@/lib/format/sans-accent";
+import { plageImpossible } from "@/lib/haccp/plage-equipement";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isPremises } from "@/lib/maintenance/rules";
 import { closeForRetiredEquipmentTx } from "@/lib/services/haccp/haccp-corrective";
@@ -51,6 +52,10 @@ export const equipmentSchema = z
         code: "custom",
         message: "Indiquez au moins une limite de température (minimum ou maximum) pour un équipement suivi.",
       });
+    else if (v.tempTracked) {
+      const impossible = plageImpossible(v.kind, v.tempMin, v.tempMax);
+      if (impossible) c.addIssue({ code: "custom", message: impossible });
+    }
   });
 export type EquipmentInput = z.input<typeof equipmentSchema>;
 

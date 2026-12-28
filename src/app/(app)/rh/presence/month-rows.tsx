@@ -82,12 +82,13 @@ const MonthRow = memo(function MonthRow({ r }: { r: MonthRowData }) {
       <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
         <p className="font-semibold">{r.worked}</p>
         <p className="text-xs text-muted">prévu {r.planned}</p>
-        <p
-          className={cn("text-xs", r.missing ? "font-semibold text-ko-bright" : "text-muted")}
-          title={r.missing ?? undefined}
-        >
-          émargé {r.emarged}/{r.present} j
-        </p>
+        {(r.present > 0 || !r.missing) && (
+          <p className="text-xs text-muted">
+            émargé {r.emarged}/{r.present} j
+          </p>
+        )}
+        {/* Écrit, pas en infobulle : « émargé 0/0 j » en rouge ne disait pas quoi regarder (C02-276). */}
+        {r.missing && <p className="text-xs font-semibold text-ko-bright">{r.missing}</p>}
       </td>
       {r.cells.map((c) => (
         <td

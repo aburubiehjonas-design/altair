@@ -20,6 +20,12 @@ import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
+import {
+  closeTransferLotsUnchecked,
+  insertTransferLotsUnchecked,
+  planTransferDatesUnchecked,
+  transferDatesUnchecked,
+} from "@/lib/services/haccp/stock-expiry-transfer";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -184,6 +190,17 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
     return { item: it, quantity, unitCost, value: Money.of(quantity.times(unitCost)).round() };
   });
   const total = Money.sum(lines.map((l) => l.value));
+  // La date limite et le n° de lot suivent le produit (C01-392).
+  const dates = await planTransferDatesUnchecked(
+    ctx,
+    {
+      from: from.id,
+      date: data.transferDate,
+      lines: lines.map((l) => ({ itemId: l.item.id, quantity: l.quantity })),
+      stock: new Map([...levels].map(([id, r]) => [id, r.levelQuantity])),
+    },
+    dbx,
+  );
   const year = data.transferDate.slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ max }] = (await dbx
@@ -223,6 +240,12 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
             value: l.value.toFixed(),
           })),
         );
+        const lots = await insertTransferLotsUnchecked(
+          tx,
+          ctx,
+          { id: row!.id, to: to.id, date: data.transferDate },
+          dates.follow,
+        );
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
           userId: ctx.userId,
@@ -236,6 +259,7 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
             to: { id: to.id, name: to.name },
             method,
             totalValue: total.toFixed(),
+            dates: { lots, toNote: dates.toNote },
             lines: lines.map((l) => ({
               itemId: l.item.id,
               quantity: l.quantity.toFixed(4),
@@ -297,6 +321,7 @@ export async function cancelTransfer(
       )
       .returning({ id: schema.stockTransfers.id });
     if (!done.length) throw new StockTransferError("Transfert déjà annulé.");
+    await closeTransferLotsUnchecked(tx, ctx, id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -396,6 +421,10 @@ export async function getTransfer(ctx: AccessContext, id: string, dbx: DB = defa
     authorName: author?.name ?? null,
     lines,
     canCancel,
+    dates:
+      t.cancelledAt || !inScope(ctx, t.toEstablishmentId)
+        ? { followed: [], toNote: [] }
+        : await transferDatesUnchecked(ctx, t, dbx),
   };
 }
 

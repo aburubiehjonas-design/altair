@@ -429,7 +429,9 @@ async function fillEmptyDuerp(
     .limit(1);
   if (some)
     throw new ComplianceError(
-      "Le DUERP contient déjà des unités de travail : le modèle ne se charge que sur un DUERP vide.",
+      fromTemplate
+        ? "Le DUERP contient déjà des unités de travail : le modèle ne se charge que sur un DUERP vide."
+        : "Ce document unique contient déjà des lieux de travail : la copie ne se fait que dans un document vide.",
     );
   let risks = 0;
   for (const [i, t] of units.entries()) {
@@ -765,7 +767,13 @@ export async function restoreDuerpRisk(ctx: AccessContext, id: string, dbx: DB =
   if (!isUuid(id)) throw new PermissionDeniedError("establishment");
   return dbx.transaction(async (tx) => {
     const [r] = await tx
-      .select({ establishmentId: R.establishmentId, hazard: R.hazard, situation: R.situation, unitGone: U.archivedAt })
+      .select({
+        establishmentId: R.establishmentId,
+        hazard: R.hazard,
+        situation: R.situation,
+        unitId: R.unitId,
+        unitGone: U.archivedAt,
+      })
       .from(R)
       .innerJoin(U, eq(U.id, R.unitId))
       .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)))
@@ -773,6 +781,22 @@ export async function restoreDuerpRisk(ctx: AccessContext, id: string, dbx: DB =
     if (!r) throw new ComplianceError("Risque introuvable.", { code: "introuvable" });
     await requireEstablishment(ctx, r.establishmentId, tx);
     if (r.unitGone) throw new ComplianceError("Remettez d'abord l'unité de travail de ce risque.");
+    // Réécrit entre-temps : le remettre le ferait compter et évaluer deux fois (C06-305).
+    const [twin] = await tx
+      .select({ id: R.id })
+      .from(R)
+      .where(
+        and(
+          eq(R.unitId, r.unitId),
+          eq(R.organizationId, ctx.organizationId),
+          eq(R.hazard, r.hazard),
+          eq(R.situation, r.situation),
+          isNull(R.archivedAt),
+          ne(R.id, id),
+        ),
+      )
+      .limit(1);
+    if (twin) throw new ComplianceError("Ce risque est déjà dans ce lieu de travail : complétez celui qui y est.");
     const [row] = await tx
       .update(R)
       .set({ archivedAt: null, updatedAt: new Date() })

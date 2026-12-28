@@ -62,12 +62,19 @@ export const RECIPE_TEMPLATE_ROWS: (string | number | null)[][] = [
   [null, null, null, null, null, null, "Lait entier", 40, "cl", null],
 ];
 
+const PER_PORTION = /\b(portions?|couverts?|parts?|personnes?|pers|assiettes?)\b/;
 function classify(header: string): RecipeColumn | null {
   const h = normalizeLabel(header);
   if (!h) return null;
   if (/^unite (de )?rendement$|^rendement unite$/.test(h)) return "yieldUnit";
   if (/\brendement\b/.test(h)) return "yield";
-  if (/\b(portions?|couverts?|parts?)\b/.test(h) || h === "nb portions") return "portions";
+  // « Prix par portion », « Coût portion », « Quantité par portion » ne sont pas un nombre de portions : une fiche à 8,50 €
+  // devenait une fiche pour 8,5 portions, et son coût huit fois trop bas (C03-374).
+  if (PER_PORTION.test(h)) {
+    if (/\b(quantites?|qtes?|qty|dose|grammages?)\b/.test(h)) return "quantity";
+    if (!/\b(prix|tarif|cout|poids|marge|calories?|kcal|ht|ttc|ratio)\b/.test(h)) return "portions";
+    if (/\b(poids|cout|marge|calories?|kcal|ratio)\b/.test(h)) return null;
+  }
   // Prix de vente TTC seulement : un prix d'achat, un coût ou un prix HT n'est pas le prix de la carte (audit 24/12).
   if (/\b(prix|tarif)\b/.test(h))
     return /\b(achat|revient|unitaire|kg|kilo|litre|ingredient|matiere|cout)\b/.test(h) ||
@@ -157,7 +164,7 @@ export function normalizeUnit(raw: string): string | null {
 
 /** Nombre et mot de la même cellule : « 150 g », « 10 personnes ». */
 function numberAndWord(raw: string): { number: string; word: string } | null {
-  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+)\.?\s*$/i.exec(raw);
+  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+(?:\.?\s?à\s?(?:soupe|café|thé|[sc]))?)\.?\s*$/i.exec(raw);
   const number = m && parseNumberCell(m[1]!);
   return number ? { number, word: m[2]! } : null;
 }
@@ -165,8 +172,14 @@ function numberAndWord(raw: string): { number: string; word: string } | null {
 function readMeasure(quantity: string | null, word: string): { quantity: string | null; unit: string | null } {
   if (/^(dl|decilitres?)$/.test(normalizeLabel(word)))
     return { quantity: quantity && new D(quantity).times(10).toFixed(), unit: "cl" };
+  // Cuillères : 15 ml et 5 ml, mesures d'usage en cuisine (C03-375).
+  const spoon = SPOON.exec(normalizeLabel(word));
+  if (spoon)
+    return { quantity: quantity && new D(quantity).times(spoon[1]!.startsWith("s") ? 15 : 5).toFixed(), unit: "ml" };
   return { quantity, unit: normalizeUnit(word) };
 }
+/** « c. à soupe », « cs », « càc », « cuillères à café ». */
+const SPOON = /^(?:c|cu?il?l?(?:ere|eree)?s?)\s?a?\s?(soupe|s|cafe|c|the)$/;
 const PORTION_WORD = /^(portions?|personnes?|pers|p|couverts?|cvts?|parts?|assiettes?)$/i;
 /** Portions lues ; « illisible » bloque la fiche : comptée pour 1, une recette pour 10 coûtait dix fois trop (C03-214). */
 function readPortions(raw: string): { value: string | null; unreadable: boolean } {
@@ -174,6 +187,12 @@ function readPortions(raw: string): { value: string | null; unreadable: boolean 
   const mixed = numberAndWord(raw);
   const value = parseNumberCell(raw) ?? (mixed && PORTION_WORD.test(mixed.word) ? mixed.number : null);
   return { value, unreadable: value === null };
+}
+
+/** Quantités écrites pour un autre nombre de portions que la fiche, ramenées à la fiche entière. */
+function scaleLines(recipe: RecipeFileCandidate, by: D | null): void {
+  if (!by || by.eq(1)) return;
+  for (const l of recipe.lines) if (l.quantity) l.quantity = new D(l.quantity).times(by).toDecimalPlaces(6).toFixed();
 }
 
 /** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
@@ -211,6 +230,10 @@ export function extractRecipes(table: string[][]): {
   let cur: RecipeFileCandidate | null = null;
   let pricesDiffer = false;
   const thousands = dotThousands(table.slice(headerLine + 1).map((r) => cell(r, "quantity")));
+  // « Quantité par portion » : multipliée par les portions ; « Quantité pour 10 portions » : la fiche est pour 10 (C03-374).
+  const quantityHead = normalizeLabel(map.quantity === undefined ? "" : (table[headerLine]![map.quantity] ?? ""));
+  const headPortions = PER_PORTION.test(quantityHead) ? (/\b[1-9]\d{0,3}\b/.exec(quantityHead)?.[0] ?? null) : null;
+  const perPortion = PER_PORTION.test(quantityHead) && !headPortions;
   for (let i = headerLine + 1; i < table.length; i++) {
     const r = table[i]!;
     const name = cell(r, "recipe");
@@ -293,6 +316,11 @@ export function extractRecipes(table: string[][]): {
       r.yieldUnit = "cl";
       if (r.yieldQuantity) r.yieldQuantity = new D(r.yieldQuantity).div(10).toString();
     }
+  for (const r of recipes) {
+    if (headPortions) scaleLines(r, r.portions && new D(r.portions).gt(0) ? new D(r.portions).div(headPortions) : null);
+    if (headPortions) r.portions ??= headPortions;
+    if (perPortion) scaleLines(r, r.portions && new D(r.portions).gt(0) ? new D(r.portions) : null);
+  }
   const columns = Object.fromEntries(
     Object.entries(map).map(([k, j]) => [k, table[headerLine]![j as number] ?? ""]),
   ) as Partial<Record<RecipeColumn, string>>;

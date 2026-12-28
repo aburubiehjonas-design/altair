@@ -354,3 +354,49 @@ export async function recalledLotNotice(ctx: AccessContext, lot: string, dbx: DB
     return null;
   }
 }
+
+/** Ligne de traçabilité d'un lot reçu sans contrôle : le numéro de sa commande est entre ces deux morceaux. */
+const RECEIVED_WITH_ORDER = ["Reçu avec la commande ", ", livraison non contrôlée"] as const;
+export const receivedWithOrder = (number: string) => RECEIVED_WITH_ORDER.join(number);
+
+/** Lots reçus sur une commande et rappelés par le fournisseur (C01-387) : rien ne le disait à la réception. */
+export async function recalledOrderLots(ctx: AccessContext, orderId: string, dbx: DB = defaultDb): Promise<string[]> {
+  assertPermission(ctx, "haccp.view");
+  const S = schema.stockExpiryLots,
+    OL = schema.purchaseOrderLines,
+    RC = schema.receptionControls,
+    RL = schema.receptionControlLines,
+    PO = schema.purchaseOrders,
+    T = schema.traceLabels;
+  const [stock, register, traced] = await Promise.all([
+    dbx
+      .select({ lot: S.lotNumber })
+      .from(S)
+      .innerJoin(OL, eq(OL.id, S.orderLineId))
+      .where(and(eq(S.organizationId, ctx.organizationId), eq(OL.orderId, orderId), isNull(S.closedAt))),
+    dbx
+      .select({ lot: RL.lotNumber })
+      .from(RL)
+      .innerJoin(RC, eq(RC.id, RL.controlId))
+      .where(and(eq(RC.organizationId, ctx.organizationId), eq(RC.purchaseOrderId, orderId), isNull(RC.cancelledAt))),
+    // Lot noté sans contrôler la livraison (CA01-10) : sa ligne de traçabilité porte le numéro de la commande.
+    dbx
+      .select({ lot: T.lotNumber })
+      .from(T)
+      .innerJoin(PO, and(eq(PO.organizationId, T.organizationId), eq(PO.establishmentId, T.establishmentId)))
+      .where(
+        and(
+          eq(PO.organizationId, ctx.organizationId),
+          eq(PO.id, orderId),
+          eq(T.usage, "reception"),
+          eq(T.comment, sql`${RECEIVED_WITH_ORDER[0]} || ${PO.number} || ${RECEIVED_WITH_ORDER[1]}`),
+          isNull(T.cancelledAt),
+        ),
+      ),
+  ]);
+  return recalledLots(
+    ctx,
+    [...stock, ...register, ...traced].map((x) => x.lot),
+    dbx,
+  );
+}

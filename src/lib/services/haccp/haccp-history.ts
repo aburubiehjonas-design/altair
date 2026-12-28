@@ -23,6 +23,7 @@ import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/h
 import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
 import { jourSeul } from "@/lib/format/date-heure";
+import { EXPORT_MAX_ROWS } from "@/lib/web/csv";
 import { trouve, trouveMots } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
@@ -109,8 +110,22 @@ export async function haccpHistory(
   dbx: DB = defaultDb,
   max = SCREEN_MAX,
 ): Promise<HistoryRow[]> {
-  const own = keep(module, await ownHistory(ctx, establishmentIds, module, period, q, dbx, max), q);
-  return merged(own, await importedHistory(ctx, establishmentIds, module, period, q, dbx, max));
+  return (await haccpHistoryExport(ctx, establishmentIds, module, period, q, dbx, max)).rows;
+}
+
+/** Le même journal, et s'il est coupé : la recherche trie après la limite, le nombre de lignes rendues ne le dit pas (C01-389). */
+export async function haccpHistoryExport(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  module: HistoryModule,
+  period: Period,
+  q: string | null | undefined,
+  dbx: DB = defaultDb,
+  max = EXPORT_MAX_ROWS,
+): Promise<{ rows: HistoryRow[]; cut: boolean }> {
+  const read = await ownHistory(ctx, establishmentIds, module, period, q, dbx, max);
+  const imported = await importedHistory(ctx, establishmentIds, module, period, q, dbx, max);
+  return { rows: merged(keep(module, read, q), imported), cut: read.length >= max };
 }
 
 /** Recherche dans les lignes lues ; températures et traçabilité cherchent déjà en base, avant la limite. */

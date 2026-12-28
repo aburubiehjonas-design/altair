@@ -10,6 +10,7 @@ import {
   PriceListError,
   dotThousands,
   fractionCell,
+  isNewer,
   isTotalRow,
   normalizeLabel,
   parsePriceCell,
@@ -56,11 +57,15 @@ const HEAD = {
 const COUNTED = /\b(comptee?s?|comptage|reel(le)?s?|physiques?|inventaire|inventoriee?s?|finale?s?)\b/;
 const QUANTITY_WORDS =
   /\b(quantites?|qtes?|qty|stocks?|comptee?s?|comptage|reel(le)?s?|physiques?|inventaire|inventoriee?s?|finale?s?|actuel(le)?s?|totale?s?|en|de|du|jour|kg|kilos?|g|grammes?|l|litres?|cl|pieces?|unites?)\b/g;
+const DATED =
+  /\b(?:(?:au|le|du) )?(?:\d{1,2} \d{1,2}(?: \d{2,4})?|(?:\d{1,2} )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \d{4})?|20\d{2}(?: \d{1,2} \d{1,2})?)\b/g;
 /**
  * Colonne de la quantité comptée. « Stock | Compté » : c'est « Compté » (C03-300) ; la première colonne, le stock théorique du
  * logiciel, était prise pour le comptage. Un mot inconnu (« Stock mini », « Stock bar », « Qté par colis ») écarte la colonne.
  */
-function quantityHeader(h: string): { score: number; unit: string | null } | null {
+function quantityHeader(title: string): { score: number; unit: string | null } | null {
+  // « Stock au 31/12/2026 », « Inventaire décembre 2026 » : la date du comptage n'écarte pas la colonne (C03-377).
+  const h = title.replace(DATED, " ").replace(/\s+/g, " ").trim();
   if (!/\b(quantites?|qtes?|qty|stocks?)\b/.test(h) && !/^(compte|comptage|inventaire)$/.test(h)) return null;
   if (/^unites?\b/.test(h) || h.replace(QUANTITY_WORDS, "").trim()) return null;
   const unit = /\b(kg|kilos?|g|grammes?|l|litres?|cl|pieces?)$/.exec(h)?.[1] ?? null;
@@ -130,7 +135,11 @@ function findHeader(table: string[][]) {
     };
     const read = cells.map(quantityHeader);
     const best = Math.max(...read.map((q) => q?.score ?? 0));
-    if (best > 0) idx.quantity = read.findIndex((q) => q?.score === best);
+    // À égalité, le comptage le plus récent : « Stock 30/11/2026 | Stock 31/12/2026 » (C03-377).
+    read.forEach((q, k) => {
+      if (q?.score !== best || best === 0) return;
+      if (idx.quantity === null || isNewer(String(table[i]![k]), String(table[i]![idx.quantity]))) idx.quantity = k;
+    });
     const said = idx.quantity === null ? null : (read[idx.quantity]?.unit ?? null);
     if (idx.quantity !== null && (idx.name !== null || idx.ref !== null))
       return { line: i, idx, said, labels: table[i]! };
