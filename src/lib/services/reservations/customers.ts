@@ -171,7 +171,7 @@ export function clientDici(ctx: AccessContext): SQL | undefined {
 }
 
 /** Statistiques par client sur les établissements accessibles. */
-function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
+function statsQuery(ctx: AccessContext, dbx: DB, today: string, now: Date) {
   const r = schema.reservations;
   const scope =
     ctx.establishmentIds === null
@@ -199,7 +199,7 @@ function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
       ),
       nextBooking: sql<
         string | null
-      >`min(${r.day}) filter (where ${r.status} in ('en_attente','confirmee') and ${r.day} >= ${today})`.as(
+      >`min(${r.day}) filter (where ${r.status} in ('en_attente','confirmee') and ${r.day} >= ${today} and ${r.startsAt} > ${now.toISOString()}::timestamptz)`.as(
         "next_booking",
       ),
     })
@@ -224,10 +224,11 @@ export async function listCustomers(
     all?: boolean;
   },
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ) {
   assertPermission(ctx, "customers.view");
   const c = schema.customers;
-  const st = statsQuery(ctx, dbx, opts.today);
+  const st = statsQuery(ctx, dbx, opts.today, now);
   const sp = stampVisits(dbx, ctx.organizationId, ctx.establishmentIds);
   const visits = sql<number>`coalesce(${st.visits}, 0) + coalesce(${sp.n}, 0)`;
   const lastVisit = sql<string | null>`greatest(${st.lastVisit}, ${sp.last})`;
@@ -323,7 +324,13 @@ export async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
 }
 
 /** Fiche client : coordonnées, préférences, consentements, statistiques et historique des réservations. */
-export async function getCustomer(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
+export async function getCustomer(
+  ctx: AccessContext,
+  id: string,
+  today: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "customers.view");
   const customer = await loadCustomer(ctx, id, dbx);
   const r = schema.reservations;
@@ -391,8 +398,10 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
           .sort()
           .at(-1) ?? null,
       next:
-        history.filter((h) => (h.r.status === "confirmee" || h.r.status === "en_attente") && h.r.day >= today).at(-1)
-          ?.r ?? null,
+        // La table de ce midi n'est plus la prochaine le soir venu (C04-398).
+        history
+          .filter((h) => ["confirmee", "en_attente"].includes(h.r.status) && h.r.day >= today && h.r.startsAt > now)
+          .at(-1)?.r ?? null,
       favouriteTable: favourite,
     },
   };

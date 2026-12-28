@@ -33,6 +33,7 @@ const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t
 /** Alertes HACCP qui ouvrent un écart au registre : réglées quand plus aucun écart de cette origine n'est ouvert. */
 const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveSource[]])[] = [
   ["temperature_hors_plage", "releve_hors_plage", "sonde_hors_plage"],
+  ["temperature_revenue", "sonde_hors_plage"],
   ["sonde_muette", "sonde_muette"],
   ["huile_non_conforme", "huile"],
   ["temperature_produit_non_conforme", "temperature_produit"],
@@ -355,7 +356,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
         >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
       and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
-        select 1 from ${schema.reservations} x where x.status = 'en_attente' and ${sameScope(sql`x`)}
+        select 1 from ${schema.reservations} x where x.status = 'en_attente' and x.starts_at > now() and ${sameScope(sql`x`)}
           and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
   },
   {

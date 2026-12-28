@@ -1,5 +1,15 @@
 # Feuille de route
 
+**28/12/2026 (v0.3219.0)** : Marketing, tours 141 à 143 : le service de midi passé n'est plus compté à confirmer, à venir ni à prévenir (C04-396 à C04-400).
+
+**28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
+
+**28/12/2026 (v0.3203.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
+**28/12/2026 (v0.3214.0)** : aide : messages rouges expliqués et lexique complété (audit 360°, tours 164 à 166).
+**28/12/2026 (v0.18950.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
+**28/12/2026 (v0.3217.0)** : aide : écriture SMS et urgences tapées vite comprises, messages rouges (audit 360°, tours 167 à 169).
+**28/12/2026 (v0.18960.0)** : aide : messages rouges expliqués et lexique complété (audit 360°, tours 164 à 166).
+**28/12/2026 (v0.18950.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
 
 **28/12/2026 (v0.3203.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
@@ -361,6 +371,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
+- v0.3218.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 153 à 155. Année mal tapée dans le passé : accident refusé (C06-359), contrôle, entretien, formation et facture signalés (C06-360), registre des accidents effacé (C06-361).
 - v0.3213.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 150 à 152. Questions de sécurité posées à la suite dans IA.LTAIR (C06-357), fausse alarme et feu d'une nappe (C06-358).
 - v0.18800.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - v0.3186.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 144 à 146. Année mal tapée refusée partout où elle éteignait un rappel (C06-344), contrôle en document libre inscrit au registre (C06-345), contrôles en retard et urgences dans IA.LTAIR (C06-346 à C06-352).

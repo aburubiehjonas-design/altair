@@ -101,6 +101,54 @@ describe("frigo qui reste hors plage", () => {
   });
 });
 
+describe("frigo revenu dans sa plage (tour 175)", () => {
+  const revenus = () => alerts("temperature_revenue");
+
+  it("dit une fois, avec la durée et la température la plus haute, puis réglé quand l'écart est clos", async () => {
+    await send(0, "3");
+    expect(await revenus()).toEqual([]);
+    await send(10, "7");
+    await send(30, "9.5");
+    await send(50, "3.2");
+    await send(65, "3");
+    expect(await revenus()).toEqual([`Frigo ${n} : revenu à 3,2 °C`]);
+    const [row] = await db.select({ body: N.body }).from(N).where(eq(N.kind, "temperature_revenue"));
+    expect(row!.body).toContain("Resté 40 min hors plage, jusqu'à 9,5 °C.");
+    // Un cycle de dégivrage de plus sur le même écart ne sonne pas de nouveau.
+    await send(80, "6");
+    await send(90, "3");
+    expect(await revenus()).toHaveLength(1);
+    // Réglé quand plus aucun écart de sonde n'est ouvert dans le restaurant, ceux des autres essais compris.
+    const open = await db
+      .select({ id: CA.id })
+      .from(CA)
+      .where(and(eq(CA.source, "sonde_hors_plage"), sql`${CA.closedAt} is null`));
+    for (const { id } of open)
+      await closeCorrectiveAction(A.ctx, id, {
+        immediateAction: "jetes",
+        actionTaken: "Porte refermée, produits contrôlés",
+      });
+    await settleSolvedAlerts();
+    const [after] = await db.select({ readAt: N.readAt }).from(N).where(eq(N.kind, "temperature_revenue"));
+    expect(after!.readAt).not.toBeNull();
+  });
+
+  it("« toujours hors plage » reparti entre-temps : le second retour est dit aussi", async () => {
+    await send(0, "9");
+    await send(20, "3");
+    await send(70, "8");
+    await send(131, "8");
+    await send(140, "2");
+    expect(await revenus()).toHaveLength(2);
+  });
+
+  it("mesures anciennes de la passerelle : rien", async () => {
+    await send(300, "9", { measuredAt: at(0).toISOString() });
+    await send(300, "3", { measuredAt: at(90).toISOString() });
+    expect(await revenus()).toEqual([]);
+  });
+});
+
 describe("sondes muettes", () => {
   it("un seul message par restaurant, tout de suite, puis réglé quand l'écart est clos", async () => {
     await send(0, "3");

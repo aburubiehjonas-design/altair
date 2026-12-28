@@ -13,10 +13,12 @@ import { PasswordInput } from "@/components/ui/password-input";
  */
 const COOKIES_BLOQUES =
   "Votre navigateur bloque les cookies : ALTAIR en a besoin pour vous garder connecté. Autorisez-les dans les réglages du navigateur, puis réessayez.";
-export const connexion = async (st: LoginState, f: FormData): Promise<LoginState> =>
-  navigator.cookieEnabled === false
-    ? { error: COOKIES_BLOQUES, email: String(f.get("email") ?? "") }
-    : loginAction(st, f);
+export const connexion = async (st: LoginState, f: FormData): Promise<LoginState> => {
+  if (navigator.cookieEnabled === false) return { error: COOKIES_BLOQUES, email: String(f.get("email") ?? "") };
+  // Alerte touchée sans session : le navigateur a gardé l'endroit visé (« #a-declarer »), le serveur ne le voit pas (C16-361).
+  f.set("ancre", window.location.hash);
+  return loginAction(st, f);
+};
 
 /** Connexion (refonte du 20/12/2026) : deux champs de 44 px, « Oublié ? » à côté du libellé, l'erreur sous les champs. */
 export function LoginForm({ suite }: { suite?: string | null }) {

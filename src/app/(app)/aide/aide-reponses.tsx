@@ -48,6 +48,8 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
   const maybe = other || away || own || locked || rule ? [] : (hits.maybe ?? []);
   // « Un salarié s'est brûlé » sur un compte sans ce droit : « Changer son mot de passe » n'aide personne.
   const hurt = !!locked && HURT_GUIDES.some((x) => x === locked.slug);
+  // Le vrai geste est refusé à ce compte, ou la réponse est déjà au-dessus : ces guides ne sont que des voisins (tours 55 et 169).
+  const near = !!locked || !!rule?.message;
   const none =
     !rule &&
     !maybe.length &&
@@ -63,14 +65,14 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
     <div className="max-w-3xl space-y-6" data-help-results>
       <GesteAilleurs other={other} chooses={chooses} away={away} locked={locked} own={own} missing={hits.missing} />
       {rule && !rule.after && <RegleConnue rule={rule} />}
+      {!away && hits.defined && <MotsTrouves terms={hits.terms} />}
       {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
       {!away && !hurt && hits.guides.length > 0 && (
         <Card>
-          {/* Le vrai geste est refusé à ce compte : ceux qui restent ne sont que des voisins (tour 55). */}
-          <CardTitle>{locked ? "Peut-être aussi" : "Comment faire"}</CardTitle>
-          {!other && !locked && <UnknownWords words={hits.unknown} />}
-          <GuideList guides={hits.guides.slice(0, locked ? 3 : hits.sure)} />
-          {!locked && hits.sure !== undefined && hits.sure < hits.guides.length && (
+          <CardTitle>{near ? "Peut-être aussi" : "Comment faire"}</CardTitle>
+          {!other && !near && <UnknownWords words={hits.unknown} />}
+          <GuideList guides={hits.guides.slice(0, near ? 3 : hits.sure)} />
+          {!near && hits.sure !== undefined && hits.sure < hits.guides.length && (
             <div className="mt-4 border-t border-border pt-4" data-help-also>
               <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
               <GuideList guides={hits.guides.slice(hits.sure)} />
@@ -86,7 +88,7 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
           <GuideList guides={maybe} />
         </Card>
       )}
-      {!away && hits.terms.length > 0 && <MotsTrouves terms={hits.terms} />}
+      {!away && !hits.defined && hits.terms.length > 0 && <MotsTrouves terms={hits.terms} />}
       {pages.length > 0 && <PagesTrouvees pages={pages} />}
       <Card data-help-none={none ? "" : undefined}>
         <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">

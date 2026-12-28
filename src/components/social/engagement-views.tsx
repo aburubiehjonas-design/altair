@@ -120,6 +120,12 @@ async function CommentList({
           supprimée{r.gone > 1 ? "s" : ""} : aucun commentaire à lire.
         </p>
       )}
+      {r && r.ancienne > 0 && (
+        <p className="mb-4 text-xs text-muted" data-comments-ancienne-page>
+          {pluriel(r.ancienne, "publication récente", "publications récentes")} {r.ancienne > 1 ? "sont" : "est"} sur la
+          page reliée avant celle-ci : commentaires à regarder directement sur {LABEL[network]}.
+        </p>
+      )}
       {r?.posts.some((p) => p.more) && (
         <p className="mb-4 text-xs text-muted" data-comments-more>
           Une publication a trop de commentaires pour être lue en entier : les plus anciens sont à regarder sur{" "}

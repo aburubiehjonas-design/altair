@@ -23,6 +23,31 @@ export type PanneSonde = {
   close: boolean;
 };
 
+/** Relevé hors plage fait à la main : le dernier relevé bon d'avant, et le premier bon d'après (tour 174). */
+export type EntreDeuxReleves = {
+  at: Date;
+  avant: { at: Date; temperature: string } | null;
+  apres: { at: Date; temperature: string } | null;
+  close: boolean;
+};
+
+/** Le frigo a pu chauffer à tout moment depuis le dernier relevé bon : c'est la durée à retenir pour garder ou jeter. */
+export function texteEntreDeuxReleves(x: EntreDeuxReleves): string {
+  const minutes = x.avant ? Math.floor((x.at.getTime() - x.avant.at.getTime()) / 60_000) : 0;
+  return [
+    x.avant
+      ? `Dernier relevé dans la plage : ${formatTemperature(x.avant.temperature)} le ${fmtDateTime(x.avant.at)}, ${dureeMinutes(minutes)} plus tôt.`
+      : "Aucun relevé dans la plage avant celui-ci.",
+    x.apres
+      ? `Revenu à ${formatTemperature(x.apres.temperature)} le ${fmtDateTime(x.apres.at)}.`
+      : x.close
+        ? null
+        : "Pas encore de relevé revenu dans la plage.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function textePanne(p: PanneSonde): string {
   const total = dureeMinutes(p.minutes);
   const duree =

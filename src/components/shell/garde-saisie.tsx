@@ -25,6 +25,7 @@ import {
   sansDatesDeLaVeille,
   trouverFormulaire,
   type Saisie,
+  rappelSecrets,
 } from "@/lib/web/saisie-gardee";
 
 /** Listes « Restaurant » de l'en-tête et de la page. */
@@ -213,7 +214,7 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
         form !== envoye.current && form.querySelector('input[type="file"]')
           ? " Un fichier joint est à choisir de nouveau."
           : "";
-      showToast(`Votre saisie est revenue. Vérifiez-la, puis enregistrez.${fichier}`);
+      showToast(`Votre saisie est revenue. Vérifiez-la, puis enregistrez.${fichier}${rappelSecrets(s)}`);
     };
     t = setTimeout(() => essayer(20), 50);
     return () => clearTimeout(t);
@@ -286,13 +287,13 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
           // L'erreur a pu survenir juste après l'enregistrement : à vérifier avant de renvoyer.
           if (form)
             showToast(
-              `Votre saisie est revenue. Vérifiez qu'elle n'est pas déjà enregistrée, puis enregistrez.${fichier}`,
+              `Votre saisie est revenue. Vérifiez qu'elle n'est pas déjà enregistrée, puis enregistrez.${fichier}${rappelSecrets(s)}`,
             );
           return;
         }
         showToast(
           form
-            ? (detail === "muet" ? MESSAGE_MUET : MESSAGE_COUPURE) + fichier
+            ? (detail === "muet" ? MESSAGE_MUET : MESSAGE_COUPURE) + fichier + rappelSecrets(s)
             : detail === "muet"
               ? ENVOI_MUET
               : ENVOI_COUPURE,
@@ -346,7 +347,7 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       hideToast(avis);
       const fichier = s.fichier ? " Un fichier joint est à choisir de nouveau." : "";
-      joindreToast(`Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.${fichier}`);
+      joindreToast(`Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.${fichier}${rappelSecrets(s)}`);
       return true;
     };
     let obs: MutationObserver | null = null;
