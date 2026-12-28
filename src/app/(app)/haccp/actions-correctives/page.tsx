@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { correctiveCounts, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { gapEquipment } from "@/lib/services/compliance/maintenance-gaps";
+import { congesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
 import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { Ailleurs } from "@/components/ui/ailleurs";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -12,7 +13,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 import { pageDemandee } from "@/lib/format/pagination";
-import { FalseGaps, GapCard, ReportCard } from "./parties";
+import { FalseGaps, ForgottenLeave, GapCard, ReportCard } from "./parties";
 
 export const metadata: Metadata = { title: "Actions correctives HACCP" };
 
@@ -39,6 +40,7 @@ export default async function CorrectivePage({
     : [];
   const falseGaps =
     est && canManage && status === "ouvertes" ? new Set(await falseReadingGaps(s.ctx, est.id)) : new Set<string>();
+  const leave = est && canManage && status === "ouvertes" ? await congesOublies(s.ctx, est.id) : [];
   const broken =
     est &&
     status === "ouvertes" &&
@@ -98,6 +100,7 @@ export default async function CorrectivePage({
               </Link>
             )}
             {falseGaps.size > 0 && <FalseGaps estId={est.id} count={falseGaps.size} />}
+            {leave.length > 0 && <ForgottenLeave estId={est.id} periods={leave.slice(0, 3)} />}
             {!rows.length ? (
               <EmptyState title={status === "closes" ? "Aucune action close" : "Aucun écart à traiter"}>
                 {status === "closes"
