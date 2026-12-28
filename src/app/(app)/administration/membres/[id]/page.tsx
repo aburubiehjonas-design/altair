@@ -9,6 +9,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { Badge, PageHeader } from "@/components/ui/primitives";
 import { lieux } from "@/lib/format/lieux";
 import { devicesAddedBy } from "@/lib/services/account/tablets";
+import { ReserveAuRestaurant } from "@/components/admin/reserve-au-restaurant";
 import { InviteBadge } from "../../members";
 import { AccessCard } from "./access-card";
 import { DangerCard } from "./danger-card";
@@ -61,15 +62,17 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
       </div>
 
-      {m.editable && (
-        <AccessCard ctx={s.ctx} m={m} ests={ests} packs={normalizePacks(s.org.modulePacks)} shown={shown} />
-      )}
+      <ReserveAuRestaurant assistance={!!s.assistance}>
+        {m.editable && (
+          <AccessCard ctx={s.ctx} m={m} ests={ests} packs={normalizePacks(s.org.modulePacks)} shown={shown} />
+        )}
 
-      {fine && <FineAccess m={m} fine={fine} view={viewOf(s.org)} shown={shown} />}
+        {fine && <FineAccess m={m} fine={fine} view={viewOf(s.org)} shown={shown} />}
 
-      {(m.editable || (isOwner && m.customizable && !!m.lastLoginAt && !m.hidden)) && (
-        <DangerCard m={m} isOwner={isOwner} devices={devices} />
-      )}
+        {(m.editable || (isOwner && m.customizable && !!m.lastLoginAt && !m.hidden)) && (
+          <DangerCard m={m} isOwner={isOwner} devices={devices} />
+        )}
+      </ReserveAuRestaurant>
     </>
   );
 }

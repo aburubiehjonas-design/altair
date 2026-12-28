@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ModuleView } from "@/lib/modules/packs";
 import type { getPreferences } from "@/lib/services/core/notification-preferences";
 import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO, urgencesDeNuit } from "@/lib/notify/priority";
+import { ASSISTANCE_OWN_ACCOUNT, inAssistance } from "@/lib/services/core/assistance-guard";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { phoneAction, removePushAction, testNotificationAction } from "@/app/(app)/notifications/actions";
@@ -53,7 +54,12 @@ export function DevicesCard({ p, employee, view }: { p: Prefs; employee: boolean
       <NightChoice on={p.quietNight} employee={employee} view={view} />
       {!employee && p.quietLeave !== null && <LeaveChoice on={p.quietLeave} />}
       {p.lostDevices.length > 0 && <LostDevices list={p.lostDevices} />}
-      {p.pushAvailable ? (
+      {inAssistance() ? (
+        // C07-192 : activer ici abonnerait l'appareil d'ALTAIR, le serveur le refuse ; l'essai reste possible pour aider.
+        <p className="text-sm text-muted" data-assistance-blocked>
+          {ASSISTANCE_OWN_ACCOUNT}
+        </p>
+      ) : p.pushAvailable ? (
         <PushActivate lost={p.lostDevices.map((d) => d.label)} registered={p.devices.length > 0} />
       ) : (
         <p className="text-sm text-muted">Indisponible : la clé de chiffrement du serveur n&apos;est pas configurée.</p>
