@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.18240.0)** : Achats, audit 360° chantier 03, tours 103 à 106 : fichiers de recettes, de prix et d'inventaire mieux lus, tableaux sur tablette (C03-392 à C03-402).
+**28/12/2026 (v0.3174.0)** : Achats, audit 360° chantier 03, tours 103 à 106 : fichiers de recettes, de prix et d'inventaire mieux lus, tableaux sur tablette (C03-392 à C03-402).
 
 **28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
