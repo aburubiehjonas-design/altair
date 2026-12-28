@@ -806,6 +806,8 @@ describe("validation et publication", () => {
     });
     await db.update(G).set({ photoMediaId: null }).where(eq(G.id, p!.id));
     await publishGooglePostNow(A.ctx, p!.id, day);
+    // La raison qui la retenait ne reste pas affichée « en attente d'accès » (C04-376).
+    expect((await postOf(p!.id)).lastError).toBeNull();
     const pub = await publishDueGooglePosts(later(1, day), null, db, fake);
     expect(pub.published).toBe(1);
     expect((await postOf(p!.id)).status).toBe("publie");

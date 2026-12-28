@@ -601,7 +601,12 @@ export const publishGooglePostNow = (
     ["brouillon", "planifie"],
     "planifie",
     "google_post.publish_now",
-    (p) => ({ nextAttemptAt: now, ...(p.approvedBy ? {} : { approvedBy: ctx.userId, approvedAt: now }) }),
+    // La raison qui la retenait est levée : la liste la disait encore « en attente d'accès » (C04-376).
+    (p) => ({
+      nextAttemptAt: now,
+      lastError: null,
+      ...(p.approvedBy ? {} : { approvedBy: ctx.userId, approvedAt: now }),
+    }),
     dbx,
     (p) => recheck(ctx, p, dbx, now),
     vue,

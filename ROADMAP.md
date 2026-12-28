@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.16890.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
 **28/12/2026 (v0.3093.0)** : Marketing, tours 114 à 116 : congés notés dans HACCP ou sur la fiche Google annoncés sur tous les réseaux, Xiaohongshu retenu quand les dates ont changé.

@@ -11,7 +11,8 @@ import { closedDays } from "@/lib/services/marketing/post-facts";
 import { CLOSED_THAT_DAY } from "@/lib/services/marketing/social-insights";
 import { announcesClosure } from "@/lib/social/deja-dit";
 import { alerteDatePassee } from "@/lib/social/date-passee";
-import { addDaysIso, frLongDay } from "@/lib/social/rules";
+import { requestNow } from "@/lib/request-now";
+import { addDaysIso, frLongDay, LATE_APPROVAL_CONFIRM } from "@/lib/social/rules";
 import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
 import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import {
@@ -53,6 +54,8 @@ function PostCard({
 }) {
   const st = statusInfo(p.status);
   const editable = EDITABLE.includes(p.status as GooglePostStatus);
+  // Retenue à son heure, une actualité à valider reste un jour de plus : validée, elle part aussitôt (C04-375).
+  const late = p.status === "brouillon" && p.scheduledFor < requestNow();
   const past = editable ? alerteDatePassee(p.summary, p.day, today) : null;
   // Congé noté après la préparation : dit ici aussi, pas seulement une fois l'actualité ouverte (C04-370).
   const closed =
@@ -97,6 +100,11 @@ function PostCard({
           {p.lastError}
         </p>
       )}
+      {late && (
+        <p className="mt-1 text-xs font-medium text-warning" data-gpost-late>
+          Heure passée : validée, elle part tout de suite.
+        </p>
+      )}
       {closed && !(p.status === "brouillon" && p.lastError) && (
         <p className="mt-1 text-xs font-medium text-warning" data-gpost-shut>
           {CLOSED_THAT_DAY}
@@ -117,6 +125,7 @@ function PostCard({
             hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
+            confirm={late ? LATE_APPROVAL_CONFIRM : undefined}
             buttonClass={small}
             className="space-y-0"
           />

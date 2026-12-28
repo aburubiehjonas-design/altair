@@ -94,7 +94,9 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
               toApprove,
               broken: broken.length,
               stuckNews: news.filter(isStoppedGooglePost),
-              newsToApprove: news.filter((p) => p.status === "brouillon"),
+              newsToApprove: news
+                .filter((p) => p.status === "brouillon")
+                .map((p) => ({ id: p.id, late: p.scheduledFor < now })),
               waiting: wait && { ...wait, href: reservationNoticeHref(e.id, wait.firstDay ?? today) },
               whileClosed: closed && { ...closed, href: reservationNoticeHref(e.id, closed.firstDay ?? today) },
               toBook: {
