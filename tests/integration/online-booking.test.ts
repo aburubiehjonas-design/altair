@@ -166,6 +166,53 @@ describe("réservation en ligne", () => {
     await expect(publicBook(token, guest({ name: "Trop" }), META, NOW)).rejects.toThrow(/plus disponible/);
   });
 
+  it("bonnes nouvelles à la chaîne : une sonnerie par heure, tout dans la cloche ; à confirmer ou avec un message, chacune sonne (C16-358)", async () => {
+    const N = schema.notifications,
+      D = schema.notificationDeliveries;
+    const ip = (i: number) => ({ ...META, ip: `203.0.113.${i}` });
+    let n = 0;
+    const book = async (o: Record<string, unknown> = {}) => {
+      n++;
+      await publicBook(
+        token2,
+        guest({ day: "2026-12-11", covers: 1, name: `Suite ${n}`, phone: `06770000${10 + n}`, email: null, ...o }),
+        ip(n),
+        NOW,
+      );
+    };
+    const rings = async () =>
+      (
+        await db
+          .select({ s: D.status })
+          .from(D)
+          .where(and(eq(D.organizationId, A.org.id), eq(D.channel, "push")))
+      ).filter((x) => x.s === "en_attente").length;
+    const token2 = (await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }))).onlineToken!;
+    await db.insert(schema.pushSubscriptions).values({
+      organizationId: A.org.id,
+      userId: A.userId,
+      endpoint: "https://fcm.googleapis.com/fcm/send/suite",
+      p256dh: "B".repeat(87),
+      auth: "a".repeat(22),
+      label: "Chrome",
+    });
+    await db.delete(D);
+    await db.delete(N);
+    for (const time of ["19:00", "19:30", "20:00"]) await book({ time });
+    expect(await rings()).toBe(1);
+    expect(await db.$count(N, eq(N.kind, "reservation_en_ligne"))).toBe(3);
+    await book({ time: "20:30", request: "Chaise haute" });
+    expect(await rings()).toBe(2);
+    await saveOnlineSettings(A.ctx, settings({ autoConfirm: false }));
+    await book({ time: "21:00" });
+    expect(await rings()).toBe(3);
+    // Une heure plus tard, la suivante sonne de nouveau.
+    await db.update(D).set({ createdAt: new Date(Date.now() - 61 * 60_000) });
+    await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }));
+    await book({ time: "21:30" });
+    expect(await rings()).toBe(4);
+  });
+
   it("garde-fous : champ piège, limite par IP, confirmation automatique, lien renouvelé, compte retiré", async () => {
     await expect(publicBook(token, guest({ time: "19:30", website: "spam" }), META, NOW)).rejects.toThrow(/refusée/);
     await expect(publicBook(token, guest({ time: "19:30", phone: "0612" }), META, NOW)).rejects.toThrow(/incomplet/);

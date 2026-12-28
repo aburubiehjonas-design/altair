@@ -93,6 +93,40 @@ export const appUrlFallback = () =>
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Bonnes nouvelles à la chaîne : une sonnerie par heure au plus. */
+const CALM_MS = 60 * 60_000;
+
+/**
+ * Bonnes nouvelles sans rien à décider (réservation confirmée pour un autre jour, document signé) : un samedi, quarante
+ * réservations en ligne faisaient quarante sonneries. Rend, parmi ces personnes, celles dont le téléphone a déjà sonné pour la
+ * même nouvelle il y a moins d'une heure : elles gardent la suite dans la cloche (`bellOnly`, C16-358). Cloche coupée : absente
+ * d'ici, donc toujours prévenue sur son téléphone.
+ */
+export async function rangLately(
+  dbx: DB | Tx,
+  organizationId: string,
+  userIds: readonly string[],
+  what: { kind: string; establishmentId?: string },
+): Promise<string[]> {
+  if (!userIds.length) return [];
+  const rows = await dbx
+    .selectDistinct({ id: N.userId })
+    .from(D)
+    .innerJoin(N, eq(N.id, D.notificationId))
+    .where(
+      and(
+        eq(D.organizationId, organizationId),
+        eq(D.channel, "push"),
+        inArray(D.status, ["en_attente", "envoye"]),
+        inArray(D.userId, [...userIds]),
+        gte(D.createdAt, new Date(Date.now() - CALM_MS)),
+        eq(N.kind, what.kind),
+        what.establishmentId ? sql`position(${`e=${what.establishmentId}`} in ${N.href}) > 0` : undefined,
+      ),
+    );
+  return rows.map((x) => x.id);
+}
+
 /** Après un refus définitif, l'adresse est laissée tranquille ce temps-là, puis essayée de nouveau. */
 const REFUSED_REST_MS = 3 * 86_400_000;
 
