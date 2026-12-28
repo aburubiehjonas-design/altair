@@ -21,6 +21,7 @@ import { logged } from "@/lib/fallback";
 import { noteDepositedControls } from "@/lib/services/compliance/registers";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { todayParis } from "@/lib/web/scope";
 
 export interface DepositInput {
@@ -70,7 +71,13 @@ async function currentOf(ctx: AccessContext, establishmentId: string, slot: stri
  * Un contrôle déjà fait porte une date passée : une date future le disait « À jour » à tort (C06-073). Même règle pour une
  * pièce qui vieillit, comme le Kbis : 2062 tapé pour 2026 la laissait « Prête » pendant des années (C05-094).
  */
-function pastControl(category: string, issuedOn: string | null | undefined, code: string | null) {
+function pastControl(
+  category: string,
+  { issuedOn, expiresOn }: { issuedOn?: string | null; expiresOn?: string | null },
+  code: string | null,
+) {
+  const far = category === "controle" ? yearTooFar(issuedOn || todayParis(), expiresOn) : null;
+  if (far) throw new DocError(far);
   if (!issuedOn || issuedOn <= todayParis()) return;
   if (category === "controle")
     throw new DocError("La date du contrôle est dans le futur : indiquez la date du passage, écrite sur le rapport.");
@@ -118,6 +125,7 @@ async function renew(
   // Archivé ou changé de pièce pendant la saisie : on ne range jamais le fichier sur un autre papier que celui choisi.
   if (d.archivedAt || d.establishmentId !== establishmentId || !fits(d))
     throw new DocError("Le document à remplacer n'est plus là : rechargez la page, puis choisissez à nouveau.");
+  pastControl(d.category, dates, d.checklistCode);
   const again = alreadyThere(d, file);
   const noticeEnded = endedNotice(d, dates.expiresOn);
   const { duplicate } = await updateDocumentDetailed(
@@ -139,7 +147,7 @@ async function renew(
     file,
     tx,
   );
-  return { id, duplicate: duplicate ?? (again ? { id, title: d.title } : null), noticeEnded };
+  return { id, duplicate: duplicate ?? (again ? { id, title: d.title } : null), noticeEnded, category: d.category };
 }
 
 export async function depositPiece(ctx: AccessContext, input: DepositInput, file: DocFile, dbx: DB = defaultDb) {
@@ -158,13 +166,19 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
     );
     return { ...free, noticeEnded: false };
   }
-  if (input.piece.startsWith("doc:"))
-    return dbx.transaction((tx) => renew(ctx, est.id, input.piece.slice(4), () => true, dates, file, tx));
+  if (input.piece.startsWith("doc:")) {
+    const { category, ...done } = await dbx.transaction((tx) =>
+      renew(ctx, est.id, input.piece.slice(4), () => true, dates, file, tx),
+    );
+    // Contrôle rangé en document libre : son rappel s'éteint aussi dès le dépôt (C06-345).
+    await noteControl(ctx, est.id, category, dbx);
+    return done;
+  }
   const def = pieceByCode(input.piece);
   if (!def) throw new DocError("Choisissez le document.");
   if (await heldByModule(ctx, def, dbx))
     throw new DocError(`« ${def.label} » se tient dans son module : rien à déposer ici.`);
-  pastControl(checklistSlot(def.slots[0]!)?.category ?? "", dates.issuedOn, def.slots[0]!);
+  pastControl(checklistSlot(def.slots[0]!)?.category ?? "", dates, def.slots[0]!);
   const done = await dbx.transaction(async (tx) => {
     // Un dépôt à la fois par établissement : au même instant, le second voit la ligne prise et range une nouvelle version.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`depot:${est.id}`}))`);
@@ -250,7 +264,7 @@ export async function setDocumentDates(
 ) {
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
-  pastControl(d.category, dates.issuedOn, d.checklistCode);
+  pastControl(d.category, dates, d.checklistCode);
   await updateDocumentDetailed(
     ctx,
     id,
@@ -290,7 +304,7 @@ export interface DocumentEdit {
 export async function editDocument(ctx: AccessContext, id: string, input: DocumentEdit, dbx: DB = defaultDb) {
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
-  pastControl(d.category, input.issuedOn, d.checklistCode);
+  pastControl(d.category, input, d.checklistCode);
   // Contrat reconduit sans nouveau papier : seule l'échéance change, l'ancien préavis tombe comme au dépôt (C05-085).
   // Première échéance saisie, ou préavis corrigé à la main : la date indiquée est gardée.
   const noticeEnded =

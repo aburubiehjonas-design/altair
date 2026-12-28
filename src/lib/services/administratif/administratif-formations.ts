@@ -14,6 +14,7 @@ import { SAFETY_TRAININGS, safetyTrainingLabel, trainingRenewal, type SafetyTrai
 import { REGISTER_REMINDER_DAYS } from "@/lib/admin/registers";
 import { dueState } from "@/lib/business-docs/rules";
 import { DomainError, NotFoundError } from "@/lib/errors";
+import { yearTooFar } from "@/lib/format/echeance-loin";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { cleNom } from "@/lib/format/sans-accent";
 import { leftOn } from "@/lib/team/hr";
@@ -212,6 +213,8 @@ function checked(
   const validUntil = d.validUntil ?? trainingRenewal(d.category, d.doneOn);
   if (validUntil && validUntil <= d.doneOn)
     throw new DomainError("La date de renouvellement doit suivre la date de la formation.");
+  const far = yearTooFar(d.doneOn, d.validUntil);
+  if (far) throw new DomainError(far);
   return validUntil;
 }
 
