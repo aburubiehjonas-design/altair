@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { nombre } from "@/lib/format/nombre";
 
-const REMOVED = "altair:notifications-retirees";
+export const REMOVED = "altair:notifications-retirees";
 
 /** Une ligne vient d'être supprimée, avec ses répétitions : la page n'est pas redessinée, son nombre doit suivre. */
 export const tellRemoved = (n: number) => window.dispatchEvent(new CustomEvent(REMOVED, { detail: n }));

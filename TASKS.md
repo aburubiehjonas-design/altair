@@ -971,6 +971,7 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 208 à 210 : autres sociétés du compte annoncées, livraisons en retard et publications réunies (C16-354, C16-355).
 - [ ] Audit 360°, chantier 16, notifications, tours 211 à 213 : offre masquée aussi dans les e-mails en file et les réglages, rappels réunis sans la cloche (C16-356, C16-357).
 - [ ] Audit 360°, chantier 16, notifications, tours 214 à 216 : une sonnerie par heure pour les réservations confirmées et les documents signés (C16-358).
+- [ ] Audit 360°, chantier 16, notifications, tours 217 à 219 : aucune alerte sautée après une suppression, texte entier sans lien, gros caractères (C16-359, C16-360).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
