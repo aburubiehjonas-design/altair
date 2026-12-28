@@ -4,6 +4,7 @@
  * chez Meta est une « Donnée manquante ».
  */
 import { formatDiffere } from "@/lib/format/format-differe";
+import { dateFr } from "@/lib/format/premier-du-mois";
 import type { Figure } from "@/lib/finance/data-status";
 import { type StudioFormat } from "@/lib/studio/rules";
 
@@ -181,8 +182,8 @@ export function semaineEnMots(monday: string): string {
 }
 
 /** Gardés : recréé pour chaque publication, le format prenait le quart de la page Statistiques (C10-138). */
-const LONG_DAY = formatDiffere("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const LONG_DAY_YEAR = formatDiffere("fr-FR", {
+const LONG_DAY = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const LONG_DAY_YEAR = dateFr({
   weekday: "long",
   day: "numeric",
   month: "long",
@@ -193,7 +194,7 @@ const LONG_DAY_YEAR = formatDiffere("fr-FR", {
 /** « samedi 6 décembre », « vendredi 1er janvier » (avec l'année si elle diffère de celle de référence). */
 export function frLongDay(day: string, refDay?: string): string {
   const withYear = !refDay || refDay.slice(0, 4) !== day.slice(0, 4);
-  return (withYear ? LONG_DAY_YEAR : LONG_DAY).format(new Date(`${day}T12:00:00Z`)).replace(/\s1(?=\s)/, " 1er");
+  return (withYear ? LONG_DAY_YEAR : LONG_DAY).format(new Date(`${day}T12:00:00Z`));
 }
 
 /* ──────────────── Légendes ──────────────── */
