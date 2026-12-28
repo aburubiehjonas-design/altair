@@ -2,6 +2,7 @@
 import { lirePoints } from "@/lib/haccp/points-controle";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -499,6 +500,8 @@ export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<
 export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
+    if (!str(f, "id"))
+      await refuserHomonyme(ctx, { quoi: "zone", establishmentId: str(f, "establishmentId"), name: str(f, "name") });
     const z = await saveZone(ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
       name: str(f, "name"),
@@ -509,6 +512,13 @@ export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormSt
 export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
+    if (!str(f, "id") && str(f, "zoneId"))
+      await refuserHomonyme(ctx, {
+        quoi: "poste",
+        zoneId: str(f, "zoneId"),
+        frequency: str(f, "frequency"),
+        name: str(f, "name"),
+      });
     const t = await saveCleaningTask(ctx, str(f, "id") || null, {
       zoneId: str(f, "zoneId"),
       name: str(f, "name"),
@@ -653,6 +663,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   const photoItems = points.flatMap((p, i) => (p.photo ? [i] : []));
   const items = points.map((p) => p.label);
   try {
+    if (!id) await refuserHomonyme(s.ctx, { quoi: "liste", establishmentId: est, name: str(f, "name") });
     await saveChecklistTemplate(s.ctx, id, {
       establishmentId: est,
       name: str(f, "name"),

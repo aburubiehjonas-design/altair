@@ -1,4 +1,5 @@
 "use server";
+import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
@@ -69,6 +70,11 @@ export async function addThermometerAction(_p: FormState, f: FormData): Promise<
   const s = await requirePage("haccp.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     try {
+      await refuserHomonyme(s.ctx, {
+        quoi: "thermometre",
+        establishmentId: str(f, "establishmentId"),
+        name: str(f, "name"),
+      });
       await addThermometer(s.ctx, {
         establishmentId: str(f, "establishmentId"),
         name: str(f, "name"),
