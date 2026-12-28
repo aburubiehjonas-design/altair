@@ -28,7 +28,7 @@ import {
 } from "@/lib/social/insights";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
-import { mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
+import { announcesClosure, mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -103,6 +103,8 @@ export async function bestTimesUnchecked(
   });
 }
 
+export const CLOSED_THAT_DAY = "Le restaurant est noté fermé ce jour-là.";
+
 export interface ContentIdea {
   key: string;
   kind: "plat" | "nouveau" | "moment" | "avis" | "photos" | "rythme";
@@ -157,6 +159,7 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
     status: r.status,
     key: keyOf(r),
     caption: r.caption,
+    source: r.source,
   }));
 }
 
@@ -167,7 +170,7 @@ async function plannedUnchecked(organizationId: string, establishmentIds: string
 const counts = (p: { status: string; day: string }, today: string) =>
   p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today);
 
-/** Avertissements de publications données : répétition, date déjà passée dans le texte (tour 93). Ne vérifie aucun droit : appelé par listPosts. */
+/** Avertissements de publications données : jour de fermeture (C04-370), répétition, date déjà passée dans le texte (tour 93). Ne vérifie aucun droit : appelé par listPosts. */
 export async function postWarningsUnchecked(
   organizationId: string,
   posts: { id: string; establishmentId: string; day: string }[],
@@ -189,6 +192,12 @@ export async function postWarningsUnchecked(
     dbx,
   );
   const today = parisDay(new Date());
+  // Fermé ce jour-là : dit seulement en ouvrant la publication, alors que le congé se note souvent après (C04-370).
+  const shut = new Set<string>();
+  const ahead = days.filter((d) => d >= today);
+  if (ahead.length)
+    for (const e of ests)
+      for (const d of await closedDays(organizationId, e, ahead[0]!, ahead.at(-1)!, dbx)) shut.add(`${e}|${d}`);
   for (const p of posts) {
     const st = settings.find((x) => x.e === p.establishmentId) ?? { max: 2, rep: 14 };
     const me = all.find((x) => x.id === p.id);
@@ -200,6 +209,8 @@ export async function postWarningsUnchecked(
     );
     const past = alerteDatePassee(me.caption, p.day, today);
     if (past) w.unshift(past);
+    if (shut.has(`${p.establishmentId}|${p.day}`) && me.source !== "fermeture" && !announcesClosure(me.caption))
+      w.unshift(CLOSED_THAT_DAY);
     if (w.length) out.set(p.id, w);
   }
   return out;
@@ -247,7 +258,7 @@ export async function socialInsights(
     closedDays(ctx.organizationId, e.id, today, addDaysIso(today, 60), dbx),
   ]);
   for (const m of seasonalMoments(today)) {
-    if (recent.some((p) => p.key === repeatKey(m.label) || mentionsMoment(p.caption, m))) continue;
+    if (recent.some((p) => p.key === repeatKey(m.label) || mentionsMoment(p.caption, m.code))) continue;
     ideas.push({
       key: `moment:${m.code}`,
       kind: "moment",

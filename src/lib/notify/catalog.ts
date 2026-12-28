@@ -53,7 +53,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "planning",
     label: "Planning",
     description:
-      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, pointage ou bande d'heures corrigés par votre responsable, planning jamais reçu par un salarié.",
+      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, pointage ou bande d'heures corrigés par votre responsable, planning jamais reçu par un salarié, salarié qui change de restaurant.",
     kinds: [
       "planning",
       "oubli_pointage",
@@ -62,6 +62,8 @@ export const CATEGORIES: readonly Category[] = [
       "planning_non_prevenu",
       "pointage_corrige",
       "heures_corrigees",
+      "changement_restaurant",
+      "salarie_mute",
     ],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
@@ -232,8 +234,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "avis",
     label: "Avis clients",
     description:
-      "Avis à traiter, avis transmis, actualités Google à valider. Par e-mail : la direction seulement, pour un avis à traiter tout de suite.",
-    kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
+      "Avis à traiter, avis transmis ou repris par un collègue, actualités Google à valider. Par e-mail : la direction seulement, pour un avis à traiter tout de suite.",
+    kinds: ["avis_alerte", "avis_transmis", "avis_repris", "google_post_a_valider"],
     modules: ["reputation"],
     needs: ["reviews.view", "reviews.manage"],
     channels: {
@@ -247,13 +249,14 @@ export const CATEGORIES: readonly Category[] = [
     code: "publications",
     label: "Publications sur les réseaux",
     description:
-      "Publications à valider, publication Instagram ou Facebook qui n'est pas parue. Pour Xiaohongshu : heure de publier et commentaires à regarder, à couper aussi dans Xiaohongshu › Automatique.",
+      "Publications à valider, publication Instagram ou Facebook qui n'est pas parue, résumé marketing du mois repris par un collègue. Pour Xiaohongshu : heure de publier et commentaires à regarder, à couper aussi dans Xiaohongshu › Automatique.",
     kinds: [
       "social_a_valider",
       "social_echec",
       "xiaohongshu_a_valider",
       "xiaohongshu_publier",
       "xiaohongshu_commentaires",
+      "rapport_repris",
     ],
     modules: ["xiaohongshu", "instagram", "facebook"],
     needs: ["marketing.manage"],
