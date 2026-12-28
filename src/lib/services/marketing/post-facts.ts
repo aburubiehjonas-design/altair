@@ -18,6 +18,7 @@ import {
   isoWeekday,
   isShowableReview,
   momentOnRestDay,
+  quoteKey,
   seasonalMoments,
   type ClosedRow,
   type EstablishmentInfo,
@@ -426,7 +427,7 @@ export async function gatherCommonFacts(
       if (kept >= 5) break;
       if (!isShowableReview({ rating: r.rating, text: r.text! })) continue;
       const excerpt = anonymizeReviewExcerpt(r.text!, r.author);
-      if (excerpt.length >= 20) {
+      if (excerpt.length >= 20 && !used.has(quoteKey(excerpt))) {
         out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });
         kept++;
       }
