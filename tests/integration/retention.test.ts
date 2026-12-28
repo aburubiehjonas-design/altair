@@ -530,6 +530,37 @@ describe("durées de conservation", () => {
   });
 });
 
+it("C16-317 : le rappel de chaque semaine donne la vraie date d'effacement, pas « dans 30 jours »", async () => {
+  const C = await makeTenant("Préavis");
+  const org = C.ctx.organizationId;
+  const jour = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+  const textes = async () =>
+    (
+      await q<{ body: string }>(
+        `SELECT body FROM notifications WHERE organization_id = $1 AND kind = 'conservation_preavis' ORDER BY created_at`,
+        [org],
+      )
+    ).map((r) => r.body.match(/à partir du ([\d/]+)/)?.[1]);
+  const client = (age: number) =>
+    q(
+      `INSERT INTO customers (organization_id, first_name, last_name, created_at, updated_at) VALUES ($1, 'Léa', 'Fictive', $2, $2)`,
+      [org, ago(age)],
+    );
+  await client(4 * 365);
+  await runRetentionRule(org, "clients", jour(0));
+  await runRetentionRule(org, "clients", jour(28));
+  // Premier préavis le 15 juin 2030 : 30 jours après, quel que soit le jour du rappel.
+  expect(await textes()).toEqual(["15/07/2030", "15/07/2030"]);
+  expect((await runRetentionRule(org, "clients", jour(30))).applied).toBe(1);
+  // Une autre fiche, qui atteint son terme dans 20 jours : c'est cette date qui compte.
+  await client(3 * 365 + 1 - 20 - 36);
+  await runRetentionRule(org, "clients", jour(36));
+  const last = (await textes()).at(-1)!.split("/").reverse().join("-");
+  const wait = (Date.parse(last) - jour(36).getTime()) / 86_400_000;
+  expect(wait).toBeGreaterThan(17);
+  expect(wait).toBeLessThan(22);
+});
+
 it("C16-293 : en fin de mois, la durée de conservation n'est jamais raccourcie", () => {
   const cut = (d: string, n: number) =>
     monthsAgo(new Date(`${d}T03:00:00.000Z`), n)

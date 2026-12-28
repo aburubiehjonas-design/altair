@@ -225,7 +225,9 @@ function Planning({ planning }: { planning: Supplier["planning"] }) {
               : planning.leadTimeDays !== null
                 ? `J+${planning.leadTimeDays}`
                 : ""}
-            {planning.orderCutoff ? ` · avant ${planning.orderCutoff.replace(":", " h ").replace(/ h 00$/, " h")}` : ""}
+            {planning.orderCutoff
+              ? `${planning.leadTimeDays === null ? "" : " · "}avant ${planning.orderCutoff.replace(":", " h ").replace(/ h 00$/, " h")}`
+              : ""}
           </span>
           {planning.deliveryDays.length > 0 && (
             <span className="block text-muted">

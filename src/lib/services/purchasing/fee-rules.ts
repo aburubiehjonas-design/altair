@@ -5,6 +5,7 @@
  * détectées seules et proposées : il ne reste qu'à confirmer le taux du contrat.
  * Droits : voir = finance.view ; régler = expenses.create. Filtrage organization_id, établissement vérifié, audit.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
@@ -254,7 +255,7 @@ export async function listFeeRules(
         opts.archived ? isNotNull(F.archivedAt) : isNull(F.archivedAt),
       ),
     )
-    .orderBy(asc(schema.establishments.name), asc(F.kind), asc(F.label));
+    .orderBy(ordreNom(schema.establishments.name), asc(F.kind), ordreNom(F.label));
 }
 
 type RuleRow = typeof F.$inferSelect;

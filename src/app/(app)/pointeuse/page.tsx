@@ -15,6 +15,7 @@ import { PendingDays } from "./pending-days";
 import { StaffSearch, nomCherche, parNom } from "./staff-search";
 import { ChoixDuJour, Chiffres } from "./jour";
 import { CartesJournee, TableauJournee } from "./journee";
+import { DepartsIndiques } from "./departs-indiques";
 import { Saisie } from "./saisie";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
@@ -68,6 +69,7 @@ export default async function ClockDayPage({
           {/* Trois chiffres côte à côte, même sur téléphone (v0.365) : avant, trois grandes cartes empilées. */}
           <Chiffres b={b} />
           {canManage && <PendingDays ctx={s.ctx} establishmentId={est.id} day={day} href={q} />}
+          {canManage && <DepartsIndiques ctx={s.ctx} establishmentId={est.id} day={day} rows={b.rows} />}
           {canManage && waiting > 1 && (
             <Alert tone="warning" title={`${waiting} pointages faits hors ligne attendent votre accord`}>
               Ils ne comptent pas encore. Validez-les un par un ci-dessous, ou tous ensemble.

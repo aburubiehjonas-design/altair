@@ -600,7 +600,7 @@ export async function refreshSocialStats(
     // Seule la marque est écrite : un nouvel essai sur l'autre réseau peut remplir `external` pendant cette lecture.
     let external: SQL = sql`${P.external}`;
     for (const [net, ext] of Object.entries(r.external)) {
-      if (net !== "instagram" && net !== "facebook") continue;
+      if ((net !== "instagram" && net !== "facebook") || ext.parAltair) continue;
       try {
         stats[net] =
           net === "instagram"

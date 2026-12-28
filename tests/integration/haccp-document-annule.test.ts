@@ -10,7 +10,13 @@ import {
   recordLabVisit,
   saveLabContract,
 } from "@/lib/services/haccp/lab-sampling";
-import { addPestDocuments, cancelVisit, recordVisit } from "@/lib/services/haccp/pest-control";
+import {
+  addPestDocuments,
+  cancelVisit,
+  recordVisit,
+  saveContract,
+  setTrapPlan,
+} from "@/lib/services/haccp/pest-control";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Appli HACCP, tour 143 : un fichier joint pendant qu'un collègue annule le passage.
@@ -68,5 +74,23 @@ describe("fichier joint à un passage que l'on annule au même moment", () => {
     const lot = Array.from({ length: MAX_LAB_DOCS - 5 }, () => ({ bytes: jpeg }));
     const r = await Promise.allSettled([1, 2].map(() => addLabDocuments(A.ctx, "contrat", c.id, lot)));
     expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
+  // C01-403 : page restée ouverte pendant un changement de prestataire.
+  it("contrat remplacé entre-temps : ni fichier ni plan des pièges rangés dans l'ancien", async () => {
+    const contrat = (providerName: string) => ({ establishmentId: est, providerName });
+    const labo = await saveLabContract(A.ctx, null, contrat("Labo Un"));
+    const nuisibles = await saveContract(A.ctx, null, contrat("Anti Un"));
+    await addPestDocuments(A.ctx, "contrat", nuisibles.id, [{ bytes: jpeg }]);
+    await saveLabContract(A.ctx, null, contrat("Labo Deux"));
+    const actuel = await saveContract(A.ctx, null, contrat("Anti Deux"));
+    const remplace = /remplacé depuis/;
+    await expect(addLabDocuments(A.ctx, "contrat", labo.id, [{ bytes: jpeg }])).rejects.toThrow(remplace);
+    await expect(addPestDocuments(A.ctx, "contrat", nuisibles.id, [{ bytes: jpeg }])).rejects.toThrow(remplace);
+    await expect(setTrapPlan(A.ctx, nuisibles.id, { bytes: jpeg, mime: "image/jpeg" })).rejects.toThrow(remplace);
+    await expect(setTrapPlan(A.ctx, nuisibles.id, null)).rejects.toThrow(remplace);
+    const D = schema.pestControlDocuments;
+    expect(await db.select({ id: D.id }).from(D).where(eq(D.contractId, nuisibles.id))).toHaveLength(1);
+    await setTrapPlan(A.ctx, actuel.id, { bytes: jpeg, mime: "image/jpeg" });
   });
 });

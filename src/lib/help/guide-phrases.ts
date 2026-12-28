@@ -3,6 +3,10 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
+  "retirer-le-bouton-reserver-de-google":
+    "enlever le bouton réserver de google | on ne veut plus de réservation par google",
+  "retirer-une-reponse-de-google":
+    "retirer ma réponse à un avis google | j'ai mal répondu à un client sur google et c'est en ligne | effacer la réponse que j'ai mise sous un avis",
   "mettre-un-commentaire-de-cote":
     "ne plus voir un commentaire facebook qui ne dit rien | je ne veux pas répondre à ce commentaire | le commentaire est juste un coeur | enlever un commentaire de la liste à répondre | ami identifié en commentaire",
   "completer-le-cout-dun-plat":

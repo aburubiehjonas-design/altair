@@ -57,6 +57,13 @@ export function dashboardPeriods(today: string): DashboardPeriods {
   };
 }
 
+/**
+ * Nom de la comparaison avec la semaine d'avant : avant dimanche, elle s'arrête au même jour. Un lundi, « Semaine d'avant :
+ * 453,60 € » se lisait comme le total de toute la semaine passée (C03-383).
+ */
+export const previousWeekLabel = (p: Period): string =>
+  addDays(p.from, 6) === p.to ? "Semaine d'avant" : "Mêmes jours, semaine d'avant";
+
 export interface ReceivedLine {
   date: string;
   supplierId: string;

@@ -5,6 +5,7 @@
  * l'alignement des mots (`tables.ts`), la police et la couleur de `pdftohtml`. Aucun mot n'est jamais laissé de côté.
  */
 import type { Raster } from "./page-raster";
+import { fontOf } from "./font-names";
 import { readablePlaces } from "./right-to-left";
 import { type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
 import type { PageLink } from "./page-links";
@@ -75,37 +76,6 @@ export function parseLayout(html: string): { w: number; h: number; blocks: Place
         )
         .filter((b) => b.length),
     }));
-}
-
-const FAMILIES: [RegExp, string][] = [
-  [/^(arial|helvetica|nimbussans|liberationsans(?!narrow))/, "Arial"],
-  [/^(times|nimbusroman|liberationserif)/, "Times New Roman"],
-  [/^(courier|nimbusmono|liberationmono)/, "Courier New"],
-  [/^(calibri|carlito)/, "Calibri"],
-  [/^(cambria|caladea)/, "Cambria"],
-  [/^opensymbol/, "OpenSymbol"],
-  [/^freeserif/, "FreeSerif"],
-  [/^freesans/, "FreeSans"],
-  [/^freemono/, "FreeMono"],
-];
-
-/** Nom de police d'un PDF (« ABCDEF+OpenSans-BoldItalic ») → police Word, gras et italique. */
-export function fontOf(name: string): { font: string; bold: boolean; italic: boolean } {
-  const base = name.replace(/^[A-Z]{6}\+/, "");
-  const family = base.split(/[-,]/)[0]!.replace(/(PSMT|PS|MT)$/, "");
-  const known = FAMILIES.find(([re]) => re.test(family.toLowerCase().replace(/\s/g, "")))?.[1];
-  const bare = family.replace(/(Semi|Extra|Ultra)?(Bold|Black|Heavy|Italic|Oblique|Regular|Light|Medium)+$/, "");
-  return {
-    font:
-      known ??
-      ((bare || family)
-        .replace(/([a-z])([A-Z])/g, "$1 $2")
-        .replace(/^Deja Vu/, "DejaVu")
-        .trim() ||
-        "Arial"),
-    bold: /bold|black|heavy/i.test(base),
-    italic: /italic|oblique/i.test(base),
-  };
 }
 
 /**

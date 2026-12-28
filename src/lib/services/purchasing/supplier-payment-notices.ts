@@ -17,6 +17,7 @@
  * depuis la boîte du restaurant ou, sans elle, la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR »).
  * En tests et en développement (ALTAIR_MAIL_TRANSPORT=log), aucun e-mail ne part réellement.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -282,7 +283,8 @@ export async function paymentNoticeSuppliers(ctx: AccessContext, dbx: DB = defau
     .select({ id: S.id, name: S.name, email: S.email, orderEmail: S.orderEmail, enabled: S.paymentNoticeEnabled })
     .from(S)
     .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt), isNull(S.deletedAt)))
-    .orderBy(S.name);
+    .orderBy(S.name)
+    .then((l) => rangerParNom(l, (x) => x.name));
   return rows.map((r) => ({ id: r.id, name: r.name, enabled: r.enabled, to: recipientOf(r) }));
 }
 

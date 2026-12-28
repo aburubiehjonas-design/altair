@@ -74,7 +74,7 @@ export class MetaError extends Error {
 
 export type MetaFetcher = (
   url: string,
-  init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string },
+  init: { method: "GET" | "POST" | "DELETE"; headers: Record<string, string>; body?: string },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
 export type MetaConnection = { token: string; pageId: string; igUserId: string | null };
@@ -122,7 +122,7 @@ const IG_SPAM = 2207051;
 async function call(
   fetcher: MetaFetcher,
   token: string | null,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   params: Record<string, string>,
   goesLive: boolean | string = false,
@@ -1040,6 +1040,36 @@ export async function updatePageInfo(
   if (b.success === false) throw new MetaError("Facebook n'a pas enregistré la modification.");
 }
 
+/**
+ * Texte d'une publication de la page déjà en ligne : `POST /{page_post_id}` (message). Facebook ne l'accepte que pour une
+ * publication faite par la même application. Documentation « Pages API › Posts » lue le 28/12/2026.
+ */
+export async function updateFacebookPost(
+  c: MetaConnection,
+  postId: string,
+  message: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<void> {
+  if (!commentId(postId)) throw new MetaError("Publication inconnue chez Meta.");
+  const b = await call(fetcher, c.token, "POST", `/${postId}`, { message });
+  if (b.success === false) throw new MetaError("Facebook n'a pas enregistré la correction.");
+}
+
+/** Retire une publication de la page : `DELETE /{page_post_id}`. Déjà retirée sur Facebook : c'est fait. */
+export async function deleteFacebookPost(
+  c: MetaConnection,
+  postId: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<void> {
+  if (!commentId(postId)) throw new MetaError("Publication inconnue chez Meta.");
+  try {
+    const b = await call(fetcher, c.token, "DELETE", `/${postId}`, {});
+    if (b.success === false) throw new MetaError("Facebook n'a pas retiré la publication.");
+  } catch (e) {
+    if (!(e instanceof MetaError) || !e.gone) throw e;
+  }
+}
+
 /* ──────────────── Transport fictif (tests, e2e, développement) ──────────────── */
 
 let mockSeq = 1000;
@@ -1185,7 +1215,8 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
   }
   if (method === "POST" && /\/(replies|comments)$/.test(p)) return { status: 200, body: { id: `1781${++mockSeq}` } };
   if (method === "GET" && fields === "status_code") return { status: 200, body: { status_code: "FINISHED" } };
-  if (method === "POST" && /^\/\d+$/.test(p)) return { status: 200, body: { success: true } };
+  if (method === "DELETE") return { status: 200, body: { success: true } };
+  if (method === "POST" && /^\/\d+(_\d+)?$/.test(p)) return { status: 200, body: { success: true } };
   if (method === "POST" && /\/media$/.test(p)) return { status: 200, body: { id: String(++mockSeq) } };
   if (method === "POST" && /\/media_publish$/.test(p)) return { status: 200, body: { id: `1790000000${++mockSeq}` } };
   if (method === "POST" && /\/photos$/.test(p)) {

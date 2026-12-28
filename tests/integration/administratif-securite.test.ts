@@ -69,7 +69,7 @@ describe("rappels de sécurité", () => {
 
   it("ancien rapport et action dépassée : deux tâches, l'action en urgent, et le dossier n'est plus complet à tort", async () => {
     await deposit("ext", "2019-03-10");
-    await deposit("elec", "2019-03-10", "2028-01-01");
+    await deposit("elec", "2019-03-10", "2098-01-01");
     await loadDuerpTemplate(A.ctx, est.id);
     const r = (await getDuerp(A.ctx, est.id)).units[0]!.risks[0]!;
     await saveDuerpRisk(A.ctx, {

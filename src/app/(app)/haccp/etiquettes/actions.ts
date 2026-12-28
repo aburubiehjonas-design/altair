@@ -16,7 +16,7 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { createPrintToken } from "@/lib/haccp/print-link";
 import { publicOrigin } from "@/lib/http/public-origin";
-import type { LabelFormat } from "@/lib/haccp/kitchen-labels";
+import { avisConservationLongue, type LabelFormat } from "@/lib/haccp/kitchen-labels";
 import { asForm, asTexts } from "@/lib/web/action-args";
 import { str } from "@/app/(app)/haccp/champ";
 
@@ -145,5 +145,10 @@ export async function saveShelfLifeAction(_p: FormState, f: FormData): Promise<F
     return toError(e);
   }
   revalidatePath("/haccp/etiquettes", "layout");
-  return { status: "success", message: "Enregistré." };
+  const jours = str(f, "days").trim();
+  const avis =
+    str(f, "target") === "recipe" && jours
+      ? avisConservationLongue(Number(jours), Number(str(f, "vuDays") || Number.NaN))
+      : null;
+  return { status: "success", message: avis ? `Enregistré. ${avis}` : "Enregistré." };
 }

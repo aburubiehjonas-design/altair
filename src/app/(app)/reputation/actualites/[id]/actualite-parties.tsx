@@ -1,6 +1,6 @@
 /** Parties de la page d'une actualité Google. */
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
-import { versionActualite } from "@/lib/marketing/version-vue";
+import { versionActualite, versionTexte } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import Link from "next/link";
 import { CTA_LABELS, REPRISES, factLines, type GooglePostStatus, type PostFacts } from "@/lib/google-posts/rules";
@@ -12,6 +12,7 @@ import { Alert, Card, CardTitle } from "@/components/ui/primitives";
 import {
   approveGooglePostAction,
   cancelGooglePostAction,
+  correctOnGoogleAction,
   publishGooglePostNowAction,
   regenerateGooglePostAction,
   removeFromGoogleAction,
@@ -20,6 +21,7 @@ import {
 } from "../../actualites-actions";
 import { PhotoField, type PhotoLibrary } from "../photo-field";
 import { PostFields } from "../post-fields";
+import { TexteEnLigne } from "./texte-en-ligne";
 
 type Actu = Awaited<ReturnType<typeof getGooglePost>>;
 type Etat = ReturnType<typeof publishReadiness>;
@@ -214,11 +216,14 @@ export function Alertes({
   );
 }
 
-/** `library` : photos proposées quand l'actualité se modifie, sinon null (lecture seule). */
-export function Contenu({ p, library }: { p: Actu; library: PhotoLibrary | null }) {
+/**
+ * `library` : photos proposées quand l'actualité se modifie, sinon null (lecture seule). `correct` : déjà sur Google, seul son
+ * texte se corrige.
+ */
+export function Contenu({ p, library, correct }: { p: Actu; library: PhotoLibrary | null; correct: boolean }) {
   return (
     <Card id="modifier-actualite">
-      <CardTitle>{library ? "Modifier" : "Contenu"}</CardTitle>
+      <CardTitle>{library ? "Modifier" : correct ? "Corriger le texte" : "Contenu"}</CardTitle>
       {library ? (
         <ActionForm
           action={updateGooglePostAction}
@@ -241,6 +246,19 @@ export function Contenu({ p, library }: { p: Actu; library: PhotoLibrary | null 
                   : undefined
             }
           />
+        </ActionForm>
+      ) : correct ? (
+        <ActionForm
+          action={correctOnGoogleAction}
+          hidden={{ id: p.id, vue: versionTexte(p.summary) }}
+          submit="Corriger sur Google"
+          pending="Envoi à Google…"
+        >
+          <TexteEnLigne key={p.summary} text={p.summary} />
+          <p className="text-xs text-muted">
+            Google relit le nouveau texte. Pour changer la photo, la date ou le bouton, retirez l&apos;actualité puis
+            reprenez son texte.
+          </p>
         </ActionForm>
       ) : (
         <p className="whitespace-pre-wrap text-sm" data-gpost-summary>

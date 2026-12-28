@@ -4,6 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { postedAbsencesText } from "@/lib/team/planning";
 import { createShift, moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { absenceSuites, removeAbsenceUntil } from "@/lib/services/team/planning-absence-suite";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import {
   decideAbsenceRequest,
@@ -333,6 +334,44 @@ describe("compteurs de congés payés", () => {
       "16 formation matin",
       "16 maladie apres_midi",
     ]);
+  });
+
+  it("long arrêt : posé en une fois, retiré d'un coup au retour anticipé (C02-279)", async () => {
+    const P = schema.planningAbsences;
+    const { id: ines } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Ines",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const pose = (date: string, kind: string, until?: string, part = "journee") =>
+      setAbsence(A.ctx, { employeeId: ines, date, until, kind, part });
+    const jours = async () =>
+      (await db.select({ id: P.id, d: P.date, k: P.kind }).from(P).where(eq(P.employeeId, ines)).orderBy(P.date)).map(
+        (x) => ({ ...x, t: `${x.d} ${x.k}` }),
+      );
+    // Congé maternité : 16 semaines, 112 jours.
+    expect((await pose("2029-09-06", "conge_maternite", "2029-12-26")).posted).toBe(112);
+    await expect(pose("2029-09-06", "conge_maternite", "2030-12-26")).rejects.toThrow("Un an au maximum");
+    await expect(pose("2029-06-01", "conge_paye", "2029-08-30")).rejects.toThrow("62 jours au maximum");
+    // Un jour d'un autre motif coupe la suite ; un arrêt repris plus loin n'en fait pas partie.
+    await pose("2029-12-20", "conge_paye");
+    const lus = await absenceSuites(A.ctx, ines, "2029-12-01");
+    const first = (await jours()).find((x) => x.d === "2029-12-01")!;
+    expect([...lus]).toEqual([[first.id, { until: "2029-12-19", days: 19 }]]);
+    expect((await absenceSuites(A.ctx, ines, "2029-12-20")).size).toBe(0);
+    await expect(absenceSuites({ ...A.ctx, role: "staff" }, ines, "2029-12-01")).rejects.toThrow(PermissionDeniedError);
+    expect((await absenceSuites(B.ctx, ines, "2029-12-01")).size).toBe(0);
+    await expect(removeAbsenceUntil(B.ctx, first.id, "2029-12-19")).rejects.toThrow("introuvable");
+    expect(await removeAbsenceUntil(A.ctx, first.id, "2029-12-20")).toEqual({ removed: 19 });
+    const reste = (await jours()).filter((x) => x.d >= "2029-11-30").map((x) => x.t);
+    expect(reste[0]).toBe("2029-11-30 conge_maternite");
+    expect(reste[1]).toBe("2029-12-20 conge_paye");
+    expect(reste[2]).toBe("2029-12-21 conge_maternite");
+    expect(reste).toHaveLength(8);
+    // Déjà retirée depuis un autre écran.
+    await expect(removeAbsenceUntil(A.ctx, first.id, "2029-12-19")).rejects.toThrow("introuvable");
   });
 
   it("un congé accepté garde l'arrêt maladie et le férié déjà posés (C02-074)", async () => {

@@ -36,7 +36,7 @@ import {
 import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
 import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
@@ -45,6 +45,7 @@ import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
+import { frDate } from "@/lib/format/date-heure";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -324,6 +325,28 @@ async function rulesToRun(dbx: DB, org: string, now: Date) {
   }
 }
 
+/**
+ * Premier jour où une fiche annoncée peut disparaître (C16-317) : 30 jours après le premier préavis, et jamais avant son propre terme.
+ * Le rappel de chaque semaine redisait « dans 30 jours », même deux jours avant l'effacement.
+ */
+async function firstErasure(
+  dbx: DB | Tx,
+  key: RetentionRuleKey,
+  org: string,
+  cutoff: Date,
+  firstNoticeAt: Date,
+  now: Date,
+) {
+  let low = 0,
+    high = NOTICE_WINDOW_DAYS;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if ((await dueIds(dbx, key, org, new Date(cutoff.getTime() + mid * DAY))).length) high = mid;
+    else low = mid + 1;
+  }
+  return new Date(Math.max(firstNoticeAt.getTime() + NOTICE_DAYS * DAY, now.getTime() + low * DAY));
+}
+
 /** Une règle pour une organisation : préavis, puis effacement si le préavis a 30 jours. */
 export async function runRetentionRule(org: string, key: RetentionRuleKey, now: Date, dbx: DB = defaultDb) {
   const rule = ruleOf(key)!;
@@ -345,13 +368,17 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
   ) {
     // Le préavis et sa date d'un seul tenant (C16-233) : une panne entre les deux le renvoyait à chaque passe, sans que les 30
     // jours partent.
+    const from = await firstErasure(dbx, key, org, cutoff, firstNoticeAt ?? now, now);
+    const href = `/administration/donnees/conservation#${key}`;
     const told = await ifSomeoneTold(dbx, async (tx) => {
+      // Le rappel de la semaine remplace le précédent : une seule ligne non lue par règle.
+      await settleNotifications(tx, org, { kinds: ["conservation_preavis"], href });
       const r = await dispatchNotification(tx, org, await membersWith(tx, org, "privacy.manage"), {
         category: "securite",
         kind: "conservation_preavis",
         title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de ${upcoming.length > 1 ? "leur" : "sa"} durée de conservation`,
-        body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase().replace(/ \((.+)\)$/, " : $1")}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
-        href: `/administration/donnees/conservation#${key}`,
+        body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase().replace(/ \((.+)\)$/, " : $1")}) à partir du ${frDate(from)}. Gardez une fiche avec un motif si besoin.`,
+        href,
       });
       mustReach(r);
       await tx

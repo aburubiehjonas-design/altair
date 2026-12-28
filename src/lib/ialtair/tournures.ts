@@ -21,6 +21,81 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 127. « Combien de temps pour rembourser le four ? », « rentable en combien de temps ? »
+  [
+    /^(?:en )?combien de (?:temps|mois) (?:il faut )?(?:pour |avant de )(?:rembourser|rentabiliser|amortir) (?:le |la |mon |ma |un |une )(?:nouveau |nouvelle )?(?!credit|pret|emprunt|dette)[a-z ]{3,30}$|^(?:un |une |le |la )[a-z ]{3,25} a \d[\d ]* ?(?:€|euros?) (?:c est |est )?(?:rentable|rembourse|amorti) en combien de (?:temps|mois)$/,
+    "duree pour rentabiliser un achat",
+  ],
+  // « Je peux fermer entre Noël et le jour de l'an ? » : ce que coûte la fermeture.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|veux|veut|pense|vais|va) fermer entre (?:noel|les fetes) et (?:le |la )?(?:jour de l an|nouvel an|premier de l an|saint sylvestre)$/,
+    "je veux fermer du 26 au 31 decembre",
+  ],
+  // « C'est quoi un bon ratio de personnel ? »
+  [
+    /^(?:c est quoi |quel est |quelle est )(?:un |une |le |la )(?:bon |bonne )(?:ratio|taux|niveau|part|pourcentage) (?:de |du |de la |des )(?:personnel|masse salariale|salaires?)$/,
+    "c est quoi une bonne masse salariale",
+  ],
+  // « Je dois acheter combien d'œufs pour le brunch ? » : une quantité, et non une facture.
+  [
+    /^(?:je dois |on doit |il faut |faut )(?:acheter|commander|prevoir) combien (?:de |d )([a-z ]{3,25}?) pour (?:le |la |un |une |les )([a-z ]{3,25})$/,
+    (m) => `combien de ${m[1]} pour 1 personnes`,
+  ],
+  // « Il me reste du saumon d'avant-hier » : le servir ou non, et pas le stock.
+  [
+    /^(?:est ce que )?(?:il (?:me |nous )?reste|j ai|on a) (?:encore )?(?:du |de la |de l |des )(?!clients?|tables?|personnes?|gens|commandes?|factures?|reservations?|.*(?:roti|cuit|grille|braise|saute|prepare|mijote|sauce))(?:\w+ ){1,3}(?:d hier|d avant hier|de la veille|d il y a \w+ jours|de la semaine derniere)$/,
+    "produit d un autre jour a servir ou non",
+  ],
+  // Tour 126. « Le contrôle du monte-charge » : un appareil, et non les charges.
+  [
+    /^(?=.*(?<= |^)(?:controles?|entretiens?|visites?|revisions?|verifications?|contrat)(?= |$)).*(?<= |^)monte charges?(?= |$).*$/,
+    "le prochain controle de l ascenseur",
+  ],
+  // « Combien coûte l'ouverture du dimanche ? » : ce jour, ses ventes et son équipe, et non la règle du salaire.
+  [
+    /^combien (?:me |nous )?(?:coute|rapporte) (?:l ouverture|d ouvrir|le fait d ouvrir) (?:du |le )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `combien rapporte le ${m[1]}`,
+  ],
+  // « Je peux faire travailler un apprenti le soir ? »
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) faire travailler (?:un |une |mon |ma )(apprentie?|mineure?|stagiaire) (le soir|la nuit)$/,
+    (m) => `un ${m[1]} peut travailler ${m[2]}`,
+  ],
+  // « La paie est prête ? », « préparer la paie » : les heures à envoyer, et non ce qu'elle coûte.
+  [
+    /^(?:est ce que )?(?:la |les |ma )?(?:paies?|payes?) (?:du mois )?(?:est|sont) (?:elle |elles )?(?:pretes?|bonnes?|terminees?|finies?)$|^(?:comment )?(?:je |on )?(?:prepare|preparer|finir|terminer) (?:la|les|ma) (?:paies?|payes?)(?: du mois)?$/,
+    "quand envoyer les heures au comptable",
+  ],
+  // Tour 125. « On vient de se faire cambrioler » : un vol, et non les choses à faire (CA15-224).
+  [
+    /^(?:on |je |nous )(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser|braquer)( .+)?$/,
+    (m) => `on a ete cambriole${m[1] ?? " cette nuit"}`,
+  ],
+  // « Il refuse de payer son plat » : un client, et non une facture.
+  [
+    /^(?:il|elle|ils|elles) (?:ne )?(?:refuse(?:nt)?|veu(?:t|lent) pas) (?:de )?(?:payer|regler) (?:son |sa |leurs? |l |le |la )(?:plats?|addition|note|repas|table|menu|boissons?|vin)$/,
+    "un client refuse de payer",
+  ],
+  // « Tu peux me dire où j'en suis ce mois-ci ? »
+  [
+    /^(?:(?:bonjour|bonsoir|salut) )?(?:(?:tu |vous )(?:peux|pouvez) (?:me |nous )?dire |dis moi |dites moi )?ou (?:est ce que )?(?:j en suis|on en est|nous en sommes)( .+)?$/,
+    (m) => `on en est ou${m[1] ?? ""}`,
+  ],
+  // « Combien je fais en livraison ? » : les ventes livrées, et non les livraisons attendues.
+  [
+    /^(?:combien (?:est ce que )?(?:je |on )(?:fais|fait|vends|vend|gagne|encaisse)|(?:mes |les )?ventes|(?:mon |le )?(?:ca|chiffre d affaires)) (?:en |sur la |de la )?(?:livraison|uber eats|deliveroo)( .+)?$/,
+    (m) => `est ce que la livraison est rentable${m[1] ?? ""}`,
+  ],
+  // « On était complet hier ? » : les couverts de ce jour, et non les ventes.
+  [
+    /^(?:est ce qu? ?)?(?:on |j |nous )(?:etait|etais|etions|a ete|avons ete) (?:complets?|pleins?)( .+)$/,
+    (m) => `combien de couverts${m[1]}`,
+  ],
+  // « Mon chef est nul » : un salarié qui n'est pas au niveau, et non son départ.
+  [
+    /^(?:mon |ma |le |la |un |une )(chef|cuisiniere?|serveu(?:r|se)|plongeu(?:r|se)|commis|barman|second) (?:est |n est )?(?:vraiment |trop )?(?:nul(?:le)?|mauvaise?|pas (?:bonn?e?|doue|douee|a la hauteur)|incompetente?)$/,
+    (m) => `mon ${m[1]} travaille mal`,
+  ],
   // « Il reste du poulet rôti d'hier » : un plat déjà cuit, et non le stock.
   [
     /^(?:est ce que )?(?:(?:il (?:me |nous )?reste|j ai|on a) (?:encore )?(?:du |de la |de l |des |un |une )(?:\w+ ){0,3}(?:roti\w*|cuite?s?|grille\w*|braise\w*|saute\w*|prepare\w*|mijote\w*|en sauce)|(?:je |on )(?:peux|peut) (?:resservir|reservir|reutiliser|servir) (?:les |des )restes)(?: (?:d hier|de la veille|d avant hier|de ce midi|d hier soir))$/,
@@ -2214,6 +2289,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [
     /^(?:c est quoi|c est combien|quelle est|quoi comme) (?:une |la )?(?:bonne|normale|vraie) marge(?: brute)?$/,
     "quelle marge brute viser",
+  ],
+  // « Il y a eu une coupure cette nuit » : le courant, et non une coupure d'horaires (CA15-229).
+  [
+    /^(?:(?:il y a|on a) (?:eu )?|j ai eu )(?:une )?(?:grosse |petite |longue )?coupure (?:cette nuit|hier soir|hier|ce matin|dans la nuit|pendant la nuit|dans le quartier|dans la rue)$/,
+    "coupure de courant",
   ],
   // Tour 122. « On a coupé l'électricité » : quoi faire, et non la facture d'énergie.
   [

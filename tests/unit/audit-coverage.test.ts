@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "avis-paiement-reprise.ts":
+    "brique appelée dans la transaction d'un geste déjà contrôlé et journalisé (modules, abonnement, réactivation)",
   "notification-center.ts":
     "trace technique : notifications créées et classées par un service qui écrit déjà son geste au journal",
   "notification-envois.ts":

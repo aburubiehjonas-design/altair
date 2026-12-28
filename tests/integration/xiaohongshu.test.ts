@@ -390,6 +390,39 @@ describe("préparation automatique", () => {
       await db.delete(schema.setMenus);
     }
   });
+  it("congés allongés ou avancés après la préparation : dates chinoises devenues fausses, rien ne sonne (C04-372)", async () => {
+    const X = schema.reservationExceptions;
+    await photo(est, "Salle");
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoClosures: true, autoReady: true }, NOW);
+    const shut = (...days: string[]) =>
+      db.insert(X).values(
+        days.map((day) => ({
+          organizationId: A.org.id,
+          establishmentId: est,
+          day,
+          closed: true,
+          createdBy: A.ctx.userId,
+        })),
+      );
+    await db.delete(X);
+    await shut("2026-12-26", "2026-12-27");
+    expect(await prepareXhsPosts(NOW)).toBe(1);
+    const [p] = await db.select().from(P).where(eq(P.establishmentId, est));
+    expect(p).toMatchObject({ source: "fermeture", sourceKey: "2026-12-26", status: "prete" });
+    const ring = async () => {
+      await db.update(P).set({ status: "prete", remindAt: p!.scheduledAt }).where(eq(P.id, p!.id));
+      await runXhsReminders(p!.scheduledAt);
+      return (await db.select({ s: P.status }).from(P).where(eq(P.id, p!.id)))[0]!.s;
+    };
+    expect(await ring()).toBe("prete");
+    await shut("2026-12-28");
+    expect(await ring()).toBe("a_valider");
+    await db.delete(X).where(eq(X.day, "2026-12-28"));
+    await shut("2026-12-25");
+    expect(await ring()).toBe("a_valider");
+    await db.delete(X);
+  });
   it("photo d'un verre de vin jamais validée : les photos suivantes sont quand même préparées (C04-232)", async () => {
     const M = schema.mediaAssets;
     const wine = await photo(est, "Verre de Chablis"),

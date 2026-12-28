@@ -97,7 +97,8 @@ describe("saisons, quinzaines et semestres comparés", () => {
     ["Le printemps contre l'hiver", "20 mars au 20 juin 2026", "21 décembre 2025 au 19 mars 2026"],
     ["La première quinzaine de novembre contre la deuxième", "1er au 15 novembre 2026", "16 au 30 novembre 2026"],
     ["CA du printemps par rapport au printemps dernier", "20 mars au 20 juin 2026", ""],
-    ["Le premier semestre contre le second", "1er janvier au 30 juin 2026", "1er juillet au 23 décembre 2026"],
+    // Le second n'est pas fini : il se compare à la même durée du premier, comme deux mois (C19-425).
+    ["Le premier semestre contre le second", "1er juillet au 23 décembre 2026", "1er janvier au 25 juin 2026"],
     ["Le premier trimestre 2026 contre le premier trimestre 2025", "1er janvier au 31 mars 2026", ""],
     ["La première semaine de décembre contre la deuxième", "1er au 7 décembre 2026", "8 au 14 décembre 2026"],
   ])("%s", async (question, dite, face) => {

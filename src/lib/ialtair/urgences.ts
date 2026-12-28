@@ -14,6 +14,7 @@ import {
   S_EST_BRULE,
   VA_MAL,
   auSingulier,
+  personneALaFin,
   personneNommee,
 } from "./urgences-nommees";
 
@@ -99,7 +100,98 @@ const VIOLENTE: Definition = {
     "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
 };
 
+const FUMEE: Definition = {
+  titre: "De la fumée ou une odeur de brûlé",
+  texte:
+    "Coupez l'appareil, et le courant au tableau si la fumée vient d'une prise ou d'un branchement. Jamais d'eau sur de l'huile ni sur un appareil branché. S'il y a des flammes, si la fumée épaissit ou si vous ne trouvez pas d'où elle vient : faites sortir tout le monde et appelez le 18 ou le 112. Ne rallumez pas l'appareil avant qu'un professionnel l'ait vu.",
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+};
+
+/** « Un client m'a touché les fesses » ne donnait rien, « mon chef me touche » donnait la fiche de paie (tour 142). */
+const GESTE_SEXUEL: Definition = {
+  titre: "Un geste ou un harcèlement sexuel",
+  texte:
+    "En danger maintenant ? Appelez le 17 ou le 112, ou envoyez un SMS au 114. Toucher quelqu'un sans son accord est interdit, que ce soit un client, un collègue ou un responsable. Éloignez la personne de l'auteur et écoutez-la. Notez la date, les faits et les témoins. Pour en parler : le 3919, gratuit et anonyme, pour les femmes, jour et nuit ; le 116 006 pour toute victime. Le médecin du travail et l'inspection du travail peuvent aider, surtout si l'auteur est l'employeur. L'employeur doit protéger la personne. Source : Service-Public.",
+  source: {
+    label: "Service-Public, harcèlement sexuel ou sexiste",
+    url: "https://www.service-public.gouv.fr/particuliers/actualites/A16518",
+  },
+};
+const TRAVAILLEUR =
+  "serveu\\w+|salariee?s?|employee?s?|collegues?|equipe|commis|apprentie?s?|stagiaires?|cuisini\\w+|barmaid";
+
+const MACHINE =
+  "trancheu\\w*|hachoirs?|laminoirs?|petrins?|batteu\\w*|melangeu\\w*|mixeu\\w*|robots?|eplucheu\\w*|coupe legumes|broyeurs?|machines?|monte charges?|essoreuses?|extracteurs?|compacteurs?";
+/** Un vêtement ou un bijou happé entraîne la personne avec lui. */
+const HABITS =
+  "manches?|manchettes?|foulards?|echarpes?|tabliers?|vestes?|chemises?|blouses?|pulls?|tee shirts?|cheveux|colliers?|bracelets?|gants?|vetements?";
+/** Ce qui blesse en tombant sur quelqu'un. */
+const LOURD =
+  "etageres?|rayonnages?|palettes?|frigos?|refrigerateurs?|congelateurs?|fours?|armoires?|cartons?|casiers?|caisses? de \\w+|futs?|plafond|faux plafond|meubles?|chariots?|portes?|vitrines?|echelles?|televiseurs?|television|enseigne|poutres?|murs?|machines?|lave vaisselle|bouteilles? de gaz|parasols?|hottes?|tables?|piles? de \\w+";
+const MACHINE_QUI_PREND: Definition = {
+  titre: "Une personne prise dans une machine",
+  texte:
+    "Arrêtez la machine et débranchez-la, sans la remettre en marche même un instant. Appelez le 18 ou le 112. Ne tirez pas sur la main ou le bras : attendez les secours, sauf s'ils vous disent autre chose. Si ça saigne, appuyez fort avec un linge propre là où vous le pouvez. Restez avec la personne et parlez-lui. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
+};
+const ECRASEE: Definition = {
+  titre: "Une personne écrasée ou coincée sous un objet",
+  texte:
+    "Appelez tout de suite le 18 ou le 112, en haut-parleur. Dites ce qui l'écrase, quelle partie du corps est prise et depuis combien de temps, et demandez s'il faut la dégager : ne tirez pas sur elle. Si l'objet est tombé sur elle sans la coincer, ne la relevez pas et signalez un choc à la tête. Écartez les autres et empêchez l'objet de bouger ou de tomber encore. Restez avec elle, parlez-lui et ne lui donnez ni à boire ni à manger. Si elle ne répond plus ou respire mal, redites-le aussitôt aux secours. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
+  certitude: "partielle",
+};
+
 const URGENCES: readonly RegleDite[] = [
+  {
+    si: [
+      mots(
+        `attouchements?|(?:agress\\w*|harcel\\w*|gestes?|violences?) sexuel\\w*|(?:touch|caress|pelot|tripot|pinc)\\w* (?:les |la |le |mes |ses |aux |sur les )(?:fesses?|seins?|poitrine|cuisses?|hanches?|entrejambe)|mains? (?:aux|sur (?:les|mes|ses)) fesses|(?:chef|patron|patronne|responsable|manager|gerant|collegue|clients?|clientes?|il|elle) (?:me touche|m a touchee?|me tripote|m a tripotee?|me pelote|m a pelotee?)|(?:suis|est|se) fait (?:toucher|tripoter|peloter|violer)|(?:embrass\\w*|touch\\w*) (?:de force|sans (?:mon|son) accord)|clients? (?:\\w+ )?harcel\\w* (?:\\w+ ){0,3}(?:${TRAVAILLEUR})`,
+      ),
+    ],
+    sauf: mots(
+      "combien|formation|registre|duerp|document unique|(?:deux|un|quelques) mots?|primes?|salaires?|acomptes?|virements?|commissions?|pourboires?|ecran|tablette|bouton|parole",
+    ),
+    dit: GESTE_SEXUEL,
+  },
+  // « Un client est bourré et ne veut pas partir » donnait les hausses de prix (tour 142).
+  {
+    si: [
+      mots("ivres?|bourree?s?|saoule?s?|soule?s?|alcoolisee?s?|trop bu"),
+      mots("clients?|clientes?|hommes?|types?|mecs?|femmes?|dames?|gens|quelqu un|personne|il|elle|table"),
+      mots(
+        "(?:veut|veulent|veux) (?:pas|plus)|refuse\\w*|partir|sortir|agressi\\w*|crie\\w*|insulte\\w*|embete\\w*|enerve\\w*|titube|conduire|voiture|insiste\\w*|continue\\w*|que faire|quoi faire|je fais quoi|on fait quoi",
+      ),
+    ],
+    sauf: mots("combien|avis|crabes?|bourree?s? de|formation|affiche\\w*"),
+    dit: {
+      titre: "Un client ivre",
+      texte:
+        "Ne lui servez plus d'alcool : la loi l'interdit. Parlez-lui calmement, avec un collègue à côté, et proposez de l'eau et un taxi. Ne le laissez pas conduire. Il refuse de partir, menace ou casse : gardez vos distances et appelez le 17. Il ne répond plus ou respire mal : couchez-le sur le côté et appelez le 15 ou le 112.",
+    },
+  },
+  {
+    si: [
+      mots("alarmes? (?:\\w+ )?(?:incendie|feu|fumee)|detecteurs? (?:de fumee|incendie)|alarmes?"),
+      mots("sonne\\w*|hurle\\w*|retentit|(?:s est |vient de se |se )?declench\\w*"),
+      mots("incendie|feu|fumee"),
+    ],
+    sauf: mots(
+      "piles?|tous les jours|souvent|sans raison|exercices?|registre|controles?|verifi\\w*|tester|essai|combien|hier|frigos?|temperatures?|temps en temps",
+    ),
+    dit: {
+      titre: "L'alarme incendie sonne",
+      texte:
+        "Faites sortir tout le monde tout de suite, par les issues de secours et sans ascenseur. Coupez le gaz et les cuissons si c'est sur votre chemin. Dehors, comptez votre équipe. De la fumée, des flammes ou un doute : appelez le 18 ou le 112, et ne rentrez pas. N'arrêtez l'alarme qu'après avoir vérifié qu'il n'y a pas de feu, puis notez l'alerte dans votre registre de sécurité.",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:de la|la|une|beaucoup de|plein de|pleine? de) fumee (?:\\w+ ){0,3}(?:reserve|salle|cave|bureau|couloir|vestiaires?|escaliers?|toilettes|local|poubelles?|chambre|etage|sous sol|immeuble|restaurant|resto)",
+      ),
+    ],
+    sauf: mots("combien|fumeurs?|cigarettes?|saumon|jambon|truite|recettes?|terrasse"),
+    dit: FUMEE,
+  },
   // « Un client a eu un accident dans la salle » donnait les couverts (C06-267).
   {
     si: [
@@ -163,7 +255,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:me suis|je suis|m a) brulee?|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -379,6 +471,26 @@ const URGENCES: readonly RegleDite[] = [
       },
     },
   },
+  // « Une personne prise dans une machine », « la trancheuse a pris sa manche » : sans main ni doigt dit (CA15-230).
+  {
+    si: [
+      mots(
+        `(?:${PERSONNES}) (?:\\w+ ){0,5}?(?:coincee?|bloquee?|prise?|happee?|attrapee?|aspiree?|entrainee?) (?:dans|par|sous) (?:\\w+ ){0,3}?(?:${MACHINE})|(?:${MACHINE})(?= ).*(?<= )(?:a|ont|vient de|viennent de) (?:\\w+ )?(?:pris|prendre|happe\\w*|attrape\\w*|avale\\w*|aspire\\w*|agrippe\\w*|coince\\w*) (?:(?:la|sa|le|son|ses|les|l|une|un) )?(?:${HABITS}|${UNE_PERSONNE})|(?:${HABITS}) (?:\\w+ ){0,5}?(?:coincee?s?|bloquee?s?|prise?s?|happee?s?|attrapee?s?|aspiree?s?|entrainee?s?) (?:dans|par|sous) (?:\\w+ ){0,3}?(?:${MACHINE})`,
+      ),
+    ],
+    sauf: mots("combien|chiffons?|torchons?|formation|risques?|photos?|(?:lave|seche) linge|machine a laver"),
+    dit: MACHINE_QUI_PREND,
+  },
+  // « Quelqu'un est écrasé sous une étagère », « le frigo est tombé sur un livreur » (CA15-230).
+  {
+    si: [
+      mots(
+        `(?:${PERSONNES}|je|j|on|nous) (?:\\w+ ){0,5}?(?:ecraser?|ecrasee?s?|coincee?s?|bloquee?s?|prise?s?|ensevelie?s?|enfouie?s?) (?:par (?:\\w+ )?(?:${LOURD})|(?:sous|contre|entre)(?! (?:pression|controle|contrat|deux (?:services?|feux|clients?|rendez vous)|midi|les charges?|la paperasse)))|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus) (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:\\w+ )?(?:${UNE_PERSONNE}|lui|elle|moi|nous|eux|elles)|(?:${LOURD}) (?:\\w+ ){0,3}?(?:ecrase|coince)e? (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:${UNE_PERSONNE})`,
+      ),
+    ],
+    sauf: mots("combien|prix|planning|chiffres?|charges? de travail"),
+    dit: ECRASEE,
+  },
   // Une partie du corps prise dans une machine (CA15-76) : la machine d'abord.
   {
     si: [
@@ -388,11 +500,7 @@ const URGENCES: readonly RegleDite[] = [
       mots("mains?|doigts?|bras|manche|cheveux|pouce|poignet|pied|tablier"),
     ],
     sauf: mots("combien|chiffons?|torchons?|en main|main d oeuvre|formation|risques?"),
-    dit: {
-      titre: "Une personne prise dans une machine",
-      texte:
-        "Arrêtez la machine et débranchez-la, sans la remettre en marche même un instant. Appelez le 18 ou le 112. Ne tirez pas sur la main ou le bras : attendez les secours, sauf s'ils vous disent autre chose. Si ça saigne, appuyez fort avec un linge propre là où vous le pouvez. Restez avec la personne et parlez-lui. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
-    },
+    dit: MACHINE_QUI_PREND,
   },
   {
     si: [
@@ -597,7 +705,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser|tape\\w* (?:un|une|la|le|les|des|mes|mon|ma) (?:mauvaise? )?(?:commandes?|notes?|additions?|codes?|bons?|tickets?|plats?|prix|factures?|nom|date)|tape\\w* (?:du poing )?sur (?:la|une|sa) table",
+      "(?:salariee?s?|serveu\\w+|cuisini\\w+|chef|commis|barman|plongeu\\w+) (?:a |ont )?insulte\\w* (?:un |une |des |les |mon |mes |le |la )(?:clients?|clientes?|tables?)|menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser|tape\\w* (?:un|une|la|le|les|des|mes|mon|ma) (?:mauvaise? )?(?:commandes?|notes?|additions?|codes?|bons?|tickets?|plats?|prix|factures?|nom|date)|tape\\w* (?:du poing )?sur (?:la|une|sa) table",
     ),
     dit: VIOLENTE,
   },
@@ -605,11 +713,11 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
       ),
     ],
     sauf: mots(
-      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)",
+      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout",
     ),
     dit: VIOLENTE,
   },
@@ -623,12 +731,7 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots(
       "combien|clients?|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipe|quelqu un|qui fume|terrasse|saumon|cigarettes?|fumee?s? (?:maison|a froid)|respir\\w*|inhal\\w*|intoxiqu\\w*|jambon|recettes?",
     ),
-    dit: {
-      titre: "De la fumée ou une odeur de brûlé",
-      texte:
-        "Coupez l'appareil, et le courant au tableau si la fumée vient d'une prise ou d'un branchement. Jamais d'eau sur de l'huile ni sur un appareil branché. S'il y a des flammes, si la fumée épaissit ou si vous ne trouvez pas d'où elle vient : faites sortir tout le monde et appelez le 18 ou le 112. Ne rallumez pas l'appareil avant qu'un professionnel l'ait vu.",
-      page: { href: "/administratif/pannes", label: "Signaler la panne" },
-    },
+    dit: FUMEE,
   },
   {
     si: [
@@ -681,6 +784,9 @@ const danger = (texte: string) =>
 export function dangerDit(texte: string): Definition | null {
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if (dit) return dit;
+  const fin = personneALaFin(texte);
+  const ecrasee = fin ? danger(fin) : null;
+  if (ecrasee) return ecrasee;
   const nommee = personneNommee(texte);
   if (!nommee || PAS_UN_MAL.test(nommee)) return null;
   if (S_EST_BRULE.test(nommee)) return consigne("Une brûlure");

@@ -8,6 +8,7 @@
  *   présomption à vérifier (affichée comme telle), jamais présenté comme certain.
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { lotDuCode } from "@/lib/stock/gs1";
@@ -58,7 +59,8 @@ export async function unidentifiedPhotos(ctx: AccessContext, establishmentIds: s
       ),
     )
     .groupBy(E.id, E.name)
-    .orderBy(E.name);
+    .orderBy(E.name)
+    .then((l) => rangerParNom(l, (x) => x.establishmentName));
 }
 
 const RL = schema.receptionControlLines,

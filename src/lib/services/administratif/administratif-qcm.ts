@@ -2,6 +2,7 @@
  * QCM des étapes de vente (v0.804), côté salarié (Mon espace) et résultats de la direction. Un QCM s'ouvre seulement pendant le
  * service, après signature de la note d'information. La bonne réponse ne quitte le serveur qu'une fois le QCM rendu.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -365,7 +366,14 @@ export async function quizResults(
         ),
       ),
     )
-    .orderBy(asc(E.lastName), asc(E.firstName));
+    .orderBy(asc(E.lastName), asc(E.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.lastName,
+        (x) => x.firstName,
+      ),
+    );
   const of = (id: string | undefined) => answers.filter((a) => a.quizId === id);
   const mark = (a: { correct: number; total: number }) => markOf(a.correct, a.total);
   const here = of(quiz.id),

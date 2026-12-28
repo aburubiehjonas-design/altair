@@ -106,7 +106,7 @@ function OrderRow({ o, r }: { o: OrderEditorState; r: CatalogRow }) {
         />
         <p className={`mt-0.5 text-xs text-muted ${shortUnit ? "max-xl:hidden" : ""}`}>{orderUnit}</p>
       </div>
-      <div className="order-4 flex grow items-center justify-end gap-1 xl:order-none xl:justify-start">
+      <div className="order-4 flex grow basis-28 flex-wrap items-center justify-end gap-x-1 xl:order-none xl:justify-start">
         <Input
           aria-label={`Prix ${r.name}`}
           value={v.price}
@@ -127,6 +127,12 @@ function OrderRow({ o, r }: { o: OrderEditorState; r: CatalogRow }) {
             </span>
           )}
         </span>
+        {/* Vendu au colis, le prix reste celui de l'unité : sans elle, on tapait le prix du carton (C03-379). */}
+        {!shortUnit && (
+          <p className="mt-0.5 basis-full text-right text-xs text-muted xl:hidden" data-price-unit>
+            €/{r.unit}
+          </p>
+        )}
       </div>
       <span className="num order-2 self-start text-right text-sm font-medium empty:hidden xl:order-none xl:self-auto xl:font-normal">
         {ht ? formatEUR(ht) : ""}

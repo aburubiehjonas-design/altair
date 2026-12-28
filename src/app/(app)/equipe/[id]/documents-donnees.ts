@@ -1,7 +1,7 @@
 /** Onglet « Documents » : ce que les blocs de la page lisent. */
 
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   availableDocuments,
@@ -74,13 +74,15 @@ export async function lireDocuments({ ctx, employee: e, canManage, sp, today }: 
   const signedBy = new Map(signatures.filter((s) => s.fileId).map((s) => [s.fileId!, s]));
   const others = fileList.files.filter((f) => f.category !== "bulletin");
   const payslips = fileList.files.filter((f) => f.category === "bulletin");
-  const shown = others.filter((f) => (!type || f.category === type) && (!q || trouve(`${f.title} ${f.fileName}`, q)));
+  const shown = others.filter(
+    (f) => (!type || f.category === type) && (!q || trouveMots(`${f.title} ${f.fileName}`, q)),
+  );
   const pending = signatures.filter(
     (s) =>
       !s.fileId &&
       s.status !== "signe" &&
       (!type || signatureFileCategory(s.kind) === type) &&
-      (!q || trouve(s.title, q)),
+      (!q || trouveMots(s.title, q)),
   );
   const usedTypes = new Set(others.map((f) => f.category)).size;
   const missingAny = docs.some((d) => !d.blocked && d.missing.length);

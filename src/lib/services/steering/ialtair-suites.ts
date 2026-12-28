@@ -2,7 +2,7 @@ import { servicesDesJours } from "@/lib/ialtair/services-des-jours";
 import { type IntentionId } from "@/lib/ialtair/intentions";
 import { nbJours, lirePeriode, seulementPeriode } from "@/lib/ialtair/periode";
 import { stockDemande } from "@/lib/ialtair/filtres";
-import { ventesParServeur, motsPropres, demandeEffectif } from "@/lib/ialtair/precision";
+import { suiteDeMoyenne, ventesParServeur, motsPropres, demandeEffectif } from "@/lib/ialtair/precision";
 import { type Relance } from "@/lib/ialtair/relance";
 import { type Contexte } from "@/lib/ialtair/reponse";
 import * as finance from "@/lib/services/steering/ialtair-finance";
@@ -53,6 +53,8 @@ const enPanne = (dit: string) =>
 /** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
 export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null {
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
+  const moyenne = suiteDeMoyenne(ecrit, avant.precision ?? avant.question);
+  if (moyenne) return { genre: "autre", question: moyenne };
   if (
     avant.periodeAvant &&
     a("ca", "resultat", "couverts", "compte_rendu") &&

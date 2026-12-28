@@ -152,3 +152,71 @@ export async function tellEmployeeMoved(tx: Tx, ctx: AccessContext, employeeId: 
     });
   }
 }
+
+/**
+ * Transfert vers une autre société du groupe : la fiche est neuve et sans compte, le nouvel employeur a la DPAE à faire et l'ancien
+ * des services à reprendre. `date` : premier jour chez le nouvel employeur. Traverse les deux sociétés (appelant sans isolation).
+ */
+export async function tellTransferred(
+  tx: Tx,
+  ctx: AccessContext,
+  e: { id: string; firstName: string; lastName: string; establishmentId: string; userId: string | null },
+  to: { organizationId: string; establishmentId: string; establishmentName: string; employeeId: string },
+  date: string,
+) {
+  const S = schema.shifts,
+    who = `${e.firstName} ${e.lastName}`,
+    day = date.split("-").reverse().join("/"),
+    today = todayParis();
+  const [place] = await tx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(
+      and(
+        eq(schema.establishments.id, e.establishmentId),
+        eq(schema.establishments.organizationId, ctx.organizationId),
+      ),
+    );
+  const [left] = await tx
+    .select({ n: count() })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.employeeId, e.id),
+        eq(S.establishmentId, e.establishmentId),
+        gte(S.date, date > today ? date : today),
+      ),
+    );
+  const planned = left?.n ?? 0;
+  const before = await membersWith(tx, ctx.organizationId, "team.manage", e.establishmentId, ctx.userId);
+  const after = await membersWith(tx, to.organizationId, "team.manage", to.establishmentId, ctx.userId);
+  await dispatchNotification(
+    tx,
+    ctx.organizationId,
+    before.filter((u) => u !== e.userId && !after.includes(u)),
+    {
+      category: "planning",
+      kind: "salarie_mute",
+      title: `${who} quitte votre équipe`,
+      body: `Passe à ${to.establishmentName} le ${day}. ${planned ? `${pluriel(planned, "service")} à donner à quelqu'un d'autre au planning.` : "Aucun service à reprendre au planning."}`,
+      href: `/planning?e=${e.establishmentId}`,
+      establishmentId: e.establishmentId,
+      email: false,
+    },
+  );
+  await dispatchNotification(
+    tx,
+    to.organizationId,
+    after.filter((u) => u !== e.userId),
+    {
+      category: "planning",
+      kind: "salarie_mute",
+      title: `${who} rejoint votre équipe`,
+      body: `Arrive de ${place?.name ?? "votre groupe"} le ${day}. DPAE à faire avant son premier jour, puis à ajouter au planning.`,
+      href: `/equipe/${to.employeeId}`,
+      establishmentId: to.establishmentId,
+      email: false,
+    },
+  );
+}

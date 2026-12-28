@@ -43,10 +43,10 @@ export async function receptions(d: Demande): Promise<Bloc> {
     certitude: derniere ? "sure" : "absente",
     sources: ["HACCP › réceptions"],
     ...lignesDe(
-      xs.map(({ control: c, establishmentName }) => [
+      xs.map(({ control: c, establishmentName, lines }) => [
         avecSite(d, establishmentName, c.supplierName),
         quand(c.receivedAt),
-        c.goods.map(receptionGoodsLabel).join(", ") || "Donnée manquante",
+        c.goods.map(receptionGoodsLabel).join(", ") || (lines ? pluriel(lines, "produit") : "Donnée manquante"),
         c.decision === "refuse" ? "Refusée" : c.conform ? "Conforme" : "Non conforme",
       ]),
       ["Fournisseur", "Reçue le", "Marchandises", "Résultat"],

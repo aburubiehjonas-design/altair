@@ -9,6 +9,7 @@
  * Aucun envoi sans action de l'utilisateur. Droits : voir = purchases.view ; préparer, envoyer, attribuer = purchases.manage.
  * Filtrage organization_id, établissement vérifié, audit de chaque écriture. Les liens ne sont gardés que sous forme d'empreinte.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { randomBytes } from "node:crypto";
@@ -124,7 +125,7 @@ export async function priceRequestCatalog(ctx: AccessContext, establishmentId: s
     .select()
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
-    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+    .orderBy(asc(ordreNom(schema.purchaseItems.name)));
   const levels = hasPermission(ctx, "stock.view") ? await stockLevels(ctx, establishmentId, {}, dbx) : [];
   const levelOf = new Map(levels.map((r) => [r.item.id, r]));
   const O = schema.purchaseOrders,
@@ -167,7 +168,7 @@ export async function priceRequestCatalog(ctx: AccessContext, establishmentId: s
       .select({ id: schema.suppliers.id, name: schema.suppliers.name, email: schema.suppliers.email })
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)))
-      .orderBy(asc(sql`lower(${schema.suppliers.name})`)),
+      .orderBy(asc(ordreNom(schema.suppliers.name))),
   ]);
   const sellers = new Map<string, Set<string>>();
   const add = (itemId: string | null, supplierId: string | null) => {
@@ -768,7 +769,7 @@ export async function getPriceRequest(ctx: AccessContext, id: string, dbx: DB = 
       .from(RS)
       .innerJoin(schema.suppliers, eq(schema.suppliers.id, RS.supplierId))
       .where(eq(RS.requestId, id))
-      .orderBy(asc(sql`lower(${schema.suppliers.name})`)),
+      .orderBy(asc(ordreNom(schema.suppliers.name))),
     dbx.select().from(RO).innerJoin(RS, eq(RS.id, RO.requestSupplierId)).where(eq(RS.requestId, id)),
     dbx
       .select({

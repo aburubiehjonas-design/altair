@@ -215,7 +215,8 @@ export function AbsenceEditor({
   c: Ctx;
   employee: { id: string; name: string };
   date: string;
-  existing: { id: string; label: string }[];
+  /** `suite` : la même absence continue sans interruption jusqu'à ce jour. */
+  existing: { id: string; label: string; suite?: { until: string; days: number } }[];
 }) {
   const [s, a, p] = useActionState(sansCoupure(setAbsenceAction), init);
   const aSubmit = useKeptSubmit(s, a);
@@ -227,16 +228,31 @@ export function AbsenceEditor({
       {existing.length > 0 && (
         <ul className="space-y-1 text-sm">
           {existing.map((x) => (
-            <li key={x.id} className="flex items-center justify-between gap-2">
-              <span>{x.label}</span>
+            <li key={x.id} className="flex flex-wrap items-center gap-2">
+              <span className="mr-auto">{x.label}</span>
               <form action={ra} onSubmit={raSubmit}>
                 <Hidden c={c} />
                 <input type="hidden" name="id" value={x.id} />
                 <input type="hidden" name="date" value={date} />
                 <button disabled={rp} className="text-xs text-muted hover:text-danger disabled:opacity-50">
-                  Retirer
+                  {x.suite ? "Retirer ce jour" : "Retirer"}
                 </button>
               </form>
+              {x.suite && (
+                <form action={ra} onSubmit={raSubmit}>
+                  <Hidden c={c} />
+                  <input type="hidden" name="id" value={x.id} />
+                  <input type="hidden" name="date" value={date} />
+                  <input type="hidden" name="until" value={x.suite.until} />
+                  <button
+                    disabled={rp}
+                    className="text-xs text-muted hover:text-danger disabled:opacity-50"
+                    data-absence-suite
+                  >
+                    Retirer les {x.suite.days} jours, jusqu&apos;au {x.suite.until.split("-").reverse().join("/")}
+                  </button>
+                </form>
+              )}
             </li>
           ))}
           <Msg s={rs} />

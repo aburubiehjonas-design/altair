@@ -9,7 +9,9 @@ import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { myClockDays } from "@/lib/services/team/my-clock-days";
-import { punchNotes } from "@/app/mon-planning/heures/mes-pointages";
+import { tellMissingOut, toldOutsOfDay } from "@/lib/services/team/tell-missing-out";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
+import { punchNotes } from "@/app/mon-planning/heures/format";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, est: string, noe: string, ida: string, ctx: AccessContext;
@@ -78,6 +80,32 @@ describe("mes pointages du mois", () => {
     expect(punchNotes(jours[0]!)).toEqual(["En cours"]);
   });
 
+  it("départ oublié : le salarié dit son heure, le responsable est prévenu, rien n'est pointé à sa place", async () => {
+    const now = at("2026-12-10", "12:00");
+    const dire = (time: string, day = "2026-12-03") => tellMissingOut(ctx, { establishmentId: est, day, time }, now);
+    const alertes = () => db.select().from(schema.notifications).where(eq(schema.notifications.kind, "depart_indique"));
+    const ouvertes = async () => (await alertes()).filter((n) => !n.readAt);
+    await expect(dire("17:00")).rejects.toThrow("après votre arrivée, à 18 h 30");
+    await expect(dire("22:00", "2026-12-01")).rejects.toThrow("Aucun départ ne manque");
+    await expect(dire("22:00", "2026-12-04")).rejects.toThrow("Aucun départ ne manque"); // le jour d'Ida
+    await expect(dire("")).rejects.toThrow();
+    expect(await alertes()).toHaveLength(0);
+    await dire("22:45");
+    await dire("00:15"); // après minuit : même service ; la première heure n'est plus à traiter
+    const [n, ...reste] = await ouvertes();
+    expect(reste).toEqual([]);
+    expect(n).toMatchObject({ userId: A.ctx.userId, href: `/pointeuse?e=${est}&d=2026-12-03&s=${noe}` });
+    expect(n!.title).toMatch(/^Noe FICTIF indique son départ du .*00 h 15$/);
+    const jour = (await myClockDays(ctx, "2026-12", now)).find((d) => d.day === "2026-12-03")!;
+    expect(jour).toMatchObject({ missingOut: true, toldOut: "00:15", minutes: null });
+    // Page Pointeuse du responsable : la dernière heure dite, pour ce jour et ces salariés seulement.
+    expect([...(await toldOutsOfDay(A.ctx, est, "2026-12-03", [noe, ida]))]).toEqual([[noe, "00:15"]]);
+    expect((await toldOutsOfDay(A.ctx, est, "2026-12-04", [noe, ida])).size).toBe(0);
+    await expect(toldOutsOfDay(ctx, est, "2026-12-03", [noe])).rejects.toThrow();
+    await settleSolvedAlerts();
+    expect(await ouvertes()).toHaveLength(1);
+  });
+
   it("heure ajoutée puis pointage retiré par le responsable : dit au salarié, sans le motif", async () => {
     const now = at("2026-12-11", "12:00");
     await addManualEvent(
@@ -89,7 +117,11 @@ describe("mes pointages du mois", () => {
     await cancelEvent(A.ctx, faux, "Pointé par erreur", now);
     const jours = await myClockDays(ctx, "2026-12", now);
     const corrige = jours.find((d) => d.day === "2026-12-03")!;
-    expect(corrige).toMatchObject({ added: 1, minutes: 270, issues: [] });
+    expect(corrige).toMatchObject({ added: 1, minutes: 270, issues: [], missingOut: false, toldOut: null });
+    // Départ ajouté : l'alerte du responsable se range toute seule.
+    await settleSolvedAlerts();
+    const N = schema.notifications;
+    expect((await db.select().from(N).where(eq(N.kind, "depart_indique"))).filter((n) => !n.readAt)).toEqual([]);
     expect(punchNotes(corrige)).toEqual(["1 pointage saisi par votre responsable"]);
     const retire = jours.find((d) => d.day === "2026-12-05")!;
     expect(retire).toMatchObject({ removed: 1, sessions: [], minutes: null });

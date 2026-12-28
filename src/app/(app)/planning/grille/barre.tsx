@@ -1,6 +1,6 @@
 "use client";
 /** Barre d'outils du planning. */
-import { sansAccent } from "@/lib/format/sans-accent";
+import { motsTapes, sansAccent } from "@/lib/format/sans-accent";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
@@ -66,7 +66,8 @@ export function SelectionBar() {
 /** Recherche d'un collaborateur : masque les autres lignes (filtre CSS, aucun rechargement). */
 export function EmployeeSearch() {
   const [q, setQ] = useState("");
-  const norm = sansAccent(q).trim().replace(/["\\]/g, "");
+  // Chaque mot, dans n'importe quel ordre : « Dupont Marie » garde « Marie Dupont » (C11-163).
+  const mots = motsTapes(sansAccent(q).replace(/["\\]/g, ""));
   return (
     <>
       <input
@@ -77,7 +78,9 @@ export function EmployeeSearch() {
         aria-label="Chercher un salarié"
         className="h-10 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none"
       />
-      {norm && <style>{`[data-employee-name]:not([data-employee-name*="${norm}"]){display:none}`}</style>}
+      {mots.length > 0 && (
+        <style>{`[data-employee-name]:not(${mots.map((m) => `[data-employee-name*="${m}"]`).join("")}){display:none}`}</style>
+      )}
     </>
   );
 }

@@ -2,27 +2,13 @@
 import type { MyClockDay } from "@/lib/services/team/my-clock-days";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { fmtHours } from "@/lib/team/planning";
+import { DireDepart } from "./dire-depart";
 import { dateFr } from "@/lib/format/premier-du-mois";
-import { pluriel } from "@/lib/format/pluriel";
+import { punchNotes } from "./format";
 
 const dayName = (iso: string) =>
   dateFr({ weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 const hour = (t: string) => t.replace(":", "h");
-
-/** Ce que le salarié doit savoir de cette journée, en phrases. */
-export function punchNotes(d: MyClockDay): string[] {
-  const breaks = d.sessions.reduce((n, x) => n + x.breakMinutes, 0);
-  return [
-    ...(breaks ? [`Pause : ${fmtHours(breaks)}`] : []),
-    ...(d.running ? ["En cours"] : []),
-    ...d.issues,
-    ...(d.waiting
-      ? [`${pluriel(d.waiting, "pointage fait", "pointages faits")} sans réseau, à valider par votre responsable`]
-      : []),
-    ...(d.added ? [`${pluriel(d.added, "pointage saisi", "pointages saisis")} par votre responsable`] : []),
-    ...(d.removed ? [`${pluriel(d.removed, "pointage retiré", "pointages retirés")} par votre responsable`] : []),
-  ];
-}
 
 export function MesPointages({ days }: { days: MyClockDay[] }) {
   if (!days.length) return null;
@@ -52,6 +38,7 @@ export function MesPointages({ days }: { days: MyClockDay[] }) {
                 </p>
               )}
               {notes.length > 0 && <p className="text-xs text-muted">{notes.join(" · ")}</p>}
+              {d.missingOut && <DireDepart d={d} />}
             </li>
           );
         })}

@@ -206,6 +206,7 @@ export async function archiveCoolingMethod(ctx: AccessContext, id: string, archi
     .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
   if (!before) throw new HaccpError("Méthode introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
+  if (!!before.archivedAt === archived) return;
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(M)

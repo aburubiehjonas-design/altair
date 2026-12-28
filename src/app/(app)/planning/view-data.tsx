@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { isDate, fmtDay } from "./format";
 
+import { absenceSuites } from "@/lib/services/team/planning-absence-suite";
 import { planningPanel } from "./panel";
 import { shiftHelpers } from "./shift-cards";
 type Params = Record<string, string | string[] | undefined>;
@@ -269,6 +270,8 @@ export async function loadPlanningView(
   const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
   const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
   const editDate = isDate(sp.date) ? sp.date : jour;
+  // Longue absence : retirer d'un coup ce qu'il en reste, quand le salarié revient plus tôt (C02-279).
+  const suites = canManage && absFor ? await absenceSuites(s.ctx, absFor.employee.id, editDate) : undefined;
   const closeHref = month
     ? `${base}&vue=mois&mois=${editDate.slice(0, 7)}`
     : vue === "jour"
@@ -287,6 +290,7 @@ export async function loadPlanningView(
     editShift,
     addFor,
     absFor,
+    suites,
     editDate,
     employees,
     templates,

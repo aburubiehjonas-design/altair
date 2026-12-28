@@ -256,13 +256,7 @@ export function situerQuestion(
   const posee = normaliser(vague ? brut : rel?.genre === "autre" ? rel.question : site.texte || brut);
   const relu = relireRaccourci(posee);
   // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.
-  const premiere = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);
-  // « Masse salariale moyenne par mois » : ce poste seul, et non les ventes par mois en plus (C19-421).
-  const poste = premiere.intentions.length > 1 ? moisAClasser(premiere.texte) : null;
-  const lue =
-    poste?.sens === "moyenne" && premiere.intentions.every((x) => x === poste.sujet || x === "ventes_detail")
-      ? { ...premiere, intentions: [poste.sujet] }
-      : premiere;
+  const lue = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);
   // « Les charges d'octobre », puis « et octobre contre septembre ? » : toujours les charges.
   const suite = posee.replace(/^(?:et|puis) (?:pour )?/, "");
   const l =
