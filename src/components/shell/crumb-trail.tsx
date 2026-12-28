@@ -5,6 +5,30 @@ import { subPageActive, type SubPage } from "./sub-pages";
 
 const bare = (href: string) => href.split("?")[0]!;
 
+/**
+ * Pages qui ont leurs propres sous-pages sans être une entrée du menu pour tout le monde : sans elles, le lien de retour du
+ * téléphone sautait une page (« ‹ Factures et avoirs » sur une nouvelle demande d'avoir), et la page devait ajouter le sien
+ * juste en dessous : deux liens de retour différents l'un sous l'autre (C03-381).
+ */
+const UUID = "[0-9a-f]{8}-[0-9a-f-]{27}";
+const NEAR_PARENTS: readonly { page: RegExp; label: string }[] = [
+  { page: /^\/achats\/avoirs(?=\/)/, label: "Demandes d'avoir" },
+  { page: /^\/achats\/prix(?=\/)/, label: "Historique des prix" },
+  { page: /^\/achats\/commandes-groupees(?=\/)/, label: "Commandes groupées" },
+  { page: /^\/achats\/commandes\/recurrentes(?=\/)/, label: "Commandes récurrentes" },
+  { page: new RegExp(`^/fournisseurs/${UUID}(?=/)`), label: "Fiche du fournisseur" },
+  { page: new RegExp(`^/menus/${UUID}(?=/)`), label: "Fiche technique" },
+];
+
+/** Page juste au-dessus de la page ouverte, quand le menu ne la connaît pas. */
+function nearParent(path: string): { href: string; label: string } | null {
+  for (const { page, label } of NEAR_PARENTS) {
+    const href = page.exec(path)?.[0];
+    if (href) return { href, label };
+  }
+  return null;
+}
+
 export interface CrumbTrail {
   crumbs: { href: string; label: string }[];
   /** Parent tiré du choix de page (« Page ▾ ») : au téléphone, ce bouton le montre déjà juste en dessous (v0.680). */
@@ -35,6 +59,11 @@ export function crumbTrail(
   // Page de la navigation elle-même : la colonne (ou le bouton « Page ▾ ») dit déjà où l'on est.
   if (crumbs.some((c) => bare(c.href) === path) || [entry.href, ...entry.also].some((h) => bare(h) === path))
     return null;
+  const near = nearParent(path);
+  if (near && !crumbs.some((c) => bare(c.href) === near.href)) {
+    crumbs.push(near);
+    fromPicker = false;
+  }
   return { crumbs, fromPicker };
 }
 

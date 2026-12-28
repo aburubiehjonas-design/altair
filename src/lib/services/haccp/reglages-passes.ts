@@ -41,7 +41,7 @@ export async function reglagesPasses(dbx: DB, organizationIds: string[], type: F
     'tempTracked', ${A[col]}->>'tempTracked', 'frequency', ${A[col]}->>'frequency') END`;
   const rows = ids.length
     ? await dbx
-        .select({ id: A.entityId, at: A.createdAt, before: lu("before"), after: lu("after") })
+        .select({ id: A.entityId, action: A.action, at: A.createdAt, before: lu("before"), after: lu("after") })
         .from(A)
         .where(
           and(
@@ -55,8 +55,15 @@ export async function reglagesPasses(dbx: DB, organizationIds: string[], type: F
         .orderBy(asc(A.createdAt))
     : [];
   const byId = new Map<string, { day: string; before: Lu | null; after: Lu | null }[]>();
-  for (const r of rows)
-    byId.set(r.id!, [...(byId.get(r.id!) ?? []), { day: serviceDay(r.at), before: r.before, after: r.after }]);
+  for (const r of rows) {
+    // C01-401 : « Supprimer » un poste n'écrivait que sa fiche d'avant. Il restait exigé, et manquant, le jour de son retrait.
+    const after =
+      r.after ??
+      (r.before && r.action.endsWith(".archive")
+        ? { ...r.before, archivedAt: r.before.archivedAt ?? r.at.toISOString() }
+        : null);
+    byId.set(r.id!, [...(byId.get(r.id!) ?? []), { day: serviceDay(r.at), before: r.before, after }]);
+  }
 
   return (id: string, day: string, actuel: Reglage): Reglage[] => {
     const events = byId.get(id) ?? [];

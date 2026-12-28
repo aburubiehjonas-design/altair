@@ -1,3 +1,4 @@
+import { ordreNom } from "@/lib/db/contient";
 import { and, eq, ne, isNull, sql, asc, inArray, gt, gte, lte, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
@@ -325,7 +326,7 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
     from ordre a
     join purchase_items i on i.id = a.item_id and i.organization_id = ${ctx.organizationId} and i.archived_at is null
     where a.pos = 1
-    order by i.name`);
+    order by ${ordreNom(sql`i.name`)}`);
   return r.rows.map((x) => ({
     itemId: x.item_id,
     name: x.name,

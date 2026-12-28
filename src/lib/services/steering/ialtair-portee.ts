@@ -30,7 +30,13 @@ import { addDaysIso } from "@/lib/reports/period";
 import { sansMotsDuCalcul } from "@/lib/ialtair/calculs";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import { SUR_UNE_PERSONNE, precise } from "@/lib/services/steering/ialtair-sujets";
-import { motsDePeriode, motsUtiles, periodeEcrite, uniquesTexte } from "@/lib/services/steering/ialtair-periodes";
+import {
+  motsDePeriode,
+  queDesMotsDePeriode,
+  motsUtiles,
+  periodeEcrite,
+  uniquesTexte,
+} from "@/lib/services/steering/ialtair-periodes";
 import { sansSites, separerComparaison, EN_FACE } from "@/lib/services/steering/ialtair-sites";
 import { bloc, blocGuide, ECRIRE, capacites } from "@/lib/services/steering/ialtair-exemples";
 import { type Echange, type Cloture, type Etablissement } from "@/lib/services/steering/ialtair-echange";
@@ -173,7 +179,7 @@ export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"
     const finie = a && b && a.nature === b.nature && a.nature !== "jour" && b.enCours && a.period.to < b.period.from;
     // Le résultat d'un mois en cours attend encore des factures : là, le mois fini reste la réponse.
     const sansFactures = !l.intentions.length || ["ca", "personnel", "couverts"].includes(l.intentions[0]!);
-    const mots = finie && sansFactures && seulementPeriode(contre) ? motsDePeriode(principal, today) : "";
+    const mots = finie && sansFactures && queDesMotsDePeriode(contre) ? motsDePeriode(principal, today) : "";
     if (mots && principal.includes(mots)) {
       principal = principal.replace(mots, contre);
       contre = mots;

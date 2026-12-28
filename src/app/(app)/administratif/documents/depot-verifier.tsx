@@ -23,6 +23,7 @@ export function VerifierDepot({ d, families }: { d: Depot } & Pick<DepotProps, "
     choisirPiece,
     pending,
     early,
+    filed,
   } = d;
   return (
     <div className="mt-3 rounded-[var(--radius-card)] border border-border bg-surface p-4" data-deposit-confirm>
@@ -111,7 +112,7 @@ export function VerifierDepot({ d, families }: { d: Depot } & Pick<DepotProps, "
             <Input id="d-title" name="title" maxLength={120} placeholder="Contrat d'entretien, courrier…" />
           </div>
         )}
-        {chosen && <DejaDepose chosen={chosen} early={early} />}
+        {chosen && <DejaDepose chosen={chosen} early={early} filed={filed} />}
       </div>
       <button type="submit" disabled={pending || merging} className={buttonClass() + " mt-4 h-11"}>
         {pending ? "Enregistrement…" : "Enregistrer le document"}

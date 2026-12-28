@@ -7,6 +7,7 @@ import { TeamError } from "@/lib/services/team/team-commun";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -20,6 +21,8 @@ export async function transferEmployeeAction(_p: FormState, f: FormData): Promis
     const target = str(f, "targetEstablishmentId");
     const name = (await transferTargets(s.ctx, id)).find((t) => t.id === target);
     const r = await transferEmployee(s.ctx, id, { targetEstablishmentId: target, date: str(f, "date") });
+    for (const org of new Set([s.ctx.organizationId, name?.organizationId ?? s.ctx.organizationId]))
+      deliverAfterResponse(org);
     revalidatePath("/equipe", "layout");
     revalidatePath("/planning", "layout");
     if (r.mode === "meme_compte")

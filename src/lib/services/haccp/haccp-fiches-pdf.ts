@@ -108,9 +108,7 @@ export async function receptionPdf(ctx: AccessContext, id: string, org: string, 
             { label: "Contrôle", width: 20 },
           ],
           rows: r.lines.map((l) => [
-            receptionCategoryLabel(l.category) !== l.label
-              ? `${l.label}\n${receptionCategoryLabel(l.category)}`
-              : l.label,
+            [...new Set([l.label, receptionCategoryLabel(l.category)]), ...(l.note ? [l.note] : [])].join("\n"),
             `${l.temperature ? formatTemperature(l.temperature) : "—"}${l.tempMax ? `\nmax ${formatTemperature(l.tempMax)}` : ""}`,
             l.dlc ? day(l.dlc) : "—",
             l.lotNumber ?? "—",

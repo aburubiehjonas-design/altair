@@ -12,6 +12,7 @@ import { saveLastPreparer, useLastPreparer } from "../etiquettes/printer";
 import {
   addThermometerAction,
   checkThermometerAction,
+  restoreThermometerAction,
   retireThermometerAction,
   type ThermoCheckState,
 } from "./actions";
@@ -353,6 +354,29 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
         >
           {s.message}
         </p>
+      )}
+    </form>
+  );
+}
+
+/** Remettre un thermomètre retiré par erreur (tour 159). */
+export function RestoreButton({ id, name }: { id: string; name: string }) {
+  const [s, a, p] = useActionGardee(restoreThermometerAction);
+  return (
+    <form action={a} className="shrink-0">
+      <input type="hidden" name="id" value={id} />
+      <button
+        type="submit"
+        disabled={p}
+        aria-label={`Remettre ${name}`}
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline disabled:opacity-50"
+      >
+        {p ? "…" : "Remettre"}
+      </button>
+      {s.status === "error" && (
+        <span role="alert" className="ml-2 text-xs text-danger">
+          {s.message}
+        </span>
       )}
     </form>
   );

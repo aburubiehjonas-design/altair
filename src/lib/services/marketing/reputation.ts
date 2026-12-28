@@ -5,6 +5,7 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { REWRITTEN_DAYS, REWRITTEN_MARGIN_MIN } from "@/lib/reputation/avis-change";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
@@ -1236,7 +1237,8 @@ export async function reputationComparison(
     .select({ id: schema.establishments.id, name: schema.establishments.name })
     .from(schema.establishments)
     .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, ests)))
-    .orderBy(schema.establishments.name);
+    .orderBy(schema.establishments.name)
+    .then((l) => rangerParNom(l, (x) => x.name));
   const all = await dbx
     .select({
       establishmentId: V.establishmentId,

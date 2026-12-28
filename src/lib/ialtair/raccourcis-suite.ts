@@ -432,7 +432,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     // « Le ticket moyen du midi comparé au soir » : les deux côte à côte, que « ticket moyen le midi » donne déjà (C19-410).
     .replace(
-      /^(?:(?:quel est |compare |comparer )?(?:le |mon )?)?(ticket|panier) moyen (?:du |le |au |de )?midi (?:(?:est )?compare[es]* (?:a |au |avec )|face (?:a |au )|contre |par rapport (?:a |au )|et )(?:celui )?(?:le |du |au )?soir(?= |$)/,
+      /^(?!.*(?<= )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?(?= |$))(?:(?:quel est |compare |comparer )?(?:le |mon )?)?(ticket|panier) moyen (?:du |le |au |de )?midi (?:(?:est )?compare[es]* (?:a |au |avec )|face (?:a |au )|contre |par rapport (?:a |au )|et )(?:celui )?(?:le |du |au )?soir(?= |$)/,
       "$1 moyen du midi",
     )
     // « Combien j'ai emprunté ? » : les emprunts, et non les achats (C19-413).

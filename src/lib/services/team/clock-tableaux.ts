@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, asc, inArray, isNull, gte, lte, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -135,7 +136,14 @@ export async function dayBoard(
         isNull(schema.employees.archivedAt),
       ),
     )
-    .orderBy(asc(schema.employees.firstName));
+    .orderBy(asc(schema.employees.firstName))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.firstName,
+        (x) => x.lastName,
+      ),
+    );
   const eventIds = rows.flatMap((r) => r.events.map((e) => e.id));
   const photos =
     eventIds.length && hasPermission(ctx, "clock.manage")

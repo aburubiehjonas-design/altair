@@ -8,6 +8,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { generateGooglePostDrafts } from "@/lib/services/marketing/google-posts-brouillons";
 import { saveGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { generateAutoPosts, saveSocialAuto } from "@/lib/services/marketing/social-auto";
+import { noLongerTrue } from "@/lib/services/marketing/post-facts";
 import { listPosts } from "@/lib/services/marketing/social";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
@@ -202,6 +203,51 @@ describe("entre la préparation et l'envoi (C04-369, C04-370)", () => {
     await db.update(P).set({ caption: "Nous serons fermés ce jour-là" }).where(eq(P.id, id));
     expect(await listed()).toBe(false);
     await db.delete(X);
+  });
+});
+
+describe("congés notés ailleurs que dans les réservations (C04-371)", () => {
+  const H = schema.haccpDaySettings,
+    X = schema.reservationExceptions;
+  const note = async (closures: { from: string; to: string; label: string | null }[]) => {
+    await db.delete(H);
+    await db.insert(H).values({ organizationId: A.org.id, establishmentId: est, closures });
+  };
+
+  it("congés notés dans HACCP : annoncés une fois, retenus s'ils sont retirés, jamais redits une fois recopiés", async () => {
+    await note([{ from: "2027-02-15", to: "2027-02-20", label: "Travaux, ne pas diffuser" }]);
+    await auto({ srcClosures: true, requireApproval: false });
+    const [p] = await prepared();
+    expect(p).toMatchObject({ source: "fermeture", sourceKey: "2027-02-15", status: "planifie" });
+    expect(p!.caption).toContain("du lundi 15 février au samedi 20 février");
+    expect(p!.caption).not.toContain("Travaux");
+    const check = () =>
+      noLongerTrue(
+        {
+          organizationId: A.org.id,
+          establishmentId: est,
+          source: "horaires",
+          sourceKey: p!.sourceKey,
+          mediaIds: [],
+          day: "2027-02-10",
+          announced: { day: "2027-02-15", until: "2027-02-20" },
+        },
+        db,
+      );
+    expect(await check()).toBeNull();
+    // Recopiés dans le calendrier des réservations : toujours la même fermeture.
+    await db.insert(X).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      day: "2027-02-15",
+      closed: true,
+      createdBy: A.userId,
+    });
+    expect(await check()).toBeNull();
+    await db.delete(X);
+    await note([]);
+    expect(await check()).toMatch(/n'est plus dans le calendrier/);
+    await db.delete(H);
   });
 });
 

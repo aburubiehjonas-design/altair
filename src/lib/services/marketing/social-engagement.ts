@@ -6,6 +6,8 @@
  *   (nom, quartier), photos partagées seulement.
  * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
  */
+import { facebookTexte } from "@/lib/social/en-ligne";
+import { ordreNom } from "@/lib/db/contient";
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
@@ -113,7 +115,11 @@ export async function listRecentComments(
   // Les publications de l'autre réseau ne prennent pas la place de celles qu'on lit ici.
   const readable = found.filter((p) =>
     (["instagram", "facebook"] as const).some(
-      (n) => (!network || network === n) && p.external[n]?.id && (n === "facebook" || c.conn.igUserId),
+      (n) =>
+        (!network || network === n) &&
+        p.external[n]?.id &&
+        !p.external[n]?.parAltair &&
+        (n === "facebook" || c.conn.igUserId),
     ),
   );
   const posts = readable.slice(0, COMMENT_POSTS_MAX);
@@ -126,7 +132,9 @@ export async function listRecentComments(
   const reads = posts.flatMap((p) =>
     (["instagram", "facebook"] as const).flatMap((n) => {
       const ext = p.external[n];
-      return (network && network !== n) || !ext?.id || (n === "instagram" && !c.conn.igUserId) ? [] : [{ p, n, ext }];
+      return (network && network !== n) || !ext?.id || ext.parAltair || (n === "instagram" && !c.conn.igUserId)
+        ? []
+        : [{ p, n, ext }];
     }),
   );
   // Quelques lectures à la fois (tour 38) : l'une après l'autre, dix publications faisaient attendre la page plusieurs secondes.
@@ -146,7 +154,8 @@ export async function listRecentComments(
         out.push({
           postId: p.id,
           network: n,
-          caption: p.caption,
+          // Texte corrigé après la parution : celui que les clients commentent.
+          caption: n === "facebook" ? facebookTexte(p) : p.caption,
           publishedAt: p.publishedAt,
           permalink: ext.permalink ?? null,
           more: r.value.more,
@@ -579,6 +588,6 @@ export async function copyTargets(ctx: AccessContext, establishmentId: string, d
     .select({ id: E.id, name: E.name })
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), ne(E.id, establishmentId)))
-    .orderBy(E.name);
+    .orderBy(ordreNom(E.name));
   return rows.filter((r) => canAccessEstablishment(ctx, r.id));
 }

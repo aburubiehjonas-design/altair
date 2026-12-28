@@ -7,6 +7,7 @@ import {
   bySupplier,
   dashboardPeriods,
   periodCovered,
+  previousWeekLabel,
   sharePct,
   topProducts,
   totalIn,
@@ -118,4 +119,9 @@ describe("Agrégation des réceptions (décimal exact)", () => {
   it("part nulle si le total est nul", () => {
     expect(sharePct(Money.of("5"), Money.zero())).toBeNull();
   });
+});
+
+it("C03-383 : la comparaison dit si elle porte sur les mêmes jours ou sur toute la semaine d'avant", () => {
+  expect(previousWeekLabel({ from: "2026-12-21", to: "2026-12-21" })).toBe("Mêmes jours, semaine d'avant");
+  expect(previousWeekLabel({ from: "2026-12-21", to: "2026-12-27" })).toBe("Semaine d'avant");
 });

@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -240,7 +241,8 @@ export async function reviewerCandidates(ctx: AccessContext, dbx: DB = defaultDb
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))
     .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt)))
-    .orderBy(asc(u.displayName));
+    .orderBy(asc(u.displayName))
+    .then((l) => rangerParNom(l, (x) => x.name));
   return rows
     .filter((r) => hasPermission(memberSubject(r), "team.manage"))
     .map(({ id, name, role }) => ({ id, name, role }));

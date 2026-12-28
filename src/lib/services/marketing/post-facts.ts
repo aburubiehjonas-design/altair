@@ -12,12 +12,14 @@ import {
   anonymizeReviewExcerpt,
   closedWhen,
   closuresToAnnounce,
+  isClosure,
   isGenericSearch,
   isPeriod,
   isoWeekday,
   isShowableReview,
   momentOnRestDay,
   seasonalMoments,
+  type ClosedRow,
   type EstablishmentInfo,
   type PostFacts,
 } from "@/lib/google-posts/rules";
@@ -163,13 +165,18 @@ export async function usualOpening(organizationId: string, establishmentId: stri
   return { openWeekdays: days.length ? days : null, specialDays: info?.specialDays ?? [] };
 }
 
-/** Fermetures du calendrier autour d'un jour. Lecture large (60 jours de chaque côté) pour retrouver des congés en entier. */
+/**
+ * Fermetures connues autour d'un jour : calendrier des réservations, puis congés notés seulement dans HACCP ou sur la fiche
+ * Google (C04-371), désignés par leur date. Lecture large (60 jours de chaque côté) pour retrouver des congés en entier.
+ */
 async function closureRows(organizationId: string, establishmentId: string, day: string, dbx: DB) {
   const X = schema.reservationExceptions;
   const RS = schema.reservationServices;
   // Seulement les fermetures : un simple changement de couverts n'est pas un changement d'horaires. La raison saisie reste
   // interne.
-  return dbx
+  const from = addDaysIso(day, -60),
+    to = addDaysIso(day, 60);
+  const rows: ClosedRow[] = await dbx
     .select({ id: X.id, day: X.day, serviceId: X.serviceId, service: RS.name })
     .from(X)
     .leftJoin(RS, and(eq(RS.id, X.serviceId), eq(RS.organizationId, organizationId)))
@@ -178,12 +185,23 @@ async function closureRows(organizationId: string, establishmentId: string, day:
         eq(X.organizationId, organizationId),
         eq(X.establishmentId, establishmentId),
         eq(X.closed, true),
-        gte(X.day, addDaysIso(day, -60)),
-        lte(X.day, addDaysIso(day, 60)),
+        gte(X.day, from),
+        lte(X.day, to),
       ),
     )
     .orderBy(asc(X.day));
+  const listed = new Set(rows.filter((x) => !x.serviceId).map((x) => x.day));
+  for (const d of await closedDays(organizationId, establishmentId, from, to, dbx))
+    if (!listed.has(d)) rows.push({ id: d, day: d, serviceId: null, service: null });
+  return rows;
 }
+
+/** Fermé ces jours-là toute l'année (« lundi » noté aussi en congé) : rien à annoncer. */
+const onRestDays = (c: { from: string; to: string }, usual: { openWeekdays: number[] | null }) => {
+  if (!usual.openWeekdays) return false;
+  for (let d = c.from; d <= c.to; d = addDaysIso(d, 1)) if (usual.openWeekdays.includes(isoWeekday(d))) return false;
+  return true;
+};
 
 /** Sources qui invitent à venir : jamais un jour où le restaurant est fermé (C04-211). */
 export const INVITES: readonly string[] = ["photo", "menu_du_jour", "meilleures_ventes", "saison"];
@@ -241,7 +259,7 @@ export async function noLongerTrue(
   if (await photoRemoved(p.organizationId, p.mediaIds, dbx)) return PHOTO_REMOVED;
   if (p.source === "horaires") {
     const groups = closuresToAnnounce(await closureRows(p.organizationId, p.establishmentId, p.day, dbx), new Set());
-    const g = groups.find((x) => p.sourceKey !== null && x.ids.includes(p.sourceKey));
+    const g = groups.find((x) => p.sourceKey !== null && isClosure(x, p.sourceKey));
     if (!g) return "La fermeture annoncée n'est plus dans le calendrier : relisez avant de publier.";
     const until = g.to === g.from ? null : g.to;
     const same =
@@ -348,7 +366,7 @@ export async function gatherCommonFacts(
     const rows = await closureRows(org, est, slotDay, dbx);
     const told = new Set([...used].filter((k) => k.startsWith("horaires|")).map((k) => k.slice("horaires|".length)));
     for (const c of closuresToAnnounce(rows, told))
-      if (c.to >= slotDay && c.from <= addDaysIso(slotDay, 14))
+      if (c.to >= slotDay && c.from <= addDaysIso(slotDay, 14) && !(c.serviceId === null && onRestDays(c, usual)))
         out.push({
           source: "horaires",
           key: c.ids[0]!,

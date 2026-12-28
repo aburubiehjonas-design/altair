@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { countText, isSearchableScan } from "@/lib/pdf-engine/hidden-layer";
-import { pageFrame, placedStrokes, ranked, sharedAnchors } from "@/lib/pdf-engine/office-place";
+import { pageFrame, placedStrokes, ranked, sharedAnchors, uprightFrame } from "@/lib/pdf-engine/office-place";
 import { certainWords } from "@/lib/pdf-engine/scan-words";
 
 const count = (s: string, named: Parameters<typeof countText>[1] = () => null) =>
@@ -30,6 +30,11 @@ describe("mots d'un scan réécrits par-dessus l'image", () => {
   it("un logo pris pour une lettre reste dans l'image ; un chiffre et un mot sûr sont repris", () => {
     const words = [w("h", 59, 1), w("4", 40, 2), w("TVA", 92, 3), w("prix", 45, 4), w("net", 45, 4)];
     expect(certainWords(words as never).map((x) => x.text)).toEqual(["4", "TVA", "prix", "net"]);
+  });
+  it("sans image dessous, seul un signe bien plus haut que le texte est laissé au dessin", () => {
+    const tall = { ...w("h", 59, 1), box: { x: 0, y: 0, w: 30, h: 40 } };
+    const words = [tall, w("de", 45, 2), w("prix", 90, 3), w("net", 90, 3)];
+    expect(certainWords(words as never, true).map((x) => x.text)).toEqual(["de", "prix", "net"]);
   });
 });
 
@@ -101,5 +106,24 @@ describe("ordre et largeur des cadres", () => {
     expect(pageFrame(frame('<wps:cNvSpPr txBox="1"/>')).match(/cx="178100"/g)).toHaveLength(2);
     for (const more of ["<pic:pic/>", '<wps:cNvSpPr txBox="1"/><a:xfrm rot="5400000"/>'])
       expect(pageFrame(frame(more))).toBe(frame(more));
+  });
+});
+
+describe("texte vertical", () => {
+  const frame = (rot: string, x: number, y: number) =>
+    `<wp:anchor><wp:posOffset>${x}</wp:posOffset><wp:posOffset>${y}</wp:posOffset><wp:extent cx="2000000" cy="200000"/><wps:cNvSpPr txBox="1"/><a:xfrm${rot}><a:ext cx="2000000" cy="200000"/></a:xfrm><wps:bodyPr wrap="square"/></wp:anchor>`;
+  const at = (xml: string) => [...xml.matchAll(/posOffset>(-?\d+)</g)].map((m) => Number(m[1]));
+  it("qui monte : cadre droit au même milieu, agrandi vers le haut", () => {
+    const out = uprightFrame(frame(' rot="16200000"', 1_000_000, 3_000_000));
+    expect(out).toContain('<wp:extent cx="200000" cy="2838100"/>');
+    expect(out).toContain('vert="vert270"');
+    expect(out).not.toContain("rot=");
+    expect(at(out)).toEqual([1_900_000, 2_100_000 - 838_100]);
+  });
+  it("qui descend : agrandi vers le bas ; un texte droit ne change pas", () => {
+    const out = uprightFrame(frame(' rot="5400000"', 1_000_000, 3_000_000));
+    expect(out).toContain('vert="vert"');
+    expect(at(out)).toEqual([1_900_000, 2_100_000]);
+    expect(uprightFrame(frame("", 1, 2))).toBe(frame("", 1, 2));
   });
 });

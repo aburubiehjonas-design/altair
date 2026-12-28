@@ -9,6 +9,7 @@
  * Absent ce jour (journée entière) : écarté.
  */
 import {
+  absentAllDay,
   checkEmployeeWeek,
   workedMinutes,
   type PlannedAbsence,
@@ -50,7 +51,8 @@ export function rankReplacements(
   const out: ReplacementSuggestion[] = [];
   for (const c of candidates) {
     if (c.id === target.employeeId) continue;
-    if (absences.some((a) => a.employeeId === c.id && a.date === target.date && a.part === "journee")) continue;
+    if (absentAllDay(absences.filter((a) => a.employeeId === c.id && a.date === target.date).map((a) => a.part)))
+      continue;
     const before = checkEmployeeWeek(c.id, c.team, monday, others, [...absences], c.opts);
     const after = checkEmployeeWeek(
       c.id,

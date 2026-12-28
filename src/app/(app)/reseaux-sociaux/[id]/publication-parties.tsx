@@ -1,12 +1,20 @@
 /** Parties de la page d'une publication Instagram ou Facebook. */
-import { versionPublication } from "@/lib/marketing/version-vue";
+import { facebookTexte } from "@/lib/social/en-ligne";
+import { versionPublication, versionTexte } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import { SOCIAL_NETWORKS, LATE_APPROVAL_CONFIRM, networkLabel, parisDay, parisTime } from "@/lib/social/rules";
 import { getPost } from "@/lib/services/marketing/social";
 import { formatOf } from "@/lib/studio/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
-import { approvePostAction, cancelPostAction, retryPostAction, updatePostAction } from "../actions";
+import {
+  approvePostAction,
+  cancelPostAction,
+  correctFacebookAction,
+  removeFacebookAction,
+  retryPostAction,
+  updatePostAction,
+} from "../actions";
 import { copyPostAction } from "../engagement-actions";
 import { copyTargets } from "@/lib/services/marketing/social-engagement";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
@@ -205,7 +213,9 @@ function Parution({ p, le, online }: { p: Post; le: Date; online: Post["networks
       {online.map((n) => (
         <p key={n}>
           {networkLabel(n)} :{" "}
-          {p.external[n]?.retiree ? (
+          {p.external[n]?.parAltair && p.external[n]?.retiree ? (
+            <span data-post-retiree={n}>retirée depuis ALTAIR le {stamp(new Date(p.external[n]!.retiree!))}.</span>
+          ) : p.external[n]?.retiree ? (
             <span className="text-warning" data-post-retiree={n}>
               plus visible au relevé du {stamp(new Date(p.external[n]!.retiree!))} : retirée sur le réseau, ou compte
               relié changé depuis.
@@ -275,6 +285,51 @@ export function Reglages({ p, editable }: { p: Post; editable: boolean }) {
       ) : (
         <p className="whitespace-pre-wrap text-sm">{p.caption || <span className="text-muted">Sans légende.</span>}</p>
       )}
+    </Card>
+  );
+}
+
+/** Faute vue après la parution : corriger le texte Facebook ou retirer la publication, sans quitter ALTAIR. */
+export function EnLigneFacebook({ p }: { p: Post }) {
+  const text = facebookTexte(p);
+  const onInstagram = !!p.external.instagram && !p.external.instagram.retiree;
+  return (
+    <Card data-facebook-en-ligne>
+      <CardTitle>Corriger sur Facebook</CardTitle>
+      <ActionForm
+        action={correctFacebookAction}
+        hidden={{ id: p.id, vue: versionTexte(text) }}
+        submit="Corriger sur Facebook"
+        pending="Envoi à Facebook…"
+      >
+        <div>
+          <Label htmlFor="texte-facebook">Texte visible sur Facebook</Label>
+          <textarea
+            key={text}
+            id="texte-facebook"
+            name="text"
+            dir="auto"
+            required
+            defaultValue={text}
+            className="min-h-32 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+          />
+        </div>
+      </ActionForm>
+      {onInstagram && (
+        <p className="mt-3 text-xs text-muted">
+          Instagram ne change pas : corrigez ou supprimez-la là-bas depuis l&apos;application Instagram.
+        </p>
+      )}
+      <div className="mt-4 border-t border-border pt-4">
+        <ActionForm
+          action={removeFacebookAction}
+          hidden={{ id: p.id }}
+          submit="Retirer de Facebook"
+          pending="Envoi à Facebook…"
+          buttonClass={`${small} text-danger`}
+          confirm={`Retirer cette publication de Facebook ? Ses réactions et commentaires disparaissent avec elle, sans retour possible.${onInstagram ? " Elle reste sur Instagram." : ""}`}
+        />
+      </div>
     </Card>
   );
 }

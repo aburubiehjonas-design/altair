@@ -73,7 +73,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={groupTone(status)}>{GROUP_STATUS[status]}</Badge>
             {mailto && <MailLink mail={mailto} label="E-mail au fournisseur" />}
-            <LienIci href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg">
+            <LienIci href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Commandes groupées
             </LienIci>
           </div>

@@ -193,6 +193,7 @@ export async function saveChecklistTemplate(
 export async function archiveChecklistTemplate(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const before = await loadTemplate(ctx, id, dbx);
+  if (!!before.archivedAt === archived) return;
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.checklistTemplates)

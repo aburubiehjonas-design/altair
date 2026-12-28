@@ -10,6 +10,8 @@ export type MonthPost = {
   status: string;
   kind: string;
   caption: string;
+  /** Plus visible sur le réseau : une pastille verte la disait encore en ligne. */
+  removed: boolean;
   visualTitle: string | null;
   /** Adresse de la miniature ; null : vidéo ou image pas encore prête. */
   thumb: string | null;
@@ -25,7 +27,7 @@ const TONE: Record<string, string> = {
 };
 
 function Item({ p }: { p: MonthPost }) {
-  const st = SOCIAL_STATUSES[p.status as SocialStatus]?.label ?? p.status;
+  const st = p.removed ? "Plus visible" : (SOCIAL_STATUSES[p.status as SocialStatus]?.label ?? p.status);
   const what = p.visualTitle ?? (p.caption.trim().split("\n")[0] || kindLabel(p.kind));
   return (
     <Link
@@ -38,10 +40,16 @@ function Item({ p }: { p: MonthPost }) {
       {p.thumb && <Img src={p.thumb} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded object-cover" />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-xs font-semibold">
-          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${TONE[p.status] ?? "bg-border-strong"}`} />
+          <span
+            aria-hidden
+            className={`h-2 w-2 shrink-0 rounded-full ${(!p.removed && TONE[p.status]) || "bg-border-strong"}`}
+          />
           {p.time}
         </span>
-        <span className="block truncate text-xs text-muted">{what}</span>
+        <span className="block truncate text-xs text-muted">
+          {p.removed && <span className="font-semibold">Plus visible · </span>}
+          {what}
+        </span>
       </span>
     </Link>
   );

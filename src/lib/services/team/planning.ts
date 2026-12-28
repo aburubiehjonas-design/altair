@@ -23,6 +23,7 @@ import {
   addDays,
   overlapsPart,
   blocksLeave,
+  maxAbsenceDays,
   freeParts,
   weekDates,
   absenceCoversShift,
@@ -131,7 +132,13 @@ export async function markChanged(tx: Tx, ctx: AccessContext, establishmentId: s
  * Absence posée, déplacée ou retirée : la semaine publiée est « modifiée » dans l'établissement du salarié et dans ceux où
  * il est prêté ces jours-là (C02-058) ; sans cela, le restaurant qui l'attendait gardait un planning « publié » inchangé.
  */
-async function markAbsenceChanged(tx: Tx, ctx: AccessContext, employeeId: string, home: string, dates: string[]) {
+export async function markAbsenceChanged(
+  tx: Tx,
+  ctx: AccessContext,
+  employeeId: string,
+  home: string,
+  dates: string[],
+) {
   const S = schema.shifts;
   const away = await tx
     .selectDistinct({ e: S.establishmentId, date: S.date })
@@ -188,7 +195,7 @@ export const openPeriod = (
 ) => assertPeriodOpen(dbx, ctx.organizationId, establishmentId, range, (m) => new PlanningError(m));
 
 /** Une absence retire des heures partout où le salarié est prévu : le mois doit être ouvert dans tous ces restaurants. */
-const openAbsencePeriod = (
+export const openAbsencePeriod = (
   dbx: DB,
   ctx: AccessContext,
   employeeId: string,
@@ -448,8 +455,12 @@ export async function setAbsence(
   await openAbsencePeriod(dbx, ctx, e.id, e.establishmentId, { from, to: until });
   const part = input.part && ["journee", "matin", "apres_midi"].includes(input.part) ? input.part : "journee";
   const days: string[] = [];
-  for (let d = from; d <= until && days.length <= 62; d = addDays(d, 1)) days.push(d);
-  if (days.length > 62) throw new PlanningError("62 jours au maximum en une fois.");
+  const max = maxAbsenceDays(input.kind);
+  for (let d = from; d <= until && days.length <= max; d = addDays(d, 1)) days.push(d);
+  if (days.length > max)
+    throw new PlanningError(
+      max > 62 ? "Un an au maximum en une fois." : `${max} jours au maximum en une fois pour ce type d'absence.`,
+    );
   const { kept, replaced, posted } = await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${e.id}`);
     const A = schema.planningAbsences;

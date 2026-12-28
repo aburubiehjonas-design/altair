@@ -25,6 +25,7 @@ import {
   labelMatcher,
   labelSimilarity,
   lineMatcher,
+  gapsLeftByInvoice,
   matchDocument,
   normalizeLabel,
   overchargedHt,
@@ -1206,6 +1207,7 @@ export interface SupplierGap {
   /**
    * Montant facturé en trop, ligne à ligne : un manque de 15 € n'efface pas un surcoût de 9 € (C03-172). Le bon de livraison
    * vaut 0 dès que la facture est comparée : c'est elle qui fait foi, le même surcoût ne compte pas deux fois (C03-173).
+   * Seules les lignes que la facture laisse « à vérifier » gardent leur surcoût (CMD-359).
    */
   overchargedHt: Money;
 }
@@ -1277,7 +1279,8 @@ export async function supplierGaps(
         summary: gapSummary(bl.match),
         gapCount: bl.match.gapCount,
         impactHt: bl.match.impactHt,
-        overchargedHt: billed ? Money.zero() : overchargedHt(bl.match),
+        overchargedHt:
+          billed && billed.status !== "a_verifier" ? Money.zero() : overchargedHt(gapsLeftByInvoice(bl.match, billed)),
       });
     if (o.status === "received") {
       const pl = invoices.get(o.id)!;

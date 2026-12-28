@@ -188,7 +188,8 @@ export default async function LossesPage({
                         </span>
                         {/* Au téléphone, date, motif et quantité tiennent sur une ligne : une déclaration par quart d'écran. */}
                         <span className="num block text-sm md:hidden">
-                          {day(loss.lossDate)} · {reasonLabel(loss.reason)} · {unitCount(loss.quantity, unit)}
+                          {day(loss.lossDate)} · {reasonLabel(loss.reason)} ·{" "}
+                          <span className="whitespace-nowrap">{unitCount(loss.quantity, unit)}</span>
                         </span>
                         {loss.cancelledAt && (
                           <span className="block text-xs md:hidden">

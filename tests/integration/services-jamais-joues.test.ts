@@ -8,7 +8,13 @@ import { TOOL_RUNNERS } from "@/lib/pdf-engine/tools";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { takeOverDevices } from "@/lib/services/account/tablets";
 import { archivePlanItem, listPlanItems, savePlanItem } from "@/lib/services/finance/bank-tresorerie";
-import { addThermometer, retireThermometer } from "@/lib/services/haccp/haccp-thermometers";
+import {
+  addThermometer,
+  listRetiredThermometers,
+  listThermometers,
+  restoreThermometer,
+  retireThermometer,
+} from "@/lib/services/haccp/haccp-thermometers";
 import { eraseStudioFiles, runStudioTool } from "@/lib/services/marketing/altair-pdf";
 import { draftCampaignGooglePost } from "@/lib/services/marketing/google-posts";
 import { removeItemPhoto, setItemPhoto, updateMedia, uploadMedia } from "@/lib/services/marketing/media";
@@ -81,6 +87,11 @@ describe("services d'écriture jamais joués", () => {
     const [t] = await db.select().from(H);
     await essaie("thermometer.retire", (ctx) => retireThermometer(ctx, t!.id));
     expect(await db.select().from(H).where(isNull(H.archivedAt))).toEqual([]);
+    // Tour 159 : retiré par erreur, il revient avec ses vérifications.
+    expect((await listRetiredThermometers(A.ctx, est)).map((x) => x.name)).toEqual(["Sonde fictive"]);
+    await essaie("thermometer.restore", (ctx) => restoreThermometer(ctx, t!.id));
+    expect(await listRetiredThermometers(A.ctx, est)).toEqual([]);
+    expect((await listThermometers(A.ctx, est)).map((x) => x.name)).toEqual(["Sonde fictive"]);
   });
 
   it("mutuelle effacée de la fiche", async () => {

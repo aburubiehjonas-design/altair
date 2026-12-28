@@ -45,6 +45,7 @@ import {
   PHOTOS_MAX,
   checkPost,
   cleanTags,
+  closureDates,
   commentReminder,
   firstBlocking,
   hoursSentences,
@@ -1284,6 +1285,7 @@ async function changedSince(
     sourceKey: string | null;
     approvedBy: string | null;
     mediaIds: string[];
+    body: string;
   },
   now: Date,
   dbx: DB,
@@ -1292,10 +1294,17 @@ async function changedSince(
   if (await photoRemoved(p.org, p.mediaIds, dbx)) return PHOTO_REMOVED;
   const today = parisDay(now);
   const closed = await closedDays(p.org, p.est, today, addDaysIso(today, 30), dbx);
-  if (p.source === "fermeture")
-    return p.sourceKey && p.sourceKey >= today && !closed.includes(p.sourceKey)
-      ? "La fermeture annoncée n'est plus dans le calendrier."
-      : null;
+  if (p.source === "fermeture") {
+    const from = p.sourceKey;
+    if (!from || from < today) return null;
+    // Congés allongés, raccourcis ou avancés depuis : les dates du texte chinois sont fausses (C04-372).
+    const around = new Set(await closedDays(p.org, p.est, addDaysIso(from, -1), addDaysIso(from, 90), dbx));
+    if (!around.has(from)) return "La fermeture annoncée n'est plus dans le calendrier.";
+    let to = from;
+    while (around.has(addDaysIso(to, 1))) to = addDaysIso(to, 1);
+    const same = !around.has(addDaysIso(from, -1)) && p.body.includes(`${closureDates(from, to)}我们`);
+    return same ? null : "Les dates de fermeture ont changé depuis la préparation.";
+  }
   if (await dishRetired(p.org, p.mediaIds, dbx)) return DISH_RETIRED;
   if (p.source === "instagram" && p.sourceKey && isUuid(p.sourceKey)) {
     const S = schema.socialPosts;
@@ -1323,6 +1332,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
     sourceKey: P.sourceKey,
     approvedBy: P.approvedBy,
     mediaIds: P.mediaIds,
+    body: P.body,
     name: E.name,
     remindPublish: F.remindPublish,
     remindComments: F.remindComments,
