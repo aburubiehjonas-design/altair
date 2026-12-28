@@ -1,3 +1,5 @@
+import { offerShown } from "@/lib/billing/switch";
+
 /** Un appareil de cuisine n'est pas un prénom : « nettoyer la hotte ». */
 export const MATERIEL =
   /^(?:hottes?|fours?|friteuses?|planchas?|filtres?|conduits?|plonge|trancheuses?|cafetieres?|percolateurs?|vitrines?|congelateurs?)$/;
@@ -516,7 +518,7 @@ export const LIMITES: readonly {
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /(?<= |^)combien (?:\w+ ){1,5}(?:consomme|consommons|utilise|utilisons)(?:nt)? (?:\w+ ){0,2}par (?:jour|semaine|mois)(?= |$)/,
+    mots: /(?<= |^)combien (?!(?:d |de )(?:eau|electricite|gaz|courant)(?= ))(?:\w+ ){1,5}(?:consomme|consommons|utilise|utilisons)(?:nt)? (?:\w+ ){0,2}par (?:jour|semaine|mois)(?= |$)/,
     titre: "Consommation d'un produit",
     texte:
       "Je ne mesure pas ce que la cuisine consomme. Je sais donner ce que vous achetez : demandez par exemple « Combien j'ai acheté de beurre ce mois-ci ? ».",
@@ -660,9 +662,12 @@ export const LIMITES: readonly {
     lien: { href: "/reservations-google", label: "Ouvrir les réservations" },
   },
   {
-    mots: /(?<= |^)(?:coute|prix|tarif|abonnement|paye|paie) (?:\w+ ){0,3}altair(?= |$)|(?<= |^)altair (?:\w+ ){0,2}(?:coute|est payant|gratuit)(?= |$)/,
+    mots: /(?<= |^)(?:coute|prix|tarif|abonnement|abonne\w*|paye|paie|payer) (?:\w+ ){0,3}altair(?= |$)|(?<= |^)altair (?:\w+ ){0,2}(?:coute|payant|gratuit)(?= |$)/,
     titre: "Votre abonnement ALTAIR",
-    texte: "Je ne connais pas les conditions de votre abonnement ALTAIR. Posez la question à l'équipe ALTAIR.",
+    // Offre payante masquée : le même message que l'inscription, sans prix ni promesse pour toujours (CA15-249).
+    texte: offerShown()
+      ? "Je ne connais pas les conditions de votre abonnement ALTAIR. Posez la question à l'équipe ALTAIR."
+      : "Vous n'avez rien à payer aujourd'hui pour utiliser ALTAIR, ni d'abonnement à prendre : l'inscription est ouverte à tous les restaurants, sans paiement.",
     lien: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
   },
   {
