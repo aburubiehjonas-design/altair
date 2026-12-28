@@ -355,7 +355,7 @@ export async function reasonToReread(
   if (p.approvedBy || !(p.sourceKey || p.mediaIds.length)) return null;
   const today = parisDay(now),
     planned = parisDay(p.scheduledFor);
-  const quote = p.text.match(/«\s*([^»]+?)\s*»/u)?.[1] ?? null;
+  const quote = p.text.match(/«([^«»]*)»/u)?.[1]?.trim() || null;
   if (p.source === "avis" && !quote) return null;
   const why = await noLongerTrue(
     {
