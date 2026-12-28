@@ -1,12 +1,13 @@
 /**
  * Note des fournisseurs (v0.162) : calculée seule à partir des commandes, des réceptions, des factures et des demandes
- * d'avoir déjà présentes dans ALTAIR ; aucune saisie. Recalculée à chaque affichage (rien n'est figé).
+ * d'avoir déjà présentes dans ALTAIR ; aucune saisie. Recalculée dès qu'un achat change (rien n'est enregistré).
  * Droits : purchases.view ; filtrage organization_id ; périmètre d'établissements vérifié.
  */
 import { and, eq, gt, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { scoreSupplier, type SupplierScore } from "@/lib/finance/supplier-score";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
@@ -28,11 +29,44 @@ export async function supplierRatings(
   today: string,
   opts: { days?: number; supplierIds?: string[] } = {},
   dbx: DB = defaultDb,
-): Promise<Map<string, SupplierRating>> {
+): Promise<ReadonlyMap<string, SupplierRating>> {
   assertPermission(ctx, "purchases.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  if (!establishmentIds.length) return new Map();
+  const read = () => ratingsUncached(ctx, establishmentIds, today, opts, dbx);
+  if (dbx !== defaultDb) return read();
+  const org = ctx.organizationId;
+  return KEPT_RATINGS.lire(
+    [org, [...establishmentIds].sort().join(), today, opts.days ?? "", opts.supplierIds?.toSorted().join() ?? "*"].join(
+      "|",
+    ),
+    () =>
+      empreinteDe(dbx, [
+        // Une livraison reportée (`agreedDeliveryDate`, lue dans le journal) change aussi la date de la commande.
+        { suivie: "purchase_orders", org, scopes: establishmentIds },
+        { suivie: "purchase_order_lines", org },
+        { suivie: "purchase_invoices", org },
+        { suivie: "purchase_invoice_lines", org },
+        { suivie: "suppliers", org },
+        ...[schema.purchaseItems, schema.creditRequests, schema.purchaseControlSettings].map((table) => ({
+          table,
+          where: eq(table.organizationId, org),
+        })),
+      ]),
+    read,
+  );
+}
+/** Notes gardées tant qu'aucun achat n'a changé (C10-132) : six mois de lignes étaient relus à chaque ouverture. */
+const KEPT_RATINGS = new LectureGardee<ReadonlyMap<string, SupplierRating>>((v) => v.size);
+
+async function ratingsUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+  opts: { days?: number; supplierIds?: string[] },
+  dbx: DB,
+): Promise<Map<string, SupplierRating>> {
   const out = new Map<string, SupplierRating>();
-  if (!establishmentIds.length) return out;
   const from = addDays(today, -(opts.days ?? SUPPLIER_RATING_DAYS));
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines,

@@ -20,7 +20,7 @@ export function suiviAchats({ ctx, packs, now, today, ids, where, whereId, can, 
     jobs.push(
       safe("achats", "receptions", async () =>
         fromDeliveries(
-          (await receptionsByDate(ctx, ids, now)).days.flatMap((d) => d.orders),
+          (await receptionsByDate(ctx, ids, now, undefined, { aRecevoir: true })).days.flatMap((d) => d.orders),
           (o) => where(o.establishmentName),
         ),
       ),

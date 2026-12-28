@@ -260,6 +260,11 @@ describe("Commander au catalogue", () => {
     expect(audit).toHaveLength(1);
     // Réceptions : attendue à sa date, puis « reçue » une fois réceptionnée.
     const rec = await receptionsByDate(A.ctx, [est], NOW);
+    // L'accueil ne lit que ce qui reste à recevoir (C10-130) : les mêmes livraisons, sans celles déjà reçues.
+    const restantes = (d: typeof rec) => d.days.flatMap((x) => x.orders).filter((o) => o.state !== "recue");
+    const aRecevoir = (now: Date) => receptionsByDate(A.ctx, [est], now, undefined, { aRecevoir: true });
+    expect((await aRecevoir(NOW)).days.flatMap((x) => x.orders)).toEqual(restantes(rec));
+    expect(restantes(rec).length).toBeGreaterThan(0);
     expect(rec.days.find((d) => d.day === "2026-12-08")!.orders.find((x) => x.id === g.orderId)).toMatchObject({
       state: "a_venir",
       emailed: true,
@@ -278,6 +283,7 @@ describe("Commander au catalogue", () => {
       })),
     });
     const after = await receptionsByDate(A.ctx, [est], NOW);
+    expect((await aRecevoir(NOW)).days.flatMap((x) => x.orders)).toEqual(restantes(after));
     expect(after.days.flatMap((d) => d.orders).find((x) => x.id === g.orderId)!.state).toBe("recue");
     expect((await receptionsByDate(B.ctx, [est])).days).toEqual([]);
   });

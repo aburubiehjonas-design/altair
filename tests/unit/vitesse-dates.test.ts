@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { groupBy, memoize } from "@/lib/cache/memo";
 import { addDays as financeAddDays } from "@/lib/finance/recurrence";
 import { daysInPeriod } from "@/lib/finance/period";
 import { addDays, mondayOf } from "@/lib/team/planning";
+import { monthLabel } from "@/lib/services/finance/period-guard";
 import { parisDate, parisHHMM, serviceDay } from "@/lib/team/clock";
 
 /** Audit vitesse du 23/12/2026 : les calculs gardés en mémoire rendent exactement les mêmes résultats que le calcul direct. */
@@ -94,5 +95,28 @@ describe("heure de Paris", () => {
   });
   it("une date invalide est toujours refusée", () => {
     expect(() => parisHHMM(new Date(Number.NaN))).toThrow();
+  });
+});
+
+describe("libellé de mois des clôtures (C10-131)", () => {
+  it("reste le même, avec un seul format créé pour toute la liste", () => {
+    const creer = vi.spyOn(Intl, "DateTimeFormat");
+    const mois = Array.from(
+      { length: 48 },
+      (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`,
+    );
+    const lus = mois.map(monthLabel);
+    expect(creer.mock.calls.length).toBeLessThanOrEqual(1);
+    creer.mockRestore();
+    expect(lus).toEqual(
+      mois.map((m) => {
+        const s = new Date(`${m}-01T00:00:00Z`).toLocaleDateString("fr-FR", {
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+        return s.charAt(0).toUpperCase() + s.slice(1);
+      }),
+    );
   });
 });
