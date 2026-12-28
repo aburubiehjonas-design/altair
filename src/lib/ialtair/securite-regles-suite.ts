@@ -182,7 +182,9 @@ export const REGLES_SUITE: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("produits? (?:dangereux|chimiques?|toxiques?|d entretien|menagers?|de nettoyage|nettoyants?)"),
+      mots(
+        "produits? (?:dangereux|chimiques?|toxiques?|d entretien|menagers?|de nettoyage|nettoyants?)|risques? chimiques?",
+      ),
       mots("dangers?|dangereux|risques?|precautions?|protections?"),
     ],
     sauf: mots(

@@ -194,12 +194,19 @@ async function remindersOf(
       ...rest,
     });
   };
+  // Un passage déjà passé n'est plus « attendu » : personne ne viendra (C06-317).
+  const suivi = (visit: string | undefined, at: Date) =>
+    !visit
+      ? `signalée le ${fr(todayParis(at))}`
+      : visitMoment(visit, today) === "passe"
+        ? `passage prévu ${dayWords(visit)}, rien de noté depuis`
+        : `dépanneur attendu ${dayWords(visit)}`;
   const waiting = issues
     .filter((i) => old(i.at))
     .map((i) => ({
       ...i,
       visit: issueVisits.get(i.id),
-      detail: `${i.title}, ${issueVisits.has(i.id) ? `dépanneur attendu ${dayWords(issueVisits.get(i.id)!)}` : `signalée le ${fr(todayParis(i.at))}`}`,
+      detail: `${i.title}, ${suivi(issueVisits.get(i.id), i.at)}`,
       href: `/maintenance/pannes/${i.id}`,
     }));
   add(
