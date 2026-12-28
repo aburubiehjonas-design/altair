@@ -188,6 +188,9 @@ describe("recherche › période dite sans date (tour 29)", () => {
       expect(at(`ventes du ${w}`, wed)).toEqual(["/finance/mon-argent?from=2026-12-19&to=2026-12-20"]);
     }
     expect(at("ventes du week-end", sun)).toEqual(["/finance/mon-argent?from=2026-12-26&to=2026-12-27"]);
+    // C08-280 : le lundi, les ventes de « ce week-end » sont celles des deux jours passés.
+    expect(at("ventes ce week-end", "2026-12-28")).toEqual(["/finance/mon-argent?from=2026-12-26&to=2026-12-27"]);
+    expect(at("planning ce week-end", "2026-12-28")).toEqual(["/planning?semaine=2026-12-28"]);
     expect(at("ventes week-end dernier", sun)).toEqual(["/finance/mon-argent?from=2026-12-19&to=2026-12-20"]);
     expect(at("réservations ce week-end", sun)).toEqual(["/reservations-google?j=2026-12-27#jour-2026-12-27"]);
     expect(periodGroup("réservations week-end prochain", sun, () => true)?.items.map((i) => i.title)).toEqual([

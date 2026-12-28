@@ -244,8 +244,15 @@ export async function addVigilanceAction(_p: FormState, f: FormData): Promise<Fo
 
 export async function correctEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Ligne corrigée. L'ancienne reste au registre, annulée.", (ctx) =>
-    correctRegisterEntry(ctx, str(f, "id"), entryOf(f), todayParis()),
+  // La date corrigée peut tomber sur un passage déjà noté : prévenir, comme à l'ajout (C06-301).
+  return run(
+    f,
+    (already: string[]) =>
+      "Ligne corrigée. L'ancienne reste au registre, annulée." + twins(already, "Si c'est le même passage"),
+    async (ctx) => {
+      const row = await correctRegisterEntry(ctx, str(f, "id"), entryOf(f), todayParis());
+      return alreadyThatDay(ctx, [row]).catch(logged<string[]>("registre corrigé, doublon du jour", []));
+    },
   );
 }
 
@@ -362,8 +369,13 @@ export async function addAccidentAction(_p: FormState, f: FormData): Promise<For
 
 export async function correctAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Accident corrigé : il porte un nouveau numéro.", (ctx) =>
-    correctAccident(ctx, str(f, "id"), accidentOf(f), todayParis()),
+  return run(
+    f,
+    (same: number | null) => "Accident corrigé : il porte un nouveau numéro." + sameDay(same),
+    async (ctx) =>
+      sameAccident(ctx, await correctAccident(ctx, str(f, "id"), accidentOf(f), todayParis())).catch(
+        logged<number | null>("accident corrigé, doublon du jour", null),
+      ),
   );
 }
 

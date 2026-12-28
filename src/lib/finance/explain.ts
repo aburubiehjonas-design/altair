@@ -58,7 +58,10 @@ export function explainProfit(input: {
     out.push(
       after.isNegative()
         ? { tone: "bad", text: `Perte : ${eur(after.abs())} après impôt, pour ${eur(rev)} de CA HT.` }
-        : { tone: good, text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
+        : {
+            tone: good,
+            text: `Bénéfice : ${eur(after)} après impôt${rev.gt(0) ? `, soit ${pct(margin)} du CA HT` : ""}.`,
+          },
     );
   }
 
@@ -90,10 +93,11 @@ export function explainProfit(input: {
     }
   }
 
-  // Repères de la restauration.
+  // Repères de la restauration : sans objet quand les remboursements dépassent les ventes (C19-404).
+  const sold = rev.gt(0);
   const cogs = val(t.costOfGoods),
     pay = val(t.payroll);
-  if (cogs !== null) {
+  if (cogs !== null && sold) {
     const p = cogs.div(rev).times(100);
     out.push(
       p.gt(BENCHMARKS.materialPct)
@@ -109,7 +113,7 @@ export function explainProfit(input: {
           : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` },
     );
   }
-  if (pay !== null) {
+  if (pay !== null && sold) {
     const p = pay.div(rev).times(100);
     out.push(
       p.gt(BENCHMARKS.laborPct)
@@ -117,7 +121,7 @@ export function explainProfit(input: {
         : { tone: "good", text: `Salaires : ${pct(p)} du CA (repère ${pct(BENCHMARKS.laborPct)} max).` },
     );
   }
-  if (cogs !== null && pay !== null) {
+  if (cogs !== null && pay !== null && sold) {
     const p = cogs.plus(pay).div(rev).times(100);
     if (p.gt(BENCHMARKS.primePct))
       out.push({

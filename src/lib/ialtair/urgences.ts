@@ -14,6 +14,7 @@ import {
   S_EST_BRULE,
   VA_MAL,
   auSingulier,
+  personneALaFin,
   personneNommee,
 } from "./urgences-nommees";
 
@@ -93,6 +94,26 @@ const PERSONNE_BLESSEE: Definition = {
   certitude: "partielle",
 };
 
+const MACHINE =
+  "trancheu\\w*|hachoirs?|laminoirs?|petrins?|batteu\\w*|melangeu\\w*|mixeu\\w*|robots?|eplucheu\\w*|coupe legumes|broyeurs?|machines?|monte charges?|essoreuses?|extracteurs?|compacteurs?";
+/** Un vêtement ou un bijou happé entraîne la personne avec lui. */
+const HABITS =
+  "manches?|manchettes?|foulards?|echarpes?|tabliers?|vestes?|chemises?|blouses?|pulls?|tee shirts?|cheveux|colliers?|bracelets?|gants?|vetements?";
+/** Ce qui blesse en tombant sur quelqu'un. */
+const LOURD =
+  "etageres?|rayonnages?|palettes?|frigos?|refrigerateurs?|congelateurs?|fours?|armoires?|cartons?|casiers?|caisses? de \\w+|futs?|plafond|faux plafond|meubles?|chariots?|portes?|vitrines?|echelles?|televiseurs?|television|enseigne|poutres?|murs?|machines?|lave vaisselle|bouteilles? de gaz|parasols?|hottes?|tables?|piles? de \\w+";
+const MACHINE_QUI_PREND: Definition = {
+  titre: "Une personne prise dans une machine",
+  texte:
+    "Arrêtez la machine et débranchez-la, sans la remettre en marche même un instant. Appelez le 18 ou le 112. Ne tirez pas sur la main ou le bras : attendez les secours, sauf s'ils vous disent autre chose. Si ça saigne, appuyez fort avec un linge propre là où vous le pouvez. Restez avec la personne et parlez-lui. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
+};
+const ECRASEE: Definition = {
+  titre: "Une personne écrasée ou coincée sous un objet",
+  texte:
+    "Appelez tout de suite le 18 ou le 112, en haut-parleur. Dites ce qui l'écrase, quelle partie du corps est prise et depuis combien de temps, et demandez s'il faut la dégager : ne tirez pas sur elle. Si l'objet est tombé sur elle sans la coincer, ne la relevez pas et signalez un choc à la tête. Écartez les autres et empêchez l'objet de bouger ou de tomber encore. Restez avec elle, parlez-lui et ne lui donnez ni à boire ni à manger. Si elle ne répond plus ou respire mal, redites-le aussitôt aux secours. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
+  certitude: "partielle",
+};
+
 const URGENCES: readonly RegleDite[] = [
   // « Un client a eu un accident dans la salle » donnait les couverts (C06-267).
   {
@@ -107,7 +128,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -373,6 +394,26 @@ const URGENCES: readonly RegleDite[] = [
       },
     },
   },
+  // « Une personne prise dans une machine », « la trancheuse a pris sa manche » : sans main ni doigt dit (CA15-230).
+  {
+    si: [
+      mots(
+        `(?:${PERSONNES}) (?:\\w+ ){0,5}?(?:coincee?|bloquee?|prise?|happee?|attrapee?|aspiree?|entrainee?) (?:dans|par|sous) (?:\\w+ ){0,3}?(?:${MACHINE})|(?:${MACHINE})(?= ).*(?<= )(?:a|ont|vient de|viennent de) (?:\\w+ )?(?:pris|prendre|happe\\w*|attrape\\w*|avale\\w*|aspire\\w*|agrippe\\w*|coince\\w*) (?:(?:la|sa|le|son|ses|les|l|une|un) )?(?:${HABITS}|${UNE_PERSONNE})|(?:${HABITS}) (?:\\w+ ){0,5}?(?:coincee?s?|bloquee?s?|prise?s?|happee?s?|attrapee?s?|aspiree?s?|entrainee?s?) (?:dans|par|sous) (?:\\w+ ){0,3}?(?:${MACHINE})`,
+      ),
+    ],
+    sauf: mots("combien|chiffons?|torchons?|formation|risques?|photos?|(?:lave|seche) linge|machine a laver"),
+    dit: MACHINE_QUI_PREND,
+  },
+  // « Quelqu'un est écrasé sous une étagère », « le frigo est tombé sur un livreur » (CA15-230).
+  {
+    si: [
+      mots(
+        `(?:${PERSONNES}|je|j|on|nous) (?:\\w+ ){0,5}?(?:ecraser?|ecrasee?s?|coincee?s?|bloquee?s?|prise?s?|ensevelie?s?|enfouie?s?) (?:par (?:\\w+ )?(?:${LOURD})|(?:sous|contre|entre)(?! (?:pression|controle|contrat|deux (?:services?|feux|clients?|rendez vous)|midi|les charges?|la paperasse)))|(?:${LOURD}) (?:\\w+ ){0,4}?(?:tombee?s?|tombe|ecroulee?s?|effondree?s?|renversee?s?|basculee?s?|bascule) (?:sur|dessus) (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:\\w+ )?(?:${UNE_PERSONNE}|lui|elle|moi|nous|eux|elles)|(?:${LOURD}) (?:\\w+ ){0,3}?(?:ecrase|coince)e? (?:(?:un|une|le|la|l|mon|ma|notre|des|les|deux) )?(?:${UNE_PERSONNE})`,
+      ),
+    ],
+    sauf: mots("combien|prix|planning|chiffres?|charges? de travail"),
+    dit: ECRASEE,
+  },
   // Une partie du corps prise dans une machine (CA15-76) : la machine d'abord.
   {
     si: [
@@ -382,11 +423,7 @@ const URGENCES: readonly RegleDite[] = [
       mots("mains?|doigts?|bras|manche|cheveux|pouce|poignet|pied|tablier"),
     ],
     sauf: mots("combien|chiffons?|torchons?|en main|main d oeuvre|formation|risques?"),
-    dit: {
-      titre: "Une personne prise dans une machine",
-      texte:
-        "Arrêtez la machine et débranchez-la, sans la remettre en marche même un instant. Appelez le 18 ou le 112. Ne tirez pas sur la main ou le bras : attendez les secours, sauf s'ils vous disent autre chose. Si ça saigne, appuyez fort avec un linge propre là où vous le pouvez. Restez avec la personne et parlez-lui. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
-    },
+    dit: MACHINE_QUI_PREND,
   },
   {
     si: [
@@ -667,6 +704,9 @@ const danger = (texte: string) =>
 export function dangerDit(texte: string): Definition | null {
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if (dit) return dit;
+  const fin = personneALaFin(texte);
+  const ecrasee = fin ? danger(fin) : null;
+  if (ecrasee) return ecrasee;
   const nommee = personneNommee(texte);
   if (!nommee || PAS_UN_MAL.test(nommee)) return null;
   if (S_EST_BRULE.test(nommee)) return consigne("Une brûlure");

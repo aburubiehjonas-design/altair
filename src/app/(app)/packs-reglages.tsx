@@ -71,7 +71,7 @@ export function ReglagesModules({ packs, home }: { packs: readonly PackCode[]; h
           })}
         </div>
         <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">
-          Un module retiré garde ses données.
+          Un module masqué garde ses données. Ses publications et envois automatiques s&apos;arrêtent.
         </p>
       </ActionForm>
     </Card>

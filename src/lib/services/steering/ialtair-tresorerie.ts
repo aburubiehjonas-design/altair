@@ -417,6 +417,26 @@ async function salairesFaceAuSolde(d: Demande, ids: string[], solde: Figure): Pr
   return `${couvre ? "Oui, le solde du jour suffit" : "Non, le solde du jour ne suffit pas"} pour un mois de salaires et cotisations comme ${p.dit} (${valeur(f)}). `;
 }
 
+const APRES_LES_FACTURES = /(?<= |^)apres toutes mes factures(?= |$)/;
+/** « Combien il me reste si je paie toutes mes factures ? » : le solde moins le total de la page À payer (C19-400). */
+async function facturesFaceAuSolde(d: Demande, ids: string[], solde: Figure) {
+  const [liste, manques] = await Promise.all([payables(d.ctx, ids, d.today), unreadPayables(d.ctx, ids)]);
+  const t = payableTotals(liste);
+  const n = liste.filter((x) => x.decision === "pay" && !x.onItsWay).length;
+  const aSavoir = [
+    ...manques,
+    ...(t.heldCount
+      ? [`${pluriel(t.heldCount, "facture")} en attente (${formatEUR(t.held)} TTC) : non comptées dans ce total.`]
+      : []),
+  ];
+  const texte = n
+    ? `Il resterait ${formatEUR(Money.of(solde.value!).sub(t.total))} après avoir payé ${formatEUR(t.total)} TTC pour ${pluriel(n, "facture")}. `
+    : manques.length
+      ? "Je ne peux pas compter toutes vos factures : certaines n'ont pas été lues en entier. "
+      : "Pennylane ne me donne aucune facture à payer : le solde reste le même. ";
+  return { texte, aSavoir };
+}
+
 export const tresorerie: Reponseur = async (d) => {
   if (DERNIER_RELEVE.test(d.texte)) return dernierReleve(d);
   if (/(?<= |^)operations?(?= |$)/.test(d.texte) && A_CLASSER.test(d.texte)) return operationsAClasser(d);
@@ -538,6 +558,14 @@ export const tresorerie: Reponseur = async (d) => {
           solde,
         )
       : "";
+  const factures =
+    APRES_LES_FACTURES.test(d.texte) && !absent(solde) && hasPermission(d.ctx, "finance.view")
+      ? await facturesFaceAuSolde(
+          d,
+          connus.map((x) => x.s.id),
+          solde,
+        )
+      : null;
   // « Combien j'avais en banque le 1er décembre ? » : la réponse commence par dire que ce n'est pas ce jour-là (C15-906).
   const passe =
     !!d.periode &&
@@ -546,14 +574,15 @@ export const tresorerie: Reponseur = async (d) => {
     !decision &&
     !/(?<= |^)(?:compte rendu|point|bilan|resume|journee|semaine a ete|assez|payer|regler|verser)(?= |$)/.test(d.texte);
   return blocChiffres("tresorerie", d, null, {
-    texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${paie}${decision}${suffit}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${factures?.texte ?? ""}${paie}${decision}${suffit}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
     ),
     chiffres: [{ figure: solde }, { figure: fin }],
-    ...(manquants || passe ? { certitude: "partielle" as const } : {}),
+    ...(manquants || passe || factures?.aSavoir.length ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(factures?.aSavoir ?? []),
       ...(/(?<= |^)(?:salaires?|payes?|paies?)(?= |$)/.test(d.texte)
         ? [
             "Le solde prévu compte vos sorties habituelles, dont les salaires quand la banque ou vos charges les montrent.",

@@ -790,8 +790,10 @@ async function joursEnPerte(tous: Demande, gain = false, extreme = false): Promi
 }
 
 export const resultat: Reponseur = async (d) => {
-  if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:pertes?|perdu|perds|perd)(?= |$)/.test(d.texte)) return joursEnPerte(d);
-  if (/(?<= |^)combien de jours j ai gagne(?= |$)/.test(d.texte)) return joursEnPerte(d, true);
+  if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:pertes?|perdu|perds|perd|dans le rouge)(?= |$)/.test(d.texte))
+    return joursEnPerte(d);
+  if (/(?<= |^)combien de jours (?:j ai gagne|(?:\w+ ){0,4}dans le vert)(?= |$)/.test(d.texte))
+    return joursEnPerte(d, true);
   const extreme = /(?<= |^)le jour ou j ai (perdu|gagne) le plus d argent(?= |$)/.exec(d.texte);
   if (extreme) return joursEnPerte(d, extreme[1] === "gagne", true);
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));

@@ -81,7 +81,8 @@ export async function socialAutoStopped(
 ): Promise<SocialAutoStopped | null> {
   assertPermission(ctx, "marketing.view");
   const a = await getSocialAuto(ctx, establishmentId, now, dbx);
-  if (!a.enabled || (a.hasPhoto && !a.approvalForced)) return null;
+  // Tout mis en pause exprès : rien n'est arrêté par surprise (CA04-14).
+  if (!a.enabled || a.paused || (a.hasPhoto && !a.approvalForced)) return null;
   const network = a.networks.includes("instagram") ? "instagram" : "facebook";
   return {
     approval: a.approvalForced,

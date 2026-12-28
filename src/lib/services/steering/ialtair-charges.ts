@@ -194,7 +194,7 @@ export const charges: Reponseur = async (d) => {
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
   const part =
     ventesHt &&
-    !ventesHt.isZero() &&
+    ventesHt.amount.gt(0) &&
     /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca|trop|chere?|normale?|elevee?|correcte?|raisonnable)(?= |$)/.test(
       d.texte,
     )
@@ -205,7 +205,7 @@ export const charges: Reponseur = async (d) => {
     !ligne &&
     r.revenueHt.value !== null &&
     r.chargesHt.value !== null &&
-    !Money.of(r.revenueHt.value).isZero() &&
+    Money.of(r.revenueHt.value).amount.gt(0) &&
     /(?<= |^)(?:taux|pourcent\w*|%)(?= |$)/.test(d.texte)
       ? `, soit ${pct1(Money.of(r.chargesHt.value).amount.div(Money.of(r.revenueHt.value).amount).times(100))} du CA HT`
       : "";
@@ -320,6 +320,14 @@ export const charges: Reponseur = async (d) => {
         const de = dite ? minuscule(vues[0]!.label) : `charges${fixes ? " fixes" : variables ? " variables" : ""}`;
         return `${formatEUR(Money.sum(vues.map((x) => Money.of(x.amountHt))))} HT de ${de}`;
       });
+  // « Mes plus petites charges » : la liste dans l'autre sens, et la plus petite nommée (C19-402).
+  const petites =
+    !dite &&
+    /(?<= |^)(?:plus (?:petite|faible|basse)s?|moins (?:grosse|elevee|importante|chere)s?)(?= |$)/.test(d.texte);
+  const rangees = petites ? rows.filter((x) => Money.of(x.amountHt).amount.gt(0)).reverse() : rows;
+  const extreme = rangees[0]
+    ? `La plus ${petites ? "petite" : "grosse"} : ${minuscule(rangees[0].label)}, ${formatEUR(Money.of(rangees[0].amountHt))}.`
+    : "";
   return blocChiffres("charges", d, p, {
     ...(retire
       ? { titre: `Charges${fixes ? " fixes" : ""} hors ${retire.dit}` }
@@ -331,8 +339,8 @@ export const charges: Reponseur = async (d) => {
     texte: rows.length
       ? `${plusTard ? "Cette période n'a pas commencé : voici seulement ce qui est déjà noté, d'autres charges viendront. " : ""}${
           fixes || variables || retire
-            ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-            : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+            ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. ${extreme}`
+            : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} ${extreme}`
         }`
       : (situer ?? "Aucune charge n'est connue sur cette période."),
     ...(bouge ? { points: [`${ligne!.label} ${bouge}.`] } : {}),
@@ -348,7 +356,7 @@ export const charges: Reponseur = async (d) => {
           tableau: {
             colonnes: ["Charge", "Montant HT", "Part", "Avant"],
             nombres: [1, 2, 3],
-            lignes: rows.slice(0, LIGNES_MAX).map((x) => {
+            lignes: rangees.slice(0, LIGNES_MAX).map((x) => {
               const a = avantPar.get(x.category);
               return [
                 x.label,

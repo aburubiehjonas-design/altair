@@ -3,6 +3,8 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
+  "completer-le-cout-dun-plat":
+    "le coût du plat ne s'affiche plus | pas de coût sur ma fiche technique | la marge du plat est vide",
   "voir-la-liste-de-mes-collegues":
     "c'est quoi le numéro de karim | le téléphone de léa | le numéro de téléphone d'un collègue | comment s'appelle le nouveau | la liste des employés",
   "essayer-mes-notifications":
@@ -54,7 +56,7 @@ const PHRASES: Record<string, string> = {
   "prendre-un-stagiaire":
     "un élève vient en stage | élève de l'école hôtelière | une stagiaire arrive en janvier | stagiaire de troisième | le stage est payé combien | signer une convention de stage",
   "mettre-une-photo-sur-la-fiche-google":
-    "changer la photo du restaurant sur google | envoyer une photo sur google | photo de la devanture sur google | mettre une image sur ma fiche google | les photos google sont moches",
+    "refaire la photo refusée par google | google a refusé ma photo | changer la photo du restaurant sur google | envoyer une photo sur google | photo de la devanture sur google | mettre une image sur ma fiche google | les photos google sont moches",
   "chercher-un-avis":
     "où est le commentaire de ce client | retrouver un vieux commentaire | retrouver un avis | les avis qui parlent des frites | avis qui parle d'un plat | chercher un mot dans les avis | où est l'avis de ce client",
   "inscrire-le-restaurant-sur-les-annuaires":
@@ -164,7 +166,7 @@ const PHRASES: Record<string, string> = {
   "comprendre-un-message-derreur":
     "le bouton ne marche pas | rien ne se passe quand j'appuie | la page ne répond plus | l'appli plante | la page tourne dans le vide | l'application se ferme toute seule | un message rouge s'affiche | ça ne marche pas | la page affiche une erreur | impossible d'enregistrer | ça plante | ça affiche erreur | la page est blanche | le bouton ne fait rien | message d'erreur en rouge | je n'arrive pas à enregistrer | ça tourne sans arrêt | la page ne charge pas | ma saisie n'est pas acceptée | j'ai cliqué et rien ne se passe | tout a disparu de l'écran | l'écran reste bloqué | c'est écrit réessayez | page introuvable | introuvable",
   "garder-une-fiche-plus-longtemps":
-    "conserver les données plus longtemps | combien de temps sont gardées les fiches | durée de conservation des données | les anciennes fiches vont disparaître | ne pas effacer ce relevé | empêcher la suppression automatique | bientôt effacé | garder une preuve plus de trois ans",
+    "mes données sont effacées quand | combien de temps vous gardez mes données | conserver les données plus longtemps | combien de temps sont gardées les fiches | durée de conservation des données | les anciennes fiches vont disparaître | ne pas effacer ce relevé | empêcher la suppression automatique | bientôt effacé | garder une preuve plus de trois ans",
   "gerer-son-abonnement":
     "changer ma carte bancaire | changer mon moyen de paiement | donner un autre compte bancaire à altair | je suis engagé combien de temps | durée de l'engagement avec altair | annuler ma demande d'arrêt d'abonnement | retrouver l'autorisation de prélèvement signée | le document signé de l'abonnement | abonner un deuxième restaurant | abonner mon nouveau restaurant | passer à l'offre payante | prendre l'abonnement | changer l'iban de l'abonnement | me désabonner | arrêter de payer altair | mettre fin à l'abonnement | je veux m'abonner | arrêter de payer le logiciel | arrêter le prélèvement du logiciel | signer le mandat sepa | changer de banque pour le logiciel | donner mon rib à altair | résilier l'abonnement au logiciel | continuer après l'essai | annuler mon abonnement | garder mon abonnement",
   "voir-le-prix-daltair":
@@ -376,7 +378,7 @@ const PHRASES: Record<string, string> = {
   "mettre-un-mot-de-passe-sur-un-pdf":
     "protéger un pdf avec un code | verrouiller un document pdf | que personne n'ouvre mon pdf | enlever le mot de passe d'un pdf",
   "verifier-les-durees-de-travail":
-    "il fait 45 heures cette semaine c'est légal | est ce qu'il travaille trop d'heures | employé mineur | un mineur peut travailler le soir | horaires d'un apprenti de 17 ans | il a fait 50 heures la semaine dernière | elle a travaillé trop longtemps | il a travaillé sans pause | quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
+    "combien d'heures max par jour | il a fait trop d'heures dans la journée | pause obligatoire non respectée | il fait 45 heures cette semaine c'est légal | est ce qu'il travaille trop d'heures | employé mineur | un mineur peut travailler le soir | horaires d'un apprenti de 17 ans | il a fait 50 heures la semaine dernière | elle a travaillé trop longtemps | il a travaillé sans pause | quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
   "depublier-le-planning":
     "annuler le planning envoyé | j'ai publié le planning trop tôt | annuler la publication du planning | le planning est parti avant que je finisse | cacher le planning à l'équipe | je veux reprendre le planning publié",
   "supprimer-des-shifts-en-masse":
@@ -408,7 +410,7 @@ const PHRASES: Record<string, string> = {
   "comparer-les-prix":
     "fournisseur trop cher | mon fournisseur est trop cher | chez qui c'est le moins cher | quel fournisseur choisir | trouver moins cher | qui vend le moins cher | meilleur prix pour le beurre | où acheter mes tomates | différence de prix entre deux fournisseurs | je paie trop cher mon huile | trouver moins cher ailleurs | qui a les meilleurs tarifs | chez qui prendre mon café",
   "voir-les-hausses-de-prix":
-    "le beurre a augmenté | tout devient plus cher | les prix ont grimpé | la viande a pris cher | tout augmente | quels produits coûtent plus cher qu'avant | évolution du prix de la viande | mon fournisseur a monté ses prix | inflation des achats | un fournisseur a augmenté ses tarifs | le café a pris vingt pour cent | l'huile n'arrête pas de monter | pourquoi je paie plus cher qu'avant | le prix du saumon explose | tout augmente en ce moment | le prix de l'huile a doublé",
+    "d'où vient le prix du beurre | le beurre a augmenté | tout devient plus cher | les prix ont grimpé | la viande a pris cher | tout augmente | quels produits coûtent plus cher qu'avant | évolution du prix de la viande | mon fournisseur a monté ses prix | inflation des achats | un fournisseur a augmenté ses tarifs | le café a pris vingt pour cent | l'huile n'arrête pas de monter | pourquoi je paie plus cher qu'avant | le prix du saumon explose | tout augmente en ce moment | le prix de l'huile a doublé",
   "faire-un-inventaire":
     "stock | comment je fais un inventaire | faire un inventaire | lancer un inventaire | commencer un inventaire | compter la réserve | compter les bouteilles de la cave | comptage de fin de mois | qu'est-ce qui reste en stock | compter le stock | inventaire de fin de mois | compter les bouteilles | valeur de mon stock | faire l'état du stock | combien j'ai en marchandise | combien il reste de bouteilles | ce qu'il y a dans la cave | qu'est-ce qu'il me reste en stock | inventaire | faire mon inventaire | j'ai compté deux fois la même chose | recommencer le comptage | compter à deux | corriger une ligne du comptage | compter ce qu'il y a dans la chambre froide | compter la marchandise des frigos",
   "faire-un-inventaire-express":

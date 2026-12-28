@@ -372,6 +372,9 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
       ["congé sanns solde", "/rh/absences"],
       ["objectif du mosi", "/administratif/objectif"],
       ["avis cleint", "/reputation"],
+      // C08-281 : mot court qui finit par « s ».
+      ["dvis", "/administratif/pannes"],
+      ["clis", "/achats/receptions"],
     ] as const)
       expect(searchPages(fullMenu, q, () => true)?.items[0]?.href, q).toBe(href);
     // C08-277 : mots de stage, d'impôts locaux et de groupes qui ne menaient à aucune page.

@@ -33,8 +33,8 @@ const run = () => runPaymentNoticesFor(A.org.id, NOW, db, CFG);
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Avis");
-  B = await makeTenant("Voisin");
+  A = await makeTenant("Avis", "owner", ["achats", "finance"]);
+  B = await makeTenant("Voisin", "owner", ["achats", "finance"]);
   const co = await createCompany(A.ctx, { legalName: "Avis SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Avis Paris" })).id;
   maree = (await createSupplier(A.ctx, { name: "Marée Durand", email: "compta@maree.test" })).id;

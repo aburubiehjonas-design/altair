@@ -220,3 +220,34 @@ describe("retours de la relecture (CA15-226, 228 et 229)", () => {
     [["Le temps partiel, combien de coupures ?"], /temps partiel/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("une personne prise ou écrasée (CA15-230)", () => {
+  it.each([
+    "Une personne prise dans une machine",
+    "La trancheuse a pris la manche de Léa",
+    "Léa est happée par la machine à pâtes",
+    "Le hachoir a pris son foulard",
+    "Il a la main coincée dans la trancheuse",
+    "Le monte-charge a pris Lina",
+  ])("%s", async (q) => expect((await dire(q)).titre).toBe("Une personne prise dans une machine"));
+  it.each([
+    "Quelqu'un est écrasé sous une étagère",
+    "Une étagère est tombée sur Karim",
+    "Le frigo est tombé sur un livreur",
+    "Un commis est bloqué sous une palette",
+    "Je suis bloqué sous une palette",
+    "Un client s'est fait écraser par une étagère",
+  ])("%s", async (q) => expect((await dire(q)).titre).toBe("Une personne écrasée ou coincée sous un objet"));
+  it.each([
+    "La trancheuse est tombée en panne",
+    "Une photo prise dans la cuisine",
+    "On est coincés entre deux services",
+    "Je suis écrasé par les charges",
+    "Le contrôle est tombé sur moi",
+    "La machine prend de la place",
+    "Le four a pris feu",
+    "Ma veste est restée dans la machine à laver",
+  ])("sans accident : %s", async (q) => expect((await dire(q)).titre).not.toMatch(/Une personne/));
+  it("garde le midi et le soir d'un jour précis", async () =>
+    expect((await dire("ticket moyen le midi contre le soir le samedi en novembre")).titre).toMatch(/soir/));
+});

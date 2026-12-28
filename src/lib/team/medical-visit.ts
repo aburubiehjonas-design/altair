@@ -70,3 +70,17 @@ export function firstVisitDue(e: { hiredOn: string; kind: string; birthDate?: st
     late = limit < e.on;
   return e.kind === "extra" && !late ? null : { limit, late };
 }
+
+/**
+ * Visite de mi-carrière (C02-272) : l'année civile des 45 ans, ou avec une autre visite des deux années d'avant (L4624-2-2 ;
+ * Service-Public F36290, lu le 27/12/2026). Une visite faite ou prévue cette année-là suffit ; plus ancienne, ALTAIR ne sait pas
+ * si elle en tenait lieu.
+ */
+export function midCareerVisitDue(
+  e: { birthDate?: string | null; last: string | null; next: string | null },
+  today: string,
+): boolean {
+  const year = today.slice(0, 4);
+  if (!e.birthDate || Number(year) - Number(e.birthDate.slice(0, 4)) !== 45) return false;
+  return ![e.last, e.next].some((d) => d?.startsWith(year));
+}

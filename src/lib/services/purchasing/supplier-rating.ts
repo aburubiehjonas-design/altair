@@ -81,6 +81,7 @@ export async function supplierRatings(
     dbx
       .select({
         supplierId: O.supplierId,
+        establishmentId: O.establishmentId,
         quantity: L.quantity,
         receivedQuantity: L.receivedQuantity,
         unitPriceHt: L.unitPriceHt,
@@ -99,7 +100,13 @@ export async function supplierRatings(
         ),
       ),
     dbx
-      .select({ supplierId: I.supplierId, itemId: IL.itemId, date: I.invoiceDate, price: IL.unitPriceHt })
+      .select({
+        supplierId: I.supplierId,
+        establishmentId: I.establishmentId,
+        itemId: IL.itemId,
+        date: I.invoiceDate,
+        price: IL.unitPriceHt,
+      })
       .from(IL)
       .innerJoin(I, eq(I.id, IL.invoiceId))
       .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, IL.itemId))
@@ -141,19 +148,32 @@ export async function supplierRatings(
     linesOf = bySupplier(lines),
     invoiceLinesOf = bySupplier(invoiceLines),
     creditsOf = bySupplier(credits);
+  // Réglages de l'établissement livré, comme à la réception et au contrôle : ceux de l'organisation comptaient en « non
+  // conforme » une livraison que la réception venait d'accepter (CMD-357).
+  const settingsOf = (establishmentId: string) => control.get(establishmentId) ?? control.org;
   for (const s of suppliers) {
-    const series = new Map<string, { first: string; last: string; n: number }>();
+    const series = new Map<string, { first: string; last: string; n: number; riseThresholdPct: string }>();
     for (const l of invoiceLinesOf(s.id)) {
       if (!l.itemId) continue;
       const cur = series.get(l.itemId);
       if (cur) {
         cur.last = l.price;
+        cur.riseThresholdPct = settingsOf(l.establishmentId).riseThresholdPct;
         cur.n++;
-      } else series.set(l.itemId, { first: l.price, last: l.price, n: 1 });
+      } else
+        series.set(l.itemId, {
+          first: l.price,
+          last: l.price,
+          n: 1,
+          riseThresholdPct: settingsOf(l.establishmentId).riseThresholdPct,
+        });
     }
     const sc = scoreSupplier({
       orders: ordersOf(s.id),
-      lines: linesOf(s.id),
+      lines: linesOf(s.id).map((l) => ({
+        ...l,
+        tolerancePct: settingsOf(l.establishmentId).receptionTolerancePct ?? "0",
+      })),
       prices: [...series.values()].filter((x) => x.n >= 2),
       disputes: creditsOf(s.id).length,
       today,
