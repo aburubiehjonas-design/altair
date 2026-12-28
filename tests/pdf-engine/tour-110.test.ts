@@ -47,3 +47,62 @@ describe("PDF en texte : page penchée", () => {
     expect(r.notes.join(" ")).toContain("Texte penché redressé");
   });
 });
+
+const LEVEL = [
+  "Réservation au 01 23 45 67 89",
+  "12 rue des Lilas, Paris",
+  "Ouvert du mardi au samedi",
+  "Fermé le lundi",
+];
+
+/** Affichette courante : un texte de biais, l'adresse et les horaires droits ; `other` : quelques lignes d'une autre pente. */
+async function poster(angle: number, level: number, pages = 1, other = 0) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let p = 0; p < pages; p++) {
+    const page = doc.addPage([595, 842]);
+    const slope = (text: string, i: number, x: number, y: number, deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      page.drawText(text, {
+        x: x + i * 24 * Math.sin(a),
+        y: y - i * 24 * Math.cos(a),
+        size: 14,
+        font,
+        rotate: degrees(deg),
+      });
+    };
+    LEVEL.slice(0, level).forEach((text, i) => slope(text, i, 60, 780, 0));
+    LINES.forEach((text, i) => slope(text, i, 200, 420, angle));
+    if (other) slope("Boissons fraîches offertes", 0, 60, 200, other);
+  }
+  return doc.save();
+}
+const read = async (bytes: Uint8Array) => {
+  const r = await runPdfTool(owner, "pdf-vers-texte", [{ name: "a.pdf", bytes }], {});
+  const text = (await readResult(owner, r.token!, 0))!.data.toString("utf8").replace(/ +/g, " ");
+  return { text, notes: r.notes.join(" ") };
+};
+
+describe("PDF en texte : lignes droites et penchées sur la même page", () => {
+  it.each([
+    [30, 1],
+    [30, 2],
+    [30, 4],
+    [-20, 2],
+    [45, 2],
+    [90 + 30, 2],
+  ])("texte à %i° et %i lignes droites : tout se lit, une seule fois", async (angle, level) => {
+    const { text } = await read(await poster(angle, level));
+    for (const line of [...LEVEL.slice(0, level), ...LINES]) expect(text.split(line)).toHaveLength(2);
+    expect(text.trim().split(/\n\s*/)).toHaveLength(level + LINES.length);
+  });
+  it("deux pentes : le texte principal et les lignes droites se lisent, le reste n'est pas jeté", async () => {
+    const { text } = await read(await poster(30, 2, 1, -40));
+    for (const line of [...LEVEL.slice(0, 2), ...LINES]) expect(text).toContain(line);
+    expect(text.replace(/[^f]/g, "").length).toBeGreaterThanOrEqual(LINES.join("").split("f").length + 1);
+  });
+  it("au-delà de cinquante pages penchées, le résultat le dit", async () => {
+    expect((await read(await poster(30, 1, 2))).notes).not.toContain("Seules les");
+    expect((await read(await poster(30, 1, 51))).notes).toContain("Seules les 50 premières pages penchées");
+  });
+});

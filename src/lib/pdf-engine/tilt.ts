@@ -9,6 +9,8 @@ import { concatTransformationMatrix, popGraphicsState, pushGraphicsState } from 
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 import { runEngine } from "./exec";
 import { openFile } from "./open-pdf";
+import { pageList } from "./parse";
+import { type BboxWord, parseBbox } from "./redact";
 
 /** Pages relues ainsi, au plus, et lettres regardées dans chacune. */
 const [MOST_PAGES, MOST_LETTERS] = [50, 4000];
@@ -43,29 +45,106 @@ export function tiltOf(letters: { x: number; y: number }[]): number {
   return off < 2 ? 0 : angle;
 }
 
-/** Textes de pages penchées, relus une fois la page redressée ; les autres pages manquent. */
-export async function straightTexts(dir: string, pdf: string, pages: string[]): Promise<Map<number, string>> {
+/** Au-delà, une page n'est plus triée ligne à ligne. */
+const MOST_WORDS = 20_000;
+
+/**
+ * Lignes écrites à l'horizontale, dans l'ordre de la page ; `words` suit l'ordre d'écriture. Les lettres d'une ligne en biais
+ * montent ou descendent l'une après l'autre : elles ne forment jamais ni mot de trois signes, ni suite. Règle pure.
+ */
+export function levelLines(words: BboxWord[]): string[] {
+  const runs: BboxWord[][] = [];
+  for (const w of words) {
+    const last = runs.at(-1)?.at(-1);
+    const near = (w.y1 - w.y0) * 0.08;
+    if (last && Math.abs(w.y0 - last.y0) <= near && Math.abs(w.y1 - last.y1) <= near) runs.at(-1)!.push(w);
+    else runs.push([w]);
+  }
+  const level = runs.filter((r) => r.length > 1 || (r[0]!.text.match(/[\p{L}\p{N}]/gu)?.length ?? 0) > 2);
+  level.sort((a, b) => a[0]!.y1 - b[0]!.y1 || a[0]!.x0 - b[0]!.x0);
+  const lines: BboxWord[][][] = [];
+  for (const r of level) {
+    const above = lines.at(-1)?.[0]?.[0];
+    if (above && r[0]!.y1 - above.y1 < (above.y1 - above.y0) / 4) lines.at(-1)!.push(r);
+    else lines.push([r]);
+  }
+  return lines.map((line) =>
+    line
+      .sort((a, b) => a[0]!.x0 - b[0]!.x0)
+      .map((r) => r.map((w) => w.text).join(" "))
+      .join("   "),
+  );
+}
+
+/** Chaque signe de `before` se retrouve-t-il au moins autant de fois dans `after` ? Règle pure. */
+export function keepsSigns(before: string, after: string): boolean {
+  const left = new Map<string, number>();
+  for (const c of after) left.set(c, (left.get(c) ?? 0) + 1);
+  for (const c of before) {
+    if (/\s/.test(c)) continue;
+    const n = left.get(c) ?? 0;
+    if (!n) return false;
+    left.set(c, n - 1);
+  }
+  return true;
+}
+
+/** Texte d'une page, rangé comme elle ; null si la lecture échoue. */
+async function pageText(dir: string, pdf: string, n: number): Promise<string | null> {
+  const args = ["-q", "-layout", "-f", String(n), "-l", String(n), "-enc", "UTF-8", pdf, "-"];
+  const r = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  return r.code === 0 ? r.stdout.toString("utf8").replace(/\f$/, "") : null;
+}
+/** Mots d'une page dans l'ordre d'écriture. */
+async function writtenWords(dir: string, pdf: string, n: number): Promise<BboxWord[]> {
+  const args = ["-q", "-raw", "-bbox", "-f", String(n), "-l", String(n), "-enc", "UTF-8", pdf, "-"];
+  const r = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  return parseBbox(r.stdout.toString("utf8"))[0]?.words ?? [];
+}
+
+/**
+ * Lignes droites de la page d'origine, puis lignes penchées relues sur la page redressée. Si un signe de la page manque à ces
+ * deux lectures (deux pentes sur la même page), la page redressée est gardée en entier après les lignes droites.
+ */
+async function bothWays(
+  dir: string,
+  turned: string,
+  n: number,
+  before: string,
+  words: BboxWord[],
+): Promise<string | null> {
+  const straight = await pageText(dir, turned, n);
+  if (straight === null) return null;
+  const level = words.length > MOST_WORDS ? [before] : levelLines(words);
+  if (!level.length) return straight;
+  const again = await writtenWords(dir, turned, n);
+  const sorted = again.length > MOST_WORDS ? "" : [...level, "", ...levelLines(again)].join("\n");
+  return sorted && keepsSigns(before, sorted) ? `${sorted}\n` : `${level.join("\n")}\n\n${straight}`;
+}
+
+/** Textes de pages penchées, relus une fois la page redressée ; les autres pages manquent. `more` : pages laissées telles quelles. */
+export async function straightTexts(
+  dir: string,
+  pdf: string,
+  pages: string[],
+): Promise<{ found: Map<number, string>; more: boolean }> {
   const found = new Map<number, string>();
   const shredded: number[] = [];
   for (const [i, text] of pages.entries()) {
-    if (isShredded(text) && shredded.push(i + 1) >= MOST_PAGES) break;
+    if (isShredded(text) && shredded.push(i + 1) > MOST_PAGES) break;
     await setImmediate();
   }
+  const more = shredded.splice(MOST_PAGES).length > 0;
   const tilts = new Map<number, number>();
+  const written = new Map<number, BboxWord[]>();
   for (const n of shredded) {
-    const args = ["-q", "-raw", "-bbox", "-f", String(n), "-l", String(n), "-enc", "UTF-8", pdf, "-"];
-    const r = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
-    const letters: { x: number; y: number }[] = [];
-    for (const m of r.stdout
-      .toString("utf8")
-      .matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)"/g)) {
-      letters.push({ x: (Number(m[1]) + Number(m[3])) / 2, y: (Number(m[2]) + Number(m[4])) / 2 });
-      if (letters.length >= MOST_LETTERS) break;
-    }
+    const words = await writtenWords(dir, pdf, n);
+    const letters = words.slice(0, MOST_LETTERS).map((w) => ({ x: (w.x0 + w.x1) / 2, y: (w.y0 + w.y1) / 2 }));
+    written.set(n, words);
     const tilt = tiltOf(letters);
     if (tilt) tilts.set(n, tilt);
   }
-  if (!tilts.size) return found;
+  if (!tilts.size) return { found, more };
   const doc = await openFile(dir, pdf);
   for (const [n, tilt] of tilts) {
     const page = doc.getPage(n - 1);
@@ -87,10 +166,12 @@ export async function straightTexts(dir: string, pdf: string, pages: string[]): 
   const out = join(dir, "pages-redressees.pdf");
   await writeFile(out, await enregistrerPdf(doc, { updateFieldAppearances: false }));
   for (const n of tilts.keys()) {
-    const args = ["-q", "-layout", "-f", String(n), "-l", String(n), "-enc", "UTF-8", out, "-"];
-    const r = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
-    const text = r.stdout.toString("utf8").replace(/\f$/, "");
-    if (r.code === 0 && wordLength(text) > wordLength(pages[n - 1]!) * 1.2) found.set(n, text);
+    const text = await bothWays(dir, out, n, pages[n - 1]!, written.get(n)!);
+    if (text !== null && wordLength(text) > wordLength(pages[n - 1]!) * 1.2) found.set(n, text);
   }
-  return found;
+  return { found, more };
 }
+
+/** Phrase du résultat : pages redressées, et limite atteinte. */
+export const straightNote = (found: Map<number, string>, more: boolean) =>
+  `Texte penché redressé avant la lecture : ${pageList([...found.keys()])}.${more ? ` Seules les ${MOST_PAGES} premières pages penchées le sont : découpez le document pour lire les suivantes.` : ""}`;

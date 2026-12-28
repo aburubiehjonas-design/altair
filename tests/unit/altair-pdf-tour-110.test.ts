@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tiltOf, wordLength } from "@/lib/pdf-engine/tilt";
+import { tiltOf, wordLength, levelLines, keepsSigns, straightNote } from "@/lib/pdf-engine/tilt";
 
 const along = (degrees: number, n = 60) =>
   Array.from({ length: n }, (_, i) => {
@@ -22,5 +22,32 @@ describe("page penchée", () => {
     expect(tiltOf(along(90))).toBe(0);
     expect(tiltOf(Array.from({ length: 80 }, (_, i) => ({ x: (i * i * 37) % 101, y: (i * i * i * 61) % 97 })))).toBe(0);
     expect(tiltOf([])).toBe(0);
+  });
+});
+
+const word = (text: string, x0: number, y0: number) => ({ text, x0, y0, x1: x0 + 7 * text.length, y1: y0 + 14 });
+
+describe("lignes droites d'une page en biais", () => {
+  it("garde les lignes droites, écarte les lettres en biais, rapproche deux colonnes", () => {
+    const slanted = [..."Menu"].map((c, i) => word(c, 200 + i * 7, 400 - i * 4));
+    const words = [
+      word("Fermé", 60, 80),
+      word("le", 100, 80),
+      word("lundi", 120, 80),
+      ...slanted,
+      word("12,50", 300, 81),
+    ];
+    expect(levelLines([...words, word("Adresse", 60, 40), word("9", 60, 500)])).toEqual([
+      "Adresse",
+      "Fermé le lundi   12,50",
+    ]);
+  });
+  it("voit le moindre signe perdu", () => {
+    expect(keepsSigns("a b\nb", "bab")).toBe(true);
+    expect(keepsSigns("a b\nb", "ab")).toBe(false);
+  });
+  it("dit quand toutes les pages n'ont pas été redressées", () => {
+    expect(straightNote(new Map([[2, ""]]), false)).toBe("Texte penché redressé avant la lecture : page 2.");
+    expect(straightNote(new Map([[2, ""]]), true)).toContain("découpez le document");
   });
 });

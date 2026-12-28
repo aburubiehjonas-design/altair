@@ -45,7 +45,7 @@ import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { type Box, unreadAfter, unreadCheck } from "./ocr-unread";
 import { type Bend, flattenFile } from "./flatten";
 import { inkOf } from "./tools-shared";
-import { straightTexts } from "./tilt";
+import { straightNote, straightTexts } from "./tilt";
 
 export async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
@@ -56,7 +56,7 @@ export async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<To
   });
   const pages = r.stdout.toString("utf8").split("\f");
   const straight = await straightTexts(dir, p.viewPath, pages).catch(logged("altair-pdf.texte-penche", null));
-  const text = bareText(pages.map((t, i) => straight?.get(i + 1) ?? t).join("\f"));
+  const text = bareText(pages.map((t, i) => straight?.found.get(i + 1) ?? t).join("\f"));
   const out = join(dir, "texte.txt");
   await writeFile(out, text);
   const garbled = p.info.garbledPages.length;
@@ -91,7 +91,7 @@ export async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<To
     });
   return {
     outputs: [{ name: `${stem(p.name)}.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
-    notes: straight?.size ? [`Texte penché redressé avant la lecture : ${pageList([...straight.keys()])}.`] : [],
+    notes: straight?.found.size ? [straightNote(straight.found, straight.more)] : [],
     engines: ["Poppler"],
   };
 }
