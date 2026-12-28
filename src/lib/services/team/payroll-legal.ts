@@ -11,7 +11,8 @@ import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { chooseDayMinutes, dayNightMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import {
   averageOvers,
-  doneBounds,
+  doneRanges,
+  doubledMinutes,
   PART_TIME_WINDOW_WEEKS,
   legalOvers,
   mergeBounds,
@@ -42,17 +43,20 @@ export function doneDay(date: string, contracts: readonly Contract[], sites: rea
           {
             minutes: h.minutes,
             night: dayNightMinutes(x.shifts, x.events, h),
-            bounds: doneBounds(date, x.shifts, x.events, h.method),
+            ranges: doneRanges(date, x.shifts, x.events, h.method),
           },
         ]
       : [];
   });
+  const ranges = parts.flatMap((x) => x.ranges);
+  const doubled = doubledMinutes(ranges);
   return parts.length
     ? {
         date,
         minutes: parts.reduce((t, x) => t + x.minutes, 0),
         nightMin: parts.reduce((t, x) => t + x.night, 0),
-        bounds: parts.every((x) => x.bounds) ? mergeBounds(parts.map((x) => x.bounds!)) : null,
+        bounds: parts.every((x) => x.ranges.length) ? mergeBounds(ranges) : null,
+        ...(doubled > 0 && { doubled }),
         regime: workRegime(contracts.filter((x) => isActiveOn(x, date)).at(-1)),
       }
     : null;

@@ -49,7 +49,7 @@ function Liste({
     <form
       ref={form}
       action={action}
-      className={`flex items-center ${compact ? "hidden min-w-0 max-w-56 sm:flex" : "min-w-[min(6.5rem,100%)]"}`}
+      className={`flex items-center ${compact ? "hidden min-w-0 max-w-36 md:max-w-56 sm:flex" : "min-w-[min(6.5rem,100%)]"}`}
       data-restaurant-switcher
       data-current-all={current === "e:all" ? "true" : "false"}
     >

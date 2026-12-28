@@ -6,11 +6,23 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelTrace, recordTrace } from "@/lib/services/haccp/haccp-trace";
-import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
+import { saveClosure } from "@/lib/services/haccp/haccp-now";
+import { lostToClosure, openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
-import { noterSortie, retirerSortie, sortiesNotees, texteSortie } from "@/lib/services/haccp/haccp-sorties";
+import {
+  listSorties,
+  noterSortie,
+  retirerSortie,
+  sortiesNotees,
+  texteSortie,
+} from "@/lib/services/haccp/haccp-sorties";
+import { addDaysIso } from "@/lib/reports/period";
+import { HELP_GUIDES } from "@/lib/help";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -165,5 +177,61 @@ describe("« Fini » ou « Jeté »", () => {
     expect(await plusTard()).toBe(1);
     await noterSortie(A.ctx, [id], "jete");
     expect(await plusTard()).toBe(0);
+  });
+
+  it("IA.LTAIR : ce qui a été jeté se lit, et un pot jeté n'est plus au frigo (C01-456, C01-457)", async () => {
+    const vue = {
+      view: viewOf({ modulePacks: PACKS.map((x) => x.code) }),
+      isDemo: false,
+      guides: async () => HELP_GUIDES,
+    };
+    const dire = async (ctx: typeof A.ctx, q: string) => (await repondre(ctx, q, vue)).blocs[0]!;
+    const pot = async (jours: number) =>
+      (
+        await recordTrace(
+          A.ctx,
+          { establishmentId: est, productLabel: "Ciboulade", usage: "ouverture", dlc: addDaysIso(todayParis(), 3) },
+          null,
+          db,
+          new Date(Date.now() - jours * 86_400_000),
+        )
+      ).id;
+    const [ancien, recent] = [await pot(2), await pot(1)];
+    await noterSortie(A.ctx, [recent], "jete");
+    // Le plus récent est jeté : la réponse porte sur celui qui reste, et dit le dernier jeté.
+    const reste = await dire(A.ctx, "C'est quand la DLC de la ciboulade ?");
+    expect(reste.texte).toMatch(/à utiliser avant le/);
+    expect(reste.points?.join(" ")).toMatch(/^Dernier noté jeté : le /);
+    await noterSortie(A.ctx, [ancien], "fini");
+    expect((await dire(A.ctx, "La ciboulade est encore bonne ?")).texte).toMatch(
+      /jeté le .+ il n'en reste pas d'autre étiqueté\.$/,
+    );
+    const jetes = await dire(A.ctx, "Qu'est-ce qu'on a jeté cette semaine ?");
+    expect(jetes.titre).toBe("Produits jetés en cuisine");
+    expect(jetes.tableau!.lignes.filter((l) => l[0] === "Ciboulade")).toHaveLength(1);
+    expect((await dire(A.ctx, "Quels produits sont finis ?")).tableau!.lignes.map((l) => l[0])).toContain("Ciboulade");
+    // Le voisin ne voit rien, même en demandant l'établissement d'un autre.
+    expect((await dire(B.ctx, "Qu'est-ce qu'on a jeté cette semaine ?")).tableau).toBeUndefined();
+    await expect(listSorties(B.ctx, [est], { from: todayParis(), to: todayParis() }, "jete")).rejects.toThrow();
+  });
+
+  it("veille de fermeture : un produit fini ou jeté n'est plus annoncé comme perdu (CA01-11)", async () => {
+    const veille = new Date("2026-04-14T10:00:00+02:00");
+    const poser = async (productLabel: string) =>
+      (
+        await recordTrace(
+          A.ctx,
+          { establishmentId: est, productLabel, usage: "ouverture", dlc: "2026-04-16", lotNumber: "L2" },
+          null,
+          db,
+          veille,
+        )
+      ).id;
+    const [parti] = [await poser("Coulis"), await poser("Pesto")];
+    await saveClosure(A.ctx, est, { from: "2026-04-15", to: "2026-04-18", label: "Congés" });
+    const perdus = async () => (await lostToClosure(A.ctx, [est], veille)).flatMap((x) => x.names);
+    expect(await perdus()).toEqual(["Coulis", "Pesto"]);
+    await noterSortie(A.ctx, [parti], "fini");
+    expect(await perdus()).toEqual(["Pesto"]);
   });
 });

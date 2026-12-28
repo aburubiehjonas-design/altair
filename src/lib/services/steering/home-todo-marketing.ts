@@ -99,15 +99,15 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
             publish ? failedPosts(ctx, e.id, now) : [],
             publish ? postsToApprove(ctx, e.id, now) : [],
             reply ? brokenPublishedReplies(ctx, e.id) : [],
-            groups ? listGroupBookings(ctx, e.id, today) : null,
+            groups ? listGroupBookings(ctx, e.id, today, undefined, now) : null,
             publish ? listXhsPosts(ctx, e.id, now) : null,
             reply ? googlePostQueue(ctx, [e.id]) : [],
             answer ? waitingCustomers(ctx, e.id, today, undefined, now) : null,
             publish ? unsentCampaigns(ctx, e.id, now) : [],
-            answer && can("reservations.manage") ? bookingsWhileClosed(ctx, e.id, today) : null,
+            answer && can("reservations.manage") ? bookingsWhileClosed(ctx, e.id, today, undefined, now) : null,
             groups && can("quotes.view") ? acceptedNotBooked(ctx, e.id, now) : [],
           ]);
-          const groupDays = (club?.items ?? []).filter((g) => g.state !== "annulee").map((g) => g.day);
+          const groupDays = (club?.items ?? []).filter((g) => g.state !== "annulee" && !g.over).map((g) => g.day);
           const shut = groupDays.length ? await closedAmong(ctx, e.id, today, groupDays) : null;
           const lost = groupDays.filter((d) => shut?.has(d));
           const gone = (club?.items ?? []).filter((g) => g.goneSince);
@@ -163,7 +163,7 @@ export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs
         const [bookable, weekdays, shortfalls, paused, auto, xhs, ads, listing, meta, report] = await Promise.all([
           book && open ? closedElsewhere(ctx, e.id, today) : [],
           book && open ? closedWeekdaysBookable(ctx, e.id) : [],
-          book && open ? groupShortfalls(ctx, e.id, today) : [],
+          book && open ? groupShortfalls(ctx, e.id, today, undefined, now) : [],
           reply ? pausedAutomatics(ctx, e.id) : null,
           publish ? socialAutoStopped(ctx, e.id, now) : null,
           publish ? xhsWaiting(ctx, e.id, now) : null,

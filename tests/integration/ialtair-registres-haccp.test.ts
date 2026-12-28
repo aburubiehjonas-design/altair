@@ -232,6 +232,14 @@ describe("registres remplis", () => {
     const r = (await repondre({ ...A.ctx, role: "cuisine" }, q, vue, null, NOW)).blocs[0]!;
     expect(r.tableau!.lignes[0]![2]).toBe("1 produit");
   });
+  it.each(["aujourd'hui", "ce matin", "ce soir"])(
+    "combien de relevés %s : les températures (C01-449)",
+    async (jour) => {
+      const b = await dire(`Combien de relevés de température ${jour} ?`);
+      expect(b.titre).toBe("Températures relevées");
+      expect(b.texte).not.toContain("à faire");
+    },
+  );
   it("le refroidissement en cours et le nettoyage qui reste", async () => {
     expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
     expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");

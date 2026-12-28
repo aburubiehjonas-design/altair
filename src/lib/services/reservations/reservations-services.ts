@@ -1,5 +1,5 @@
 import { JOUR_TROP_LOIN, jourTropLoin } from "@/lib/format/date-lointaine";
-import { and, eq, asc, sql, gte, lte, inArray } from "drizzle-orm";
+import { and, eq, asc, sql, gt, gte, lte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -275,6 +275,7 @@ export async function closeDays(
   input: { establishmentId: string; from: string; to?: string | null; serviceId?: string | null; note?: string | null },
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ) {
   assertPermission(ctx, "reservations.settings");
   await requireEstablishment(ctx, input.establishmentId, dbx);
@@ -328,6 +329,7 @@ export async function closeDays(
           gte(r.day, from),
           lte(r.day, to),
           inArray(r.status, ["en_attente", "confirmee"]),
+          gt(r.startsAt, now),
           serviceId ? eq(r.serviceId, serviceId) : undefined,
         ),
       );

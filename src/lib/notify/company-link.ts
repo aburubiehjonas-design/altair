@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { RETURN_MAX } from "@/lib/auth/return-path";
 import { openTarget } from "@/lib/notify/notification-href";
 
 /**
@@ -81,7 +82,7 @@ export function companySwitchUrl(pathname: string, params: URLSearchParams): str
 }
 
 /**
- * Retour après connexion : la page de connexion n'accepte qu'un chemin simple de 200 caractères, sans paramètre. L'adresse
+ * Retour après connexion : la page de connexion n'accepte qu'un chemin simple et court (`RETURN_MAX`), sans paramètre. L'adresse
  * complète y est donc encodée, avec l'alerte à marquer comme lue s'il reste la place. Sans société (`null`) : « - ».
  * Trop long : null, la page s'ouvre alors sans ses paramètres, dans la dernière société utilisée.
  */
@@ -89,7 +90,7 @@ export function companyReturnPath(organizationId: string | null, to: string, not
   const at = organizationId ? `${organizationId}/${companyKey(organizationId)}` : "-/-";
   const asked = notice && NOTICE.test(notice) ? [linkWith(to, `${NOTICE_PARAM}=${notice}`), to] : [to];
   const paths = asked.map((x) => `/notifications/ouvrir/${at}/${Buffer.from(x).toString("base64url")}`);
-  return paths.find((x) => x.length <= 200) ?? null;
+  return paths.find((x) => x.length <= RETURN_MAX) ?? null;
 }
 
 /** Page demandée sans session, avec ses paramètres (« ?d= », « ?e= ») quand elle en a. */
@@ -117,4 +118,16 @@ export function directReturn(path: string | null): string | null {
   if (!encoded) return path;
   const { to, notice } = returnTarget(encoded);
   return notice ? path : to;
+}
+
+/**
+ * Endroit de la page (« #a-declarer ») d'une alerte touchée sans session (C16-361). Le navigateur ne l'envoie jamais au serveur :
+ * la page de connexion le lit dans sa propre adresse et le rend ici. Un jeton (« #jeton= ») n'est jamais repris.
+ */
+export function withAnchor(path: string | null, anchor: unknown): string | null {
+  if (!path || typeof anchor !== "string" || !/^#[A-Za-z0-9_-]{1,80}$/.test(anchor)) return path;
+  const m = /^(\/notifications\/ouvrir\/[^/]+\/[^/]+\/)([A-Za-z0-9_-]+)$/.exec(path);
+  if (!m) return path.includes("#") ? path : path + anchor;
+  const to = Buffer.from(m[2]!, "base64url").toString("utf8");
+  return to.includes("#") ? path : m[1]! + Buffer.from(to + anchor).toString("base64url");
 }

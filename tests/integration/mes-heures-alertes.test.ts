@@ -359,12 +359,14 @@ describe("Alertes de planning qui se remplacent (audit 360°, chantier 16)", () 
     const [one, ...rest] = await unread();
     expect(rest).toEqual([]);
     expect(one!.title).toMatch(/^Planning modifié : semaine du /);
-    expect(one!.body).toMatch(/^Jours changés : mar\. [\d/]+, jeu\. [\d/]+\. /);
+    expect(one!.body).toMatch(/^Jours changés : mar\. [\d/]+ \(10:00 – 15:00\), jeu\. [\d/]+ \(10:00 – 15:00\)\. /);
     // Alerte lue : la suivante ne redit que le nouveau jour.
     await db.update(schema.notifications).set({ readAt: new Date() }).where(eq(schema.notifications.id, one!.id));
     await mk(4);
     await runPlanningNotices(later(11));
-    expect((await unread()).map((n) => n.body)).toEqual([expect.stringMatching(/^Jour changé : ven\. [\d/]+\. /)]);
+    expect((await unread()).map((n) => n.body)).toEqual([
+      expect.stringMatching(/^Jour changé : ven\. [\d/]+ \(10:00 – 15:00\)\. /),
+    ]);
     await db.update(schema.employees).set({ email: null }).where(eq(schema.employees.id, ids.eva!));
     await setWeekPublished(A.ctx, est, mon, false);
     expect((await unread()).map((n) => n.title)).toEqual([expect.stringMatching(/^Planning retiré : semaine du /)]);

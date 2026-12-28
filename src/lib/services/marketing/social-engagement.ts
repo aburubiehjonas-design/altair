@@ -12,7 +12,6 @@ import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { TtlCache } from "@/lib/cache/ttl";
 import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -20,7 +19,12 @@ import { logged } from "@/lib/fallback";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { SocialError } from "@/lib/services/marketing/social-commun";
-import { engagementConnection } from "@/lib/services/marketing/social-connexion";
+import {
+  engagementConnection,
+  surAutrePage,
+  waitingCache,
+  waitingKey,
+} from "@/lib/services/marketing/social-connexion";
 import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
 import { announcesClosure } from "@/lib/social/deja-dit";
 import { closedDays } from "@/lib/services/marketing/post-facts";
@@ -113,16 +117,19 @@ export async function listRecentComments(
     )
     .orderBy(desc(P.publishedAt))
     .limit(200);
+  const autre = await surAutrePage(ctx.organizationId, e.id, c.conn.pageId, dbx);
+  const enLigneSur = (p: (typeof found)[number]) =>
+    (["instagram", "facebook"] as const).flatMap((n) => {
+      const ext = p.external[n];
+      return (network && network !== n) || !ext?.id || ext.parAltair || (n === "instagram" && !c.conn.igUserId)
+        ? []
+        : [{ p, n, ext }];
+    });
+  // Page changée depuis la parution (tour 184) : ces commentaires se lisent là-bas, l'écran le dit.
+  const surLaPage = (r: ReturnType<typeof enLigneSur>[number]) => !autre(r.n, r.ext.id, r.p.publishedAt);
+  const ancienne = found.filter((p) => enLigneSur(p).some((r) => !surLaPage(r))).length;
   // Les publications de l'autre réseau ne prennent pas la place de celles qu'on lit ici.
-  const readable = found.filter((p) =>
-    (["instagram", "facebook"] as const).some(
-      (n) =>
-        (!network || network === n) &&
-        p.external[n]?.id &&
-        !p.external[n]?.parAltair &&
-        (n === "facebook" || c.conn.igUserId),
-    ),
-  );
+  const readable = found.filter((p) => enLigneSur(p).some(surLaPage));
   const posts = readable.slice(0, COMMENT_POSTS_MAX);
   // Publications plus anciennes de la période, non lues : l'écran le dit au lieu d'annoncer « tout est répondu ».
   const notRead = readable.length - posts.length;
@@ -130,14 +137,7 @@ export async function listRecentComments(
   let error: string | null = null,
     gone = 0;
   const toAnswer = () => out.reduce((a, p) => a + p.comments.filter((x) => !x.answered && !x.setAside).length, 0);
-  const reads = posts.flatMap((p) =>
-    (["instagram", "facebook"] as const).flatMap((n) => {
-      const ext = p.external[n];
-      return (network && network !== n) || !ext?.id || ext.parAltair || (n === "instagram" && !c.conn.igUserId)
-        ? []
-        : [{ p, n, ext }];
-    }),
-  );
+  const reads = posts.flatMap((p) => enLigneSur(p).filter(surLaPage));
   // Quelques lectures à la fois (tour 38) : l'une après l'autre, dix publications faisaient attendre la page plusieurs secondes.
   const aside = await commentsSetAside(
     ctx.organizationId,
@@ -172,7 +172,7 @@ export async function listRecentComments(
         continue;
       }
       error = missingPermission(err) ? RELINK : err.message;
-      if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone };
+      if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone, ancienne };
     }
   }
   if (network && !fetcher) waitingCache.set(waitingKey(e.id, network), error ? null : toAnswer());
@@ -182,12 +182,9 @@ export async function listRecentComments(
     toAnswer: toAnswer(),
     notRead,
     gone,
+    ancienne,
   };
 }
-
-/** Nombre de commentaires à répondre, gardé dix minutes : l'accueil de l'appli s'ouvre souvent, Meta limite les lectures. */
-const waitingCache = new TtlCache<number | null>(10 * 60_000, 500);
-const waitingKey = (establishmentId: string, network: SocialNetwork) => `${establishmentId}:${network}`;
 
 /**
  * Commentaires sans réponse par réseau, pour l'écran Aujourd'hui (tour 125) : même lecture et même nombre que la page

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyReturnPath, directReturn, pageReturnPath } from "@/lib/notify/company-link";
+import { companyReturnPath, directReturn, pageReturnPath, returnTarget, withAnchor } from "@/lib/notify/company-link";
 
 describe("retour après connexion (appli Planning, tour 41)", () => {
   it("ouvre directement la page demandée, avec ses paramètres", () => {
@@ -29,5 +29,23 @@ describe("retour après connexion (appli Planning, tour 41)", () => {
       expect(to).toMatch(/^\/(?![/\\])/);
       expect(to).not.toContain("exemple.invalid");
     }
+  });
+
+  it("ouvre l'endroit visé de la page, alerte et société gardées (C16-361)", () => {
+    expect(directReturn(withAnchor("/administratif/securite", "#a-declarer"))).toBe(
+      "/administratif/securite#a-declarer",
+    );
+    expect(directReturn(withAnchor(pageReturnPath("/administratif/securite", "e=1"), "#a-faire"))).toBe(
+      "/administratif/securite?e=1#a-faire",
+    );
+    const org = "11111111-2222-4333-8444-555555555555";
+    const alerte = withAnchor(companyReturnPath(org, "/pointeuse?d=2026-12-03", org), "#jour")!;
+    expect(alerte).toContain(org);
+    expect(returnTarget(alerte.split("/").at(-1)!)).toEqual({ to: "/pointeuse?d=2026-12-03#jour", notice: org });
+    // Endroit déjà connu, adresse simple, jeton ou texte inattendu : rien n'est ajouté.
+    expect(withAnchor(alerte, "#autre")).toBe(alerte);
+    for (const a of ["", null, "#jeton=abc", "#a b", "//exemple.invalid", "#<x>"])
+      expect(withAnchor("/planning", a)).toBe("/planning");
+    expect(withAnchor(null, "#a")).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import {
   updateLocalPostText,
   GoogleError,
 } from "@/lib/google/business";
-import { inPublishHours, MAX_ATTEMPTS, retryAt } from "@/lib/google/publishing";
+import { inPublishHours, MAX_ATTEMPTS, passClock, retryAt } from "@/lib/google/publishing";
 import { type GooglePostStatus, postProblems } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay } from "@/lib/social/rules";
@@ -22,7 +22,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { newsByHand } from "@/lib/services/marketing/deja-annonce";
 import { ALREADY_TOLD, mentionsMoment, quotesReview } from "@/lib/social/deja-dit";
-import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { HELD_FOR, noLongerTrue } from "@/lib/services/marketing/post-facts";
 import {
   googleConfigured,
   isConnected,
@@ -110,6 +110,7 @@ export async function publishDueGooglePosts(
     res.outsideHours = true;
     return res;
   }
+  const clock = passClock(now);
   const O = schema.organizations;
   const stale = new Date(now.getTime() - 30 * 60_000);
   // Sans l'image ni limite ici : une actualité en attente d'accès ne retient jamais les suivantes (C12-041). L'actualité
@@ -179,6 +180,11 @@ export async function publishDueGooglePosts(
       const st = await settingsRow(organizationId, establishmentId, dbx);
       for (const { id, status: was } of list) {
         if (sends >= SENDS_PER_PASS) return res;
+        const at = clock();
+        if (!inPublishHours(at)) {
+          res.outsideHours = true;
+          return res;
+        }
         const [p] = await dbx.select().from(P).where(eq(P.id, id));
         // Annulée ou reprise par une personne depuis le début de la passe.
         if (!p || p.status !== was) continue;
@@ -187,8 +193,8 @@ export async function publishDueGooglePosts(
         try {
           r =
             p.status === "publishing"
-              ? await reconcile(p, token, loc, now, dbx, f)
-              : await publishOne(p, st, token, loc, appUrl, now, dbx, f);
+              ? await reconcile(p, token, loc, at, dbx, f)
+              : await publishOne(p, st, token, loc, appUrl, at, dbx, f);
         } catch (e) {
           // Une actualité en erreur ne retient jamais celles des autres établissements ; déjà partie, `reconcile` la retrouvera.
           console.error("[actualités Google] publication", p.id, safeError(e));
@@ -416,7 +422,7 @@ async function auteurDeLEnvoi(p: DuePost, st: Settings | null, now: Date, dbx: D
 /** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216). */
 async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolean> {
   if (p.approvedBy || !(p.sourceKey || p.photoMediaId)) return false;
-  const facts = p.facts as { day?: string; until?: string | null; excerpt?: string } | null;
+  const facts = p.facts as { day?: string; until?: string | null; excerpt?: string; rating?: number } | null;
   const changed = await noLongerTrue(
     {
       organizationId: p.organizationId,
@@ -426,6 +432,7 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
       mediaIds: p.photoMediaId ? [p.photoMediaId] : [],
       day: parisDay(now),
       announced: { day: facts?.day ?? "", until: facts?.until },
+      review: { stars: facts?.rating ?? null, quote: facts?.excerpt ?? null },
     },
     dbx,
   );
@@ -453,7 +460,7 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
       action: "google_post.unapproved",
       entityType: "google_post",
       entityId: p.id,
-      after: { reason: told ? "told" : why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
+      after: { reason: told ? "told" : (HELD_FOR[why] ?? "calendar") },
     });
     await alert(
       tx,
@@ -745,9 +752,10 @@ export async function runGooglePosts(
 ) {
   // Son échec est signalé à la fin : il n'empêche ni la préparation ni la publication des autres restaurants (C12-048).
   const retard = chacun("actualités Google en retard");
+  const clock = passClock(now);
   const expired = await expireGoogleDrafts(now, dbx, retard);
   const generated = await generateGooglePostDrafts(now, dbx);
-  const pub = await publishDueGooglePosts(now, appUrl, dbx, f);
+  const pub = await publishDueGooglePosts(clock(), appUrl, dbx, f);
   retard.conclure();
   return { expired, generated, ...pub };
 }

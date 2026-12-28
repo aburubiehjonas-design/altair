@@ -1,3 +1,4 @@
+import { accord } from "@/lib/format/pluriel";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -66,7 +67,7 @@ export default async function RhWatchPage({
     >
       {/* Audit design D-13 (v0.754) : 2 chiffres par ligne au téléphone au lieu d'un grand cadre par nombre. */}
       <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {kpi(String(kpis.inContract), "salariés en contrat", "contrat")}
+        {kpi(String(kpis.inContract), `${accord(kpis.inContract, "salarié")} en contrat`, "contrat")}
         {kpi(`+${kpis.entries} / −${kpis.exits}`, `entrées / sorties en ${month}`, "mouvements")}
         {kpi(kpis.absenteeism ?? "Donnée manquante", "absentéisme du mois (AM, AT)", "absenteisme")}
         {kpi(fmtHours(kpis.plannedWeekMinutes), "planifiées cette semaine", "heures")}

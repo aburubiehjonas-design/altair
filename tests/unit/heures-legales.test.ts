@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { proposePlanning } from "@/lib/team/auto-planning";
 import {
   averageOvers,
-  doneBounds,
+  doneRanges,
+  doubledMinutes,
   legalOvers,
   mergeBounds,
   overText,
@@ -19,6 +20,7 @@ import { computeRc } from "@/lib/team/leave";
 import { monthChecks } from "@/lib/team/month-close";
 import { addDays, checkEmployeeWeek, type PlannedShift } from "@/lib/team/planning";
 
+const doneBounds = (...a: Parameters<typeof doneRanges>) => mergeBounds(doneRanges(...a));
 const MON = "2026-11-02";
 const shift = (date: string, startTime: string, endTime: string, over: object = {}) => ({
   startTime,
@@ -550,5 +552,14 @@ describe("temps partiel dépassé depuis 12 semaines (C02-233, L3123-13)", () =>
     // Avenant depuis 5 semaines : les 12 semaines ne sont pas toutes au même contrat.
     const recent = [contract("20", "2026-01-05", "2026-10-25"), contract("24", "2026-10-26")];
     expect(partTimeHabit(recent, weeks(...twelve(26)), [LAST])).toBeNull();
+  });
+
+  it("services qui se chevauchent : les minutes comptées deux fois (C02-299)", () => {
+    const at = (h: string) => new Date(`${MON}T${h}:00Z`);
+    const r = (a: string, b: string) => ({ start: at(a), end: at(b) });
+    expect(doubledMinutes([r("18:00", "23:00"), r("10:00", "18:30")])).toBe(30);
+    // Le second tient tout entier dans le premier, puis un troisième en recouvre la fin.
+    expect(doubledMinutes([r("10:00", "18:00"), r("12:00", "13:00"), r("17:00", "20:00")])).toBe(120);
+    expect(doubledMinutes([r("10:00", "18:00"), r("18:00", "20:00"), { start: at("17:00"), end: null }])).toBe(0);
   });
 });

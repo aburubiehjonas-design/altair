@@ -69,6 +69,22 @@ export async function reviewRewritten(
     .from(schema.establishments)
     .where(eq(schema.establishments.id, establishmentId));
   const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+  // Ses anciens compliments peuvent être encore affichés, ou bientôt, par une actualité publiée ou programmée (C21-272).
+  const G = schema.googlePosts;
+  const [quoted] = await tx
+    .select({ id: G.id })
+    .from(G)
+    .where(
+      and(
+        eq(G.organizationId, organizationId),
+        eq(G.establishmentId, establishmentId),
+        eq(G.source, "avis"),
+        eq(G.sourceKey, reviewId),
+        inArray(G.status, ["publie", "planifie", "echec"]),
+        sql`${G.googleState} IS DISTINCT FROM 'DELETED'`,
+      ),
+    )
+    .limit(1);
   await notify(
     tx,
     organizationId,
@@ -81,6 +97,8 @@ export async function reviewRewritten(
           ? `Le client a changé ${lower ? "sa note" : "son avis"} après votre réponse : relisez-la, elle peut encore parler de l'ancien avis.`
           : `Le client a changé ${lower ? "sa note" : "son avis"}. À lire et à traiter.`,
         about && `Sujet repéré dans le texte : ${about}.`,
+        quoted &&
+          "Une de vos actualités Google, publiée ou programmée, cite encore l'ancien avis : corrigez-la ou retirez-la.",
       ]
         .filter(Boolean)
         .join(" "),

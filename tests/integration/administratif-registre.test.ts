@@ -839,7 +839,8 @@ describe("accidents gardés 5 ans puis effacés à la demande (C06-161)", () => 
           caregiver: "Alix",
           witness: "Noa",
         },
-        "2028-01-02",
+        // Noté le jour même : cinq ans après, il ne pourrait plus l'être (C06-359).
+        occurredOn,
         db,
       );
     const [old, cancelled, kept] = [

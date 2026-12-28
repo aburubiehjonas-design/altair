@@ -276,6 +276,15 @@ describe("les mêmes chiffres partout", () => {
     );
     const r = await repondre(A.ctx, "Combien de fois on a changé l'huile ce mois-ci ?", vue, null, NOW);
     expect(r.blocs[0]!.texte).toMatch(/^2 changements d'huile notés : décembre 2026\. /);
+    // Le taux du mois : 26 contrôles du mois et 2 changements d'huile, sans jamais dire 100 % avec des écarts (C01-453).
+    const taux = (await repondre(A.ctx, "Quel est notre taux de conformité ?", vue, null, NOW)).blocs[0]!;
+    expect(taux.texte).toMatch(
+      /^\d{2}(?:,\d)? % des contrôles jugés sont conformes : 28 contrôles enregistrés, 9 écarts\.$/,
+    );
+    const deux = (await repondre(A.ctx, "On est mieux que le mois dernier en hygiène ?", vue, null, NOW)).blocs;
+    expect(deux.map((b) => b.titre)).toEqual(["Bilan HACCP", "Bilan HACCP"]);
+    const mois = (await repondre(A.ctx, "Combien d'écarts par mois ?", vue, null, NOW)).blocs[0]!;
+    expect(mois.titre).toBe("Écarts par mois");
     // Les points critiques et le responsable sont dans le plan, jamais dans les avis ou les contrôles du jour (C01-444).
     for (const q of ["Quels sont mes points critiques ?", "Qui est responsable HACCP ?"])
       expect((await repondre(A.ctx, q, vue, null, NOW)).blocs[0]!.liens?.[0]?.href, q).toContain("/haccp/pms");

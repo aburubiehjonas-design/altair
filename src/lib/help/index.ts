@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { enToutesLettres } from "@/lib/help/sms";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
@@ -358,6 +359,8 @@ function wordScore(x: string, d: Indexed, typing = true, known = false): number 
 export type HelpHits = {
   guides: HelpGuide[];
   terms: GlossaryTerm[];
+  /** « C'est quoi un avoir ? » : le sens du mot est la réponse, il passe avant les guides. */
+  defined?: boolean;
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
   /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
@@ -1035,6 +1038,50 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
           text: "ALTAIR ne facture rien aujourd'hui et ne demande aucun moyen de paiement. Un prix vous serait annoncé au moins 30 jours à l'avance.",
         }),
   },
+  // Tour 161 : les « pourquoi ? » du gérant. Chaque cause a été relue dans l'application.
+  {
+    words: ["bouton est gris", "bouton reste gris", "bouton grisé", "boutons sont gris"],
+    unless: ["google", "réserver", "réservation"],
+    text: "Un bouton gris attend quelque chose : une case vide (cherchez l'étoile rouge), une ligne à cocher ou une signature. Tout est rempli ? Posez le doigt dessus, ou demandez si vous avez le droit de faire ce geste.",
+    guide: "demander-un-acces",
+  },
+  {
+    // `sessionTtlMs` (services/core/auth.ts) : 12 heures dans un navigateur, 30 jours glissants dans une application.
+    words: ["dois me reconnecter", "me déconnecte tout", "déconnecté tout le temps", "retaper mon mot de passe"],
+    text: "Dans un navigateur, ALTAIR vous demande de vous reconnecter au bout de quelques heures. Dans une application ALTAIR, vous restez connecté plusieurs semaines. Installez-la depuis l'App Store ou Google Play.",
+    guide: "installer-les-applications",
+  },
+  {
+    words: ["altair est lent", "altair rame", "site est lent", "c'est lent", "page met du temps", "appli est lente"],
+    unless: ["tablette", "service", "cuisine", "serveur", "livraison", "fournisseur"],
+    text: "Regardez d'abord votre réseau : essayez en 4G, sans le Wi-Fi. Fermez les autres onglets, puis rechargez la page. Toujours lent sur la même page ? Écrivez à ALTAIR en disant laquelle.",
+    guide: "demander-de-laide",
+  },
+  {
+    words: [
+      "document est refusé",
+      "fichier est refusé",
+      "photo est refusée",
+      "fichier trop lourd",
+      "photo trop lourde",
+    ],
+    unless: ["google", "instagram", "facebook", "banque", "client", "salarié"],
+    text: "Le message rouge dit pourquoi : le plus souvent, le fichier est trop lourd ou d'un format non lu. Déposez un PDF ou une photo. Trop lourd ? Allégez le PDF dans AltairPDF, ou reprenez la photo depuis l'application.",
+    guide: "comprendre-un-message-derreur",
+  },
+  {
+    // v0.3180 : l'e-mail corrigé fait repartir la confirmation.
+    words: [],
+    when: (asked) =>
+      / recu (?:de |la |sa |leur )?confirmation /.test(asked) && / (?:client|cliente|reservation) /.test(asked),
+    text: "La confirmation part par e-mail, seulement si vous l'avez demandée et si l'adresse est juste. Corrigez l'e-mail sur la réservation : elle part à la nouvelle adresse. Sinon, faites regarder dans les indésirables.",
+    guide: "changer-ou-annuler-une-reservation",
+  },
+  {
+    words: ["sert altair", "c'est quoi altair", "fait altair"],
+    text: "ALTAIR réunit la gestion du restaurant au même endroit : hygiène, planning, achats, papiers et chiffres. Vous ne voyez que les modules ouverts pour vous. Commencez par « Bien démarrer ».",
+    guide: "bien-demarrer",
+  },
   {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
     text: "ALTAIR s'affiche toujours sur fond clair, sans mode sombre.",
@@ -1051,6 +1098,13 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "prevenir-dun-retard",
   },
   {
+    // Tour 162 : ce que la page Confidentialité garantit (distance gardée, jamais la position).
+    words: ["demande ma position", "demande la position", "suivi à la trace", "savoir où je suis", "me suivre"],
+    unless: ["refuse", "refusée"],
+    text: "Votre position sert seulement à vérifier que vous êtes au restaurant. Elle est lue au moment où vous pointez, jamais le reste du temps. ALTAIR garde la distance, pas l'endroit. Vous préférez dire non ? Pointez sur la borne.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
     words: ["géolocalisation", "localisation", "position refusée", "pas ma position", "trop loin du restaurant"],
     text: "Allez dans les réglages de votre téléphone, puis Applications, et autorisez la position pour ALTAIR ou votre navigateur. Restez près de l'entrée et réessayez. Toujours rien ? Pointez sur la borne et prévenez votre responsable.",
     guide: "pointer-avec-mon-telephone",
@@ -1065,6 +1119,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "appli marche pas",
       "application marche pas",
       "ça bug",
+      "appli est lente",
+      "appli rame",
+      "c'est lent",
     ],
     text: "Fermez l'application complètement, puis rouvrez-la. Vérifiez que vous avez du réseau. Toujours pareil ? Mettez-la à jour dans l'App Store ou Google Play. En attendant, pointez sur la borne et demandez vos horaires au restaurant.",
   },
@@ -1137,6 +1194,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "erreur sur ma fiche de paie",
       "paie est fausse",
       "manque une prime",
+      "salaire est plus petit",
+      "salaire a baissé",
+      "moins payé que d'habitude",
+      "moins que d'habitude",
     ],
     text: "Notez ce qui ne va pas et comparez avec vos heures, puis montrez-le à votre responsable. Une vraie erreur se corrige sur la paie suivante, ou tout de suite si vous le demandez. Vous avez 3 ans pour réclamer un salaire.",
     guide: "voir-mes-heures",
@@ -1466,10 +1527,67 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
   },
   {
-    // v0.3150 : une fin de pause non pointée est signalée au responsable, qui corrige la durée.
-    when: (asked) => / (?:oublie|pas) .*(?:repri|fin de pause|fin de ma pause) /.test(asked),
+    // v0.3177 : la reprise oubliée se dit depuis « Mes heures », comme un départ oublié.
+    when: (asked) => / (?:oublie|pas) .*(?:repri|reprendre|fin de pause|fin de ma pause) /.test(asked),
     words: ["pause compte trop", "pause trop longue sur mes heures", "fin de pause oubliée"],
-    text: "Fin de pause oubliée ? Dites à votre responsable l'heure où vous avez repris : il corrige la durée avant de valider vos heures. Sinon, tout ce temps compte en pause.",
+    text: "Fin de pause oubliée ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de reprise » : votre responsable l'ajoute. Sinon, tout ce temps compte en pause.",
+    guide: "voir-mes-heures",
+  },
+  {
+    // Tour 162 : les « pourquoi ? » du salarié.
+    words: [
+      "planning est vide",
+      "planning vide",
+      "pas encore de planning",
+      "rien sur mon planning",
+      "planning pas publié",
+    ],
+    text: "Le plus souvent, votre responsable n'a pas encore publié cette semaine. Regardez aussi si vous êtes sur la bonne semaine. C'est pressé ? Demandez-lui vos horaires.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: [
+      "planning a changé",
+      "horaires ont changé",
+      "horaire a changé",
+      "a changé mon planning",
+      "a changé mes horaires",
+    ],
+    text: "Seul votre responsable change le planning. En haut de la page, « Horaires modifiés » dit quels jours ont bougé. Vous ne pouvez pas ce jour-là ? Dites-le-lui tout de suite.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: [
+      "demande est refusée",
+      "demande est refusé",
+      "demande refusée",
+      "refusé ma demande",
+      "acompte est refusé",
+      "acompte refusé",
+    ],
+    unless: ["congé", "congés", "vacances"],
+    text: "Votre responsable a dit non. S'il a écrit pourquoi, sa réponse est sous la demande. Parlez-lui, puis envoyez une autre demande : une autre date, ou un autre montant.",
+  },
+  {
+    // `requestAdvance` (payroll-deductions.ts) : une demande par mois à la fois, paie du mois ouverte, contrat en cours.
+    words: ["peux pas demander un acompte", "peux plus demander d'acompte", "acompte ne marche pas"],
+    text: "Trois causes possibles : une demande pour ce mois attend déjà une réponse, la paie de ce mois est terminée (choisissez le suivant), ou votre contrat se termine. Le message rouge dit laquelle.",
+    guide: "demander-un-acompte",
+  },
+  {
+    words: ["document est refusé", "photo est refusée", "fichier est refusé", "justificatif est refusé"],
+    text: "Le plus souvent, le fichier est trop lourd : 5 Mo au plus. Envoyez un PDF, ou prenez une nouvelle photo bien nette. Toujours refusé ? Donnez le papier à votre responsable.",
+  },
+  {
+    words: ["pourquoi je dois signer", "obligé de signer", "à quoi sert la signature"],
+    unless: ["avertissement", "rupture", "contrat"],
+    text: "Quand vous pointez, la signature prouve que c'est bien vous. Sur vos heures ou un document, elle dit que vous êtes d'accord. Lisez avant de signer. Quelque chose est faux ? Ne signez pas et dites-le à votre responsable.",
+  },
+  {
+    // Le nouveau mot de passe rouvre un compte protégé après trop d'essais (services/account/password-reset.ts).
+    words: ["compte est bloqué", "compte bloqué", "trop d'essais"],
+    text: "Après trop d'essais, ALTAIR protège votre compte. Attendez un peu, ou touchez « Mot de passe oublié » sur la page de connexion : un nouveau mot de passe le rouvre. Pas d'e-mail ? Demandez à votre responsable.",
+    guide: "changer-mon-mot-de-passe",
   },
   {
     words: ["je reviens plus tôt", "rentrer plus tôt de vacances", "écourter mes vacances"],
@@ -1569,6 +1687,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["temps de pause", "droit à une pause", "ma pause", "pause"],
+    unless: ["oublié", "reprendre", "repris"],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },
   {
@@ -1644,7 +1763,14 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Votre responsable, la direction et les personnes qu'elle a choisies voient votre fiche. Vos collègues voient votre nom, votre poste et vos horaires, jamais votre salaire ni vos papiers.",
   },
   {
-    words: ["prend ma photo", "prend une photo", "me prend en photo", "photo de la borne", "photo quand je pointe"],
+    words: [
+      "prend ma photo",
+      "prend une photo",
+      "me prend en photo",
+      "photo de la borne",
+      "photo quand je pointe",
+      "demande une photo",
+    ],
     text: "La borne peut prendre une photo quand vous pointez, si votre restaurant l'a choisi : elle montre que c'est bien vous. Elle est effacée au bout de 31 jours.",
   },
   ...NOT_IN_ALTAIR,
@@ -1709,7 +1835,7 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
 
 /** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
 const DEFINES =
-  / (?:c est quoi|c quoi|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+  / (?:c est quoi|c quoi|a quoi (?:ca |cela )?ser(?:t|vent)|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
 /**
  * Le mot est-il écrit dans la question ? Son nom, un sigle ou une expression, pas un mot de tous les jours : « le chèque du
  * fournisseur est parti » expliquait les heures complémentaires, et une brûlure la masse salariale (CA17-01, tour 55).
@@ -1724,11 +1850,12 @@ const SURE = 0.5;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(
-  raw: string,
+  written: string,
   guides: readonly HelpGuide[],
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
+  const raw = enToutesLettres(written);
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
   const all = searchKey(raw)
     .replace(WHEN, " ")
@@ -1803,12 +1930,18 @@ export function searchHelp(
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
     return hits.filter((r) => r.points >= hits[0]!.points * 0.5);
   };
-  const terms = useful.length
-    ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
-        .filter((r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.5 : all.length < 3 && r.share >= 0.99))
-        .slice(0, 4)
-        .map((r) => r.x)
-    : [];
+  // « C'est quoi un avoir ? » : le mot nommé suffit, ses voisins embrouillent (tour 165).
+  const defined = DEFINES.test(asked) ? GLOSSARY.filter((t) => names(asked, t)) : [];
+  const terms = defined.length
+    ? defined.slice(0, 2)
+    : useful.length
+      ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
+          .filter(
+            (r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.75 : all.length < 3 && r.share >= 0.99),
+          )
+          .slice(0, 4)
+          .map((r) => r.x)
+      : [];
   // Trois avis sont réunis : les mots, le sens, et la façon de parler.
   const byWords = useful.length ? rank(guides, guideIndex) : [];
   const read = all.map(spelled).join(" ");
@@ -1828,7 +1961,8 @@ export function searchHelp(
     (heard ? 0.04 * Math.max(-10, Math.min(8, loudest - heard.off)) : 0) +
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
   const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
-  if (!exact && (!heard || off < OFF_MAYBE)) return { ...NOTHING, offTopic: true };
+  const meaning = defined.length ? { ...NOTHING, terms, defined: true } : null;
+  if (!exact && (!heard || off < OFF_MAYBE)) return meaning ?? { ...NOTHING, offTopic: true };
   const ranked = guides
     .map((g, i) => ({
       g,
@@ -1873,15 +2007,29 @@ export function searchHelp(
         )
       : [];
   const unknown = lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2);
-  if (!exact && off < (lost.length ? OFF_LIMIT_UNKNOWN : OFF_LIMIT))
+  if (!exact && off < (lost.length ? OFF_LIMIT_UNKNOWN : OFF_LIMIT)) {
+    if (meaning) return meaning;
     return off < (lost.length ? OFF_MAYBE_UNKNOWN : OFF_MAYBE)
       ? { ...NOTHING, offTopic: true }
       : { ...NOTHING, offTopic: true, unknown, maybe: found.slice(0, 3) };
-  const list = saferFirst(asked, found).slice(0, limit);
+  }
+  // « Que veut dire EBE ? » : sous le sens du mot, seulement les guides qui parlent de lui, jamais « Dire qu'une panne dure ».
+  const about = defined.length
+    ? useful.filter((x) =>
+        defined.some((t) =>
+          answerKey([t.term, ...t.words].join(" "))
+            .split(" ")
+            .includes(x),
+        ),
+      )
+    : [];
+  const near = about.length ? found.filter((g) => about.some((x) => wordScore(x, once(g, guideIndex)) > 0)) : found;
+  const list = saferFirst(asked, near).slice(0, limit);
   return {
     guides: list,
     sure: sure(list),
     terms,
+    defined: defined.length > 0,
     missing: null,
     unknown,
   };
@@ -1933,7 +2081,7 @@ const guidesFound = (all: number, sure: number): string => {
 };
 
 export const foundText = (hits: HelpHits): string =>
-  hits.missing
+  hits.missing || (hits.defined && hits.guides.length)
     ? "Une réponse trouvée."
     : hits.guides.length
       ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)

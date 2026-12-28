@@ -212,7 +212,7 @@ export default async function GroupesPage({
                           <span className="min-w-0 max-sm:order-3 max-sm:row-start-2 sm:flex-1">
                             <span className="font-medium">{g.agency || "Agence non précisée"}</span>
                             {g.groupName && <span className="text-muted"> · {g.groupName}</span>}
-                            {g.state !== "annulee" && shut.has(g.day) && (
+                            {g.state !== "annulee" && !g.over && shut.has(g.day) && (
                               <span className="block text-xs font-semibold text-warning" data-group-closed>
                                 Restaurant noté fermé ce jour-là : prévenez le Club
                               </span>
