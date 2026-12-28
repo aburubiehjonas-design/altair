@@ -28,6 +28,26 @@ export default async function HaccpSettingsPage() {
           label: "Équipements et températures attendues",
           hint: "Frigos, chambres froides, congélateurs suivis",
         },
+        // Réglages › Modules annonçait ces réglages, la page n'y menait pas (C07-208).
+        ...(hasPermission(s.ctx, "haccp.manage")
+          ? [
+              {
+                href: "/haccp/nettoyage/plan",
+                label: "Plan de nettoyage",
+                hint: "Zones, postes, fréquences et produits",
+              },
+            ]
+          : []),
+        {
+          href: "/haccp/checklists",
+          label: "Listes d'ouverture et de fermeture",
+          hint: "Points à cocher, jours et heure limite",
+        },
+        {
+          href: "/haccp/etiquettes/conservation",
+          label: "Durées de conservation",
+          hint: "Dates calculées sur les étiquettes",
+        },
         { href: "/haccp/temperatures-produit", label: "T° plats", hint: "Remise en température, contrôle à cœur" },
         ...(hasPermission(s.ctx, "haccp.manage")
           ? [
@@ -54,7 +74,7 @@ export default async function HaccpSettingsPage() {
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={t ? "Plus" : "Paramètres"}
-        description={t ? undefined : "Listes de référence de l'HACCP."}
+        description={t ? undefined : "Ce que l'équipe contrôle et nettoie, et les repères à respecter."}
       />
       <div className="max-w-2xl space-y-4">
         <Card className="p-0">
