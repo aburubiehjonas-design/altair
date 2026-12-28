@@ -2445,6 +2445,26 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce que )?(?:je |on )?(?:dois|doit|suis oblige(?:e)? de|est oblige de|faut il|il faut) (?:donner|remettre|imprimer|faire) (?:un |une |le |la )(?:recu|ticket|note|addition)(?: de caisse)? (?:a|pour) (?:chaque|tous les|tout) clients?$|^(?:la |une )note est (?:elle )?obligatoire(?: .+)?$/,
     "je dois donner une note a un client",
   ],
+  // Tour 145. « Mon chef dit que mes assiettes coûtent trop cher » : ce que pèsent les marchandises.
+  [
+    /^(?:mon |le |ma |un )?(?:chef|cuisinier|comptable|associee?|mari|femme) (?:me )?(?:dit|trouve|pense) que (?:mes |les |nos )(?:assiettes|plats) (?:me |nous )?(?:coutent|reviennent) (?:trop )?cher$/,
+    "mon cout matiere est trop eleve",
+  ],
+  [/^(?:combien |que )(?:me )?(?:coute|revient) une assiette(?: en moyenne)?$/, "cout matiere par couvert"],
+  [/^(?:quand (?:est|tombe) |quelle est )(?:la |ma |notre )prochaine paie$/, "quand payer les salaires"],
+  // Tour 144. « On a fait combien ce matin ? » : aujourd'hui, et non tout le mois.
+  [
+    /^(?:(?:on |j |nous )(?:a|ai|avons) (?:fait|vendu|encaisse) combien|combien (?:on |j |nous )?(?:a|ai|avons)(?: on| t on)? (?:fait|vendu|encaisse)|(?:les |mes )?ventes de) ce matin$/,
+    "ventes d aujourd hui le matin",
+  ],
+  [
+    /^(?:est ce que )?(?:tu |vous )(?:peux|peut|pouvez|sais|savez) (?:me |nous )?(?:faire|remplir|envoyer|preparer) (?:ma |la |mes |les |une )?(?:declarations? (?:de |d )?(?:tva|impots?|urssaf)|dsn)$/,
+    "declarer la tva",
+  ],
+  [
+    /^(?:est ce que )?(?:le |la |les |l )([a-z]{3,}(?: [a-z]{3,})?) (?:est|sont|coute|coutent) (?:plus|moins) chere?s? (?:qu |que )(?:il y a .+|l an dernier|l annee derniere|le mois dernier)$/,
+    (m) => `prix du ${m[1]}`,
+  ],
   // Tour 143. « Je fais travailler mes salariés le 25 décembre, je paie quoi ? » : la règle, et non la paie de l'an dernier.
   [
     /^(?:je fais travailler |si je fais travailler )?(?:mes |mon |ma |les |un |une )?(?:salariee?s?|serveurs?|serveuse|cuisiniers?|employes?|equipe|extras?) (?:travaille(?:nt)? |bosse(?:nt)? )?(?:le |a )(25 decembre|1er janvier|14 juillet|11 novembre|15 aout|8 mai|noel|jour de l an|1er mai) (?:je |on )(?:paie|paye|dois|leur dois|lui dois) (?:quoi|combien|comment)(?: en plus)?$/,

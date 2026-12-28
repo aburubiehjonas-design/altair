@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves des tours 140 à 143. */
+/** IA.LTAIR : questions neuves des tours 140 à 145. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -213,6 +213,54 @@ describe("tours 142 et 143", () => {
   });
   it("garde la date de la DSN dans les échéances", async () =>
     expect((await dire("Quand est-ce que je dois faire la DSN ?")).sujet).toBe("echeances"));
+});
+
+describe("tours 144 et 145", () => {
+  it.each([
+    [["Je veux gagner 2000 € de plus par mois, je fais comment ?"], /Gagner plus chaque mois/],
+    [["Comment gagner plus ?"], /Pistes de rentabilité/],
+    [["Comment gagner plus ?", "en vendant plus de desserts ?"], /En vendre plus/],
+    [["Il me manque deux cartons sur la livraison", "je signe quand même ?"], /manque des produits/],
+    [["Combien coûte un salarié payé 2000 € net ?", "et à temps partiel ?"], /Coût d'un salaire/],
+    [["Mon apprenti a 17 ans, il peut finir à minuit ?", "et servir de l'alcool ?"], /Mineur et alcool/],
+    [["Les services d'hygiène arrivent", "ils peuvent fermer le restaurant ?"], /Après un contrôle d'hygiène/],
+    [["Un client refuse de payer son plat"], /refuse de payer/],
+    [["Un client refuse de payer son plat", "il dit que c'était froid"], /plat servi froid/],
+    [["Un client refuse de payer et s'en va"], /part sans payer/],
+    [["Je veux ouvrir une terrasse"], /Installer une terrasse/],
+    [["C'est quoi un bon ratio de personnel ?", "et moi je suis où ?"], /Masse salariale/],
+    [["Tu peux faire ma déclaration de TVA ?"], /aucune action à votre place/],
+    [["J'ai cassé la clé du restaurant dans la serrure", "le service est dans une heure"], /serrure bloquée/],
+    [["Mon chef dit que mes assiettes coûtent trop cher", "il a raison ?"], /Coût matière/],
+    [["Combien coûte une assiette en moyenne ?"], /Charges/],
+    [["Quelle est la prochaine paie ?"], /Date des salaires/],
+    [["Mon pizzaiolo a une brûlure à la main", "il veut continuer à travailler"], /Reprendre après une blessure/],
+    [["Mon fournisseur a fermé", "je trouve qui à la place ?"], /Changer de fournisseur/],
+    [["Mon assurance augmente", "je peux changer ?"], /assurance augmente/],
+    [["Je ferme quinze jours en janvier", "qui prévenir ?"], /Annoncer une fermeture/],
+    [["Je ferme quinze jours en janvier", "et les salariés ?"], /Fermer et payer l'équipe/],
+    [["Comment gagner du temps ?"], /^Gagner du temps$/],
+    [["Qui a fait le plus d'heures ce mois-ci ?", "il a dépassé ?"], /Heures sup/],
+    [["Qui a fait le plus d'heures ce mois-ci ?", "je lui paie quoi ?"], /Heures sup/],
+    [["Quels plats je devrais retirer de la carte ?", "et mettre en avant ?"], /plats/],
+    [["Quels relevés de température manquent aujourd'hui ?", "qui devait les faire ?"], /Températures relevées/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it("lit « ce matin » comme aujourd'hui", async () => {
+    const b = await dire("On a fait combien ce matin ?");
+    expect(JSON.stringify(b)).toContain("24 décembre 2026");
+  });
+  it("cherche le produit nommé, et non toutes les hausses", async () =>
+    expect((await dire("Le poulet est plus cher qu'il y a six mois ?")).sujet).toBe("prix_produit"));
+  it("propose les personnes sans horaire du jour demandé", async () => {
+    const b = await dire("Il manque quelqu'un samedi soir ?", "qui je peux appeler ?");
+    expect(b.sujet).toBe("absences");
+    expect(JSON.stringify(b)).toMatch(/26(?: décembre|\/12)/);
+  });
+  it("compare les couverts à la semaine d'avant", async () =>
+    expect((await dire("Combien de clients sont venus hier soir ?", "c'est mieux que d'habitude ?")).sujet).toBe(
+      "couverts",
+    ));
 });
 
 describe("retours de la relecture (CA15-250, CA15-251)", () => {

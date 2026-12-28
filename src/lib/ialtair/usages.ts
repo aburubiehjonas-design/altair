@@ -116,6 +116,82 @@ const CLIENTE_ENCEINTE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 145.
+  {
+    si: [
+      mots("cle|cles|serrure|verrou"),
+      mots("casse(?:e|es)?|coincee?s?|bloquee?s?|grippee?s?|tourne (?:pas|plus)|restee? (?:dans|coincee?)"),
+    ],
+    sauf: mots("perdue?s?|volee?s?|toilettes|enfermee?s?|voiture|scooter|combien|usb"),
+    dit: {
+      titre: "Une clé cassée ou une serrure bloquée",
+      texte:
+        "Entrez par une autre porte, et ne forcez pas : un morceau enfoncé est plus dur à sortir. S'il dépasse, tirez-le droit avec une pince fine. Sinon, appelez un serrurier et demandez le prix avant qu'il vienne. Si une sortie de secours est fermée, ne laissez pas entrer les clients tant qu'elle ne s'ouvre pas. Gardez la facture : votre assurance peut la prendre en charge.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("assurances?|assureurs?"),
+      mots(
+        "augment\\w*|hausse|plus chere?|trop chere?|resilier|quitter|changer (?:d |l |mon |de )(?:assurance|assureur)",
+      ),
+    ],
+    sauf: mots("combien|sinistre|degats?|quels?|quelles?|liste|echeance|maladie|voiture|vehicule"),
+    dit: {
+      titre: "Votre assurance augmente",
+      texte:
+        "Demandez à l'assureur pourquoi, par écrit, et relisez votre contrat : beaucoup prévoient que vous pouvez partir quand le prix monte sans raison liée à vous, dans un délai court après l'avis. Sinon, vous pouvez changer à la date anniversaire, avec le préavis écrit au contrat. Demandez deux autres devis avec les mêmes garanties et les mêmes franchises. Ne résiliez jamais avant d'avoir le nouveau contrat signé : le restaurant doit rester assuré.",
+      page: { href: "/administratif/documents", label: "Voir le contrat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("gagner (?:du |un peu de |plus de )temps|perds? (?:trop |beaucoup )?(?:de |du )temps")],
+    sauf: mots("combien|serveu\\w+|cuisini\\w+|salariee?s?|clients?|service|cuisine|prepa\\w*"),
+    dit: {
+      titre: "Gagner du temps",
+      texte:
+        "Notez pendant trois jours ce qui vous prend plus de dix minutes, et commencez par le plus long. Dans ALTAIR : copiez le planning de la semaine d'avant, laissez l'équipe noter les températures sur la tablette, gardez vos commandes habituelles et préparez le dossier de paie d'un seul coup. Demandez-moi « Quoi faire en priorité ? » chaque matin.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 144.
+  {
+    si: [
+      mots("clients?|clientes?|table|personnes?"),
+      mots(
+        "(?:refuse(?:nt)?|refuser) de (?:me |nous )?(?:payer|regler)|(?:veut|veulent|voulait) (?:pas|plus) (?:me |nous )?(?:payer|regler)",
+      ),
+    ],
+    sauf: mots(
+      "combien|factures?|traiteur|equipe|salarie\\w*|part(?:i|is|ie|ies|ent)?|s en va|enfui\\w*|sauve\\w*|acompte|arrhes|supplement|majoration|chien|entree?",
+    ),
+    dit: {
+      titre: "Un client refuse de payer",
+      texte:
+        "Demandez-lui calmement ce qui ne va pas. Si le plat est en cause, refaites-le ou retirez-le de la note : c'est à vous de choisir. S'il a tout mangé et ne reproche rien, la note est due. Montrez-lui la carte et les prix, puis proposez un autre moyen de paiement, ou un papier signé avec son nom, son adresse et une date. S'il insiste ou part sans payer, appelez la police ou la gendarmerie : c'est un délit. Ne le retenez pas de force et gardez la note.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:gagner|gagne|degager) (?:\\S+ ){0,3}(?:de plus|en plus|supplementaires?)"),
+      /\d ?(?:€|euros?)/,
+      mots("comment|par quoi|quoi faire|quelle solution|que faire"),
+    ],
+    sauf: mots(
+      "ventes?|couverts?|clients?|(?:le|la|du|au) (?:midi|soir)|salaire|heures?|temps|place|livraisons?|ca|chiffre",
+    ),
+    dit: {
+      titre: "Gagner plus chaque mois",
+      texte:
+        "Comptez d'abord les ventes qu'il faut : pour garder 1 000 € de plus avec 70 % de marge sur les produits, vendez environ 1 430 € HT de plus, à équipe égale. Puis choisissez un seul levier : une entrée ou un dessert proposé à voix haute à chaque table, un prix relevé sur les plats très vendus, moins de pertes, ou moins d'heures aux moments vides. Mesurez pendant un mois. Demandez-moi « Pistes de rentabilité » pour partir de vos chiffres.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
   // Tour 143.
   {
     si: [
@@ -4302,7 +4378,9 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("terrasses?"),
       mots("ouvrir|installer|mettre|creer|agrandir|sortir|faire|autorisee?s?|autorisation|en regle"),
-      mots("peux|peut|puis|droit|autorisation|autorisee?s?|en regle|faut|comment|dois"),
+      mots(
+        "peux|peut|puis|droit|autorisation|autorisee?s?|en regle|faut|comment|dois|veux|veut|voudrais|aimerais|vais|compte",
+      ),
     ],
     sauf: mots(
       "combien|demain|ce soir|ce midi|aujourd|samedi|dimanche|chauff\\w*|fumer|bruit|heures?|meteo|temps|ventes?|musique|planning|reserv\\w*",
