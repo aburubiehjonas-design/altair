@@ -2,6 +2,7 @@
 /** Un shift sur la grille : glisser, étirer par les bords, cocher, ouvrir. */
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
+import { decalagePermis } from "@/lib/team/frise";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { moveShiftDnd } from "../actions";
 import { SHIFT_MIME, ORIGIN_MIME, useGrid, useLive, hover, setDragOrigin } from "./etat";
@@ -150,11 +151,8 @@ function useEdgeResize(shift: ShiftView) {
   const compute = (d: NonNullable<typeof drag.current>, clientX: number) => {
     const steps = Math.round((clientX - d.x) / pageZoom() / PX_PER_STEP),
       delta = steps * 15;
-    let s = d.s,
-      e = d.e;
-    if (d.side === "start") s = Math.max(Math.min(d.s + delta, d.e - 15), d.e - 1440 + 15, 0);
-    else e = Math.min(Math.max(d.e + delta, d.s + 15), d.s + 1440 - 15);
-    return { s, e };
+    const { s: ds, e: de } = decalagePermis(d.side, delta, { start: d.s, end: d.e });
+    return { s: d.s + ds, e: d.e + de };
   };
   const handle = (side: "start" | "end") => ({
     onMouseDown: (ev: React.MouseEvent) => {
@@ -167,6 +165,7 @@ function useEdgeResize(shift: ShiftView) {
     onPointerDown: (ev: React.PointerEvent) => {
       ev.stopPropagation();
       ev.preventDefault();
+      if (ev.button !== 0) return;
       (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
       const s = toMin(shift.startTime);
       let e = toMin(shift.endTime);
@@ -177,6 +176,12 @@ function useEdgeResize(shift: ShiftView) {
     onPointerMove: (ev: React.PointerEvent) => {
       const d = drag.current;
       if (!d) return;
+      if (!ev.buttons) {
+        drag.current = null;
+        setActive(false);
+        setPreview(null);
+        return;
+      }
       const r = compute(d, ev.clientX);
       if (r.s !== d.s || r.e !== d.e) d.moved = true;
       if (d.moved) setPreview({ startTime: toHHMM(r.s), endTime: toHHMM(r.e), minutes: r.e - r.s });

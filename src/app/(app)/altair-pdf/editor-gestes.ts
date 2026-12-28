@@ -7,6 +7,7 @@ import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { DRAWS, lineKey, measure, sampleFill } from "./editor-commun";
 import { answerLabel, boxOf, nearestLine, newImageBox, type EditorImage, type ItemBox } from "./editor-items";
 import type { EtatEditeur } from "./editor-etat";
+import { mouvements, prolonge } from "@/lib/web/mouvements";
 
 /** Le point touché, en fractions de la page affichée. */
 const pointDans = (el: HTMLElement, e: { clientX: number; clientY: number }): [number, number] => {
@@ -161,9 +162,15 @@ export type GestesPage = ReturnType<typeof useGestesPage>;
 
 /** Le doigt ou la souris sur la page : poser au toucher, tracer en glissant. */
 export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart }: GestesLignes) {
-  const { page, r, box, scale, mode, color, size, typing, setTyping, setPicked, fixing, draft, setDraft, setEdits } = s;
+  const { page, r, box, scale, mode, color, size, typing, setTyping, setPicked, fixing, setDraft, setEdits } = s;
   const [sig, setSig] = useState<[number, number][][]>([]);
   const start = useRef<[number, number] | null>(null);
+  /** Le tracé tel qu'il est au dernier mouvement : l'écran suit après, un geste vif en perdait la fin (C11-191). */
+  const trace = useRef<Edit | null>(null);
+  const tracer = (d: Edit | null) => {
+    trace.current = d;
+    setDraft(d);
+  };
   const at = (e: { clientX: number; clientY: number }) => pointDans(box.current!, e);
   /** Le toucher qui ferme une zone de texte ne doit pas en ouvrir une autre. */
   const closing = useRef(false);
@@ -193,24 +200,24 @@ export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart 
   };
   const down = (e: RPointerEvent) => {
     // La paume ou un deuxième doigt tirait le trait vers lui.
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || e.button !== 0) return;
     closing.current = typing !== null || fixing !== null;
     if (!r || !DRAWS.has(mode)) return;
     const p = at(e);
     (e.target as Element).setPointerCapture?.(e.pointerId);
     start.current = p;
-    if (mode === "dessin") setDraft({ t: "dessin", p: page, c: color, e: 1.5, pts: [[p]] });
+    if (mode === "dessin") tracer({ t: "dessin", p: page, c: color, e: 1.5, pts: [[p]] });
   };
   const move = (e: RPointerEvent) => {
     if (!start.current || !e.isPrimary) return;
     const p = at(e);
+    const draft = trace.current;
     if (mode === "dessin" && draft?.t === "dessin") {
-      const last = draft.pts[0]!.at(-1)!;
-      if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.003) setDraft({ ...draft, pts: [[...draft.pts[0]!, p]] });
+      tracer({ ...draft, pts: [prolonge(draft.pts[0]!, mouvements(e.nativeEvent).map(at), 0.003)] });
       return;
     }
     const b = rectOf(start.current, p);
-    setDraft(
+    tracer(
       mode === "masquer"
         ? { t: "masquer", p: page, ...b }
         : mode === "forme"
@@ -221,8 +228,9 @@ export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart 
   const up = (e: RPointerEvent) => {
     if (!e.isPrimary) return;
     start.current = null;
-    if (draft) setEdits((cur) => [...cur, draft]);
-    setDraft(null);
+    const fini = trace.current;
+    if (fini) setEdits((cur) => [...cur, fini]);
+    tracer(null);
   };
 
   return { sig, setSig, place, down, move, up };

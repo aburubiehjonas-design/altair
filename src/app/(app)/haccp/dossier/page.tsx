@@ -6,6 +6,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { listSealedExports } from "@/lib/services/haccp/haccp-seal";
+import { decouperPeriode } from "@/lib/haccp/decoupe-periode";
 
 export const metadata: Metadata = { title: "Dossier HACCP" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -13,8 +14,8 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 const REFUS: Record<string, string> = {
   etablissement: "Choisissez un établissement dans la liste.",
   periode: "Période invalide : la date « Du » doit être avant la date « Au ».",
-  longue: "Période trop longue : un an au maximum par dossier. Découpez-la en plusieurs dossiers.",
-  trop: "Trop d'enregistrements sur la période pour un seul dossier. Découpez la période en plusieurs dossiers.",
+  longue: "Période trop longue : un an au maximum par dossier.",
+  trop: "Trop d'enregistrements sur la période pour un seul dossier.",
   introuvable: "Établissement introuvable ou inaccessible.",
 };
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -32,6 +33,11 @@ export default async function DossierPage({
   const refus = typeof sp.refus === "string" ? (REFUS[sp.refus] ?? null) : null;
   const today = todayParis();
   const estId = scope.selection ?? scope.establishments[0]?.id ?? null;
+  // Période trop longue ou trop chargée : les morceaux sont prêts, sans date à calculer (tour 179).
+  const morceaux =
+    estId && (sp.refus === "trop" || sp.refus === "longue") && isDay(sp.from) && isDay(sp.to) && sp.to <= today
+      ? decouperPeriode({ from: sp.from, to: sp.to }, sp.refus)
+      : [];
   const sealed = estId ? await listSealedExports(s.ctx, estId) : [];
   // HX-22 : registres des établissements supprimés (lecture seule).
   const archives = s.ctx.establishmentIds === null ? (await listHaccpArchives(s.ctx)).length : 0;
@@ -59,7 +65,26 @@ export default async function DossierPage({
             {refus && (
               <div className="mb-4">
                 <Alert tone="danger" title="PDF non téléchargé">
-                  {refus}
+                  {refus}{" "}
+                  {morceaux.length
+                    ? "Téléchargez-le en plusieurs fois :"
+                    : sp.refus === "trop" || sp.refus === "longue"
+                      ? "Choisissez une période plus courte."
+                      : null}
+                  {morceaux.length > 0 && (
+                    <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {morceaux.map((m) => (
+                        <li key={m.from}>
+                          <a
+                            href={`/haccp/dossier/pdf?e=${estId}&from=${m.from}&to=${m.to}`}
+                            className="flex min-h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-center text-sm font-semibold text-accent"
+                          >
+                            Du {fr(m.from)} au {fr(m.to)}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </Alert>
               </div>
             )}
@@ -113,9 +138,9 @@ export default async function DossierPage({
               </div>
               <p className="text-xs text-muted">
                 Un an au maximum&nbsp;; pour une période très chargée (plus de 20 000 enregistrements dans une
-                rubrique), le téléchargement est refusé avec un message&nbsp;: découpez alors la période en plusieurs
-                dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent
-                consultables dans Traçabilité.
+                rubrique), le téléchargement est refusé avec un message&nbsp;: ALTAIR propose alors la même période en
+                plusieurs dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes
+                restent consultables dans Traçabilité.
               </p>
               <button
                 type="submit"
