@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.18960.0 : aide, messages rouges et mots expliqués (tours 164 à 166).
+- [x] v0.3214.0 : aide, messages rouges et mots expliqués (tours 164 à 166).
 - [x] v0.18950.0 : aide, réponses aux « pourquoi ? » (tours 161 à 163).
 - [x] Audit 360°, chantier 04 Marketing, tours 132 à 134 (v0.3182.0) : campagnes, place du jour, fermetures annoncées (C04-387 à C04-389).
 - [x] Audit 360°, chantier 04 Marketing, tours 135 à 137 (v0.3190.0) : avis à revoir, réponses qui partent seules, avis supprimés de Google (C04-390 à C04-392).

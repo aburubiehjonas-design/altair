@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.18960.0)** : aide : messages rouges expliqués et lexique complété (audit 360°, tours 164 à 166).
+**28/12/2026 (v0.3214.0)** : aide : messages rouges expliqués et lexique complété (audit 360°, tours 164 à 166).
 **28/12/2026 (v0.18950.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
 **28/12/2026 (v0.3182.0)** : Marketing, tours 132 à 134 : campagnes du groupe sans « publiée » après un retrait, publications en échec hors du compte du jour.
 **28/12/2026 (v0.3190.0)** : Marketing, tours 135 à 137 : l'accueil et la page Avis ne réclament que les avis qui attendent une personne, avis supprimés de Google compris.
