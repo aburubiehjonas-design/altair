@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { db, pool } from "@/lib/db/pool";
+import { eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { deleteEquipment, listEquipment, saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
@@ -13,7 +13,7 @@ import {
   saveCoolingMethod,
   startCooling,
 } from "@/lib/services/haccp/haccp-cooling";
-import { finishProductTemperature, traceStats } from "@/lib/services/haccp/haccp-trace";
+import { finishProductTemperature, startProductTemperature, traceStats } from "@/lib/services/haccp/haccp-trace";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -286,6 +286,25 @@ describe("refroidissement tracé : départ, points, fin", () => {
     expect(cellulesAuChoix(tout, cell.id)).toContainEqual({ id: cell.id, name: "Cellule sous-sol (retirée)" });
     // Une nouvelle méthode ne la propose plus.
     expect(cellulesAuChoix(tout).map((c) => c.id)).not.toContain(cell.id);
+  });
+
+  it("un départ déjà froid, ou une remise en température déjà chaude, est refusé (C01-498)", async () => {
+    const depart = (temperature: string) =>
+      startCooling(cook, { establishmentId: est, productLabel: "Faute de frappe", temperature });
+    await expect(depart("7")).rejects.toThrow(/déjà sous 10 °C, il n'y a rien à refroidir/);
+    const remise = (temperature: string) =>
+      startProductTemperature(cook, {
+        establishmentId: est,
+        kind: "remise_en_temperature",
+        productLabel: "Faute de frappe",
+        temperature,
+      });
+    await expect(remise("70")).rejects.toThrow(/déjà à 63 °C ou plus/);
+    const lignes = await db
+      .select()
+      .from(schema.productTemperatures)
+      .where(eq(schema.productTemperatures.productLabel, "Faute de frappe"));
+    expect(lignes).toHaveLength(0);
   });
 
   it("cloisonnement : une autre organisation ne voit ni n'écrit rien", async () => {

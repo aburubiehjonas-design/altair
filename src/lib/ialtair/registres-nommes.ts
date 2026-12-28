@@ -46,7 +46,7 @@ const LIVRAISONS =
 const TEMPERATURE =
   /(?<= |^)temperatures? (?:\w+ ){0,3}(?:(?:livraisons?|receptions?|camions?)(?: (?:de chez |chez |de la |de l |du |des |de |d )(.+))?)$/;
 const CAMION =
-  /^(?:le )?camion (?:de chez |chez |de la |de l |du |des |de |d )(.+?) (?:est|etait) a (?:combien|quelle temperature)$/;
+  /^(?:le |la |les )?(?:camion|(?:dernieres? )?(?:livraisons?|receptions?)) (?:de chez |chez |de la |de l |du |des |de |d )(.+?) (?:(?:est|etait|etaient) )?a (?:combien(?: de degres)?|quelle temperature)$/;
 /** « Je peux servir la crème liquide ? » : la date de l'étiquette, jamais un avis sur le produit (C01-423). */
 const SERVIR = [
   new RegExp(

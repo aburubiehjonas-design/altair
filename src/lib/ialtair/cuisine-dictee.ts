@@ -7,6 +7,51 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 128 : la réception du matin donnait les ventes du matin, les produits du lendemain l'état du stock (C01-503).
+  [
+    new RegExp(
+      `^(?:combien de |est ce qu |les )?(?:(?:on a|a t on) (?:fait|note|controle) (?:la |les |des )?)?receptions? ${QUAND}$`,
+    ),
+    (m) => `combien de receptions controlees ${m[1] === "ce midi" ? "ce matin" : m[1]}`,
+  ],
+  [
+    /^(?:quels? |les )?produits? a (?:consommer|utiliser|finir|passer)(?: (?:pour|d ici|avant))? (?:demain|rapidement|vite)$/,
+    () => "quels produits expirent demain",
+  ],
+  [
+    /^(?:a )?quelle temperature (?:pour |de |doit avoir |faut il pour )?(?:la |le |les |une )?(?:soupes?|veloutes?|potages?|sauces? chaudes?|purees?) (?:au|en|pendant le|pour le) service$/,
+    () => "a quelle temperature servir un plat chaud",
+  ],
+  [
+    /^(?:quand (?:sont |est ce que )?(?:collectees? |ramassees? )?)?(?:l |les )huiles? usagees?(?: (?:sont|est) (?:collectee?s?|ramassee?s?|enlevee?s?|reprises?)(?: quand| par qui)?)?$/,
+    () => "que faire des huiles usagees",
+  ],
+  [
+    /^(?:est ce que |est ce qu )?(?:j ai le droit de |on a le droit de |je peux |on peut |peut on |puis je )(?:resservir|reutiliser|remettre) (?:le |du )pain$/,
+    () => "on peut resservir le pain des tables",
+  ],
+  // Tour 127 : ces questions donnaient les ventes, la rentabilité des plats ou les tâches du jour (C01-501).
+  [
+    new RegExp(
+      `^qui (?:a (?:fait|lave|nettoye)|s est occupe de) (?:le nettoyage de )?(?:la )?(plonge|hotte|friteuse|chambre froide)(?: ${QUAND})?$`,
+    ),
+    (m) => `qui a nettoye la ${m[1]}${m[2] ? ` ${m[2]}` : ""}`,
+  ],
+  [
+    new RegExp(
+      `^quels? (?:plats?|produits?|preparations?|sauces?) (?:refroidissent|ont refroidi|a refroidi) (?:(?:trop|pas assez) )?(?:lentement|vite|mal)(?: ${QUAND})?$`,
+    ),
+    (m) => `quels refroidissements ont ete rates${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  // « d'hygiène » a déjà sa réponse : seul « de l'hygiène » manquait.
+  [
+    /^(?:le |notre |mon |c est quand )?(?:le )?(?:prochain )?(?:controle|inspection|visite) de l hygiene (?:c est |est |sera |passe )?quand$/,
+    () => "le controle d hygiene c est quand",
+  ],
+  [
+    /^(?:combien de|quels?) lots? (?:de |d )(?!.*(?:rappel|expir|perim|depass|ouvert|entame|jete|perdu|controle|recu|livre|vend|stock|bientot|proche))([a-z]+(?: [a-z]+){0,2}?)(?: (?:on a|a t on|avons nous|nous avons|j ai|ai je|avez vous))?$/,
+    (m) => `quels lots de ${m[1]} a t on recus`,
+  ],
   // Tour 125 : ces questions donnaient les pannes de matériel, les couverts, les ventes ou les tâches du jour (C01-493).
   [
     new RegExp(
@@ -64,7 +109,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `les etiquettes faites${m[1] ? ` ${m[1]}` : ""}`,
   ],
   [
-    /^quand (?:est ce que? )?(?:il )?(?:faut(?: il)?|je dois|on doit|dois je|doit on) (?:refaire|revoir|mettre a jour|revalider) (?:le |mon |notre )?(?:pms|plan de maitrise sanitaire)$|^(?:le |mon |notre )?(?:pms|plan de maitrise sanitaire) (?:est |il est )?a (?:refaire|revoir|revalider) quand$/,
+    /^quand (?:est ce que? )?(?:(?:il )?(?:faut(?: il)?|je dois|on doit|dois je|doit on) )?(?:refaire|revoir|mettre a jour|revalider) (?:le |mon |notre )?(?:pms|plan de maitrise sanitaire)$|^(?:le |mon |notre )?(?:pms|plan de maitrise sanitaire) (?:est |il est )?a (?:refaire|revoir|revalider) quand$/,
     () => "le pms est a jour",
   ],
   [/^qu est ce qui est en cours de decongelation$/, () => "quels produits decongelent"],

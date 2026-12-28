@@ -1,6 +1,8 @@
 # Feuille de route
 
 **28/12/2026 (v0.3266.0)** : Google, tours 113 et 114 de l'audit : fiche passée sous un autre compte Google retrouvée sans rien perdre, alcool servi à un mineur reconnu dans toutes les langues (C21-277, C21-278).
+**28/12/2026 (v0.3269.0)** : HACCP, tours 126 à 128 : un refroidissement qui démarre déjà froid est refusé avec l'explication, et IA.LTAIR ne dit plus « huile à changer » quand elle vient de l'être (C01-496 à C01-504).
+
 **28/12/2026 (v0.3251.0)** : HACCP, tours 124 et 125 : IA.LTAIR donne le produit et la fréquence de chaque nettoyage, et compare les écarts mois par mois (C01-492 à C01-495).
 
 **28/12/2026 (v0.3253.0)** : Google, tours 111 et 112 de l'audit : import des anciens avis qui reprend tout seul, texte retenu si un plat cité a quitté la carte (C21-275, C21-276).
