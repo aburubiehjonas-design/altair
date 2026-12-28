@@ -11,7 +11,9 @@ import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listCorrectiveActions, openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
-import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
+import { receptionProblemText } from "@/lib/services/haccp/haccp-livraisons";
+import { badProductsRefused } from "@/lib/services/haccp/reception-haccp";
+import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { datesLimites } from "@/lib/services/steering/ialtair-achats";
@@ -184,13 +186,18 @@ async function refusees(d: Demande): Promise<Bloc> {
   ).filter((x) => !x.control.cancelledAt);
   const xs = toutes.filter((x) => x.control.decision === "refuse" || !x.control.conform);
   const refus = xs.filter((x) => x.control.decision === "refuse").length;
+  const detail = new Map((await receptionLinesFor(xs)).map((x) => [x.control.id, x.lines]));
+  const enPartie = xs.filter(
+    (x) => x.control.decision !== "refuse" && badProductsRefused(detail.get(x.control.id) ?? []),
+  );
+  const acceptees = xs.length - refus - enPartie.length;
   return blocChiffres("haccp", d, null, {
     titre: "Livraisons refusées",
     texte: !toutes.length
       ? `Aucune réception n'est notée dans HACCP : ${periodeTexte(p)}.`
       : !xs.length
         ? `Aucune livraison refusée ni non conforme sur ${pluriel(toutes.length, "réception notée", "réceptions notées")} : ${periodeTexte(p)}.`
-        : `${refus ? pluriel(refus, "livraison refusée", "livraisons refusées") : "Aucune livraison refusée"}${xs.length > refus ? `, ${pluriel(xs.length - refus, "autre acceptée malgré un problème", "autres acceptées malgré un problème")}` : ""} : ${periodeTexte(p)}.`,
+        : `${refus ? pluriel(refus, "livraison refusée", "livraisons refusées") : "Aucune livraison refusée"}${enPartie.length ? `, ${pluriel(enPartie.length, "autre avec un produit refusé", "autres avec un produit refusé")}` : ""}${acceptees ? `, ${pluriel(acceptees, "autre acceptée malgré un problème", "autres acceptées malgré un problème")}` : ""} : ${periodeTexte(p)}.`,
     chiffres: [],
     certitude: toutes.length ? "sure" : "absente",
     sources: ["HACCP › réceptions"],
@@ -198,8 +205,12 @@ async function refusees(d: Demande): Promise<Bloc> {
       xs.map(({ control: c, establishmentName }) => [
         avecSite(d, establishmentName, c.supplierName),
         frDate(c.receivedAt),
-        c.problem ?? "Donnée manquante",
-        c.decision === "refuse" ? "Refusée" : "Acceptée",
+        receptionProblemText(c, detail.get(c.id) ?? []) ?? "Donnée manquante",
+        c.decision === "refuse"
+          ? "Refusée"
+          : enPartie.some((x) => x.control.id === c.id)
+            ? "Produit refusé"
+            : "Acceptée",
       ]),
       ["Fournisseur", "Reçue le", "Problème", "Décision"],
       "livraisons",

@@ -199,7 +199,10 @@ export function receptionProblemText(
 /** Détail d'une livraison au journal (C01-365) : bon, camion, puis température, date limite et lot de chaque produit. */
 export const receptionDetailText = (
   c: { deliveryNote: string | null; truckTemperature: string | null },
-  lines: readonly { label: string; temperature: string | null; dlc: string | null; lotNumber: string | null }[],
+  lines: readonly Pick<
+    typeof schema.receptionControlLines.$inferSelect,
+    "label" | "temperature" | "dlc" | "lotNumber" | "note"
+  >[],
 ): string =>
   [
     c.deliveryNote && `BL ${c.deliveryNote}`,
@@ -209,6 +212,7 @@ export const receptionDetailText = (
         [l.label, l.temperature && formatTemperature(l.temperature)].filter(Boolean).join(" "),
         l.dlc && `DLC ${l.dlc.split("-").reverse().join("/")}`,
         l.lotNumber && `lot ${l.lotNumber}`,
+        l.note,
       ]
         .filter(Boolean)
         .join(", "),
