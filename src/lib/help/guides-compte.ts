@@ -1452,7 +1452,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "Vos shifts de cette semaine et des quatre suivantes y sont, avec un rappel une heure avant.",
       "Le planning change ? Recommencez : un shift déplacé se met à jour, sans doublon.",
     ],
-    tip: "Un shift annulé reste dans votre agenda : effacez-le vous-même. C'est « Planning » dans ALTAIR qui fait foi.",
+    tip: "Votre planning a changé ? Ajoutez-les à nouveau. Un shift annulé reste dans l'agenda : effacez-le. C'est « Planning » dans ALTAIR qui fait foi.",
     href: "/mon-planning",
     open: "Mon planning",
     needs: ["self.view"],
