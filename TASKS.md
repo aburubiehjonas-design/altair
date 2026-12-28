@@ -971,9 +971,10 @@
 - [x] v0.3114.0 : Audit 360°, chantier 16, notifications, tours 181 à 183 : envois au même instant, tablette sans réseau (C16-324 à C16-326).
 - [x] v0.3122.0 : Audit 360°, chantier 16, notifications, tours 184 à 186 : actualité Google corrigée puis refusée, restaurant supprimé avec des e-mails, une équipe et des clients qui attendent (C16-327 à C16-330).
 - [x] v0.3128.0 : Audit 360°, chantier 16, notifications, tours 187 à 189 : compte bientôt fermé (réservations, équipe, fiches de paie), alertes d'un module masqué (C16-331 à C16-334).
-- [ ] Audit 360°, chantier 16, notifications, tours 190 à 192 : adresse corrigée pendant qu'un e-mail attend (salarié, fournisseur), salarié prévenu avant la fermeture de son accès (C16-335 à C16-337).
-- [ ] Audit 360°, chantier 16, notifications, tours 193 à 195 : bulletin, document et acompte annoncés par e-mail à qui n'a pas de téléphone relié, case « E-mail » qui fonctionne, e-mail « accès fermé » qui part vraiment, alertes d'un ancien membre (C16-338 à C16-341).
-- [ ] Audit 360°, chantier 16, notifications, tours 196 à 198 : demandes des salariés annoncées par e-mail au responsable sans téléphone relié, absence sans boîte de restaurant, fermeture annulée dite par e-mail (C16-342 à C16-344).
+- [x] v0.3135.0 : Audit 360°, chantier 16, notifications, tours 190 à 192 : adresse corrigée pendant qu'un e-mail attend (salarié, fournisseur), salarié prévenu avant la fermeture de son accès (C16-335 à C16-337).
+- [x] v0.3143.0 : Audit 360°, chantier 16, notifications, tours 193 à 195 : bulletin, document et acompte annoncés par e-mail à qui n'a pas de téléphone relié, case « E-mail » qui fonctionne, e-mail « accès fermé » qui part vraiment, alertes d'un ancien membre (C16-338 à C16-341).
+- [x] v0.3146.0 : Audit 360°, chantier 16, notifications, tours 196 à 198 : demandes des salariés annoncées par e-mail au responsable sans téléphone relié, absence sans boîte de restaurant, fermeture annulée dite par e-mail (C16-342 à C16-344).
+- [ ] Audit 360°, chantier 16, notifications, tours 199 à 201 : dernier téléphone injoignable, accès d'un salarié retiré à la main (C16-345 à C16-347).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
