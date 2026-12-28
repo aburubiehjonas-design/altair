@@ -1,5 +1,6 @@
 # Feuille de route
 
+**28/12/2026 (v0.15800.0)** : Google, tours 99 à 101 : droits de chaque action essayés, deux personnes sur le même avis ou la même actualité, messages en français (C21-259 à C21-264).
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
 **28/12/2026 (v0.3105.0)** : Marketing, tours 117 à 119 : raison d'une publication retenue dite à côté de « Valider », jour fermé signalé dans la liste Xiaohongshu.
 **28/12/2026 (v0.3109.0)** : HACCP, tours 108 et 109 : IA.LTAIR lit la date demandée, retrouve un lot, répond sur la visite blanche, le plan sanitaire, la formation à l'hygiène et les sondes (C01-404 à C01-411).
