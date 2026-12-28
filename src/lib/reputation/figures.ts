@@ -30,7 +30,7 @@ export function reviewFigures(stats: Stats, today: string, isDemo: boolean) {
     missingReason: "Aucun avis enregistré.",
   };
   const p90 = { from: addDays(today, -89), to: today };
-  const replied = stats.count - stats.unanswered;
+  const replied = stats.replied;
   return {
     average: averageFigure("reviews.average", "Note moyenne, tous sites (sur 5)", stats.average, {
       ...all,

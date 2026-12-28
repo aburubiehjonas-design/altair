@@ -25,15 +25,16 @@ describe("offre payante masquée", () => {
     for (const q of ["combien coûte altair", "abonnement altair", "altair est gratuit ou payant", "ma facture altair"])
       expect(missingAnswer(q), q).toMatch(/ne facture rien aujourd'hui/);
   });
-  it("notifications et aide des réglages : aucun titre ne parle d'un abonnement à ALTAIR (C07-196)", async () => {
-    const catalog = await import("@/lib/notify/catalog");
-    const text = JSON.stringify(catalog);
-    expect(text).toContain("Tests et messages d'ALTAIR");
-    expect(text).not.toMatch(/votre abonnement|s'abonne\b/);
+  it("réglages des notifications : aucun sujet ne parle de l'abonnement à ALTAIR (C16-356)", async () => {
+    const { CATEGORIES } = await import("@/lib/notify/catalog");
+    for (const c of CATEGORIES) expect(`${c.label} ${c.description}`, c.code).not.toMatch(/abonne|virement/i);
+  });
+  it("aide des réglages : aucun titre ne parle de l'abonnement (C07-196)", async () => {
     const { themesOf } = await import("@/lib/help/themes");
     const { HELP_GUIDES } = await import("@/lib/help");
     const titles = themesOf("reglages", HELP_GUIDES).map((t) => t.title);
     expect(titles).toContain("Mes restaurants");
+    expect(titles.join(" ")).not.toMatch(/abonnement/);
   });
   it("chaque page d'abonnement est fermée, même par son adresse", () => {
     const pages = (dir: string): string[] =>

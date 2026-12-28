@@ -24,7 +24,7 @@ import { t, cancelled, ok, join, asc, fr, none } from "@/lib/services/haccp/hacc
 import { texteSortie } from "@/lib/services/haccp/haccp-sorties";
 import { type DossierRows } from "@/lib/services/haccp/haccp-dossier-lecture";
 
-export const correctiveBlocks = ({ corrective }: DossierRows, period: Period): Block[] => [
+export const correctiveBlocks = ({ corrective, pannes }: DossierRows, period: Period): Block[] => [
   { kind: "heading", text: "Actions correctives (registre)" },
   ...(corrective.length
     ? [
@@ -40,7 +40,9 @@ export const correctiveBlocks = ({ corrective }: DossierRows, period: Period): B
           rows: asc(corrective).map(({ action: a, closedByName, createdByName, proposedByName }) => [
             fmtDateTime(a.detectedAt),
             // C01-094 : un écart plus ancien, encore à traiter au début de la période, reste au dossier.
-            serviceDay(a.detectedAt) < period.from ? `${a.title} (avant la période)` : a.title,
+            [serviceDay(a.detectedAt) < period.from ? `${a.title} (avant la période)` : a.title, pannes.get(a.id)]
+              .filter(Boolean)
+              .join("\n"),
             `${correctiveSourceLabel(a.source)}${createdByName ? ` (${createdByName})` : " (automatique)"}`,
             // C01-326 : l'action dite par un salarié et son auteur se lisaient à l'écran, pas dans le dossier.
             a.closedAt

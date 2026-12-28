@@ -35,7 +35,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { alertesLisibles } from "@/lib/services/core/alerte-permise";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
 import { altairAdmins } from "@/lib/services/platform/team-notice";
@@ -477,6 +477,25 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
       .where(and(eq(P.userId, userId), eq(P.channel, "in_app"), eq(P.enabled, false)))
       .limit(1);
     return !cut;
+  });
+}
+
+/**
+ * Mes autres sociétés où des alertes restent à lire (C16-355) : la cloche ne compte que la société ouverte, et rien ne le
+ * disait. Même compte que leur propre cloche, droits du jour compris. Rien pour l'équipe ALTAIR en assistance chez un client.
+ */
+export async function unreadElsewhere(ctx: AccessContext, dbx: DB = defaultDb) {
+  if (inAssistance()) return [];
+  const others = (await listUserOrganizations(ctx.userId, dbx)).filter((o) => o.id !== ctx.organizationId);
+  if (!others.length) return [];
+  return withoutTenant(async () => {
+    const out: { id: string; name: string; unread: number }[] = [];
+    for (const { id, name } of others) {
+      const there = await loadAccessContext(ctx.userId, id, dbx);
+      const unread = there ? await unreadNotificationCount(there, dbx) : 0;
+      if (unread) out.push({ id, name, unread });
+    }
+    return out;
   });
 }
 
