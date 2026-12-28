@@ -118,6 +118,14 @@ describe("C06-369 : les questions de l'équipe", () => {
   });
 });
 
+describe("C06-370 : « en règle » sans parler de sécurité", () => {
+  it.each([
+    "Je ne suis plus en règle avec l'URSSAF",
+    "Le restaurant n'est plus en règle avec les impôts",
+    "On est plus en règle pour les congés ?",
+  ])("%s", (q) => expect(securiteDite(normaliser(q))).toBeNull());
+});
+
 describe("C06-370 : la sécurité d'un seul restaurant, ou la comparaison", () => {
   it("le nom du restaurant ne cache plus la question", async () => {
     const co = await createCompany(ctx, { legalName: "Autre SAS" });

@@ -36,7 +36,9 @@ const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: stri
   [POINT, AUTRE_SECURITE, POINT_SECURITE],
   [/^(?:et )?(?:la |notre |ma )?securite$/, null, POINT_SECURITE],
   [
-    mots("(?:moins|plus|mieux) en regle|compar\\w* (?:\\w+ ){0,3}securite"),
+    mots(
+      "(?:restaurants?|etablissements?|restos?) (?:\\w+ ){0,4}(?:moins|plus|mieux) en regle(?! \\w)|compar\\w* (?:\\w+ ){0,3}securite",
+    ),
     mots("fournisseurs?|salariee?s?|contrats?|haccp|hygiene|paie"),
     POINT_SECURITE,
   ],
