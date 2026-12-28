@@ -693,7 +693,6 @@ export async function runExpiredSignatures(
             // Sans le nom du document : certains droits ne le voient pas.
             body: "Le lien envoyé a expiré, la signature n'est plus possible. Renvoyez le document depuis sa fiche, ou annulez la demande.",
             href: `/equipe/${p.employeeId}?onglet=documents`,
-            email: false,
           });
           mustReach(r);
           for (const x of rows)

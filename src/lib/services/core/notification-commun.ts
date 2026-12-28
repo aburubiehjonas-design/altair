@@ -44,6 +44,11 @@ export interface NotificationInput {
   nightOk?: boolean;
   /** Compte modifié : l'e-mail part même si ce sujet est coupé, sinon il suffirait de le couper avant de changer le compte. */
   emailToujours?: boolean;
+  /**
+   * Réponse que la personne attend (bulletin, document, acompte) : par e-mail quand elle n'a relié aucun téléphone, sinon elle ne
+   * l'apprenait qu'en ouvrant ALTAIR (C16-339). Avec un téléphone, seulement si elle a choisi l'e-mail pour ce sujet.
+   */
+  emailSansTelephone?: boolean;
   /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
   sansDoublon?: boolean;
   /** Parmi les destinataires, ceux qui la gardent dans la cloche seulement (en congé, un collègue présent est prévenu : `leavePlan`). */
