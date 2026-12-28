@@ -268,6 +268,7 @@ export function imageShares(list: string, info: string, pages: number): number[]
 /** Mots d'un texte, normalisés (casse, accents, ponctuation) pour comparer deux textes. */
 export function normalizedWords(text: string): string[] {
   return text
+    .replace(/\u00ad/g, "-")
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
@@ -303,10 +304,40 @@ export const plainXml = (s: string) =>
 
 /**
  * Signe « effacer » (U+007F), affiché comme une petite case vide : une suite est une ligne de points de conduite dont la police
- * n'a pas donné le nom, un signe seul ne dit rien. Règle pure.
+ * n'a pas donné le nom, un signe seul ne dit rien. Le tiret « conditionnel » que le PDF montre disparaîtrait dans Word (« pseudo-
+ * scientifique », « -12,50 ») : c'est un tiret. « ﬁ » d'un seul signe devient « fi », sinon le mot ne se retrouve pas. Règle pure.
  */
 export const dotted = (text: string) =>
-  text.replace(/\u007f+/g, (run) => (run.length < 3 ? " ".repeat(run.length) : ".".repeat(run.length)));
+  text
+    .replace(/\u007f+/g, (run) => (run.length < 3 ? " ".repeat(run.length) : ".".repeat(run.length)))
+    .replace(/\u00ad/g, "-")
+    .replace(/[\ufb00-\ufb06]/g, (c) => c.normalize("NFKC"));
+
+/** Puces et flèches des polices Symbol et Wingdings, que seule leur police sait dessiner. */
+const MARKS: Record<string, string> = {
+  "\uf0b7": "•",
+  "\uf0a7": "▪",
+  "\uf06e": "■",
+  "\uf06f": "□",
+  "\uf0a8": "□",
+  "\uf06c": "●",
+  "\uf075": "◆",
+  "\uf076": "❖",
+  "\uf0b4": "×",
+  "\uf0d2": "®",
+  "\uf0d3": "©",
+  "\uf0d8": "➢",
+  "\uf0e0": "→",
+  "\uf0e8": "➔",
+  "\uf0fc": "✓",
+  "\uf0fe": "☑",
+};
+
+/** Texte qui part sans ses polices (texte brut, Excel) : puces lisibles, signes de commande retirés. Règle pure. */
+export const bareText = (text: string) =>
+  dotted(text)
+    .replace(/[\uf06c-\uf0fe]/g, (c) => MARKS[c] ?? c)
+    .replace(/[\u0000-\u0008\u000b\u000e-\u001f\u0080-\u009f]/g, "");
 
 /** Limite de la norme PDF, en octets : au-delà, les lecteurs coupent le mot de passe. */
 const PASSWORD_BYTES = 127;

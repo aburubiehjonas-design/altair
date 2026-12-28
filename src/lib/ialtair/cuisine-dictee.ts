@@ -3,11 +3,60 @@
  * Chaque tournure est réécrite en question entière, que les registres HACCP savent lire. Rien d'autre n'est touché.
  */
 const JOUR = "(aujourd hui|d aujourd hui|hier|d hier|ce matin|ce midi|ce soir|cette semaine)";
+const QUAND =
+  "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   // « Kel produit je doi jeté », « ya quoi a jeter », « montre moi les truc périmé ».
   [
     /^(?:quels? (?:produits?|trucs?) (?:je|on|il) (?:doi|dois|doit|faut) (?:jete|jeter)|(?:il )?y a quoi a (?:jeter|jete)|quoi a (?:jeter|jete)|(?:montre moi |donne moi |voir )?(?:les |des )?(?:produits?|trucs?) (?:perimes?|a jeter))$/,
     () => "quels produits je dois jeter",
+  ],
+  // « La crème a été jetée ? », « qui a jeté la crème ? » : l'étiquette de ce produit dit s'il est sorti (C01-457).
+  [
+    /^(?:est ce que )?(?:le |la |les |l )(?!clients?|personnes?|equipe)([a-z]+(?: [a-z]+){0,2}) (?:a|ont) (?:bien |deja )?ete jetee?s?$|^(?:qui|quand (?:est ce qu )?on) a jete (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `c est quand la dlc de la ${m[1] ?? m[2]}`,
+  ],
+  // Tour 117 (C01-449 à C01-452) : ces questions donnaient les ventes, le planning ou le prix d'un produit.
+  [
+    new RegExp(
+      `^(?:on a (?:fait|note) )?combien de releves(?: (?:de )?temperatures?)?(?: (?:faits?|notes?|a t on faits?))? ${QUAND}$`,
+    ),
+    // Le mot « température » reste : sans lui, « aujourd'hui » et « ce matin » donnaient les tâches du jour.
+    (m) => `les releves de temperature de ${m[1]}`,
+  ],
+  [
+    /^(?:quand (?:est ce qu )?(?:on a|a t on|ont ete|a ete)|c est quand qu on a) (?:verifie\w*|etalonne\w*|controle\w*) (?:la |le |les |nos |ma |mon )?(?:sondes?|thermometres?)(?: (?:pour )?la derniere fois)?$/,
+    () => "dernieres verifications des thermometres",
+  ],
+  [
+    /^(?:est ce que )?tout est (?:fait|bon|ok|pret) (?:pour (?:ce soir|aujourd hui|le service) )?(?:en cuisine|en haccp|en hygiene)$|^qu est ce qu(?: il|i)? (?:manque|reste) (?:a faire )?(?:en cuisine |en haccp )?avant (?:de fermer|la fermeture)$/,
+    () => "que reste t il a faire en haccp aujourd hui",
+  ],
+  [
+    new RegExp(
+      `^(?:quels? plats? (?:n a pas|n ont pas|ont|a) (?:ete )?(?:mal cuits?|pas assez cuits?|atteint (?:sa|la|leur) temperature))(?: ${QUAND})?$`,
+    ),
+    (m) => (m[1] ? `les controles de plats de ${m[1]}` : "les controles de plats"),
+  ],
+  [
+    new RegExp(
+      `^quel(?:le)?s? (?:zones?|postes?|surfaces?) (?:n a pas|n ont pas) ete (?:nettoyee?s?|faite?s?)(?: ${QUAND})?$`,
+    ),
+    (m) =>
+      m[1] && !/^aujourd hui|^ce /.test(m[1])
+        ? `quels jours on a oublie les nettoyages ${m[1]}`
+        : "quels nettoyages restent a faire",
+  ],
+  [
+    /^(?:quand (?:est ce qu )?expirent )?(?:mes |les |nos )?attestations? (?:de formation )?(?:a l |d |en )?(?:hygiene|haccp)(?: (?:expirent|se terminent|finissent) quand)?$/,
+    () => "qui doit repasser sa formation hygiene",
+  ],
+  // « Quels plats ont été mal refroidis ? » donnait la rentabilité des plats.
+  [
+    new RegExp(
+      `^quels? (?:plats?|produits?|preparations?|sauces?) (?:(?:a|ont) (?:ete )?mal (?:refroidie?s?)|(?:n a pas|n ont pas) (?:ete )?(?:bien |assez )?refroidie?s?)(?: ${QUAND})?$`,
+    ),
+    (m) => `quels refroidissements ont ete rates${m[1] ? ` ${m[1]}` : ""}`,
   ],
   [/^(?:les |des |mes )?(?:ecarts?) a (?:faire|voir)$/, () => "quels ecarts restent a traiter"],
   [

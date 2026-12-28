@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export default async function MyNotificationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; filtre?: string }>;
+  searchParams: Promise<{ page?: string; filtre?: string; moins?: string }>;
 }) {
   const s = await requirePage();
   const view = viewOf(s.org);

@@ -204,6 +204,8 @@ export async function subscriptionBlock(
   establishmentIds?: readonly string[],
   now = new Date(),
 ): Promise<string | null> {
+  // Offre masquée : rien n'est facturé et la page Abonnement est fermée, elle ne peut pas être la sortie demandée (C07-196).
+  if (!offerShown()) return null;
   const live = (await liveSubscriptions(dbx, organizationId, now)).filter(
     (s) => !establishmentIds || establishmentIds.includes(s.establishmentId),
   );

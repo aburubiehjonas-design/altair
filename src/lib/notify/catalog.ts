@@ -3,8 +3,8 @@
  * Module pur (sans base) : testé seul, lu par le service `notification-center` et par les pages.
  */
 
-import { cutText } from "@/lib/format/couper";
 import { offerShown } from "@/lib/billing/switch";
+import { cutText } from "@/lib/format/couper";
 import type { Permission } from "@/lib/auth/permissions";
 
 export const CHANNELS = [

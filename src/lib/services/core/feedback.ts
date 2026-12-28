@@ -576,7 +576,13 @@ export type NotificationFilter = "toutes" | "non_lues";
 /** Une page de MES notifications (répétitions du jour comprises), de la plus récente à la plus ancienne, avec le nombre total et le nombre de non lues. */
 export async function listNotifications(
   ctx: AccessContext,
-  opts: { page?: number; filter?: NotificationFilter; perPage?: number } = {},
+  opts: {
+    page?: number;
+    filter?: NotificationFilter;
+    perPage?: number;
+    /** Lignes supprimées sur les pages précédentes : les suivantes sont remontées d'autant (C16-359). */
+    less?: number;
+  } = {},
   dbx: DB = defaultDb,
 ) {
   const N = schema.notifications;
@@ -611,8 +617,11 @@ export async function listNotifications(
     .as("lines");
   const [k] = total ? await dbx.select({ n: sql<number>`count(*)::int` }).from(lines) : [];
   const shown = Number(k?.n ?? 0);
-  const pages = Math.max(1, Math.ceil(shown / perPage));
-  const page = Math.min(Math.max(1, Math.trunc(opts.page ?? 1) || 1), pages);
+  const asked = Math.max(1, Math.trunc(opts.page ?? 1) || 1);
+  const gone = Math.min(Math.max(0, Math.trunc(opts.less ?? 0) || 0), (asked - 1) * perPage);
+  const pages = Math.max(1, Math.ceil((shown + gone) / perPage));
+  const page = Math.min(asked, pages);
+  const less = Math.min(gone, (page - 1) * perPage);
   const ids = shown
     ? (
         await dbx
@@ -620,7 +629,7 @@ export async function listNotifications(
           .from(lines)
           .orderBy(desc(lines.latest), desc(lines.last))
           .limit(perPage)
-          .offset((page - 1) * perPage)
+          .offset((page - 1) * perPage - less)
       ).flatMap((r) => r.ids)
     : [];
   const items = ids.length
@@ -630,7 +639,7 @@ export async function listNotifications(
         .where(and(mine, inArray(N.id, ids)))
         .orderBy(desc(N.createdAt), desc(N.id))
     : [];
-  return { items, total, unread, page, pages };
+  return { items, total, unread, page, pages, less };
 }
 
 /**

@@ -216,3 +216,15 @@ describe("remplissage", () => {
     );
   });
 });
+
+it("alignement du modèle gardé dans le document : seulement s'il n'est pas à gauche", () => {
+  const paragraphe = (jc: string, texte: string) =>
+    `<w:p><w:pPr><w:jc w:val="${jc}"/></w:pPr><w:r><w:t>${texte}</w:t></w:r></w:p>`;
+  const blocs = trameBlocks(
+    trame(paragraphe("right", "Fait à droite.") + paragraphe("left", "Fait à gauche.")),
+    saisie(),
+  );
+  const aligne = (texte: string) => blocs.find((b) => b.kind === "para" && b.text === texte);
+  expect(aligne("Fait à droite.")).toMatchObject({ align: "right" });
+  expect(aligne("Fait à gauche.")).toEqual({ kind: "para", text: "Fait à gauche." });
+});
