@@ -1,4 +1,5 @@
 import { telHref } from "@/lib/contact";
+import { callNumbers } from "@/lib/search/numeros";
 import type { Emergency } from "@/lib/search/secours";
 
 /** Consigne d'urgence en tête de la recherche (C08-272) : numéros à toucher, puis les gestes. */
@@ -31,5 +32,24 @@ export function EmergencyNotice({ e }: { e: Emergency }) {
         </a>
       )}
     </div>
+  );
+}
+
+/** Sous une réponse de l'aide qui cite un numéro (« appelez le 15 ») : le toucher suffit, sans le recopier. */
+export function CallNumbers({ text }: { text: string }) {
+  const numbers = callNumbers(text);
+  if (!numbers.length) return null;
+  return (
+    <span data-call-numbers className="mt-3 flex flex-wrap gap-2">
+      {numbers.map((n) => (
+        <a
+          key={n}
+          href={telHref(n)}
+          className="inline-flex min-h-11 items-center rounded-xl border border-danger/40 bg-surface px-4 text-sm font-semibold text-danger"
+        >
+          Appeler le {n}
+        </a>
+      ))}
+    </span>
   );
 }

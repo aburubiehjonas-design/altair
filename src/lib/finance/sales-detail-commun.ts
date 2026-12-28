@@ -12,6 +12,9 @@ export interface DetailLineInput extends SaleLineInput {
   productCode?: string | null;
 }
 
+/** Ce que lisent les tableaux : le reste (numéro de ligne, TVA, moyen de paiement) ne quitte pas la base (vitesse, tour 101). */
+export type AnalysisLineInput = Omit<DetailLineInput, "id" | "vatRate" | "vatAmount" | "paymentMethod" | "lineRef">;
+
 /** Filtres appliqués ligne à ligne (un ticket servi par deux serveurs est partagé entre eux). */
 export interface SalesDetailFilters {
   service?: string | null;
@@ -51,7 +54,7 @@ let jourLu = { establishmentId: "", businessDate: "", day: "", tickets: new Map<
  * tour 96 ; une table à part coûtait un cinquième du calcul). Une copie de ligne qui change de ticket ou de jour se fait donc
  * avant le premier comptage.
  */
-export function keysOf(x: DetailLineInput & { [CLES]?: Cles }): Cles {
+export function keysOf(x: AnalysisLineInput & { [CLES]?: Cles }): Cles {
   const gardees = x[CLES];
   if (gardees) return gardees;
   const { establishmentId, businessDate, ticketRef } = x;
@@ -67,7 +70,7 @@ export function keysOf(x: DetailLineInput & { [CLES]?: Cles }): Cles {
 
 /** Service d'une ligne : colonne « service » du fichier, sinon déduit de l'heure et des horaires réglés, sinon null. */
 export function lineService(
-  x: DetailLineInput,
+  x: AnalysisLineInput,
   periods?: ReadonlyMap<string, readonly ServicePeriod[]>,
 ): string | null {
   const explicit = x.service?.trim();
@@ -80,7 +83,7 @@ export function lineService(
 const keyOf = (s: string | null | undefined) => (s && s.trim() ? normalizeLabelKey(s) : null);
 
 export function matchesFilters(
-  x: DetailLineInput,
+  x: AnalysisLineInput,
   f: SalesDetailFilters,
   periods?: ReadonlyMap<string, readonly ServicePeriod[]>,
 ): boolean {
@@ -209,7 +212,7 @@ export interface Ctx {
   now: string;
 }
 
-export function makeFig(c: Ctx, lines: readonly DetailLineInput[], period: Period) {
+export function makeFig(c: Ctx, lines: readonly AnalysisLineInput[], period: Period) {
   const sources = ["Ventes importées (CSV) — module ALTAIR Ventes ; Cashpad reste la caisse officielle"];
   const evidence = [...new Set(lines.map((x) => x.batchId))].map((id) => `import:${id}`);
   const status: DataStatus = lines.length ? weakestStatus(lines.map((x) => x.status)) : "missing";
@@ -250,7 +253,7 @@ const isNegative = (v: string) => v.includes("-") && toDecimal(v).isNegative() &
  * Agrégats d'un ensemble de lignes (tickets distincts, couverts par ticket, quantités, remises, offerts). La même ligne
  * passe par chaque tableau de la page : sommes en entiers exacts (`ExactSum`), même résultat qu'en decimal.js.
  */
-export function aggregate(ls: readonly DetailLineInput[]) {
+export function aggregate(ls: readonly AnalysisLineInput[]) {
   const ht = new ExactSum(),
     ttc = new ExactSum(),
     disc = new ExactSum(),
@@ -296,7 +299,7 @@ export function aggregate(ls: readonly DetailLineInput[]) {
     }
   }
   // Une seconde lecture seulement si une partie des lignes n'entre pas dans le calcul.
-  const part = (keep: (x: DetailLineInput) => boolean) => {
+  const part = (keep: (x: AnalysisLineInput) => boolean) => {
     const sum = new ExactSum();
     for (const x of ls) if (keep(x)) sum.add(x.amountTtc);
     return sum.toMoney();

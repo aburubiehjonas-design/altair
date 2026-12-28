@@ -717,7 +717,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout",
+      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout|en justice",
     ),
     dit: VIOLENTE,
   },

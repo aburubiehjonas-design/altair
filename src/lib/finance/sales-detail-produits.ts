@@ -11,7 +11,7 @@ import {
   V2_MISSING,
   keysOf,
   pct2,
-  type DetailLineInput,
+  type AnalysisLineInput,
   type Fig,
   type ProductRow,
 } from "./sales-detail-commun";
@@ -33,7 +33,7 @@ type Acc = {
 };
 
 /** Ventes de chaque produit, par nom sans accents ni majuscules. */
-function collect(src: readonly DetailLineInput[]) {
+function collect(src: readonly AnalysisLineInput[]) {
   const m = new Map<string, Acc>();
   for (const x of src) {
     if (!x.product?.trim()) continue;
@@ -270,8 +270,8 @@ function goneProduct(k: string, v: Product, pf: Fig, prevRel: Reliability) {
 export function productsOf(
   fig: Fig,
   figPrev: Fig | null,
-  ls: readonly DetailLineInput[],
-  prev: readonly DetailLineInput[] | null,
+  ls: readonly AnalysisLineInput[],
+  prev: readonly AnalysisLineInput[] | null,
 ) {
   const cur = collect(ls);
   const before = prev && prev.some((x) => x.product?.trim()) ? collect(prev) : null;

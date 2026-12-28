@@ -3,7 +3,7 @@
  * (DUERP) à relire, action de prévention dépassée. Une seule liste, lue par l'accueil « À faire » et par la cloche. Un contrôle
  * jamais déposé n'est pas rappelé, la page Contrôles le montre déjà, sauf si un moyen de secours daté le demande.
  */
-import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -27,6 +27,7 @@ import {
 import { organisationOuverte } from "@/lib/services/core/access";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, notedControls, registerOverdue } from "./administratif-registre";
+import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
@@ -346,8 +347,8 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
     V = schema.duerpVersions,
     G = schema.registerEntries,
     S = schema.safetyDevices,
-    E = schema.establishments,
-    D = schema.notificationDeliveries;
+    E = schema.establishments;
+  const waiting = await unreadReminders(dbx, "securite_a_jour", now);
   const has = (q: ReturnType<typeof sql>) => sql`exists (${q})`;
   const ests = await dbx
     .select({ id: E.id, org: E.organizationId, name: E.name, modulePacks: schema.organizations.modulePacks })
@@ -366,6 +367,8 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           ),
           has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
           has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
+          // Plus rien à suivre, tout a été retiré : son rappel non lu est à éteindre (C16-323).
+          inArray(E.id, restaurantsRappeles(waiting, "securite")),
           // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
           has(
             sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
@@ -374,31 +377,21 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
       ),
     );
   const suite = chacun("rappels de sécurité");
-  const waiting = await unreadReminders(dbx, "securite_a_jour", now);
   let sent = 0;
   for (const e of ests) {
     await suite.essayer(`établissement ${e.id}`, async () => {
-      const toldThisWeek = async (title: string) =>
-        (
-          await dbx
-            .select({ at: D.createdAt })
-            .from(D)
-            .where(
-              and(
-                eq(D.organizationId, e.org),
-                eq(D.category, "securite_restaurant"),
-                eq(D.title, title),
-                gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
-              ),
-            )
-            .orderBy(desc(D.createdAt))
-            .limit(1)
-        )[0]?.at;
+      const toldThisWeek = (rappel: string, title: string) =>
+        rappelEnvoye(dbx, e.org, {
+          rappel,
+          title,
+          category: "securite_restaurant",
+          since: new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000),
+        });
       const rh = viewOf(e).packs.includes("rh");
       // Un accident se déclare sous 48 heures : il n'attend pas le rappel de la semaine (C06-151).
       const urgent = declareTitle(e.name);
       const stops = rh ? (await stopsToDeclare(e.org, e.id, now, today, dbx)).filter((s) => !s.declared) : [];
-      const told = stops.length ? await toldThisWeek(urgent) : undefined;
+      const told = stops.length ? await toldThisWeek(cleDeRappel("accident", e.id), urgent) : undefined;
       // Un autre accident noté depuis a son propre délai : l'alerte de la semaine ne le couvre pas (C16-170).
       // « C'est déclaré » cliqué par erreur puis retiré : l'alerte était classée « lue », elle repart (C16-282).
       const fresh = told ? stops.filter((s) => (s.reopenedAt ?? s.notedAt) > told) : stops;
@@ -413,6 +406,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
               category: "securite_restaurant",
               kind: "securite_a_jour",
               title: urgent,
+              rappel: cleDeRappel("accident", e.id),
               body: `${stop.reopenedAt ? "Un accident est de nouveau à déclarer." : "Un arrêt pour accident vient d'être noté."} ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.${more ? ` ${pluriel(more, "autre accident attend", "autres accidents attendent")} aussi d'être ${more > 1 ? "déclarés" : "déclaré"}.` : ""}`,
               href: `/administratif/securite?e=${e.id}#a-declarer`,
             });
@@ -423,16 +417,17 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         }
       }
       const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
+      const rappel = cleDeRappel("securite", e.id);
       // Tout est à jour depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
-      if (waiting.some((w) => w.org === e.org && w.title === title)) {
+      if (waiting.some((w) => w.org === e.org && estCeRappel(w, { rappel, title }))) {
         const every = { planDays: PLAN_DAYS_BELL, rh, register: true };
         const readable = (d: AdminDoc) => d.sensitivity !== "restreint";
         if (!(await remindersOf(e.org, e.id, today, { ...every, readable }, dbx)).length) {
-          await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
+          await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title, rappel });
           return;
         }
       }
-      if (await toldThisWeek(title)) return;
+      if (await toldThisWeek(rappel, title)) return;
       // Chacun reçoit ce qu'il peut faire, comme à l'accueil : rapports à déposer pour les documents, registre et document
       // unique pour la conformité (C06-091). Avant, seul le droit sur les documents comptait, pour tout.
       const [papers, safety] = await Promise.all([
@@ -475,12 +470,13 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
       const listed = await ifSomeoneTold(dbx, async (tx) => {
         let last: DispatchResult | null = null,
           reached = false;
-        await settleNotifications(tx, e.org, { kinds: ["securite_a_jour"], title });
+        await settleNotifications(tx, e.org, { kinds: ["securite_a_jour"], title, rappel });
         for (const { who, body, href } of messages) {
           last = await dispatchNotification(tx, e.org, who, {
             category: "securite_restaurant",
             kind: "securite_a_jour",
             title,
+            rappel,
             body,
             href,
           });

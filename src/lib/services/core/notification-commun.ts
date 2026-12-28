@@ -48,6 +48,8 @@ export interface NotificationInput {
   sansDoublon?: boolean;
   /** Parmi les destinataires, ceux qui la gardent dans la cloche seulement (en congé, un collègue présent est prévenu : `leavePlan`). */
   bellOnly?: readonly string[];
+  /** Rappel de la semaine d'un restaurant : sa clé, retrouvée même si le restaurant change de nom (notification-rappel.ts). */
+  rappel?: string;
 }
 export interface DispatchResult {
   inApp: number;

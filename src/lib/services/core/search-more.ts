@@ -3,7 +3,7 @@
  * prestataires, pannes, fiches de poste, avis et groupes. Mêmes règles que `globalSearch`, qui l'appelle : une famille n'est
  * cherchée que si la page du résultat s'ouvre pour ce rôle, dans ses restaurants. Lecture seule.
  */
-import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { DEVICE_KINDS, deviceLabel } from "@/lib/admin/safety";
 import { CONTACT_TRADES, formatPhone, tradeOf } from "@/lib/administratif/directory";
 import { schema, type DB } from "@/lib/db/pool";
@@ -13,6 +13,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { codeSerre } from "@/lib/search/numbers";
 import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
+import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import type { FoundItem, SearchFamily } from "@/lib/services/core/search";
 
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -263,9 +264,45 @@ function fichesDePoste({ dbx, org, ids, q }: Base): MoreFamily {
   };
 }
 
-function pannes({ dbx, org, ids, q }: Base): MoreFamily {
+function pannes({ dbx, org, ids, q }: Base, costs: boolean): MoreFamily {
   const I = schema.maintenanceIssues,
     E = schema.equipment;
+  const P = schema.maintenanceQuotes,
+    F = schema.maintenanceInvoices;
+  const code = codeSerre(q);
+  const meme = (col: SQLWrapper) =>
+    code ? sql`regexp_replace(lower(${col}), '[^a-z0-9]', '', 'g') LIKE ${`%${code}%`}` : undefined;
+  // Le réparateur appelle pour son devis : son nom ou le numéro du papier ouvre la panne (C08-288). Seulement à qui voit les
+  // devis et les factures sur la page de la panne.
+  const piece = costs
+    ? or(
+        exists(
+          dbx
+            .select({ un: sql`1` })
+            .from(P)
+            .where(
+              and(
+                eq(P.issueId, I.id),
+                eq(P.organizationId, org),
+                or(contientMots([P.repairer, P.quoteRef], q), meme(P.quoteRef)),
+              ),
+            ),
+        ),
+        exists(
+          dbx
+            .select({ un: sql`1` })
+            .from(F)
+            .where(
+              and(
+                eq(F.issueId, I.id),
+                eq(F.organizationId, org),
+                isNull(F.cancelledAt),
+                or(contientMots([F.repairer, F.invoiceNumber], q), meme(F.invoiceNumber)),
+              ),
+            ),
+        ),
+      )
+    : undefined;
   return {
     key: "pannes",
     label: "Pannes",
@@ -286,7 +323,7 @@ function pannes({ dbx, org, ids, q }: Base): MoreFamily {
             and(
               eq(I.organizationId, org),
               inArray(I.establishmentId, ids),
-              contientMots([I.title, I.description, E.name], q),
+              or(contientMots([I.title, I.description, E.name], q), piece),
             ),
           )
           // Ce qui reste à réparer d'abord, puis les plus récentes.
@@ -388,7 +425,7 @@ export function moreFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearch):
     ...(can("finance.view") ? [facturesPennylane(b)] : []),
     ...(can("bank.view") ? [operationsDeBanque(b)] : []),
     ...(can("compliance.view") ? [annuaire(b), moyensDeSecours(b), fichesDePoste(b)] : []),
-    ...(can("maintenance.view") ? [pannes(b)] : []),
+    ...(can("maintenance.view") ? [pannes(b, seesRepairCosts(ctx))] : []),
     ...(can("reviews.view") ? [avisClients(b)] : []),
     ...(can("reservations.view") ? [groupes(b)] : []),
   ];
