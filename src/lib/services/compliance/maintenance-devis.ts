@@ -348,7 +348,7 @@ export async function withdrawQuote(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "maintenance.manage");
-  const why = motifSaisi(input.reason).slice(0, 480);
+  const why = motifSaisi(input.reason).slice(0, 500);
   if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi ce devis est retiré.");
   const q = await loadQuote(ctx, input.id, dbx);
   const issue = await getIssue(ctx, q.issueId, dbx);

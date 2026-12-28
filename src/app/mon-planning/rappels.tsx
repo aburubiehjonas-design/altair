@@ -20,6 +20,26 @@ export function ServiceEnCours({ night }: { night: Awaited<ReturnType<typeof myP
   );
 }
 
+/** Invité avant son arrivée : la date de début, et le chemin vers cette semaine-là (tour 153). */
+export function ArriveeProchaine({ day }: { day: string }) {
+  const label = new Date(`${day}T12:00:00Z`)
+    .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    .replace(/ 1 /, " 1er ");
+  return (
+    <Link
+      href={`/mon-planning?date=${day}`}
+      className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm"
+      data-arrivee
+    >
+      <span>
+        <span className="block font-semibold text-fg">Vous commencez le {label}</span>
+        <span className="block text-xs text-muted">Voir cette semaine-là</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+    </Link>
+  );
+}
+
 /** Périodes envoyées à signer par le responsable (v0.272). */
 export function PlanningsASigner({ toSign }: { toSign: Awaited<ReturnType<typeof myPendingSignatures>> }) {
   return (

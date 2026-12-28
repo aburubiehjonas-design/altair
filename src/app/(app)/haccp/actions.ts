@@ -82,6 +82,7 @@ import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { siPersonne } from "@/lib/notify/prevenu";
+import { phraseReleves } from "@/lib/haccp/ton-reponse";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asOptionalText, asText } from "@/lib/web/action-args";
 import { str } from "@/app/(app)/haccp/champ";
@@ -115,7 +116,7 @@ export async function submitRoundAction(
     return {
       ok: true,
       retry: false,
-      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte${r.told ? " et responsables prévenus" : ""}` : ", tous conformes"}.${note}${"refused" in r && r.refused ? ` ${r.refused.map((x) => x.reason).join(", ")} : non enregistré.` : ""}`,
+      message: `${phraseReleves(r.count, r.nonConform, "told" in r && !!r.told, !!r.duplicates)}${note}${"refused" in r && r.refused ? ` ${r.refused.map((x) => x.reason).join(", ")} : non enregistré.` : ""}`,
     };
   } catch (e) {
     const f = toError(e);

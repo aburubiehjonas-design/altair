@@ -431,7 +431,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // La page se réaffiche après l'enregistrement des mentions (nouveau nom du représentant) : un tracé fait pendant ce
     // réaffichage était perdu sur la CI. On attend la page stable, et on retrace au plus 3 fois si l'envoi n'aboutit pas.
     await p.locator('[data-fiche-tabs] [data-tab="signature"]').click();
-    const saved = p.getByText(/Signature enregistrée : elle sera apposée/);
+    const saved = p.getByText(/Signature enregistrée\s: elle sera apposée/);
     for (let attempt = 1; ; attempt++) {
       await p.waitForLoadState("networkidle");
       const pad = p.getByRole("img", { name: /Signature de Direction Démo/ });
@@ -612,7 +612,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         );
         await m.locator("form", { has: m.locator("#ab-start") }).evaluate((f) => f.requestSubmit());
       }
-      await m.getByText(/Demande envoyée à votre responsable : /).waitFor();
+      await m.getByText(/Demande envoyée à votre responsable\s: /).waitFor();
       await shot(m, "28-salarie-profil");
       // Messagerie entre membres retirée (v0.192) : la page n'existe plus et aucun onglet n'y mène.
       await m.goto(BASE + "/messages");
@@ -642,7 +642,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.getByRole("button", { name: "Arrivée" }).click();
       await m
         .locator("[data-qr-done]")
-        .getByText(/pointage « Arrivée » enregistré/)
+        .getByText(/pointage «\sArrivée\s» enregistré/)
         .waitFor();
       // Le parcours 13 pointe de nouveau ce salarié : le serveur refuse deux pointages à moins d'une minute.
       state.lastPunchAt = Date.now();

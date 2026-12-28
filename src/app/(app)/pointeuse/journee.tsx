@@ -7,6 +7,7 @@ import {
   fmtMinutes,
   lateLabel,
   parisHHMM,
+  repeatedPending,
   type ClockKind,
 } from "@/lib/team/clock";
 import { ActionForm } from "@/components/ui/action-form";
@@ -30,6 +31,7 @@ function Etat({ r, day, today }: { r: Ligne; day: string; today: string }) {
 
 /** Pointages d'un salarié : les mêmes dans le tableau (ordinateur) et dans les cartes (téléphone). */
 function Pointages({ r, photos, canManage }: { r: Ligne; photos: Tableau["photos"]; canManage: boolean }) {
+  const repeated = repeatedPending(r.events);
   return (
     <ul className="space-y-1">
       {r.events.map((e) => (
@@ -45,6 +47,11 @@ function Pointages({ r, photos, canManage }: { r: Ligne; photos: Tableau["photos
             </Badge>
           )}
           {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
+          {repeated.has(e.id) && (
+            <span className="basis-full text-warning" data-pointage-double>
+              Déjà pointé par ailleurs ? Annulez-le.
+            </span>
+          )}
           {canManage && photos.includes(e.id) && (
             <a
               href={`/pointeuse/photo/${e.id}`}

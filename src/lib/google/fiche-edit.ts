@@ -477,6 +477,15 @@ export function buildFichePatch(
           };
         }),
       };
+      // Une nuit qui déborde sur l'ouverture du lendemain : Google refuse tout sans dire quel jour.
+      for (const d of days) {
+        if (d.closed || d.close === "00:00" || d.close > d.open) continue;
+        const next = days.find((x) => !x.closed && x.date === addDay(d.date) && x.open < d.close);
+        if (next)
+          throw new GoogleError(
+            `${d.date} : la fermeture à ${d.close} déborde sur l'ouverture du lendemain (${next.open}), corrigez les heures.`,
+          );
+      }
       updateMask.push("specialHours");
     }
   }

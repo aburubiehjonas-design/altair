@@ -67,7 +67,7 @@ const RESERVE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
 
 /** Compliment dans chaque langue : une phrase qui en contient un n'est pas lue comme un reproche à 4 ou 5 ★ (tour 80). */
 const PRAISE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
-  es: /buen|rico|espectac|riqu|excelen|perfect|genial|encant|deli[cz]|gracias|recom|amab|atent|maravill|estupend|increib|mejor|fantast|agrad|simpat|bien\b|(?<!dis)gust|cuidad|repet|volver|especial|calidad|super/,
+  es: /buen|rico|espectac|riqu|excelen|perfect|genial|encant|deli[cz]|gracias|recom|amab|atent|maravill|estupend|increib|mejor|fantast|agrad|simpat|bien\b|(?<!dis)gust|cuidad|repet|(?<!de)volver|especial|calidad|super/,
   pt: /\bbo[ma]\b|\bbons\b|\bboas\b|otim|excelen|perfeit|ador|deli[cz]|obrigad|recom|simpat|atenci|maravilh|incriv|melhor|fantast|agrad|\bbem\b|(?<!des)gost|cuidad|voltar|qualidade|super/,
   it: /buon|ottim|eccellen|perfett|grazie|consigli|gentil|squisit|delizi|meravigli|fantast|miglior|(?<!s)piac|\bbell[oaie]|\bbene\b|cortes|disponibil|attent|torner|qualita|super/,
   de: /\bgut|lecker|super|perfekt|toll|ausgezeichnet|empfehl|freundlich|\bnett|dank|wunderbar|beste(?!ll)|fantast|schon\b|hervorragend|gern|genial|aufmerksam|liebe|klasse|qualitat|kostlich/,
@@ -105,3 +105,9 @@ export function graveAbroad(text: string, rating: number, language: ReplyLanguag
     .split(/[.!?;\n。！？؟]+/)
     .some((s) => !PRAISE_ABROAD[language]?.test(s.replace(NO_PRAISE, " ")) && told(s.replace(HARMLESS, " ")));
 }
+
+/** Phrase qui contient un compliment, dans la langue reconnue ; null si cette langue n'a pas sa propre liste. */
+export const praisedAbroad = (sentence: string, language: ReplyLanguage | null): boolean | null => {
+  const praise = language && PRAISE_ABROAD[language];
+  return praise ? praise.test(sentence.replace(NO_PRAISE, " ")) : null;
+};
