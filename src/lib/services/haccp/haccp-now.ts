@@ -3,6 +3,7 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { aLieu } from "@/lib/format/lieu";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
@@ -42,7 +43,7 @@ export type DaySettings = {
 };
 
 async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettings> {
-  const [r] = await dbx.select().from(S).where(eq(S.establishmentId, establishmentId));
+  const r = await reglagesJour(dbx, establishmentId);
   return r
     ? {
         readingTimes: normalizeTimes(r.readingTimes ?? []),

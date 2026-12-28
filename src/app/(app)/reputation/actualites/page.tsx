@@ -12,9 +12,22 @@ import { CLOSED_THAT_DAY } from "@/lib/services/marketing/social-insights";
 import { announcesClosure } from "@/lib/social/deja-dit";
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { requestNow } from "@/lib/request-now";
-import { addDaysIso, frLongDay, LATE_APPROVAL_CONFIRM } from "@/lib/social/rules";
-import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
-import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
+import { addDaysIso, frLongDay } from "@/lib/social/rules";
+import {
+  EDITABLE,
+  LATE_NEWS_CONFIRM,
+  TOPIC_LABELS,
+  sourceLabel,
+  statusInfo,
+  type GooglePostStatus,
+} from "@/lib/google-posts/rules";
+import { NOTHING_HELP, nothingToTell } from "@/lib/services/marketing/google-posts-commun";
+import {
+  accessState,
+  googlePostNothingToTell,
+  groupBlocked,
+  publishReadiness,
+} from "@/lib/services/marketing/google-posts-reglages";
 import {
   OUTSIDE_MAX,
   QUEUE_MAX,
@@ -103,7 +116,7 @@ function PostCard({
       )}
       {late && (
         <p className="mt-1 text-xs font-medium text-warning" data-gpost-late>
-          Heure passée : validée, elle part tout de suite.
+          Heure passée : validée, elle part dans les 15 minutes, entre 8 h et 22 h.
         </p>
       )}
       {closed && !(p.status === "brouillon" && p.lastError) && (
@@ -126,7 +139,7 @@ function PostCard({
             hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
-            confirm={late ? LATE_APPROVAL_CONFIRM : undefined}
+            confirm={late ? LATE_NEWS_CONFIRM : undefined}
             buttonClass={small}
             className="space-y-0"
           />
@@ -234,6 +247,11 @@ export default async function GooglePostsPage({
   const problems = queue.filter(isStoppedGooglePost);
   // Échec passager : ALTAIR réessaie seul, rien à corriger.
   const retrying = queue.filter((p) => p.status === "echec" && p.nextAttemptAt);
+  // Rien de prévu alors que le rythme est choisi : l'écran redemandait de le choisir, sans dire que les sources n'ont rien donné.
+  const rhythm =
+    posts.length === 0 && scope.establishmentIds.length === 1
+      ? await googlePostNothingToTell(s.ctx, scope.establishmentIds[0]!)
+      : null;
   const freeDays = days.filter((d) => !posts.some((p) => p.day === d));
   return (
     <>
@@ -325,12 +343,16 @@ export default async function GooglePostsPage({
           action={
             manage ? (
               <Link href={`/reputation/actualites/reglages${q}`} className="text-sm text-accent hover:underline">
-                Choisir le rythme des actualités
+                {rhythm?.enabled ? "Voir le rythme et les sources" : "Choisir le rythme des actualités"}
               </Link>
             ) : undefined
           }
         >
-          {manage ? (
+          {rhythm?.day ? (
+            `${nothingToTell(rhythm.day, today)} ${NOTHING_HELP}`
+          ) : rhythm?.enabled ? (
+            "Le rythme est choisi : ALTAIR prépare chaque actualité vers 6 h du matin, quelques jours avant sa sortie."
+          ) : manage ? (
             <>
               Choisissez les jours (ou le nombre par semaine) : ALTAIR prépare chaque actualité quelques heures avant,
               avec l&apos;IA si elle est activée, sinon avec ses modèles.

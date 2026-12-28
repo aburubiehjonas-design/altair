@@ -1,5 +1,5 @@
 import { chacun } from "@/lib/ops/chacun";
-import { and, eq, inArray, lt, isNull, isNotNull, gte, sql, or, ne, desc } from "drizzle-orm";
+import { and, eq, inArray, lt, isNull, isNotNull, gte, sql, ne, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission, canAccessEstablishment } from "@/lib/auth/permissions";
 import { encryptionAvailable, open } from "@/lib/auth/secret-box";
@@ -17,7 +17,6 @@ import {
   CTA_LABELS,
   parseAiSuggestion,
   postProblems,
-  slotsFor,
   pickSource,
   type GooglePostStatus,
   isHttpsUrl,
@@ -49,10 +48,12 @@ import {
   S,
   PREPARER_GONE,
   liveBookingLink,
-  SETTINGS_RHYTHM_CHANGED,
   V,
   newToken,
   M,
+  dayTaken,
+  liveSlot,
+  slotsToPrepare,
 } from "@/lib/services/marketing/google-posts-commun";
 import { photoQueue, photoImage, renderImage, photoUsable } from "@/lib/services/marketing/google-posts-visuels";
 
@@ -448,57 +449,25 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
         st.autopublish &&
         !st.pausedReason &&
         !!(await activeCtx(st.enabledBy, st.organizationId, st.establishmentId, dbx));
-      // Une passe par jour : un créneau est préparé à la dernière passe qui précède « créneau − lead_hours », donc au moins
-      // lead_hours avant lui (prochaine passe : demain 6 h, Paris).
-      const nextRun = parisInstant(addDaysIso(today, 1), "06:00").getTime();
-      const slots = slotsFor(
-        {
-          scheduleMode: st.scheduleMode as "weekdays" | "per_week",
-          weekdays: st.weekdays,
-          perWeek: st.perWeek,
-          postTime: st.postTime,
-        },
-        today,
-        10,
-      ).filter((t) => t.getTime() > now.getTime() && t.getTime() - st.leadHours * 3_600_000 <= nextRun);
+      const slots = slotsToPrepare(st, now);
       if (slots.length) {
         const info = await estInfo(st.organizationId, st.establishmentId, now, dbx);
         const words = await forbiddenFor(ctx, st.establishmentId, dbx);
         const drinks = await menuDrinks(st.organizationId, dbx);
         const defaultCtaUrl = await liveBookingLink(st.defaultCtaUrl, st.organizationId, st.establishmentId, dbx);
-        // Annulées par un changement de rythme : ni leur source ni leur jour ne sont « pris ».
-        const live = sql`NOT (${P.status} = 'annule' AND ${P.lastError} IS NOT DISTINCT FROM ${SETTINGS_RHYTHM_CHANGED})`;
         const used = new Set(
           (
             await dbx
               .select({ source: P.source, key: P.sourceKey })
               .from(P)
-              .where(and(eq(P.establishmentId, st.establishmentId), isNotNull(P.sourceKey), live))
+              .where(and(eq(P.establishmentId, st.establishmentId), isNotNull(P.sourceKey), liveSlot))
           ).map((r) => `${r.source}|${r.key}`),
         );
         for (const slot of slots) {
           // Une seule actualité par établissement et par jour (Paris) : un brouillon déplacé, une actualité saisie à la main ou une
           // actualité écartée par une personne occupent leur jour, qui n'est pas rempli de nouveau.
           const day = parisDay(slot);
-          const [taken] = await dbx
-            .select({ id: P.id })
-            .from(P)
-            .where(
-              and(
-                eq(P.establishmentId, st.establishmentId),
-                live,
-                sql`NOT (${P.status} = 'annule' AND ${P.source} = 'manuel')`,
-                or(
-                  and(
-                    gte(P.scheduledFor, parisInstant(day, "00:00")),
-                    lt(P.scheduledFor, parisInstant(addDaysIso(day, 1), "00:00")),
-                  ),
-                  eq(P.scheduledFor, slot),
-                ),
-              ),
-            )
-            .limit(1);
-          if (taken) continue;
+          if (await dayTaken(st.establishmentId, slot, dbx)) continue;
           const candidates = (await gatherFacts(ctx, st, parisDay(slot), now, dbx, used)).filter(
             (f) => !used.has(`${f.source}|${f.key}`),
           );

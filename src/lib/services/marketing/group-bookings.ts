@@ -347,6 +347,24 @@ export interface GroupListItem {
   lastChange: string | null;
   hasPdf: boolean;
   cancelledAt: Date | null;
+  /** Le Club ne le montre plus, sans l'avoir annulé : jour de la dernière lecture où il y était. */
+  goneSince: Date | null;
+}
+
+/** Une lecture incomplète du Club ne suffit pas : le groupe manque depuis au moins un jour de lectures réussies. */
+const GONE_HOURS = 24;
+/**
+ * Groupe à venir que le Club ne montre plus, ni au planning ni aux annulations (C04-381). La date de dernière lecture était
+ * gardée sans être dite nulle part : ses couverts restaient au planning jusqu'au jour dit. ALTAIR prévient, il n'annule rien.
+ */
+function goneSince(
+  g: { state: string; day: string; origin: string; source: string; lastSeenAt: Date | null },
+  read: { status: string; lastSyncAt: Date | null } | null,
+  today: string,
+) {
+  if (g.source !== CLUB_PROVIDER || g.origin !== "compte" || g.state === "annulee" || g.day < today) return null;
+  if (read?.status !== "connected" || !read.lastSyncAt || !g.lastSeenAt) return null;
+  return read.lastSyncAt.getTime() - g.lastSeenAt.getTime() > GONE_HOURS * 3_600_000 ? g.lastSeenAt : null;
 }
 
 /** Groupes à venir (et annulés des 30 derniers jours de mise à jour) d'un établissement. Totaux seulement avec reservations.manage. */
@@ -377,6 +395,9 @@ export async function listGroupBookings(
       totalTtc: G.totalTtc,
       unseen: G.unseen,
       cancelledAt: G.cancelledAt,
+      origin: G.origin,
+      source: G.source,
+      lastSeenAt: G.lastSeenAt,
       hasPdf: sql<boolean>`${G.pdf} is not null`,
       lastChange: sql<
         string | null
@@ -385,8 +406,10 @@ export async function listGroupBookings(
     .from(G)
     .where(and(eq(G.organizationId, ctx.organizationId), eq(G.establishmentId, establishmentId), gte(G.day, today)))
     .orderBy(asc(G.day), asc(G.time));
-  const items: GroupListItem[] = rows.map((r) => ({
+  const read = rows.length ? await connectionOf(dbx, ctx.organizationId, establishmentId) : null;
+  const items: GroupListItem[] = rows.map(({ origin, source, lastSeenAt, ...r }) => ({
     ...r,
+    goneSince: goneSince({ ...r, origin, source, lastSeenAt }, read, today),
     state: r.state as ClubGroup["state"],
     totalTtc: prices ? money2(r.totalTtc) : null,
   }));
@@ -457,6 +480,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     hasPdf: r.hasPdf,
     pdfName: r.pdfName,
     clubRead,
+    goneSince: goneSince(r, await connectionOf(dbx, ctx.organizationId, r.establishmentId), todayParis()),
     cancelledAt: r.cancelledAt,
     updatedAt: r.updatedAt,
     prices,

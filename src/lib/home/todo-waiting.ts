@@ -102,6 +102,8 @@ export interface MarketingWaiting {
   toBook?: { count: number; firstDay: string | null; href: string } | null;
   /** Groupes du Club un jour noté fermé (C04-321). */
   groupsClosed?: { count: number; firstDay: string | null; href: string } | null;
+  /** Groupes à venir retirés du site du Club sans annulation (C04-381) : `href` à la fiche s'il est seul. */
+  groupsGone?: { count: number; firstDay: string | null; href: string } | null;
   /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
   xhs: number;
 }
@@ -141,6 +143,23 @@ function joursFermes(w: MarketingWaiting, place: Place): TodoTask[] {
           detail: `le ${dayMonth(w.groupsClosed.firstDay)}, prévenir le Club`,
           href: w.groupsClosed.href,
           action: "Prévenir",
+        },
+      ),
+    );
+  if (w.groupsGone?.count && w.groupsGone.firstDay)
+    out.push(
+      line(
+        "marketing-groupes-disparus",
+        w.groupsGone.count,
+        { one: "Groupe retiré", many: "Groupes retirés", end: " du site du Club" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 5 * w.groupsGone.count,
+          detail: `le ${dayMonth(w.groupsGone.firstDay)}, vérifier avec le Club`,
+          href: w.groupsGone.href,
+          action: "Vérifier",
         },
       ),
     );

@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, gte, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
-import { PUBLISH_HOURS } from "@/lib/google/publishing";
-import { isHHMM } from "@/lib/social/rules";
+import { OUT_OF_HOURS, PUBLISH_HOURS } from "@/lib/google/publishing";
+import { slotsFor } from "@/lib/google-posts/rules";
+import { addDaysIso, frLongDay, isHHMM, parisDay, parisInstant } from "@/lib/social/rules";
 import { trackedBookingLink } from "@/lib/services/reservations/booking-channels";
 import { notify } from "@/lib/services/core/feedback";
 import { reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
@@ -25,6 +26,10 @@ export const AWAITING_GOOGLE =
 /** Réglages enregistrés par une personne partie ou sans droit sur les avis : ses droits servent à la préparation. */
 export const PREPARER_GONE =
   "La personne qui a enregistré ces réglages n'a plus accès aux avis de cet établissement : enregistrez-les de nouveau pour que la préparation reprenne.";
+/** Jour du rythme resté vide : aucune source cochée n'avait de donnée (rien n'est inventé). */
+export const nothingToTell = (day: string, today: string) =>
+  `Rien de préparé pour ${frLongDay(day, today)} : les sources cochées n'ont rien donné pour ce jour.`;
+export const NOTHING_HELP = "Ajoutez une photo, cochez une autre source ou écrivez l'actualité vous-même.";
 /** Annulations par les réglages (le créneau peut alors être préparé de nouveau). */
 export const SETTINGS_RHYTHM_CHANGED =
   "Rythme des actualités modifié : créneau qui ne correspond plus, annulée sans être publiée.";
@@ -32,6 +37,58 @@ export const SETTINGS_RHYTHM_CHANGED =
 export const MAX_LATE_HOURS = 24;
 export const AWAITING_API =
   "En attente d'accès Google : l'accès aux API Business Profile n'est pas encore accordé par Google (quota 0). Nouvel essai dans 6 heures.";
+
+/** Annulées par un changement de rythme : ni leur source ni leur jour ne sont « pris ». */
+export const liveSlot = sql`NOT (${P.status} = 'annule' AND ${P.lastError} IS NOT DISTINCT FROM ${SETTINGS_RHYTHM_CHANGED})`;
+
+/**
+ * Une seule actualité par établissement et par jour (Paris) : un brouillon déplacé, une actualité saisie à la main ou une
+ * actualité écartée par une personne occupent leur jour, qui n'est pas rempli de nouveau.
+ */
+export async function dayTaken(establishmentId: string, slot: Date, dbx: DB): Promise<boolean> {
+  const day = parisDay(slot);
+  const [taken] = await dbx
+    .select({ id: P.id })
+    .from(P)
+    .where(
+      and(
+        eq(P.establishmentId, establishmentId),
+        liveSlot,
+        sql`NOT (${P.status} = 'annule' AND ${P.source} = 'manuel')`,
+        or(
+          and(
+            gte(P.scheduledFor, parisInstant(day, "00:00")),
+            lt(P.scheduledFor, parisInstant(addDaysIso(day, 1), "00:00")),
+          ),
+          eq(P.scheduledFor, slot),
+        ),
+      ),
+    )
+    .limit(1);
+  return !!taken;
+}
+
+/**
+ * Créneaux à préparer par la passe de ce moment. Une passe par jour : un créneau est préparé à la dernière passe qui précède
+ * « créneau − lead_hours », donc au moins lead_hours avant lui (prochaine passe : demain 6 h, Paris).
+ */
+export function slotsToPrepare(
+  st: Pick<typeof S.$inferSelect, "scheduleMode" | "weekdays" | "perWeek" | "postTime" | "leadHours">,
+  now: Date,
+): Date[] {
+  const today = parisDay(now);
+  const nextRun = parisInstant(addDaysIso(today, 1), "06:00").getTime();
+  return slotsFor(
+    {
+      scheduleMode: st.scheduleMode as "weekdays" | "per_week",
+      weekdays: st.weekdays,
+      perWeek: st.perWeek,
+      postTime: st.postTime,
+    },
+    today,
+    10,
+  ).filter((t) => t.getTime() > now.getTime() && t.getTime() - st.leadHours * 3_600_000 <= nextRun);
+}
 
 /* ──────────────── Réglages ──────────────── */
 
@@ -42,7 +99,7 @@ export const hhmm = z
   // Hors de cette plage, l'actualité du jour attendrait le lendemain et expirerait sans jamais partir.
   .refine(
     (v) => !isHHMM(v) || (Number(v.slice(0, 2)) >= PUBLISH_HOURS.from && Number(v.slice(0, 2)) < PUBLISH_HOURS.to),
-    "Les actualités partent entre 8 h et 22 h : choisissez une heure dans cette plage.",
+    OUT_OF_HOURS,
   );
 export const bool = z
   .union([z.boolean(), z.literal("on"), z.literal("")])

@@ -16,6 +16,7 @@ import { menuCategories } from "./menu-categories";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";
 import { ModuleChooser } from "./module-chooser";
+import { tabletsByPack } from "@/lib/services/account/tablets";
 import { reservationsAVenir } from "@/lib/services/reservations/a-venir";
 import { chooserSummary } from "@/lib/services/account/module-packs";
 import { homeSetup } from "@/lib/services/steering/home-setup";
@@ -92,6 +93,9 @@ export default async function Dashboard({
     canManageModules && sp.modules === "1" && view.packs.includes("marketing")
       ? await reservationsAVenir(s0.ctx).catch(logged("accueil-reservations", 0))
       : 0;
+  // … et les tablettes que ce choix arrêterait (C07-189).
+  const tablettes =
+    canManageModules && sp.modules === "1" ? await tabletsByPack(s0.ctx).catch(logged("accueil-tablettes", {})) : {};
   const showSetup = !!setup && !hidden.has("mise-en-place") && setupNeeded(setup.steps);
   const progress = showSetup ? setupProgress(setup.steps) : null;
   const withFigures = canSeeHomeFigures(s0.ctx, view.packs) && ids.length > 0;
@@ -131,6 +135,7 @@ export default async function Dashboard({
       canManage={canManageModules}
       manageOpen={sp.modules === "1"}
       reservations={reservations}
+      tablettes={tablettes}
       hidden={hidden}
       displayOpen={sp.affichage === "1"}
       display={<DisplayForm hidden={hidden} withFigures={withFigures} />}

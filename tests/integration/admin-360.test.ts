@@ -153,7 +153,7 @@ describe("comptes de tous les restaurants", () => {
     await expect(sendAccountResetLink(A.userId, "pas-un-id", META)).rejects.toBeInstanceOf(PlatformActionError);
     await expect(unlockAccount(A.userId, crypto.randomUUID(), META)).rejects.toBeInstanceOf(PlatformActionError);
     // Aucune boîte d'envoi dans ce test : rien ne part, et l'écran le dit.
-    expect(await sendAccountResetLink(A.userId, R.userId, META)).toEqual({ sent: false });
+    expect(await sendAccountResetLink(A.userId, R.userId, META)).toMatchObject({ sent: false });
     expect(await audits("platform.account_reset_link")).toEqual([
       { org: R.org.id, before: null, after: { emailed: false } },
     ]);

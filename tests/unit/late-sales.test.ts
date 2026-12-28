@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { emptyOpenDays, lateSalesNotice, missingSales, salesHoles, salesHolesNotice } from "@/lib/home/late-sales";
+import {
+  emptyOpenDays,
+  holesOf,
+  lateSalesNotice,
+  missingSales,
+  salesHoles,
+  salesHolesNotice,
+  salesRhythm,
+} from "@/lib/home/late-sales";
 import type { DailyActual } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -52,6 +60,19 @@ describe("trous au milieu des ventes (C19-127, C19-128)", () => {
     ]);
     const noted = ["25", "26", "27", "28"].map((d) => ({ establishmentId: "a", date: `2026-11-${d}` }));
     expect(salesHoles(holed, ["a"], { from: "2026-11-01", to: "2026-12-10" }, noted)).toEqual([]);
+  });
+
+  it("rythme calculé une fois : mêmes trous, mois par mois, que l'année relue à chaque fois (tour 110)", () => {
+    const holed = [...without("2026-11-10", "2026-11-14"), sale("b", "2026-11-12")];
+    const rhythm = salesRhythm(holed.filter((r) => r.establishmentId === "a").map((r) => r.date));
+    for (const period of [
+      { from: "2026-10-01", to: "2026-10-31" },
+      { from: "2026-11-01", to: "2026-11-30" },
+      dec("2026-12-31"),
+    ])
+      expect(holesOf("a", rhythm, period, [])).toEqual(salesHoles(holed, ["a"], period, []));
+    expect(holesOf("a", rhythm, { from: "2026-11-01", to: "2026-11-30" }, [])).toHaveLength(1);
+    expect(holesOf("a", salesRhythm([]), dec("2026-12-31"), [])).toEqual([]);
   });
 
   it("deux trous séparés par une vente restent deux trous trop courts ; les ventes en retard ne sont pas un trou", () => {

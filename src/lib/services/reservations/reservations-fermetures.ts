@@ -2,6 +2,7 @@
  * Jours fermés ailleurs mais encore réservables en ligne (C04-291). Des congés notés dans HACCP arrêtaient les tâches et les
  * publications, pas la page de réservation : des clients réservaient un restaurant fermé. Seule la fiche Google était comparée.
  */
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -92,18 +93,14 @@ export async function closedWeekdaysBookable(
 ): Promise<number[]> {
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const H = schema.haccpDaySettings;
-  const [online, services, [haccp]] = await Promise.all([
+  const [online, services, haccp] = await Promise.all([
     getOnlineSettings(ctx, establishmentId, dbx),
     listServices(ctx, establishmentId, dbx),
-    dbx
-      .select({ closed: H.closedWeekdays })
-      .from(H)
-      .where(and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId))),
+    reglagesJour(dbx, establishmentId),
   ]);
-  if (!online.enabled || !Array.isArray(haccp?.closed)) return [];
+  if (!online.enabled || !Array.isArray(haccp?.closedWeekdays)) return [];
   // HACCP compte de 0 (lundi) à 6 (dimanche), les services de 1 à 7.
-  return haccp.closed
+  return haccp.closedWeekdays
     .map((d) => d + 1)
     .filter((d) => services.some((s) => s.active && s.weekdays.includes(d)))
     .sort((a, b) => a - b);
@@ -111,11 +108,7 @@ export async function closedWeekdaysBookable(
 
 /** Congés et travaux notés, encore à venir : dit si un jour est fermé. Null quand il n'y en a pas. */
 async function notedClosures(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
-  const H = schema.haccpDaySettings;
-  const [st] = await dbx
-    .select({ closures: H.closures, openOn: H.openOn, openDays: H.openDays })
-    .from(H)
-    .where(and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId)));
+  const st = await reglagesJour(dbx, establishmentId);
   if (!st?.closures.some((c) => c.to >= today)) return null;
   return (day: string) => openFromSettings({ ...st, closed: null }, day) === false;
 }

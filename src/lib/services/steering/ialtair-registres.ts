@@ -7,6 +7,7 @@ import { addDaysIso } from "@/lib/reports/period";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { IntentionId } from "@/lib/ialtair/intentions";
 import { lotCherche, produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
+import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
 import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listCorrectiveActions, openGaps } from "@/lib/services/haccp/haccp-corrective";
@@ -21,10 +22,12 @@ import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/s
 import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
 import * as controle from "@/lib/services/steering/ialtair-registres-controle";
 import * as equipe from "@/lib/services/steering/ialtair-registres-equipe";
+import * as nommes from "@/lib/services/steering/ialtair-registres-nommes";
 import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
 import type { Cloture, Echange } from "@/lib/services/steering/ialtair-echange";
 import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { temperatures } from "@/lib/services/steering/ialtair-hygiene";
+import { haccp } from "@/lib/services/steering/ialtair-terrain";
 
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
@@ -98,17 +101,55 @@ async function ecarts(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Les écarts clos cette semaine » : à la date de clôture, sur 30 jours sans date écrite (C01-412). */
+async function ecartsClos(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -30), to: d.today };
+  const lignes = await listCorrectiveActions(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    { status: "closes", limit: ECARTS_LUS },
+  );
+  const xs = lignes.filter(({ action: a }) => {
+    const le = serviceDay(a.closedAt!);
+    return le >= p.from && le <= p.to;
+  });
+  // La liste s'arrête aux clôtures les plus récentes : au-delà, le nombre est un minimum.
+  const plus = lignes.length === ECARTS_LUS && serviceDay(lignes.at(-1)!.action.closedAt!) >= p.from ? "Au moins " : "";
+  return blocChiffres("haccp", d, null, {
+    titre: "Écarts clos",
+    texte: xs.length
+      ? `${plus}${pluriel(xs.length, "écart clos", "écarts clos")} : ${periodeTexte(p)}.`
+      : `Aucun écart n'a été clos : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › actions correctives"],
+    ...lignesDe(
+      xs.map(({ action: a, establishmentName }) => [
+        avecSite(d, establishmentName, a.title),
+        correctiveSourceLabel(a.source),
+        frDate(a.detectedAt),
+        frDate(a.closedAt!),
+      ]),
+      ["Écart", "Origine", "Constaté le", "Clos le"],
+      "écarts",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/actions-correctives", "Voir les écarts")],
+  });
+}
+
 /** « Quels produits périment aujourd'hui ? » : les entamés, préparations et décongelés étiquetés. */
 async function entames(d: Demande): Promise<Bloc> {
   const xs = (
     await Promise.all(lus(d).map(async (s) => (await openedProductsWatch(d.ctx, s.id, d.now)).map((x) => ({ s, x }))))
   ).flat();
   const n = (etat: string) => xs.filter(({ x }) => x.status === etat).length;
-  const [depasses, ceJour, demain] = [n("depassee"), n("aujourdhui"), n("demain")];
+  const [depasses, ceJour, demain, fermeture] = [n("depassee"), n("aujourdhui"), n("demain"), n("fermeture")];
   const parts = [
     ...(depasses ? [`${pluriel(depasses, "produit")} à jeter, date dépassée`] : []),
     ...(ceJour ? [`${pluriel(ceJour, "produit")} à utiliser aujourd'hui au plus tard`] : []),
     ...(demain ? [`${pluriel(demain, "produit")} pour demain`] : []),
+    ...(fermeture ? [`${pluriel(fermeture, "produit")} pendant la fermeture`] : []),
   ];
   return blocChiffres("haccp", d, null, {
     titre: "Produits entamés et préparations",
@@ -122,7 +163,9 @@ async function entames(d: Demande): Promise<Bloc> {
       xs.map(({ s, x }) => [
         avecSite(d, s.name, x.productionName ?? x.productLabel),
         jour(x.dlc),
-        x.status === "depassee" ? "À jeter" : x.status === "aujourdhui" ? "Dernier jour" : "Demain",
+        { depassee: "À jeter", aujourdhui: "Dernier jour", demain: "Demain", fermeture: "Pendant la fermeture" }[
+          x.status
+        ],
       ]),
       ["Produit", "Date limite", "État"],
       "produits",
@@ -287,14 +330,18 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   const { ctx, vue, l, site, tousSites, today, now } = e;
   // « Où est le lot L-T33 ? » demande le lot lui-même, pas le chemin de la page.
   const numero = lotCherche(e.brut, e.ditBrut);
-  if (l.ordre || (l.ouComment && !numero) || e.personnes?.cites.length) return null;
+  if (l.ordre || (l.ouComment && !numero)) return null;
   if (sujetPermis(ctx, vue.view, "haccp") !== "oui") return null;
   const ferme = (id: IntentionId) => sujetPermis(ctx, vue.view, id) !== "oui";
   // Un cuisinier n'a ni les achats ni les chiffres : « les réceptions », « des alertes ? » lisent alors le HACCP (tour 135).
+  const nom = numero ? null : nommeDansRegistre(e.ditBrut);
+  // Une question sur quelqu'un ne lit ici que sa formation et sa signature.
+  const personne = nom?.quoi === "formation" || nom?.quoi === "signature";
+  if (e.personnes?.cites.length && !personne) return null;
   const lu = registreDemande(e.ditBrut) ?? (ALERTES.test(e.ditBrut) && ferme("anomalies") ? ("ecarts" as const) : null);
   const registre = lu === "receptions" && !ferme("livraisons") ? null : lu;
   const article = registre || numero ? null : produitEtiquete(e.ditBrut);
-  if (!registre && !article && !numero) return null;
+  if (!registre && !article && !numero && !nom) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
   // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
@@ -315,6 +362,8 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   };
   const REPONSES: Record<Registre, () => Promise<Bloc[]>> = {
     ecarts: async () => [await ecarts(d)],
+    clos: async () => [await ecartsClos(d)],
+    a_relever: async () => [await haccp({ ...d, texte: "temperatures", ecrit: "temperatures", periode: null })],
     // Les dates du stock en plus, quand ce module suit des lots et que la personne peut le voir.
     entames: async () => {
       const stock = sujetPermis(ctx, vue.view, "stock") === "oui" ? await datesLimites({ ...d, today }) : null;
@@ -341,10 +390,9 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   };
   const fiche = numero
     ? await controle.lot(d, numero)
-    : article
-      ? await suivis.produit(d, article.nom, article.quoi)
-      : null;
-  if (!registre && !fiche) return null;
+    : ((nom ? await nommes.nomme(d, nom) : null) ??
+      (article ? await suivis.produit(d, article.nom, article.quoi) : null));
+  if (!fiche && (!registre || e.personnes?.cites.length)) return null;
   return c.fin(
     fiche || !registre ? [fiche!] : await REPONSES[registre](),
     ["Que reste-t-il à faire en HACCP aujourd'hui ?"],

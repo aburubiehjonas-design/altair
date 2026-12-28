@@ -26,8 +26,9 @@ export function Echeancier({ p }: { p: CashPosition }) {
                 title={`${d.label} · source : ${d.source}${d.estimated ? " · date ou montant estimé" : ""}`}
               >
                 {d.label}
-                {d.estimated && <span className="text-xs text-muted"> · estimé</span>}
               </span>
+              {/* Hors du libellé coupé : avec un nom long, « estimé » disparaissait et le montant passait pour sûr (C11-170). */}
+              {d.estimated && <span className="shrink-0 text-xs text-muted">estimé</span>}
               <span
                 className={`num font-medium max-sm:ml-auto ${Money.of(d.amount).isNegative() ? "" : "text-success"}`}
               >

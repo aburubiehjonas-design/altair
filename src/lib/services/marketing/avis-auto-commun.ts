@@ -1,5 +1,5 @@
 import { apologyInstead } from "@/lib/reputation/avis-grave";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
 import { type Role } from "@/lib/auth/permissions";
@@ -24,6 +24,28 @@ export class AutopublishError extends DomainError {}
 export const A = schema.reviewAutopublish,
   P = schema.reviewPublications,
   V = schema.reviews;
+/**
+ * Réserve des avis jusqu'à la fin de la transaction, réponse prévue d'abord puis avis, comme l'envoi à Google : deux gestes au
+ * même moment dans l'ordre inverse se bloquaient l'un l'autre, et l'un finissait en « Erreur technique » (C21-263). Rend les
+ * avis encore là : supprimé entre-temps par un collègue, un avis n'y est plus (C21-264).
+ */
+export async function reserverAvis(tx: Tx, organizationId: string, reviewIds: readonly string[]): Promise<Set<string>> {
+  if (!reviewIds.length) return new Set();
+  const ids = [...reviewIds];
+  await tx
+    .select({ id: P.id })
+    .from(P)
+    .where(and(inArray(P.reviewId, ids), eq(P.organizationId, organizationId)))
+    .orderBy(P.reviewId)
+    .for("update");
+  const la = await tx
+    .select({ id: V.id })
+    .from(V)
+    .where(and(inArray(V.id, ids), eq(V.organizationId, organizationId)))
+    .orderBy(V.id)
+    .for("no key update");
+  return new Set(la.map((v) => v.id));
+}
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /**
  * Avis 1 et 2 ★ : relus par une personne tant que le porteur n'a pas coché « Publier toute seule » pour cette note

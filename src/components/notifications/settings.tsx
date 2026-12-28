@@ -38,7 +38,7 @@ export async function NotificationSettings({
       </p>
       <MailAlerts p={p} profile={only ? "/mon-planning/compte" : "/profil"} />
       {/* Avant la liste : au téléphone, activer et essayer l'appareil était tout en bas, après quatre écrans. */}
-      <DevicesCard p={p} employee={!!only} />
+      <DevicesCard p={p} employee={!!only} view={view} />
       <TopicTable topics={topics} sms={p.sms.real} />
       {p.sms.real && <SmsCard provider={p.sms.provider} phone={p.phone} />}
     </>

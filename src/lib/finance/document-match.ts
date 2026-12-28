@@ -159,10 +159,122 @@ function foldLabel(s: string): string {
       .trim()
   );
 }
+/**
+ * Abréviations des bons de livraison et des factures de grossistes (« TOM GRAPPE », « CREME LIQ », « MOZZA ») : sans elles, un
+ * produit bien livré était annoncé manquant, et sa ligne « en plus » (C03-389). Seulement celles qui n'ont qu'un sens.
+ */
+const ABBREVIATIONS: Record<string, string> = {
+  tom: "tomate",
+  toms: "tomate",
+  pdt: "pomme terre",
+  liq: "liquide",
+  mozza: "mozzarella",
+  parm: "parmesan",
+  hle: "huile",
+  ext: "extra",
+  champ: "champignon",
+  champi: "champignon",
+  jbon: "jambon",
+  jamb: "jambon",
+  fil: "filet",
+  pap: "papier",
+  ent: "entier",
+  ecr: "ecreme",
+  jne: "jaune",
+  rge: "rouge",
+  rg: "rouge",
+  blc: "blanc",
+  vrt: "vert",
+  dx: "doux",
+  crm: "creme",
+  frge: "fromage",
+  from: "fromage",
+  choco: "chocolat",
+  choc: "chocolat",
+  surg: "surgele",
+  sce: "sauce",
+  vinaig: "vinaigre",
+  haric: "haricot",
+  pomm: "pomme",
+  saum: "saumon",
+  volail: "volaille",
+};
+const spelledOut = memoize(
+  (s: string): string =>
+    normalizeLabel(s)
+      // « LAIT 1/2 ECREME », « PAIN S/GLUTEN », « CHAMP BRUT » (un champagne) ; « S/VIDE » reste « sous vide ».
+      .replace(/\b1 2 (?=ecr|sel)/g, "demi ")
+      .replace(/\bss? (?=gluten|sucres?\b|alcool)/g, "sans ")
+      .replace(/\bchamp (?=.*\b(?:brut|75 ?cl|magnum)\b)/g, "champagne ")
+      .split(" ")
+      .map((w) => (Object.hasOwn(ABBREVIATIONS, w) ? ABBREVIATIONS[w]! : w))
+      .join(" "),
+  20_000,
+);
+
+/** Ce qui fait deux produits différents même quand presque tous les mots sont les mêmes. */
+interface Traits {
+  color: ReadonlySet<string>;
+  salt: ReadonlySet<string>;
+  fat: ReadonlySet<string>;
+  percent: ReadonlySet<string>;
+  without: ReadonlySet<string>;
+}
+const found = (re: RegExp, text: string): ReadonlySet<string> => new Set([...text.matchAll(re)].map((m) => m[1]!));
+const traits = memoize((s: string): Traits => {
+  const text = spelledOut(s);
+  const without = new Set<string>();
+  // « Faux-filet » n'est pas du « Filet de bœuf ».
+  if (/\bfaux filets?\b/.test(text)) without.add("filet");
+  if (/\b(?:zero|light|sans sucres?)\b/.test(text)) without.add("sucre");
+  if (
+    /\b(?:sans alcool|desalcoolise(?:e|s|es)?)\b/.test(text) ||
+    (/(?:^|[^\d.,])0[.,]0(?!\d)/.test(s) && /\b(?:bieres?|vins?|gin|rhum|heineken|1664)\b/.test(text))
+  )
+    without.add("alcool");
+  if (/\bsans gluten\b/.test(text)) without.add("gluten");
+  if (/\b(?:deca|decafeine)\b/.test(text)) without.add("cafeine");
+  return {
+    color: found(
+      /\b(rouge|blanc|vert|jaune|noir|rose|blond|brun|violet)(?:he|te|e)?s?\b/g,
+      text.replace(/\blabel rouge\b/g, " "),
+    ),
+    salt: found(/\b(doux|sel|sale)\b/g, text.replace(/\bsales?\b/g, "sel")),
+    fat: found(/\b(entier|demi ecreme|ecreme)\b/g, text),
+    percent: new Set(
+      [...s.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?) ?%/g)].map((m) => m[1]!.replace(",", ".")).filter((v) => v !== "100"),
+    ),
+    without,
+  };
+}, 20_000);
+/** Pourcentages comparés comme des nombres : « 82% » et « 82,0% », « 35 % » et « 35,1% MG » disent la même chose. */
+const percentsApart = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size > 0 && b.size > 0 && ![...a].some((x) => [...b].some((y) => new D(x).minus(y).abs().lte("0.5")));
+const apart = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size > 0 && b.size > 0 && ![...a].some((x) => b.has(x));
+/**
+ * Libellés qui se contredisent : « Crème 35 % » et « CREME 15% », « Vin rouge maison » et « VIN BLANC MAISON », « Coca-Cola » et
+ * « COCA COLA ZERO ». Un produit remplacé par un autre à la livraison n'est plus pris pour le bon (C03-390).
+ */
+function contradicts(a: string, b: string): boolean {
+  const x = traits(a),
+    y = traits(b);
+  return (
+    apart(x.color, y.color) ||
+    apart(x.salt, y.salt) ||
+    apart(x.fat, y.fat) ||
+    percentsApart(x.percent, y.percent) ||
+    x.without.size !== y.without.size ||
+    [...x.without].some((w) => !y.without.has(w))
+  );
+}
+/** Note divisée par deux : sous le seuil, sans être nulle (une correspondance choisie à la main reste possible). */
+const checked = (score: number, a: string, b: string): number => (score > 0 && contradicts(a, b) ? score / 2 : score);
+
 /** Mots utiles d'un libellé ; l'ensemble est partagé, d'où `ReadonlySet`. */
 const tokens = memoize((s: string): ReadonlySet<string> => {
   return new Set(
-    normalizeLabel(s)
+    spelledOut(s)
       .split(" ")
       .filter((t) => (t.length > 1 || horsAlphabetLatin(t)) && !STOP.has(t) && !/^x?\d+$/.test(t))
       .map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)),
@@ -178,7 +290,7 @@ export function labelSimilarity(a: string, b: string): number {
   let common = 0;
   for (const t of x) if (y.has(t)) common++;
   // Part des mots du libellé le plus court retrouvés dans l'autre (« Beurre doux » ↔ « BEURRE DOUX AOP 82% 1KG »).
-  return (common / Math.min(x.size, y.size)) * (common / Math.max(x.size, y.size)) ** 0.25;
+  return checked((common / Math.min(x.size, y.size)) * (common / Math.max(x.size, y.size)) ** 0.25, a, b);
 }
 
 /**
@@ -211,7 +323,9 @@ export function labelIndex(labels: readonly string[]) {
       const c = common[i]!,
         size = sizes[i]!;
       common[i] = 0;
-      const score = twins.has(i) ? 1 : (c / Math.min(wanted.size, size)) * (c / Math.max(wanted.size, size)) ** 0.25;
+      const words = twins.has(i) ? 1 : (c / Math.min(wanted.size, size)) * (c / Math.max(wanted.size, size)) ** 0.25;
+      if (words < min) continue;
+      const score = twins.has(i) ? 1 : checked(words, label, labels[i]!);
       if (score >= min) out.push({ i, score });
     }
     return out.sort((a, b) => a.i - b.i);
@@ -244,7 +358,9 @@ export function labelMatcher<T extends { name: string }>(items: readonly T[]) {
     let best = -1,
       score = 0;
     for (const [i, c] of common) {
-      const s = (c / Math.min(sizes[i]!, wanted.size)) * (c / Math.max(sizes[i]!, wanted.size)) ** 0.25;
+      const words = (c / Math.min(sizes[i]!, wanted.size)) * (c / Math.max(sizes[i]!, wanted.size)) ** 0.25;
+      if (words < score) continue;
+      const s = checked(words, name, items[i]!.name);
       if (s > score || (s === score && i < best)) {
         score = s;
         best = i;
@@ -322,6 +438,10 @@ const UNIT_ALIASES: Record<string, string> = {
   ct: "carton",
   crt: "carton",
   ctn: "carton",
+  ctns: "carton",
+  crts: "carton",
+  car: "carton",
+  carts: "carton",
   bouteille: "bouteille",
   bouteilles: "bouteille",
   btl: "bouteille",
@@ -341,6 +461,7 @@ const UNIT_ALIASES: Record<string, string> = {
   caisse: "caisse",
   caisses: "caisse",
   cs: "caisse",
+  cse: "caisse",
   pack: "pack",
   packs: "pack",
   sac: "sac",
@@ -349,10 +470,14 @@ const UNIT_ALIASES: Record<string, string> = {
   seaux: "seau",
   bidon: "bidon",
   bidons: "bidon",
+  bid: "bidon",
+  bids: "bidon",
   boite: "boîte",
   boites: "boîte",
   bte: "boîte",
   barq: "barquette",
+  bq: "barquette",
+  bqt: "barquette",
   barquette: "barquette",
   barquettes: "barquette",
   plateau: "plateau",
@@ -376,6 +501,7 @@ const UNIT_ALIASES: Record<string, string> = {
   paquet: "paquet",
   paquets: "paquet",
   pqt: "paquet",
+  paq: "paquet",
   etui: "étui",
   etuis: "étui",
   bac: "bac",

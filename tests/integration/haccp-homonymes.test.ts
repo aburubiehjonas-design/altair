@@ -5,6 +5,7 @@ import { archiveCoolingMethod, saveCoolingMethod } from "@/lib/services/haccp/ha
 import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { archiveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { addThermometer, restoreThermometer, retireThermometer } from "@/lib/services/haccp/haccp-thermometers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -90,4 +91,29 @@ it("C11-167 : retiré puis ajouté de nouveau, l'ancien ne revient pas en double
   await archiveCleaning(A.ctx, "task", p.id, true);
   await poste();
   await expect(archiveCleaning(A.ctx, "task", p.id, false)).rejects.toThrow(refus);
+});
+
+it("C11-168 : équipement retiré puis ajouté de nouveau au même endroit, l'ancien ne revient pas en double", async () => {
+  const cree = (location: string) =>
+    saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Frigo doublon",
+      kind: "refrigerateur",
+      location,
+      tempTracked: true,
+      tempMin: "0",
+      tempMax: "4",
+      readingsPerDay: "2",
+      foodCategory: null,
+      thresholdReason: "",
+    });
+  const [cuisine, bar] = [await cree("Cuisine"), await cree("Bar")];
+  await setEquipmentArchived(A.ctx, cuisine.id, true);
+  await setEquipmentArchived(A.ctx, cuisine.id, false);
+  await setEquipmentArchived(A.ctx, cuisine.id, true);
+  const neuf = await cree("Cuisine");
+  await expect(setEquipmentArchived(A.ctx, cuisine.id, false)).rejects.toThrow(/sert déjà : retirez-le d'abord/);
+  await setEquipmentArchived(A.ctx, neuf.id, true);
+  await setEquipmentArchived(A.ctx, cuisine.id, false);
+  expect(bar.id).not.toBe(cuisine.id);
 });

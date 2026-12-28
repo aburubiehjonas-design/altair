@@ -148,7 +148,7 @@ export async function uploadEmployeeFileDetailed(
       title: "Nouveau document dans votre espace",
       body: "À retrouver dans Mon planning, rubrique Documents.",
       href: "/mon-planning/documents",
-      email: false,
+      emailSansTelephone: true,
     });
     return { id: row!.id, duplicate, ...(reachedSomeone(r) ? { notice: "prevenu" as const } : {}) };
   });
@@ -339,7 +339,7 @@ export async function uploadMyFile(
         kind: "document_salarie",
         body: "À consulter sur sa fiche, onglet Documents.",
         ...uploadNotice(me),
-        email: false,
+        emailSansTelephone: true,
       });
     return row!.id;
   });

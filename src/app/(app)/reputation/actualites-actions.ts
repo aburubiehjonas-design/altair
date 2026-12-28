@@ -9,6 +9,7 @@ import {
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
+  getGooglePost,
   publishGooglePostNow,
   removeFromGoogle,
   retryGooglePost,
@@ -133,6 +134,9 @@ export async function createGooglePostAction(_p: FormState, f: FormData): Promis
   redirect(`/reputation/actualites/${id}?ok=1`);
 }
 
+const SOON =
+  "son heure est passée, elle part dans les 15 minutes, entre 8 h et 22 h, dès que l'accès Google est actif.";
+
 export async function updateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("reviews.manage");
@@ -140,6 +144,9 @@ export async function updateGooglePostAction(_p: FormState, f: FormData): Promis
     // Page ouverte avant le choix de la photo : le champ manque, la photo ne bouge pas.
     const photo = f.has("photo") ? { photoId: str(f, "mediaIds") } : {};
     await updateGooglePost(s.ctx, str(f, "id"), { ...content(f), ...photo }, undefined, undefined, str(f, "vue"));
+    const p = await getGooglePost(s.ctx, str(f, "id"));
+    // Refusée par Google puis corrigée : elle repart, tout de suite si son heure est passée (C04-379).
+    if (p.status === "planifie" && p.scheduledFor.getTime() < Date.now()) return done(`Actualité modifiée : ${SOON}`);
   } catch (e) {
     return fail(e);
   }
@@ -149,12 +156,14 @@ export async function updateGooglePostAction(_p: FormState, f: FormData): Promis
 export async function approveGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("reviews.manage");
+  let late = false;
   try {
+    late = (await getGooglePost(s.ctx, str(f, "id"))).scheduledFor.getTime() < Date.now();
     await approveGooglePost(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
-  return done("Actualité validée : elle partira à son heure dès que l'accès Google est actif.");
+  return done(`Actualité validée : ${late ? SOON : "elle partira à son heure dès que l'accès Google est actif."}`);
 }
 
 export async function cancelGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {

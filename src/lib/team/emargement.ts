@@ -135,7 +135,13 @@ export function missedShift(input: {
 export const MAX_REAL_BREAK_MINUTES = 600;
 
 /** Heures réelles proposées pour un shift d'après ses périodes pointées (null si rien de pointé ou période en cours). */
-export type RealHours = { start: string; end: string; breakMinutes: number; breakClocked: boolean };
+export type RealHours = {
+  start: string;
+  end: string;
+  breakMinutes: number;
+  breakClocked: boolean;
+  breakUnended?: boolean;
+};
 export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): RealHours | null {
   if (!sessions.length || sessions.some((s) => !s.end)) return null;
   const sorted = [...sessions].sort((a, b) => a.start.getTime() - b.start.getTime());
@@ -148,7 +154,13 @@ export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): Real
   const breakClocked = clockedBreak > 0;
   // La pause pointée est reprise en entier : ramenée à 4 h, une longue coupure devenait du temps payé (AP-103).
   const breakMinutes = breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1));
-  return { start: parisHHMM(first.start), end: parisHHMM(last.end!), breakMinutes, breakClocked };
+  return {
+    start: parisHHMM(first.start),
+    end: parisHHMM(last.end!),
+    breakMinutes,
+    breakClocked,
+    ...(sorted.some((s) => s.breakUnended) ? { breakUnended: true } : {}),
+  };
 }
 
 /** Durée travaillée (minutes) d'heures réelles « HH:MM ». */

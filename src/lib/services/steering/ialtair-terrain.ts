@@ -1298,14 +1298,20 @@ async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
-async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
+async function haccpBilan(d: Demande, lue: PeriodeLue): Promise<Bloc> {
+  // « Ce mois-ci » s'arrête à hier pour les ventes, pas encore reçues. Un contrôle noté ce matin compte déjà (C01-420).
+  const p = {
+    ...lue,
+    period: { from: lue.entiere.from, to: lue.entiere.to < d.today ? lue.entiere.to : d.today },
+    enCours: false,
+  };
   // `haccpPeriodSummary` ne vérifie ni le droit ni l'établissement : contrôlés ici.
   assertPermission(d.ctx, "haccp.view");
   await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
   const tous = await Promise.all(lus(d).map((s) => haccpPeriodSummary(d.ctx.organizationId, s.id, p.period)));
   const par = new Map<string, { total: number; ecarts: number | null }>();
   for (const r of tous)
-    for (const c of r.counts) {
+    for (const c of [...r.counts, ...r.suivis]) {
       const x = par.get(c.label) ?? { total: 0, ecarts: null };
       par.set(c.label, {
         total: x.total + c.total,

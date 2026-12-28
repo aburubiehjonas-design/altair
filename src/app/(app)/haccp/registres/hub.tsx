@@ -321,7 +321,7 @@ export function HaccpHub({
                               <span
                                 data-hub-status={s.tone}
                                 className={cn(
-                                  "inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold leading-4",
+                                  "inline-flex max-w-full rounded-xl px-2 py-0.5 text-xs font-bold leading-4",
                                   BADGE[s.tone],
                                 )}
                               >

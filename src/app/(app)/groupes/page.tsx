@@ -217,6 +217,11 @@ export default async function GroupesPage({
                                 Restaurant noté fermé ce jour-là : prévenez le Club
                               </span>
                             )}
+                            {g.goneSince && (
+                              <span className="block text-xs font-semibold text-warning" data-group-gone>
+                                Plus sur le site du Club depuis le {stamp(g.goneSince)} : vérifiez avec lui
+                              </span>
+                            )}
                             {g.menuTitle && <span className="block truncate text-xs text-muted">{g.menuTitle}</span>}
                           </span>
                           <span className="num text-right max-sm:order-4 max-sm:row-start-2">
@@ -233,7 +238,7 @@ export default async function GroupesPage({
                           </span>
                           <span className="flex items-end gap-1 max-sm:order-2 max-sm:justify-end sm:w-24 sm:flex-col">
                             <StateBadge g={g} />
-                            {g.toValidate && <Badge tone="warning">À valider</Badge>}
+                            {g.toValidate && g.state !== "annulee" && <Badge tone="warning">À valider</Badge>}
                           </span>
                         </Link>
                       </li>

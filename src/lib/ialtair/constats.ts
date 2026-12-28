@@ -960,14 +960,14 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
+        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes?|frelons?|punaises|crottes|insectes?|nuisibles?|charancons?",
       ),
       mots(
         "passe|passee?s?|traverse|court|couru|il y a|y a|j ai|on a|vus?|trouve\\w*|partout|pleins?|envahi\\w*|dans|sur|sous|des|plein de",
       ),
     ],
     sauf: mots(
-      "contrats?|passages?|societe|technicien|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
+      "nids?|contrats?|passages?|societe|technicien|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
     ),
     dit: {
       titre: "Un nuisible au restaurant",

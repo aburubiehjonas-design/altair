@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq, inArray, isNull, sql } from "drizzle-orm";
+import { eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -417,6 +417,13 @@ describe("alertes réglées", () => {
       expect((await unread()).sort()).toEqual(["salarié", "équipe"]);
       return id;
     };
+    const annulerPointages = () =>
+      db
+        .update(schema.clockEvents)
+        .set({ status: "annule", cancelReason: "Fin de l'essai" })
+        .where(ne(schema.clockEvents.status, "annule"));
+    // Arrivée pointée « maintenant » par un essai précédent : après 8 h, elle comptait pour ce service de 10 h.
+    await annulerPointages();
     const id = await told();
     await updateShift(A.ctx, id, {
       establishmentId: est,
@@ -449,7 +456,7 @@ describe("alertes réglées", () => {
     expect(await at(-300)).toContain("équipe");
     expect(await at(40)).toContain("équipe");
     expect(await at(-5)).toEqual([]);
-    await db.update(schema.clockEvents).set({ status: "annule", cancelReason: "Fin de l'essai" });
+    await annulerPointages();
     await told();
     await setAbsence(A.ctx, { employeeId: emp, date: day(0), kind: "maladie" });
     await settleSolvedAlerts();

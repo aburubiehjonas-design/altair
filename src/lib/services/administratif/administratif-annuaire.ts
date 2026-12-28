@@ -3,10 +3,10 @@
  * fournisseurs viennent des Achats et la société de dératisation de l'HACCP, lus en direct ; les sociétés déjà citées dans la
  * maintenance ou les documents sont proposées, il ne manque alors que leur numéro.
  */
+import { packsOuverts } from "@/lib/services/account/module-packs";
 import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { parAffichage } from "@/lib/cache/par-affichage";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -22,7 +22,6 @@ import {
   type TradeCode,
 } from "@/lib/administratif/directory";
 import { readableLevels } from "@/lib/business-docs/rules";
-import { viewOf } from "@/lib/modules/packs";
 import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
 import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from "@/lib/structure/company-directory";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -125,13 +124,7 @@ export interface ContactLead {
 
 /** Modules ouverts sur le compte. */
 export async function openPacks(ctx: AccessContext, dbx: DB): Promise<readonly string[]> {
-  return parAffichage(dbx, ["modules ouverts", ctx.organizationId], async () => {
-    const [org] = await dbx
-      .select({ modulePacks: schema.organizations.modulePacks })
-      .from(schema.organizations)
-      .where(eq(schema.organizations.id, ctx.organizationId));
-    return viewOf(org ?? { modulePacks: null }).packs;
-  });
+  return packsOuverts(ctx.organizationId, dbx);
 }
 
 export async function contactDirectory(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {

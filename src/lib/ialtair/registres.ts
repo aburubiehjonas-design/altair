@@ -5,6 +5,8 @@
  */
 export type Registre =
   | "ecarts"
+  | "clos"
+  | "a_relever"
   | "entames"
   | "refroidissements"
   | "refusees"
@@ -46,7 +48,7 @@ const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     id: "entames",
     dit: mot(
-      "(?:produits?|preparations?|plats?|etiquettes?|dlc|entames?|entamee?s?|ouverts?) (?:\\w+ ){0,4}(?:perime\\w*|perim\\w*|expir\\w*|a jeter|depassee?s?)|(?:dlc|dates? limites?) (?:\\w+ ){0,3}(?:depassee?s?|aujourd hui|demain|du jour)|(?:produits?|preparations?) (?:\\w+ ){0,2}(?:entamee?s?|ouverte?s?)",
+      "(?:produits?|lots?|preparations?|plats?|etiquettes?|dlc|entames?|entamee?s?|ouverts?) (?:\\w+ ){0,4}(?:perime\\w*|perim\\w*|expir\\w*|a jeter|depassee?s?)|(?:dlc|dates? limites?) (?:\\w+ ){0,3}(?:depassee?s?|aujourd hui|demain|du jour)|(?:produits?|preparations?) (?:\\w+ ){0,2}(?:entamee?s?|ouverte?s?)",
     ),
     sauf: mot(
       "assurances?|contrats?|permis|cartes?|clients?|servir|vendre|manger|utiliser|jette|j ai|congeler|garder|amendes?|risques?",
@@ -107,6 +109,30 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   { id: "refusees", dit: /^quels? fournisseurs? .*(?:non conformes?|pas conformes?|refusee?s?)$/ },
   { id: "ecarts", dit: /^(?:quels? |les |combien d )?ecarts? (?:\w+ ){0,3}valid(?:er|es?)$/ },
   {
+    // « L'écart le plus ancien ? » donnait l'ancienneté des salariés, « les écarts du mois » les anomalies de ventes (C01-412).
+    id: "ecarts",
+    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:hier|aujourd hui|ce mois(?: ci)?|cette semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
+  },
+  {
+    id: "clos",
+    dit: /^(?:quels? |les |combien d |liste des )?ecarts? (?:\w+ ){0,3}(?:clos|clotures?|regles?|fermes?|resolus?)(?: \w+){0,4}$/,
+    sauf: mot("pas|non|reste\\w*|caisses?|prix|stocks?|inventaires?|factures?|ventes?|banque|budgets?|comment|qui"),
+  },
+  {
+    // « Qu'est-ce qui reste à relever ? » donnait la valeur du stock (C01-413).
+    id: "a_relever",
+    dit: mot(
+      "reste\\w* (?:\\w+ ){0,3}a relever|(?:quels? (?:frigos?|appareils?|equipements?)|quelles? temperatures?|quoi) (?:\\w+ ){0,2}a relever",
+    ),
+    sauf: mot("compteurs?|caisses?|comment|heures?|pointages?"),
+  },
+  {
+    // « Les plats refroidis hier » donnait les meilleures ventes (C01-414).
+    id: "refroidissements",
+    dit: mot("(?:plats?|produits?|preparations?|sauces?) (?:\\w+ ){0,3}refroidie?s?|^qu est ce qu on a refroidi"),
+    sauf: mot("comment|pourquoi|faut|dois|doit|combien de temps|mal|peut|si|norme|regles?"),
+  },
+  {
     id: "analyses",
     dit: mot(
       "(?:prochaine?s?|derniere?s?|resultats? (?:\\w+ ){0,3}) ?(?:analyses?|prelevements?)$|(?:analyses?|prelevements?) (?:\\w+ ){0,2}(?:labo\\w*|microbio\\w*)|(?:passages?|visites?) (?:du |de )?labo\\w*|resultats? (?:des |d |de l |de la )?(?:analyses?|prelevements?) (?:de |d |du |en )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|cette annee|l annee derniere|ce mois|mois dernier)",
@@ -122,6 +148,11 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     sauf: mot(
       "comment|c est quoi|qu est ce qu\\w*|urssaf|fiscal\\w*|impots?|travail|caisse|google|clients?|alim confiance|alimconfiance|pourquoi|faire une visite|que faire",
     ),
+  },
+  {
+    // « Le PMS date de quand ? » n'était pas compris (C01-424).
+    id: "pms",
+    dit: /^(?:le |mon |notre )?(?:pms|plan de maitrise sanitaire) (?:date de quand|a ete valide quand)$|^(?:quand|la derniere fois) (?:\w+ ){0,4}valide (?:le |mon |notre )?(?:pms|plan de maitrise sanitaire)$/,
   },
   {
     // « Le PMS est validé ? » ouvrait le guide de l'aide le plus proche (C01-409).
@@ -152,7 +183,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     id: "thermometres",
     dit: mot(
-      "thermometres? (?:\\w+ ){0,4}(?:etalonnee?s?|verifiee?s?|a verifier|a jour|fiables?|justes?)|(?:quand|quels?|les) (?:\\w+ ){0,3}verifi\\w+ (?:\\w+ ){0,2}thermometres?|quels? thermometres? (?:\\w+ ){0,3}(?:faux|non fiables?|pas fiables?)",
+      "(?:dernieres?|prochaines?) (?:verifications?|etalonnages?) (?:des |du |de mes )thermometres?|thermometres? (?:\\w+ ){0,4}(?:etalonnee?s?|verifiee?s?|a verifier|a jour|fiables?|justes?)|(?:quand|quels?|les) (?:\\w+ ){0,3}verifi\\w+ (?:\\w+ ){0,2}thermometres?|quels? thermometres? (?:\\w+ ){0,3}(?:faux|non fiables?|pas fiables?)",
     ),
     sauf: mot("comment|pourquoi|frequence|combien|obligatoires?"),
   },
