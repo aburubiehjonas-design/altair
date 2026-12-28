@@ -628,4 +628,40 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(vuIci.find((r) => r.employee.id === nora)).toMatchObject({ elsewhereMinutes: null, diffMinutes: 12 * 60 });
     expect(await ligne(autre)).toMatchObject({ minutes: 6 * 60, elsewhereMinutes: 45 * 60, diffMinutes: 12 * 60 });
   });
+
+  it("deux services faits qui se chevauchent : signalés, les heures ne changent pas (C02-299)", async () => {
+    const add = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Double",
+          contract: {
+            kind: "cdi",
+            startDate: "2026-01-01",
+            position: "Serveuse",
+            weeklyHours: "35",
+            hourlyRateGross: "13",
+          },
+        })
+      ).id;
+    const [lea, zoe] = [await add("Léa"), await add("Zoé")];
+    const service = async (employeeId: string, startTime: string, endTime: string, actualEnd = endTime) => {
+      const s = await createShift(A.ctx, { establishmentId: est, employeeId, date: "2026-10-13", startTime, endTime });
+      await validateShift(A.ctx, s.id, { actualStart: startTime, actualEnd });
+    };
+    // Le midi de Léa est corrigé à 18 h 30 alors que son soir commence à 18 h.
+    await service(lea, "10:00", "15:00", "18:30");
+    await service(lea, "18:00", "22:00");
+    await service(zoe, "10:00", "15:00", "18:00");
+    await service(zoe, "18:00", "22:00");
+    const { rows } = await payrollMonth(A.ctx, est, "2026-10");
+    const of = (id: string) => rows.find((r) => r.employee.id === id)!;
+    expect(of(lea)).toMatchObject({ workedMin: 12.5 * 60, doubledDays: [{ date: "2026-10-13", minutes: 30 }] });
+    expect(of(zoe).doubledDays).toEqual([]);
+    const check = (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "heures-double");
+    expect(check).toMatchObject({ severity: "rouge", href: `/pointeuse/emargement?e=${est}&d=2026-10-13` });
+    expect(check!.detail).toMatch(/^Léa Double : 0h30 le 13\/10\. Deux services/);
+  });
 });

@@ -145,6 +145,7 @@ function compterJournee(
   );
   if (d) {
     done.push(d);
+    if (d.doubled) row.doubledDays.push({ date: day, minutes: d.doubled });
     const here = h.method === "validated" || h.method === "clock" ? worked : 0;
     if (d.minutes > here) row.legalAcross = true;
   }
@@ -245,6 +246,7 @@ export function ligneDePaie(
     mixedWeeks: [],
     legalOvers: [],
     legalAcross: false,
+    doubledDays: [],
     withoutBreak: [],
   };
   const done: DoneDay[] = [];

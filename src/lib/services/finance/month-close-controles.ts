@@ -148,6 +148,7 @@ export async function closeChecks(
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
     mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
+    doubled: p.rows.map((r) => ({ name: r.employee.name, days: r.doubledDays })),
     legalOvers: p.rows.map((r) => ({
       id: r.employee.id,
       name: r.employee.name,

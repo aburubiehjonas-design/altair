@@ -98,6 +98,8 @@ export type PayrollRow = {
   legalOvers: LegalOver[];
   /** Ces limites comptent aussi des heures faites dans un autre restaurant du groupe : à dire à côté du chiffre. */
   legalAcross: boolean;
+  /** Jours où deux services faits se chevauchent : ces minutes sont comptées deux fois. */
+  doubledDays: { date: string; minutes: number }[];
   /** Jours avec un service assez long sans la pause légale, dans les heures faites (C02-221). */
   withoutBreak: string[];
 };
