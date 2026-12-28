@@ -510,6 +510,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 103 et 104 (v0.3072) : réservation en ligne et inscription à la fidélité fermées quand Marketing est masqué (CA07-01, C07-183) ; pas de rafale d'avis de paiement au retour de Finance (C07-184).
 - [x] Audit 360°, chantier 07, Réglages, tours 105 et 106 (v0.3092) : pas de rafale d'avis de paiement à la réouverture d'un accès (C07-185) ; droits gardés sur un module masqué (C07-186) ; rôle sans module affiché signalé, arrivée sur Administratif (C07-187)
 - [x] Audit 360°, chantier 07, Réglages, tour 107 (v0.3119) : un réglage enregistré sans changement ne se lit plus comme une modification au journal (C07-188)
+- [x] Audit 360°, chantier 07, Réglages, tours 108 à 111 (v0.17730) : tablettes en service dites avant de masquer un module (C07-189) ; exemples de nuit selon les modules (C07-190) ; saisie de la boîte d'envoi gardée (C07-191)
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
