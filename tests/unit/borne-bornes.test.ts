@@ -69,10 +69,21 @@ describe("pointages gardés sur la tablette", () => {
       status: "en_cours",
       missed: null,
       next: ["break_start", "out"],
+      breakSince: null,
       clocked: { in: "11:00", out: null, breakMinutes: 20 },
     });
-    expect(apres(2)).toMatchObject({ status: "en_pause", next: ["break_end", "out"], clocked: { in: "11:00" } });
-    expect(apres(3)).toMatchObject({ status: "en_cours", next: ["break_start", "out"], clocked: { out: null } });
+    expect(apres(2)).toMatchObject({
+      status: "en_pause",
+      next: ["break_end", "out"],
+      breakSince: "2026-12-23T12:00:00Z",
+      clocked: { in: "11:00" },
+    });
+    expect(apres(3)).toMatchObject({
+      status: "en_cours",
+      next: ["break_start", "out"],
+      breakSince: null,
+      clocked: { out: null },
+    });
     expect(apres(4)).toMatchObject({ status: "termine", next: ["in"], clocked: { in: "11:00", out: "16:00" } });
   });
 

@@ -79,8 +79,16 @@ describe("ressemblance des libellés", () => {
     expect(labelSimilarity("12", "12")).toBe(1);
     expect(labelSimilarity("12", "Beurre")).toBe(0);
   });
+  it("deux libellés qui se contredisent : note divisée par deux, dans la liste comme deux à deux", () => {
+    // 1 mot sur 2 retrouvé, parmi 3 : 0,5 × (1/3)^0,25 = 0,38 ; doux et demi-sel : 0,19.
+    const note = (0.5 * (1 / 3) ** 0.25) / 2;
+    expect(labelSimilarity("Beurre demi sel", "beurre doux")).toBeCloseTo(note, 10);
+    const near = labelIndex(["Beurre demi sel"]);
+    expect(near("beurre doux", 0.3)).toEqual([]);
+    expect(near("beurre doux", 0.1)[0]!.score).toBeCloseTo(note, 10);
+  });
   it("grande liste : mêmes notes, dans l'ordre, à chaque recherche", () => {
-    const near = labelIndex(["Beurre demi sel", "Crème", "Beurre doux", "12", "12"]);
+    const near = labelIndex(["Beurre fermier cru", "Crème", "Beurre doux", "12", "12"]);
     for (let i = 0; i < 2; i++) {
       const found = near("beurre doux", 0.3);
       expect(found.map((f) => f.i)).toEqual([0, 2]);

@@ -137,13 +137,30 @@ describe("périodes de travail", () => {
         ev("break_end", a("11:00")),
         ev("break_start", a("12:00")),
         ev("break_start", a("12:10")),
-        ev("out", a("13:00")),
+        ev("out", a("12:59")),
       ),
     ).toEqual(["Fin de pause à 11:00 sans début", "Deux débuts de pause (12:10)"]);
     const ouverte = buildSessions([ev("in", a("10:00")), ev("break_start", a("12:00"))]);
     expect(ouverte.sessions).toMatchObject([{ end: null, workedMinutes: null, openBreak: true }]);
     expect(ouverte.issues).toEqual([MISSING_OUT]);
     expect(workedMinutes([...ouverte.sessions, ...periodes("18:00-20:00")])).toBeNull();
+  });
+  it("fin de pause oubliée : signalée à partir d'une heure, ou si elle est pointée dans les 5 minutes avant le départ", () => {
+    const journee = (finPause: string | null, depart: string) => {
+      const { sessions, issues } = buildSessions([
+        ev("in", a("10:00")),
+        ev("break_start", a("12:00")),
+        ...(finPause ? [ev("break_end", a(finPause))] : []),
+        ev("out", a(depart)),
+      ]);
+      return [issues, sessions[0]!.breakUnended ?? false, sessions[0]!.workedMinutes];
+    };
+    expect(journee(null, "12:59")).toEqual([[], false, 120]);
+    expect(journee(null, "13:00")).toEqual([["Fin de pause non pointée (pause commencée à 12:00)"], true, 120]);
+    const tardive = ["Fin de pause pointée juste avant le départ (pause commencée à 12:00)"];
+    expect(journee("13:00", "13:05")).toEqual([tardive, true, 125]);
+    expect(journee("13:00", "13:06")).toEqual([[], false, 126]);
+    expect(journee("12:59", "13:00")).toEqual([[], false, 121]);
   });
   it("de nuit, en cours, ou la nuit où l'heure recule", () => {
     const plage = (start: Date, end: Date | null, ouvert = 0) => Object.values(sessionRange({ start, end }, ouvert));
