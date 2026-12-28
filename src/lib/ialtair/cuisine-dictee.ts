@@ -7,6 +7,64 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 132 : ces questions donnaient les ventes, les tâches du jour ou « je n'ai pas compris » (C01-510).
+  [
+    /^(?:(?:quels? |quelles? |les |combien de )?(?:releves?(?: de temperatures?)?|temperatures?) (?:(?:ont ete|sont|etaient|on a|a t on) )?(?:oubliee?s?|manquee?s?|manquante?s?|ratee?s?|pas (?:ete )?(?:faits?|faites?|prises?|notees?))) (cette semaine|ce mois(?: ci)?|le mois dernier)$/,
+    (m) => `on a oublie les releves ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:la |ma |notre |le |mon )?(?:sonde|thermometre) (?:affiche|indique|donne|dit|marque|raconte) (?:n importe quoi|des betises|(?:une |des )?(?:mauvaise|fausse)s? temperatures?)$/,
+    () => "la sonde est fausse",
+  ],
+  [
+    /^(?:est ce que )?tout est (?:fait|bon|ok) (?:pour|avant) (?:ce soir|la fermeture|de fermer|aujourd hui)$/,
+    () => "que reste t il a faire en haccp aujourd hui",
+  ],
+  [
+    /^(?:quand (?:est ce qu )?(?:on a|a t on) fait (?:les |le )(vitres|sols?|murs|joints|plafonds?)|(?:on a|a t on) fait (?:les |le )(vitres|sols?|murs|joints|plafonds?) (?:quand|la derniere fois))$/,
+    (m) => `quand on a nettoye les ${m[1] ?? m[2]}`,
+  ],
+  [
+    /^quand (?:nettoyer|laver) (?:le |la |les |l )(?!mains?$|lave mains?$|frigos?$)([a-z]+(?: [a-z]+){0,2})$|^nettoyage (?:des |du |de la )(?!mains?$|hottes? )([a-z]+(?: [a-z]+)?) a quelle frequence$/,
+    (m) => `a quelle frequence nettoyer les ${m[1] ?? m[2]}`,
+  ],
+  [
+    /^(?:le |notre )?(?:ballon(?: d eau chaude)?|cumulus|chauffe eau) (?:est |a ete )?(?:perce|creve|fissure|hs|mort)$/,
+    () => "le ballon d eau chaude fuit",
+  ],
+  [
+    /^(?:le |notre |mon )?(?:registre|historique|suivi) (?:de |du |des |d )(?:nettoyages?|menage)$/,
+    () => "les nettoyages des 7 derniers jours",
+  ],
+  [
+    /^combien d huile (?:on a|a t on) changee?( cette semaine| ce mois(?: ci)?| le mois dernier)?$/,
+    (m) => `combien de fois on a change l huile${m[1] ?? ""}`,
+  ],
+  [/^(?:je n ai|j ai|on n a|on a) (?:pas|plus) (?:de |d )(?:sonde|thermometre)$/, () => "le thermometre est faux"],
+  [
+    /^(?:ou (?:est ce qu(?:e|on)? )?(?:je|on) (?:note|rentre|saisis?|mets?|met|ecris?|ecrit) les temperatures?)$/,
+    () => "comment noter une temperature",
+  ],
+  [
+    /^quand (?:est ce qu )?(?:on a|a t on) eu (?:un |le |notre )?(?:dernier )?controle(?: (?:pour )?la derniere fois)?$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [
+    /^(?:il manque quoi|qu est ce qu il manque|que manque t il) (?:dans|au|sur) (?:le |mon |notre )?dossier(?: haccp| d hygiene)?$/,
+    () => "on est pret pour un controle",
+  ],
+  [
+    new RegExp(`^combien (?:de photos )?d etiquettes? (?:(?:on a|a t on) )?(?:(?:faites?|imprimees?) )?${QUAND}$`),
+    (m) => `les etiquettes faites ${m[1]}`,
+  ],
+  [
+    /^(?:est ce qu )?(?:on a|il y a|y a t il) des allergenes (?:dans|a|sur) (?:le menu|la carte|nos plats|les plats)$/,
+    () => "la liste des allergenes",
+  ],
+  [
+    /^(?:le |notre |mon )?plan de nettoyage$|^(?:quels? |les )?nettoyages? (?:restent|restants?|a faire) cette semaine$/,
+    () => "quels nettoyages restent a faire",
+  ],
   // Tour 130 : ces questions donnaient le stock, le planning, les charges, la rentabilité ou la liste des écarts (C01-507).
   [
     /^(?:si )?(?:on est|je suis|nous sommes) controlee?s? (?:demain|aujourd hui|cette semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:qu est ce qui|quoi|il) (?:me |nous )?manque(?: quoi)?| je suis pret| on est pret)$/,
@@ -318,7 +376,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   ],
   [
     /^(?:quel jour|quels jours|quand) (?:est ce qu )?(?:on|il faut|on doit|doit on) (?:nettoie|nettoyer|lave|laver) (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2})$/,
-    (m) => `nettoyage des ${m[1]} a quelle frequence`,
+    (m) => `a quelle frequence nettoyer les ${m[1]}`,
   ],
   // Tour 117 (C01-449 à C01-452) : ces questions donnaient les ventes, le planning ou le prix d'un produit.
   [

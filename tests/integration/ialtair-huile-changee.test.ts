@@ -82,3 +82,28 @@ it("la plus haute et la plus basse d'une période, et la limite sans date (CA01-
   );
   expect(await lire("Température minimale de la vitrine")).toContain("0 à 4 °C");
 });
+
+// Le lundi 28 décembre 2026 : « cette semaine » ne contient qu'aujourd'hui.
+it("un lundi, les relevés oubliés cette semaine ne sont pas ceux de la semaine d'avant (C01-508)", async () => {
+  const lire = async (q: string, le: string) => (await repondre(A.ctx, q, vue, null, new Date(le))).blocs[0]!;
+  const lundi = await lire("On a oublié les relevés cette semaine ?", "2026-12-28T10:00:00Z");
+  expect(lundi.titre).toBe("Relevés de température aujourd'hui");
+  expect((await lire("On a oublié des nettoyages cette semaine ?", "2026-12-28T10:00:00Z")).titre).toBe("Nettoyage");
+  const mercredi = await lire("On a oublié les relevés cette semaine ?", "2026-12-30T10:00:00Z");
+  expect(mercredi.titre).toBe("Contrôles HACCP oubliés");
+  expect(mercredi.aSavoir?.join(" ")).toContain("Je m'arrête à hier");
+});
+
+it("les nettoyages d'une semaine ou d'un mois, et la température de l'huile (C01-509, C01-511)", async () => {
+  const lire = async (q: string) => (await repondre(A.ctx, q, vue, null, new Date("2026-12-28T10:00:00Z"))).blocs[0]!;
+  for (const q of [
+    "Les nettoyages ce mois-ci",
+    "Le tableau de nettoyage du mois",
+    "les nettoyages de la semaine dernière",
+  ])
+    expect((await lire(q)).titre, q).toBe("Nettoyages notés");
+  const huile = await lire("À quelle température chauffer l'huile de friture ?");
+  expect(huile.titre).toBe("La température de l'huile de friture");
+  expect(huile.texte).toContain("180 °C");
+  expect((await lire("L'huile est à quel taux ?")).titre).toBe("Huile de friture");
+});

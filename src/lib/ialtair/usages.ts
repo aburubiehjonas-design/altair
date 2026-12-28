@@ -5,6 +5,7 @@
 import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
+import { OIL_POLAR_MAX, OIL_TEMP_MAX } from "@/lib/haccp/rules";
 import type { Definition } from "./savoir";
 import { ALIMENT, PERSONNE_MANQUE } from "./constats";
 import { mots, type RegleDite } from "./regles-dites";
@@ -7796,6 +7797,22 @@ const USAGES: readonly RegleDite[] = [
         label: "L'Hôtellerie Restauration, température du lave-vaisselle",
         url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/lave-vaisselle-a-quelle-temperature-doit-il-monter-pour-detruire-les-germes-42265",
       },
+      certitude: "partielle",
+    },
+  },
+  // « À quelle température chauffer l'huile ? » donnait le dernier contrôle de la friteuse (C01-511).
+  {
+    si: [
+      mots("huiles?|friteuses?|bains? de friture"),
+      mots("temperatures?|combien de degres|quel degre|1[5-9]\\d(?: degres?| ?°c?)?|2[0-4]\\d(?: degres?| ?°c?)?"),
+    ],
+    sauf: mots(
+      "prix|coute\\w*|litres?|kilos?|kg|euros?|panne|hier|aujourd hui|ce matin|ce soir|ce midi|semaine|mois|derniere?s?|notee?s?|releves?|relevee?s?|oubli\\w*|garde\\w*|conserv\\w*|stock\\w*|olive|frites?|(?:ne |n )?chauffe plus|jete\\w*|refroidi\\w*",
+    ),
+    dit: {
+      titre: "La température de l'huile de friture",
+      texte: `Ne dépassez pas ${OIL_TEMP_MAX} °C : au-dessus, l'huile se dégrade vite. Pour les frites et la pomme de terre, restez à 175 °C au plus. Ces repères sont des recommandations. Vérifiez avec un thermomètre, pas seulement avec le bouton, et baissez le thermostat entre deux services. Une huile qui fume est trop chaude : coupez l'appareil et n'y mettez jamais d'eau. La limite légale porte sur l'usure de l'huile : ${OIL_POLAR_MAX} % de composés polaires.`,
+      page: { href: "/haccp/huiles", label: "Noter un contrôle d'huile" },
       certitude: "partielle",
     },
   },

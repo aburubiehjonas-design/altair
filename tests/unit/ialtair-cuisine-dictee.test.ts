@@ -52,7 +52,7 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Qu'est-ce qui n'a pas été fait hier ?", "on a oublie des controles hier"],
     ["À quelle heure on a fait les relevés hier ?", "les releves de temperature de hier"],
     ["Combien de fois la hotte a été nettoyée ce mois-ci ?", "quand la hotte a ete nettoyee"],
-    ["Quel jour on nettoie les frigos ?", "nettoyage des frigos a quelle frequence"],
+    ["Quel jour on nettoie les frigos ?", "a quelle frequence nettoyer les frigos"],
     ["Qu'est-ce que je dois nettoyer ce soir ?", "quels nettoyages restent a faire"],
     ["Quelle zone est en retard ?", "quels nettoyages restent a faire"],
     ["Le nettoyage de la semaine dernière est complet ?", "on a oublie des nettoyages la semaine derniere"],
@@ -114,7 +114,23 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Quel lot de steak haché j'ai utilisé hier ?", "quels lots de steak hache a t on recus"],
     ["La friteuse a été dégraissée quand ?", "quand la friteuse a ete nettoyee"],
     ["Quelle action corrective pour un frigo à 8 degrés ?", "mon frigo est a 8 degres"],
-  ])("tours 119 à 130 (C01-458 à C01-507) : %s", (q, attendu) => {
+    ["quelles temperatures ont ete oubliees cette semaine", "on a oublie les releves cette semaine"],
+    ["la sonde affiche n importe quoi", "la sonde est fausse"],
+    ["est ce que tout est fait pour ce soir", "que reste t il a faire en haccp aujourd hui"],
+    ["on a fait les vitres quand", "quand on a nettoye les vitres"],
+    ["quand nettoyer la terrasse", "a quelle frequence nettoyer les terrasse"],
+    ["nettoyage des sols a quelle frequence", "a quelle frequence nettoyer les sols"],
+    ["le ballon d eau chaude est perce", "le ballon d eau chaude fuit"],
+    ["le registre de nettoyage", "les nettoyages des 7 derniers jours"],
+    ["plan de nettoyage", "quels nettoyages restent a faire"],
+    ["combien d huile on a change ce mois ci", "combien de fois on a change l huile ce mois ci"],
+    ["j ai pas de sonde", "le thermometre est faux"],
+    ["ou je note les temperatures", "comment noter une temperature"],
+    ["quand est ce qu on a eu un controle pour la derniere fois", "quel est notre niveau alim confiance"],
+    ["il manque quoi dans le dossier", "on est pret pour un controle"],
+    ["combien d etiquettes aujourd hui", "les etiquettes faites aujourd hui"],
+    ["on a des allergenes dans le menu", "la liste des allergenes"],
+  ])("tours 119 à 132 (C01-458 à C01-511) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();

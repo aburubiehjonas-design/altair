@@ -395,10 +395,15 @@ const NETTOYE_LE = mot(
   "(?:nettoyee?s?|nettoyages?) (?:\\w+ ){0,2}(?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|^qu est ce qu on a nettoye .+$",
 );
 
+/** « Les nettoyages de ce mois-ci » : ils donnaient le bilan de tous les contrôles, ou les tâches du jour (C01-509). */
+const NETTOYAGES_SUR =
+  /^(?:(?:combien de|combien il y a eu de|quels?|les|tous les|la liste des|le tableau (?:de|des)|le registre (?:de|des)|l historique (?:du|des)|le) )?(?:taches? de )?nettoyages?(?: (?:(?:ont ete|on a|a t on) )?(?:faite?s?|notee?s?|realisee?s?))?(?: (?:de|du|d|des|sur|pour|en))? (?:la |cette |ce |le |les )?(?:semaine(?: derniere)?|mois(?: ci| dernier)?|(?:7 |15 |30 )?derniers jours|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/;
+
 /** Le registre demandé, ou `null` : la question suit alors son chemin habituel. */
 export function registreDemande(texte: string): Registre | null {
   const directe = DIRECTES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte));
   if (directe) return directe.id;
+  if (NETTOYAGES_SUR.test(texte)) return "nettoyes";
   if (NETTOYE_LE.test(texte) && !mot("comment|vitres?|prix|coute").test(texte)) return "nettoyes";
   return DEMANDE.test(texte) && !CONSEIL.test(texte)
     ? (REGISTRES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte))?.id ?? null)
