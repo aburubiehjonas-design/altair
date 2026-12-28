@@ -1,8 +1,8 @@
 /** Réponses d'IA.LTAIR sur un registre HACCP précis (tour 132) : les mêmes lectures que les pages de l'appli. */
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { correctiveSourceLabel } from "@/lib/haccp/automation";
-import { serviceDay } from "@/lib/haccp/service-time";
+import { correctiveSourceLabel, type CorrectiveSource } from "@/lib/haccp/automation";
+import { dureeMinutes, minutesEntamees, serviceDay } from "@/lib/haccp/service-time";
 import { addDaysIso } from "@/lib/reports/period";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { IntentionId } from "@/lib/ialtair/intentions";
@@ -34,6 +34,33 @@ const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
 /** Lignes d'écarts lues au plus sur une période. */
 const ECARTS_LUS = 500;
 
+/** « Les écarts sur les frigos » : les origines que ce mot désigne (C01-435). */
+const ORIGINES: readonly [RegExp, readonly CorrectiveSource[]][] = [
+  [
+    /(?<= |^)(?:frigos?|congelateurs?|chambres? froides?|temperatures?|releves?)(?= |$)/,
+    ["sonde_hors_plage", "releve_hors_plage", "releves_manquants", "temperature_produit"],
+  ],
+  [/(?<= |^)sondes?(?= |$)/, ["sonde_hors_plage", "sonde_muette"]],
+  [/(?<= |^)(?:huiles?|friture|friteuses?)(?= |$)/, ["huile"]],
+  [/(?<= |^)nettoyages?(?= |$)/, ["nettoyage_manquant"]],
+  [/(?<= |^)nuisibles?(?= |$)/, ["nuisibles"]],
+  [/(?<= |^)refroidissements?(?= |$)/, ["refroidissement"]],
+  [/(?<= |^)thermometres?(?= |$)/, ["thermometre"]],
+  [/(?<= |^)labo\w*(?= |$)/, ["laboratoire"]],
+  [/(?<= |^)(?:checklists?|listes? de controle)(?= |$)/, ["liste_controle"]],
+];
+const venu = (d: Demande) => {
+  const dites = ORIGINES.find(([re]) => re.test(d.texte))?.[1] as readonly string[] | undefined;
+  return (source: string) => !dites || dites.includes(source);
+};
+/** « Depuis plus d'un mois » : le dernier jour où l'écart a pu être constaté. */
+function constateAvant(d: Demande): string | null {
+  const lu = /depuis plus (?:de |d )(une?|deux|trois|\d{1,3}) (jour|semaine|mois)/.exec(d.texte);
+  if (!lu) return null;
+  const n = { un: 1, une: 1, deux: 2, trois: 3 }[lu[1]!] ?? Number(lu[1]);
+  return addDaysIso(d.today, -n * (lu[2] === "mois" ? 30 : lu[2] === "semaine" ? 7 : 1));
+}
+
 /** « Les non-conformités de novembre » : tout ce qui a été noté ces jours-là, clos ou non (CA15-192). */
 async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise<Bloc> {
   const lignes = await listCorrectiveActions(
@@ -42,7 +69,8 @@ async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise
     { status: "toutes", period: p, limit: ECARTS_LUS },
   );
   // Le registre rend aussi les écarts d'avant, encore ouverts au début de la période.
-  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from);
+  const duRegistre = venu(d);
+  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from && duRegistre(a.source));
   const ouverts = xs.filter(({ action: a }) => !a.closedAt).length;
   const plus = lignes.length === ECARTS_LUS ? "Au moins " : "";
   return blocChiffres("haccp", d, null, {
@@ -71,18 +99,23 @@ async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise
 /** « Combien d'écarts sont ouverts ? » : les actions correctives pas encore closes, et non les anomalies de ventes. */
 async function ecarts(d: Demande): Promise<Bloc> {
   const sites = lus(d);
-  if (d.periode) return ecartsNotes(d, d.periode.entiere);
-  const xs = await openGaps(
+  const avant = constateAvant(d);
+  if (d.periode && !avant) return ecartsNotes(d, d.periode.entiere);
+  const duRegistre = venu(d);
+  const tous = await openGaps(
     d.ctx,
     sites.map((s) => s.id),
   );
+  const xs = tous.filter((x) => duRegistre(x.source) && (!avant || serviceDay(x.detectedAt) < avant));
   const aValider = xs.filter((x) => x.proposed).length;
   const ancien = xs.at(-1);
   return blocChiffres("haccp", d, null, {
     titre: "Écarts à traiter",
     texte: xs.length
       ? `${pluriel(xs.length, "écart est encore ouvert", "écarts sont encore ouverts")}${aValider ? `, dont ${aValider} à valider par un responsable` : ""}. Le plus ancien date du ${frDate(ancien!.detectedAt)}.`
-      : "Aucun écart n'est ouvert : toutes les actions correctives sont closes.",
+      : tous.length
+        ? `Aucun écart de ce type n'est ouvert, sur ${tous.length} en tout.`
+        : "Aucun écart n'est ouvert : toutes les actions correctives sont closes.",
     chiffres: [],
     certitude: "sure",
     sources: ["HACCP › actions correctives"],
@@ -157,11 +190,17 @@ async function ecartsClos(d: Demande): Promise<Bloc> {
     return le >= p.from && le <= p.to;
   });
   // La liste s'arrête aux clôtures les plus récentes : au-delà, le nombre est un minimum.
+  // « Combien de temps pour fermer un écart ? » : du constat à la clôture, en moyenne.
+  const minutes = xs.reduce((n, { action: a }) => n + minutesEntamees(a.detectedAt, a.closedAt!), 0);
+  const moyenne =
+    xs.length && /(?<= |^)combien de temps(?= |$)/.test(d.texte)
+      ? ` En moyenne, ${dureeMinutes(Math.round(minutes / xs.length))} entre le constat et la clôture.`
+      : "";
   const plus = lignes.length === ECARTS_LUS && serviceDay(lignes.at(-1)!.action.closedAt!) >= p.from ? "Au moins " : "";
   return blocChiffres("haccp", d, null, {
     titre: "Écarts clos",
     texte: xs.length
-      ? `${plus}${pluriel(xs.length, "écart clos", "écarts clos")} : ${periodeTexte(p)}.`
+      ? `${plus}${pluriel(xs.length, "écart clos", "écarts clos")} : ${periodeTexte(p)}.${moyenne}`
       : `Aucun écart n'a été clos : ${periodeTexte(p)}.`,
     chiffres: [],
     certitude: "sure",
@@ -472,7 +511,11 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     decongelations: async () => [await suivis.decongelations(d)],
     plats: async () => [await suivis.plats(d)],
     etiquettes: async () => [await suivis.etiquettes(d)],
-    releves: async () => [await temperatures({ ...d, texte: "temperatures", ecrit: "temperatures" })],
+    releves: async () => [
+      await temperatures(
+        /(?<= |^)le plus(?= |$)/.test(d.texte) ? d : { ...d, texte: "temperatures", ecrit: "temperatures" },
+      ),
+    ],
   };
   // « Qui a rempli la liste ? » : le registre est donné, et où lire le nom.
   const signe = (b: Bloc): Bloc =>

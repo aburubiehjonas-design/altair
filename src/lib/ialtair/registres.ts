@@ -98,7 +98,9 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     // « Fais-moi le bilan HACCP du mois » donnait les ventes, « combien de contrôles aujourd'hui » aussi (C01-428).
     id: "bilan",
     dit: /(?<= |^)(?:bilan|resume|point|recap\w*|synthese|compte rendu) (?:de l |du |de |d |sur l )?(?:haccp|hygiene)(?= |$)|^(?:on a (?:fait|note) )?combien de controles(?: haccp| d hygiene)?(?: (?:a t on|on a|avons nous|ont ete))?(?: (?:faits?|notes?))?(?: haccp| en hygiene)? (?:aujourd hui|hier|ce matin|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier)$/,
-    sauf: mot("comment|exemple|modele|imprimer|envoyer|urssaf|caisse"),
+    sauf: mot(
+      "comment|exemple|modele|imprimer|envoyer|urssaf|caisse|du lundi|recoi\\w*|recevoir|mails?|notifications?|(?:des|re)?activer|arreter|supprimer",
+    ),
   },
   {
     // « Quels jours on a oublié les relevés ? » ne donnait que ce qui reste aujourd'hui (C01-432).
@@ -115,6 +117,28 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     // « Le dernier écart, c'était quoi ? » donnait les anomalies de ventes (C01-427).
     id: "ecarts",
     dit: /^(?:(?:c est quoi|c etait quoi|quel est|quel etait|montre(?: moi)?) )?(?:le |l )?dernier ecart(?: (?:c etait quoi|c est quoi|note|haccp|d hygiene|ouvert))?$/,
+  },
+  {
+    // « Quels écarts sur les températures ? », « qui traînent depuis plus d'un mois ? » : les anomalies de ventes (C01-435).
+    id: "ecarts",
+    dit: /^(?:quels? |les |combien d |liste des |des )ecarts? (?:\w+ ){0,4}(?:frigos?|congelateurs?|chambres? froides?|temperatures?|releves?|sondes?|huiles?|friture|friteuses?|nettoyages?|nuisibles?|refroidissements?|thermometres?|labo\w*|checklists?|listes? de controle)(?: (?:ce mois(?: ci)?|cette semaine|hier|aujourd hui|la semaine derniere|le mois dernier))?$|^(?:quels? |les |combien d )ecarts? (?:\w+ ){0,3}depuis plus (?:de |d )(?:une? |deux |trois |\d+ )(?:jours?|semaines?|mois)$/,
+    // « Écarts de température » : les relevés hors limites, déjà lus dans leur registre.
+    sauf: mot("prix|caisses?|stocks?|ventes?|factures?|budgets?|heures?|comment|pourquoi|si|ecarts? de temperatures?"),
+  },
+  {
+    // « Combien de temps en moyenne pour fermer un écart ? » donnait les couverts (C01-435).
+    id: "clos",
+    dit: /^(?:en )?combien de temps (?:\w+ ){0,6}(?:fermer|clore|cloturer|regler|traiter|corriger) (?:un |les |nos |mes )?ecarts?(?: en moyenne)?$/,
+  },
+  {
+    // Un classement sans date écrite se lit sur 30 jours de relevés, pas sur le seul jour (C01-436).
+    id: "releves",
+    dit: /^(?:quels? (?:frigos?|appareils?|congelateurs?|equipements?)|quelle chambre froide|quelle vitrine) (?:\w+ ){0,3}le plus (?:de |souvent )(?:\w+ ){0,3}(?:hors (?:des )?(?:limites?|normes?|plage)|non conformes?|trop chaude?s?|en alerte)$/,
+  },
+  {
+    // « Qui doit repasser sa formation hygiène ? » donnait la règle (C01-437).
+    id: "personnel",
+    dit: /^(?:qui|quels? (?:salaries?|employes?)) (?:doit|doivent|devrait|va devoir) (?:repasser|refaire|renouveler) (?:sa |la |leur |une )?(?:formation|attestation) (?:a l |d |en )?(?:hygiene|haccp)$/,
   },
   {
     id: "refusees",
@@ -268,7 +292,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
   {
     id: "etiquettes",
-    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$|^les etiquettes faites .+$/,
+    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$|^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:ce mois(?: ci)?|(?:du |le )mois(?: dernier)?|la semaine derniere)$|^les etiquettes faites .+$/,
   },
   {
     id: "receptions",

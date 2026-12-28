@@ -8,6 +8,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { hygieneTrainingState } from "@/lib/haccp/personnel";
 import { formatTemperature } from "@/lib/haccp/rules";
 import { dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
+import { ALIMENT } from "@/lib/ialtair/constats";
 import { periodeTexte } from "@/lib/ialtair/periode";
 import { correspond } from "@/lib/ialtair/precision";
 import type { Nomme } from "@/lib/ialtair/registres-nommes";
@@ -106,6 +107,17 @@ async function origine(d: Demande, nom: string): Promise<Bloc | null> {
     ),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
   const x = xs[0];
+  // « D'où vient le poulet ? » sans aucune trace demandait « de quel produit voulez-vous le prix ? » (C01-438).
+  if (!x && /^(?:d ou |quels? lots? )/.test(d.texte) && new RegExp(`(?<= |^)(?:${ALIMENT})(?= |$)`).test(nom))
+    return blocChiffres("haccp", d, null, {
+      titre: "Fournisseur de ce produit",
+      texte: `Aucune réception ni étiquette ne nomme « ${nom} » : ${periodeTexte(p)}.`,
+      chiffres: [],
+      certitude: "absente",
+      sources: ["HACCP › réceptions et traçabilité"],
+      aSavoir: ["Un produit noté sous un autre nom n'est pas retrouvé.", ...nonLus(d)],
+      liens: [lienSite(d, "/haccp/tracabilite", "Voir la traçabilité")],
+    });
   if (!x) return null;
   const noms = [...new Set(xs.map((y) => y.fournisseur))];
   return blocChiffres("haccp", d, null, {

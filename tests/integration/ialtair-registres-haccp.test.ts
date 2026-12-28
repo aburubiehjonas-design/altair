@@ -145,6 +145,22 @@ describe("registres remplis", () => {
     expect(b.sujet).toBe("haccp");
     expect(b.texte).toContain(attendu);
   });
+  // Posées sur 18 mois de registres fictifs (C01-435 à C01-438).
+  it.each([
+    ["Quels écarts viennent des huiles ?", "1 écart est encore ouvert. Le plus ancien date du 23/12/2026."],
+    ["Combien d'écarts sur les frigos ce mois-ci ?", "Aucun écart n'est noté"],
+    ["Quels écarts sur les températures ?", "Aucun écart de ce type n'est ouvert, sur 3 en tout."],
+    ["Quels écarts traînent depuis plus d'un mois ?", "Aucun écart de ce type n'est ouvert"],
+    ["Combien de temps en moyenne pour fermer un écart ?", "Aucun écart n'a été clos"],
+    ["Quel frigo a eu le plus de relevés hors limites ?", "Aucune température n'a été relevée"],
+    ["Combien d'étiquettes ce mois-ci ?", "Aucune étiquette imprimée"],
+    ["Qui doit repasser sa formation hygiène ?", "Aucun salarié n'est enregistré"],
+    ["D'où vient le poulet ?", "Aucune réception ni étiquette ne nomme « poulet »"],
+  ])("%s", async (q, attendu) => {
+    const b = await dire(q);
+    expect(b.sujet).toBe("haccp");
+    expect(b.texte).toContain(attendu);
+  });
   it("« qui » : le registre, et où lire le nom", async () => {
     expect((await dire("Qui a contrôlé la livraison de Marée ?")).aSavoir).toContain(
       "Le nom de la personne est dans l'historique, pas ici.",
@@ -492,6 +508,9 @@ describe("registres remplis", () => {
       const b = await dire("Les écarts clos cette semaine");
       expect(b.texte).toMatch(/^1 écart clos/);
       expect(b.tableau!.lignes).toEqual([["Huile changée", expect.any(String), "10/12/2026", "22/12/2026"]]);
+      expect((await dire("Combien de temps en moyenne pour fermer un écart ?")).texte).toMatch(
+        /En moyenne, 1[12] jours entre le constat et la clôture\./,
+      );
       expect((await dire("Quel est l'écart le plus ancien ?")).texte).toContain("Le plus ancien date du 23/12/2026");
       expect((await dire("Combien d'écarts ce mois-ci ?")).titre).toBe("Écarts notés");
     });
