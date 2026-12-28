@@ -254,14 +254,17 @@ export async function repondreAuxSujets(e: Echange, a: Aides, p: Portee, lire: L
   const { ctx, vue, now, today, tousSites, rang, personnes, l } = e;
   const { ecrit, dansDocuments } = a;
   const { contre, sujets, seconde, textePeriode, garde, sites } = p;
-  // Trois mois suffisent : au-delà, les ventes ne sont pas en retard, elles ne sont plus reçues.
-  const ventesAu = hasPermission(ctx, "sales.view")
+  const recues = hasPermission(ctx, "sales.view")
     ? await lastSalesDays(
         ctx,
         sites.map((s) => s.id),
-        { from: addDaysIso(today, -92), to: addDaysIso(today, -1) },
+        { from: addDaysIso(today, -800), to: addDaysIso(today, -1) },
       )
     : new Map<string, string>();
+  // Trois mois suffisent : au-delà, les ventes ne sont pas en retard, elles ne sont plus reçues.
+  const ventesAu = new Map([...recues].filter(([, au]) => au >= addDaysIso(today, -92)));
+  // Un mois coupé, lui, le reste : « résultat de décembre » demandé en juillet le dit encore (C19-474).
+  const derniereVente = [...recues.values()].sort().at(-1) ?? "";
   const reponse = async (id: IntentionId, ecritPeriode: string | null): Promise<Bloc[]> => {
     const refus = empechement(e, p, id, ecritPeriode, lire);
     if (refus) return refus;
@@ -281,6 +284,7 @@ export async function repondreAuxSujets(e: Echange, a: Aides, p: Portee, lire: L
         // Le CA donne toujours l'écart à un an : il le lit lui-même dans la question.
         contre: periode && id === "ca" ? reference(periode, contre, today) : face,
         ventesAu,
+        derniereVente,
         packs: vue.view.packs,
         view: vue.view,
         isDemo: vue.isDemo,

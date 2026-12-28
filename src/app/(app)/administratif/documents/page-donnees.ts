@@ -23,6 +23,8 @@ export function searchDocuments({
   /** Mots trouvés dans le fichier de chaque document. */ inside: ReadonlyMap<string, Set<string>>;
   extras: ReadonlyMap<string, DocumentExtra>;
 }) {
+  // Sans recherche, tout répond : 1 500 fiches étaient mises en minuscules sans accent pour rien à chaque ouverture (C10-143).
+  if (!words.length) return { found: [...all], foundArchives: [...archives], byContent: [] };
   const matches = (...texts: (string | null | undefined)[]) => {
     const t = plain(texts.filter(Boolean).join(" "));
     return words.every((w) => t.includes(w));

@@ -11,8 +11,14 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
-import { hashSensorToken, keepSensorReading, newSensorToken, sensorMeasuredAt } from "@/lib/haccp/automation";
+import { isConform, formatRange, formatTemperature } from "@/lib/haccp/rules";
+import {
+  hashSensorToken,
+  keepSensorReading,
+  newSensorToken,
+  parseSensorTemperature,
+  sensorMeasuredAt,
+} from "@/lib/haccp/automation";
 import { aMoment, jourParis } from "@/lib/format/date-heure";
 import { dureeMinutes } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -419,15 +425,9 @@ async function ingestForSensor(
 ): Promise<IngestResult> {
   if (row.equipment.archivedAt || !row.equipment.tempTracked)
     throw new HaccpError("Équipement archivé ou non suivi en température.");
-  const raw =
-    typeof payload.temperature === "number"
-      ? String(payload.temperature)
-      : typeof payload.temperature === "string"
-        ? payload.temperature
-        : "";
   let t: string;
   try {
-    t = parseTemperature(raw);
+    t = parseSensorTemperature(payload.temperature, row.equipment.tempMax);
   } catch (e) {
     throw new HaccpError((e as Error).message);
   }

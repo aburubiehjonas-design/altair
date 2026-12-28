@@ -5,6 +5,7 @@
  * Aucun seuil réglementaire ici : les plages sont celles des équipements (à valider par un professionnel, K-060).
  */
 import { createHash, randomBytes } from "node:crypto";
+import { parseTemperature, TemperatureInputError } from "@/lib/haccp/rules";
 
 /** Une sonde qui n'a rien transmis depuis ce délai est « muette » (seuil technique, pas réglementaire). */
 export const SENSOR_SILENT_MINUTES = 120;
@@ -37,6 +38,28 @@ export function keepSensorReading(o: {
   if (!o.lastKept) return true;
   if (!o.lastKept.conform) return true;
   return o.at.getTime() - o.lastKept.at.getTime() >= o.keepEveryMinutes * 60_000;
+}
+
+/** Aucune cuisine n'approche cette température : un frigo ou un congélateur à l'arrêt finit à celle de la pièce. */
+const FROID_IMPOSSIBLE = 60;
+/** Au-dessus de ce maximum, l'équipement n'est pas une enceinte froide (maintien au chaud, bain-marie). */
+const FROID_MAX = 25;
+
+/**
+ * Mesure envoyée par une sonde, au dixième (appli HACCP, tour 185). Une sonde courante mesure au seizième de degré : « 3.4375 »
+ * était refusé comme illisible, et elle passait pour muette. À l'inverse, débranchée ou qui redémarre, elle envoie 85 ou −127 °C :
+ * ce n'est pas une température de frigo, rien n'entre au registre et personne n'est réveillé ; si cela dure, elle est dite muette.
+ */
+export function parseSensorTemperature(raw: unknown, tempMax: string | null): string {
+  const s = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  const lu = /^([+\-\u2212]?\d{1,3})(?:[.,](\d{1,30}))?$/.exec(s);
+  // Le dixième se décide sur le centième : couper la suite ne change pas l'arrondi.
+  const t = parseTemperature(lu?.[2] ? `${lu[1]}.${lu[2].slice(0, 2)}` : s);
+  if (tempMax !== null && Number(tempMax) <= FROID_MAX && Number(t) >= FROID_IMPOSSIBLE)
+    throw new TemperatureInputError(
+      `Mesure impossible pour cet équipement (${t} °C) : sonde débranchée ou en panne. Elle n'est pas enregistrée.`,
+    );
+  return t;
 }
 
 /** Sonde muette : jamais vue depuis sa création, ou dernière mesure trop ancienne. */

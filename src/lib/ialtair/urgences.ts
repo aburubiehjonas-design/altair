@@ -151,6 +151,13 @@ const VIOLENCES_AU_FOYER: Definition = {
     url: "https://www.info.gouv.fr/actualite/violences-conjugales-les-aides-de-l-etat-pour-sortir-d-une-situation-d-emprise",
   },
 };
+/** Une seringue ou une aiguille qui a déjà servi (CA17-11) : le délai compte, et rien ne le disait. */
+const SERINGUE: Definition = {
+  titre: "Une piqûre de seringue ou d'aiguille",
+  texte:
+    "Ne faites pas saigner la plaie. Lavez-la à l'eau et au savon, rincez, puis désinfectez au moins 5 minutes avec du Dakin. Voyez un médecin dans l'heure, aux urgences : un traitement peut être utile, et il se commence au mieux dans les 4 heures. Appelez le 15 pour savoir où aller. Ne touchez pas l'aiguille à main nue. C'est une agression ? Appelez aussi le 17. Pour un salarié, déclarez l'accident du travail dans les 48 heures. Source : INRS.",
+  source: { label: "INRS, accident exposant au sang", url: "https://inrs.fr/dam/inrs/CatalogueAffiche/TI-A-775.pdf" },
+};
 const PIQURE: Definition = {
   titre: "Une piqûre de guêpe ou d'abeille",
   texte:
@@ -472,6 +479,16 @@ const URGENCES: readonly RegleDite[] = [
         url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
       },
     },
+  },
+  {
+    si: [
+      mots("seringues?|aiguilles?"),
+      mots("piqu\\w*|plante\\w*|enfonce\\w*|marche|blesse\\w*|coupee?|main|doigt|pied|bras"),
+    ],
+    sauf: mots(
+      "combien|couture|coudre|insuline|diabet\\w*|vaccin\\w*|montre|pendule|horloge|balance|manometre|pression|viande|cuisson",
+    ),
+    dit: SERINGUE,
   },
   // « Une guêpe a piqué un client allergique » donnait la liste des allergènes de la carte (C06-354).
   {
