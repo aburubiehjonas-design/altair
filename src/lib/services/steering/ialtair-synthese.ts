@@ -40,6 +40,7 @@ import {
 } from "@/lib/services/steering/ialtair-commun";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import { aPayer, tresorerie } from "@/lib/services/steering/ialtair-tresorerie";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { objectif } from "@/lib/services/steering/ialtair-previsions";
 
 export interface DemandeVue extends Demande {
@@ -487,6 +488,29 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
 
 /** Compte rendu : l'essentiel de la période, puis les sujets qui demandent une décision. */
 export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
+  // « Ma pire journée de novembre, il s'est passé quoi ? » : le compte rendu de ce jour-là, et non de tout le mois.
+  const sorte = /(?<= |^)(pire|meilleure) journee(?= |$)/.exec(d.texte)?.[1];
+  if (sorte) {
+    const large = d.periode ?? lirePeriode("cette annee", d.today)!;
+    const jours = (await ventes(d, large.period)).parJour;
+    const [jour] = [...jours].sort((a, b) => (sorte === "pire" ? a[1].compare(b[1]) : b[1].compare(a[1])))[0] ?? [];
+    if (jour) {
+      const j = { from: jour, to: jour };
+      const [tete, ...suite] = await compteRendu({
+        ...d,
+        texte: "compte rendu",
+        periode: { ...large, period: j, entiere: j, dit: periodeTexte(j), nature: "jour" },
+      });
+      const quoi = sorte === "pire" ? "Votre journée la plus faible" : "Votre meilleure journée";
+      return [
+        {
+          ...tete!,
+          texte: `${quoi} : ${jourDate(jour)}. ${tete!.texte} Je vois les chiffres, pas ce qui s'est passé en salle.`,
+        },
+        ...suite,
+      ];
+    }
+  }
   // « Ça marche comment en ce moment ? » : la semaine, et non la journée qui commence.
   const p = periodeDe(/en ce moment/.test(d.texte) ? { ...d, periode: null } : d, "compte_rendu");
   const c = references(d, p);

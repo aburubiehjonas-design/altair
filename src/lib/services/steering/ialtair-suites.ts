@@ -250,7 +250,7 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
   )
     return {
       genre: "autre",
-      question: `qui a fait le ${ecrit.includes("moins") ? "moins" : "plus"} d heures`,
+      question: `qui a fait le ${ecrit.includes("moins") ? "moins" : "plus"} d heures${/(?<= |^)heures? sup/.test(dit) ? " supplementaires" : ""}`,
       sujets: ["personnel"],
     };
   if (propres.length === 1) {

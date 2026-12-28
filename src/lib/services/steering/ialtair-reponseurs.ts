@@ -88,7 +88,11 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
         ? presence.reservations(d)
         : finance.prevision(d)
       : finance.couverts(d),
-  ventes_detail: finance.ventesDetail,
+  // « Ma pire journée de novembre, il s'est passé quoi ? » : son compte rendu, pour qui a le droit de le lire.
+  ventes_detail: (d) =>
+    /^compte rendu de ma (?:pire|meilleure) journee(?= |$)/.test(d.texte) && sujetOuvert(d, "compte_rendu")
+      ? compteRendu(d)
+      : finance.ventesDetail(d),
   meilleures_ventes: finance.meilleuresVentes,
   tva: finance.tva,
   paiements: finance.paiements,
