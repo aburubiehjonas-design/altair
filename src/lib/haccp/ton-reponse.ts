@@ -15,3 +15,15 @@ export function tonReponse(status: "idle" | "success" | "error", message: string
 /** Mesures prises sans réseau (tour 153) : l'envoi annonce les écarts qu'il vient d'ouvrir, comme un relevé en ligne. */
 export const suiteNonConforme = (n: number) =>
   n ? `, dont ${pluriel(n, "non conforme", "non conformes")} : action corrective ouverte` : "";
+
+/** « 1 relevé enregistré, conforme », et non « tous conformes » ; « dont 1 hors plage » seulement s'il y en a d'autres (tour 194). */
+export function phraseReleves(n: number, horsPlage: number, prevenus: boolean, dejaRecus = false): string {
+  if (!n) return dejaRecus ? "Relevés déjà enregistrés." : "Aucun relevé enregistré.";
+  const tout = horsPlage === n ? (n > 1 ? "tous " : "") : `dont ${horsPlage} `;
+  const suite = horsPlage
+    ? `${tout}hors plage : action corrective ouverte${prevenus ? " et responsables prévenus" : ""}`
+    : n > 1
+      ? "tous conformes"
+      : "conforme";
+  return `${pluriel(n, "relevé enregistré")}, ${suite}.`;
+}

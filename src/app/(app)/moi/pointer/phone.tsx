@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
-import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
+import { CLOCK_KINDS, CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
 import { offlinePunchBlocked } from "@/lib/team/geofence";
+import { usePageGardee } from "@/lib/pwa/use-page-gardee";
 import { useStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { lirePosition, type PositionTelephone } from "@/lib/web/position";
@@ -44,12 +45,15 @@ export function PhonePunch({
   establishmentId,
   next,
   zoneRadius,
+  preparedAt,
 }: {
   userId: string;
   orgId: string;
   establishmentId: string;
   next: ClockKind[];
   zoneRadius: number | null;
+  /** Quand ALTAIR a préparé l'écran : sans réseau, c'est une copie, et les boutons proposés datent de ce moment-là. */
+  preparedAt: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -61,7 +65,9 @@ export function PhonePunch({
   const queue = kept ? pourSociete(readKept(userId), orgId) : [];
   // Un pointage gardé compte déjà : après une arrivée sans réseau, la suite est la pause ou le départ, pas une 2e arrivée.
   const lastKept = queue.filter((x) => x.establishmentId === establishmentId).at(-1);
-  const choices = lastKept ? allowedNext(lastKept.kind) : next;
+  // Copie ouverte sans réseau : un pointage fait depuis (borne, hier soir) n'y est pas. Le salarié choisit, le responsable valide.
+  const unsure = usePageGardee(preparedAt) && !lastKept;
+  const choices = lastKept ? allowedNext(lastKept.kind) : unsure ? CLOCK_KINDS : next;
   const flush = useCallback(async () => {
     const r = await envoyerGardes(userId, orgId);
     if (r.envoyes) setResult({ ok: true, message: ENVOYE });
@@ -174,6 +180,11 @@ export function PhonePunch({
       )}
       {!result?.ok && choices.length > 0 && (
         <SignaturePad name="signature" label="Signez pour pointer" onChange={setSignature} />
+      )}
+      {!result?.ok && unsure && (
+        <p className="text-sm text-muted" data-phone-unsure>
+          Sans réseau, vos derniers pointages ne sont pas connus ici : choisissez ce que vous faites maintenant.
+        </p>
       )}
       {!result?.ok &&
         choices.map((k) => (

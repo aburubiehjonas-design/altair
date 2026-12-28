@@ -3,6 +3,7 @@
  * HACCP des contrôles à réception, rattachées à la commande, sans seconde saisie. Seules les lignes avec une température
  * relevée y entrent. Un problème d'emballage ou d'étiquette y entre aussi sans aucune température (C01-081). Une température au-dessus du seuil : contrôle « accepté avec réserves » et action corrective notée.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -45,7 +46,7 @@ function refusedDecision(
 ): { decision: "accepte_reserve" | "refuse"; action: string } | null {
   if (!bad.length || bad.some((b) => !b.refused)) return null;
   const names = [...new Set(bad.map((b) => b.label))];
-  const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` et ${names.length - 5} autres` : "");
+  const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` et ${pluriel(names.length - 5, "autre")}` : "");
   return {
     decision: nothingKept ? "refuse" : "accepte_reserve",
     action: `Produit non conforme refusé à la livraison, quantité reçue 0 : ${shown}.`,
