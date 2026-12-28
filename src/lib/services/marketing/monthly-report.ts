@@ -19,6 +19,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { textForMember } from "@/lib/services/core/company-mail";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import {
@@ -351,6 +352,11 @@ export async function setMonthlyReport(
   const by = on ? ctx.userId : null;
   // Page restée ouverte : le résumé est passé à un collègue depuis, l'arrêter ici l'en privait sans rien lui dire.
   const colleague = !on && !!before?.by && before.by !== ctx.userId;
+  // Personne partie ou sans le droit : elle ne le recevait déjà plus.
+  const previous =
+    on && before?.by && before.by !== by && (await reportReceiver(before.by, ctx.organizationId, est.id, dbx))
+      ? before.by
+      : null;
   if (!colleague)
     await dbx.transaction(async (tx) => {
       await tx
@@ -374,6 +380,20 @@ export async function setMonthlyReport(
         before: { monthlyReportBy: before?.by ?? null },
         after: { monthlyReportBy: by },
       });
+      // Un seul lecteur par restaurant : l'ancien ne recevait plus rien, sans savoir pourquoi (C16-316).
+      const href = `/marketing-aujourdhui/rapport?e=${est.id}`,
+        kind = "rapport_repris";
+      if (by) await settleNotifications(tx, ctx.organizationId, { kinds: [kind], href, userIds: [by] });
+      if (by && previous)
+        await dispatchNotification(tx, ctx.organizationId, [previous], {
+          category: "publications",
+          kind,
+          title: "Le résumé marketing du mois part maintenant à un collègue",
+          body: "Une seule personne le reçoit par restaurant. Vous pouvez le lire ou le reprendre sur cette page.",
+          href,
+          email: false,
+          bellOnly: [previous],
+        });
     });
   const today = todayParis(now),
     month = previousMonth(today.slice(0, 7));

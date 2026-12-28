@@ -4,6 +4,7 @@
  * - son accès d'équipe à ALTAIR, limité à son établissement ;
  * - ses acomptes et saisies à partir du mois de la mutation, ses primes à partir du jour ;
  * - ses documents en attente de signature ;
+ * - l'annonce au salarié et aux deux responsables, avec les demandes encore sans réponse (`tellEmployeeMoved`) ;
  * - la mention au journal (`employee.transfer`), d'où le registre du personnel tire la sortie d'un côté et l'entrée de l'autre.
  * À appeler dans la transaction qui change la fiche, droits et établissements déjà vérifiés par l'appelant.
  */
@@ -14,6 +15,7 @@ import { isEmployeeRole } from "@/lib/team/access-parts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPeriodOpen, PeriodClosedError } from "@/lib/services/finance/period-guard";
 import { employeeTransfers } from "@/lib/services/team/employee-homes";
+import { tellEmployeeMoved } from "@/lib/services/team/mutation-alertes";
 import { moveDeductions } from "@/lib/services/team/payroll-deductions";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -119,5 +121,6 @@ export async function moveEmployee(
     before: { establishmentId: from },
     after: { establishmentId: to, date, access, deductions, bonuses: bonuses.length },
   });
+  await tellEmployeeMoved(tx, ctx, e.id, from, to);
   return access;
 }

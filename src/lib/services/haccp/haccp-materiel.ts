@@ -9,6 +9,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { cleNom } from "@/lib/format/sans-accent";
 import { HaccpError } from "@/lib/haccp/errors";
+import { isPremises } from "@/lib/maintenance/rules";
 import { closeForRetiredEquipmentTx } from "@/lib/services/haccp/haccp-corrective";
 import { optText, optTemp, loadEquipment } from "@/lib/services/haccp/haccp-commun";
 
@@ -111,6 +112,11 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
       const before = await loadEquipment(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Un équipement ne change pas d'établissement : archivez-le et créez-en un nouveau.");
+      // La ligne des locaux se reconnaît à son nom et à son type (C06-296).
+      if (isPremises(before) && !isPremises(data))
+        throw new HaccpError(
+          "La ligne des locaux garde son nom et son type : c'est elle qui reçoit les pannes sans équipement.",
+        );
       // HX-24 : un changement de plage exige un motif, gardé dans l'historique de l'équipement (ajout seul).
       const num = (x: string | null) => (x === null ? null : Number(x));
       const thresholdChanged = num(before.tempMin) !== num(data.tempMin) || num(before.tempMax) !== num(data.tempMax);

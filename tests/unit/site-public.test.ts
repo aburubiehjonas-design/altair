@@ -542,7 +542,7 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     );
     const footer = readFileSync("src/components/site/footer.tsx", "utf8");
     expect(footer).toContain("pointer-coarse:min-h-11");
-    expect(readFileSync("src/components/site/header.tsx", "utf8")).toContain("h-11 w-11");
+    expect(lirePage("src/components/site/header.tsx")).toContain("h-11 w-11");
   });
 });
 
@@ -699,7 +699,7 @@ describe("site public : audit 360° (chantier 09)", () => {
       "src/components/site/footer.tsx",
       "src/app/decouvrir/faq/page.tsx",
     ])
-      expect(read(f).replace(/import .*;/g, ""), f).toContain("CONTACT");
+      expect(lirePage(f).replace(/import .*;/g, ""), f).toContain("CONTACT");
     const redirects = await nextConfig.redirects!();
     for (const [source, destination] of [
       ["/contact", "/assistance"],
@@ -776,7 +776,7 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(STORE_APPS.find((a) => a.code === "pointeuse")?.summary).toContain("photo au choix du restaurant");
   });
   it("IA.LTAIR : le site dit qu'aucun service d'intelligence artificielle ne reçoit les chiffres", () => {
-    const home = readFileSync("src/app/decouvrir/page.tsx", "utf8").replace(/\s+/g, " ");
+    const home = lirePage("src/app/decouvrir/page.tsx").replace(/\s+/g, " ");
     expect(home).toContain("ne partent vers aucun service d&apos;intelligence artificielle");
     expect(IALTAIR.questions).toHaveLength(4);
     for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair-${f}.webp`)).toBe(true);
@@ -880,7 +880,7 @@ describe("pages des modules au téléphone (audit 360°, tour 21)", () => {
     const page = readFileSync("src/app/decouvrir/modules/[slug]/page.tsx", "utf8");
     expect(page).toContain("st-bloc st-fonctions");
     // Accueil et Écosystème (tour 22) : mêmes cartes réunies, écrans coupés en haut.
-    expect(readFileSync("src/app/decouvrir/page.tsx", "utf8").match(/st-bloc st-icones/g)).toHaveLength(2);
+    expect(lirePage("src/app/decouvrir/page.tsx").match(/st-bloc st-icones/g)).toHaveLength(2);
     expect(readFileSync("src/app/decouvrir/ecosysteme/page.tsx", "utf8")).toContain("st-coupe");
     expect(page).toMatch(/st-ecrans[\s\S]{0,120}tabIndex=\{0\}[\s\S]{0,80}aria-label="Écrans du module"/);
     expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(

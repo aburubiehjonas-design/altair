@@ -223,7 +223,7 @@ export default async function DatabasePage({
                   <tr key={t.name}>
                     <td>
                       <Link
-                        className="inline-flex min-h-6 items-center font-medium text-accent hover:underline"
+                        className="inline-flex min-h-8 items-center font-medium text-accent hover:underline"
                         href={`/plateforme/base-de-donnees/${t.name}`}
                       >
                         {t.name}

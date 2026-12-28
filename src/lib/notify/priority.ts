@@ -144,6 +144,7 @@ const TEAM_KINDS = new Set([
   "signature_expiree",
   "planning_non_remis",
   "planning_non_prevenu",
+  "salarie_mute",
   "fiche_correction",
   "fiche_completee",
   "transport_depose",

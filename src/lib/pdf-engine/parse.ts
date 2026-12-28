@@ -134,16 +134,33 @@ const LINK_WORDS = new Set(["et", "page", "pages", "p", "p.", "de", "la", "les"]
 
 /**
  * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné. Aussi « 1 3 5 »,
- * « 4- » (jusqu'à la fin), « paires », « impaires », « toutes », « pages 1 à 3 et la dernière ». Rend une erreur lisible
- * si une page n'existe pas.
+ * « 4- » (jusqu'à la fin), « paires », « impaires », « toutes », « pages 1 à 3 et la dernière », « p.5 », « 1..3 »,
+ * « les 2 premières », « toutes sauf la 4 ». Rend une erreur lisible si une page n'existe pas.
  */
 export function parsePageRanges(input: string, total: number): { pages: number[] } | { error: string } {
-  const src = plainDashes(input)
-    .trim()
-    .toLowerCase()
+  const written = plainDashes(input).toLowerCase().replace(/\s+/g, " ").trim();
+  // Une seule exception par saisie : « toutes sauf la 4 et la 6 », « 1-10 sauf 5 ».
+  const [chosen, left, more] = written.split(/ ?\b(?:sauf|excepté|hormis)(?= |$)/);
+  if (left !== undefined) {
+    if (more !== undefined || !left.trim()) return { error: "Écrivez une seule exception (exemple : 1-10 sauf 5)." };
+    const all = parsePageRanges(chosen!, total);
+    const out = parsePageRanges(left, total);
+    if ("error" in all) return all;
+    if ("error" in out) return out;
+    const gone = new Set(out.pages);
+    const pages = all.pages.filter((p) => !gone.has(p));
+    return pages.length ? { pages } : { error: "Aucune page choisie." };
+  }
+  const some = (n: string) => Math.min(Math.max(1, Number(n)), total);
+  const src = written
+    .replace(/(\d{1,6}) premi[eè]res\b/g, (_, n: string) => `1-${some(n)}`)
+    .replace(/(\d{1,6}) derni[eè]res\b/g, (_, n: string) => `${total - some(n) + 1}-${total}`)
+    .replace(/(^|[ ,;-])(?:pages?|p|n°)\.? ?(?=\d)/g, "$1")
+    .replace(/(\d) ?(?:\.{2,3}|…) ?(?=\d|fin\b)/g, "$1-")
+    .replace(/(\d)(?:ère|ere|er|re|ème|eme|e)(?![\p{L}\d])/gu, "$1")
     .replace(/\bderni[eè]re\b/g, "fin")
     .replace(/\bpremi[eè]re\b/g, "1")
-    .replace(/(\d|\bfin)\s+(?:jusqu['’])?(?:à|a|au)\s+(?:la\s+)?(?=\d|fin\b)/g, "$1-");
+    .replace(/(\d|\bfin) ?(?:jusqu['’])?(?:à|a|au) ?(?:la )?(?=\d|fin\b)/g, "$1-");
   if (!src) return { pages: Array.from({ length: total }, (_, i) => i + 1) };
   const pages: number[] = [];
   // Les espaces autour d'un tiret ne coupent pas une plage ; les autres séparent, comme une virgule.
@@ -248,3 +265,23 @@ export const plainXml = (s: string) =>
         ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
         : (valeurDe(ENTITIES, e) ?? m),
     );
+
+/** Limite de la norme PDF, en octets : au-delà, les lecteurs coupent le mot de passe. */
+const PASSWORD_BYTES = 127;
+
+/**
+ * Nouveau mot de passe d'un PDF. Certains lecteurs, Acrobat compris, réécrivent des signes avant de l'essayer (« m² » devient
+ * « m2 »), d'autres non : un tel mot de passe serait refusé à qui le tape juste. L'accent écrit à part est réuni à sa lettre,
+ * les signes qui ne survivent pas à cette réécriture sont refusés. Règle pure.
+ */
+export function newPassword(typed: string): { password: string; refused: string | null } {
+  const password = typed.normalize("NFC");
+  if (password.length < 8) return { password, refused: "8 caractères au moins." };
+  if (/[\r\n]/.test(password)) return { password, refused: "retours à la ligne interdits." };
+  if (new TextEncoder().encode(password).length > PASSWORD_BYTES)
+    return { password, refused: `${PASSWORD_BYTES} caractères au plus, un accent comptant double.` };
+  const odd = [...password].find((c) => c.normalize("NFKC") !== c || /[\p{C}\p{Extended_Pictographic}]/u.test(c));
+  if (!odd) return { password, refused: null };
+  const named = /[\p{C}\p{Z}]/u.test(odd) ? "un espace ou un signe invisible" : `« ${odd} »`;
+  return { password, refused: `${named} n'est pas compris de la même façon par tous les lecteurs de PDF. Retirez-le.` };
+}
