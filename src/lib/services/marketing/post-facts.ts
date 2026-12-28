@@ -328,6 +328,47 @@ export async function noLongerTrue(
     : null;
 }
 
+/** Ajouté à la raison : la personne garde le dernier mot, mais en le sachant. */
+export const VALIDATE_AGAIN = "Rien n'est validé : validez de nouveau pour la garder telle quelle.";
+
+/**
+ * Même relecture quand une personne valide une proposition préparée quelques jours plus tôt (C21-274) : « Valider » faisait
+ * partir les compliments d'un client qui les avait retirés, ou une fermeture annulée. Le texte affiché fait foi : corrigé à la
+ * main, il n'est plus comparé à l'ancienne préparation. Déjà dite (`lastError`), la raison ne retient pas une seconde fois.
+ */
+export async function reasonToReread(
+  p: {
+    organizationId: string;
+    establishmentId: string;
+    source: string;
+    sourceKey: string | null;
+    mediaIds: readonly string[];
+    text: string;
+    createdAt: Date;
+    scheduledFor: Date;
+    approvedBy: string | null;
+    lastError: string | null;
+  },
+  now: Date,
+  dbx: DB,
+): Promise<string | null> {
+  if (p.approvedBy || !(p.sourceKey || p.mediaIds.length)) return null;
+  const today = parisDay(now),
+    planned = parisDay(p.scheduledFor);
+  const quote = p.text.match(/«\s*([^»]+?)\s*»/u)?.[1] ?? null;
+  if (p.source === "avis" && !quote) return null;
+  const why = await noLongerTrue(
+    {
+      ...p,
+      day: planned < today ? today : planned,
+      announced: { text: p.text, preparedOn: parisDay(p.createdAt) },
+      review: { stars: p.text.match(/⭐/gu)?.length ?? null, quote },
+    },
+    dbx,
+  );
+  return why && why !== p.lastError ? why : null;
+}
+
 /**
  * Photo dont le plat est encore à la carte, ou sans plat lié (C04-296) : la photo d'un plat retiré partait toute seule sur
  * Google, Instagram ou Facebook. Elle reste dans la Photothèque.
