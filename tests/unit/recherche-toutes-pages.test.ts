@@ -375,6 +375,8 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
       // C08-281 : mot court qui finit par « s ».
       ["dvis", "/administratif/pannes"],
       ["clis", "/achats/receptions"],
+      // Tour 131 : « compte courant » ouvrait l'aide sur les pannes.
+      ["compte courant", "/banque"],
     ] as const)
       expect(searchPages(fullMenu, q, () => true)?.items[0]?.href, q).toBe(href);
     // C08-277 : mots de stage, d'impôts locaux et de groupes qui ne menaient à aucune page.
