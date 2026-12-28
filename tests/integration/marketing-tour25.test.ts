@@ -18,7 +18,7 @@ const OLD = new Date("2026-09-01T10:00:00Z"),
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Tour 25", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Tour 25");
   const co = await createCompany(A.ctx, { legalName: "Exemple SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   await db

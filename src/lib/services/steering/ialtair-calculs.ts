@@ -769,7 +769,7 @@ async function gain(d: Demande, c: De<"gain">): Promise<Bloc> {
 async function resteSur(d: Demande, c: De<"reste_sur">): Promise<Bloc> {
   const p = moisFini(d);
   const r = await getOperatingResult(d.ctx, d.ids, p.period);
-  const connu = !absent(r.operatingResult) && !absent(r.revenueHt) && !Money.of(r.revenueHt.value!).isZero();
+  const connu = !absent(r.operatingResult) && !absent(r.revenueHt) && Money.of(r.revenueHt.value!).amount.gt(0);
   const m = Money.of(c.montant);
   const taux = connu ? Money.of(r.operatingResult.value!).amount.div(Money.of(r.revenueHt.value!).amount) : null;
   const reste = taux ? m.mul(taux).round() : null;
@@ -858,7 +858,7 @@ async function postes(d: Demande, { sujet }: De<"postes">): Promise<Bloc> {
   const xs = lus.map(({ m, r }) => {
     const f = sujet === "personnel" ? r.payrollChargesHt : sujet === "matiere" ? r.costOfGoods : r.grossMargin;
     const ca = absent(r.revenueHt) ? null : Money.of(r.revenueHt.value!);
-    const part = !absent(f) && ca && !ca.isZero() ? toDecimal(f.value!).div(ca.amount).times(100) : null;
+    const part = !absent(f) && ca?.amount.gt(0) ? toDecimal(f.value!).div(ca.amount).times(100) : null;
     return { m, f, part, plein: m.from.endsWith("-01") && m.to === monthOf(m.from).to };
   });
   const connus = xs.filter((x) => x.plein && x.part);
@@ -1136,6 +1136,20 @@ async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: str
   const part = connu ? toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1) : null;
   const ca = part ? Money.of(m.amount.div(part).toFixed(2)) : null;
   const couverts = ca && enCouverts(ca, r);
+  // « Si je baisse mon loyer de 500 € » : une charge en moins va tout entière au bénéfice (C19-399).
+  if (c.economie)
+    return blocChiffres("seuil", d, p, {
+      titre: `Économiser ${formatEUR(m)} par mois`,
+      texte: `${formatEUR(m)} de charges en moins chaque mois, c'est ${formatEUR(m)} de bénéfice avant impôt en plus par mois, soit ${formatEUR(m.mul(12))} sur un an.${ca ? ` Pour gagner autant en vendant plus, il faudrait environ ${formatEUR(ca)} HT de ventes en plus par mois.` : ""}`,
+      points: [],
+      chiffres: part ? [{ figure: taux }] : [],
+      certitude: "partielle",
+      aSavoir: [
+        "Le calcul est le même pour un loyer, l'énergie, une assurance ou une autre charge.",
+        "Je compte cette somme hors taxes et chaque mois, avec les mêmes ventes. C'est un calcul, pas une prévision.",
+      ],
+      liens: [{ href: "/finance/simulations", label: "Autres simulations" }],
+    });
   // « Embaucher à 1 900 € net » : le coût complet est plus élevé, et la phrase le dit d'abord (C15-1012).
   const enNet = /(?<= |^)nets?(?= |$)/.test(d.ecrit)
     ? `${formatEUR(m)} nets coûtent plus que ce montant : il faut y ajouter toutes les cotisations. Sans elles, le calcul donne ceci. `

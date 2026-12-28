@@ -42,7 +42,7 @@ const rows = (name: string) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Renvoi", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Renvoi");
   const co = await createCompany(A.ctx, { legalName: "Renvoi SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Renvoi" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 4 });

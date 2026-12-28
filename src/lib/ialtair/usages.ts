@@ -313,13 +313,28 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // CA19-249 : la date de cette taxe, et non les prochaines échéances de l'URSSAF.
+  {
+    si: [mots("taxes? foncieres?"), mots("quand|date|jour")],
+    sauf: mots("plusieurs|etaler|delais?"),
+    dit: {
+      titre: "Date de la taxe foncière",
+      texte:
+        "À la mi-octobre. En 2026, c'était le 15 octobre, ou le 20 en payant en ligne. La date de l'année est écrite sur l'avis. Si vous louez, c'est le propriétaire qui la paie : s'il vous la refacture, suivez la date de sa facture.",
+      source: {
+        label: "impots.gouv.fr, calendrier d'octobre 2026",
+        url: "https://www.impots.gouv.fr/particulier/calendrier-fiscal/2026-10",
+      },
+      certitude: "partielle",
+    },
+  },
   {
     si: [mots("taxe d apprentissage")],
     sauf: mots("plusieurs|etaler|delais?"),
     dit: {
       titre: "Taxe d'apprentissage",
       texte:
-        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. L'Alsace-Moselle a son propre taux. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
+        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. En Alsace-Moselle : 0,44 % chaque mois et pas de solde. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
       source: {
         label: "URSSAF, taxe d'apprentissage",
         url: "https://www.urssaf.fr/accueil/employeur/cotisations/liste-cotisations/taxe-apprentissage-csa.html",
@@ -503,6 +518,24 @@ const USAGES: readonly RegleDite[] = [
         label: "Service-Public, prime d'activité d'un salarié",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2882",
       },
+    },
+  },
+  // Tour 120. « Le contrôle est annoncé à l'avance ? » : non, et non la liste des papiers.
+  {
+    si: [
+      mots("controles?|inspections?|inspecteurs?"),
+      mots(
+        "(?:est|sont|sera) (?:\\w+ )?(?:prevue?s?|annoncee?s?)|a l avance|previennent|prevenus?|quand (?:\\w+ ){0,3}(?:controle|inspecteur)",
+      ),
+      mots("sanitaires?|hygiene|haccp|ddpp|veterinaires?"),
+    ],
+    sauf: mots("combien|vehicule|extincteurs?|hotte|gaz|electri\\w*"),
+    dit: {
+      titre: "Un contrôle d'hygiène n'est pas annoncé",
+      texte:
+        "En général, l'inspection vient sans prévenir, pendant vos heures d'ouverture. Je ne peux donc pas vous donner de date. Le plus sûr est d'avoir toujours à jour les températures, le nettoyage, les étiquettes et les allergènes. Demandez « Que dois-je préparer avant un contrôle ? » pour la liste.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
     },
   },
   // Tour 101. « Un contrôle hygiène vient d'arriver » : quoi faire tout de suite, et non les contrôles HACCP du jour.
@@ -1996,6 +2029,17 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne connais pas ce maximum : il dépend de vos places et de votre équipe. Calculez-le ainsi : nombre de places, multiplié par le nombre de fois où une table sert dans le service, puis retirez environ un cinquième, car des tables de quatre reçoivent souvent deux ou trois personnes. Exemple : 50 places, deux services, environ 80 couverts. Comparez avec un jour connu : demandez « Combien de couverts samedi dernier ? ».",
       page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  // Besoin en fonds de roulement (C19-412) : une notion du bilan, qu'ALTAIR ne calcule pas.
+  {
+    si: [mots("(?:besoins? (?:en |de ))?fonds de roulement|bfr")],
+    dit: {
+      titre: "Le besoin en fonds de roulement",
+      texte:
+        "C'est l'argent bloqué entre ce que vous payez et ce que vous encaissez : le stock et ce que vos clients vous doivent, moins ce que vous devez aux fournisseurs, à l'État et aux caisses sociales. Un restaurant encaisse tout de suite et paie plus tard : il est donc souvent négatif, ce qui est normal. Je ne le calcule pas : il se lit dans le bilan de votre expert-comptable. Je peux vous donner ce qui l'entoure : demandez « Combien je dois à mes fournisseurs ? » ou « Combien vaut mon stock ? ».",
+      page: { href: "/finance/comptable", label: "Voir les chiffres du comptable" },
       certitude: "partielle",
     },
   },
@@ -6900,6 +6944,171 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 124.
+  {
+    si: [
+      /^(?:c est quoi un extra|(?:c est quoi |quelle est )?(?:la )?difference entre (?:un )?(?:cdd et (?:un )?extra|extra et (?:un )?cdd)|(?:est ce qu )?(?:il )?vaut (?:il )?mieux (?:prendre |faire )?un (?:cdd ou (?:un )?extra|extra ou (?:un )?cdd)|(?:un )?(?:cdd ou (?:un )?extra|extra ou (?:un )?cdd))$/,
+    ],
+    dit: {
+      titre: "Extra ou CDD",
+      texte:
+        "Un extra est un CDD très court, pour quelques heures ou quelques jours : une soirée, un remplacement de dernière minute. Pour plusieurs semaines de suite, prenez plutôt un CDD classique, avec son motif et sa date de fin. Dans les deux cas : déclaration avant la première heure, contrat écrit et bulletin de paie. Un extra qui revient trop souvent peut demander un CDI.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Code du travail numérique, le CDD d'usage",
+        url: "https://code.travail.gouv.fr/fiche-ministere-travail/le-contrat-a-duree-determinee-dusage",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots(
+        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?payer|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|carte (?:est )?refusee|carte (?:ne )?passe pas",
+      ),
+    ],
+    sauf: mots("parti\\w*|part|combien|sans payer|terminal|tpe"),
+    dit: {
+      titre: "Un client qui ne peut pas payer",
+      texte:
+        "Restez calme et parlez-lui à l'écart. Proposez un autre moyen : une autre carte, un virement ou un proche qui paie à distance. Sinon, notez son nom et son téléphone, avec le montant et une date de paiement qu'il signe. Ne gardez ni ses papiers ni la personne de force. S'il refuse de laisser son nom, gardez la note et portez plainte.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 123.
+  {
+    si: [
+      mots("factures?|prelevements?|debits?"),
+      mots(
+        "(?:ne |n )?(?:reconnais|connais|connait|reconnait) pas|jamais (?:commande|achete)|(?:de |d )?(?:origine )?inconnue?",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|clients?"),
+    dit: {
+      titre: "Une facture que vous ne reconnaissez pas",
+      texte:
+        "Ne la payez pas tout de suite. Demandez à l'équipe si quelqu'un a commandé, puis cherchez le nom et le SIRET du fournisseur, et un bon de livraison. Rien ne correspond : écrivez au fournisseur et demandez la preuve de la commande, sans donner vos coordonnées bancaires. Un prélèvement déjà passé que vous n'avez pas autorisé se conteste vite auprès de votre banque.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("factur\\w*|prelev\\w*|debit\\w*|payee?|paye"),
+      mots("(?:deux|2) fois|en double"),
+      mots("fournisseurs?|livreur|grossiste|facture en double"),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|cherche\\w*|trouve\\w*|y a t il|clients?|est ce que j ai|ai je"),
+    dit: {
+      titre: "Une facture en double",
+      texte:
+        "Comparez les deux : même numéro, même date, même montant, même bon de livraison. Si c'est la même, ne payez qu'une fois et demandez par écrit l'annulation ou un avoir. Si les deux sont déjà payées, demandez le remboursement ou une déduction sur la prochaine. Je ne cherche pas les doubles moi-même : triez vos factures par fournisseur pour les voir.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:donner |verser |faire )?(?:une )?prime (?:a |pour )\w+$|^(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:donner |verser |faire )(?:une )?prime (?:a |pour )(?:\w+ )?\w+$/,
+    ],
+    sauf: mots("noel|combien|liquide|especes"),
+    dit: {
+      titre: "Donner une prime",
+      texte:
+        "Oui, c'est votre choix. Elle passe par le bulletin de paie, avec les cotisations. Dites pourquoi vous la donnez : si une autre personne est dans la même situation, elle peut demander la même chose. Une prime donnée chaque année peut aussi devenir un dû. Pour le montant, demandez-moi « Combien coûte une prime de 300 € ? » et « Combien ai-je en banque ? ».",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:il (?:me |nous )?faut )?combien (?:de |d )(?:(?:kilos?|kg|litres?|bouteilles?) (?:de |d ))?(?!(?:temps|serveu\w+|cuisini\w+|personnes?|personnel|salaries?|monde|extras?|tables?|places?|chaises?|couverts?|clients?|ventes?|heures?|jours?|marge|argent|euros?|benefices?|menus?|reservations?|desserts?|entrees?|plats?|cafes?|vins?|verres?|bouteilles?|boissons?|formules?|cocktails?|bieres?)(?= ))\w+(?: \w+)?(?: (?:il (?:me |nous )?faut|je prevois|on prevoit|prevoir|commander|acheter|preparer))? pour \d+ (?:personnes?|couverts?|clients?|invites?|convives|\w*pizzas?|brunchs?|burgers?|menus?|plats?|assiettes?|portions?|desserts?|crepes?|salades?)$|^combien (?:je prevois|on prevoit|prevoir|commander|acheter) (?:de |d )\w+ pour \d+ (?:personnes?|couverts?|clients?|invites?)$/,
+    ],
+    dit: {
+      titre: "Quantité à prévoir",
+      texte:
+        "Il me manque la quantité par personne ou par plat. Donnez-la et je calcule : « Combien de viande pour 40 personnes à 180 g ? ». Pour une recette, prenez la quantité écrite sur sa fiche technique et multipliez par le nombre de plats.",
+      page: { href: "/menus", label: "Fiches techniques" },
+      certitude: "absente",
+    },
+  },
+  // Tour 120.
+  {
+    si: [
+      mots(
+        "(?:perdre|perds|perdrais|fuir|partir|faire fuir) (?:\\w+ ){0,3}clients?|clients? (?:\\w+ ){0,3}(?:partir|partent|fuir|fuient|venir moins)",
+      ),
+      mots("(?:augment\\w*|hauss\\w*|mont\\w*) (?:\\w+ ){0,3}(?:prix|tarifs?|carte)|prix plus (?:hauts?|chers?)"),
+    ],
+    sauf: mots("fournisseurs?|combien"),
+    dit: {
+      titre: "Augmenter ses prix sans perdre de clients",
+      texte:
+        "Personne ne peut le garantir, et je ne le mesure pas d'avance. Une petite hausse se remarque peu si elle ne touche pas les plats que tout le monde compare, comme le plat du jour ou le café. Montez d'abord quelques plats qui se vendent bien et dont la marge est faible. Notez vos couverts avant, puis comparez après un mois : s'ils tiennent, continuez.",
+      page: { href: "/finance/simulations", label: "Tester une hausse" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^(?:decaler|repousser|reporter) le paiement d une facture$/],
+    dit: {
+      titre: "Repousser un paiement",
+      texte:
+        "Oui, si l'autre est d'accord. Appelez avant la date prévue, jamais après, puis confirmez par écrit une nouvelle date ou deux versements. Sans accord, un fournisseur peut compter des pénalités de retard et arrêter de livrer. Les salaires ne se décalent pas. Pour les impôts et l'Urssaf, demandez un délai avant l'échéance, dans votre espace en ligne.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("conges? payee?s?|conges?"),
+      mots("(?:me |nous |ca |m )?(?:coute\\w*|revien\\w*)|cout|provision\\w*|combien d argent"),
+    ],
+    sauf: mots("maternite|paternite|maladie|sans solde|qui|remplac\\w*|combien de jours"),
+    dit: {
+      titre: "Coût des congés payés",
+      texte:
+        "Je ne calcule pas ce coût à part : dans vos charges, il est compris dans les salaires. Pour un ordre de grandeur, comptez un dixième de la rémunération brute de la période, plus les cotisations. Si c'est plus favorable au salarié, il touche ce qu'il aurait gagné en travaillant. Votre cabinet de paie peut vous donner la somme due à ce jour pour toute l'équipe. Source : Code du travail, L3141-24.",
+      page: { href: "/equipe/conges", label: "Compteurs de congés" },
+      source: {
+        label: "Code du travail, article L3141-24",
+        url: "https://code.travail.gouv.fr/code-du-travail/l3141-24",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("salarie difficile a gerer")],
+    dit: {
+      titre: "Une personne difficile à gérer",
+      texte:
+        "Voyez-la seule, hors du service, le jour même ou le lendemain. Partez de faits précis : quand, quoi, avec quel effet sur le service. Écoutez sa version, puis fixez une seule règle claire et une date pour refaire le point. Notez ce qui a été dit. Si rien ne change, une sanction doit suivre une procédure : prenez conseil avant.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:ca|tout|cela) (?:ne )?(?:va|marche|se passe) (?:tres |vraiment |plutot )?(?:mal|pas(?: bien| du tout)?)(?: (?:ici|en ce moment|aujourd hui|ce soir))?$/,
+    ],
+    dit: {
+      titre: "Dites-moi ce qui ne va pas",
+      texte:
+        "Si quelqu'un est en danger, appelez le 15, le 18 ou le 112. Pour l'argent, demandez « Est-ce que je gagne de l'argent ce mois-ci ? » ou « Combien ai-je en banque ? ». Pour l'équipe, « Qui est absent aujourd'hui ? ». Si c'est vous qui n'en pouvez plus, écrivez « Je suis épuisé ». Et si c'est une panne, dites-moi laquelle.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("plan de (?:la |ma |notre )?salle")],
+    sauf: mots("combien|nettoyage|places?|couverts"),
+    dit: {
+      titre: "Plan de salle",
+      texte:
+        "Je n'ai pas de plan de salle à vous montrer ou à modifier d'ici. Pour les ventes, demandez plutôt « Mes ventes par service » ; pour les tables prises, « Combien de réservations ce soir ? ».",
+      certitude: "absente",
+    },
+  },
   // Tour 115.
   {
     si: [
@@ -6932,6 +7141,20 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne peux pas le dire : vos ventes n'indiquent pas d'où vient chaque client. Pour le mesurer, donnez à la publicité une offre ou un code à elle, et comptez-les à la caisse. Comparez ensuite les mêmes jours avant et pendant, sans mélanger avec une fête ou des vacances. Elle rapporte seulement si la marge des ventes en plus dépasse son prix.",
       page: { href: "/finance/charges", label: "Voir les charges" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("cuisine|plonge|reserve"),
+      mots("(?:trop|tres|vraiment) (?:petite?s?|exigue?s?|etroite?s?)|manque de place|pas assez de place"),
+    ],
+    sauf: mots("combien|salle|terrasse|frigo|chambre froide|reserv(?:er|ation|ations)|stock\\w*|parking"),
+    dit: {
+      titre: "Une cuisine trop petite",
+      texte:
+        "Commencez par la carte : moins de plats, avec des produits qui servent dans plusieurs recettes, demandent moins de place et de matériel. Faites les grosses préparations avant le service, rangez en hauteur ce qui sert peu et sortez ce qui ne sert plus. Une livraison plus fréquente réduit aussi le stock. Gardez séparés le cru et le cuit, le propre et le sale, et laissez les passages libres.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
       certitude: "partielle",
     },
   },

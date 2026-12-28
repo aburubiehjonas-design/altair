@@ -32,7 +32,7 @@ const byName = async (lastName: string) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Lot1Mkt", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Lot1Mkt");
   const co = await createCompany(A.ctx, { legalName: "Lot1 SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Sûr" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });

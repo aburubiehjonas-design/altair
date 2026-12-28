@@ -75,8 +75,8 @@ const mails = (to: string) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Reponses", "owner", ["haccp", "rh", "achats", "marketing"]);
-  B = await makeTenant("Voisin", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Reponses");
+  B = await makeTenant("Voisin");
   session.ctx = A.ctx;
   const co = await createCompany(A.ctx, { legalName: "Reponses SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;

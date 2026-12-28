@@ -2,8 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { answerLang, foundText, guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
+import {
+  answerLang,
+  foundText,
+  guidesForPage,
+  salarieHelp,
+  searchHelp,
+  type HelpGuide,
+  type HelpHits,
+} from "@/lib/help";
 import { themesOf } from "@/lib/help/themes";
+import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
+import { EmergencyNotice } from "@/components/emergency-notice";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
@@ -37,7 +47,12 @@ export default async function MyHelpPage({
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
-  const hits = q ? searchHelp(q, help.guides, 4, help.answers) : null;
+  const danger = helpEmergency(q);
+  // Une urgence : la consigne et les numéros, puis seulement ce qu'il faut faire ensuite (tour 132).
+  const urgent = danger !== null;
+  const found = q ? searchHelp(q, help.guides, 4, help.answers) : null;
+  const hits: HelpHits | null =
+    found && urgent ? { guides: guidesAfter(found.guides), terms: [], missing: found.missing, unknown: [] } : found;
   // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
   const here = from && !hits ? guidesForPage(from, help.guides) : [];
@@ -63,7 +78,17 @@ export default async function MyHelpPage({
     <div className="max-w-2xl">
       <BackLink href={from ?? "/mon-planning/moi"}>{from ? "Retour" : "Moi"}</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Aide</h1>
-      <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" found={hits && foundText(hits)} />
+      <HelpSearch
+        q={q}
+        action="/mon-planning/aide"
+        placeholder="Ex. poser un congé"
+        found={danger ? "Une consigne d'urgence, juste en dessous." : hits && foundText(hits)}
+      />
+      {danger && (
+        <div className="mb-6">
+          <EmergencyNotice e={danger} />
+        </div>
+      )}
       {hits?.missing && (
         <p
           className="rounded-2xl border border-border bg-surface px-4 py-4 text-body text-fg shadow-xs"
@@ -120,7 +145,7 @@ export default async function MyHelpPage({
       <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
         <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
         <p className="leading-relaxed text-muted">
-          {hits && !guides.length && !maybe.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
+          {hits && !urgent && !guides.length && !maybe.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
           Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
           l&apos;application, écrivez à ALTAIR.
         </p>

@@ -39,6 +39,8 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
+import { findForbiddenWords } from "@/lib/reputation/rules";
+import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { raisonLisible } from "@/lib/errors";
 import { readyVideo } from "@/lib/services/marketing/social-video";
 import {
@@ -529,9 +531,18 @@ async function setStatus(
   });
 }
 
-/** Valide une publication générée automatiquement (mode « à valider »). */
-export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb, vue?: string) =>
-  setStatus(
+/**
+ * Valide une publication générée automatiquement (mode « à valider »). Retenue pour un mot interdit, elle partait telle quelle
+ * d'un simple « Valider » ; comme pour une actualité Google, le texte est à corriger d'abord (C04-362).
+ */
+export async function approvePost(ctx: AccessContext, id: string, dbx: DB = defaultDb, vue?: string) {
+  assertPermission(ctx, "marketing.manage");
+  const p = await getPostRow(ctx, id, dbx);
+  const words = (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)?.forbiddenWords ?? [];
+  const bad = p.status === "a_valider" ? findForbiddenWords(p.caption, words) : [];
+  if (bad.length)
+    throw new SocialError(`Le texte contient un mot interdit : « ${bad[0]} ». Modifiez-le, puis validez.`);
+  await setStatus(
     ctx,
     id,
     ["a_valider"],
@@ -541,6 +552,8 @@ export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb,
     dbx,
     vue,
   );
+}
+
 /**
  * Annule une publication pas encore parue. Déjà en ligne sur un réseau (nouvel essai en attente sur l'autre) : seul ce qui
  * reste est abandonné, la publication garde « Publiée en partie » car elle est bien visible.

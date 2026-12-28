@@ -45,7 +45,7 @@ const settings = (autoConfirm: boolean) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Tour17", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Tour17");
   const co = await createCompany(A.ctx, { legalName: "Tour17 SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Dix-Sept" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 40 });

@@ -44,7 +44,7 @@ const guest = (o: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("EnLigne", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("EnLigne");
   const co = await createCompany(A.ctx, { legalName: "En Ligne SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });

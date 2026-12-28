@@ -50,7 +50,7 @@ const request = (o: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Groupes", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Groupes");
   const co = await createCompany(A.ctx, { legalName: "Groupes SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Brasserie" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });
@@ -134,7 +134,7 @@ describe("demandes de groupe en ligne", () => {
     await expect(setLeadStage(A.ctx, l!.id, "inconnue")).rejects.toThrow(/Étape/);
     await expect(setLeadStage(A.ctx, "x", "perdu")).rejects.toThrow(/introuvable/);
 
-    const B = await makeTenant("Voisin", "owner", ["haccp", "rh", "achats", "marketing"]);
+    const B = await makeTenant("Voisin");
     await expect(listLeads(B.ctx, est, NOW)).rejects.toThrow();
     await expect(setLeadStage(B.ctx, l!.id, "perdu")).rejects.toThrow(/introuvable/);
     expect((await listLeads(A.ctx, est, NOW))[0]!.stage).toBe("nouveau");

@@ -34,8 +34,8 @@ const TODAY = "2026-12-18";
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Fidélité", "owner", ["haccp", "rh", "achats", "marketing"]);
-  B = await makeTenant("Autre", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Fidélité");
+  B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Fidèle SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Fidèle" })).id;
 });
@@ -456,7 +456,7 @@ describe("carte rangée dans Google Wallet puis supprimée dans ALTAIR (C21-127)
 
   it("compte fermé : toutes ses cartes Google sont désactivées", async () => {
     fakeGoogle(200);
-    const C = await makeTenant("Fermé", "owner", ["haccp", "rh", "achats", "marketing"]);
+    const C = await makeTenant("Fermé");
     const co = await createCompany(C.ctx, { legalName: "Fermé SAS" });
     const e = (await createEstablishment(C.ctx, { companyId: co.id, name: "Le Fermé" })).id;
     await saveProgram(C.ctx, {

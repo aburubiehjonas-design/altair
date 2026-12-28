@@ -47,8 +47,8 @@ const lunch = async (day: string, covers: number) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Groupes places", "owner", ["haccp", "rh", "achats", "marketing"]);
-  B = await makeTenant("Voisin", "owner", ["haccp", "rh", "achats", "marketing"]);
+  A = await makeTenant("Groupes places");
+  B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Groupes SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
   await createDefaultServices(A.ctx, est, { serviceCapacity: 50 });
