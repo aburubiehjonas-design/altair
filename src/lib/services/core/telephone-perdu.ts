@@ -9,7 +9,7 @@ import { privatePushTitle } from "@/lib/notify/private-push";
 import { untilMorning } from "@/lib/notify/priority";
 import { textForMember } from "@/lib/services/core/company-mail";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
-import { D, P, S } from "@/lib/services/core/notification-commun";
+import { D, P, S, type Tx } from "@/lib/services/core/notification-commun";
 
 const KIND = "telephone_perdu";
 /** Un téléphone relié puis perdu de nouveau dans la semaine : la personne sait déjà. */
@@ -76,4 +76,55 @@ export async function forwardLostPush(
       cfg,
     );
   });
+}
+
+/** Même alerte déjà destinée à cet appareil. */
+const alreadyThere = sql`exists (
+        select 1 from ${D} x where x.push_subscription_id = n.id and x.title = d.title
+          and abs(extract(epoch from x.created_at - d.created_at)) * 1000 < ${SAME_ALERT_MS}
+      )`;
+
+/** Appareil relié par la personne depuis l'alerte (le plus récent) : lui seul n'a pas pu la recevoir. */
+const newerDevice = sql`lateral (
+        select k.id from ${S} k
+        where k.organization_id = d.organization_id and k.user_id = d.user_id and k.created_at > d.created_at
+        order by k.created_at desc limit 1
+      )`;
+
+/**
+ * Alerte gardée pour le matin ou pour un nouvel essai, dont l'appareil a changé entre-temps (C16-348) : navigateur qui a
+ * renouvelé son abonnement, nouveau téléphone, appareil passé à un collègue. Elle suit la personne sur l'appareil relié depuis.
+ */
+export async function moveWaitingPush(dbx: DB | Tx): Promise<void> {
+  await dbx.execute(sql`
+    update ${D} t set push_subscription_id = c.sub
+    from (
+      select distinct on (d.organization_id, d.user_id, d.title, d.notification_id) d.id, n.id as sub
+      from ${D} d
+      left join ${S} s on s.id = d.push_subscription_id
+      cross join ${newerDevice} n
+      where d.channel = 'push' and d.status = 'en_attente' and d.payload is not null
+        and d.payload ->> 'kind' is distinct from 'test'
+        and (s.id is null or s.user_id <> d.user_id)
+        and not ${alreadyThere}
+      order by d.organization_id, d.user_id, d.title, d.notification_id, d.created_at
+    ) c
+    where t.id = c.id`);
+}
+
+/** Appareil refusé pour de bon alors que la personne en a relié un autre depuis l'alerte : une copie y part. Vrai si en file. */
+export async function resendToNewerDevice(
+  d: typeof D.$inferSelect,
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<boolean> {
+  if (!d.userId || !d.payload || d.payload.kind === "test") return false;
+  const sent = await dbx.execute(sql`
+    insert into ${D} (organization_id, user_id, category, channel, status, title, payload, notification_id, push_subscription_id, provider, next_attempt_at, created_at)
+    select d.organization_id, d.user_id, d.category, 'push', 'en_attente', d.title, ${JSON.stringify(d.payload)}::jsonb, d.notification_id, n.id, d.provider, ${now.toISOString()}::timestamptz, d.created_at
+    from ${D} d
+    cross join ${newerDevice} n
+    where d.id = ${d.id} and not ${alreadyThere}
+    returning 1`);
+  return (sent.rowCount ?? 0) > 0;
 }

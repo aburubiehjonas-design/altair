@@ -31,6 +31,8 @@ import {
   addDays,
 } from "@/lib/reservations/rules";
 import { writeAudit, maskPersonalData } from "@/lib/services/core/audit";
+import { undeliveredTitle } from "@/lib/services/core/mail-retours";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
@@ -551,31 +553,46 @@ export async function updateReservation(
       const changed = before.day !== d.day || before.time !== d.time || before.covers !== d.covers;
       // Confirmation pas encore partie (boîte coupée) : elle dirait l'ancienne heure, ou irait à l'ancienne adresse. L'e-mail à
       // jour la remplace, même sans la case cochée (C16-291).
-      const moved = changed || before.email?.toLowerCase() !== d.email?.toLowerCase();
+      const readdressed = before.email?.toLowerCase() !== d.email?.toLowerCase();
+      const moved = changed || readdressed;
       const waiting = !!d.email && moved && (await confirmationWaiting(tx, ctx.organizationId, row.manageToken));
-      if (d.email && ((d.sendEmail && changed) || waiting) && slot.startsAt > now) {
+      // Adresse corrigée ou ajoutée, même heure : le client n'a rien reçu, la confirmation part à la nouvelle (C16-350). Une
+      // demande sans réponse attend : la réponse du restaurant ira à cette adresse.
+      const confirm = readdressed && !changed && !waiting && row.status === "confirmee";
+      if (d.email && ((d.sendEmail && (changed || confirm)) || waiting) && slot.startsAt > now) {
         const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
+        const told = (c: NonNullable<typeof m>) => ({
+          name,
+          restaurant: c.restaurant,
+          address: c.address,
+          day: d.day,
+          time: d.time,
+          covers: d.covers,
+          request: d.request,
+          sender: c.cfg.senderName,
+          manageLink: manageLink(row.manageToken),
+        });
         if (m)
           emailed = await enqueueMail(
             tx,
             ctx.organizationId,
-            {
-              kind: "reservation_modification",
-              to: d.email,
-              ...reservationChangedMail({
-                name,
-                restaurant: m.restaurant,
-                address: m.address,
-                day: d.day,
-                time: d.time,
-                covers: d.covers,
-                sender: m.cfg.senderName,
-                pending: row.status === "en_attente",
-                manageLink: manageLink(row.manageToken),
-              }),
-            },
+            confirm
+              ? { kind: "reservation_confirmation", to: d.email, ...reservationConfirmedMail(told(m)) }
+              : {
+                  kind: "reservation_modification",
+                  to: d.email,
+                  ...reservationChangedMail({ ...told(m), pending: row.status === "en_attente" }),
+                },
             m.cfg,
           );
+        if (emailed && confirm)
+          await tx.update(schema.reservations).set({ confirmationSentAt: now }).where(eq(schema.reservations.id, id));
+        // « Réservation sans e-mail reçu » : le client a maintenant son e-mail, à la bonne adresse.
+        if (emailed && readdressed)
+          await settleNotifications(tx, ctx.organizationId, {
+            kinds: ["reservation_non_remise"],
+            title: undeliveredTitle(before),
+          });
       }
       await writeAudit(tx, {
         organizationId: ctx.organizationId,

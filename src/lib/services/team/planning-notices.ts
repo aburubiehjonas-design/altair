@@ -345,6 +345,53 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
 }
 
 /**
+ * Adresse ajoutée ou corrigée sur la fiche (C16-351) : le salarié sans accès n'avait pas reçu ses horaires, et rien ne repartait
+ * avant la prochaine modification. Les semaines publiées et pas terminées partent à la nouvelle adresse. Rend leur nombre.
+ * Une semaine modifiée depuis attend sa propre alerte, qui part déjà à la nouvelle adresse.
+ */
+export async function sendWeeksToNewAddress(e: Employee, now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  if (!e.email || e.archivedAt) return 0;
+  if (e.userId && (await opensMySpace(dbx, e.organizationId, e.id))) return 0;
+  const W = schema.planningWeeks;
+  const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const weeks = await dbx
+    .select({ est: NT.establishmentId, monday: NT.weekStart, lines: NT.lines, teams: W.publishedTeams })
+    .from(NT)
+    .innerJoin(W, and(eq(W.establishmentId, NT.establishmentId), eq(W.weekStart, NT.weekStart)))
+    .where(
+      and(
+        eq(NT.organizationId, e.organizationId),
+        eq(NT.employeeId, e.id),
+        gte(NT.weekStart, mondayOf(today)),
+        isNotNull(W.publishedAt),
+      ),
+    )
+    .orderBy(NT.weekStart);
+  if (!weeks.length) return 0;
+  return dbx.transaction(async (tx) => {
+    const cfg = await teamMailConfig(e.organizationId, tx);
+    let n = 0;
+    for (const w of weeks) {
+      const { shifts, absences, place } = await loadWeek(tx, e.organizationId, w.est, w.monday);
+      const home = w.est === e.establishmentId;
+      const cur = home ? employeeWeek(w.monday, e, shifts, absences) : guestWeek(w.monday, e, shifts, w.teams);
+      if (cur.empty || changedDays(w.lines, cur.lines).length) continue;
+      const sent = await sendWeekNotice(tx, e.organizationId, e, {
+        monday: w.monday,
+        lines: cur.lines,
+        minutes: cur.minutes,
+        changed: false,
+        changedDays: [],
+        cfg,
+        place: home ? null : place,
+      });
+      if (sent === "parti") n++;
+    }
+    return n;
+  });
+}
+
+/**
  * Horaires changés après la publication et e-mail impossible (limite d'envoi atteinte, C16-195) : le salarié sans accès à
  * ALTAIR n'en savait rien et la version était pourtant notée comme envoyée. Une seule alerte pour toute la semaine.
  */

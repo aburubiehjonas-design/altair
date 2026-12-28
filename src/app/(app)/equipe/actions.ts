@@ -1,4 +1,5 @@
 "use server";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
@@ -215,7 +216,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       f,
     );
     if (other) return { ...idle, status: "error", message: other };
-    const { movedAccess, movedSince, resent } = await updateEmployee(
+    const { movedAccess, movedSince, resent, weeksSent } = await updateEmployee(
       s.ctx,
       str(f, "id"),
       employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never,
@@ -223,6 +224,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       str(f, "etablissementVu") || null,
       champsInchanges(f),
     );
+    if (resent || weeksSent) deliverAfterResponse(s.ctx.organizationId);
     revalidatePath("/equipe", "layout");
     return {
       ...idle,
@@ -231,7 +233,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
         movedAccess === null
           ? `Fiche salarié enregistrée.${movedSince ? " Son établissement a changé entre-temps : ce changement est gardé." : ""}`
           : `Fiche enregistrée. Mutation notée à la date du jour au registre du personnel.${movedAccess === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Réglages › Équipe et accès." : ""}`
-      }${resent ? ` Document à signer renvoyé à la nouvelle adresse (${resent}).` : ""}`,
+      }${resent ? ` Document à signer renvoyé à la nouvelle adresse (${resent}).` : ""}${weeksSent ? " Horaires publiés envoyés à la nouvelle adresse." : ""}`,
     };
   } catch (e) {
     return toError(e);
