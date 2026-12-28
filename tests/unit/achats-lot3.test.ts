@@ -71,7 +71,7 @@ describe("Notifications Achats", () => {
 
   it("textes groupés par établissement", () => {
     expect(deliveryMessage("du_jour", "Bistrot", [{ supplier: "Metro", expectedDate: "2026-12-21" }]).title).toBe(
-      "Livraison attendue aujourd'hui à Bistrot : Metro",
+      "Livraison attendue le 21/12 à Bistrot : Metro",
     );
     expect(deliveryMessage("en_retard", "Le Port", [{ supplier: "Metro", expectedDate: "2026-12-21" }]).title).toBe(
       "Livraison en retard au Port : Metro",

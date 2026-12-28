@@ -191,6 +191,24 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
 
     const other = await transferEmployee(gctx, emp.id, { targetEstablishmentId: y1, date: "2026-12-01" });
     expect(other.mode).toBe("autre_compte");
+    // C16-319 : l'ancien et le nouvel employeur l'apprennent, l'auteur du transfert non.
+    const muted = await db
+      .select({
+        userId: schema.notifications.userId,
+        title: schema.notifications.title,
+        body: schema.notifications.body,
+      })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "salarie_mute"));
+    expect(muted).toHaveLength(2);
+    expect(muted.find((n) => n.userId === X.userId)).toMatchObject({
+      title: expect.stringContaining("quitte votre équipe"),
+      body: expect.stringContaining("Passe à Lune Nice le 01/12/2026"),
+    });
+    expect(muted.find((n) => n.userId === Y.userId)).toMatchObject({
+      title: expect.stringContaining("rejoint votre équipe"),
+      body: expect.stringContaining("DPAE à faire"),
+    });
     const [copy] = await db.select().from(schema.employees).where(eq(schema.employees.id, other.employeeId));
     expect(copy).toMatchObject({ organizationId: Y.org.id, establishmentId: y1, firstName: "Lina", registryNumber: 1 });
     const [nc] = await db

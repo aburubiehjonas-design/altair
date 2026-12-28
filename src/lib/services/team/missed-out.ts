@@ -139,17 +139,18 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
         )
         .limit(1);
       if (done) return false;
-      const eve = s.date < todayParis(at);
+      // La date plutôt que « hier » : l'alerte reste deux jours dans la cloche (C16-318).
+      const day = s.date.split("-").reverse().slice(0, 2).join("/");
       const arrived = `${s.place} : dernier pointage à ${hm(parisHHMM(since))}, pas de départ.`;
       mustReach(
         await dispatchNotification(tx, s.org, [s.userId!], {
           category: "planning",
           kind: "depart_oublie",
           title: sameEvening
-            ? `Départ non pointé : votre shift finissait à ${hm(s.endTime)}`
-            : `Votre départ ${eve ? "d'hier" : "d'aujourd'hui"} n'est pas pointé`,
+            ? `Départ du ${day} non pointé : votre shift finissait à ${hm(s.endTime)}`
+            : `Votre départ du ${day} n'est pas pointé`,
           body: sameEvening
-            ? `${arrived} Si vous avez fini, ${s.phone ? "pointez avec votre téléphone ou sur la borne" : "pointez sur la borne"}.`
+            ? `${arrived} Si vous venez de finir, ${s.phone ? "pointez avec votre téléphone ou sur la borne" : "pointez sur la borne"}. Plus tard, dites plutôt l'heure à votre responsable.`
             : `${arrived} Dites votre heure de départ à votre responsable, qui corrigera.`,
           href: sameEvening && s.phone ? "/mon-planning/pointer" : `/mon-planning/heures?mois=${s.date.slice(0, 7)}`,
           email: false,
