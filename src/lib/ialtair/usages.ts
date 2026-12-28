@@ -134,6 +134,138 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 155.
+  {
+    si: [/^salarie qui veut travailler le dimanche$/],
+    dit: {
+      titre: "Un salarié veut travailler le dimanche",
+      texte:
+        "C'est possible : un restaurant peut faire travailler son équipe le dimanche. Vérifiez trois choses. Son repos : 11 heures entre deux journées, et ses jours de repos de la semaine, à décaler si besoin. Ses heures : au-delà de son contrat, elles se paient en plus, avec la majoration des heures supplémentaires pour un temps plein. Son contrat : si le dimanche devient fixe et que ses jours y sont écrits, faites signer un avenant. Ajoutez ensuite le shift au planning.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fermer le restaurant apres le service du soir$/],
+    dit: {
+      titre: "Avant de fermer le soir",
+      texte:
+        "En cuisine : éteignez les fours, les plaques et la friteuse, fermez le gaz, filmez et datez les restes, puis relevez les températures. Nettoyez les plans de travail, la hotte et le sol, et sortez les poubelles. En salle : comptez la caisse, clôturez-la et mettez l'argent à l'abri. Pour finir, regardez les toilettes et les réserves, fermez les fenêtres et les sorties, mettez l'alarme. Dans ALTAIR, notez ce qui reste à faire dans l'hygiène du jour.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^vendre du cbd au restaurant$/],
+    dit: {
+      titre: "Vendre du CBD",
+      texte:
+        "Pas dans un plat, un gâteau ou une boisson : un aliment qui contient du CBD n'est pas autorisé à la vente, et les contrôles ont été renforcés en 2026. Les graines de chanvre et leur huile, sans CBD ajouté, restent permises. Cette règle bouge et des recours sont en cours : avant d'acheter quoi que ce soit, demandez à la DDPP de votre département et un écrit à votre fournisseur.",
+      source: {
+        label: "Ordre des pharmaciens, communiqué du ministère de l'Agriculture de mai 2026",
+        url: "https://www.ordre.pharmacien.fr/les-communications/focus-sur/les-actualites/denrees-alimentaires-contenant-du-cannabidiol-cbd-des-produits-illegaux-qui-doivent-etre-retires-du-marche",
+      },
+      certitude: "partielle",
+    },
+  },
+  // Tour 154.
+  {
+    si: [/^porter plainte apres un vol$/],
+    dit: {
+      titre: "Déclarer un vol",
+      texte:
+        "À la police ou à la gendarmerie d'abord : portez plainte et gardez le récépissé. À votre assurance ensuite, tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Joignez le montant volé, le ticket de clôture de la caisse et les images des caméras. Prévenez aussi votre comptable : les ventes de la soirée restent dans la caisse et ne s'effacent pas, le vol se note à part.",
+      page: { href: "/administratif/documents", label: "Voir le contrat d'assurance" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^prix affiches ttc$/],
+    dit: {
+      titre: "Afficher les prix avec la TVA",
+      texte:
+        "Non : pour un client, le prix s'écrit toujours en euros et toutes taxes comprises. C'est vrai sur la carte, à l'extérieur, sur votre site et sur les plateformes. Un prix HT ne peut être montré qu'en plus, par exemple sur le devis d'une entreprise, à côté du prix TTC. Une erreur d'affichage peut coûter 3 000 € d'amende, et 15 000 € pour une société.",
+      source: {
+        label: "Justice.fr, affichage des prix",
+        url: "https://www.justice.fr/fiche/affichage-prix-regles-respecter",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^proposer un menu enfant$/],
+    dit: {
+      titre: "Un menu pour enfants",
+      texte:
+        "Rien ne vous y oblige. Il vaut le coup si des familles viennent, surtout le week-end : c'est souvent l'enfant qui fait choisir le restaurant. Restez simple : une petite portion d'un plat déjà à la carte, un dessert et une boisson, sans produit acheté exprès. Essayez un mois et comptez combien vous en vendez. Écrivez-le sur la carte et sur votre fiche Google.",
+      page: { href: "/menus", label: "Ouvrir les menus" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 153.
+  {
+    si: [/^repere de cout matiere$/],
+    dit: {
+      titre: "Le repère du coût matière",
+      texte: `Le repère courant est de ${BENCHMARKS.materialPct.toString()} % des ventes HT, nourriture et boissons ensemble. C'est un repère de la profession, pas une norme : une pizzeria peut être en dessous, une carte de poisson ou de belle viande au-dessus. Regardez aussi le personnel : les deux réunis restent en général sous ${BENCHMARKS.primePct.toString()} % des ventes. Pour vous situer, demandez « Mon coût matière ? ».`,
+      page: { href: "/finance", label: "Ouvrir la finance" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fournisseur qui augmente ses prix$/],
+    dit: {
+      titre: "Un fournisseur augmente ses prix",
+      texte:
+        "Relisez d'abord votre contrat : si un prix y est fixé, il tient jusqu'à sa date de fin. Demandez ensuite la nouvelle liste par écrit, avec sa date de départ. Calculez l'effet sur vos plats, en commençant par les produits que vous achetez le plus. Demandez un devis à un ou deux concurrents, puis négociez : prix bloqué quelques mois, remise sur la quantité ou hausse en deux fois. Si rien ne bouge, changez de fournisseur, de produit ou de portion avant de toucher au prix de la carte. Demandez « Quels prix ont augmenté ? » pour voir vos propres hausses.",
+      page: { href: "/achats/prix/hausses", label: "Voir les hausses" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^controler une livraison a la reception$/],
+    dit: {
+      titre: "Vérifier une livraison",
+      texte:
+        "Avant de signer : comptez les colis face au bon de livraison, puis vérifiez les produits, les quantités et les dates. Mesurez la température des produits frais et surgelés, et comparez avec l'étiquette. Refusez un emballage ouvert, une boîte bombée ou un produit qui a dégelé. Écrivez sur le bon tout ce qui manque ou que vous refusez, et prenez-le en photo. Rangez d'abord le surgelé et le frais, puis notez la réception dans ALTAIR.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^retards repetes et fin de contrat$/],
+    dit: {
+      titre: "Se séparer d'un salarié souvent en retard",
+      texte:
+        "Pas du jour au lendemain. Un retard seul ne suffit presque jamais : il faut des faits répétés, datés, et en général des avertissements écrits restés sans effet. Il y a ensuite une procédure : une convocation écrite, au moins 5 jours ouvrables avant l'entretien, puis une lettre envoyée au plus tôt 2 jours ouvrables après, et dans le mois si le motif est une faute. Je ne peux pas dire si votre dossier est solide : faites-le relire par votre comptable ou un avocat avant d'agir, une erreur coûte cher.",
+      source: {
+        label: "Service-Public, licenciement pour motif personnel",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2839",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^garder un salarie apres son preavis$/],
+    dit: {
+      titre: "Garder un salarié après son préavis",
+      texte:
+        "Pas sans son accord : à la fin du préavis, il est libre de partir. Vous pouvez lui proposer de rester plus longtemps, quelques semaines par exemple. S'il accepte, écrivez la nouvelle date de départ et signez tous les deux avant la fin du préavis. S'il refuse, prévoyez vite la suite : annonce, extra et passage des recettes ou des clés avec lui. Faites vérifier l'écrit par votre cabinet de paie.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^salarie qui se plaint d un collegue$/],
+    dit: {
+      titre: "Un salarié se plaint d'un collègue",
+      texte:
+        "Recevez-le seul et vite, et demandez des faits : quand, quoi, devant qui. Notez-les. Écoutez ensuite l'autre personne, sans dire que vous avez déjà jugé. Si c'est un désaccord de travail, fixez une règle simple et refaites le point une semaine après. S'il parle d'insultes répétées, de menaces, de gestes ou de propos sexuels, ce n'est plus un simple conflit : vous devez le protéger tout de suite et faire une enquête. Ne sanctionnez jamais quelqu'un parce qu'il s'est plaint.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
   // Relecture du 28/12 (CA15-257 et CA15-258).
   {
     si: [/^tartare de viande ou de poisson$/],
@@ -9420,7 +9552,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:suis|me sens) au bout du rouleau|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
+        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|(?:je n|j) en peux plus|(?:envie|marre) de tout (?:arreter|lacher|plaquer)|(?:suis|me sens) au bout du rouleau|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
       ),
     ],
     dit: {

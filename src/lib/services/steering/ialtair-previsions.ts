@@ -1,7 +1,7 @@
 import { Money, formatEUR, toDecimal, D } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
-import { type PeriodeLue, periodeParDefaut, nbJours } from "@/lib/ialtair/periode";
+import { type PeriodeLue, periodeParDefaut, nbJours, periodeTexte } from "@/lib/ialtair/periode";
 import { monthPace } from "@/lib/ialtair/regles";
 import { type Bloc, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -88,11 +88,25 @@ export const objectif: Reponseur = async (d) => {
       : null;
   const lignes = b.lines.map((x) => (x.unit === "percent" && arrete?.lines.find((y) => y.key === x.key)) || x);
   const l = b.lines.find((x) => x.key === "revenueHt");
+  // « Quel objectif pour janvier ? » : le même mois, un an avant, pour en choisir un. ALTAIR ne le fixe pas.
+  const [an, m] = mois.split("-");
+  const unAnAvant = `${Number(an) - 1}-${m}`;
+  const passe =
+    !l?.target &&
+    mois >= d.today.slice(0, 7) &&
+    /(?<= |^)(?:quel|combien|propose\w*|conseil\w*|devrait|fixer|mettre|choisir)(?= |$)/.test(d.texte)
+      ? (await budgetVsActual(d.ctx, d.ids, unAnAvant, d.today)).lines.find((x) => x.key === "revenueHt")?.actual.value
+      : null;
+  const repere = passe && !Money.of(passe).isZero() ? Money.of(passe) : null;
   if (!l?.target)
     return blocChiffres("objectif", d, lue, {
-      texte: "Aucun objectif de chiffre d'affaires n'est fixé pour ce mois.",
+      texte: `Aucun objectif de chiffre d'affaires n'est fixé pour ce mois.${
+        repere
+          ? ` Pour en choisir un, partez de ${periodeTexte(monthOf(`${unAnAvant}-01`))} : ${formatEUR(repere)} HT. Avec 5 % de plus, par exemple : ${formatEUR(repere.mul("1.05").round())} HT. C'est à vous de le fixer.`
+          : ""
+      }`,
       chiffres: [],
-      certitude: "absente",
+      certitude: repere ? "partielle" : "absente",
       aSavoir: ["Un objectif se fixe une fois, ou se calcule depuis l'an dernier dans la page Budget."],
       liens: [{ href: "/finance/budget", label: "Fixer un objectif" }],
     });
