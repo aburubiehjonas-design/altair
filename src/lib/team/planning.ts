@@ -753,6 +753,22 @@ export function minutesInWindow(s: { startTime: string; endTime: string }, from:
   return n;
 }
 
+/**
+ * Services d'une même journée qui se suivent sans arrêt, réunis : 10 h – 14 h au bar puis 14 h – 18 h en salle font 8 h
+ * d'affilée, avec les seules pauses notées dans les services (C02-290). `list` : début et fin comparables, dans tout ordre.
+ */
+export function backToBack<T extends { start: number; end: number; pause: number }>(list: readonly T[]) {
+  const out: { start: number; end: number; pause: number }[] = [];
+  for (const x of [...list].sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && x.start <= last.end) {
+      last.end = Math.max(last.end, x.end);
+      last.pause += x.pause;
+    } else out.push({ start: x.start, end: x.end, pause: x.pause });
+  }
+  return out;
+}
+
 function legalChecks(
   employeeId: string,
   week: PlannedShift[],
@@ -765,17 +781,28 @@ function legalChecks(
   const out: ComplianceAlert[] = [];
   const add = (date: string | null, level: ComplianceAlert["level"], message: string) =>
     out.push({ employeeId, date, level, message });
+  for (const day of days) {
+    const young = minorOn(day);
+    const services = week.filter((s) => s.date === day).map((s) => ({ ...span(s), pause: s.breakMinutes }));
+    for (const x of backToBack(services)) {
+      const length = x.end - x.start;
+      if (young && length > MINOR_PAUSE_AFTER_MIN && x.pause < MINOR_PAUSE_MIN)
+        add(
+          day,
+          "danger",
+          `Shift de ${fmtHours(length)} le ${shortDate(day)} : pause de 30 min dès 4h30 pour un mineur (C. trav. L3162-3)`,
+        );
+      if (!young && length >= PAUSE_AFTER_MIN && x.pause < PAUSE_MIN)
+        add(
+          day,
+          "warning",
+          `Shift de ${fmtHours(length)} le ${shortDate(day)} : pause de 20 min dès 6 h (C. trav. L3121-16)`,
+        );
+    }
+  }
   for (const s of week) {
-    const { start, end } = span(s);
-    const length = end - start;
     const young = minorOn(s.date);
     if (young) {
-      if (length > MINOR_PAUSE_AFTER_MIN && s.breakMinutes < MINOR_PAUSE_MIN)
-        add(
-          s.date,
-          "danger",
-          `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 30 min dès 4h30 pour un mineur (C. trav. L3162-3)`,
-        );
       const night = minutesInWindow(s, young.nightStart, young.nightEnd);
       if (night > 0) {
         // Hôtellerie-restauration : 22 h – 23 h 30 possible pour les 16-17 ans sur dérogation de l'inspection du travail (R3163-2).
@@ -788,12 +815,6 @@ function legalChecks(
             : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(young.nightStart)} à ${fmtHours(young.nightEnd)} (C. trav. L3163-2)`,
         );
       }
-    } else if (length >= PAUSE_AFTER_MIN && s.breakMinutes < PAUSE_MIN) {
-      add(
-        s.date,
-        "warning",
-        `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 20 min dès 6 h (C. trav. L3121-16)`,
-      );
     }
     // Les apprentis mineurs peuvent travailler un jour férié en hôtellerie-restauration, journée payée double (C02-231).
     const holiday = young && s.date.slice(5) !== "05-01" ? publicHolidayOn(s.date) : null;
