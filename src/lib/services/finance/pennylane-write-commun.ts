@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, sql, gte, desc } from "drizzle-orm";
+import { siLibre } from "@/lib/db/verrou";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
@@ -251,7 +252,7 @@ export async function guardedCreate<T>(
  * Fournisseur ou client créé par ALTAIR dans les 24 h avec exactement les mêmes informations (C19-040) : son numéro
  * Pennylane est repris. Sans cela, une facture refusée puis corrigée créait la même fiche une seconde fois.
  */
-export async function createdParty(
+async function createdParty(
   ctx: AccessContext,
   action: "pennylane.supplier.create" | "pennylane.customer.create",
   key: string,
@@ -273,6 +274,37 @@ export async function createdParty(
     .limit(1);
   const id = (row?.after as { pennylaneId?: unknown } | null)?.pennylaneId;
   return typeof id === "string" && /^\d+$/.test(id) ? id : null;
+}
+
+/** Un appel à Pennylane abandonne après 20 s : à 30 s, la fiche demandée par quelqu'un d'autre est connue, ou a échoué. */
+const PARTY_WAIT_MS = 30_000;
+
+/**
+ * Fiche fournisseur ou client : créée une seule fois, même demandée par deux personnes à la même seconde. La seconde attend
+ * la première et reprend son numéro. Sans cela, deux fiches naissaient, puis deux factures : la facture porte le numéro de
+ * sa fiche, donc `guardedCreate` les croyait différentes (C12-326).
+ */
+export async function createPartyOnce(
+  ctx: AccessContext,
+  action: "pennylane.supplier.create" | "pennylane.customer.create",
+  key: string,
+  dbx: DB,
+  create: () => Promise<string>,
+): Promise<string> {
+  const limit = Date.now() + PARTY_WAIT_MS;
+  for (;;) {
+    const r = await siLibre(
+      `pennylane-fiche:${ctx.organizationId}:${key}`,
+      async () => (await createdParty(ctx, action, key, dbx)) ?? (await create()),
+    );
+    if (r.pris) return r.valeur;
+    if (Date.now() >= limit)
+      throw new PennylaneAlreadySentError(
+        "Un envoi identique est en cours : la fiche est peut-être déjà chez Pennylane. Vérifiez dans Pennylane avant de recommencer.",
+        "coupe",
+      );
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
 }
 
 /* ───────── Lot 2 Pennylane dans ALTAIR : fournisseurs, suite (lu le 17/12/2026 sur pennylane.readme.io) ───────── */

@@ -52,6 +52,14 @@ export const ALREADY_TOLD = "Vous en parlez déjà vous-même dans une autre pub
 
 /** Mots d'une fermeture ou d'une réouverture, passés par `repeatKey`. « Fermé » se lit à son accent : « œufs de la ferme » n'en est pas une. */
 const CLOSURE = / (fermons|fermetures?|fermer(ons|a)|on ferme|conges|en vacances|reouv[a-z]+|rouvr[a-z]+) /;
+/**
+ * « On n'est pas fermés le 1er mai », « sans fermeture cet été » : le texte dit le contraire, et l'alerte sert justement là
+ * (CA04-15). Ces mots sont ôtés avant la recherche : « pas fermés lundi, mais fermés mardi » annonce toujours une fermeture.
+ */
+const NOT_CLOSED =
+  /(^|[^\p{L}])(ne (fermons|fermerons|fermera|ferme) (pas|jamais|plus)|(pas|jamais|plus|ni|sans|aucune?)( (du tout|exceptionnellement|de|en|la|le|les|d'autres?|une?))* (fermée?s?|fermeture|fermetures|fermer|congés|vacances))(?!\p{L})/giu;
 /** Le texte annonce lui-même une fermeture ou une réouverture : le dire un jour fermé est normal (C04-370). */
-export const announcesClosure = (text: string): boolean =>
-  /fermé/i.test(text.normalize("NFC")) || CLOSURE.test(` ${repeatKey(text)} `);
+export const announcesClosure = (text: string): boolean => {
+  const said = text.normalize("NFC").replace(NOT_CLOSED, " ");
+  return /fermé/i.test(said) || CLOSURE.test(` ${repeatKey(said)} `);
+};

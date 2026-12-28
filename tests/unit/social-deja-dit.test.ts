@@ -43,7 +43,20 @@ describe("un texte qui annonce une fermeture (C04-370)", () => {
     "Réouverture mardi",
     "FERMÉ lundi",
     "Fermeture annuelle",
+    "Pas fermés lundi, mais fermés mardi",
+    "Nous serons fermés, pas de service le soir",
+    "On ne sera pas là : fermé tout le week-end",
   ])("%s", (t) => expect(announcesClosure(t)).toBe(true));
+  it.each([
+    "On n’est pas fermés le 1er mai, venez !",
+    "Nous ne serons pas fermés à Noël",
+    "Jamais fermé, même en août",
+    "Nous ne fermons pas cet été",
+    "On ne ferme pas ce lundi",
+    "Pas de fermeture en août",
+    "Ouvert tout l'été, sans congés",
+    "Le 14 juillet, pas de congés pour la cuisine",
+  ])("le contraire d'une fermeture (CA04-15) : %s", (t) => expect(announcesClosure(t)).toBe(false));
   it.each(["Poulet fermier rôti", "Œufs de la ferme", "Venez goûter la tarte"])("%s : non", (t) =>
     expect(announcesClosure(t)).toBe(false),
   );

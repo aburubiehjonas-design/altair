@@ -252,6 +252,11 @@ describe("Pennylane dans ALTAIR, lot 2 : fournisseurs", () => {
     expect(calls).toHaveLength(1);
     await createSupplierInPennylane(A.ctx, est, { ...s, name: "Primeur Nord" }, db, fake);
     expect(calls).toHaveLength(2);
+    // C12-326 : deux personnes à la même seconde, une seule fiche.
+    const avant = calls.length;
+    const sud = () => createSupplierInPennylane(A.ctx, est, { ...s, name: "Primeur Sud" }, db, fake);
+    const [un, deux] = await Promise.all([sud(), sud()]);
+    expect([un === deux, calls.length - avant]).toEqual([true, 1]);
     const ok = { date: "2026-12-10", deadline: "2027-01-09", amountTtc: "120,00", vatRate: "0.2" };
     expect(checkNewInvoice(ok).ttc.toFixed()).toBe("120.00");
     for (const amountTtc of ["1 234,50 €", "1\u202f234,50", "1.234,50"])

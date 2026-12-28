@@ -19,7 +19,7 @@ vi.mock("@/lib/services/haccp/haccp-materiel", () => ({
 }));
 vi.mock("@/lib/services/haccp/haccp-temperatures", () => ({
   listReadings: async () => [],
-  readingCounts: async () => ({ total: etat.total, nonConform: 0, cancelled: 0 }),
+  readingCounts: async () => ({ total: etat.total, nonConform: 0, ecarts: 0, cancelled: 0 }),
 }));
 vi.mock("@/components/shell/period-filter", () => ({ ScopeFilter: () => null }));
 vi.mock("@/components/ui/lien-ici", () => ({

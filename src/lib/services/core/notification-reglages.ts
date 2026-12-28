@@ -16,6 +16,7 @@ import {
   NIGHT_OK,
   waitsForReturn,
   FULL_LIST,
+  PER_PLACE,
 } from "@/lib/notify/priority";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
@@ -117,7 +118,7 @@ export async function reglagesDeLEnvoi(
   // Société de plus de deux restaurants : le même retard y tombe partout à la même heure. Une sonnerie et un e-mail pour tous
   // (C16-353), au lieu d'une par restaurant. Avec un ou deux, rien n'attend.
   const places = schema.establishments;
-  const regular = GROUPED.has(kind) || FULL_LIST.has(kind);
+  const regular = GROUPED.has(kind) || PER_PLACE.has(kind);
   const group = regular && (await dbx.$count(places, eq(places.organizationId, organizationId))) > GROUP_OVER;
   const soon = new Date(now.getTime() + GROUP_WAIT_MS);
   const grouped = GROUPED.has(kind) || group ? soon : null;

@@ -101,7 +101,9 @@ async function gather(
 
     const permise = controleDesAlertes(tx as unknown as DB);
     const dead: typeof rows = [];
-    for (const r of rows) if (!r.notice?.id || r.notice.readAt || !r.member || !(await permise(r.d))) dead.push(r);
+    // Sans ligne dans la cloche : lue et supprimée depuis, sauf si la personne a coupé la cloche (C16-357).
+    const over = (r: (typeof rows)[number]) => (r.notice?.id ? !!r.notice.readAt : !r.d.payload?.noBell);
+    for (const r of rows) if (over(r) || !r.member || !(await permise(r.d))) dead.push(r);
     if (dead.length) {
       await tx
         .update(D)
