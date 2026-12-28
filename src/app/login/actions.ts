@@ -28,7 +28,7 @@ import { retenirAppareil } from "@/lib/web/retenir-appareil";
 import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginAfterLogout, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
-import { directReturn } from "@/lib/notify/company-link";
+import { directReturn, withAnchor } from "@/lib/notify/company-link";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { estIdentifiant } from "@/lib/format/adresse-mail";
@@ -116,7 +116,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil ; dans une application des stores,
   // la page de départ de son module (jamais « / », qui n'appartient à aucune application).
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
-  redirect(directReturn(safeReturnPath(form.get("suite"))) ?? storeApp?.startUrl ?? "/");
+  redirect(directReturn(withAnchor(safeReturnPath(form.get("suite")), form.get("ancre"))) ?? storeApp?.startUrl ?? "/");
 }
 
 export type MfaState = { error: string | null };
