@@ -822,7 +822,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Sur l'accueil, à côté de « Mes modules », touchez « Gérer mes modules ».",
       "Touchez les modules que vous voulez voir : HACCP, planning, achats, marketing ou finance.",
-      "Touchez « Enregistrer les modules » : le menu change tout de suite.",
+      "Touchez « Enregistrer les modules » : le menu change tout de suite. Si des tablettes vont s'arrêter, ALTAIR vous le dit avant.",
     ],
     tip: "Un module masqué garde ses données, mais n'envoie plus rien tout seul. Marketing masqué ferme aussi la réservation en ligne. Vous pouvez l'afficher de nouveau quand vous voulez.",
     href: "/",
@@ -1366,7 +1366,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     area: "salarie",
     title: "Être prévenu sur mon téléphone",
     steps: ["Pour chaque sujet, touchez la case « Téléphone » ou « E-mail ».", "C'est enregistré tout de suite."],
-    tip: "Rien n'arrive ? Vérifiez que les notifications sont autorisées dans les réglages du téléphone.",
+    tip: "Rien n'arrive ? Autorisez les notifications dans les réglages du téléphone. Sans téléphone relié, un nouveau bulletin ou une réponse à un acompte arrive par e-mail.",
     href: "/mon-planning/notifications/reglages",
     open: "Notifications",
     needs: ["self.view"],

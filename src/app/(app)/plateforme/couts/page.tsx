@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { monthQuote } from "@/lib/billing/pricing";
@@ -61,7 +62,7 @@ export default async function PlatformCostsPage() {
               données. Son coût est inclus dans le serveur.
             </p>
           </Card>
-          <ParMois balances={balances} needed={needed} price={price} places={places} />
+          {offerShown() && <ParMois balances={balances} needed={needed} price={price} places={places} />}
         </div>
         <Consommation usage={c.usage} />
       </div>

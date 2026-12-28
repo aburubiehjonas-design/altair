@@ -1,4 +1,5 @@
 /** Abonnement côté membre : ce qu'il va signer, sa signature, son compte bancaire, l'arrêt, ses factures. */
+import { offerShown } from "@/lib/billing/switch";
 import { createHash, randomBytes } from "node:crypto";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -347,6 +348,8 @@ export async function subscribe(
   dbx: DB = defaultDb,
 ): Promise<{ toTransfer: Invoice[] }> {
   guard(ctx);
+  // Offre masquée : rien à signer.
+  if (!offerShown()) throw new BillingError("L'abonnement n'est pas disponible pour le moment.");
   if (!input.accepted) throw new BillingError("Cochez la case pour accepter les conditions et le prélèvement.");
   if (!encryptionAvailable()) throw new BillingError("L'abonnement n'est pas disponible pour le moment.");
   const org = ctx.organizationId;
@@ -494,6 +497,8 @@ export async function changeIban(
   dbx: DB = defaultDb,
 ): Promise<void> {
   guard(ctx);
+  // Offre masquée : rien à signer.
+  if (!offerShown()) throw new BillingError("L'abonnement n'est pas disponible pour le moment.");
   if (!input.accepted) throw new BillingError("Cochez la case pour autoriser le prélèvement sur ce compte.");
   if (!input.iban.trim()) throw new BillingError("Écrivez le nouvel IBAN.");
   await withoutTenant(() =>

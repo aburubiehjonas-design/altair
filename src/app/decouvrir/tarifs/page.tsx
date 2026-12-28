@@ -1,4 +1,6 @@
+import { offerShown } from "@/lib/billing/switch";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { sitePageMeta } from "@/lib/site/social";
 import { FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
@@ -19,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 /** Tarifs (décisions du porteur des 21 et 25/12/2026) : places de lancement réelles, formule unique, groupes. */
 export default async function PricingPage() {
+  if (!offerShown()) redirect("/decouvrir");
   const [signupOpen, places] = await Promise.all([siteSignupOpen(), siteLaunchPlaces()]);
   return (
     <>

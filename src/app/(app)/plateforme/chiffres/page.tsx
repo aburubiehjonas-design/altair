@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -75,7 +76,7 @@ export default async function PlatformDataRoomPage() {
         </p>
       </section>
 
-      <RevenueCard revenue={revenue} />
+      {offerShown() && <RevenueCard revenue={revenue} />}
 
       <Card>
         <CardTitle hint="Comptes ayant fait au moins une action dans la semaine (lundi à dimanche, heure de Paris).">

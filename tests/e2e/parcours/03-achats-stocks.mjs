@@ -163,6 +163,18 @@ export default async function parcours({ step, shot, owner, state }) {
       await p.selectOption("#o-sup", { label: e2eSupplier });
       await p.click("button:has-text('Continuer')");
       await p.waitForURL(/\/achats\/commandes\/[0-9a-f-]{36}$/);
+      // CMD-371 : liste masquée, le produit ajouté restait invisible.
+      const autre = p.locator("#e-add");
+      if (await autre.count()) {
+        await p.getByRole("button", { name: "Masquer les produits sans quantité" }).click();
+        await p.getByText("Aucune quantité saisie pour l'instant.").waitFor();
+        await autre.focus();
+        await autre.locator("option").nth(1).waitFor({ state: "attached" });
+        const ajoute = await autre.locator("option").nth(1).innerText();
+        await autre.selectOption({ index: 1 });
+        await p.getByRole("button", { name: "Ajouter", exact: true }).click();
+        await p.getByLabel(`Quantité ${ajoute}`, { exact: true }).waitFor();
+      }
       await p.fill('[aria-label="Quantité Tomates E2E"]', "3");
       await p.getByText("37,04 €").first().waitFor(); // 3 × 12,345 = 37,035 → 37,04
       await shot(p, "15-commande");

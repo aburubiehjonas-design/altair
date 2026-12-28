@@ -28,3 +28,5 @@ process.env.ALTAIR_PUSH_TRANSPORT = "log";
 process.env.ALTAIR_PUSH_NIGHT = "off";
 // Aucune requête vers l'annuaire de l'administration (inspection du travail, santé au travail) pendant les tests.
 process.env.ALTAIR_PUBLIC_DIRECTORY_TRANSPORT = "mock";
+// Offre payante masquée en ligne (src/lib/billing/switch.ts) : visible ici, pour que le module reste vérifié. L'état masqué a son propre test.
+process.env.ALTAIR_OFFRE_PAYANTE = "1";

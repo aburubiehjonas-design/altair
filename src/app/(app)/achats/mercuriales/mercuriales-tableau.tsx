@@ -55,7 +55,7 @@ export function MercurialesTable({
 }) {
   const produit = ({ best: r, count, hidden }: MercurialesData["pageProducts"][number]) => (
     <tr key={r.offer.itemId} className="border-b border-border last:border-0">
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:min-w-56">
         <span className="flex items-center gap-3">
           <ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" />
           <span className="min-w-0">
@@ -65,7 +65,7 @@ export function MercurialesTable({
               title={r.itemName}
               data-product-link
             >
-              <span className="line-clamp-3 break-words">{r.itemName}</span>
+              <span className="line-clamp-3 [overflow-wrap:anywhere]">{r.itemName}</span>
             </LienOuTexte>
             {r.family && <p className="text-xs text-muted">{r.family}</p>}
             {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
@@ -85,12 +85,12 @@ export function MercurialesTable({
         </span>
       </td>
       <td className="num px-3 py-3">
-        <span className="font-semibold">
+        <span className="font-semibold md:whitespace-nowrap">
           {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
         </span>
         <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
       </td>
-      <td className="px-3 py-3 max-md:hidden">
+      <td className="px-3 py-3 max-md:hidden md:min-w-48">
         <span className="flex items-center gap-2">
           <SupplierAvatar
             id={r.offer.supplierId}
@@ -98,7 +98,9 @@ export function MercurialesTable({
             logo={logos.get(r.offer.supplierId) ?? null}
             size="sm"
           />
-          {r.supplierName}
+          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={r.supplierName}>
+            {r.supplierName}
+          </span>
         </span>
       </td>
       <td className="num px-3 py-3 text-right max-md:hidden">
@@ -134,7 +136,7 @@ export function MercurialesTable({
               title={r.offer.label ?? r.itemName}
               data-offer-link
             >
-              <span className="line-clamp-3 break-words">{r.offer.label ?? r.itemName}</span>
+              <span className="line-clamp-3 [overflow-wrap:anywhere]">{r.offer.label ?? r.itemName}</span>
             </LienOuTexte>
             <p className="text-xs text-muted">
               {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}
@@ -156,12 +158,12 @@ export function MercurialesTable({
         </span>
       </td>
       <td className="num px-3 py-3 max-md:hidden">
-        <span className="font-semibold">
+        <span className="font-semibold md:whitespace-nowrap">
           {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
         </span>
         <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
       </td>
-      <td className="px-3 py-3 max-md:hidden">
+      <td className="px-3 py-3 max-md:hidden md:min-w-40">
         <span className="flex items-center gap-2">
           <SupplierAvatar
             id={r.offer.supplierId}
@@ -169,14 +171,23 @@ export function MercurialesTable({
             logo={logos.get(r.offer.supplierId) ?? null}
             size="sm"
           />
-          {r.supplierName}
+          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={r.supplierName}>
+            {r.supplierName}
+          </span>
         </span>
       </td>
       <td className="num px-3 py-3 text-xs max-md:hidden">
         1 conditionnement = {unitCount(r.offer.contentQuantity, r.offer.contentUnit)}
         <span className="block text-muted">{vatText(r.vatRate)}</span>
+        {/* iPad debout : la date passe ici, « Masquer » et « Supprimer » restent à l'écran (CMD-372). */}
+        <span className="block text-muted lg:hidden">Prix du {day(r.offer.priceDate)}</span>
+        {r.offer.hiddenAt && (
+          <span className="block lg:hidden">
+            <Badge tone="warning">Masqué dans Commandes</Badge>
+          </span>
+        )}
       </td>
-      <td className="px-3 py-3 text-xs text-muted max-md:hidden">
+      <td className="px-3 py-3 text-xs text-muted max-lg:hidden">
         {day(r.offer.priceDate)}
         {r.offer.hiddenAt && (
           <p data-offer-hidden>
@@ -263,7 +274,7 @@ export function MercurialesTable({
                   <th className="px-3 py-3 font-medium max-md:hidden">Prix HT</th>
                   <th className="px-3 py-3 font-medium max-md:hidden">Fournisseur</th>
                   <th className="px-3 py-3 font-medium max-md:hidden">Conditionnement</th>
-                  <th className="px-3 py-3 font-medium max-md:hidden">Mise à jour</th>
+                  <th className="px-3 py-3 font-medium max-lg:hidden">Mise à jour</th>
                   {canDelete && (
                     <th className="px-3 py-3">
                       <span className="sr-only">Masquer ou supprimer</span>

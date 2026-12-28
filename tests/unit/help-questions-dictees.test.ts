@@ -344,7 +344,9 @@ const GERANT: Record<string, string[]> = {
     "assurance du local périmée",
     "trouver le contrat d'assurance",
   ],
-  "modifier-un-pdf": ["mettre deux pdf ensemble", "pdf trop lourd", "signer un document pdf", "menu en pdf a corriger"],
+  "modifier-un-pdf": ["mettre deux pdf ensemble", "menu en pdf a corriger"],
+  "alleger-un-pdf": ["pdf trop lourd"],
+  "signer-un-pdf": ["signer un document pdf"],
   "preparer-un-controle": ["la commission de securité passe"],
   "imprimer-laffichage-obligatoire": [
     "imprimer toutes les affiches d'un coup",
@@ -1046,6 +1048,30 @@ describe("aide : nouveautés et questions neuves (tour 154)", () => {
     ["mon chef a refusé mes vacances", "une autre date"],
     ["ma collègue veut mon service", "Demandez à votre responsable"],
     ["quand est ce que je suis payé", "date du virement"],
+  ])("salarié : « %s »", (q, said) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
+  );
+});
+
+describe("aide : changer ce qui existe déjà (tours 155 à 157)", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+  it.each([
+    ["changer le nom d'un frigo", "changer-un-frigo"],
+    ["ajouter un point à ma liste d'ouverture", "changer-une-liste-de-controle"],
+    ["le nom du produit est mal écrit", "changer-un-produit"],
+    ["modifier une fiche de poste", "changer-une-fiche-de-poste"],
+    ["renommer un fichier", "renommer-un-fichier"],
+    ["réduire la taille d'un pdf", "alleger-un-pdf"],
+    ["mon pdf ne s'ouvre pas", "reparer-un-pdf"],
+    ["copier le texte d'une photo", "lire-un-papier-scanne"],
+    ["mettre plusieurs photos dans un pdf", "mettre-des-photos-en-pdf"],
+    ["signer un pdf", "signer-un-pdf"],
+    ["on ferme demain qu'est ce qui va se perdre", "suivre-les-dates-limites"],
+    ["le loyer apparaît deux fois", "retirer-une-charge"],
+  ])("gérant : « %s » → %s", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["on me demande de rester plus tard", "moins de 3 jours"],
+    ["je peux refuser de travailler dimanche", "un autre jour"],
   ])("salarié : « %s »", (q, said) =>
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
   );

@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
@@ -31,7 +32,7 @@ export default async function BatchPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  if (!offerShown() || !(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
   const r = await batchLines(s.user.id, id, { ip: (await requestMeta()).ip }).catch((e) => {
     if (e instanceof PlatformActionError) notFound();

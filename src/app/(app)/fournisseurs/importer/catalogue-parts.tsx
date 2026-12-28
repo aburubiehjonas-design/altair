@@ -32,7 +32,7 @@ export function CatalogueDone({
         {r.productsRepaired
           ? `, ${r.productsRepaired} unité${r.productsRepaired > 1 ? "s" : ""} corrigée${r.productsRepaired > 1 ? "s" : ""}`
           : ""}{" "}
-        et {r.offers} prix enregistrés
+        et {r.offers} prix enregistré{r.offers > 1 ? "s" : ""}
         {r.offersRemoved
           ? ` ; ${r.offersRemoved} ancien${r.offersRemoved > 1 ? "s" : ""} prix remplacé${r.offersRemoved > 1 ? "s" : ""}`
           : ""}

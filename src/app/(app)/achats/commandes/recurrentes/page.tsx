@@ -42,6 +42,11 @@ export default async function OrderTemplatesPage({
     ? (await listSuppliers(s.ctx)).filter((x) => !x.archivedAt).map((x) => ({ id: x.id, name: x.name }))
     : [];
   const today = todayParis();
+  /** Plusieurs restaurants affichés ensemble : deux « Crèmerie du lundi » ne se distinguaient pas (CMD-373). */
+  const restaurants =
+    scope.selection === "all" && scope.establishments.length > 1
+      ? new Map(scope.establishments.map((e) => [e.id, e.name]))
+      : null;
   const items = canManage ? await templateItemOptions(s.ctx) : [];
   return (
     <>
@@ -75,6 +80,7 @@ export default async function OrderTemplatesPage({
                   {!t.active && <Badge tone="neutral">en pause</Badge>}
                   {t.supplierArchived && <Badge tone="warning">Fournisseur archivé : plus préparée</Badge>}
                   <p className="text-xs text-muted">
+                    {restaurants?.has(t.establishmentId) && `${restaurants.get(t.establishmentId)} · `}
                     {t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""}
                     {t.archivedCount > 0 && `, dont ${pluriel(t.archivedCount, "archivé")}`} ·{" "}
                     {t.weekdays.length
