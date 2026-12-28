@@ -316,9 +316,10 @@ describe("salarié qui part", () => {
   });
 
   it("déjà prévenu avant son dernier jour : pas de second message à la sortie", async () => {
-    const e = await person({ end: addDays(TODAY, 1), file: true, account: true });
+    // Après 23 h, « dans 25 heures » tombe déjà le surlendemain : son dernier jour ne doit pas être passé.
+    const e = await person({ end: addDays(TODAY, 2), file: true, account: true });
     expect(await runExitNotices(later(25))).toBe(1);
-    expect(await runEmployeeExits(addDays(TODAY, 2))).toBeGreaterThan(0);
+    expect(await runEmployeeExits(addDays(TODAY, 3))).toBeGreaterThan(0);
     expect(await db.$count(schema.memberships, eq(schema.memberships.userId, e.userId))).toBe(0);
     expect(await told(e.userId)).toHaveLength(1);
   });
