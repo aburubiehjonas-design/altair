@@ -14,7 +14,7 @@
  */
 
 import { praisedAbroad } from "./grave-abroad";
-import { graveAnywhere, plain, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
+import { graveAnywhere, readings, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
 import { graveReproche } from "./grave-reproche";
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
 import { foreignGrave, otherGrave } from "./replies-foreign";
@@ -426,7 +426,7 @@ const ENGLISH_GRAVE_MORE = [
   /\b(?:touch(?:ed|ing)|grabb(?:ed|ing)|grop(?:ed|ing)|strok(?:ed|ing)|push(?:ed|ing)|shov(?:ed|ing)|slapp(?:ed|ing)|hit(?:ting)?) (?:me|us|her|him|my (?:shoulders?|arms?|legs?|backs?|hair|waist|thighs?|hands?|bags?|wife|husband|daughter|son|friend|bottom|butt|face))\b/,
   /\b(?:uncomfortable (?:with|around|by)|made (?:me|us|her|my \w+) (?:feel )?(?:very |so |really )?(?:uncomfortable|unsafe)|unsafe|walked in on|no lock|locked in|locked us|threw (?:the|a|my|our|it|them)\b.{0,20}\b(?:at|in) (?:me|us|my|our)|(?:photo|picture|video)s? of (?:me|us|my|our|her|him)\b.{0,30}\b(?:without|asking|permission|consent)|mock(?:ed|ing) (?:my|our|me|us|her|his)|made fun of|laughed at (?:me|us|my|our)|(?:my|our) (?:accent|skin|race|religion|nationality|hijab|headscarf|turban|disability)|no (?:blacks?|arabs?|jews?|muslims?|foreigners?|asians?|gays?|dogs? and)|foreigners? (?:pay|get|are)|because (?:we|i) (?:don't|do not|didn't|did not|couldn't|could not) speak|cried|crying|in tears)\b/,
   // Argent
-  /\b(?:kiss(?:ed|ing)? (?:me|us|her|him|my)|spat|spit(?:ting)?|pick(?:ed|ing) (?:his|her|their) nose|not (?:be )?(?:welcome|allowed)|go back to (?:your|our|my|his|her)|(?:called|calling) (?:me|us|my \w+|her|him) (?:an? )?(?!back\b|over\b|to\b|for\b|a taxi|a cab)\w+|(?:gay|lesbian|muslim|jewish|arab|black|disabled|pregnant|autistic) (?:couples?|people|man|woman|friends?|wife|husband|son|daughter|person|customers?)|(?:guide|service|assistance) dog|wheelchair|years? old\b.{0,30}\b(?:alcohol|beer|wine|vodka)|(?:alcohol|beer|wine|vodka)\b.{0,30}\byears? old)\b/,
+  /\b(?:kiss(?:ed|ing)? (?:me|us|her|him|my)|spat|spit(?:ting)?|pick(?:ed|ing) (?:his|her|their) nose|not (?:be )?(?:welcome|allowed)|go back to (?:your|his|her)|(?:called|calling) (?:me|us|my \w+|her|him) (?:an? )?(?!back\b|over\b|to\b|for\b|a taxi|a cab)\w+|(?:gay|lesbian|muslim|jewish|arab|black|disabled|pregnant|autistic) (?:couples?|people|man|woman|friends?|wife|husband|son|daughter|person|customers?)|(?:guide|service|assistance) dog|wheelchair|years? old\b.{0,30}\b(?:alcohol|beer|wine|vodka)|(?:alcohol|beer|wine|vodka)\b.{0,30}\byears? old)\b/,
   // Hygiène vue de ses yeux, affaires abîmées, tromperie
   /\b(?:slugs?|snail in|crawl(?:ed|ing)|bugs?|insects?|someone else'?s|poo|pee|vomit\w*|sewer|(?:on|off) the floor and|dropped .{0,25}\bon the (?:floor|ground)|(?:fish|meat|chicken|seafood|milk|cream|oysters?|prawns?|shrimps?) (?:was|were|is|smelled|tasted) (?:clearly |definitely |totally )?(?:off|bad|sour|spoiled|raw)|(?:night|day|hours) (?:in|on) the (?:bathroom|toilet)|(?:burn(?:ed|t)|ruined|stained|damaged|tore|broke) (?:my|our|his|her)|fake|watered down|counterfeit|free \w+ for (?:5|five) stars?|keep (?:my|our) (?:passport|card|phone|id)|kept (?:my|our) (?:passport|card|phone|id|change|money))\b/,
   /\b(?:charged (?:\w+ )?(?:again|twice|double)|(?:refus\w+|without|never|no) (?:\w+ ){0,3}receipt|deposit|cover (?:fee|charge)|hidden (?:fee|charge)s?|not (?:shown|listed|written|mentioned) on the menu|never ordered|did(?:n't| not) order|(?:euros?|pounds?|dollars?) too much|too much on (?:the|our|my) (?:bill|card)|wrong (?:amount|change)|short ?changed|(?:added|extra) (?:a )?(?:tip|charge)s?|(?:tip|card|paid|pay|billed) (?:\w+ ){0,2}twice|forced (?:me|us) to (?:tip|pay|buy))\b/,
@@ -473,6 +473,8 @@ const SLOW_BILL =
 const ABSENT_STAFF =
   /\b(?:waiters?|waitress(?:es)?|servers?|staff|he|she|they|everyone|owner|manager|bartender) (?:just |then |simply |completely )?(?:disappeared|went missing)\b(?! with\b)/g;
 
+const LAUGHING = /\b(?:malades?|morte?s?|pliée?s?|écroulée?s?) de rire\b|\b(?:died|dying|sick) (?:of|with) laugh\w*/gi;
+
 /** Contrôles d'une réponse avant publication sans relecture. */
 export function checkAutoReply(
   review: { rating: number; text: string | null; translation?: string | null },
@@ -484,8 +486,10 @@ export function checkAutoReply(
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
   // « rất » veut dire « très » en vietnamien : ce n'est pas un rat.
   const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");
-  const whole = `${own}\n${review.translation ?? ""}`;
   const low = review.rating <= 3;
+  const all = `${own}\n${review.translation ?? ""}`;
+  // CA21-12 : « on était malades de rire » n'est pas une maladie.
+  const whole = low ? all : all.replace(LAUGHING, " ");
   const language = reviewLanguage(review.text);
   // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
   const topics = (
@@ -516,7 +520,7 @@ export function checkAutoReply(
   if (
     !topics.length &&
     graveReproche(
-      [plain(whole), whole.toLowerCase().normalize("NFC")],
+      readings(whole),
       review.rating,
       (s) =>
         praisedAbroad(s, language) ?? PRAISE.test(s.replace(/\btast(?:ed|es?|ing) (?:of|like|bad|awful|off)\b/g, " ")),

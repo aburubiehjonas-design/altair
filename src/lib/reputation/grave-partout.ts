@@ -56,6 +56,13 @@ const GO_HOME = any(
 /** Dessert flambé devant le client : un feu voulu. */
 const FLAMBE =
   /(?<!\p{L})(?:flamb|dessert|crepe|cocktail|homard|spectac|omelette norvegienne|crema|postre|dolce|show(?!\p{L}))/u;
+/** Une bougie qui s'enflamme et que l'on éteint aussitôt n'est pas un incendie. */
+const CANDLE = /(?<!\p{L})(?:bougie|candle|velas?(?!\p{L})|candel|kerze|kaars|swiec)/u;
+const PUT_OUT =
+  /(?<!\p{L})(?:etein|put out|extinguish|blown out|apag|spent|spegn|geloscht|ausgemacht|geblust|gedoofd|zgas)/u;
+/** « Avant de rentrer dans mon pays », « après être rentrés » : un moment du voyage, pas un ordre. */
+const TRAVEL =
+  /(?<!\p{L})(?:avant|apres|quand|lorsque|before|after|when|once|until|antes|despues|cuando|depois|quando|prima|dopo|bevor|nachdem|wenn|vor|voordat|wanneer|przed|kiedy|перед|прежде|когда|после)(?!\p{L})[^.!?\n]{0,25}$/u;
 /** Quelqu'un l'a dit, crié ou écrit au client. */
 const TOLD = any(
   w(
@@ -65,6 +72,7 @@ const TOLD = any(
 );
 /** L'ordre lui-même : il n'a pas besoin d'être rapporté. */
 const GO_HOME_ORDER = any(
+  w("told (?:\\p{L}+ ){1,3}to go (?:back |home |back home )?to (?:his|her|their|our|my) (?:own )?country"),
   w("(?:rentrez|retournez) (?:\\p{L}+ )?dans votre pays|(?:rentre|retourne) dans ton pays"),
   w("go (?:back|home) to your (?:own )?country|sudacas?|moros? de mierda"),
   w(
@@ -105,7 +113,7 @@ const FIRE = any(
 );
 
 const CARD =
-  "(?:carte (?:bancaire|bleue|de credit)|carte|cb|card|tarjeta|cartao|carta|bancomat|karte|kreditkarte|pas|pinpas|bankpas|kart[aey])";
+  "(?:carte (?:bancaire|bleue|de credit)|carte|cb|card|tarjeta|cartao|carta|bancomat|karte|kreditkarte|pas|pinpas|bankpas|kaart|kart[aey])";
 const CLONED = "(?:(?:ge)?clon\\p{L}+|(?:ge)?klon\\p{L}+|(?:ge)?skim\\p{L}+|pirat\\p{L}+|hack\\p{L}+|s?klonowa\\p{L}*)";
 const COPIED = "(?:kopier\\p{L}+|gekopieerd|duplicad[oa]|copiad[oa]|copiat[oa]|copied|copiee?)";
 const MY =
@@ -166,6 +174,15 @@ const SCALDED =
 
 const LISTS = [HIDDEN_CAMERA, GO_HOME_ORDER, CARD_COPIED, UNDECLARED, PUSHED_SOMEONE, GROPED, SHARD, SCALDED];
 
+/** « I told everyone about this place » : c'est le client qui parle. */
+const I_SAID =
+  /(?<!\p{L})(?:(?:i|we) (?:have |'ve )?(?:told|said|asked)|j'ai dit|nous avons dit|(?:lo |se lo )?(?:dije|dijimos)|ho detto|abbiamo detto|ich habe [^.!?]{0,20}gesagt)(?!\p{L})/gu;
+
+function toldToGoHome(s: string): boolean {
+  const home = GO_HOME.exec(s);
+  return !!home && TOLD.test(s.replace(I_SAID, " ")) && !TRAVEL.test(s.slice(0, home.index));
+}
+
 /** Vrai si l'avis raconte un de ces faits, dans n'importe quelle langue et à n'importe quelle note. */
 export function gravePartout(text: string): boolean {
   if (LISTS.some((re) => re.test(text))) return true;
@@ -173,8 +190,8 @@ export function gravePartout(text: string): boolean {
     .split(/[.!?;\n。！？؟]+/)
     .some(
       (s) =>
-        (GO_HOME.test(s) && TOLD.test(s)) ||
-        (FIRE.test(s) && !FLAMBE.test(s)) ||
+        toldToGoHome(s) ||
+        (FIRE.test(s) && !FLAMBE.test(s) && !(CANDLE.test(s) && PUT_OUT.test(s))) ||
         (PUSHED.test(s) && SOMEONE.test(s) && !FURNITURE.test(s)),
     );
 }

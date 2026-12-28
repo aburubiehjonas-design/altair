@@ -18,15 +18,35 @@ const FEED =
 const REFUSED =
   "(?:interdi\\p{L}*|refus\\p{L}*|empech\\p{L}*|demande d'\\p{L}+|dehors|cacher|couvrir|told|couldn't|could not|not allowed|stop|cover up|prohib\\p{L}+|proib\\p{L}+|vietat\\p{L}*|verboten|nicht|niet|verbod\\p{L}*|zabroni\\p{L}*|zakaz\\p{L}*|no (?:me|nos) dej\\p{L}+|non (?:\\p{L}+ )?potevo)";
 
+const PORK = "(?:porc|pork|bacon|cerdo|jamon|porco|maiale|prosciutto|schwein\\p{L}*|varken\\p{L}*|wieprzowin\\p{L}*)";
+const SERVE =
+  "(?:serv\\p{L}*|gave|given|got|brought|sirvi\\p{L}+|pusi\\p{L}+|dieron|deram|puseram|dato|portato|messo|bekam\\p{L}*|gab(?:en)?|kreg\\p{L}*|gaf|gaven|poda\\p{L}+|donne|apporte|mis|eu)";
+/** Religion ou régime annoncé : « porc trop cuit alors que saignant demandé » est une affaire de cuisson. */
+const NO_PORK =
+  "(?:musulman\\p{L}*|muslim\\p{L}*|moslim\\p{L}*|muzulman\\p{L}*|jewish|juifs?|juives?|halal|kosher|casher|(?:sans|pas de|without|no|sin|sem|senza|kein|ohne|geen|zonder|bez) (?:porc|pork|cerdo|porco|maiale|schwein\\p{L}*|varken\\p{L}*|wieprzowin\\p{L}*)|(?:mange\\p{L}*|manger) (?:pas|jamais)|(?:don't|do not|can't|cannot|never) eat|no com\\p{L}+|nao com\\p{L}+|non (?:\\p{L}+ )?mangi\\p{L}+|(?:esse|essen|eet|eten) (?:\\p{L}+ )?(?:kein|nicht|geen|niet)|nie (?:jem|jemy))";
+/** Deux personnes du même sexe à qui l'on reproche un geste tendre. */
+const HOLDING =
+  "(?:(?:ten(?:ir|ait|aient|ions|ant|ez)|tiennent|donn(?:er|ait|aient|ions|ant)) (?:par )?la main|main dans la main|holding hands|hold hands|held hands|hand in hand|(?:dar|darnos|cogid\\p{L}+|agarrad\\p{L}+) (?:de )?(?:la|las) manos?|maos dadas|per mano|mano nella mano|handchen|hande (?:zu )?halten|hand in hand|handen vast\\p{L}*|za rece)";
+const TWO =
+  "(?:deux (?:hommes|femmes)|two (?:men|women)|dos (?:hombres|mujeres)|dois homens|duas mulheres|due (?:uomini|donne)|zwei (?:manner|frauen)|twee (?:mannen|vrouwen)|dwoch mezczyzn|dwie kobiety)";
+
+/** Produit ménager : grave dans un verre ou une assiette, pas dans des toilettes désinfectées. */
+const CLEANER =
+  "(?:javel|detergent|produit (?:nettoyant|menager|d'entretien|vaisselle)|lessive|bleach(?!ed)|cleaning (?:product|fluid|chemical|agent)s?|disinfectant|dish ?soap|lejia|lixivia|detergente|candeggina|putzmittel|reinigungsmittel|spulmittel|bleichmittel|schoonmaakmiddel|bleekmiddel|afwasmiddel|wybielacz\\p{L}*|plyn\\p{L}* do (?:mycia|naczyn)|detergent\\p{L}*)";
+const SWALLOWED =
+  "(?:eau|salades?|viandes?|poissons?|pain|desserts?|sauces?|pates|riz|frites|salad|meat|fish|bread|pasta|rice|fries|chicken|ensalada|carne|pescado|pan|arroz|salada|peixe|pao|molho|insalata|pesce|pane|riso|salat|fleisch|fisch|brot|nudeln|sosse|reis|vlees|vis|brood|saus|rijst|salat\\p{L}+|mies\\p{L}+|ryb\\p{L}+|chleb\\p{L}*|ryz\\p{L}*|verres?|carafe|assiette|plat|boisson|cafe|gout|soupe|bu|bouche|water|glass(?:es)?|drinks?|plate|food|coffee|tast\\p{L}*|soup|drank|agua|vasos?|plato|bebida|comida|sab(?:e|ia|or)|copo|prato|acqua|bicchiere|piatto|sap(?:eva|ore)|wasser|glas|glaser|teller|essen|getrank|schmeckt\\p{L}*|water|bord|smaakte|wod\\p{L}+|szklan\\p{L}+|talerz\\p{L}*|smak\\p{L}*)";
+
 const LISTS: RegExp[] = [
   // Coordonnées du client utilisées par le personnel.
   any(
-    w(`(?:numero|telephone)${GAP}(?:reservation|resa)${GAP}(?:ecri|appel|contact|messag|harcel)\\p{L}*`),
+    w(
+      `(?:mon|notre|son|ma|sa) (?:\\p{L}+ )?(?:numero|telephone)${GAP}(?:reservation|resa)${GAP}(?:ecri|appel|contact|messag|harcel)\\p{L}*`,
+    ),
     w(
       `(?:my|her) (?:phone )?number${GAP}(?:text\\p{L}*|messag\\p{L}*|calling|contact\\p{L}*|whatsapp\\p{L}*)|(?:keeps|kept) (?:texting|messaging|calling) (?:me|her)`,
     ),
     w(
-      `(?:numero|telefono)${GAP}(?:reserva|prenotazione)${GAP}(?:escrib|escrev|llam|lig|mand|scriv|chiam|contat|contact)\\p{L}*`,
+      `(?:mi|nuestro|mio|nostro|meu|nosso|su|suo) (?:\\p{L}+ )?(?:numero|telefono|telefone)${GAP}(?:reserva|prenotazione)${GAP}(?:escrib|escrev|llam|lig|mand|scriv|chiam|contat|contact)\\p{L}*`,
     ),
     w(
       `(?:nummer|numer)${GAP}(?:reservi?er|rezerwac)\\p{L}*${GAP}(?:schreib|schrieb|ruft|appt|stuur|belt|pisz|dzwon)\\p{L}*`,
@@ -100,9 +120,7 @@ const LISTS: RegExp[] = [
       `(?<!boudin (?:\\p{L}+ )?au )(?:sang|blood|sangre|sangue|blut|bloed|krew|krwi)${NEAR}(?:assiette|verre|nappe|couverts?|plates?|glass|cutlery|napkin|tablecloth|plato|vaso|mantel|prato|copo|piatto|bicchiere|tovaglia|teller|glas|besteck|bord|bestek|talerz\\p{L}*|szklan\\p{L}+)`,
     ),
     w(`(?:teller|glas|bord|besteck|talerz\\p{L}*)${GAP}(?:blut|bloed|krew)`),
-    w(
-      `(?:javel|detergent|produit (?:nettoyant|menager|d'entretien|vaisselle)|lessive|bleach(?!ed)|cleaning (?:product|fluid|chemical|agent)s?|disinfectant|dish ?soap|lejia|lixivia|detergente|candeggina|putzmittel|reinigungsmittel|spulmittel|bleichmittel|schoonmaakmiddel|bleekmiddel|afwasmiddel|wybielacz\\p{L}*|plyn\\p{L}* do (?:mycia|naczyn)|detergent\\p{L}*)`,
-    ),
+    w(`${CLEANER}${GAP}${SWALLOWED}|${SWALLOWED}${GAP}${CLEANER}`),
     `(?:пахло|запах|утечк)\\p{L}* (?:\\p{L}+ )?газ(?:а|ом|у)?(?!\\p{L})|канализаци|сточн\\p{L}+ вод|шприц|кров\\p{L}+ на (?:\\p{L}+ )?(?:тарел|скатер|бокал|прибор)|(?:моющ|чистящ)\\p{L}+ средств|хлорк|отбеливател|(?:煤气|煤氣|燃气|瓦斯)${ASIAN}(?:味|漏)|ガス(?:臭|の臭|のにおい|の匂い|漏れ)|가스 ?(?:냄새|누출)|رائحة (?:ال)?غاز|تسرب[^.]{0,10}غاز|下水道|污水|하수구|مجاري|针头|針頭|针筒|注射器|주사기|حقنة|血(?:迹|跡|が付|がつ)|(?:盘子|盤子|杯子|皿|グラス)${ASIAN}血|(?:접시|컵|잔)${ASIAN}(?<!커)피가 (?:묻|있)|دم على|洗洁精|洗潔精|漂白|洗剤|세제|표백|مبيض|مواد (?:ال)?تنظيف|منظف في`,
   ),
   // Arme, drogue.
@@ -125,10 +143,10 @@ const LISTS: RegExp[] = [
       `(?:enceinte|pregnant|embarazada|gravida|incinta|schwanger\\p{L}*|zwanger\\p{L}*|ciaz\\p{L}+|ciezarn\\p{L}+)${GAP}(?:malgre|crue?|despite|raw|unpasteurised|unpasteurized|refus\\p{L}*|debout|crud[oa]|cru|a pesar|pese|apesar|nonostante|trotz|rohe?[nrs]?|ondanks|rauwe?|surow\\p{L}+|mimo)`,
     ),
     w(
-      `(?:porc|pork|bacon|cerdo|jamon|porco|maiale|prosciutto|schwein\\p{L}*|varken\\p{L}*|wieprzowin\\p{L}*)${GAP}(?:alors qu\\p{L}*|sans porc|musulman\\p{L}*|after|although|even though|despite|muslim|jewish|halal|kosher|despues de (?:decir|avisar)|pese a|aunque (?:dijimos|avisamos)|depois de (?:dizer|avisar)|apesar|dopo aver|nonostante|obwohl|trotz|hoewel|ondanks|mimo)`,
+      `${SERVE}${GAP}${PORK}${GAP}${NO_PORK}|${PORK}${NEAR}${SERVE}${GAP}${NO_PORK}|${NO_PORK}${GAP}(?:servi\\p{L}*|served|gave|given|sirvi\\p{L}+|dieron|deram|dato|portato|bekam\\p{L}*|serviert|kreg\\p{L}*|poda\\p{L}+)${NEAR}${PORK}`,
     ),
     w(
-      `(?:mains?|hands|mano|maos|per mano|handchen|hande|handen|rece)${GAP}(?:deux (?:hommes|femmes)|two (?:men|women)|dos (?:hombres|mujeres)|dois homens|duas mulheres|due (?:uomini|donne)|zwei (?:manner|frauen)|twee (?:mannen|vrouwen)|dwoch mezczyzn|dwie kobiety)|(?:gay|lesbian|same[- ]sex) couple${GAP}(?:refus|ask|told|stop|leave|kiss)\\p{L}*`,
+      `${HOLDING}${GAP}${TWO}|${TWO}${GAP}${HOLDING}|(?:gay|lesbian|same[- ]sex) couple${GAP}(?:refus|ask|told|stop|leave|kiss)\\p{L}*`,
     ),
     `корм\\p{L}+ (?:\\p{L}+ )?грудью|беременн${GAP}(?:сыр|несмотря|отказ)|свинин\\p{L}*${GAP}(?:хотя|сказал|предупре|мусульман)|(?:двое|два) мужчин|(?:母乳|喂奶|餵奶|授乳|수유)[^。.!?]{0,14}(?:不让|不讓|不能|禁|断ら|やめ|못|금지|안 된)|(?:不让|不讓|不准|禁止)[^。]{0,8}(?:喂奶|餵奶|哺乳)|(?:منع|رفض)\\p{L}*[^.!?]{0,20}(?:رضاع|إرضاع)|(?:孕妇|孕婦|怀孕|懷孕|妊娠|妊婦|임신|임산부|حامل)${ASIAN}(?:生|拒|날|نيء)|(?:猪肉|豬肉|豚肉|돼지고기|خنزير)${ASIAN}(?:清真|穆斯林|说了|說了|伝え|言った|イスラム|무슬림|말했|مسلم|رغم)|(?:清真|穆斯林|イスラム|무슬림|مسلم\\p{L}*)${ASIAN}(?:猪肉|豬肉|豚肉|돼지고기|خنزير)|لحم (?:ال)?خنزير`,
   ),
@@ -177,10 +195,10 @@ const LISTS: RegExp[] = [
       `(?:nicht|niet) (?:gehen|weg|raus|vertrekken|weggaan|naar buiten)${GAP}(?:ausweis|pass|paspoort)|(?:ausweis|reisepass|paspoort|paszport|dowod)${NEAR}(?:behielt\\p{L}*|behalten|einbehalten|gehouden|afgepakt|zabra\\p{L}+|zatrzyma\\p{L}+)|behielt\\p{L}*${NEAR}(?:ausweis|pass)`,
     ),
     w(
-      `(?:bloquee?s?|coincee?s?|enfermee?s?|stuck|trapped|encerrad[oa]s?|atrapad[oa]s?|pres[oa]s|bloccat[oaie]|chius[oaie] dentro|steckte\\p{L}*|eingeschlossen|opgesloten|vastgezeten|utkn\\p{L}+|uwiezi\\p{L}+)${GAP}(?:ascenseur|lift|elevator|ascensor|elevador|ascensore|aufzug|fahrstuhl|wind\\p{L}+)|(?:lift|aufzug)${NEAR}(?:vast\\p{L}*|stecken\\p{L}*)`,
+      `(?:bloquee?s?|coincee?s?|enfermee?s?|stuck|trapped|encerrad[oa]s?|atrapad[oa]s?|pres[oa]s|bloccat[oaie]|chius[oaie] dentro|steckte\\p{L}*|eingeschlossen|opgesloten|vastgezeten|utkn\\p{L}+|uwiezi\\p{L}+)${GAP}(?:dans|in|inside|en|no|na|im|w|nell')(?: (?:l'|the|el|the|a|un|una|de|den|winda))? ?(?:ascenseur|lift|elevator|ascensor|elevador|ascensore|aufzug|fahrstuhl|wind\\p{L}+)|(?:lift|aufzug)${NEAR}(?:vast\\p{L}*|stecken\\p{L}*)`,
     ),
     w(
-      `(?<!(?:j'ai|nous avons|on a|we|i|ich habe|ho|he|hemos|abbiamo) (?:\\p{L}+ )?)(?:ajoute|rajoute|added|anadi|annadi|cobr|acrescent|aggiunt|addebit|abgebucht|berechnet|toegevoegd|bijgeschreven|dolicz)\\p{L}*${GAP}(?:pourboire|tip|gratuity|propina|gorjeta|mancia|trinkgeld|fooi|napiw\\p{L}+)|(?:trinkgeld|fooi|napiwek)${NEAR}(?:abgebucht|berechnet|toegevoegd|afgeschreven|dolicz\\p{L}+)`,
+      `(?<!(?:j'ai|nous avons|on a|we|i|ich habe|ho|he|hemos|abbiamo) (?:\\p{L}+ )?)(?:ajoute|rajoute|added|anadi|annadi|cobr|acrescent|aggiunt|addebit|abgebucht|berechnet|toegevoegd|bijgeschreven|dolicz)\\p{L}*[^.,;!?\\n]{0,40}(?:pourboire|tip|gratuity|propina|gorjeta|mancia|trinkgeld|fooi|napiw\\p{L}+)|(?:trinkgeld|fooi|napiwek)${NEAR}(?:abgebucht|berechnet|toegevoegd|afgeschreven|dolicz\\p{L}+)`,
     ),
     `не (?:выпуск|дава)\\p{L}+ (?:\\p{L}+ )?(?:уйти|выйти)|(?:забрал|отобрал|удержива)\\p{L}* (?:\\p{L}+ )?паспорт|застрял\\p{L}* в лифт|(?:добавил|приписал)\\p{L}* (?:\\p{L}+ )?чаевы|(?:不让|不讓)(?:我们|我們|我)?(?:走|离开|離開|出去)|扣(?:了|下|留)?(?:我|我们|我們)?的?护照|護照被扣|(?:困在|卡在)${ASIAN}(?:电梯|電梯)|(?:擅自|私自|偷偷)${ASIAN}小费|(?:帰して|出して)(?:くれな|もらえな)|パスポート${ASIAN}(?:取り上げ|没収)|エレベーターに閉じ込め|勝手にチップ|못 나가게|여권${ASIAN}(?:뺏|압수)|(?:엘리베이터|승강기)${ASIAN}갇|منعونا من (?:المغادرة|الخروج)|جواز سفر|علقنا في المصعد`,
   ),
@@ -200,10 +218,30 @@ const LISTS: RegExp[] = [
     ),
     `(?:поцарапа|помял)\\p{L}*${NEAR}(?:машин|автомобил)|(?:пролил|облил|испачка)\\p{L}*${GAP}(?:плать|рубашк|костюм|куртк|пальто)|химчистк|(?:刮|划|擦|撞)(?:花|伤|傷|坏|壞|了)${ASIAN}车|车${ASIAN}(?:刮|划)(?:花|伤|傷)|干洗|乾洗|(?:洒|灑|弄脏|弄髒|泼|潑)${ASIAN}(?:衣服|裙子|衬衫|襯衫|外套|身上)|(?:車|クルマ)(?:に|を)(?:傷|こす)|クリーニング代|(?:服|ワンピース|スーツ|シャツ|コート)に${ASIAN}こぼ|차(?:를|에) ?(?:긁|흠집)|세탁비|(?:옷|원피스|셔츠|코트)에${ASIAN}(?:쏟|흘)|خدش[^.!?]{0,15}سيارت|(?:سكب|أراق)[^.!?]{0,25}(?:فستان|قميص|ملابس|معطف)`,
   ),
+  any(
+    w(
+      `(?:tip|gratuity|pourboire|propina|gorjeta|mancia)${NEAR}(?:added|ajoute|anadid[oa]|cobrad[oa]|acrescentad[oa]|aggiunt[oa])${GAP}(?:without|sans|sin|sem|senza)`,
+    ),
+  ),
+  // Personne ou animal du client frappé.
+  any(
+    w(
+      "(?:was|were|got|been) (?:\\p{L}+ )?(?:hit|struck|beaten|slapped|punched|kicked) by (?:a |the |an |one of the )?(?:\\p{L}+ )?(?:waiter|waitress|staff|bouncer|guard|manager|owner|chef|cook|customer|guest|man|woman)",
+    ),
+    w("(?:preso|presa|presi) a (?:calci|pugni|schiaffi)"),
+  ),
+  any(
+    w(
+      `(?:chien|dog|puppy|perro|cao|cane|hund|hond|pies|psa)${GAP}(?:frappe|battu(?! par la (?:pluie|tempete))|coups? de pied|maltraite|kicked|beaten|patada|golpe\\p{L}+|pego|pontape|chutou|calcio|(?:preso )?a calci|picchiat\\p{L}+|getreten|geschlagen|geschopt|geslagen|kopn\\p{L}+|uderz\\p{L}+)`,
+    ),
+    w(
+      `(?:frappe|battu|coups? de pied a|kicked|kicking|hit|beat|patada a|pego a|chutou|picchiato|trat|schlug|schopte|sloeg|kopnal|uderzyl) (?:a |the |le |la |o )?(?:mon|notre|my|our|mi|nuestro|meu|nosso|il mio|il nostro|mein\\p{L}*|unser\\p{L}*|mijn|onze|mojego|naszego) (?:\\p{L}+ )?(?:chien|dog|puppy|perro|cao|cane|hund|hond|psa)`,
+    ),
+  ),
   // Mêmes faits, dits autrement (seconde série de phrases, jamais vues par les listes ci-dessus).
   any(
     w(
-      `(?:whats ?app|instagram|sms|telegram)${GAP}(?:reserva|reservation|booking|prenotazione|reservierung|reservering\\p{L}*|rezerwacj\\p{L}*)(?: details)?`,
+      `(?:found|wrote|writes|writing|escrib|escrev|scritto|scrive|ecrit|ecrivait|schrieb|schreibt)\\p{L}*${GAP}(?:whats ?app|instagram|sms|telegram)${GAP}(?:reserva|reservation|booking|prenotazione|reservierung|reservering\\p{L}*|rezerwacj\\p{L}*)(?: details)?`,
     ),
     w(`(?:ober|serveerster|kellner(?:in)?)${NEAR}(?:appte|stuurde|schrieb)${GAP}(?:reserv\\p{L}*|nummer)`),
     w(`(?:napisa|dzwoni|pisa)\\p{L}*${GAP}(?:numer\\p{L}*)${GAP}rezerwac\\p{L}*`),
@@ -213,7 +251,7 @@ const LISTS: RegExp[] = [
       `hands?${GAP}(?:crushed|trapped|slammed|jammed)${GAP}door|(?:main|mano|hand)${GAP}(?:coincee?|ecrasee?|eingeklemmt|schiacciata|atrapada)`,
     ),
     w(
-      `(?:man|guy|someone|customer|homme|client|hombre|uomo|mann) (?:with|avec|con|mit) (?:a |un |una |einem )?(?:knife|gun|couteau|pistolet|cuchillo|navaja|coltello|pistola|messer)(?! (?:skills?|and fork))`,
+      `(?<!(?:ham|jambon|jamon|prosciutto|schinken)[^.!?\\n]{0,30})(?:man|guy|someone|customer|homme|client|hombre|uomo|mann) (?:with|avec|con|mit) (?:a |un |una |einem )?(?:knife|gun|couteau|pistolet|cuchillo|navaja|coltello|pistola|messer)(?![^.!?]{0,30}(?:carv|cut|slic|skill|fork|decoup|tranch|jambon|\\bham\\b|jamon|cort|prosciutto|affett|tagli|schneid|schinken))`,
     ),
     w(`(?:made|make|asked|told) me (?:to )?(?:nurse|feed|breastfeed)${GAP}(?:toilets?|bathroom|restroom|outside)`),
     w(`(?:cook|chef|waiter|waitress|staff|dishwasher)${NEAR}(?:hasn't|haven't|has not|have not|not) been paid`),
@@ -228,9 +266,18 @@ const LISTS: RegExp[] = [
   ),
 ];
 
+/** À 4 ou 5 ★ : le geste est réparé, rendu ou mérité, la phrase remercie. */
+const GOODWILL =
+  /(?<!\p{L})(?:oublie|perdu|rendu|retrouve|merite|propres?|nickel|impec|offert|excuse|tout de suite|aussitot|immediatement|avec le sourire|sauve|forgot|forgotten|returned|deserv|well[- ]earned|clean(?:ed|ly)?(?!\p{L})(?! (?:product|fluid|chemical|agent))|spotless|apolog(?:ised|ized)|right away|immediately|straight away|on the house|offered|with a smile|saved|safe(?:ly)?(?!\p{L})|olvid|devolvi|merecid|limpi|invit|disculp|enseguida|dimenticat|restituit|meritat|pulit|subito|scus|vergess|aufbewahrt|verdient|sauber|sofort|entschuldigt|vergeten|verdiend|schoon|meteen|zapomn|zasluz|czyst|od razu)/u;
+
+/** « Aucune excuse », « no apology », « jamais propre » : rien n'a été réparé. */
+const NOT_REPAIRED =
+  /(?<!\p{L})(?:aucune?|sans|jamais|pas|ni|no|not|never|without|nobody|refus\p{L}*|sin|nunca|ni|senza|mai|nessun\p{L}*|non|kein\p{L}*|ohne|nicht|nie|geen|zonder|niet|bez)(?!\p{L})/u;
+
 /** Ce qui suit un « mais » se lit à part du compliment qui précède. */
-const SPLIT =
-  /[.!?;\n。！？؟]+|(?<!\p{L})(?:mais|but|pero|mas(?= (?:os?|as?|nao|uma?|depois|quando)(?!\p{L}))|ma(?= (?:il|la|lo|i|gli|le|un|una|non|ci|mi|poi|e|quando|abbiamo|ho)(?!\p{L}))|aber|maar|ale|но)(?!\p{L})|但是?|不过|不過|可是|ですが|けど|지만|لكن/u;
+const SENTENCE = /[.!?;\n。！？؟]+/;
+const BUT =
+  /(?<!\p{L})(?:mais|but|pero|mas(?= (?:os?|as?|nao|uma?|depois|quando)(?!\p{L}))|ma(?= (?:il|la|lo|i|gli|le|un|una|non|ci|mi|poi|e|quando|abbiamo|ho)(?!\p{L}))|aber|maar|ale|но)(?!\p{L})|但是?|不过|不過|可是|ですが|けど|지만|لكن/u;
 
 /** Phrases lues : tout le texte à 1 à 3 ★, seulement celles sans compliment à 4 ou 5 ★. */
 export function graveReproche(
@@ -238,7 +285,15 @@ export function graveReproche(
   rating: number,
   praised: (sentence: string) => boolean,
 ): boolean {
+  // « Il a taché ma veste mais l'a fait nettoyer aussitôt » : la réparation est dite juste après le « mais ».
+  const forgiven = (part: string | undefined) => !!part && GOODWILL.test(part) && !NOT_REPAIRED.test(part);
   return texts.some((text) =>
-    text.split(SPLIT).some((s) => (rating <= 3 || !praised(s)) && LISTS.some((re) => re.test(s))),
+    text.split(SENTENCE).some((sentence) => {
+      const parts = sentence.split(BUT);
+      return parts.some(
+        (s, i) =>
+          (rating <= 3 || !(praised(s) || forgiven(s) || forgiven(parts[i + 1]))) && LISTS.some((re) => re.test(s)),
+      );
+    }),
   );
 }
