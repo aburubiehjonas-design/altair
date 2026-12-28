@@ -3,7 +3,7 @@
  * le restaurant, l'avis attend toujours une personne. Les listes par langue ne connaissaient que quelques tournures : sur 65
  * phrases écrites pour l'essai, 34 recevaient une réponse toute faite.
  *
- * Trois choses doivent être dites près l'une de l'autre dans une phrase : un mineur, de l'alcool et le geste de servir. L'âge
+ * Trois choses doivent être dites près l'une de l'autre dans une phrase : un mineur, de l'alcool et le geste de servir ou de boire. L'âge
  * seul ne suffit pas (« on vient depuis 15 ans, la bière est bonne », « un whisky de 16 ans »).
  * Texte en minuscules, sans accents pour l'alphabet latin.
  */
@@ -42,17 +42,17 @@ const YOUNG = new RegExp(
     "(?:trzyna|czterna|pietna|szesna|siedemna)\\p{L}{2,5}(?:latek|latk\\p{L}+|letni\\p{L}*)",
     "(?:трина|четырна|пятна|шестна|семна)дцатилетн",
     "(?:1[0-7]|十[一二三四五六七]?) ?[岁歲歳]|1[0-7] ?살|高中生|初中生|國中生|高校生|中学生|고등학생|중학생",
-    "(?<!\\p{L})(?:teenagers?|teens|adolescente?n?s?|ados|jugendlichen?|tieners?|nastolat\\p{L}+|подростк\\p{L}+)(?!\\p{L})",
+    "(?<!\\p{L})(?:lyceen(?:ne)?s?|collegien(?:ne)?s?|teenagers?|teens|adolescente?n?s?|ados|jugendlichen?|tieners?|nastolat\\p{L}+|подростк\\p{L}+)(?!\\p{L})",
   ].join("|"),
   "gu",
 );
 const ALCOHOL =
-  /(?<!\p{L})(?:alcoo?l|alcohol|alkohol|alkol|αλκοολ|алкогол|bieres?(?!\p{L})|beers?(?!\p{L})|cerve[zj]a|birr[ae](?!\p{L})|biraz?(?!\p{L})|bier(?!\p{L})|bere (?:unui|unei)|piw[aoe]|piwo|piv[aoe](?!\p{L})|ol(?!\p{L})|øl(?!\p{L})|пив[аоу]|μπ[υι]ρ|wines?(?!\p{L})|vins?(?!\p{L})|vin[oh]o?(?!\p{L})|wein(?!\p{L})|wijn|win[ao](?!\p{L})|вин[аоу](?!\p{L})|κρασι|[vw]odk|водк|whisk|rh?um(?!\p{L})|gin(?!\p{L})|tequila|spritz|cocktail|caipirinh|sangria|champagne|prosecco|schnaps|snaps|sake(?!\p{L}))|酒|ビール|ワイン|맥주|소주|와인|(?:^| )술|بير[ةه]|خمر|كحول|نبيذ/u;
+  /(?<!\p{L})(?:alcoo?l|alcohol|alkohol|alkol|αλκοολ|алкогол|bieres?(?!\p{L})|beers?(?!\p{L})|cerve[zj]a|birr[ae](?!\p{L})|biraz?(?!\p{L})|bier(?!\p{L})|bere (?:unui|unei)|piw[aoe]|piwo|piv[aoe](?!\p{L})|ol(?!\p{L})|øl(?!\p{L})|пив[аоу]|μπ[υι]ρ|wines?(?!\p{L})|vins?(?!\p{L})|vin[oh]o?(?!\p{L})|wein(?!\p{L})|wijn|win[ao](?!\p{L})|вин[аоу](?!\p{L})|κρασι|[vw]odk|водк|whisk|rh?um(?!\p{L})|gin(?!\p{L})|tequila|spritz|cocktail|mojito|pina colada|daiquiri|negroni|cosmopolitan|cuba libre|gin[- ]tonic|kir(?!\p{L})|pastis|ricard|cidres?(?!\p{L})|liqueur|digestif|caipirinh|sangria|champagne|prosecco|schnaps|snaps|sake(?!\p{L}))|酒|ビール|ワイン|맥주|소주|와인|(?:^| )술|بير[ةه]|خمر|كحول|نبيذ/u;
 const NO_ALCOHOL =
   /(?:\p{L}{1,15} )?(?:sans alcool|alcohol[- ]?free|non[- ]?alcoholic|virgin|sin alcohol|senza alcol|analcolic\p{L}*|sem alcool|alkoholfrei\p{L}*|alcoholvrij\p{L}*|bezalkoholow\p{L}*|безалкогольн\p{L}*)(?: \p{L}+)?|(?:无|無)酒精\p{L}{0,3}|ノンアルコール\p{L}{0,4}|무알코올 ?\p{L}{0,3}/gu;
-/** Servir, vendre, donner, verser, recevoir. « Got » et « had » sont trop courants : « my son got a burger, I had a beer ». */
+/** Servir, vendre, donner, verser, recevoir, boire. « Got » et « had » sont trop courants : « my son got a burger, I had a beer ». */
 const SERVED =
-  /(?<!\p{L})(?:serv|serw|donn|offert|vend|verse|(?:a|ont) (?:eu|recu)(?!\p{L})|g[ai]ve|giving|sold|sell|pour|hand|sirv|dier|dio(?!\p{L})|pus(?:o|ier)|bebi|deu(?!\p{L})|deram|receb|dat[oaie]?(?!\p{L})|hanno dato|ricev|gab(?!\p{L})|gaben|gegeben|verkauf|bekam|bekommen|(?:aus|ein)geschenk|schenk|geschonk|gaf(?!\p{L})|gaven|gegeven|kreeg|kregen|verko|poda|dal[aiy]?(?!\p{L})|dosta|sprzeda|prodal|nal[aei]|gav(?!\p{L})|sald|fick(?!\p{L})|solgte|verdi|satt|vandut|пода|нали|дал|прод|принес|εδωσ|σερβ|πουλ|قدم|باع|أعط|اعط|سقو)|[给給卖賣喝倒出売飲]|提供|줬|주[었는고]|팔|마[시셨]/u;
+  /(?<!\p{L})(?:serv|serw|boi(?:re|t|vent|vai(?:t|ent))(?!\p{L})|bu(?:es?|s)?(?!\p{L})|drink|drank|drunk(?!\p{L})|beb(?:en|e|iendo|endo|ia|iam)(?!\p{L})|bev(?:ono|uto|eva|evano)|trink|trank|getrunken|donn|offert|vend|verse|(?:a|ont) (?:eu|recu)(?!\p{L})|g[ai]ve|giving|sold|sell|pour|hand|sirv|dier|dio(?!\p{L})|pus(?:o|ier)|bebi|deu(?!\p{L})|deram|receb|dat[oaie]?(?!\p{L})|hanno dato|ricev|gab(?!\p{L})|gaben|gegeben|verkauf|bekam|bekommen|(?:aus|ein)geschenk|schenk|geschonk|gaf(?!\p{L})|gaven|gegeven|kreeg|kregen|verko|poda|dal[aiy]?(?!\p{L})|dosta|sprzeda|prodal|nal[aei]|gav(?!\p{L})|sald|fick(?!\p{L})|solgte|verdi|satt|vandut|пода|нали|дал|прод|принес|εδωσ|σερβ|πουλ|قدم|باع|أعط|اعط|سقو)|[给給卖賣喝倒出売飲]|提供|줬|주[었는고]|팔|마[시셨]/u;
 
 /** Mots lus de part et d'autre du mineur, sans sortir de la phrase. */
 const AROUND = 80;
