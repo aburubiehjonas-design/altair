@@ -999,7 +999,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "(?:sort|sortent|ressort|ressortent) (?:encore |toujours )?sales?|clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
+      "(?:sort|sortent|ressort|ressortent) (?:encore |toujours )?sales?|assurances?|assureurs?|clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
     ),
     dit: {
       titre: "Un endroit sale à nettoyer maintenant",
