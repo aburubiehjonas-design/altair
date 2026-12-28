@@ -13,6 +13,7 @@ it("à 0 h 40, le stock du 31 décembre reste au 31, à 6 h c'est un autre jour"
 
 it.each([
   ["pertes/page.tsx", "lossDate: serviceDay("],
+  ["pertes/page.tsx", "today: serviceDay("],
   ["produits/[id]/page.tsx", "lossDate: serviceDay("],
   ["inventaires/page.tsx", "countDate: serviceDay("],
   ["inventaires/importer/page.tsx", "defaultDate={serviceDay("],

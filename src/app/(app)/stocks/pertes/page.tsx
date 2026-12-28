@@ -48,7 +48,8 @@ export default async function LossesPage({
 }) {
   const s = await requirePage("stock.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  // La nuit du 1er, la liste s'ouvre sur le mois du service qui finit : la perte juste notée s'y voit (C11-173).
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
   const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
   const preQuantity =
     typeof sp.quantite === "string" && /^\d{1,9}(\.\d{1,4})?$/.test(sp.quantite)
