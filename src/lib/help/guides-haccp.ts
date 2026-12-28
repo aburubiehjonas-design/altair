@@ -1153,7 +1153,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Avec le produit », puis « Scanner », et visez le grand code-barres de l'étiquette du carton.",
       "Vérifiez ce qui s'est rempli : le produit, le numéro de lot et la date limite.",
-      "Il manque quelque chose ? Écrivez-le : tous les cartons ne donnent pas tout.",
+      "Une date en rouge est déjà passée : vous pouvez encore refuser le carton. Il manque quelque chose ? Écrivez-le.",
       "Touchez « Enregistrer ».",
     ],
     tip: "Une douchette marche aussi. Produit pas reconnu ? Un responsable ajoute son code-barres sur la fiche du produit.",

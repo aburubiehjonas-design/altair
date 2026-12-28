@@ -4,6 +4,7 @@ import { notifyStored, useStored } from "@/lib/react/use-stored";
 import { flushReadings, personOnScreen, protegerStockage, useRepriseEnvoi } from "./offline-sync";
 import { OFFLINE_KEY, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { pluriel } from "@/lib/format/pluriel";
+import { suiteNonConforme } from "@/lib/haccp/ton-reponse";
 
 /** File des tournées saisies hors ligne : gardées sur l'appareil, envoyées au retour du réseau (une seule fois chacune). */
 export function useOfflineRounds(establishmentId: string) {
@@ -28,8 +29,8 @@ export function useOfflineRounds(establishmentId: string) {
       if (r.refused) setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.refused}` });
       else if (r.sent)
         setNotice({
-          tone: "success",
-          text: `${pluriel(r.sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
+          tone: r.nonConform ? "warning" : "success",
+          text: `${pluriel(r.sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}${suiteNonConforme(r.nonConform)}.`,
         });
     },
     [reprise],

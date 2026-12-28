@@ -10,6 +10,7 @@ import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { TtlCache } from "@/lib/cache/ttl";
 import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -67,13 +68,16 @@ const missingPermission = (e: unknown) => e instanceof MetaError && /Permission 
 const RELINK =
   "Meta n'a pas encore autorisé la lecture et la réponse aux commentaires : reliez de nouveau la page dans Réglages › Connexions et acceptez « commentaires ».";
 
+/** `setAside` : une personne a noté qu'il n'appelle pas de réponse (« 😍 », un ami cité). */
+export type ReadComment = SocialComment & { setAside: boolean };
+
 export type PostComments = {
   postId: string;
   network: SocialNetwork;
   caption: string;
   publishedAt: Date | null;
   permalink: string | null;
-  comments: SocialComment[];
+  comments: ReadComment[];
   /** Commentaires plus anciens non lus : trop nombreux sous cette publication. */
   more: boolean;
 };
@@ -118,7 +122,7 @@ export async function listRecentComments(
   const out: PostComments[] = [];
   let error: string | null = null,
     gone = 0;
-  const toAnswer = () => out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0);
+  const toAnswer = () => out.reduce((a, p) => a + p.comments.filter((x) => !x.answered && !x.setAside).length, 0);
   const reads = posts.flatMap((p) =>
     (["instagram", "facebook"] as const).flatMap((n) => {
       const ext = p.external[n];
@@ -126,6 +130,11 @@ export async function listRecentComments(
     }),
   );
   // Quelques lectures à la fois (tour 38) : l'une après l'autre, dix publications faisaient attendre la page plusieurs secondes.
+  const aside = await commentsSetAside(
+    ctx.organizationId,
+    posts.map((p) => p.id),
+    dbx,
+  );
   for (let i = 0; i < reads.length; i += READS_AT_ONCE) {
     const batch = reads.slice(i, i + READS_AT_ONCE);
     const results = await Promise.allSettled(
@@ -140,7 +149,8 @@ export async function listRecentComments(
           caption: p.caption,
           publishedAt: p.publishedAt,
           permalink: ext.permalink ?? null,
-          ...r.value,
+          more: r.value.more,
+          comments: r.value.comments.map((x) => ({ ...x, setAside: isSetAside(aside, p.id, x) })),
         });
         continue;
       }
@@ -155,6 +165,7 @@ export async function listRecentComments(
       if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone };
     }
   }
+  if (network && !fetcher) waitingCache.set(waitingKey(e.id, network), error ? null : toAnswer());
   return {
     posts: out,
     error,
@@ -162,6 +173,105 @@ export async function listRecentComments(
     notRead,
     gone,
   };
+}
+
+/** Nombre de commentaires à répondre, gardé dix minutes : l'accueil de l'appli s'ouvre souvent, Meta limite les lectures. */
+const waitingCache = new TtlCache<number | null>(10 * 60_000, 500);
+const waitingKey = (establishmentId: string, network: SocialNetwork) => `${establishmentId}:${network}`;
+
+/**
+ * Commentaires sans réponse par réseau, pour l'écran Aujourd'hui (tour 125) : même lecture et même nombre que la page
+ * Commentaires. Lecture ratée : `null`, jamais « aucun ».
+ */
+export async function commentsWaiting(
+  ctx: AccessContext,
+  establishmentId: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+): Promise<{ network: SocialNetwork; n: number | null }[]> {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const out: { network: SocialNetwork; n: number | null }[] = [];
+  for (const network of ["instagram", "facebook"] as const) {
+    const kept = fetcher ? undefined : waitingCache.get(waitingKey(establishmentId, network));
+    if (kept !== undefined) {
+      out.push({ network, n: kept });
+      continue;
+    }
+    const r = await listRecentComments(ctx, establishmentId, network, now, dbx, fetcher);
+    if (!r) return []; // rien de relié
+    out.push({ network, n: r.error ? null : r.toAnswer });
+  }
+  return out;
+}
+
+const ASIDE = "social.comment_aside",
+  BACK = "social.comment_back";
+
+/**
+ * Commentaires mis de côté, par publication : le journal fait foi (dernier geste noté), aucun texte du client n'y est copié.
+ * Rend la date de la mise de côté.
+ */
+async function commentsSetAside(organizationId: string, postIds: string[], dbx: DB): Promise<Map<string, Date>> {
+  const A = schema.auditLog;
+  const out = new Map<string, Date>();
+  if (!postIds.length) return out;
+  const rows = await dbx
+    .select({
+      postId: A.entityId,
+      action: A.action,
+      at: A.createdAt,
+      commentId: sql<string | null>`${A.after}->>'commentId'`,
+    })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "social_post"),
+        inArray(A.entityId, postIds),
+        inArray(A.action, [ASIDE, BACK]),
+      ),
+    )
+    .orderBy(A.createdAt);
+  for (const r of rows) {
+    const key = `${r.postId}:${r.commentId}`;
+    if (r.action === ASIDE) out.set(key, r.at);
+    else out.delete(key);
+  }
+  return out;
+}
+
+/** Mis de côté, sauf si le client a écrit de nouveau depuis. */
+const isSetAside = (aside: Map<string, Date>, postId: string, c: SocialComment) => {
+  const at = aside.get(`${postId}:${c.id}`);
+  return !!at && !(c.suite && Date.parse(c.suite.createdAt) > at.getTime());
+};
+
+/** Met un commentaire de côté (il n'appelle pas de réponse), ou le remet à répondre. Rien ne change sur le réseau. */
+export async function setCommentAside(
+  ctx: AccessContext,
+  input: { postId: string; network: string; commentId: string; aside: boolean },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  if (!isUuid(input.postId) || !isNetwork(input.network) || !/^[\d_]{3,60}$/.test(input.commentId))
+    throw new SocialError("Commentaire introuvable.", { code: "introuvable" });
+  const [p] = await dbx
+    .select({ id: P.id, establishmentId: P.establishmentId })
+    .from(P)
+    .where(and(eq(P.id, input.postId), eq(P.organizationId, ctx.organizationId)));
+  if (!p) throw new SocialError("Publication introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, p.establishmentId, dbx);
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: input.aside ? ASIDE : BACK,
+    entityType: "social_post",
+    entityId: p.id,
+    after: { network: input.network, commentId: input.commentId },
+  });
+  waitingCache.delete(waitingKey(p.establishmentId, input.network));
 }
 
 const DEJA_REPONDU = "Ce commentaire a déjà une réponse de votre page : rechargez la page.";
@@ -245,6 +355,7 @@ export async function replyToPostComment(
     // Lire puis répondre prend une seconde chez Meta : deux téléphones au même instant lisaient tous deux « sans réponse ».
     const r = await siLibre(`commentaire:${p.id}:${network}:${input.commentId}`, repondre);
     if (!r.pris) throw new SocialError("Une réponse à ce commentaire est déjà en train de partir : rechargez la page.");
+    waitingCache.delete(waitingKey(p.establishmentId, network));
     return r.valeur;
   } catch (err) {
     if (missingPermission(err)) throw new SocialError(RELINK);

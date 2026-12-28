@@ -117,8 +117,16 @@ export default async function IssuePage({
       {costs && waitingInvoice && (
         <div className="mb-4">
           <Alert tone="info" title="Réparée : facture du réparateur attendue.">
-            Elle se rattache toute seule dès qu&apos;elle arrive dans Pennylane (même réparateur, montant proche du
-            devis validé). Vous pouvez aussi déposer le PDF ci-dessous.
+            {[
+              data.invoicesArrive &&
+                "Elle se rattache toute seule dès qu'elle arrive dans Pennylane (même réparateur, montant proche du devis validé).",
+              canManage &&
+                (data.invoicesArrive
+                  ? "Vous pouvez aussi déposer le PDF plus bas."
+                  : "Déposez-la plus bas dès que vous la recevez."),
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </Alert>
         </div>
       )}

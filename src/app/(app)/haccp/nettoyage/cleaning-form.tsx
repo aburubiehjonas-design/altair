@@ -1,4 +1,5 @@
 "use client";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { startTransition, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -194,7 +195,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
           {offlineMsg ? (
             <Alert tone="warning" title={offlineMsg} />
           ) : (
-            s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
+            s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />
           )}
         </div>
         <button

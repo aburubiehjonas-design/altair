@@ -92,6 +92,8 @@ describe("absent le matin sur un service 10 h - 19 h (C02-075)", () => {
     expect((await runMissedClockAlerts(at("10:20"))).sent).toBe(1);
     const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "oubli_pointage"));
     expect(notes.map((n) => `${n.title} ${n.body}`).join()).not.toContain("Ana");
+    // Lue le lendemain, l'alerte ouvre encore la feuille du service (C16-302).
+    expect(notes.map((n) => n.href)).toContain(`/pointeuse/emargement?e=${est}&d=${DAY}`);
     // L'après-midi, elle est attendue ; l'heure prévue reste affichée telle quelle.
     expect((await states("14:20"))[0]).toEqual(["en_retard", "en_retard"]);
     const card = (await kioskBoard(A.ctx, est, at("10:20"))).cards.find((c) => c.employeeId === ana)!;

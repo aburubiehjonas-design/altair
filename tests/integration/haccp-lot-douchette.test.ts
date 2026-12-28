@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recalledLotNotice, startSupplierRecall } from "@/lib/services/haccp/haccp-alerts";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { addExpiryLot, receptionExpirySchema } from "@/lib/services/haccp/stock-expiry";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -37,4 +38,30 @@ it("un carton d'un lot rappelé prévient aussi quand tout son code a été scan
   await startSupplierRecall(A.ctx, { establishmentIds: [est], lot: "L4502B", product: "Crème" } as never);
   for (const lot of ["L4502B", CARTON]) expect(await recalledLotNotice(A.ctx, lot)).toMatch(/lot L4502B rappelé/);
   expect(await recalledLotNotice(A.ctx, "L9999X")).toBeNull();
+});
+
+it("dates limites du stock : seul le lot est gardé, à la main comme à la réception d'une commande (C01-382)", async () => {
+  expect(receptionExpirySchema.parse({ expiresOn: "2027-01-15", lotNumber: CARTON }).lotNumber).toBe("L4502B");
+  expect(receptionExpirySchema.parse({ lotNumber: " " }).lotNumber).toBeNull();
+  const [item] = await db
+    .insert(schema.purchaseItems)
+    .values({
+      organizationId: A.ctx.organizationId,
+      name: "Crème 35 %",
+      unit: "L",
+      category: "matiere_premiere",
+    } as never)
+    .returning();
+  const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const lot = await addExpiryLot(A.ctx, {
+    establishmentId: est,
+    itemId: item!.id,
+    kind: "dlc",
+    expiresOn: jour,
+    receivedOn: jour,
+    quantity: "2",
+    lotNumber: CARTON,
+  });
+  expect(lot.lotNumber).toBe("L4502B");
+  expect((await searchLot(A.ctx, [est], CARTON)).lots).toHaveLength(1);
 });
