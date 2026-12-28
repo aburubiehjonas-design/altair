@@ -734,7 +734,7 @@ const DECONGELER: Definition = {
 
 /** « Coupure de courant pendant 3 heures, le poisson est encore bon ? » : on mesure, aucune durée ne suffit à répondre. */
 const SANS_COURANT =
-  /(?<= |^)(?:(?:coupures?|pannes?) (?:de |d |du )?(?:courant|electricite|electriques?|secteur)|plus (?:de |d )(?:courant|electricite)|sans (?:courant|electricite)|courant (?:a |est )?(?:saute|coupe|disjoncte)|disjonct\w*)(?= |$)/;
+  /(?<= |^)(?:(?:coupures?|pannes?) (?:de |d |du )?(?:courant|electricite|electriques?|secteur)|plus (?:de |d )(?:courant|electricite)|sans (?:courant|electricite)|(?:courant|electricite) (?:(?:a|est|etait|vient d etre|a ete) )?(?:encore |toujours |deja )?(?:saute|coupee?|disjoncte)|(?:a|ont|avez) coupee? (?:l |le |notre |mon )?(?:courant|electricite)|plus (?:de |aucune )?lumiere (?:\w+ ){0,2}(?:tout le (?:restaurant|resto)|partout|nulle part)|disjonct\w*)(?= |$)/;
 const COURANT_COUPE: Definition = {
   titre: "Coupure de courant et produits froids",
   texte: `La durée ne suffit pas pour répondre : mesurez les produits. Au plus : ${limiteDe("viande_hachee")} pour la viande hachée et le poisson, ${limiteDe("plat_prepare")} pour les plats préparés, ${limiteDe("viande")} pour la viande et la volaille. Plus chaud, sans savoir depuis quand : jetez. Un produit décongelé ne se recongèle pas. Pendant la coupure, gardez les portes fermées. Notez l'heure, les températures et ce que vous jetez : votre assurance peut le demander.`,
