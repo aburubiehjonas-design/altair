@@ -495,7 +495,7 @@ async function tellSender(tx: Tx, org: string, requestId: string, reason: string
     category: "documents_rh",
     kind: "signature_non_remise",
     title: `Document à signer non remis à ${`${r.first} ${r.last}`.trim()}`,
-    body: `${reason} Vérifiez l'e-mail sur sa fiche, puis renvoyez le document.`,
+    body: `${reason} Corrigez l'e-mail sur sa fiche, le document y repart. S'il est juste, renvoyez le document.`,
     href: `/equipe/${r.id}?onglet=documents`,
     emailSansTelephone: true,
   });
