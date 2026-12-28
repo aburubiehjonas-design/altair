@@ -386,22 +386,24 @@ export function checkEmployeeWeek(
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
   // L'âge se lit le jour du service : à partir de son anniversaire, les règles changent en pleine semaine (C02-149).
-  const minorOn = (day: string) => minorRules(opts.birthDate, day);
+  /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
+  const minor = minorRules(opts.birthDate, monday);
+  // Majeur le lundi, il le reste : son âge n'est pas recalculé à chaque service (vitesse, C10-140).
+  const minorOn = (day: string) => minor && minorRules(opts.birthDate, day);
   const days = weekDates(monday);
   // Un dirigeant non salarié n'a ni durée maximale ni repos imposés ; un cadre au forfait en jours garde ses repos, sans
   // limite d'heures (L3121-62). Ils recevaient les alertes d'un salarié aux heures (C02-211).
   const intern = opts.regime === "stage",
     hourLimits = intern || (opts.regime ?? "heures") === "heures",
     employed = opts.regime !== "dirigeant";
-  /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
-  const minor = minorOn(monday);
   const nextMonday = addDays(monday, 7);
   const mine = shifts.filter((s) => s.employeeId === employeeId);
+  const weekStart = Date.parse(`${monday}T00:00:00Z`);
   const own = mine
     .filter((s) => !opts.idle?.has(s.id))
     .map((s) => {
       const sp = span(s);
-      const base = (Date.parse(`${s.date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000;
+      const base = (Date.parse(`${s.date}T00:00:00Z`) - weekStart) / 60_000;
       return { s, start: base + sp.start, end: base + sp.end };
     })
     .sort((a, b) => a.start - b.start);

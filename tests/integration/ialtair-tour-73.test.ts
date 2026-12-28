@@ -259,7 +259,7 @@ describe("autres tournures", () => {
   it("la température d'un appareil, hier soir", async () => {
     const b = await dire("Le congélateur était à combien hier soir ?");
     expect(b.sujet).toBe("haccp");
-    expect(b.texte).toContain("Congélateur : -20,0 °C, un seul relevé sur cette période. C'est dans les limites.");
+    expect(b.texte).toContain("Congélateur : −20,0 °C, un seul relevé sur cette période. C'est dans les limites.");
   });
   it("un plat à mettre en avant demain se choisit sur les ventes récentes", async () => {
     const b = await dire("Quel dessert mettre en avant demain ?");

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.3229.0)** : Marketing, tours 144 à 146 : une copie annulée se recopie, une actualité Google écartée se remet (C04-401 à C04-404).
+
 **28/12/2026 (v0.3219.0)** : Marketing, tours 141 à 143 : le service de midi passé n'est plus compté à confirmer, à venir ni à prévenir (C04-396 à C04-400).
 
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
@@ -10,6 +12,8 @@
 **28/12/2026 (v0.3217.0)** : aide : écriture SMS et urgences tapées vite comprises, messages rouges (audit 360°, tours 167 à 169).
 **28/12/2026 (v0.18960.0)** : aide : messages rouges expliqués et lexique complété (audit 360°, tours 164 à 166).
 **28/12/2026 (v0.18950.0)** : aide : réponses aux « pourquoi ? » du gérant et de l'équipe (audit 360°, tours 161 à 163).
+**28/12/2026 (v0.3225.0)** : HACCP, tours 119 et 120 : IA.LTAIR lit les rappels en cours, les réceptions contrôlées et le dernier contrôle officiel, et compte les contrôles restants comme la page (C01-458 à C01-475).
+**28/12/2026 (v0.3227.0)** : Google, tours 109 et 110 de l'audit : une proposition devenue fausse est signalée au moment de la valider ; chiffres de la fiche recalculés sur 500 jours (C21-274).
 **28/12/2026 (v0.3197.0)** : Achats, audit 360° chantier 03, tours 107 et 108 : produits manquants et bons sans prix bien lus, totaux de recettes écartés (C03-403 à C03-407, CA03-22).
 
 **28/12/2026 (v0.3203.0)** : Marketing, tours 138 à 140 : fête passée signalée avant de publier, publications oubliées et réservations passées plus réclamées.
