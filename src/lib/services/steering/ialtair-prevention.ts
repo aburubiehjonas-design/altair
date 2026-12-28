@@ -11,11 +11,11 @@ import { type Reponse } from "@/lib/ialtair/reponse";
 import { estPointSecurite } from "@/lib/ialtair/securite-dites";
 import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { trainingsDigest, trainingsDue } from "@/lib/services/administratif/administratif-formations";
-import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
 import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { LIGNES_MAX, SITES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
 import { bloc, blocDefinition, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
+import { pointsDeSecurite } from "@/lib/services/steering/ialtair-securite";
 
 const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
 /** Une règle, une définition ou un geste : une autre réponse s'en charge. */
@@ -114,21 +114,26 @@ async function formes(e: Echange, id: string, secouristes: boolean): Promise<str
 }
 
 /**
- * « La sécurité, on en est où ? » : les points de la carte « À faire » du registre, les plus pressés d'abord. La question donnait
- * le compte rendu des ventes, le stock ou rien (C06-365).
+ * « La sécurité, on en est où ? » : ce qui reste à faire, l'urgent d'abord. La question donnait le compte rendu des ventes, le stock ou rien (C06-365).
  */
 async function pointSecurite(e: Echange, c: Cloture, sites: { id: string; name: string }[], total: number) {
   const lus = await Promise.all(
     sites.map(async (s) => ({
       nom: s.name,
-      points: await safetyPoints(e.ctx, s.id, { rh: e.vue.view.packs.includes("rh"), today: e.today }),
+      points: await pointsDeSecurite(e.ctx, s.id, { rh: e.vue.view.packs.includes("rh"), today: e.today }),
     })),
   );
   const seul = lus.length === 1;
   const tous = lus
     .flatMap((x) => x.points.map((p) => ({ ...p, nom: x.nom })))
-    .sort((a, b) => Number(b.late) - Number(a.late));
-  const retard = tous.filter((p) => p.late).length;
+    .sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const urgents = tous.filter((p) => p.urgent).length;
+  // Ne cite que ce qui a vraiment été lu : le document unique et les pannes dépendent des droits et des modules.
+  const lu = [
+    "le registre de sécurité",
+    ...(e.vue.view.packs.includes("rh") ? ["le document unique"] : []),
+    ...(hasPermission(e.ctx, "maintenance.view") ? ["les pannes notées"] : []),
+  ].join(", ");
   return c.fin(
     [
       bloc({
@@ -136,22 +141,27 @@ async function pointSecurite(e: Echange, c: Cloture, sites: { id: string; name: 
         titre: "Point sécurité",
         portee: seul ? sites[0]!.name : total > SITES_MAX ? `${SITES_MAX} établissements` : "tous les établissements",
         texte: tous.length
-          ? `${pluriel(tous.length, "point")} à faire${retard ? `, dont ${retard} en retard` : ", aucun en retard"}.`
-          : "Rien à faire en ce moment, d'après le registre de sécurité, les documents et les pannes notés dans ALTAIR.",
+          ? `${pluriel(tous.length, "point")} à faire${urgents ? `, dont ${pluriel(urgents, "urgent")}` : ", rien d'urgent"}.`
+          : `Rien à faire en ce moment, d'après ${lu}.`,
         ...(tous.length
           ? {
               points: tous
                 .slice(0, LIGNES_MAX)
-                .map((p) => `${seul ? "" : `${p.nom} : `}${p.label}, ${p.detail}${p.late ? " (en retard)" : ""}`),
+                .map((p) => `${seul ? "" : `${p.nom} : `}${p.dit}${p.urgent ? " (urgent)" : ""}`),
             }
           : {}),
         certitude: "sure",
         sources: ["Administratif › Registre de sécurité"],
         aSavoir: [
+          ...(hasPermission(e.ctx, "compliance.manage")
+            ? []
+            : [
+                "Les accidents, les équipements remis et les formations se lisent avec le droit de gérer la conformité.",
+              ]),
           ...(tous.length > LIGNES_MAX ? [`${tous.length - LIGNES_MAX} autres points sont dans le registre.`] : []),
           ...(total > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${total}.`] : []),
         ],
-        liens: [{ href: "/administratif/securite#a-faire", label: "Ouvrir la liste À faire" }],
+        liens: [{ href: "/administratif/securite", label: "Ouvrir le registre de sécurité" }],
       }),
     ],
     [],
