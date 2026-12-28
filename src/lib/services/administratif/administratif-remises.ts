@@ -5,7 +5,7 @@
  */
 import { packsOuverts } from "@/lib/services/account/module-packs";
 import { rangerParNom } from "@/lib/format/ordre";
-import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { REGISTER_REMINDER_DAYS, proposedNextDue, topicKey } from "@/lib/admin/registers";
@@ -28,10 +28,75 @@ const FORGET_AFTER_DAYS = 180;
 /** Un mois après un départ, l'équipement ne reviendra sans doute plus : la fiche et le registre le disent encore (C06-218). */
 const RETURN_DAYS = 30;
 
+/**
+ * L'équipement suit la personne (C06-379). Après un changement de restaurant, l'ancien gardait le rappel de remplacement, même
+ * une fois l'équipement remplacé dans le nouveau, qui lui ne voyait rien. La ligne reste au registre où elle a été notée.
+ */
+async function movedGear(organizationId: string, establishmentId: string, people: readonly string[], dbx: DB) {
+  const F = schema.establishments;
+  const [elsewhere, arrived] = await Promise.all([
+    people.length
+      ? dbx
+          .select({ id: E.id, name: F.name })
+          .from(E)
+          .innerJoin(F, eq(F.id, E.establishmentId))
+          .where(
+            and(
+              eq(E.organizationId, organizationId),
+              inArray(E.id, [...new Set(people)]),
+              ne(E.establishmentId, establishmentId),
+            ),
+          )
+      : [],
+    dbx
+      .select({
+        id: R.id,
+        topic: R.topic,
+        title: R.title,
+        employeeId: R.employeeId,
+        employeeName: sql<string | null>`${E.firstName} || ' ' || ${E.lastName}`,
+        performedOn: R.performedOn,
+        nextDueOn: R.nextDueOn,
+        quantity: R.quantity,
+        size: R.size,
+        cancelledAt: R.cancelledAt,
+        cancelReason: R.cancelReason,
+        notedAt: F.name,
+      })
+      .from(R)
+      .innerJoin(E, eq(E.id, R.employeeId))
+      .innerJoin(F, eq(F.id, R.establishmentId))
+      .where(
+        and(
+          eq(R.organizationId, organizationId),
+          eq(R.kind, "epi"),
+          eq(E.establishmentId, establishmentId),
+          ne(R.establishmentId, establishmentId),
+          isNull(R.cancelledAt),
+        ),
+      )
+      .orderBy(desc(R.performedOn), desc(R.createdAt)),
+  ]);
+  return { elsewhere: new Map(elsewhere.map((x) => [x.id, x.name])), arrived };
+}
+
 /** Équipements remis, le plus récent d'abord ; les lignes annulées restent en fin de liste. */
 export async function workGear(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
-  const { entries } = await listRegister(ctx, establishmentId, "epi", today, dbx);
+  const { entries: own } = await listRegister(ctx, establishmentId, "epi", today, dbx);
+  const { elsewhere, arrived } = await movedGear(
+    ctx.organizationId,
+    establishmentId,
+    own.flatMap((e) => (e.employeeId ? [e.employeeId] : [])),
+    dbx,
+  );
+  const active = own.filter((e) => !e.cancelledAt);
+  const entries = [
+    ...[...active.map((e) => ({ ...e, notedAt: null })), ...arrived].sort((a, b) =>
+      b.performedOn.localeCompare(a.performedOn),
+    ),
+    ...own.filter((e) => e.cancelledAt).map((e) => ({ ...e, notedAt: null })),
+  ];
   const left = await departedEmployees(
     ctx.organizationId,
     entries.flatMap((e) => (e.employeeId ? [e.employeeId] : [])),
@@ -53,6 +118,10 @@ export async function workGear(ctx: AccessContext, establishmentId: string, toda
     leftOn: (e.employeeId && left.get(e.employeeId)) || null,
     /** Jour où le salarié l'a rendu (C06-213). */
     returnedOn: back.get(e.id) ?? null,
+    /** Restaurant où travaille maintenant le salarié : c'est lui qui suit le remplacement et le retour (C06-379). */
+    movedTo: (e.employeeId && elsewhere.get(e.employeeId)) || null,
+    /** Restaurant qui a noté la remise, si ce n'est pas celui-ci : la ligne se corrige là-bas. */
+    notedAt: e.notedAt,
     performedOn: e.performedOn,
     nextDueOn: e.nextDueOn,
     quantity: e.quantity,
@@ -114,7 +183,11 @@ export async function handoversDue(
   within: number = REGISTER_REMINDER_DAYS,
 ) {
   const purchases = (await packsOuverts(organizationId, dbx)).includes("achats");
-  const here = eq(R.establishmentId, establishmentId);
+  // L'équipement est suivi là où travaille le salarié, pas là où il l'a reçu (C06-379).
+  const gearHere = and(
+    eq(R.kind, "epi"),
+    or(eq(E.establishmentId, establishmentId), and(isNull(E.id), eq(R.establishmentId, establishmentId))),
+  );
   const rows = await dbx
     .select({
       id: R.id,
@@ -136,7 +209,7 @@ export async function handoversDue(
     .where(
       and(
         eq(R.organizationId, organizationId),
-        purchases ? or(eq(R.kind, "vigilance"), and(eq(R.kind, "epi"), here)) : and(eq(R.kind, "epi"), here),
+        purchases ? or(eq(R.kind, "vigilance"), gearHere) : gearHere,
         isNull(R.cancelledAt),
       ),
     )

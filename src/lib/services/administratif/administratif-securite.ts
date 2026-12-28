@@ -373,6 +373,10 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           ),
           has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
           has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
+          // Équipement reçu dans un autre restaurant par un salarié qui travaille ici maintenant (C06-379).
+          has(
+            sql`select 1 from register_entries g join employees p on p.id = g.employee_id where p.establishment_id = ${E.id} and g.kind = 'epi' and g.cancelled_at is null`,
+          ),
           // Plus rien à suivre, tout a été retiré : son rappel non lu est à éteindre (C16-323).
           inArray(E.id, restaurantsRappeles(waiting, "securite")),
           // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
