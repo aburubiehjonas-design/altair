@@ -57,7 +57,7 @@ describe("départ oublié : le salarié est prévenu", () => {
     const [n] = await lus();
     expect(n).toMatchObject({
       userId: A.userId,
-      title: "Départ non pointé : votre shift finissait à 15 h 00",
+      title: "Départ du 07/12 non pointé : votre shift finissait à 15 h 00",
       href: "/mon-planning/heures?mois=2026-12",
     });
     expect(n!.body).toContain("dernier pointage à 09 h 58");
@@ -76,7 +76,7 @@ describe("départ oublié : le salarié est prévenu", () => {
     expect(await runMissedOutReminders(at("2026-12-09", "01:40"))).toBe(0);
     expect(await runMissedOutReminders(at("2026-12-09", "08:05"))).toBe(1);
     const [n] = await lus();
-    expect(n!.title).toBe("Votre départ d'hier n'est pas pointé");
+    expect(n!.title).toBe("Votre départ du 08/12 n'est pas pointé");
     expect(n!.body).toContain("Dites votre heure de départ à votre responsable");
   });
 

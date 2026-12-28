@@ -17,6 +17,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { moveEmployee, type MovedAccess } from "@/lib/services/team/employee-move";
+import { tellTransferred } from "@/lib/services/team/mutation-alertes";
 import { addDays } from "@/lib/finance";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -339,6 +340,18 @@ async function transferEmployeeUnscoped(
       establishmentId: e.establishmentId,
       after: { toOrganizationId: target.organizationId, toEstablishmentId: target.id, toEmployeeId: copy!.id, date },
     });
+    await tellTransferred(
+      tx,
+      ctx,
+      e,
+      {
+        organizationId: target.organizationId,
+        establishmentId: target.id,
+        establishmentName: target.name,
+        employeeId: copy!.id,
+      },
+      date,
+    );
     return {
       mode: "autre_compte" as const,
       employeeId: copy!.id,

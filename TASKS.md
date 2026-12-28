@@ -928,9 +928,10 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
 - [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
 - [x] v0.3046.0 : Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
-- [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
-- [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
+- [x] v0.3061.0 : Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
+- [x] v0.3075.0 : Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
 - [ ] Audit 360°, chantier 16, notifications, tours 172 à 174 : avis repris par un collègue, salarié qui change de restaurant avec ses demandes en attente, résumé marketing repris (C16-314 à C16-316).
+- [ ] Audit 360°, chantier 16, notifications, tours 175 à 177 : date d'effacement exacte dans le préavis, dates à la place de « hier » et « aujourd'hui », transfert vers une autre société annoncé (C16-317 à C16-319).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
