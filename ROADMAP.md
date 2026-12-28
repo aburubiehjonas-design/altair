@@ -3,7 +3,7 @@
 **28/12/2026 (v0.3280)** : aide, les questions pleines de fautes sont relues par le son, réponses de cuisine et de salle pour le gérant (tours 185 à 187).
 **28/12/2026 (v0.3282.0)** : HACCP, tours 129 à 131 : IA.LTAIR répond juste à dix-sept questions de cuisine de plus, et la température la plus haute d'une période est le vrai plus haut relevé (C01-505 à C01-507).
 
-**28/12/2026 (v0.15924.0)** : Google, tour 118 de l'audit : moins d'alertes pour rien sur les compliments (CA21-12, CA21-14).
+**28/12/2026 (v0.3287.0)** : Google, tour 118 de l'audit : moins d'alertes pour rien sur les compliments (CA21-12, CA21-14).
 **28/12/2026 (v0.3286.0)** : Google, tours 115 à 117 de l'audit : faits graves reconnus dans 12 langues, soirée exceptionnelle qui déborde sur le lendemain expliquée (C21-279 à C21-281).
 **28/12/2026 (v0.3266.0)** : Google, tours 113 et 114 de l'audit : fiche passée sous un autre compte Google retrouvée sans rien perdre, alcool servi à un mineur reconnu dans toutes les langues (C21-277, C21-278).
 **28/12/2026 (v0.3269.0)** : HACCP, tours 126 à 128 : un refroidissement qui démarre déjà froid est refusé avec l'explication, et IA.LTAIR ne dit plus « huile à changer » quand elle vient de l'être (C01-496 à C01-504).
