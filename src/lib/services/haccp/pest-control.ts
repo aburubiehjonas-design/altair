@@ -23,6 +23,8 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-commun";
+import { todayParis } from "@/lib/web/scope";
+import { anneeDouteuse } from "@/lib/format/date-lointaine";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { motifSaisi } from "@/lib/format/motif";
@@ -108,6 +110,12 @@ export const contractSchema = z
   .refine((c) => !c.startsOn || !c.endsOn || c.startsOn <= c.endsOn, {
     message: "La fin du contrat précède son début",
     path: ["endsOn"],
+  })
+  .superRefine((c, zc) => {
+    for (const path of ["startsOn", "endsOn"] as const) {
+      const message = c[path] ? anneeDouteuse(c[path], todayParis()) : null;
+      if (message) zc.addIssue({ code: "custom", message, path: [path] });
+    }
   });
 
 const CONTRAT_REMPLACE = "Ce contrat a été remplacé depuis. Rouvrez la page.";
