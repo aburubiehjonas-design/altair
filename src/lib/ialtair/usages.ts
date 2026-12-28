@@ -389,20 +389,6 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
-  {
-    si: [
-      mots("notifications?|alertes?"),
-      mots("trop|couper?|desactiver|arreter|stop|enlever|moins|supprimer|plus recevoir|reduire"),
-    ],
-    sauf: mots("temperature|stock|allergenes?|combien"),
-    dit: {
-      titre: "Moins de notifications",
-      texte:
-        "Choisissez vous-même celles que vous recevez : la page d'aide ci-dessous montre où. Décochez ce qui ne vous sert pas. Gardez au moins les relevés de température en retard et les papiers à renouveler. Sur le téléphone, vous pouvez aussi les couper pour un moment dans les réglages de l'appareil.",
-      page: { href: "/aide/choisir-ses-notifications", label: "Choisir mes alertes" },
-      certitude: "partielle",
-    },
-  },
   // Tour 145.
   {
     si: [

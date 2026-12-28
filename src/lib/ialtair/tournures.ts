@@ -2405,6 +2405,11 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Je reçois trop de notifications » : le guide de l'Aide, et non une règle du métier.
+  [
+    /^(?!.*(?<= |^)(?:temperatures?|stocks?|allergenes?|combien)(?= |$))(?=.*(?<= |^)(?:notifications?|alertes?)(?= |$))(?=.*(?<= |^)(?:trop|couper?|desactiver|arreter|stop|enlever|moins|supprimer|plus recevoir|reduire)(?= |$)).+$/,
+    "comment choisir mes notifications",
+  ],
   // Tour 148. « Croissance depuis l'année dernière » : cette année face à l'autre, et non les deux additionnées.
   [
     /^(?:quelle est )?(?:ma |la )?croissance depuis (?:l annee derniere|l an dernier|l annee passee|un an)$/,

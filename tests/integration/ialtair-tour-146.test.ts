@@ -136,7 +136,7 @@ describe("tours 146 et 147", () => {
     [["Le TPE ne marche plus", "comment j'encaisse ?"], /terminal de paiement/],
     [["La caisse est en panne", "comment j'encaisse ?"], /La caisse ou son imprimante/],
     [["C'est quoi le coefficient multiplicateur ?", "et pour le vin ?"], /coefficient des boissons/],
-    [["Je reçois trop de notifications"], /Moins de notifications/],
+    [["Je reçois trop de notifications"], /Choisir les alertes que vous recevez/],
     [["Mes ventes du 24 décembre 2025", "j'étais ouvert ?"], /Chiffre d'affaires/],
     [["Le plus gros achat du mois"], /Factures d'achat/],
     [["Je dépense trop en boissons ?"], /Coût matière/],
