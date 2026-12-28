@@ -7,7 +7,7 @@
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { addDays, serviceOpensOn, toMinutes } from "@/lib/reservations/rules";
+import { addDays, parisInstant, serviceOpensOn, toMinutes } from "@/lib/reservations/rules";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addException, removeExceptions } from "@/lib/services/reservations/reservations-services";
@@ -100,6 +100,7 @@ export async function groupShortfalls(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ): Promise<GroupShortfall[]> {
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -147,6 +148,8 @@ export async function groupShortfalls(
   for (const [key, { all: n, option }] of people) {
     const [day, serviceId] = key.split("|") as [string, string];
     const s = services.find((x) => x.id === serviceId);
+    // Dernière heure du service passée : il ne se vend plus, rien à garder pour le groupe de ce midi (C04-399).
+    if (s && parisInstant(day, s.lastTime, s.lastTime < s.firstTime) <= now) continue;
     // Limite par créneau seulement : rien à retrancher sur un service entier.
     if (!s || s.serviceCapacity === null) continue;
     const here = exceptions.filter((x) => x.day === day && (x.serviceId === null || x.serviceId === serviceId));

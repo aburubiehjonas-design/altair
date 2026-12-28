@@ -47,7 +47,7 @@ import {
 } from "@/lib/services/marketing/social-commun";
 import { getPost, inchangee } from "@/lib/services/marketing/social";
 import { confirmMetaRevoked } from "@/lib/services/marketing/social-acces";
-import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { activeConnection, surAutrePage } from "@/lib/services/marketing/social-connexion";
 
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
 
@@ -580,6 +580,7 @@ export async function refreshSocialStats(
       kind: P.kind,
       external: P.external,
       stats: P.stats,
+      publishedAt: P.publishedAt,
     })
     .from(P)
     .where(
@@ -608,14 +609,20 @@ export async function refreshSocialStats(
     .orderBy(sql`${P.statsAt} ASC NULLS FIRST`, asc(P.id))
     .limit(50);
   let n = 0;
+  const ailleurs = new Map<string, Awaited<ReturnType<typeof surAutrePage>>>();
   for (const r of rows) {
     const conn = await activeConnection(r.organizationId, r.establishmentId, dbx);
     if (!conn) continue;
+    const key = `${r.establishmentId}:${conn.pageId}`;
+    const autre = ailleurs.get(key) ?? (await surAutrePage(r.organizationId, r.establishmentId, conn.pageId, dbx));
+    ailleurs.set(key, autre);
     const stats = { ...r.stats };
     // Seule la marque est écrite : un nouvel essai sur l'autre réseau peut remplir `external` pendant cette lecture.
     let external: SQL = sql`${P.external}`;
     for (const [net, ext] of Object.entries(r.external)) {
       if ((net !== "instagram" && net !== "facebook") || ext.parAltair) continue;
+      // Page changée depuis : illisible avec cet accès, donc ni chiffres neufs ni « retirée » (tour 184).
+      if (autre(net, ext.id, r.publishedAt)) continue;
       try {
         stats[net] =
           net === "instagram"

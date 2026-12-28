@@ -87,6 +87,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(at("2026-12-23T06:00:00Z")).toBeNull();
     expect(at("2026-12-22T21:59:00Z")).toBeNull();
     expect(at("2026-12-23T01:10:00Z", "temperature_hors_plage")).toBeNull();
+    expect(at("2026-12-23T01:10:00Z", "temperature_revenue")).toBeNull();
   });
   it("compte ou IBAN changé : prévenu tout de suite, même en pleine nuit (C13-065)", () => {
     for (const kind of [

@@ -192,15 +192,15 @@ async function bookingAlerts(
       href: `/reservations-google?e=${establishmentId}`,
     });
   if (!hasPermission(ctx, "reservations.manage")) return out;
-  const { count, firstDay } = await bookingsWhileClosed(ctx, establishmentId, today, dbx);
+  const { count, firstDay } = await bookingsWhileClosed(ctx, establishmentId, today, dbx, now);
   if (firstDay)
     out.push({
       tone: "danger",
       text: `${pluriel(count, "réservation")} un jour de fermeture, ${count > 1 ? "la première " : ""}le ${frDay(firstDay)} : ${count > 1 ? "prévenez ces clients" : "prévenez le client"}.`,
       href: reservationNoticeHref(establishmentId, firstDay),
     });
-  const groupDays = (await listGroupBookings(ctx, establishmentId, today, dbx)).items
-    .flatMap((i) => (i.state === "annulee" ? [] : [i.day]))
+  const groupDays = (await listGroupBookings(ctx, establishmentId, today, dbx, now)).items
+    .flatMap((i) => (i.state === "annulee" || i.over ? [] : [i.day]))
     .sort();
   const shut = await closedAmong(ctx, establishmentId, today, groupDays, dbx);
   const lost = groupDays.filter((d) => shut.has(d));
@@ -294,13 +294,13 @@ async function nextPosts(ctx: AccessContext, establishmentId: string, today: str
   return { shown, more: rest.length, moreOn };
 }
 
-async function nextGroups(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
-  const g = await listGroupBookings(ctx, establishmentId, today, dbx);
+async function nextGroups(ctx: AccessContext, establishmentId: string, today: string, dbx: DB, now: Date) {
+  const g = await listGroupBookings(ctx, establishmentId, today, dbx, now);
   return {
     toValidate: g.stats.toValidate,
     gone: g.items.filter((i) => i.goneSince).map((i) => i.id),
     next: g.items
-      .filter((i) => i.state !== "annulee")
+      .filter((i) => i.state !== "annulee" && !i.over)
       .slice(0, 3)
       .map((i) => ({
         id: i.id,
@@ -363,7 +363,7 @@ async function reservationAlerts(
   // Page fermée ou coupée : plus rien n'est réservable, le dire contredirait l'alerte « Page de réservation coupée » (C04-352).
   const open = toValidate !== null && !!(await openBookingToken(ctx.organizationId, establishmentId, dbx));
   // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
-  const taken = open ? (await groupShortfalls(ctx, establishmentId, today, dbx)).filter((r) => r.people > 0) : [];
+  const taken = open ? (await groupShortfalls(ctx, establishmentId, today, dbx, now)).filter((r) => r.people > 0) : [];
   if (taken.length)
     alerts.push({
       tone: "warning",
@@ -602,7 +602,7 @@ export async function marketingToday(
 
   // Groupes du Club (v0.684.0, Jonas 20/12 : « besoin du module Groupe dans marketing ») : à valider sous 48 h et les
   // trois prochains, droit Réservations.
-  const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx) : null;
+  const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx, now) : null;
 
   const alerts: TodayAlert[] = [];
   alerts.push(

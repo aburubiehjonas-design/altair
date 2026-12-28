@@ -65,7 +65,8 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
   }
   const g = d.group;
   // Ouverte depuis l'alerte ou « Aujourd'hui », la fiche taisait la fermeture que la liste signale (C04-348).
-  const shut = g.state !== "annulee" && (await closedAmong(s.ctx, d.establishmentId, todayParis(), [g.day])).size > 0;
+  const shut =
+    g.state !== "annulee" && !d.over && (await closedAmong(s.ctx, d.establishmentId, todayParis(), [g.day])).size > 0;
   const mismatch = d.prices ? totalMismatch(g) : null;
   const vat = d.prices ? vatSummary(g) : null;
   return (
@@ -100,7 +101,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
           </Alert>
         </div>
       )}
-      {d.goneSince && (
+      {d.goneSince && !d.over && (
         <div className="mb-4" data-group-gone>
           <Alert tone="warning" title="Ce groupe n'est plus sur le site du Club">
             Vu pour la dernière fois le {stamp(d.goneSince)}, sans annulation annoncée. Demandez au Club s&apos;il vient
@@ -108,7 +109,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
           </Alert>
         </div>
       )}
-      {g.toValidate && g.state !== "annulee" && (
+      {g.toValidate && !d.over && g.state !== "annulee" && (
         <div className="mb-4">
           <Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">
             Validez-la avec le bouton « OK » du site du Club.

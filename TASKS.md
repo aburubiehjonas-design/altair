@@ -2,6 +2,16 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.3216.0 : audit 360° chantier 11, tours 140 à 143 : après une session expirée, le message nomme les champs secrets à retaper (C11-183), actualité Offre ou Événement retrouvée (C11-184), affiches, durées de conservation et notes du planning (C11-185), « Suivant » d'une liste ouvert sur la première ligne (C11-186).
+- [x] v0.3197.0 : Achats, tours 107 et 108 de l'audit 360° (C03-403 à C03-407, CA03-22)
+- [x] v0.3198.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
+- [x] Audit 360°, chantier 04 Marketing, tours 138 à 140 (v0.3203.0) : publications en retard, fêtes passées, réservations passées (C04-393 à C04-395).
+- [x] v0.3214.0 : aide, messages rouges et mots expliqués (tours 164 à 166).
+- [x] v0.18950.0 : aide, réponses aux « pourquoi ? » (tours 161 à 163).
+- [x] v0.3217.0 : aide, écriture SMS, urgences et messages rouges (audit 360°, tours 167 à 169)
+- [x] v0.18960.0 : aide, messages rouges et mots expliqués (tours 164 à 166).
+- [x] v0.18950.0 : aide, réponses aux « pourquoi ? » (tours 161 à 163).
+- [x] v0.3219.0 : Marketing, tours 141 à 143 de l'audit 360° : l'heure compte autant que le jour pour les réservations et les groupes, remerciement après une fête (C04-396 à C04-400)
 - [x] v0.3197.0 : Achats, tours 107 et 108 de l'audit 360° (C03-403 à C03-407, CA03-22)
 - [x] v0.3198.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
 - [x] Audit 360°, chantier 04 Marketing, tours 138 à 140 (v0.3203.0) : publications en retard, fêtes passées, réservations passées (C04-393 à C04-395).
@@ -63,6 +73,7 @@
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
+- [x] v0.3218.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 153 à 155. Année mal tapée dans le passé : accident refusé (C06-359), contrôle, entretien, formation et facture signalés (C06-360), registre des accidents effacé (C06-361).
 - [x] v0.3213.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 150 à 152. Questions de sécurité posées à la suite dans IA.LTAIR (C06-357), fausse alarme et feu d'une nappe (C06-358).
 - [x] v0.18800.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - [x] v0.3186.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 144 à 146. Année mal tapée refusée partout où elle éteignait un rappel (C06-344), contrôle en document libre inscrit au registre (C06-345), contrôles en retard et urgences dans IA.LTAIR (C06-346 à C06-352).
@@ -953,11 +964,23 @@
 - [x] v0.2853.0 : audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
 - [x] v0.2874.0 : audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).
 - [x] v0.2886.0 : audit 360°, chantier 16, notifications, tours 118 à 120 : commande annulée ou justificatif supprimé annoncés à la personne concernée, refus de commande éteint une fois corrigé (C16-259 à C16-261).
+- [ ] Audit 360°, chantier 16, notifications, tours 127 à 129 : auteur en congé ou parti, ses collègues sont prévenus ; écran verrouillé vidé avec les droits (C16-269 à C16-271).
+- [ ] Audit 360°, chantier 16, notifications, tours 130 à 132 : pendant les congés, commandes récurrentes en pause, relevés non réclamés, relances sans urgence reportées à la réouverture (C16-272 à C16-274).
 - [x] v0.2907.0 : Audit 360°, chantier 16, notifications, tours 127 à 129 : auteur en congé ou parti, ses collègues sont prévenus ; écran verrouillé vidé avec les droits (C16-269 à C16-271).
 - [x] v0.2934.0 : Audit 360°, chantier 16, notifications, tours 130 à 132 : pendant les congés, commandes récurrentes en pause, relevés non réclamés, relances sans urgence reportées à la réouverture (C16-272 à C16-274).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 136 à 138 : page de réservation recoupée, départ oublié après un service prolongé, retard HACCP d'un jour noté fermé (C16-278 à C16-280).
 - [x] v0.2958.0 : Audit 360°, chantier 16, notifications, tours 139 à 141 : relevé annulé après son rappel, accident remis « à déclarer », mesure de refroidissement annulée (C16-281 à C16-283).
+- [ ] Audit 360°, chantier 16, notifications, tours 142 à 144 : oubli de pointage d'un service changé, confirmations et plannings en attente devenus faux (C16-284 à C16-286).
+- [ ] Audit 360°, chantier 16, notifications, tours 145 à 147 : demande d'avoir, avis de paiement et demande d'absence en attente devenus faux (C16-287 à C16-289).
+- [ ] Audit 360°, chantier 16, notifications, tours 148 à 150 : rappel d'abonnement déjà réglé, réservation modifiée avant sa confirmation, planning d'une semaine finie (C16-290 à C16-292).
+- [x] v0.2989.0 : Audit 360°, chantier 16, notifications, tours 142 à 144 : oubli de pointage d'un service changé, confirmations et plannings en attente devenus faux (C16-284 à C16-286).
+- [x] v0.2989.0 : Audit 360°, chantier 16, notifications, tours 145 à 147 : demande d'avoir, avis de paiement et demande d'absence en attente devenus faux (C16-287 à C16-289).
+- [x] v0.2993.0 : Audit 360°, chantier 16, notifications, tours 148 à 150 : rappel d'abonnement déjà réglé, réservation modifiée avant sa confirmation, planning d'une semaine finie (C16-290 à C16-292).
+- [ ] Audit 360°, chantier 16, notifications, tours 151 à 153 : durées de conservation en fin de mois, année des échéances RH, écart « nuisibles » rouvert le lendemain (C16-293 à C16-295).
+- [ ] Audit 360°, chantier 16, notifications, tours 154 à 156 : modules changés annoncés au salarié, une seule alerte pour plusieurs photos Google refusées, précisions sur une panne non empilées (C16-296 à C16-298).
+- [ ] Audit 360°, chantier 16, notifications, tours 157 à 159 : un avis client annoncé une seule fois, rappels automatiques réunis sur le téléphone, jours de pointage corrigés réunis (C16-299 à C16-301).
+- [ ] Audit 360°, chantier 16, notifications, tours 160 à 162 : la page ouverte par une notification montre l'élément dont elle parle (C16-302 à C16-305).
 - [x] v0.2989.0 : Audit 360°, chantier 16, notifications, tours 142 à 144 : oubli de pointage d'un service changé, confirmations et plannings en attente devenus faux (C16-284 à C16-286).
 - [x] v0.2989.0 : Audit 360°, chantier 16, notifications, tours 145 à 147 : demande d'avoir, avis de paiement et demande d'absence en attente devenus faux (C16-287 à C16-289).
 - [x] v0.2993.0 : Audit 360°, chantier 16, notifications, tours 148 à 150 : rappel d'abonnement déjà réglé, réservation modifiée avant sa confirmation, planning d'une semaine finie (C16-290 à C16-292).
@@ -965,6 +988,9 @@
 - [x] v0.3016.0 : Audit 360°, chantier 16, notifications, tours 154 à 156 : modules changés annoncés au salarié, une seule alerte pour plusieurs photos Google refusées, précisions sur une panne non empilées (C16-296 à C16-298).
 - [x] v0.3021.0 : Audit 360°, chantier 16, notifications, tours 157 à 159 : un avis client annoncé une seule fois, rappels automatiques réunis sur le téléphone, jours de pointage corrigés réunis (C16-299 à C16-301).
 - [x] v0.3030.0 : Audit 360°, chantier 16, notifications, tours 160 à 162 : la page ouverte par une notification montre l'élément dont elle parle (C16-302 à C16-305).
+- [ ] Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
+- [ ] Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
+- [ ] Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
 - [x] v0.3046.0 : Audit 360°, chantier 16, notifications, tours 163 à 165 : alerte du lundi rattrapée, arrêt des rappels signalé aux administrateurs ALTAIR (C16-306, C16-307).
 - [x] v0.3061.0 : Audit 360°, chantier 16, notifications, tours 166 à 168 : versement d'acompte annulé, congé remis, compteurs corrigés et fermeture annulée par ALTAIR annoncés à la personne (C16-308 à C16-311).
 - [x] v0.3075.0 : Audit 360°, chantier 16, notifications, tours 169 à 171 : plus d'alerte à celui qui vient de faire le geste (C16-312, C16-313).
@@ -977,6 +1003,18 @@
 - [x] v0.3135.0 : Audit 360°, chantier 16, notifications, tours 190 à 192 : adresse corrigée pendant qu'un e-mail attend (salarié, fournisseur), salarié prévenu avant la fermeture de son accès (C16-335 à C16-337).
 - [x] v0.3143.0 : Audit 360°, chantier 16, notifications, tours 193 à 195 : bulletin, document et acompte annoncés par e-mail à qui n'a pas de téléphone relié, case « E-mail » qui fonctionne, e-mail « accès fermé » qui part vraiment, alertes d'un ancien membre (C16-338 à C16-341).
 - [x] v0.3146.0 : Audit 360°, chantier 16, notifications, tours 196 à 198 : demandes des salariés annoncées par e-mail au responsable sans téléphone relié, absence sans boîte de restaurant, fermeture annulée dite par e-mail (C16-342 à C16-344).
+- [ ] Audit 360°, chantier 16, notifications, tours 199 à 201 : dernier téléphone injoignable, accès d'un salarié retiré à la main (C16-345 à C16-347).
+- [ ] Audit 360°, chantier 16, notifications, tours 202 à 204 : alerte de la nuit sur le nouvel appareil, résumé du matin par personne, adresse corrigée qui reçoit la confirmation ou les horaires (C16-348 à C16-351).
+- [ ] Audit 360°, chantier 16, notifications, tours 205 à 207 : semaine simulée, rappels réunis pour plusieurs restaurants, adresse refusée dite pour les rapports (C16-352, C16-353).
+- [ ] Audit 360°, chantier 16, notifications, tours 208 à 210 : autres sociétés du compte annoncées, livraisons en retard et publications réunies (C16-354, C16-355).
+- [ ] Audit 360°, chantier 16, notifications, tours 211 à 213 : offre masquée aussi dans les e-mails en file et les réglages, rappels réunis sans la cloche (C16-356, C16-357).
+- [x] v0.3172.0 : Audit 360°, chantier 16, notifications, tours 199 à 201 : dernier téléphone injoignable, accès d'un salarié retiré à la main (C16-345 à C16-347).
+- [x] v0.3180.0 : Audit 360°, chantier 16, notifications, tours 202 à 204 : alerte de la nuit sur le nouvel appareil, résumé du matin par personne, adresse corrigée qui reçoit la confirmation ou les horaires (C16-348 à C16-351).
+- [x] v0.3185.0 : Audit 360°, chantier 16, notifications, tours 205 à 207 : semaine simulée, rappels réunis pour plusieurs restaurants, adresse refusée dite pour les rapports (C16-352, C16-353).
+- [ ] Audit 360°, chantier 16, notifications, tours 208 à 210 : autres sociétés du compte annoncées, livraisons en retard et publications réunies (C16-354, C16-355).
+- [ ] Audit 360°, chantier 16, notifications, tours 211 à 213 : offre masquée aussi dans les e-mails en file et les réglages, rappels réunis sans la cloche (C16-356, C16-357).
+- [ ] Audit 360°, chantier 16, notifications, tours 214 à 216 : une sonnerie par heure pour les réservations confirmées et les documents signés (C16-358).
+- [ ] Audit 360°, chantier 16, notifications, tours 217 à 219 : aucune alerte sautée après une suppression, texte entier sans lien, gros caractères (C16-359, C16-360).
 - [x] v0.3172.0 : Audit 360°, chantier 16, notifications, tours 199 à 201 : dernier téléphone injoignable, accès d'un salarié retiré à la main (C16-345 à C16-347).
 - [x] v0.3180.0 : Audit 360°, chantier 16, notifications, tours 202 à 204 : alerte de la nuit sur le nouvel appareil, résumé du matin par personne, adresse corrigée qui reçoit la confirmation ou les horaires (C16-348 à C16-351).
 - [x] v0.3185.0 : Audit 360°, chantier 16, notifications, tours 205 à 207 : semaine simulée, rappels réunis pour plusieurs restaurants, adresse refusée dite pour les rapports (C16-352, C16-353).
@@ -985,6 +1023,7 @@
 - [x] v0.3196.0 : Audit 360°, chantier 16, notifications, tours 214 à 216 : une sonnerie par heure pour les réservations confirmées et les documents signés (C16-358).
 - [x] v0.3205.0 : Audit 360°, chantier 16, notifications, tours 217 à 219 : aucune alerte sautée après une suppression, texte entier sans lien, gros caractères (C16-359, C16-360).
 - [ ] Audit 360°, chantier 16, notifications, tours 220 à 222 : alerte touchée sans session, bon endroit et bonne société après la connexion (C16-361, C16-362).
+- [ ] Audit 360°, chantier 16, notifications, tours 223 à 225 : frigo revenu puis retombé en panne, premier service déjà commencé (C16-363, C16-364).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).

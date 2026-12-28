@@ -75,6 +75,10 @@ export type Saisie = {
   prenom?: string | null;
   /** Un fichier était choisi : le navigateur ne permet pas de le remettre, le message le dit. */
   fichier?: boolean;
+  /** Ce que ce formulaire traite, quand la page en a plusieurs pareils (« code=secours »). */
+  cible?: string;
+  /** Champs secrets qui étaient remplis (n° de sécurité sociale, IBAN) : leur nom seul, jamais ce qui était tapé. */
+  aRetaper?: string[];
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
   tapeLe?: number;
   /** Ce qui était enregistré quand la personne a commencé : empreinte (`version-vue.ts`) ou champs lus (`saisie-fusion.ts`). */
@@ -85,7 +89,10 @@ export type Saisie = {
   fenetre?: string;
 };
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre">;
+type Formulaire = Pick<
+  Saisie,
+  "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre" | "aRetaper" | "cible"
+>;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
@@ -118,6 +125,17 @@ function champsDe(form: HTMLFormElement): Element[] {
   );
 }
 
+/** Vidé sans un mot, un IBAN manquait à la fiche enregistrée ensuite (C11-183). Un mot de passe vide se voit, il est exigé. */
+function secretsRemplis(form: HTMLFormElement): string[] {
+  return Array.from(form.elements)
+    .filter((e): e is HTMLInputElement => e instanceof HTMLInputElement && e.type !== "password" && !!e.value)
+    .filter((e) => e.matches(SECRET))
+    .flatMap((e) => e.labels?.[0]?.textContent?.replace("*", "").trim() || []);
+}
+/** Suite du message « Votre saisie est revenue ». */
+export const rappelSecrets = (s: { aRetaper?: string[] }) =>
+  s.aRetaper?.length ? ` Par sécurité, à retaper : ${s.aRetaper.join(", ")}.` : "";
+
 /** Fiche visée par le formulaire (champs cachés « …id ») : la saisie d'une fiche ne va jamais dans une autre. */
 function idsDe(form: HTMLFormElement): string {
   return Array.from(form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'))
@@ -126,6 +144,18 @@ function idsDe(form: HTMLFormElement): string {
     .sort()
     .join("&");
 }
+
+/**
+ * Vingt affiches obligatoires sur la page, toutes « Enregistrer » pour le même restaurant : seul leur code les distingue
+ * (C11-185). Noms choisis un à un : jamais un jeton ni une date d'ouverture.
+ */
+const CIBLES = /^(code|target|kind|type|topic|famille|team|scope|day|jour|date|week|month|periode)$/;
+const cibleDe = (form: HTMLFormElement) =>
+  Array.from(form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'))
+    .filter((e) => CIBLES.test(e.name))
+    .map((e) => `${e.name}=${e.value}`)
+    .sort()
+    .join("&");
 
 /** Empreinte jointe au formulaire (24 signes) ; les autres champs « vue » du logiciel sont des noms d'écran. */
 const estEmpreinte = (v: string) => /^[0-9a-f]{24}$/.test(v);
@@ -170,22 +200,28 @@ function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
   return at > 0 ? { ouverteLe: at } : {};
 }
 
+const champDe = (e: Element): Champ => ({
+  name: nomDe(e),
+  type: e.type,
+  value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
+  ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
+});
+
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
   const debut = debutDe(form);
   const fenetre = form.closest?.("dialog")?.getAttribute("aria-label");
+  const aRetaper = secretsRemplis(form);
+  const cible = cibleDe(form);
   return {
+    ...(cible ? { cible } : {}),
+    ...(aRetaper.length ? { aRetaper } : {}),
     ...(fenetre ? { fenetre } : {}),
     ...(Object.keys(debut).length ? { debut } : {}),
     ...ouverture(form),
     ids: idsDe(form),
     bouton: boutonDe(form),
     appuis: appuisDe(form),
-    champs: champsDe(form).map((e) => ({
-      name: nomDe(e),
-      type: e.type,
-      value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
-      ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
-    })),
+    champs: champsDe(form).map(champDe),
   };
 }
 
@@ -209,6 +245,21 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
   return communs / Math.max(a.length, b.length, 1);
 }
 
+/**
+ * Un choix de la saisie change les champs du formulaire : le type « Offre » d'une actualité en ajoute huit et en retire deux,
+ * et la page rouverte montrait encore ceux du type par défaut (C11-184). Reconnu seulement si ce choix diffère bien, avec au
+ * moins trois champs communs ; la fiche et le bouton doivent de toute façon être les mêmes.
+ */
+export function autreChoix(rouvert: Champ[], saisie: Champ[]): boolean {
+  const cs = cles(saisie);
+  const communs = cles(rouvert).flatMap((k, i) => {
+    const j = cs.indexOf(k);
+    return j < 0 ? [] : [[rouvert[i]!, saisie[j]!] as const];
+  });
+  if (communs.length < 3 || communs.length < 0.6 * Math.min(rouvert.length, saisie.length)) return false;
+  return communs.some(([a, b]) => a.type === "select-one" && a.value !== b.value);
+}
+
 /** Restaurant choisi dans une liste : s'il n'y est plus proposé, ce texte n'est pas pour ce formulaire. */
 const autreRestaurant = (form: HTMLFormElement, champs: Champ[]) => {
   const voulu = champs.find((c) => c.name === "establishmentId")?.value;
@@ -218,11 +269,18 @@ const autreRestaurant = (form: HTMLFormElement, champs: Champ[]) => {
 
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
-  const proches = Array.from(doc.forms).filter(
-    (f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6 && !autreRestaurant(f, saisie.champs),
-  );
-  const trouves = proches.filter((f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton);
-  if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
+  const possibles = Array.from(doc.forms).filter((f) => !autreRestaurant(f, saisie.champs));
+  const proches = possibles.filter((f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6);
+  const vise = (f: HTMLFormElement) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton;
+  const exacts = proches.filter(vise);
+  const trouves = exacts.length
+    ? exacts
+    : possibles.filter((f) => vise(f) && autreChoix(champsDe(f).map(champDe), saisie.champs));
+  if (trouves.length > 1) {
+    const memes = trouves.filter((f) => cibleDe(f) === (saisie.cible ?? ""));
+    return memes.length === 1 ? memes[0]! : null;
+  }
+  if (trouves.length) return trouves[0]!;
   // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
   const appuis = saisie.appuis ?? [];
   if (!appuis.length) return null;

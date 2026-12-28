@@ -85,4 +85,24 @@ describe("Appli MARKETING : un texte commencé n'est plus perdu (tour 13)", () =
     expect(trouverFormulaire(lu, { forms: [deux] } as unknown as Document)).toBe(deux);
     expect(trouverFormulaire(lu, { forms: [page("b", "b")] } as unknown as Document)).toBeNull();
   });
+
+  it("deux affiches aux mêmes champs : le texte revient à la bonne, ou à aucune (C11-185)", () => {
+    const affiche = (code: string, texte: string) =>
+      ({
+        ...formulaire([], texte),
+        querySelectorAll: (s: string) =>
+          s.includes("hidden")
+            ? [
+                { name: "establishmentId", value: "r1" },
+                { name: "code", value: code },
+                { name: "token", value: "secret" },
+              ]
+            : [],
+      }) as unknown as HTMLFormElement;
+    const lu = lireFormulaire(affiche("eau", "Ma légende"));
+    expect(lu.cible).toBe("code=eau");
+    const [cse, eau] = [affiche("cse", ""), affiche("eau", "")];
+    expect(trouverFormulaire(lu, { forms: [cse, eau] } as unknown as Document)).toBe(eau);
+    expect(trouverFormulaire(lu, { forms: [cse, affiche("prix", "")] } as unknown as Document)).toBeNull();
+  });
 });

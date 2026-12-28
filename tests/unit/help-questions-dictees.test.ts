@@ -1147,3 +1147,29 @@ describe("aide : les questions « pourquoi ? » (tours 161 à 163)", () => {
     expect(knownRule("je n'ai plus de tomates")?.titre).toBe("Un produit est fini");
   });
 });
+
+describe("aide : « c'est quoi ? », « à quoi ça sert ? » (tour 165)", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+  it.each([
+    ["que veut dire ebe", "ebe"],
+    ["à quoi sert une fiche technique", "fiche-technique"],
+    ["c'est quoi l'écart de caisse", "ecart-caisse"],
+    ["c'est quoi le z de caisse", "ticket-z"],
+    ["à quoi sert pennylane", "pennylane"],
+    ["c'est quoi une non conformité", "non-conformite"],
+    ["que veut dire n-1", "annee-n-1"],
+    ["c'est quoi la modulation", "bande-dheures"],
+    ["c'est quoi le bfr", "bfr"],
+  ])("gérant : « %s » → %s", (q, slug) => expect(searchHelp(q, manager).terms[0]?.slug).toBe(slug));
+  it.each([
+    ["que veut dire rc", "repos-compensateur"],
+    ["que veut dire en attente", "en-attente"],
+    ["c'est quoi heures pointées", "heures-prevues-validees"],
+    ["c'est quoi un acompte", "acompte"],
+  ])("salarié : « %s » → %s", (q, slug) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).terms[0]?.slug).toBe(slug),
+  );
+  it("le sens d'un mot ne traîne pas de guides sans rapport", () => {
+    expect(searchHelp("que veut dire ebe", manager).guides.map((g) => g.slug)).not.toContain("dire-toujours-en-panne");
+  });
+});

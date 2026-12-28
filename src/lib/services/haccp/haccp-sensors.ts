@@ -6,14 +6,15 @@
  * - Aucun fabricant intégré ni vérifié : point d'entrée générique (INTEGRATION_REGISTRY.md). Une mesure de démonstration
  *   n'est possible que dans une organisation de démonstration (is_demo).
  */
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { hashSensorToken, keepSensorReading, newSensorToken, sensorMeasuredAt } from "@/lib/haccp/automation";
-import { aMoment } from "@/lib/format/date-heure";
+import { aMoment, jourParis } from "@/lib/format/date-heure";
+import { dureeMinutes } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -194,11 +195,30 @@ const LATE_MS = 15 * 60_000;
 /** Une heure hors plage sans que personne n'ait ouvert l'alerte : elle est redonnée. */
 const STILL_OUT_MS = 3_600_000;
 
+/** Ce que l'équipe a appris en dernier sur cet écart : « toujours hors plage » ou « revenu », et combien de retours ont été dits. */
+async function dejaDit(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], establishmentId: string, caId: string) {
+  const A = schema.haccpLateAlerts;
+  const rows = await tx
+    .select({ key: A.taskKey })
+    .from(A)
+    .where(
+      and(
+        eq(A.establishmentId, establishmentId),
+        or(like(A.taskKey, `ca:${caId}:toujours%`), like(A.taskKey, `ca:${caId}:revenu%`)),
+      ),
+    )
+    .orderBy(asc(A.sentAt));
+  const retour = (k: string | undefined) => !!k?.includes(":revenu");
+  return { revenu: retour(rows.at(-1)?.key), retours: rows.filter((x) => retour(x.key)).length };
+}
+
 /**
  * Frigo toujours hors plage (audit 360°, chantier 16, tour 37, C16-106) : une seule alerte partait par épisode, et la
  * relance des 2 h n'est pas urgente (gardée jusqu'à 7 h la nuit). Une alerte manquée à minuit, et la chambre froide était
  * perdue au matin. Une seconde alerte, une seule fois par écart, et seulement si aucun responsable n'a ouvert la première
  * ni proposé d'action. Une mesure ancienne renvoyée par la passerelle, ou un simple dégivrage, ne la déclenche pas.
+ * Rechute (C16-363) : après « revenu à 3 °C », l'équipe croit le froid revenu. Ressorti depuis une heure, il est dit de nouveau
+ * hors plage, même si la première alerte avait été lue ou une action proposée.
  */
 async function warnStillOutTx(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
@@ -225,14 +245,15 @@ async function warnStillOutTx(
     .orderBy(asc(R.readAt))
     .limit(1);
   if (!start || o.at.getTime() - new Date(start.at).getTime() < STILL_OUT_MS) return;
+  const { revenu: rechute, retours } = await dejaDit(tx, s.establishmentId, o.caId);
   const [untouched] = await tx
     .select({ id: CA.id })
     .from(CA)
     .where(and(eq(CA.id, o.caId), isNull(CA.closedAt), isNull(CA.proposedAt)));
-  if (!untouched) return;
+  if (!untouched && !rechute) return;
   const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
   const href = `/haccp/actions-correctives?e=${s.establishmentId}`;
-  if (who.length) {
+  if (who.length && !rechute) {
     const [seen] = await tx
       .select({ id: N.id })
       .from(N)
@@ -253,7 +274,11 @@ async function warnStillOutTx(
     if (seen) return;
   }
   const A = schema.haccpLateAlerts;
-  const title = `${q.name} : toujours hors plage depuis plus d'une heure (${formatTemperature(o.t)})`.slice(0, 200);
+  const title =
+    `${q.name} : ${rechute ? "de nouveau" : "toujours"} hors plage depuis plus d'une heure (${formatTemperature(o.t)})`.slice(
+      0,
+      200,
+    );
   // Ni responsable ni tablette pour la recevoir (C16-207) : rien n'est noté, la mesure suivante réessaie.
   await ifSomeoneTold(tx as unknown as DB, async (tx) => {
     const [mark] = await tx
@@ -262,7 +287,7 @@ async function warnStillOutTx(
         organizationId: s.organizationId,
         establishmentId: s.establishmentId,
         day: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(o.detectedAt),
-        taskKey: `ca:${o.caId}:toujours`,
+        taskKey: `ca:${o.caId}:toujours${retours ? `:${retours + 1}` : ""}`,
         title,
       })
       .onConflictDoNothing()
@@ -271,8 +296,89 @@ async function warnStillOutTx(
     const alert = {
       kind: "temperature_hors_plage",
       title,
-      body: `Aucune action n'est encore notée (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
+      body: `${rechute ? "Il était revenu dans sa plage, puis il en est ressorti" : "Aucune action n'est encore notée"} (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
     };
+    const told = await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
+    const tablets = await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
+    if (!tablets) mustReach(told);
+    return true;
+  });
+}
+
+/**
+ * Frigo revenu dans sa plage (appli HACCP, tour 175) : l'alerte partait à 1 h du matin, puis « toujours hors plage », et plus rien.
+ * Le responsable se déplaçait pour un froid revenu depuis une heure. Dit une fois par écart, puis après chaque « hors
+ * plage » reparti entre-temps. Une mesure ancienne renvoyée par la passerelle ne dit rien. L'écart reste à clore.
+ */
+async function warnBackInRangeTx(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  s: typeof schema.temperatureSensors.$inferSelect,
+  q: typeof schema.equipment.$inferSelect,
+  o: { at: Date; now: Date; t: string },
+) {
+  if (o.now.getTime() - o.at.getTime() > LATE_MS) return;
+  const R = schema.temperatureReadings,
+    CA = schema.haccpCorrectiveActions,
+    A = schema.haccpLateAlerts;
+  const [open] = await tx
+    .select({ id: CA.id, detectedAt: CA.detectedAt })
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, s.organizationId),
+        eq(CA.source, "sonde_hors_plage"),
+        isNull(CA.closedAt),
+        like(CA.dedupKey, `sonde_hors_plage:${s.id}:%`),
+      ),
+    )
+    .orderBy(desc(CA.detectedAt))
+    .limit(1);
+  if (!open) return;
+  const mine = and(eq(R.sensorId, s.id), isNull(R.cancelledAt), lt(R.readAt, o.at));
+  const [good] = await tx
+    .select({ at: R.readAt })
+    .from(R)
+    .where(and(mine, eq(R.conform, true)))
+    .orderBy(desc(R.readAt))
+    .limit(1);
+  const [run] = await tx
+    .select({
+      start: sql<string | null>`min(${R.readAt})::text`,
+      hot: sql<string | null>`(max(${R.temperature}) FILTER (WHERE ${R.temperature} > ${R.tempMax}))::text`,
+      cold: sql<string | null>`(min(${R.temperature}) FILTER (WHERE ${R.temperature} < ${R.tempMin}))::text`,
+    })
+    .from(R)
+    .where(and(mine, eq(R.conform, false), good ? gt(R.readAt, good.at) : undefined));
+  if (!run?.start) return;
+  const dit = await dejaDit(tx, s.establishmentId, open.id);
+  if (dit.revenu) return;
+  const title = `${q.name} : revenu à ${formatTemperature(o.t)}`.slice(0, 200);
+  const minutes = Math.max(1, Math.round((o.at.getTime() - new Date(run.start).getTime()) / 60_000));
+  const extreme = run.hot
+    ? `, jusqu'à ${formatTemperature(run.hot)}`
+    : run.cold
+      ? `, jusqu'à ${formatTemperature(run.cold)}`
+      : "";
+  await ifSomeoneTold(tx as unknown as DB, async (tx) => {
+    const [mark] = await tx
+      .insert(A)
+      .values({
+        organizationId: s.organizationId,
+        establishmentId: s.establishmentId,
+        day: jourParis(new Date(open.detectedAt)),
+        taskKey: `ca:${open.id}:revenu${dit.retours ? `:${dit.retours + 1}` : ""}`,
+        title,
+      })
+      .onConflictDoNothing()
+      .returning({ id: A.id });
+    if (!mark) return false;
+    const alert = {
+      kind: "temperature_revenue",
+      title,
+      body: `Resté ${dureeMinutes(minutes)} hors plage${extreme}. Contrôlez les produits avant de les garder, puis notez ce qui a été fait.`,
+    };
+    const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
+    const href = `/haccp/actions-correctives?e=${s.establishmentId}`;
     const told = await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
     const tablets = await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
     if (!tablets) mustReach(told);
@@ -396,6 +502,7 @@ async function ingestForSensor(
       after: reading,
     });
     let ca: string | null = null;
+    if (conform && last && !last.conform) await warnBackInRangeTx(tx, s, q, { at, now, t });
     if (!conform) {
       // Un épisode hors plage = une action corrective par sonde ; après clôture, un nouvel écart en rouvre une. C01-078 : un
       // écart jamais clos ne rend pas la sonde muette. Température revenue dans la plage puis ressortie plus de 12 h après le

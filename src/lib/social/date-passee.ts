@@ -83,12 +83,14 @@ const FEASTS = [
   { label: "Noël", last: "12-25", words: /(^|[^\p{L}])noël(?!\p{L})/iu },
   { label: "les fêtes de fin d'année", last: "12-31", words: /(fêtes|repas) de fin d['’]année/iu },
 ];
+/** « Merci pour ce beau Noël », écrit d'avance pour paraître après : un souvenir, pas une annonce. */
+const THANKS = /merci(?! de )[^.!?,;\n]*? pour (?:ce|cet|cette|ces) [^.!?,;\n]*/giu;
 /**
  * Fête annoncée dans un texte prévu avant elle, mais validé ou relancé après (C04-394). « Merci pour cette Saint-Valentin »,
  * prévu le lendemain, n'est pas visé. La galette des rois se mange tout le mois de janvier : seule l'Épiphanie est datée.
  */
 function fetePassee(text: string, day: string, today: string): string | null {
-  const said = text.normalize("NFC");
+  const said = text.normalize("NFC").replace(THANKS, " ");
   const own = FEASTS.find(({ last, words }) => {
     const at = `${day.slice(0, 4)}-${last}`;
     return day <= at && at < today && words.test(said);
