@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.17790.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
+**28/12/2026 (v0.3154.0)** : Marketing, tours 126 à 128 : groupe retiré du site du Club sans annulation signalé partout, groupe annulé jamais dit « à valider ».
 **28/12/2026 (v0.3140.0)** : Marketing, tours 123 à 125 : actualité Google jamais prévue la nuit, départ immédiat dit quand on corrige une publication en échec, points à relire avant un nouvel essai.
 **28/12/2026 (v0.3125.0)** : Marketing, tours 120 à 122 : actualité Google dont l'heure est passée, départ immédiat annoncé avant de valider et vrai délai donné.
 **28/12/2026 (v0.3133.0)** : HACCP, tours 110 à 112 : IA.LTAIR répond sur un produit, un fournisseur, un poste, une personne ou un contrat nommé, et les mêmes chiffres dans l'historique, le dossier, le lien contrôleur et le bilan (C01-412 à C01-424).

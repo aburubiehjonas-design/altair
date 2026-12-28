@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tours 126 à 128 (v0.17790.0) : groupes disparus du site du Club, groupe annulé (C04-381, C04-382).
+- [x] Audit 360°, chantier 04 Marketing, tours 126 à 128 (v0.3154.0) : groupes disparus du site du Club, groupe annulé (C04-381, C04-382).
 - [x] Audit 360°, chantier 04 Marketing, tours 123 à 125 (v0.3140.0) : actualité Google la nuit, publication en échec corrigée (C04-378 à C04-380).
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
