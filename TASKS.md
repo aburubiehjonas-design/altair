@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.18990.0 : Marketing, tours 141 à 143 de l'audit 360° : l'heure compte autant que le jour pour les réservations et les groupes, remerciement après une fête (C04-396 à C04-400)
+- [x] v0.3219.0 : Marketing, tours 141 à 143 de l'audit 360° : l'heure compte autant que le jour pour les réservations et les groupes, remerciement après une fête (C04-396 à C04-400)
 - [x] v0.3197.0 : Achats, tours 107 et 108 de l'audit 360° (C03-403 à C03-407, CA03-22)
 - [x] v0.3198.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
 - [x] Audit 360°, chantier 04 Marketing, tours 138 à 140 (v0.3203.0) : publications en retard, fêtes passées, réservations passées (C04-393 à C04-395).
