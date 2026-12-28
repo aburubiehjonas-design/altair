@@ -14,7 +14,7 @@ import { addDays, mondayOf } from "@/lib/team/planning";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** Compte du salarié s'il ouvre Mon planning et n'est pas la personne qui fait le changement. */
-async function accountToTell(tx: Tx, ctx: AccessContext, employeeId: string): Promise<string | null> {
+export async function accountToTell(tx: Tx, ctx: AccessContext, employeeId: string): Promise<string | null> {
   const [e] = await tx
     .select({ userId: schema.employees.userId, archivedAt: schema.employees.archivedAt })
     .from(schema.employees)
