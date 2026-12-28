@@ -21,7 +21,8 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     new RegExp(
       `^(?:on a (?:fait|note) )?combien de releves(?: (?:de )?temperatures?)?(?: (?:faits?|notes?|a t on faits?))? ${QUAND}$`,
     ),
-    (m) => `les releves de ${m[1]}`,
+    // Le mot « température » reste : sans lui, « aujourd'hui » et « ce matin » donnaient les tâches du jour.
+    (m) => `les releves de temperature de ${m[1]}`,
   ],
   [
     /^(?:quand (?:est ce qu )?(?:on a|a t on|ont ete|a ete)|c est quand qu on a) (?:verifie\w*|etalonne\w*|controle\w*) (?:la |le |les |nos |ma |mon )?(?:sondes?|thermometres?)(?: (?:pour )?la derniere fois)?$/,
@@ -49,6 +50,13 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [
     /^(?:quand (?:est ce qu )?expirent )?(?:mes |les |nos )?attestations? (?:de formation )?(?:a l |d |en )?(?:hygiene|haccp)(?: (?:expirent|se terminent|finissent) quand)?$/,
     () => "qui doit repasser sa formation hygiene",
+  ],
+  // « Quels plats ont été mal refroidis ? » donnait la rentabilité des plats.
+  [
+    new RegExp(
+      `^quels? (?:plats?|produits?|preparations?|sauces?) (?:(?:a|ont) (?:ete )?mal (?:refroidie?s?)|(?:n a pas|n ont pas) (?:ete )?(?:bien |assez )?refroidie?s?)(?: ${QUAND})?$`,
+    ),
+    (m) => `quels refroidissements ont ete rates${m[1] ? ` ${m[1]}` : ""}`,
   ],
   [/^(?:les |des |mes )?(?:ecarts?) a (?:faire|voir)$/, () => "quels ecarts restent a traiter"],
   [
