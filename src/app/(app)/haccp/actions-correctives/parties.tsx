@@ -72,6 +72,7 @@ export function ForgottenLeave({ estId, periods }: { estId: string; periods: Con
 /** Un écart : ce qui a été constaté, puis l'action menée, proposée, ou à écrire. */
 export function GapCard({
   row,
+  panne,
   estId,
   gap,
   open,
@@ -79,6 +80,8 @@ export function GapCard({
   canManage,
 }: {
   row: Row;
+  /** Sonde hors plage : durée et température extrême, pour décider de garder ou de jeter. */
+  panne?: string;
   estId: string;
   gap?: Gap;
   open: boolean;
@@ -104,6 +107,11 @@ export function GapCard({
           <Badge tone="danger">{a.refusalNote ? "Refusée, à refaire" : "À traiter"}</Badge>
         )}
       </div>
+      {panne && (
+        <p className="mt-2 text-sm font-medium text-fg" data-panne-sonde>
+          {insecable(panne)}
+        </p>
+      )}
       {a.detail && <Detail text={a.detail} />}
       {correctiveSourceHref(a.source, a.sourceId) && (
         <Link

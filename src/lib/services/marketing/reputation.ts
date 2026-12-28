@@ -49,6 +49,7 @@ import {
 } from "@/lib/reports/closing";
 import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
+import { todayParis } from "@/lib/web/scope";
 import { apologyInstead, seriousTopics } from "@/lib/reputation/avis-grave";
 import { checkAutoReply, draftLanguage } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -696,7 +697,7 @@ export function needsPerson(today: string, now: Date) {
         isNull(V.replyText),
         lte(V.rating, 2),
         gte(V.reviewedOn, monthAgo),
-        sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+        sql`NOT ${publication(or(notInArray(P.status, ["cancelled", "skipped"]), eq(P.lastError, REVIEW_GONE)))}`,
       ),
       // Réponse d'ALTAIR disparue de Google : l'avis y est sans réponse alors qu'il compte ici comme répondu (C04-386).
       // Une semaine, comme une publication Instagram ou Facebook disparue : elle a pu être retirée exprès.
@@ -733,14 +734,39 @@ async function reviewScope(ctx: AccessContext, selection: string, dbx: DB) {
   return ests.length ? and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests)) : null;
 }
 
-/** Avis sans réponse, dont 1 ou 2 étoiles : deux nombres pour l'accueil, sans relire les avis (C10-056). */
-export async function unansweredReviews(ctx: AccessContext, selection: string, dbx: DB = defaultDb) {
+/**
+ * Avis de l'accueil « À faire », sans relire les textes (C10-056) : sans réponse et qu'une personne doit traiter, dont 1 ou 2
+ * étoiles ; `alone`, réponses qui partiront seules (C04-391) ; `again`, avis déjà répondus qui en attendent une autre (C04-390).
+ */
+export async function unansweredReviews(
+  ctx: AccessContext,
+  selection: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   const scope = await reviewScope(ctx, selection, dbx);
-  if (!scope) return { count: 0, low: 0 };
+  if (!scope) return { count: 0, low: 0, alone: 0, again: 0 };
+  const P = schema.reviewPublications;
+  // Prévue ou réessayée d'ici peu. En retard de plus d'un jour, elle ne part plus : la personne doit la voir.
+  const leaves = sql`coalesce(${or(
+    eq(P.status, "publishing"),
+    and(
+      or(eq(P.status, "scheduled"), and(eq(P.status, "failed"), isNotNull(P.nextAttemptAt))),
+      sql`coalesce(${P.nextAttemptAt}, ${P.scheduledFor}) > ${new Date(now.getTime() - 86_400_000)}`,
+    ),
+  )}, false)`;
+  // Avis supprimé chez Google : plus personne ne peut y répondre.
+  const open = sql`${V.repliedAt} IS NULL AND ${P.lastError} IS DISTINCT FROM ${REVIEW_GONE}`;
   const [r] = await dbx
-    .select({ count: sql<number>`count(*)::int`, low: sql<number>`(count(*) filter (where ${V.rating} <= 2))::int` })
+    .select({
+      count: sql<number>`(count(*) filter (where ${open} AND NOT ${leaves}))::int`,
+      low: sql<number>`(count(*) filter (where ${open} AND NOT ${leaves} AND ${V.rating} <= 2))::int`,
+      alone: sql<number>`(count(*) filter (where ${open} AND ${leaves}))::int`,
+      again: sql<number>`(count(*) filter (where ${V.repliedAt} IS NOT NULL AND ${needsPerson(todayParis(now), now)}))::int`,
+    })
     .from(V)
-    .where(and(scope, isNull(V.repliedAt)));
+    .leftJoin(P, and(eq(P.reviewId, V.id), eq(P.organizationId, V.organizationId)))
+    .where(scope);
   return r!;
 }
 
@@ -749,10 +775,26 @@ export async function reviewFigures(ctx: AccessContext, selection: string, today
   const scope = await reviewScope(ctx, selection, dbx);
   return reviewStats(scope ? await reviewDates(scope, dbx) : [], today);
 }
+/** Avis supprimé chez Google : la relecture avant l'envoi l'a vu, plus personne ne peut y répondre (C04-392). */
+const deletedOnGoogle = sql`EXISTS (SELECT 1 FROM ${schema.reviewPublications} WHERE ${and(
+  eq(schema.reviewPublications.reviewId, V.id),
+  eq(schema.reviewPublications.organizationId, V.organizationId),
+  eq(schema.reviewPublications.lastError, REVIEW_GONE),
+)})`;
 const reviewDates = (scope: SQL | undefined, dbx: DB) =>
   dbx
-    .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
+    .select({
+      rating: V.rating,
+      reviewedOn: V.reviewedOn,
+      repliedAt: V.repliedAt,
+      source: V.source,
+      gone: sql<boolean>`coalesce(${schema.reviewPublications.lastError} = ${REVIEW_GONE}, false)`,
+    })
     .from(V)
+    .leftJoin(
+      schema.reviewPublications,
+      and(eq(schema.reviewPublications.reviewId, V.id), eq(schema.reviewPublications.organizationId, V.organizationId)),
+    )
     .where(scope);
 
 /**
@@ -804,11 +846,11 @@ export async function listReviews(
   const where = and(
     scope,
     f === "a_repondre"
-      ? isNull(V.repliedAt)
+      ? and(isNull(V.repliedAt), sql`NOT ${deletedOnGoogle}`)
       : f === "negatifs"
         ? lte(V.rating, 2)
         : f === "transmis"
-          ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt))
+          ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt), sql`NOT ${deletedOnGoogle}`)
           : f === "a_relire"
             ? needsPerson(today, new Date())
             : undefined,
@@ -1138,6 +1180,7 @@ export async function lateNegativeReviews(
         isNull(V.repliedAt),
         sql`${V.rating} <= 2`,
         sql`${V.reviewedOn} <= ${limit}`,
+        sql`NOT ${deletedOnGoogle}`,
       ),
     )
     .orderBy(V.reviewedOn);

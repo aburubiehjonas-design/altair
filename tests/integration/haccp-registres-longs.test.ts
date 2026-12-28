@@ -109,7 +109,7 @@ describe("registres longs", () => {
     for (let i = 0; i < rows.length; i += 2000)
       await db.insert(schema.temperatureReadings).values(rows.slice(i, i + 2000));
     const period = { from: "2026-11-01", to: "2026-11-30" };
-    expect(await readingCounts(A.ctx, [est], period)).toEqual({ total: 6000, nonConform: 1, cancelled: 0 });
+    expect(await readingCounts(A.ctx, [est], period)).toEqual({ total: 6000, nonConform: 1, ecarts: 1, cancelled: 0 });
     const last = await listReadings(A.ctx, [est], period, { limit: 100, offset: 5900 });
     expect(last).toHaveLength(100);
     expect(last.at(-1)!.equipmentName).toBe("Bar");

@@ -9,7 +9,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import {
   establishmentTarget,
   creationKey,
-  createdParty,
+  createPartyOnce,
   write,
   guardedCreate,
   uploadedFile,
@@ -48,23 +48,23 @@ export async function createSupplierInPennylane(
   if (s.address) body.postal_address = { ...s.address, postal_code: s.address.postalCode, country_alpha2: "FR" };
   if (body.postal_address) delete (body.postal_address as Record<string, unknown>).postalCode;
   const key = creationKey("supplier", establishmentId, body);
-  const known = await createdParty(ctx, "pennylane.supplier.create", key, dbx);
-  if (known) return known;
-  const j = await write(connId, token, "POST", "/suppliers", body, dbx, fetcher);
-  const id = String(j?.id ?? "");
-  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le fournisseur.");
-  clearPennylaneLists();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.supplier.create",
-    entityType: "establishment",
-    entityId: establishmentId,
-    establishmentId,
-    before: null,
-    after: { supplier: name, pennylaneId: id, key },
+  return createPartyOnce(ctx, "pennylane.supplier.create", key, dbx, async () => {
+    const j = await write(connId, token, "POST", "/suppliers", body, dbx, fetcher);
+    const id = String(j?.id ?? "");
+    if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le fournisseur.");
+    clearPennylaneLists();
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.supplier.create",
+      entityType: "establishment",
+      entityId: establishmentId,
+      establishmentId,
+      before: null,
+      after: { supplier: name, pennylaneId: id, key },
+    });
+    return id;
   });
-  return id;
 }
 
 export interface NewInvoice {

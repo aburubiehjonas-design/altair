@@ -114,6 +114,54 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
     });
   });
 
+  it("C12-326 : deux personnes facturent le même nouveau client à la même seconde : une fiche, une facture", async () => {
+    let customers = 0,
+      invoices = 0,
+      refuse = true;
+    const slow: Fetcher = async (url, init) => {
+      if (init.method !== "POST") return fake(url, init);
+      await new Promise((ok) => setTimeout(ok, 60));
+      if (url.endsWith("/customers"))
+        return refuse ? res(422, "{}") : res(201, JSON.stringify({ id: 900 + ++customers }));
+      return res(201, JSON.stringify({ id: 9500 + ++invoices }));
+    };
+    const client = (name: string) => ({
+      type: "company" as const,
+      name,
+      firstName: null,
+      lastName: null,
+      email: null,
+      address: { address: "4 rue Fictive", postalCode: "75003", city: "Paris" },
+    });
+    const facturer = async (name: string) =>
+      createCustomerInvoiceInPennylane(
+        A.ctx,
+        est,
+        {
+          customerId: await createCustomerInPennylane(A.ctx, est, client(name), db, slow),
+          customerName: name,
+          date: "2026-12-01",
+          deadline: "2026-12-31",
+          label: null,
+          draft: true,
+          lines: [{ label: "Repas", quantity: "1", unitPriceHt: "100", vatRate: "0.1" }],
+        },
+        db,
+        slow,
+      );
+    // Fiche refusée par Pennylane : chacun a son refus, personne n'attend pour rien.
+    const refused = await Promise.allSettled([facturer("Traiteur Neuf"), facturer("Traiteur Neuf")]);
+    expect(refused.map((x) => x.status)).toEqual(["rejected", "rejected"]);
+    refuse = false;
+    const both = await Promise.allSettled([facturer("Traiteur Neuf"), facturer("Traiteur Neuf")]);
+    expect([customers, invoices]).toEqual([1, 1]);
+    const second = both.find((x) => x.status === "rejected") as PromiseRejectedResult;
+    expect(second.reason).toMatchObject({ state: "fait" });
+    // Un autre client à la même seconde n'est pas gêné.
+    await Promise.all([facturer("Client Un"), facturer("Client Deux")]);
+    expect([customers, invoices]).toEqual([3, 3]);
+  });
+
   it("brouillon, finaliser, envoyer une seule fois, payée", async () => {
     calls.length = 0;
     const id = await createCustomerInvoiceInPennylane(

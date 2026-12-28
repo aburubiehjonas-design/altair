@@ -11,12 +11,13 @@ import { compareNoms } from "@/lib/format/ordre";
 import { and, eq, gt, inArray, isNull, ne, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceDayStart, serviceTimeOf } from "@/lib/db/service-day";
 import { nonConformFrom, nonConformLink, type NonConformCounts } from "@/lib/haccp/non-conform";
 import { dueBeforeCreation, openSlots, readingSlots, toMinutes } from "@/lib/haccp/now";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
+import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 
 export type GroupLevel = "rouge" | "orange" | "vert";
@@ -114,7 +115,12 @@ export async function haccpGroupBoard(
       .groupBy(CA.establishmentId),
     // Les mêmes registres que l'accueil HACCP (C01-425) : une huile ou un refroidissement non conforme n'y était pas compté.
     Promise.all([
-      mauvais("temperatures", schema.temperatureReadings, schema.temperatureReadings.readAt),
+      mauvais(
+        "temperatures",
+        schema.temperatureReadings,
+        schema.temperatureReadings.readAt,
+        ouvreUnEcart(serviceDayStart(nonConformFrom(today))),
+      ),
       mauvais("receptions", schema.receptionControls, schema.receptionControls.receivedAt),
       mauvais("checklists", schema.checklistRuns, schema.checklistRuns.doneAt),
       mauvais("huiles", schema.oilChecks, schema.oilChecks.checkedAt),
