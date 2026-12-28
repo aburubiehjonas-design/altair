@@ -222,3 +222,7 @@ export function senderAuthenticated(firstAuthResults: string | null | undefined,
   }
   return false;
 }
+
+type ReviewState = { status: string; reviewedAt: Date | null };
+/** Mercuriale qui attend encore une décision : « Laisser ces lignes de côté » la termine (CMD-360). */
+export const awaitsReview = (r: ReviewState) => r.status === "a_verifier" && !r.reviewedAt;

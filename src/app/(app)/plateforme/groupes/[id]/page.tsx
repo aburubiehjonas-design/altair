@@ -24,6 +24,7 @@ import { GroupEstablishments } from "../group-establishments";
 import { GroupRequestField } from "../group-request-field";
 import { AdminDialog } from "../../admin-dialog";
 import { pluriel } from "@/lib/format/pluriel";
+import { awaitsReview } from "@/lib/purchasing/price-list-inbox";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Groupe d'établissements");
 export const dynamic = "force-dynamic";
@@ -151,7 +152,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                                         ? "fournisseur inconnu"
                                         : r.status === "erreur"
                                           ? "non appliquée"
-                                          : `${pluriel(r.applied, "prix", "prix")}${r.status === "a_verifier" ? ", à vérifier" : ""}`
+                                          : `${pluriel(r.applied, "prix", "prix")}${awaitsReview(r) ? ", à vérifier" : ""}`
                                     }`,
                                 )
                                 .join(" · ") || "aucun compte"
