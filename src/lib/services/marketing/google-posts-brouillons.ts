@@ -37,7 +37,7 @@ import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { newsByHand } from "@/lib/services/marketing/deja-annonce";
-import { estInfo, gatherCommonFacts, closedDays, menuDrinks } from "@/lib/services/marketing/post-facts";
+import { estInfo, gatherCommonFacts, menuDrinks, noVisitOn } from "@/lib/services/marketing/post-facts";
 import {
   getPostRow,
   GooglePostError,
@@ -171,7 +171,7 @@ async function gatherFacts(
   const org = st.organizationId,
     est = st.establishmentId;
   // Une photo invite à venir : pas un jour de fermeture (C04-211).
-  if (st.srcPhotos && !(await closedDays(org, est, slotDay, slotDay, dbx)).length) {
+  if (st.srcPhotos && !(await noVisitOn(org, est, slotDay, dbx))) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
     const queue = await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 });
     const again = (ph: { title: string | null }) => tellsPhoto(lately, photoSubject(ph.title));

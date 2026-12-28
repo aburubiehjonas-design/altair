@@ -28,6 +28,7 @@ import { aLieu, chezLieu, deLieu } from "@/lib/format/lieu";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 import { claimsSupported, ownWords } from "@/lib/seo/claims";
+import { closedStatus } from "@/lib/seo/opening-ld";
 import { shownHours } from "@/lib/seo/consistency";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { openingHours } from "@/lib/seo/rules";
@@ -152,6 +153,18 @@ export async function closedDays(organizationId: string, establishmentId: string
 }
 
 /**
+ * Fiche Google marquée fermée, temporairement ou définitivement (C21-282). Ce n'est pas une liste de jours : aucune fermeture
+ * n'est annoncée d'après elle, car Google la pose parfois tout seul, sur la suggestion d'un internaute.
+ */
+export const listingClosed = async (organizationId: string, establishmentId: string, dbx: DB) =>
+  closedStatus((await googleListingInfo(organizationId, establishmentId, dbx))?.openStatus);
+
+/** Aucune invitation à venir ce jour-là : jour de fermeture connu, ou fiche Google marquée fermée. */
+export const noVisitOn = async (organizationId: string, establishmentId: string, day: string, dbx: DB) =>
+  !!(await listingClosed(organizationId, establishmentId, dbx)) ||
+  (await closedDays(organizationId, establishmentId, day, day, dbx)).length > 0;
+
+/**
  * Jours ouverts d'habitude (1 = lundi), d'après les horaires montrés aux clients : fiche Google reliée, sinon services de
  * réservation. null = horaires inconnus, rien n'en est déduit.
  */
@@ -246,6 +259,9 @@ export const NAME_CHANGED =
   "Le texte porte l'ancien nom du restaurant, changé depuis la préparation : corrigez-le avant de publier.";
 export const DISHES_GONE = "Un plat cité n'est plus à la carte : relisez avant de publier.";
 
+export const LISTING_CLOSED =
+  "Votre fiche Google indique que le restaurant est fermé : corrigez la fiche, ou relisez avant de publier.";
+
 /** Code du journal pour une publication retenue ; sans code ici, la cause est le calendrier. */
 export const HELD_FOR: Partial<Record<string, string>> = {
   [PHOTO_REMOVED]: "photo",
@@ -253,6 +269,7 @@ export const HELD_FOR: Partial<Record<string, string>> = {
   [REVIEW_CHANGED]: "review",
   [NAME_CHANGED]: "name",
   [DISHES_GONE]: "dish",
+  [LISTING_CLOSED]: "listing",
 };
 
 /** Texte réduit à des mots séparés par une espace, bordé d'espaces : un nom y est cherché entier. */
@@ -379,6 +396,9 @@ export async function noLongerTrue(
 ): Promise<string | null> {
   if (p.written && (await renamedSince(p.organizationId, p.establishmentId, p.written, dbx))) return NAME_CHANGED;
   if (await photoRemoved(p.organizationId, p.mediaIds, dbx)) return PHOTO_REMOVED;
+  // Fermé temporairement : seule l'annonce d'une fermeture reste vraie. Fermé définitivement : plus rien ne part seul.
+  const shut = await listingClosed(p.organizationId, p.establishmentId, dbx);
+  if (shut === "definitif" || (shut && p.source !== "horaires")) return LISTING_CLOSED;
   if (p.source === "horaires") {
     const groups = closuresToAnnounce(await closureRows(p.organizationId, p.establishmentId, p.day, dbx), new Set());
     const g = groups.find((x) => p.sourceKey !== null && isClosure(x, p.sourceKey));
@@ -479,6 +499,11 @@ export async function gatherCommonFacts(
   const org = st.organizationId,
     est = st.establishmentId;
   const today = parisDay(now);
+  // Fiche Google marquée fermée : ni plat, ni fête, ni avis pour faire venir (C21-282).
+  const shut = await listingClosed(org, est, dbx);
+  if (shut === "definitif") return out;
+  if (shut)
+    st = { ...st, srcMenu: false, srcEvents: false, srcBestSellers: false, srcSeasonal: false, srcReviews: false };
   const closed = await closedDays(org, est, slotDay, addDaysIso(slotDay, 60), dbx);
   const open = !closed.includes(slotDay);
   const usual = await usualOpening(org, est, dbx);

@@ -10,11 +10,12 @@ import { saveReputationPolicy } from "@/lib/services/marketing/reputation-policy
 import { approvePost, updatePost } from "@/lib/services/marketing/social";
 import { saveCompetitors } from "@/lib/services/marketing/social-engagement";
 import { changeSocialSettings, rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
+import { LISTING_CLOSED } from "@/lib/services/marketing/post-facts";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { linkXhsAccount, saveXhsSettings, xhsPhotosManquantes } from "@/lib/services/marketing/xiaohongshu";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu-publications";
-import { prepareXhsPosts } from "@/lib/services/marketing/xiaohongshu-auto";
+import { prepareXhsPosts, xhsWarnings } from "@/lib/services/marketing/xiaohongshu-auto";
 import { setPaused } from "@/lib/services/steering/automations";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -23,6 +24,23 @@ const M = schema.mediaAssets,
   U = schema.users,
   S = schema.socialSettings;
 let A: Awaited<ReturnType<typeof makeTenant>>, est: string;
+
+/** Le temps d'une vérification, la fiche Google reliée est marquée fermée. */
+async function ficheFermee(verifier: () => Promise<void>) {
+  const C = schema.integrationConnections;
+  const [c] = await db
+    .insert(C)
+    .values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: { insights: { info: { openStatus: "CLOSED_TEMPORARILY" } } },
+    })
+    .returning({ id: C.id });
+  await verifier();
+  await db.delete(C).where(eq(C.id, c!.id));
+}
 
 const photo = async (title: string) => {
   const canvas = createCanvas(640, 480);
@@ -156,6 +174,8 @@ describe("publications automatiques qui ne partent plus (C04-357 à C04-359)", (
   it("compte de l'auteur supprimé : la publication est quand même préparée, à valider", async () => {
     await db.update(S).set({ updatedBy: null }).where(eq(S.establishmentId, est));
     expect(await socialAutoStopped(A.ctx, est, NOW)).toMatchObject({ approval: true });
+    // Fiche Google marquée fermée : aucune photo n'invite à venir (C21-282).
+    await ficheFermee(async () => expect(await generateAutoPosts(NOW)).toBe(0));
     expect(await generateAutoPosts(NOW)).toBe(1);
     const [p] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.establishmentId, est));
     expect(p!.status).toBe("a_valider");
@@ -170,8 +190,14 @@ describe("publications automatiques qui ne partent plus (C04-357 à C04-359)", (
     });
     await saveXhsSettings(A.ctx, est, { autoPhotos: true }, NOW, db, { weekdays: [3], time: "12:00" });
     expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
+    await ficheFermee(async () => expect(await prepareXhsPosts(NOW)).toBe(0));
     expect(await prepareXhsPosts(NOW)).toBe(1);
-    expect((await listXhsPosts(A.ctx, est, NOW)).waiting).toHaveLength(1);
+    const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+    expect(waiting).toHaveLength(1);
+    // Fermée après la préparation : l'écran le dit et rien ne sonne.
+    const retenues = () => xhsWarnings(A.ctx, est, waiting, NOW);
+    expect([...(await retenues()).values()]).not.toContain(LISTING_CLOSED);
+    await ficheFermee(async () => expect([...(await retenues()).values()]).toEqual([LISTING_CLOSED]));
     expect(await xhsPhotosManquantes(A.ctx, est)).toBe("epuisees");
     expect(await alerts("toutes vos photos ont servi")).toMatchObject([{ href: `/instagram/photos?e=${est}` }]);
     await photo("Soupe à l'oignon");
