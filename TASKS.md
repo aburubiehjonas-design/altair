@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
 - [x] Audit 360°, chantier 04 Marketing, tours 114 à 116 (v0.3093.0) : congés notés hors des réservations, dates changées sur Xiaohongshu (C04-371, C04-372).
 - [x] v0.3097.0 (audit 360°, chantier 20, tours 87 à 89) : AltairPDF, dans Word : texte vertical gardé, police d'Office la plus proche avec son gras, largeur des textes du PDF, illustrations et titres d'un scan cherchable ; « PDF en PowerPoint » : espaces et ordre des phrases retrouvés, mots qui ne se chevauchent plus (CA20-218 à 221)
 - [x] Audit 360°, chantier 04 Marketing, tours 111 à 113 (v0.3080.0) : annonce faite à la main après la préparation, jour de fermeture dans les listes (C04-369, C04-370).

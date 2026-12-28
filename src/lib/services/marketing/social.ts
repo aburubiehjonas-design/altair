@@ -548,7 +548,8 @@ export async function approvePost(ctx: AccessContext, id: string, dbx: DB = defa
     ["a_valider"],
     "planifie",
     "social.post_approve",
-    { approvedBy: ctx.userId, approvedAt: new Date() },
+    // La raison qui la retenait est levée par cet accord (C04-374).
+    { approvedBy: ctx.userId, approvedAt: new Date(), lastError: null },
     dbx,
     vue,
   );
