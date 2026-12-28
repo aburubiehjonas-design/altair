@@ -165,7 +165,16 @@ function* docFiles(
 export type BookCell =
   { text: string } | { number: string; euros?: boolean; percent?: number; unit?: string } | { date: number };
 
-type BookSheet = { name: string; rows: (BookCell | null)[][] };
+/** `links` : adresse ouverte par une case, par ligne puis par colonne (comptées depuis 0). */
+export type BookSheet = {
+  name: string;
+  rows: (BookCell | null)[][];
+  links?: Map<number, Map<number, string>>;
+};
+/** Au-delà, Excel refuse d'ouvrir la feuille. */
+const MOST_LINKS = 65_000;
+/** Aspect d'un lien dans Excel : bleu et souligné. */
+const LINK_LOOK = '<rPr><u/><sz val="11"/><color rgb="FF0563C1"/><rFont val="Calibri"/></rPr>';
 
 const bookCellLength = (v: BookCell) =>
   "text" in v ? v.text.length : "number" in v ? v.number.length + 3 + (v.unit?.length ?? 0) : 10;
@@ -186,7 +195,7 @@ function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
     if (!measures.has(code)) measures.set(code, measures.size);
     return ` s="${8 + measures.get(code)!}"`;
   };
-  const cell = (v: BookCell | null, ref: string) => {
+  const cell = (v: BookCell | null, ref: string, linked: boolean) => {
     if (!v) return "";
     if ("number" in v && v.unit) return `<c r="${ref}"${measureStyle(v.number, v.unit)}><v>${v.number}</v></c>`;
     if ("number" in v) {
@@ -195,7 +204,8 @@ function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
       return `<c r="${ref}"${style}><v>${v.number}</v></c>`;
     }
     if ("date" in v) return `<c r="${ref}" s="3"><v>${v.date}</v></c>`;
-    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v.text)}</t></is></c>`;
+    const text = `<t xml:space="preserve">${esc(v.text)}</t>`;
+    return `<c r="${ref}" t="inlineStr"><is>${linked ? `<r>${LINK_LOOK}${text}</r>` : text}</is></c>`;
   };
   const files: Record<string, Uint8Array> = {};
   const used = new Set<string>();
@@ -214,6 +224,7 @@ function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
     const widths: number[] = [];
     const letters: string[] = [];
     const rows: Buffer[] = [];
+    const links: { ref: string; href: string }[] = [];
     let part = "";
     for (const [k, r] of s.rows.entries()) {
       while (letters.length < r.length) {
@@ -226,7 +237,10 @@ function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
       for (const [j, v] of r.entries()) {
         const size = v ? bookCellLength(v) : 0;
         if (!alone && size > widths[j]!) widths[j] = size;
-        part += cell(v, `${letters[j]}${k + 1}`);
+        const ref = `${letters[j]}${k + 1}`;
+        const href = v && links.length < MOST_LINKS ? s.links?.get(k)?.get(j) : undefined;
+        if (href) links.push({ ref, href });
+        part += cell(v, ref, href !== undefined);
         if (tired(size)) yield;
       }
       part += "</row>";
@@ -240,12 +254,19 @@ function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
     files[`xl/worksheets/sheet${i + 1}.xml`] = Buffer.concat([
       Buffer.from(
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols.length ? `<cols>${cols.join("")}</cols>` : ""}<sheetData>`,
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${cols.length ? `<cols>${cols.join("")}</cols>` : ""}<sheetData>`,
         "utf8",
       ),
       ...rows,
-      Buffer.from(`${part}</sheetData></worksheet>`, "utf8"),
+      Buffer.from(
+        `${part}</sheetData>${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rId${k + 1}"/>`).join("")}</hyperlinks>` : ""}</worksheet>`,
+        "utf8",
+      ),
     ]);
+    if (links.length)
+      files[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] =
+        strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${links.map((l, k) => `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${esc(l.href)}" TargetMode="External"/>`).join("")}</Relationships>`);
   }
   const n = sheets.length;
   return {
