@@ -35,7 +35,7 @@ async function tablesWith(word: string): Promise<string[]> {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Effacement");
+  A = await makeTenant("Effacement", "owner", ["haccp", "rh", "achats", "marketing"]);
   const company = await createCompany(A.ctx, { legalName: "Effacement SAS" });
   est = (await createEstablishment(A.ctx, { companyId: company.id, name: "Effacement" })).id;
 });

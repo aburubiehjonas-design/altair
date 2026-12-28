@@ -57,8 +57,8 @@ const web = (n: string) => ({
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Notif360");
-  B = await makeTenant("Autre360");
+  A = await makeTenant("Notif360", "owner", ["haccp", "rh", "achats", "marketing"]);
+  B = await makeTenant("Autre360", "owner", ["haccp", "rh", "achats", "marketing"]);
   const r = await inviteMember(A.ctx, {
     name: "Sam Serveur",
     email: "sam.360@test.local",

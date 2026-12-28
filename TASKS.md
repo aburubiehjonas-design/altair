@@ -483,6 +483,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 94 à 96 (v0.2970) : lien personnel ouvert par une autre personne connectée, signalé (C07-176) ; invitations, identifiants, appareils et journal revérifiés.
 - [x] Audit 360°, chantier 07, Réglages, tours 97 à 99 (v0.3003) : 31 réglages courants à trois touchers au plus ; heures HACCP non suivies dites à l'enregistrement (C07-177) ; équipement en double refusé (C07-178).
 - [x] Audit 360°, chantier 07, Réglages, tours 100 à 102 (v0.3037) : un module masqué n'envoie plus rien tout seul vers l'extérieur (C07-182) ; sans RH & Planning, ni contrat ni DPAE réclamés (C07-179, C07-180) ; e-mails annoncés selon les modules (C07-181).
+- [x] Audit 360°, chantier 07, Réglages, tours 103 et 104 (v0.3072) : réservation en ligne et inscription à la fidélité fermées quand Marketing est masqué (CA07-01, C07-183) ; pas de rafale d'avis de paiement au retour de Finance (C07-184).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
