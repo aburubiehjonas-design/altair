@@ -14,7 +14,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { FigureCard } from "@/components/finance/figure";
-import type { Breakdown } from "@/lib/purchasing/dashboard";
+import { previousWeekLabel, type Breakdown } from "@/lib/purchasing/dashboard";
 import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Tableau de bord des achats" };
@@ -104,7 +104,7 @@ export default async function PurchaseDashboardPage({
           emphasis
           figure={d.week}
           previous={d.previousWeek}
-          previousLabel="Semaine d'avant"
+          previousLabel={previousWeekLabel(d.previousWeek.period)}
           previous2={d.weekLastYear}
           previous2Label="N-1"
           lowerIsBetter

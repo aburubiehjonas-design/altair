@@ -101,7 +101,17 @@ export async function previewCatalogue(
       deliveryFeeHt: s.deliveryFeeHt,
       articles: perSupplier.get(s.key) ?? 0,
       customerRef: s.customerRef,
-      planning: s.planning ?? null,
+      planning:
+        s.planning ??
+        (s.delivery
+          ? {
+              leadTimeDays: s.delivery.leadTimeDays,
+              orderCutoff: s.delivery.orderCutoff,
+              deliveryDays: s.delivery.deliveryDays,
+              minOrderHt: s.minOrderHt,
+              orderNote: s.delivery.note,
+            }
+          : null),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return { suppliers, articles: file.articles.length, newSuppliers: suppliers.filter((s) => !s.existingId).length };
@@ -123,9 +133,17 @@ export function feeRuleOf(s: Pick<SupplierCandidate, "deliveryFeeHt" | "feeWaive
 
 /** Minimum qu'ALTAIR ne sait pas suivre (« 6 cartons ») : noté sur la fiche, au lieu de disparaître (C03-366). */
 const minimumNote = (s: SupplierCandidate) =>
-  s.minimumText && !francoInText(s.minimumText)
-    ? (/^franco/i.test(s.minimumText) ? s.minimumText : `Franco : ${s.minimumText}`).slice(0, 300)
-    : undefined;
+  [
+    s.minimumText && !francoInText(s.minimumText)
+      ? /^franco/i.test(s.minimumText)
+        ? s.minimumText
+        : `Franco : ${s.minimumText}`
+      : null,
+    s.delivery?.note,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, 300) || undefined;
 
 function supplierInput(s: SupplierCandidate) {
   const counted = s.minOrderHt ? null : francoInText(s.minimumText);
@@ -146,6 +164,13 @@ function supplierInput(s: SupplierCandidate) {
     orderNote: minimumNote(s),
     ...feeRuleOf(s),
     family: s.family?.slice(0, 60) ?? undefined,
+    ...(s.delivery && !s.planning
+      ? {
+          orderCutoff: s.delivery.orderCutoff,
+          leadTimeDays: s.delivery.leadTimeDays,
+          deliveryDays: s.delivery.deliveryDays,
+        }
+      : {}),
     ...(s.planning
       ? {
           orderCutoff: s.planning.orderCutoff,
@@ -321,6 +346,12 @@ async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandi
   if (!cur.contactName && s.contactName) patch.contactName = s.contactName.slice(0, 120);
   if (!cur.phone && s.phone) patch.phone = s.phone;
   if (!cur.family && s.family) patch.family = s.family.slice(0, 60);
+  if (s.delivery && !s.planning) {
+    const d = s.delivery;
+    if (cur.leadTimeDays === null && d.leadTimeDays !== null) patch.leadTimeDays = d.leadTimeDays;
+    if (!cur.orderCutoff && d.orderCutoff) patch.orderCutoff = d.orderCutoff;
+    if (!cur.deliveryDays.length && d.deliveryDays.length) patch.deliveryDays = d.deliveryDays;
+  }
   if (s.planning) {
     const p = s.planning;
     if (p.leadTimeDays !== null && p.leadTimeDays !== cur.leadTimeDays) patch.leadTimeDays = p.leadTimeDays;
