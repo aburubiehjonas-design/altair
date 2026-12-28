@@ -9,6 +9,8 @@ import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { recordReceptionTemperatures } from "@/lib/services/haccp/reception-haccp";
 import { recalledOrderLots, startSupplierRecall } from "@/lib/services/haccp/haccp-alerts";
+import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
+import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpHistoryExport } from "@/lib/services/haccp/haccp-history";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -20,6 +22,8 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, item: string;
 const day = todayParis();
+/** Midi : la journée HACCP (4 h à 4 h) et la date de réception sont alors le même jour, à toute heure du test. */
+const midi = new Date(`${day}T11:00:00Z`);
 
 async function receive(ctx: AccessContext, lotNumber: string, expiresOn: string | null = null) {
   const po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: day })).id;
@@ -35,7 +39,7 @@ async function receive(ctx: AccessContext, lotNumber: string, expiresOn: string 
   });
   const control = expiresOn
     ? null
-    : await recordReceptionTemperatures(ctx, po, [], new Date(), undefined, { lots: [{ lineId, lotNumber }] });
+    : await recordReceptionTemperatures(ctx, po, [], midi, undefined, { lots: [{ lineId, lotNumber }] });
   const [line] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.id, lineId));
   return { po, control, note: line!.receptionNote };
 }
@@ -61,13 +65,19 @@ afterAll(async () => {
   await pool.end();
 });
 
-it("le lot est au registre des livraisons, sans faux écart, et la recherche d'un lot le retrouve", async () => {
+it("le lot est à la traçabilité et se retrouve, sans faire passer la livraison pour contrôlée (CA01-10)", async () => {
   const r = await receive(A.ctx, "CAR-4512");
-  expect(r.control).toMatchObject({ conform: true, decision: "accepte" });
+  expect(r.control).toBeNull();
+  expect(await db.select().from(schema.receptionControls)).toEqual([]);
+  const grille = await haccpDailyGrid(A.ctx, est, { days: 1, now: midi });
+  expect(JSON.stringify(grille)).toContain('"done":0,"expected":1');
+  const { tasks } = await haccpNow(A.ctx, est, midi);
+  expect(tasks.some((t) => t.href.startsWith("/haccp/receptions"))).toBe(true);
   expect(r.note).toBeNull();
   const found = await searchLot(A.ctx, [est], "CAR4512");
-  expect(found.receptions.map((x) => [x.line.label, x.line.lotNumber, x.line.temperature])).toEqual([
-    ["Carottes", "CAR-4512", null],
+  expect(found.receptions).toEqual([]);
+  expect(found.labels.map((x) => [x.productLabel, x.lotNumber, x.supplierName, x.usage])).toEqual([
+    ["Carottes", "CAR-4512", "Primeur Fictif", "reception"],
   ]);
 });
 
@@ -94,8 +104,18 @@ it("un lot rappelé est dit sur la commande, daté ou non ; pas chez le voisin",
 });
 
 it("C01-389 : un export filtré dit qu'il est coupé, même s'il rend peu de lignes", async () => {
-  const jour = serviceDay(new Date());
+  const jour = serviceDay(midi);
   const p = { from: jour, to: jour };
+  const livraison = {
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    supplierName: "Halles",
+    decision: "accepte",
+    conform: true,
+    receivedAt: midi,
+    recordedBy: A.userId,
+  };
+  await db.insert(schema.receptionControls).values([livraison, livraison]);
   const cut = await haccpHistoryExport(A.ctx, [est], "receptions", p, "introuvable", undefined, 2);
   expect(cut).toEqual({ rows: [], cut: true });
   expect((await haccpHistoryExport(A.ctx, [est], "receptions", p, null)).cut).toBe(false);
