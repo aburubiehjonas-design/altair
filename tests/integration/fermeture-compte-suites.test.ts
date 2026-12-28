@@ -120,6 +120,10 @@ describe("compte bientôt fermé", () => {
     await cancelAccountClosure(A.ctx);
     expect((await told(salarie)).at(-1)).toBe("Votre espace ALTAIR reste ouvert → /profil");
     expect((await told(chef)).at(-1)).toBe("Votre espace ALTAIR reste ouvert → /profil");
+    // Annonce reçue par e-mail : l'annulation aussi (C16-344). Une ligne par personne, même sans boîte reliée dans l'essai.
+    const D = schema.notificationDeliveries;
+    const byMail = (title: string) => db.$count(D, and(eq(D.title, title), eq(D.channel, "email")));
+    expect([await byMail(ferme), await byMail("Votre espace ALTAIR reste ouvert")]).toEqual([2, 2]);
   });
 
   it("annulée avant le rappel : l'équipe n'a rien su, on ne lui dit rien", async () => {

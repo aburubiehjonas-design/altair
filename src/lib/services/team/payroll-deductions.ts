@@ -15,6 +15,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { pointerMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -216,7 +217,8 @@ export async function requestAdvance(
       ...advanceNotice(me, v.amount, v.month),
       href: "/rh/acomptes",
       establishmentId: me.establishmentId,
-      email: false,
+      emailSansTelephone: true,
+      email: advanceAskedMail(me),
     });
     return row!;
   });
@@ -284,18 +286,17 @@ export function advanceNotice(e: { firstName: string; lastName: string }, amount
 }
 
 /** Pour qui n'a relié aucun téléphone (C16-339) : le montant et le motif restent dans ALTAIR. */
-const advanceMail = ({
-  firstName,
-  link,
-  cfg,
-}: {
-  firstName: string;
-  link: string | null;
-  cfg: { senderName: string };
-}) => ({
-  subject: "Votre acompte : du nouveau",
-  text: `Bonjour ${firstName},\n\nVotre responsable a mis à jour votre acompte. La réponse est dans votre espace.\n\n${link ? `${link}\n\n` : ""}${cfg.senderName}`,
-});
+const advanceMail = pointerMail(
+  "Votre acompte : du nouveau",
+  "Votre responsable a mis à jour votre acompte. La réponse est dans votre espace.",
+);
+
+/** Demande reçue par la direction (C16-342) : sans boîte ni téléphone relié, elle attendait dans la cloche. */
+export const advanceAskedMail = (e: { firstName: string; lastName: string }) =>
+  pointerMail(
+    `Demande d'acompte de ${e.firstName} ${e.lastName}`,
+    `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'acompte. Le montant est dans ALTAIR.`,
+  );
 
 /** Réponse à une demande : même texte à l'envoi et quand une annonce plus récente la remplace. */
 const decisionNotice = (amount: string, month: string, accept: boolean, note: string | null) => ({

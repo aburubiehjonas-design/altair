@@ -956,6 +956,8 @@ async function tellManagers(
   employee: { firstName: string; lastName: string },
   answer: "signe" | "refuse",
   signerUserId: string | null,
+  /** Le restaurant a relié sa boîte : l'e-mail y part déjà. */
+  boxed: boolean,
 ) {
   const name = `${employee.firstName} ${employee.lastName}`.trim();
   const managers = await membersWith(tx, r.organizationId, "team.manage", r.establishmentId, signerUserId);
@@ -966,7 +968,7 @@ async function tellManagers(
     title: answer === "signe" ? `Document signé par ${name}` : `Signature refusée par ${name}`,
     body: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
     href: `/equipe/${r.employeeId}?onglet=documents`,
-    email: false,
+    ...(boxed || answer === "signe" ? { email: false as const } : { emailSansTelephone: true }),
   });
   return reachedSomeone(sent);
 }
@@ -1134,7 +1136,7 @@ async function finalizeSignature(
           cfg,
         );
     }
-    await tellManagers(tx, r, e, "signe", e.userId);
+    await tellManagers(tx, r, e, "signe", e.userId, true);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,
@@ -1217,7 +1219,7 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
         },
         cfg,
       ));
-    const reached = await tellManagers(tx, r, e, "refuse", e.userId);
+    const reached = await tellManagers(tx, r, e, "refuse", e.userId, !!cfg);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,

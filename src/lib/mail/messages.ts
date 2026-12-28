@@ -190,6 +190,17 @@ export function ibanChangeMail(o: { firstName: string; what: string; sender: str
  */
 const absenceDates = (what: string) => withoutAbsenceReason(what)?.replace(/^Absence /, "") ?? "";
 
+/**
+ * E-mail qui dit seulement qu'il y a quelque chose à voir (C16-339, C16-342) : ni montant, ni motif, ni message recopié. Pour
+ * l'option `emailSansTelephone` d'une notification.
+ */
+export const pointerMail =
+  (subject: string, sentence: string) =>
+  ({ firstName, link, cfg }: { firstName: string; link: string | null; cfg: { senderName: string } }) => ({
+    subject,
+    text: `Bonjour${firstName ? ` ${firstName}` : ""},\n\n${sentence}\n\n${link ? `${link}\n\n` : ""}${cfg.senderName}`,
+  });
+
 export function absenceRequestMail(o: {
   employee: string;
   what: string;

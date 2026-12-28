@@ -131,8 +131,8 @@ export async function reglagesDeLEnvoi(
     if (n.emailToujours) return true;
     const chosen = saved(u, "email");
     if (!n.emailSansTelephone || chosen !== undefined) return want(u, "email");
-    // Sonnerie coupée exprès pour ce sujet : la personne ne veut pas être dérangée.
-    return !isDemo && want(u, "push") && !subs.some((s) => s.userId === u);
+    // Sonnerie coupée exprès : l'e-mail ne prend sa place que si le sujet en envoie d'origine (la case est cochée à l'écran).
+    return !isDemo && (want(u, "push") || want(u, "email")) && !subs.some((s) => s.userId === u);
   };
   const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
   // Mot de passe, IBAN, compte visé : ces e-mails ont une réserve quand la boîte ALTAIR est à sa limite (C16-197).

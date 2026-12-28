@@ -85,7 +85,6 @@ export async function tellMembersClosing(tx: Tx, organizationId: string, day: st
         ...n,
         body: "Votre restaurant ferme son compte : votre accès s'arrête ce jour-là, et ses données sont effacées.",
         href: "/profil",
-        email: false,
       },
     );
 }
@@ -116,7 +115,6 @@ export async function tellMembersStaying(tx: Tx, organizationId: string, request
       title: "Votre espace ALTAIR reste ouvert",
       body: "La fermeture annoncée est annulée : rien n'est effacé.",
       href: "/profil",
-      email: false,
     },
   );
 }
