@@ -17,6 +17,17 @@ const GHR = {
 };
 
 export const REGLES_SALLE: readonly RegleDite[] = [
+  {
+    si: [mots("fausses? (?:alarmes?|alertes?)|alarmes? (?:\\w+ ){0,3}(?:pour rien|toute seule|sans raison)")],
+    sauf: mots(`${CHIFFRE}|vol|intrusion|bombe`),
+    dit: {
+      titre: "Une fausse alarme incendie",
+      texte:
+        "Traitez-la comme une vraie tant que vous n'avez pas vérifié : tout le monde sort, et une personne regarde l'endroit indiqué par le boîtier, sans entrer s'il y a de la fumée ou de la chaleur. Un doute : appelez le 18 ou le 112. S'il n'y a rien, réarmez l'alarme, puis faites revenir les clients. Ne la laissez jamais coupée. Si cela recommence, appelez la société qui l'entretient, et notez-le dans le registre.",
+      page: REGISTRE,
+      certitude: "partielle",
+    },
+  },
   // « On peut bloquer la porte coupe-feu ouverte ? » donnait le dépannage d'un rideau (C06-355).
   {
     si: [mots("portes? (?:coupe feu|pare flammes?)")],
