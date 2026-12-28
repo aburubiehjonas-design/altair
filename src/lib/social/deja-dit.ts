@@ -10,6 +10,9 @@ export const HAND_SOURCES = ["manuel", "campagne"] as const;
 /** Autres façons d'écrire un moment de l'année, déjà passées par `repeatKey`. « été » seul est aussi un verbe. */
 const MOMENT_WORDS: Record<string, readonly string[]> = {
   epiphanie: ["epiphanie", "galette des rois"],
+  chandeleur: ["chandeleur"],
+  paques: ["paques"],
+  "fete-musique": ["fete de la musique"],
   "saint-valentin": ["saint valentin", "st valentin"],
   "fete-des-meres": ["fete des meres", "fete des mamans"],
   "fete-des-peres": ["fete des peres", "fete des papas"],
@@ -21,9 +24,9 @@ const MOMENT_WORDS: Record<string, readonly string[]> = {
 };
 
 /** Un texte parle-t-il de ce moment de l'année ? */
-export function mentionsMoment(caption: string, moment: { code: string; label: string }): boolean {
-  const words = MOMENT_WORDS[moment.code.replace(/-\d{4}$/, "")];
-  if (!words) return mentionsSubject(caption, moment.label);
+export function mentionsMoment(caption: string, code: string): boolean {
+  const name = code.replace(/-\d{4}$/, "");
+  const words = Object.hasOwn(MOMENT_WORDS, name) ? MOMENT_WORDS[name]! : [];
   const text = ` ${repeatKey(caption)} `;
   return words.some((w) => text.includes(` ${w} `));
 }
@@ -41,5 +44,14 @@ export const tellsPhoto = (texts: readonly string[], subject: string | null) =>
 /** Moment de l'année ou avis déjà publié à la main : ce fait est laissé de côté. */
 export const toldByHand = (texts: readonly string[], f: PostFacts) =>
   f.source === "saison"
-    ? texts.some((t) => mentionsMoment(t, f.moment))
+    ? texts.some((t) => mentionsMoment(t, f.moment.code))
     : f.source === "avis" && texts.some((t) => quotesReview(t, f.excerpt));
+
+/** Raison donnée quand l'équipe en a parlé entre la préparation et l'envoi (C04-369). */
+export const ALREADY_TOLD = "Vous en parlez déjà vous-même dans une autre publication : relisez avant de publier.";
+
+/** Mots d'une fermeture ou d'une réouverture, passés par `repeatKey`. « Fermé » se lit à son accent : « œufs de la ferme » n'en est pas une. */
+const CLOSURE = / (fermons|fermetures?|fermer(ons|a)|on ferme|conges|en vacances|reouv[a-z]+|rouvr[a-z]+) /;
+/** Le texte annonce lui-même une fermeture ou une réouverture : le dire un jour fermé est normal (C04-370). */
+export const announcesClosure = (text: string): boolean =>
+  /fermé/i.test(text.normalize("NFC")) || CLOSURE.test(` ${repeatKey(text)} `);

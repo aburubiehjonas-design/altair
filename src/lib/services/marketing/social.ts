@@ -38,7 +38,7 @@ import { versionPublication, CHANGE_AVANT_SAISIE, CHANGE_AVANT_ENVOI } from "@/l
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
+import { CLOSED_THAT_DAY, postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { raisonLisible } from "@/lib/errors";
@@ -620,7 +620,7 @@ export async function listPosts(
   return out.map((r) => ({ ...r, warnings: warnings.get(r.id) ?? [] }));
 }
 
-/** Points à relire d'une publication à venir : répétition, date déjà passée dans le texte. */
+/** Points à relire d'une publication à venir : répétition, date déjà passée dans le texte. Le jour fermé a sa propre alerte sur la page. */
 export async function postWarnings(
   ctx: AccessContext,
   p: { id: string; establishmentId: string; scheduledAt: Date },
@@ -629,7 +629,7 @@ export async function postWarnings(
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, p.establishmentId, dbx);
   const w = await postWarningsUnchecked(ctx.organizationId, [{ ...p, day: parisDay(p.scheduledAt) }], dbx);
-  return w.get(p.id) ?? [];
+  return (w.get(p.id) ?? []).filter((x) => x !== CLOSED_THAT_DAY);
 }
 
 /** Nombre de publications à valider (pastille du menu). */

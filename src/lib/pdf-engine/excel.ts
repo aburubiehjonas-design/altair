@@ -6,7 +6,7 @@ import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
+import { dateSerial, xlsxBook, type BookCell, type BookSheet } from "@/lib/reports/xlsx";
 import { logged } from "@/lib/fallback";
 import { cellWords, cutInText, pageLetters } from "./cell-marks";
 import { openFile } from "./open-pdf";
@@ -25,6 +25,7 @@ import {
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { pageByPage } from "./page-by-page";
+import { cellLinks, pageLinks, type CellLinks } from "./page-links";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { wholeWords } from "./rows";
 import type { QcCheck } from "./qc";
@@ -138,6 +139,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   // Cases voisines qui se touchent : reprises dans le dessin de la page. Un PDF que l'éditeur ne lit pas garde ses mots.
   const doc = await openFile(dir, p.viewPath).catch(logged("altair-pdf-cases", null));
   const seenText = [...p.seenText];
+  const linked = doc ? await parMorceaux(pageLinks(doc)).catch(logged("altair-pdf-liens", null)) : null;
   for (const [i, page] of (doc?.getPages() ?? []).entries()) {
     if (!pages[i]?.length) continue;
     await setImmediate();
@@ -194,8 +196,24 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const order = await parMorceaux(dateOrder(eachCell(sheets)));
   const { style, unsure } = await parMorceaux(numberStyle(eachCell(sheets)));
   const habits = { order, style };
-  const cells: { name: string; rows: (BookCell | null)[][] }[] = [];
-  for (const s of sheets) cells.push({ name: s.name, rows: await parMorceaux(toCells(s.rows, habits)) });
+  // Adresses cliquables : rattachées à la ligne elle-même, qui reste la même une fois les pages mises bout à bout.
+  const links = new Map<string[], CellLinks>();
+  let lostLinks = 0;
+  for (const [i, g] of grids.entries()) {
+    const own = scanned.includes(i + 1) ? [] : (linked?.[i]?.links ?? []);
+    if (!own.length) continue;
+    await setImmediate();
+    const seen = cellLinks(g.grid, pages[i]!, own);
+    lostLinks += seen.lost;
+    for (const [row, at] of seen.found) links.set(row, at);
+  }
+  const cells: BookSheet[] = [];
+  for (const s of sheets)
+    cells.push({
+      name: s.name,
+      rows: await parMorceaux(toCells(s.rows, habits)),
+      links: new Map(s.rows.flatMap((r, k) => (links.has(r) ? [[k, links.get(r)!] as const] : []))),
+    });
   const book = await xlsxBook(cells);
   const out = join(dir, "classeur.xlsx");
   await writeFile(out, book);
@@ -269,6 +287,11 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
               "Un nombre comme « 4,500 » peut valoir 4500 ou 4,5 : rien dans ce document ne le dit, ces nombres restent du texte.",
             ]
           : []),
+      ...(lostLinks
+        ? [
+            `${pluriel(lostLinks, "lien cliquable", "liens cliquables")} du PDF non repris : posé${lostLinks > 1 ? "s" : ""} sur une image, ou à plusieurs dans la même case (Excel n'en admet qu'un).`,
+          ]
+        : []),
       ...(whole?.dropped
         ? [
             `Un tableau de plusieurs pages se suit sans coupure : ${pluriel(whole.dropped, "ligne répétée", "lignes répétées")} d'une page à l'autre (en-tête, pied, titres de colonnes) n'${whole.dropped > 1 ? "ont été écrites" : "a été écrite"} qu'une fois.`,

@@ -749,6 +749,36 @@ describe("validation et publication", () => {
       status: "brouillon",
       lastError: expect.stringMatching(/n'est plus dans le calendrier/),
     });
+    // Fête ou avis dont l'équipe a parlé elle-même depuis la préparation : retenue aussi (C04-369).
+    const [mine] = await db
+      .insert(G)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est1,
+        source: "manuel",
+        generator: "humain",
+        topicType: "STANDARD",
+        summary: "Beaujolais nouveau ce soir ! « Excellent repas en famille, on reviendra très vite ! », dit Paul.",
+        publicToken: "google-fictif-c04-369",
+        scheduledFor: new Date("2026-12-02T18:00:00Z"),
+        status: "publie",
+      })
+      .returning({ id: G.id });
+    for (const again of [
+      { source: "saison", sourceKey: "beaujolais-2026", facts: { source: "saison" } },
+      { source: p!.source, sourceKey: p!.sourceKey, facts: p!.facts },
+    ]) {
+      await db
+        .update(G)
+        .set({ ...again, facts: again.facts as never, status: "planifie", nextAttemptAt: day, lastError: null })
+        .where(eq(G.id, p!.id));
+      expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+      expect(await postOf(p!.id)).toMatchObject({
+        status: "brouillon",
+        lastError: expect.stringMatching(/parlez déjà vous-même/),
+      });
+    }
+    await db.delete(G).where(eq(G.id, mine!.id));
     // Photo retirée de la photothèque depuis : retenue aussi (C04-216).
     const [gone] = await db
       .insert(schema.mediaAssets)
