@@ -165,12 +165,12 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("restes?|surplus|invendus?"),
-      mots("faire|cuisiner|utiliser|recette|idees?|plat"),
+      mots("cuisiner|utiliser|recettes?|idees?|plats?|soupe|salade"),
       mots(
         "(?:avec|de) (?:mes |les |des |le |la |mon )?(?:restes?|surplus|invendus?)|(?:mes |les |des )?restes? (?:de|d) \\w+",
       ),
     ],
-    sauf: mots("combien|argent|clients?|budget|a emporter|doggy|donner|associations?|stock"),
+    sauf: mots("combien|argent|clients?|budget|a emporter|doggy|donner|associations?|stock|que faire|pain|hier|servir"),
     dit: {
       titre: "Cuisiner les restes",
       texte:
@@ -185,7 +185,7 @@ const USAGES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|retenir|payer|rembourser|note|noter|main|doigt|pied|blesse\\w*|saigne\\w*|coupee?|sur (?:un|une|le|la) client\\w*|assurance",
+      "combien|retenir|retire\\w*|deduire|enleve\\w*|paye|paie|payer|rembourser|note|noter|main|doigt|pied|blesse\\w*|saigne\\w*|coupee?|sur (?:un|une|le|la) client\\w*|assurance",
     ),
     dit: {
       titre: "De la vaisselle cassée",
@@ -212,7 +212,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:besoin d|manque|faut|faudrait|trouver?|cherche|veux|voudrais) ?(?:un |une |deux |il )?(?:un |une |deux )?(?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|runner|extra)",
+        "(?:besoin d|faut|faudrait|trouver?|cherche|veux|voudrais) ?(?:un |une |deux |il )?(?:un |une |deux )?(?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|runner|extra)",
       ),
       mots(
         "(?:pour )?(?:ce soir|ce midi|demain(?: soir| midi)?|tout de suite|aujourd hui|en urgence|urgent|maintenant)",
