@@ -1,7 +1,11 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { appFileLinkAction } from "@/lib/web/app-file-actions";
-import { inPhoneBrowser, isAppFileRoute } from "@/lib/pwa/app-files";
+import { inPhoneBrowser, isAppFileRoute, isPhotoRoute } from "@/lib/pwa/app-files";
+import type { ViewerDoc } from "@/components/ui/photo-viewer";
+
+const Visionneuse = dynamic(() => import("@/components/ui/photo-viewer").then((m) => m.Visionneuse), { ssr: false });
 
 /** Dans une application des stores ? (identité « AltairApp/<code> » ajoutée par l'application native) */
 export const inStoreApp = () => typeof navigator !== "undefined" && /\bAltairApp\//.test(navigator.userAgent);
@@ -60,6 +64,18 @@ function fileHref(a: HTMLAnchorElement): string | null {
   return isAppFileRoute(u.pathname) ? path : null;
 }
 
+/** Les photos posées à côté de celle qu'on touche (recto, verso) se feuillettent ; sinon elle seule. */
+function photosAutour(a: HTMLAnchorElement): { docs: ViewerDoc[]; at: number } {
+  const voisines = [...(a.parentElement?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])].filter((x) =>
+    isPhotoRoute(x.pathname),
+  );
+  const docs = voisines.map((x) => ({
+    src: `${x.pathname}${x.search}`,
+    label: x.getAttribute("aria-label") || x.querySelector("img")?.alt || "Photo",
+  }));
+  return { docs, at: voisines.indexOf(a) };
+}
+
 /**
  * Ouvre un fichier ALTAIR : dans une application des stores, dans le navigateur du téléphone par un lien signé (sa vue web
  * ne sait pas enregistrer un fichier, AP-01) ; ailleurs, comme un lien ordinaire. Renvoie un message d'erreur ou null.
@@ -104,6 +120,7 @@ async function openPublicPage(href: string) {
  */
 export function StoreAppFiles() {
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  const [photos, setPhotos] = useState<{ docs: ViewerDoc[]; at: number | null } | null>(null);
   useEffect(() => {
     if (!inStoreApp()) return;
     // AP2-05 (lot 3) : service worker dans toutes les applis, pour rouvrir sans réseau les pages d'arrivée (public/sw.js).
@@ -128,6 +145,12 @@ export function StoreAppFiles() {
       if (a.dataset.pagePublique !== undefined) {
         e.preventDefault();
         void openPublicPage(a.href);
+        return;
+      }
+      if (a.origin === window.location.origin && isPhotoRoute(a.pathname)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setPhotos(photosAutour(a));
         return;
       }
       const path = fileHref(a);
@@ -187,15 +210,25 @@ export function StoreAppFiles() {
       void opened.then((h) => h?.remove());
     };
   }, []);
-  if (!msg) return null;
   return (
-    <div
-      role={msg.error ? "alert" : "status"}
-      data-app-file-status={msg.error ? "error" : "pending"}
-      className={`print:hidden fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-50 mx-auto max-w-md rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${msg.error ? "border-danger/30 bg-bg text-danger" : "border-border bg-bg text-fg"}`}
-      onClick={() => setMsg(null)}
-    >
-      {msg.text}
-    </div>
+    <>
+      {photos && (
+        <Visionneuse
+          docs={photos.docs}
+          at={photos.at}
+          onAt={(at) => setPhotos(at === null ? null : { ...photos, at })}
+        />
+      )}
+      {msg && (
+        <div
+          role={msg.error ? "alert" : "status"}
+          data-app-file-status={msg.error ? "error" : "pending"}
+          className={`print:hidden fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-50 mx-auto max-w-md rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${msg.error ? "border-danger/30 bg-bg text-danger" : "border-border bg-bg text-fg"}`}
+          onClick={() => setMsg(null)}
+        >
+          {msg.text}
+        </div>
+      )}
+    </>
   );
 }
