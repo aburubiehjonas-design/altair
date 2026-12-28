@@ -43,7 +43,14 @@ export const SENTIMENT_LABEL: Record<Sentiment, string> = { negatif: "Négatif",
 /** Un avis négatif sans réponse depuis plus de ce délai est signalé. */
 export const REPLY_DELAY_DAYS = 2;
 
-export type ReviewLite = { rating: number; reviewedOn: string; repliedAt: Date | null; source: string };
+export type ReviewLite = {
+  rating: number;
+  reviewedOn: string;
+  repliedAt: Date | null;
+  source: string;
+  /** Avis supprimé chez Google : personne ne peut plus y répondre (C04-392). */
+  gone?: boolean;
+};
 
 const avg = (xs: number[]) =>
   xs.length ? new D(xs.reduce((t, x) => t + x, 0)).div(xs.length).toDecimalPlaces(1).toFixed(1) : null;
@@ -59,6 +66,7 @@ export function reviewStats(reviews: ReviewLite[], today: string) {
   const recent = reviews.filter((r) => r.reviewedOn > since90).map((r) => r.rating);
   const before = reviews.filter((r) => r.reviewedOn > since180 && r.reviewedOn <= since90).map((r) => r.rating);
   const replied = reviews.filter((r) => r.repliedAt).length;
+  const waiting = reviews.filter((r) => !r.repliedAt && !r.gone);
   const limit = addDays(today, -REPLY_DELAY_DAYS);
   const bySource = REVIEW_SOURCES.map((s) => {
     const xs = reviews.filter((r) => r.source === s.code).map((r) => r.rating);
@@ -69,8 +77,9 @@ export function reviewStats(reviews: ReviewLite[], today: string) {
     average: avg(ratings),
     distribution: dist,
     responseRatePct: reviews.length ? Math.round((replied / reviews.length) * 100) : null,
-    unanswered: reviews.filter((r) => !r.repliedAt).length,
-    lateNegative: reviews.filter((r) => !r.repliedAt && r.rating <= 2 && r.reviewedOn <= limit).length,
+    replied,
+    unanswered: waiting.length,
+    lateNegative: waiting.filter((r) => r.rating <= 2 && r.reviewedOn <= limit).length,
     average90: avg(recent),
     averagePrevious90: avg(before),
     count90: recent.length,
