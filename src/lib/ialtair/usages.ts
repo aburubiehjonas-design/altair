@@ -134,6 +134,27 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 150.
+  {
+    si: [
+      mots(
+        "(?:quels? salaires?|combien|quelle paie|a combien) (?:\\w+ ){0,4}(?:proposer|payer|paie|paye|offrir|donner)|salaire (?:\\w+ )?(?:conseille|minimum|minimal|de depart)|grille des salaires|minimum (?:pour|d) un",
+      ),
+      mots(
+        "(?:un|une|d un|d une|a un|a une) (?:nouveau |nouvelle |futur |future )?(?:cuisini\\w+|chef|cheffe|serveu\\w+|commis|plongeu\\w+|barman|barmaid|second|patissi\\w+|pizzaiolo|runner|receptionniste|manager)|(?:salaires?|grille) (?:\\w+ )?(?:cuisini\\w+|chef|serveu\\w+|commis|plongeu\\w+|barman)",
+      ),
+    ],
+    sauf: mots(
+      "heures?|extra|apprentie?|stagiaire|retard|acompte|amende|casse\\w*|ce mois|hier|semaine|dernier|facture",
+    ),
+    dit: {
+      titre: "Quel salaire proposer",
+      texte:
+        "Jamais moins que le SMIC, ni que le minimum de la convention des hôtels, cafés et restaurants pour son niveau et son échelon : une personne qualifiée est au-dessus du bas de la grille. Regardez les offres d'emploi du même poste dans votre quartier, et ce que gagne déjà votre équipe, pour rester juste. Comptez les cotisations, les repas et les heures supplémentaires dans votre budget. Demandez-moi « Combien coûte un salarié à 2 200 € brut ? » pour voir le coût. Je ne donne pas la paie d'une personne de l'équipe.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
   // Relecture du 28/12 (CA15-254).
   {
     si: [

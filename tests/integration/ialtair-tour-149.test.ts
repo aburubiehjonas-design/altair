@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves du tour 149. */
+/** IA.LTAIR : questions neuves des tours 149 et 150. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -156,6 +156,31 @@ describe("tour 149", () => {
     const b = await dire("Le boucher a changé ses prix ?");
     expect(b.texte).toContain("chez Boucherie Essai");
   });
+});
+
+describe("tour 150", () => {
+  it.each([
+    [["Je peux m'offrir un nouveau four à 4000 € ?"], /Trésorerie/],
+    [["Je peux m'offrir un nouveau four à 4000 € ?", "et en leasing ?"], /matériel en plusieurs fois/],
+    [["Le chef part en vacances, qui le remplace ?"], /Trouver un remplaçant/],
+    [["Ça coûte combien une heure de cuisinier ?", "avec les charges ?"], /heure de travail/],
+    [["Un inspecteur du travail est là", "il demande les plannings"], /Contrôle du travail/],
+    [["Le nouveau serveur est nul"], /pas au niveau/],
+    [["Je veux augmenter mes prix de 1 €"], /Changer un prix/],
+    [["Un salarié a cassé le mixeur"], /Casse ou perte/],
+    [["Est-ce que je peux me payer un salarié en plus à 1800 euros ?"], /Ventes pour financer/],
+    [["Un salarié a cassé un verre", "je lui fais payer ?"], /Casse ou perte/],
+    [["J'ai une amende à payer"], /amende/],
+    [["Je veux recruter un cuisinier", "à combien je le paie ?"], /Quel salaire proposer/],
+    [["Le congélateur a dégivré cette nuit", "la viande est encore froide"], /Que jeter/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+  it("compare les heures d'une personne à son contrat", async () => {
+    const b = await dire("Combien d'heures Oscar a fait cette semaine ?", "c'est plus que son contrat ?");
+    expect(b.titre).toMatch(/Heures supplémentaires/);
+    expect(b.texte).toContain("Oscar");
+  });
+  it("ne donne pas la paie d'une personne de l'équipe", async () =>
+    expect((await dire("Combien je paie Oscar ?")).titre).not.toMatch(/Quel salaire proposer/));
 });
 
 describe("retours de la relecture (CA15-254)", () => {

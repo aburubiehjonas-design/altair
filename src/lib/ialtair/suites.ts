@@ -197,6 +197,21 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Tour 150. « Combien d'heures Yanis a fait ? », puis « c'est plus que son contrat ? » : ses heures supplémentaires.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:c est |ca fait |il est |elle est |il a fait |elle a fait )?(?:plus|au dessus|en plus|conforme|bien) (?:que |de |a |dans )(?:son |le )contrat|(?:il |elle )(?:a )?depasse(?: son contrat)?",
+    ),
+    apres: ["absences", "personnel"],
+    question: (a) => {
+      const q = `${a.question} ${a.derniere ?? ""}`;
+      const nom =
+        /(?<= |^)heures (?:de |d |qu a fait |a fait )?(?!(?:sup|de|du|des|par|a|ce|cette)(?= |$))([a-z]{3,})(?= |$)/.exec(
+          q,
+        )?.[1];
+      return nom ? `heures supplementaires de ${nom} ${a.quand}`.trim() : null;
+    },
+  },
   // Tour 148. « Combien je perds avec les pertes ? », puis « sur quel produit ? » : ce qui a été jeté.
   {
     mots: seule("(?:et )?(?:sur |de |d )?(?:quels?|lesquels?|quoi)(?: produits?| aliments?)?(?: surtout| le plus)?"),
@@ -3856,7 +3871,8 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:est ce que )?(?:je |on )(?:dois |doit |peux |peut )?(?:lui |leur )?(?:offrir|offre|faire payer|facturer|rembourser|fais payer)(?: (?:le |tout le |son )?(?:repas|plat|note|addition))?",
     ),
-    dite: /(?<= |^)(?:cheveux?|poils?|insecte|mouche|cafard|verre|plastique|froid|brulee?|crue?|pas cuite?)(?= |$)/,
+    // « Un salarié a cassé un verre », puis « je lui fais payer ? » : la casse, plus bas (tour 150).
+    dite: /^(?!.*(?:casse|abime|perdu) (?:un |le |des |mon )).*(?<= |^)(?:cheveux?|poils?|insecte|mouche|cafard|verre|plastique|froid|brulee?|crue?|pas cuite?)(?= |$)/,
     question: "un plat rate je dois offrir le repas au client",
   },
   // « Une cliente a trouvé un cheveu », puis « je lui offre le dessert ? ».
@@ -8173,6 +8189,47 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?=.*(?<= |^)(?:viandes?|poissons?|poulets?|volailles?|produits?|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau)(?= |$)).*(?<= |^)(?:sent|sentent|odeur|pue|douteu\w+|bizarre|couleur)(?= |$)/,
     question: "cuire quand meme un produit douteux",
+  },
+  // Tour 150. « Je peux m'offrir un four ? », puis « et en leasing ? ».
+  {
+    mots: seule(
+      "(?:en |par |avec un |un )?(?:leasing|location|credit bail|credit|plusieurs fois|louant)(?: c est (?:mieux|possible))?",
+    ),
+    dite: /(?<= |^)(?:acheter|achete|offrir|payer|moyens)(?= |$).*(?:\d|four|frigo|machine|camion|scooter|materiel)/,
+    question: "je peux prendre un materiel en leasing",
+  },
+  {
+    mots: seule("(?:avec |sans |hors )(?:les |mes )?(?:charges|cotisations)(?: (?:comprises?|sociales|patronales))?"),
+    dite: /(?=.*(?<= |^)heure(?= |$)).*(?<= |^)cou(?:te|tent|t)(?= |$)/,
+    question: "combien coute une heure de travail avec les charges",
+  },
+  {
+    mots: seule(
+      "(?:il |elle |l inspecteur )?(?:demande|veut|reclame|regarde|exige)(?: (?:a voir|voir))? (?:les |mes |nos |des |le |la )?(?:plannings?|contrats?|registres?|papiers?|documents?|bulletins?|heures?|horaires?|fiches? de paie)(?: .+)?",
+    ),
+    dite: /(?<= |^)(?:inspecteur|inspectrice|inspection|controle)(?: \w+)? (?:du |de )(?:travail|l urssaf)(?= |$)/,
+    question: "montrer les plannings a l inspecteur du travail",
+  },
+  {
+    mots: seule(
+      "(?:je (?:peux |dois )?)?(?:le |la |lui |leur )?(?:fais |faire )?(?:payer?|rembourser?|retirer?)(?: (?:sur sa paie|la casse|de son salaire|ca))?|qui paie|c est (?:a lui|a moi) de payer",
+    ),
+    dite: /(?=.*(?<= |^)(?:salariee?|serveu\w+|cuisini\w+|commis|plongeu\w+|employee?|chef|barman|extra|apprentie?)(?= |$)).*(?<= |^)(?:casse|abime|perdu|detruit|bousille)(?= |$)/,
+    question: "faire payer la casse a un salarie",
+  },
+  {
+    mots: seule(
+      "(?:a )?combien (?:je )?(?:le |la |lui )?(?:paie|paye|payer|donne|donner|propose|proposer)(?: je)?|(?:a )?quel salaire|(?:je )?(?:le |la )?paie combien",
+    ),
+    dite: /(?<= |^)(?:embaucher?|recruter?|cherche|prendre) (?:un |une )(?:nouveau |nouvelle )?(?:cuisini\w+|chef|cheffe|serveu\w+|commis|plongeu\w+|barman|barmaid|second|patissi\w+|pizzaiolo|salariee?|manager)(?= |$)/,
+    question: "quel salaire proposer a un cuisinier",
+  },
+  {
+    mots: seule(
+      "(?:la |le |les |l )?(?:viandes?|poissons?|poulets?|produits?|tout|c)(?: est| sont| etait)? (?:encore |toujours |tout )*(?:froide?s?|frais|fraiche?s?|dure?s?|congelee?s?|gelee?s?|molle?s?|mou|decongelee?s?)(?: .+)?",
+    ),
+    dite: /(?=.*(?<= |^)(?:congelateurs?|congelo|frigos?|chambre froide)(?= |$)).*(?<= |^)(?:degivre\w*|panne|arrete\w*|coupe\w*|eteint\w*|lache|marche|decongel\w*)(?= |$)/,
+    question: "je jette tout ce qu il y a dans le frigo",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
