@@ -18,7 +18,8 @@ describe("aide : la règle demandée", () => {
     ["quand est ce que je paye l'urssaf", "le 15 au plus tard"],
     // Tour 148 : les règles que IA.LTAIR n'avait pas.
     ["produit qui a dépassé sa date d'un jour", "À consommer jusqu'au"],
-    ["les gants sont obligatoires", "Aucune règle"],
+    // Service-Public, F32189, lu le 28/12/2026 : « porter des gants lors de la préparation ou du service ».
+    ["les gants sont obligatoires", "Service-Public demande"],
     ["origine des viandes obligatoire", "volaille"],
     ["quand mettre le logo fait maison", "produits crus"],
     ["extincteur vérification", "3 ans"],

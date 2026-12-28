@@ -107,3 +107,15 @@ it("les nettoyages d'une semaine ou d'un mois, et la température de l'huile (C0
   expect(huile.texte).toContain("180 °C");
   expect((await lire("L'huile est à quel taux ?")).titre).toBe("Huile de friture");
 });
+
+it.each([
+  ["J'ai coupé un poulet cru sur la planche à légumes", "Du cru au contact d'un aliment prêt à manger"],
+  ["J'ai utilisé le même couteau pour le poulet et la salade", "Du cru au contact d'un aliment prêt à manger"],
+  ["Quelle couleur de planche pour le poisson ?", "Une planche par type de produit"],
+  ["Faut-il porter des gants en cuisine ?", "Les gants en cuisine"],
+  ["Je me suis coupé, je peux cuisiner ?", "Cuisiner avec une plaie"],
+  ["Comment laver la salade ?", "Laver les légumes et les salades"],
+  ["Le vinaigre peut remplacer le désinfectant ?", "Nettoyer, puis désinfecter"],
+])("les gestes d'hygiène de base (C01-512) : %s", async (q, titre) => {
+  expect((await repondre(A.ctx, q, vue, null, new Date("2026-12-28T10:00:00Z"))).blocs[0]!.titre).toBe(titre);
+});

@@ -114,6 +114,13 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["Quel lot de steak haché j'ai utilisé hier ?", "quels lots de steak hache a t on recus"],
     ["La friteuse a été dégraissée quand ?", "quand la friteuse a ete nettoyee"],
     ["Quelle action corrective pour un frigo à 8 degrés ?", "mon frigo est a 8 degres"],
+    ["j ai utilise le meme couteau pour le poulet et la salade", "la viande crue a touche la salade"],
+    ["combien de temps en liaison chaude", "a quelle temperature garder un plat chaud"],
+    ["quelle date je mets sur la sauce maison", "combien de temps se garde une sauce maison"],
+    ["montre moi les ecarts de la semaine derniere", "combien d ecarts la semaine derniere"],
+    ["la derniere analyse de l eau", "les dernieres analyses"],
+    ["la prochaine analyse de l eau", "quand est la prochaine analyse"],
+    ["qui doit faire les releves", "combien de releves par jour"],
     ["quelles temperatures ont ete oubliees cette semaine", "on a oublie les releves cette semaine"],
     ["la sonde affiche n importe quoi", "la sonde est fausse"],
     ["est ce que tout est fait pour ce soir", "que reste t il a faire en haccp aujourd hui"],
@@ -130,7 +137,7 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["il manque quoi dans le dossier", "on est pret pour un controle"],
     ["combien d etiquettes aujourd hui", "les etiquettes faites aujourd hui"],
     ["on a des allergenes dans le menu", "la liste des allergenes"],
-  ])("tours 119 à 132 (C01-458 à C01-511) : %s", (q, attendu) => {
+  ])("tours 119 à 133 (C01-458 à C01-513) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();

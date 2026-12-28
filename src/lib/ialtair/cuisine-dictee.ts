@@ -7,6 +7,33 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 133 : la consigne ou le registre existait, la question donnait les charges, les points de gestion ou rien (C01-513).
+  [
+    /^(?:j ai |on a |il a )(?:utilise|pris|garde) (?:le |la )?meme (?:couteau|planche|pince) pour (?:le |la |les )(?:poulet|volaille|viande|poisson)(?: crue?)? et (?:le |la |les )(?:salades?|legumes?|crudites?|pain|fromages?|dessert)$/,
+    () => "la viande crue a touche la salade",
+  ],
+  [
+    /^(?:a )?(?:quelle )?(?:temperature )?(?:combien de temps en |de |en |pour )?(?:la |le |un |une )?(?:liaison chaude|bain marie)(?: a quelle temperature| combien de degres)?$/,
+    () => "a quelle temperature garder un plat chaud",
+  ],
+  [
+    /^(?:combien de (?:jours?|temps) (?:pour |se garde |je garde |garder )(?:la |le |une? )?|quelle (?:date|dlc) (?:je mets?|mettre|on met) (?:sur|pour) (?:la |le |une? |ma )?|quelle dlc pour (?:la |le |une? |ma )?)([a-z]+) maison$/,
+    (m) => `combien de temps se garde une ${m[1]} maison`,
+  ],
+  [
+    new RegExp(
+      `^(?:(?:montre|donne|affiche)(?: moi)? |liste )?(?:quels |les |des )?ecarts (?:(?:notes?|constates?|releves?) )?(?:de |d )?(${QUAND.slice(1, -1)})$`,
+    ),
+    (m) => `combien d ecarts ${m[1]}`,
+  ],
+  [
+    /^(?:(?:la |les |quand (?:est |a eu lieu )?(?:la )?)?(derniere?s?|prochaine?) )?(?:l )?analyses? (?:de l eau|d eau|de surfaces?)$/,
+    (m) => (m[1]?.startsWith("proch") ? "quand est la prochaine analyse" : "les dernieres analyses"),
+  ],
+  [
+    /^(?:a quelles? heures? (?:faut il |il faut |on doit |je dois |est ce qu on doit )?|qui (?:doit|peut) )(?:faire|prendre|relever|noter) les (?:releves?|temperatures?)(?: de temperatures?)?$/,
+    () => "combien de releves par jour",
+  ],
   // Tour 132 : ces questions donnaient les ventes, les tâches du jour ou « je n'ai pas compris » (C01-510).
   [
     /^(?:(?:quels? |quelles? |les |combien de )?(?:releves?(?: de temperatures?)?|temperatures?) (?:(?:ont ete|sont|etaient|on a|a t on) )?(?:oubliee?s?|manquee?s?|manquante?s?|ratee?s?|pas (?:ete )?(?:faits?|faites?|prises?|notees?))) (cette semaine|ce mois(?: ci)?|le mois dernier)$/,
