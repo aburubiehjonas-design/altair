@@ -1,5 +1,5 @@
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
-import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -400,6 +400,8 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       and(
         eq(schema.absenceRequests.organizationId, ctx.organizationId),
         inArray(schema.employees.establishmentId, allowed),
+        // Même liste que le compteur de l'accueil : sans objet après le départ (C02-286).
+        or(ne(schema.absenceRequests.status, "en_attente"), stillUseful()),
       ),
     )
     .orderBy(asc(schema.absenceRequests.startDate));
@@ -501,7 +503,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
  * Une demande faite pour des jours après le départ n'attend plus de réponse : l'accueil la réclamait encore, et l'accepter
  * posait un congé à quelqu'un qui n'est plus là. Pour des jours d'avant le départ, elle compte dans la dernière paie (C08-196).
  */
-const stillUseful = () => {
+export const stillUseful = () => {
   const R = schema.absenceRequests,
     E = schema.employees,
     C = schema.employeeContracts;
