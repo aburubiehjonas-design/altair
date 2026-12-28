@@ -58,6 +58,25 @@ export const seesRepairCosts = (ctx: AccessContext) =>
   hasPermission(ctx, "maintenance.approve") ||
   hasPermission(ctx, "compliance.view");
 
+/** Les factures de cet établissement arrivent-elles de Pennylane ? Sans cela, rien ne se rattache tout seul (C06-287). */
+export async function invoicesArrive(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+  const C = schema.integrationConnections;
+  const [linked] = await dbx
+    .select({ id: C.id })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, organizationId),
+        eq(C.establishmentId, establishmentId),
+        eq(C.provider, "pennylane"),
+        isNotNull(C.secretEnc),
+        ne(C.status, "disabled"),
+      ),
+    )
+    .limit(1);
+  return !!linked;
+}
+
 /** Devis, factures, propositions de factures Pennylane et étape d'une panne. */
 export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
   const issue = await getIssue(ctx, issueId, dbx);
@@ -147,6 +166,8 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
   return {
     issue,
     costs,
+    /** La facture peut arriver toute seule de Pennylane. */
+    invoicesArrive: costs && (await invoicesArrive(ctx.organizationId, issue.establishmentId, dbx)),
     quotes: costs ? quotes : [],
     invoices: costs ? invoices : [],
     validated: costs ? validated : null,

@@ -55,14 +55,14 @@ export async function reviewRewritten(
   reviewId: string,
   /** `settled` : réponse écrite sur Google depuis le changement, il n'y a plus rien à revoir. */
   r: { from: number; to: number; topics: string[]; answered: boolean; settled: boolean },
-) {
+): Promise<boolean> {
   const policy = (await reputationPolicyFor({ organizationId }, [establishmentId], tx)).get(establishmentId)!;
   await tx
     .update(V)
     .set({ ruleAction: policy.levels[Number(levelOf(r.to)) as Level].action })
     .where(and(eq(V.id, reviewId), eq(V.organizationId, organizationId)));
   const lower = r.to < r.from;
-  if ((!lower && !r.topics.length) || (r.to > 3 && !r.topics.length) || r.settled) return;
+  if ((!lower && !r.topics.length) || (r.to > 3 && !r.topics.length) || r.settled) return false;
   const about = r.topics.join(", ");
   const [est] = await tx
     .select({ name: schema.establishments.name })
@@ -88,6 +88,7 @@ export async function reviewRewritten(
       establishmentId,
     },
   );
+  return people.length > 0;
 }
 
 /** Google peut mettre un moment à montrer une réponse : rien n'est conclu pendant la première heure. */

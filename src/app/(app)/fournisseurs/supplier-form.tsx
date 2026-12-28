@@ -121,7 +121,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         <div>
           <Label
             htmlFor="s-lead"
-            aide="Le nombre de jours entre votre commande et la livraison. 1 : livré le lendemain."
+            aide="Le nombre de jours entre votre commande et la livraison. 0 : livré le jour même. 1 : livré le lendemain."
           >
             Livraison sous (jours)
           </Label>

@@ -22,7 +22,11 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { NotLinked, oneEstablishment } from "@/components/social/network-views";
-import { replyCommentAction, saveCompetitorsAction } from "@/app/(app)/reseaux-sociaux/engagement-actions";
+import {
+  commentAsideAction,
+  replyCommentAction,
+  saveCompetitorsAction,
+} from "@/app/(app)/reseaux-sociaux/engagement-actions";
 
 type Session = Awaited<ReturnType<typeof requirePage>>;
 type SP = Record<string, string | string[] | undefined>;
@@ -30,6 +34,8 @@ const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook:
 const area = "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const dash = "—";
 const fmt = (n: number | null) => (n === null ? dash : new Intl.NumberFormat("fr-FR").format(n));
+/** Rien à faire : la page a répondu, ou une personne a noté qu'il n'y a pas de réponse à écrire. */
+const done = (c: { answered: boolean; setAside: boolean }) => c.answered || c.setAside;
 const when = (iso: string) => {
   const d = new Date(iso);
   return `${parisDay(d).split("-").reverse().join("/")} ${parisTime(d)}`;
@@ -90,15 +96,15 @@ async function CommentList({
               {r.toAnswer
                 ? `${r.toAnswer} sans réponse`
                 : r.posts.some((p) => p.more)
-                  ? "Commentaires récents répondus"
-                  : "Tout est répondu"}
+                  ? "Commentaires récents réglés"
+                  : "Tout est réglé"}
             </Badge>
           )}
           <Link
             href={`/${network}/commentaires?e=${establishmentId}${showAll ? "" : "&tous=1"}`}
             className="text-accent underline"
           >
-            {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà répondus"}
+            {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà réglés"}
           </Link>
         </div>
       )}
@@ -127,7 +133,7 @@ async function CommentList({
       )}
       <div className="grid gap-4">
         {r?.posts
-          .filter((p) => p.comments.some((c) => showAll || !c.answered))
+          .filter((p) => p.comments.some((c) => showAll || !done(c)))
           .map((p) => (
             <Card key={`${p.postId}-${p.network}`} data-comment-post={p.postId}>
               <CardTitle
@@ -139,7 +145,7 @@ async function CommentList({
               </CardTitle>
               <ul className="divide-y divide-border">
                 {p.comments
-                  .filter((c) => showAll || !c.answered)
+                  .filter((c) => showAll || !done(c))
                   .map((c) => (
                     <li key={c.id} className="py-3 text-sm" data-comment={c.id}>
                       <p className="flex flex-wrap items-center gap-2">
@@ -148,6 +154,7 @@ async function CommentList({
                         </span>
                         <span className="text-xs text-muted">{when(c.createdAt)}</span>
                         {c.answered && <Badge tone="success">Répondu</Badge>}
+                        {!c.answered && c.setAside && <Badge>Pas de réponse à faire</Badge>}
                       </p>
                       <p dir="auto" className="mt-1 whitespace-pre-line">
                         {c.text}
@@ -185,6 +192,21 @@ async function CommentList({
                             />
                           </ActionForm>
                         </details>
+                      )}
+                      {manage && !c.answered && (
+                        <ActionForm
+                          action={commentAsideAction}
+                          hidden={{
+                            postId: p.postId,
+                            network: p.network,
+                            commentId: c.id,
+                            aside: c.setAside ? "" : "1",
+                          }}
+                          submit={c.setAside ? "Remettre à répondre" : "Pas besoin de répondre"}
+                          pending="…"
+                          className="mt-1"
+                          buttonClass="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-2 disabled:opacity-50 lg:min-h-0"
+                        />
                       )}
                     </li>
                   ))}

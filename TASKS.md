@@ -2,10 +2,17 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.15260.0 (audit 360°, chantier 20, tours 75 à 80) : AltairPDF, pages écrites comme on les dit, « Caviarder » contrôlé sur 1 593 mots et montants de documents publics, fausse alerte « écriture non lue » retirée traces d'auteur, signatures et calques contrôlés sur documents publics (CA20-203 à CA20-209 ; CA20-205 reste ouvert : durée de « Caviarder » sur une page avec image).
+- [x] v0.15260.0 (audit 360°, chantier 20, tours 75 à 81) : AltairPDF, pages écrites comme on les dit, « Caviarder » contrôlé sur 1 593 mots et montants de documents publics, fausse alerte « écriture non lue » retirée traces d'auteur, signatures et calques contrôlés sur documents publics (CA20-203 à CA20-210 ; CA20-205 reste ouvert : durée de « Caviarder » sur une page avec image).
+- [x] Audit 360°, chantier 06 Sécurité, tours 117 à 119 (v0.3023.0) : factures redatées, remises rendues, promesse Pennylane, lignes remises en double (C06-285 à C06-289).
+- [x] Audit 360°, chantier 08, tours 121 à 123 (v0.3028.0) : fautes de frappe dans les petits mots, « eau » dans la recherche rapide (C08-278, C08-279).
+- [x] Audit 360°, chantier 06 Sécurité, tours 120 à 122 (v0.3029.0) : photos de panne, dossier de contrôle, document unique modifié à deux (C06-290 à C06-295).
 - [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
 - [x] v0.3012.0 : aide, tours 126 à 128 (4 guides, 120 questions rejouées, réponses « pas dans ALTAIR »).
 - [x] Audit 360°, chantier 08, tours 118 à 120 (v0.3017.0) : mots de stage, de congés, d'impôts locaux et de groupes dans la recherche (C08-277).
+- [x] Audit 360°, chantier 04 Marketing, tours 102 à 104 (v0.3018.0) : publications automatiques arrêtées dites (auteur parti, photos épuisées), autorisation Facebook sur l'accueil (C04-357 à C04-360).
+- [x] v0.3019.0 : Achats, tours 90 et 91 de l'audit 360° (C03-369 à C03-371)
+- [x] v0.3024.0 : aide, tours 129 à 131 (6 guides, 130 questions rejouées, 18 écrans de Mon espace comparés à leur aide).
+- [x] v0.3026.0 (audit 360°, chantier 11, tours 116 et 117) : nom de la fiche dans l'onglet du navigateur (C11-158), page Réservations qui ne saute plus sur téléphone (C11-159).
 - [x] Audit 360°, chantier 06 Sécurité, tours 111 à 113 (v0.2990.0) : travaux au registre de sécurité, qui fait quoi en cas d'incendie, registre en PDF complété (C06-281, C06-282).
 - [x] Audit 360°, chantier 08, tours 115 à 117 (v0.2992.0) : « ma photo », « mon téléphone », « mon accueil » dans la recherche, mots d'urgence isolés et 3114 (C08-276, CA08-03).
 - [x] v0.2995.0 (audit 360°, chantier 11, tours 112 et 113) : élément choisi au clavier toujours visible dans les onglets et tableaux qui défilent (C11-156, C11-157).
@@ -877,6 +884,8 @@
 - [x] v0.2993.0 : Audit 360°, chantier 16, notifications, tours 148 à 150 : rappel d'abonnement déjà réglé, réservation modifiée avant sa confirmation, planning d'une semaine finie (C16-290 à C16-292).
 - [ ] Audit 360°, chantier 16, notifications, tours 151 à 153 : durées de conservation en fin de mois, année des échéances RH, écart « nuisibles » rouvert le lendemain (C16-293 à C16-295).
 - [ ] Audit 360°, chantier 16, notifications, tours 154 à 156 : modules changés annoncés au salarié, une seule alerte pour plusieurs photos Google refusées, précisions sur une panne non empilées (C16-296 à C16-298).
+- [ ] Audit 360°, chantier 16, notifications, tours 157 à 159 : un avis client annoncé une seule fois, rappels automatiques réunis sur le téléphone, jours de pointage corrigés réunis (C16-299 à C16-301).
+- [ ] Audit 360°, chantier 16, notifications, tours 160 à 162 : la page ouverte par une notification montre l'élément dont elle parle (C16-302 à C16-305).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).

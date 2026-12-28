@@ -8,6 +8,7 @@ import {
   copyPostToEstablishments,
   replyToPostComment,
   saveCompetitors,
+  setCommentAside,
 } from "@/lib/services/marketing/social-engagement";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -38,6 +39,25 @@ export async function replyCommentAction(_p: FormState, f: FormData): Promise<Fo
   }
   refresh();
   return { status: "success", message: "Réponse publiée sous le commentaire." };
+}
+
+/** « Pas besoin de répondre », et son retour. */
+export async function commentAsideAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  const aside = str(f, "aside") === "1";
+  try {
+    await setCommentAside(s.ctx, {
+      postId: str(f, "postId"),
+      network: str(f, "network"),
+      commentId: str(f, "commentId"),
+      aside,
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: aside ? "Commentaire mis de côté." : "Commentaire remis à répondre." };
 }
 
 export async function copyPostAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1,5 +1,5 @@
 import { anyUuid } from "@/lib/db/uuid-list";
-import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
+import { PHOTO_LIBRARY_MAX, PICKER_MAX } from "@/lib/social/photo-order";
 import { eq, and, inArray, isNotNull, sql, isNull, ne, or, asc, notInArray } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -157,6 +157,53 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     };
   });
   return { photos, unused: photos.filter((p) => !p.posts).length };
+}
+
+/** Photos proposées pour une actualité écrite à la main, les dernières ajoutées d'abord. `wanted` : photo demandée, proposée même ancienne. */
+export async function googlePostPhotos(
+  ctx: AccessContext,
+  establishmentId: string,
+  wanted: string | null = null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reviews.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const all = await photoQueue(ctx.organizationId, establishmentId, dbx, {
+    unusedOnly: false,
+    limit: PHOTO_LIBRARY_MAX,
+  });
+  const photos = all
+    .toSorted(
+      (a, b) => Number(b.id === wanted) - Number(a.id === wanted) || b.createdAt.getTime() - a.createdAt.getTime(),
+    )
+    .slice(0, PICKER_MAX)
+    .map((p) => ({ id: p.id, title: p.title }));
+  return { photos, total: all.length };
+}
+
+/** Photo choisie par la personne : de ce restaurant (ou commune), pas retirée, et acceptée par Google. */
+export async function chosenPhoto(organizationId: string, establishmentId: string, mediaId: string, dbx: DB) {
+  const [m] = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(mediaId)
+    ? await dbx
+        .select({ id: M.id })
+        .from(M)
+        .where(
+          and(
+            eq(M.id, mediaId),
+            eq(M.organizationId, organizationId),
+            isNull(M.archivedAt),
+            ne(M.source, "produit"),
+            or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
+          ),
+        )
+    : [];
+  if (!m) throw new GooglePostError("Cette photo n'est plus disponible : choisissez-en une autre.");
+  const image = await photoImage(organizationId, m.id, dbx);
+  if (!image)
+    throw new GooglePostError(
+      "Google refuse cette photo : trop petite (moins de 250 pixels) ou incomplète. Rien n'est enregistré.",
+    );
+  return { photoMediaId: m.id, image: image.data, imageMime: image.mime };
 }
 
 /** L'image d'une photo ne change jamais : la réponse est gardée, au lieu de décoder trois photos à chaque ouverture. */

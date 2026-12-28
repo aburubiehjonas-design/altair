@@ -73,4 +73,16 @@ describe("saisie gardée sans réseau par un autre compte", () => {
     expect(refused).toMatchObject({ ok: false, retry: false });
     expect(refused.other).toBeUndefined();
   });
+  it("mesure hors plage prise sans réseau : l'envoi le dit, même si la première réponse s'est perdue (tour 153)", async () => {
+    session.ctx = A.ctx;
+    const b = batch();
+    const chaud = { ...b, entries: [{ ...b.entries[0]!, temperature: "9", clientRef: randomUUID() }] };
+    expect(await syncOfflineReadingsAction(chaud)).toMatchObject({ ok: true, nonConform: 1 });
+    expect(await syncOfflineReadingsAction(chaud)).toMatchObject({ ok: true, nonConform: 1 });
+    const rows = await db
+      .select()
+      .from(schema.temperatureReadings)
+      .where(eq(schema.temperatureReadings.clientRef, chaud.entries[0]!.clientRef));
+    expect(rows).toHaveLength(1);
+  });
 });

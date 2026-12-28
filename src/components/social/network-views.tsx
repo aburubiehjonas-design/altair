@@ -440,7 +440,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           <CardTitle>Publier automatiquement</CardTitle>
           <p className="mb-3 text-sm">
             {auto.enabled
-              ? auto.requireApproval
+              ? auto.requireApproval || auto.approvalForced
                 ? "Activé : ALTAIR prépare, vous validez."
                 : "Activé : les publications partent sans validation."
               : "Désactivé : rien ne part tout seul."}
@@ -1150,10 +1150,14 @@ async function FacebookReviewList({ s, establishmentId }: { s: Session; establis
                       ) : x.type === "negative" ? (
                         <Badge tone="danger">Ne recommande pas</Badge>
                       ) : null}
-                      {x.rating !== null && <span>{"★".repeat(x.rating)}</span>}
+                      {x.rating !== null && (
+                        <span role="img" aria-label={`${x.rating} sur 5`}>
+                          {"★".repeat(x.rating)}
+                        </span>
+                      )}
                       <span className="text-xs text-muted">{day(x.createdAt)}</span>
                     </p>
-                    <p className="mt-1 whitespace-pre-line">
+                    <p dir="auto" className="mt-1 whitespace-pre-line">
                       {x.text ?? <span className="text-muted">Sans texte</span>}
                     </p>
                   </li>
