@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -30,6 +31,8 @@ export async function saveExpressCountAction(_p: ExpressState, f: FormData): Pro
       console.error("[inventaire express]", e);
       return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
     }
+    // Le bouton retour montre la liste gardée par le navigateur : sans ceci, elle ignore ce qui vient d'être créé (C11-165).
+    revalidatePath("/stocks", "layout");
     redirect(`/stocks/inventaires/express?e=${encodeURIComponent(est)}&fait=1`);
   });
 }
