@@ -48,6 +48,17 @@ describe("mise en page au point près", () => {
       await renderExportPdf(table(pleine, { note, title: "Mercuriale ".repeat(30) })),
     );
   });
+  it("mercuriale : fournisseur répété, textes au bord de leur colonne, saut de page au milieu d'une ligne haute", async () => {
+    const mots = (n: number) => Array.from({ length: n }, (_, i) => `m${i}`).join(" ");
+    // Des noms de toutes les longueurs : le retour à la ligne tombe juste avant, juste sur et juste après le bord.
+    const l = Array.from({ length: 34 }, (_, i) => [
+      i < 3 ? `Fictif ${"Primeurs du Marché ".repeat(4)}` : "x".repeat(20 + i),
+      mots(i),
+      i % 5 ? `${i}` : "Donnée manquante",
+      "1".repeat(i),
+    ]);
+    await fige("dessin-mercuriale-bords.txt", await renderExportPdf(table(l, { note: mots(90) })));
+  });
   it("planning du mois : signatures, images et règles de paie", async () => {
     const signe = (png: Uint8Array | null, n: number): MonthGridSignature => ({
       status: "signe",
@@ -60,12 +71,13 @@ describe("mise en page au point près", () => {
     const signatures = [
       signe(testPng(300, 60), 1),
       signe(testPng(40, 200), 3),
-      etat("partiel", "3 jours sur 5"),
+      etat("partiel", "3 jours signés sur 5, reste la dernière semaine"),
       etat("a_resigner", "x"),
       etat("non_signe", "x"),
       etat("aucun", "x"),
     ];
-    const mois: MonthGridInput = {
+    const codes = ["work", "conge_paye", "accident_trajet", "off", "recup_bande", "evenement_familial"];
+    const mois = (nombre: number): MonthGridInput => ({
       establishment: "Brasserie Fictive",
       monthLabel: "novembre 2026",
       status: "Publié",
@@ -74,18 +86,18 @@ describe("mise en page au point près", () => {
       groups: [
         {
           name: "Salle",
-          rows: signatures.map((signature, i) => ({
-            name: `Fictif Personne${i}`,
+          rows: Array.from({ length: nombre }, (_, i) => ({
+            name: `Fictif ${"Personne".repeat(1 + (i % 6))}${i}`,
             contract: "35h",
-            cells: days.map(() => ({ text: "7h", style: "work" })),
+            cells: days.map((_, j) => ({ text: "7h", style: codes[j % codes.length]! })),
             hours: "196h",
             workedDays: 28,
-            signature,
+            signature: signatures[i % signatures.length],
           })),
         },
       ],
       totalHours: "1176h",
-    };
-    await fige("dessin-planning-du-mois.txt", await renderMonthPlanningPdf(mois), 2);
+    });
+    await fige("dessin-planning-du-mois.txt", await renderMonthPlanningPdf(mois(18)), 2);
   });
 });
