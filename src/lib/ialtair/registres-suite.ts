@@ -92,6 +92,9 @@ function suiteSansRegistre(texte: string, avant: string): string | null {
       return "quand changer l huile de friteuse";
     return null;
   }
+  // Après la liste des produits rappelés : la consigne du rappel, jamais les tâches du jour (C01-455).
+  if (/(?<= |^)rappel(?:s|ee?s?)?(?= |$)/.test(avant))
+    return QUE_FAIRE.test(texte) ? "que faire d un lot rappele" : null;
   if (/(?<= |^)(?:deratis\w*|nuisibles?)(?= |$)/.test(avant)) {
     if (/^(?:et )?(?:(?:c est quoi|quel est) )?(?:son|leur|le) (?:telephone|numero|contact)$/.test(texte))
       return "le contrat nuisibles se termine quand";
@@ -270,7 +273,8 @@ export function suiteDuSite(texte: string, avant: string | null | undefined, nom
   const site = noms.find((n) => n === dit) ?? (cites.length === 1 ? cites[0]! : null);
   if (!site) return null;
   const sujet = sansSite(avant, noms);
-  const seul = /(?<= |^)(?:deratis\w*|nuisibles?|huiles?|friteuses?)(?= |$)/.test(sujet);
+  const seul =
+    /(?<= |^)(?:deratis\w*|nuisibles?|huiles?|friteuses?|(?:lots?|produits?) (?:\w+ )?rappelee?s?)(?= |$)/.test(sujet);
   if (!seul && !registreDemande(sujet) && !nommeDansRegistre(sujet) && !produitEtiquete(sujet)) return null;
   return `${sujet} a ${site}`;
 }

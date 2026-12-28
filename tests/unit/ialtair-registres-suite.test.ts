@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { enClair } from "@/lib/ialtair/cuisine-dictee";
 import { produitEtiquete, registreDemande } from "@/lib/ialtair/registres";
 import { sansSite, suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -103,4 +104,31 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
     expect(ailleurs("Quel est mon CA hier ?", "et Café Démo ?")).toBeNull();
     expect(registreDemande(sansSite("les ecarts du mois a cafe demo", noms))).toBe("ecarts");
   });
+  it.each([["Quels produits sont rappelés ?", "je fais quoi ?", "que faire d un lot rappele"]])(
+    "après un rappel, la consigne (C01-455) : %s puis %s",
+    (avant, q, attendu) => expect(suite(avant, q)).toBe(attendu),
+  );
+  it.each([
+    ["Quel est notre taux de conformité ?", "bilan"],
+    ["Combien de contrôles non conformes ce mois-ci ?", "bilan"],
+    ["Est-ce qu'on est mieux que le mois dernier en hygiène ?", "bilan"],
+    ["Quels sont les écarts les plus fréquents ?", "ecarts"],
+    ["Combien d'écarts par mois ?", "ecarts"],
+    ["On a fait combien de relevés hier ?", "releves"],
+    ["Quand est-ce qu'on a vérifié la sonde pour la dernière fois ?", "thermometres"],
+    ["Quels plats ont été mal cuits ?", "plats"],
+    ["Quelle zone n'a pas été nettoyée cette semaine ?", "oublis"],
+    ["Quelle zone n'a pas été nettoyée ?", "nettoyage"],
+    ["Mes attestations de formation hygiène expirent quand ?", "personnel"],
+  ])("tour 117 : « %s » lit le registre %s", (q, registre) => {
+    const t = normaliser(q);
+    expect(registreDemande(enClair(t, true) ?? t)).toBe(registre);
+  });
+  it.each(["Quel est le taux de TVA ?", "Combien d'écarts de caisse par mois ?", "Quels plats ont été vendus ?"])(
+    "laisse aux autres sujets : %s",
+    (q) => {
+      const t = normaliser(q);
+      expect(registreDemande(enClair(t, true) ?? t)).toBeNull();
+    },
+  );
 });
