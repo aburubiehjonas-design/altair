@@ -39,7 +39,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // Tour 132. « Combien d'additions annulées hier ? » : les annulations, et non tous les tickets.
   [
     /^(?:combien (?:de |d )|les |nombre (?:de |d ))(?:additions?|tickets?|notes?) annulee?s?( .+)?$/,
-    (m) => `annulations${m[1] ?? ""}`,
+    (m) => `annulations en caisse${m[1] ?? ""}`,
   ],
   // « Quelle quantité de viande j'ai achetée ce mois-ci ? » : les achats de ce produit, et non tous les achats.
   [

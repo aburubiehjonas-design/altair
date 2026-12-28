@@ -463,13 +463,14 @@ describe("tour 133", () => {
     [["Mon loyer va augmenter de 5 %", "ça fait combien par an ?"], /\+5/],
     [["Je veux être fermé deux semaines en août", "je préviens l'équipe quand ?"], /Annoncer une fermeture/],
     [["Un client a commandé et il est parti"], /sans payer/],
-    [["Mon cuisinier s'est coupé", "il peut reprendre ?"], /après une coupure/],
+    [["Mon cuisinier s'est coupé", "il peut reprendre ?"], /après une petite coupure/],
     [["Comment avoir plus de clients le midi ?"], /Remplir un service/],
     [["Il me faut un nouveau four", "je loue ou j'achète ?"], /Louer ou acheter/],
     [["J'ai trop de stock de vin", "je le vends comment ?"], /stock trop gros/],
     // Remarques de la relecture, CA15-237 à CA15-239.
     [["Une étagère a lâché sur l'épaule de Léa"], /bless/i],
     [["Un salarié de 17 ans peut porter combien ?"], /moins de 18 ans et les charges/],
+    [["Un mineur de 17 ans peut porter un fût ?"], /moins de 18 ans et les charges/],
     [["Combien je paye de loyer ?", "c'est trop ?"], /Charges/],
     [["Combien ont coûté les travaux ?"], /coût de vos travaux/],
     [["J'achète le saumon 18 € je le vends 32"], /Marge d'un plat/],
@@ -490,12 +491,26 @@ describe("tour 133", () => {
   it("lit « et le 1er ? » au mois d'après, à la suite d'un planning de fin de mois", async () => {
     expect(JSON.stringify(await dire("Qui travaille le 31 ?", "et le 1er ?"))).toMatch(/1er janvier|2027-01-01/);
   });
-  it("ne dit jamais de reprendre après une coupure profonde", async () => {
-    for (const qs of [
-      ["Mon commis s'est coupé profondément et il veut continuer"],
-      ["Mon cuisinier s'est coupé profondément", "il peut reprendre ?"],
-      ["Mon cuisinier s'est coupé et ça saigne beaucoup", "il peut reprendre ?"],
-    ])
-      expect((await dire(...qs)).titre).not.toMatch(/après une coupure/);
+  it.each([
+    "Mon cuisinier s'est coupé jusqu'à l'os",
+    "Mon commis s'est coupé un tendon",
+    "Le serveur s'est coupé, il faut des points de suture",
+    "Il s'est coupé le bout du doigt",
+    "Mon chef s'est coupé, ça ne s'arrête pas",
+    "Elle s'est coupée, ça coule beaucoup",
+    "Mon commis s'est coupé profondément",
+    "Mon cuisinier s'est coupé et ça saigne beaucoup",
+    "Mon cuisinier s'est brûlé avec l'huile",
+    "Mon commis s'est brûlé, il a des cloques",
+  ])("%s : les secours d'abord, et jamais « il peut reprendre » sans un médecin (CA15-240, CA15-241)", async (dite) => {
+    const seule = await dire(dite);
+    expect(seule.titre).toMatch(/coupure grave|brûlure|saigne beaucoup/i);
+    expect(seule.texte).toMatch(/le 15/);
+    for (const suite of ["il peut reprendre ?", "elle peut continuer à travailler ?"])
+      expect((await dire(dite, suite)).texte).not.toMatch(/^(?:Oui|Seulement si la plaie est petite)/);
+  });
+  it("ne prend pas une coupure d'eau ou de cheveux pour une blessure", async () => {
+    for (const q of ["L'eau s'est coupée, ça ne coule plus", "Mon serveur s'est coupé les cheveux"])
+      expect((await dire(q)).titre).not.toMatch(/coupure grave/);
   });
 });

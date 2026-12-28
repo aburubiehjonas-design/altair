@@ -124,16 +124,16 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("mineure?s?|1[4-7] ans|jeunes?"),
+      mots("mineure?s?|1[4-7] ans|jeunes?|apprentie?s?"),
       mots(
-        "charges? lourdes?|(?:port|porter|porte|soulever) (?:de |des |du |les |une )?(?:charges?|futs?|cartons?|caisses?|sacs?|casiers?|lourd)|porter combien|combien (?:de kilos )?(?:peut |pour )?(?:il |elle )?porter",
+        "charges? lourdes?|(?:port|porter|porte|soulever) (?:de |des |du |les |une |un )?(?:charges?|futs?|cartons?|caisses?|sacs?|casiers?|lourd)|porter combien|combien (?:de kilos )?(?:peut |pour )?(?:il |elle )?porter",
       ),
     ],
     sauf: mots("sociales?|combien coute|personnel"),
     dit: {
       titre: "Un jeune de moins de 18 ans et les charges lourdes",
       texte:
-        "Pas plus de 20 % de son propre poids, sauf si un médecin l'a déclaré apte à ce travail : un jeune de 60 kg ne porte donc pas plus de 12 kg. Donnez-lui un chariot, partagez les sacs et les cartons, et laissez les fûts aux adultes. Montrez-lui comment soulever en pliant les genoux.",
+        "Avant 18 ans, pas plus de 20 % de son propre poids, sauf si un médecin l'a déclaré apte à ce travail : un jeune de 60 kg ne porte donc pas plus de 12 kg. Donnez-lui un chariot, partagez les sacs et les cartons, et laissez les fûts aux adultes. Montrez-lui comment soulever en pliant les genoux.",
       source: {
         label: "Code du travail numérique, article R4153-52",
         url: "https://code.travail.gouv.fr/code-du-travail/r4153-52",
@@ -161,13 +161,30 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Le conseil de reprendre n'est donné que pour une petite coupure dite sans autre détail ; sinon, un médecin (CA15-241).
   {
-    si: [mots("reprendre|continuer|retravailler"), mots("coup(?:ure|ee?)|plaie|brulure")],
-    sauf: mots("combien|profond\\w*|saigne\\w*|saignement|grave\\w*|gross\\w*|large|tendon|sang"),
+    si: [/^reprendre le service apres une petite coupure simple$/],
     dit: {
-      titre: "Reprendre le service après une coupure",
+      titre: "Reprendre le service après une petite coupure",
       texte:
-        "Oui, si la plaie est petite, propre et ne saigne plus. Couvrez-la avec un pansement étanche de couleur vive, bleu de préférence, puis un gant changé souvent. Pas de contact avec les aliments si la plaie est infectée ou coule. Si elle est profonde, large, près d'une articulation, ou si un doigt est engourdi ou bouge mal, ne le laissez pas continuer : appelez le 15 ou allez aux urgences. Notez l'accident, même petit.",
+        "Seulement si la plaie est petite, propre et ne saigne plus. Lavez-la à l'eau et au savon, puis couvrez-la d'un pansement étanche de couleur vive et d'un gant changé souvent. Si elle est profonde, si les bords s'écartent, si le doigt est engourdi ou bouge mal, ou si ça saigne après 15 minutes d'appui, la personne arrête et voit un médecin dans les 6 heures au plus. Notez l'accident, même petit.",
+      source: {
+        label: "Ameli, coupure de la peau",
+        url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("reprendre|continuer|retravailler"),
+      mots("coup(?:ure|ee?)|entaillee?|plaies?|brul(?:ure|ee?)|cloques?|ebouillantee?|blessure|blessee?"),
+    ],
+    sauf: mots("combien|courant|electricite|gaz|eau|arret|visite|cheveux"),
+    dit: {
+      titre: "Reprendre après une blessure",
+      texte:
+        "Pas avant l'avis d'un médecin. Appelez le 15 ou le 112 si la plaie est profonde ou saigne malgré l'appui, ou si une brûlure touche le visage, le cou ou les mains. Faites remplacer la personne pour ce service, et ne la laissez pas conduire seule si elle a mal ou se sent faible. Notez l'heure, les faits et les témoins, puis déclarez l'accident du travail dans les 48 heures. À son retour, une plaie se couvre d'un pansement étanche et d'un gant.",
       certitude: "partielle",
     },
   },

@@ -7011,8 +7011,11 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:est ce que )?(?:il |elle )?(?:peut |pourra )?(?:reprendre|continuer|retravailler|revenir)(?: (?:a travailler|le travail|le service|quand))?",
     ),
-    dite: /^(?!.*(?<= )(?:profond|saigne|gross|grave|large|sang))(?=.*(?<= |^)(?:s est|a) (?:coupee?|brulee?|entaillee?)(?= |$))/,
-    question: "reprendre le service apres une coupure",
+    dite: /(?<= |^)(?:s est|vient de se|me suis|a) (?:\w+ )?(?:coupee?|couper|brulee?|bruler|entaillee?|ouverte?|tranchee?|ebouillantee?|blessee?)(?= |$)/,
+    question: (_, d) =>
+      /^(?:\w+ ){1,3}s est coupee?(?: (?:au|a la|le|la) (?:doigt|main|pouce|index))?$/.test(d)
+        ? "reprendre le service apres une petite coupure simple"
+        : "reprendre apres une blessure",
   },
   {
     mots: seule(
