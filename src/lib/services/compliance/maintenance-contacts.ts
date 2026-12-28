@@ -79,7 +79,9 @@ export async function whoToCall(
   const last = visits[0];
   // Les locaux : le plombier passé hier ne répare pas l'éclairage, chaque métier est proposé.
   const premises = isPremises({ kind: issue.equipmentKind, name: issue.equipmentName });
-  if (last?.name && !partner && !premises) add(last.name, null, `Dernier passage le ${fr(last.on)}`);
+  // Dépanneur noté sans numéro connu : la société venue la dernière fois, elle, se joint peut-être (C06-364).
+  if (last?.name && !premises && (!partner || !out.some((x) => x.phone)))
+    add(last.name, null, `Dernier passage le ${fr(last.on)}`);
   // Personne à joindre : les contacts de l'annuaire dont c'est le métier.
   if (premises || !out.some((x) => x.phone)) {
     const trades = premises ? PREMISES_TRADES : tradesForEquipment(issue.equipmentKind);

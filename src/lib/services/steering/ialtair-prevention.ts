@@ -44,9 +44,11 @@ const AUTRE_RISQUE = lire(
 const CONTENU = lire("y a t il|contient|mentionne\\w*|parle|combien de risques");
 const SECOURISTES = lire("secouristes?|sst");
 const FORMATIONS = lire(
-  "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme|extincteurs?)|habilitations? electriques?",
+  "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme|extincteurs?)|habilitations? electriques?|(?:formations?|certificats?) sst|qui (?:doit|doivent) re\\w+ (?:\\w+ ){0,3}(?:sst|secourisme)|sst (?:\\w+ ){0,3}expire\\w*",
 );
-const A_REFAIRE = lire("qui (?:doit|doivent) (?:re\\w+)|(?:a|en) (?:renouveler|retard)|perimee?s?|expiree?s?");
+const A_REFAIRE = lire(
+  "de qui (?:\\w+ ){0,3}expire\\w*|qui (?:doit|doivent) (?:re\\w+)|(?:a|en) (?:renouveler|retard)|perimee?s?|expiree?s?",
+);
 const HYGIENE = lire("hygiene|haccp|alimentaire|sanitaire");
 
 /** La question porte sur l'état du document unique, ou sur les personnes formées ; `null` pour tout le reste. */
