@@ -5,7 +5,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { concatTransformationMatrix, popGraphicsState, pushGraphicsState } from "pdf-lib";
+import { concatTransformationMatrix, PDFArray, PDFName, popGraphicsState, pushGraphicsState } from "pdf-lib";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 import { runEngine } from "./exec";
 import { openFile } from "./open-pdf";
@@ -158,6 +158,9 @@ export async function straightTexts(
         concatTransformationMatrix(cos, sin, -sin, cos, cx - cx * cos + cy * sin, cy - cx * sin - cy * cos),
       ]),
     );
+    // Contenu écrit d'un seul tenant, le cas le plus courant : pdf-lib n'enveloppe qu'une liste.
+    const whole = page.node.get(PDFName.Contents);
+    if (whole && !(page.node.Contents() instanceof PDFArray)) page.node.set(PDFName.Contents, ctx.obj([whole]));
     page.node.wrapContentStreams(start, ctx.register(ctx.contentStream([popGraphicsState()])));
     const side = Math.hypot(width, height);
     page.setMediaBox(cx - side / 2, cy - side / 2, side, side);
