@@ -600,6 +600,43 @@ export function drawnLooks(page: PDFPage, boxes: FracBox[]): (DrawnLook | null)[
   });
 }
 
+/** Emplois de chaque code d'une police : dans la ligne réécrite, et dans toute la page. */
+export interface CodeUse {
+  line: Map<string, number>;
+  page: Map<string, number>;
+}
+/**
+ * Codes que la page emploie dans la police `f` de chaque ligne : une police peut avoir deux signes pour une même lettre (petite
+ * capitale, chiffre ancien), et la ligne réécrite doit reprendre les siens.
+ */
+export function usedCodes(page: PDFPage, lines: (FracBox & { f: string })[]): CodeUse[] {
+  const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
+  const names = new Map<string, string>();
+  for (const [key] of dict?.entries() ?? []) {
+    const f = dict!.lookup(key);
+    if (f instanceof PDFDict) names.set(key.asString().slice(1), fontName(f));
+  }
+  const { box, rot } = pageView(page);
+  const byFont = new Map(lines.map((l) => [l.f, new Map<string, number>()]));
+  const uses = lines.map((l) => ({ line: new Map<string, number>(), page: byFont.get(l.f)! }));
+  const add = (m: Map<string, number>, code: string) => m.set(code, (m.get(code) ?? 0) + 1);
+  let left = MOST_COMPARED;
+  for (const { parts, font: key } of scanShows(pageContentBytes(page), pageWidths(page))) {
+    const all = byFont.get(names.get(key) ?? "");
+    if (!all) continue;
+    for (const p of parts ?? []) {
+      if (!("hex" in p) || (left -= lines.length) < 0) continue;
+      const code = p.hex.toUpperCase();
+      add(all, code);
+      const [x, y] = toShownPoint(p.x, p.y, box, rot);
+      lines.forEach((l, i) => {
+        if (l.f === names.get(key) && x > l.x && x < l.x + l.w && y > l.y && y < l.y + l.h) add(uses[i]!.line, code);
+      });
+    }
+  }
+  return uses;
+}
+
 /** Mots de la page, chacun avec le nom de sa police et son vrai cadre quand ses lettres sont dessinées. */
 export const namedWords =
   (page: PDFPage) =>

@@ -65,6 +65,8 @@ import {
   changeImages,
   dropImages,
   drawnLooks,
+  usedCodes,
+  type CodeUse,
   type DrawnLook,
   namedWords,
   type ImageChange,
@@ -903,20 +905,22 @@ async function placesOf(
   dir: string,
   p: PreparedPdf,
   replaced: Rewrite[],
-): Promise<Awaited<ReturnType<typeof sentences>> & { drawn: Map<Rewrite, DrawnLook> }> {
+): Promise<Awaited<ReturnType<typeof sentences>> & { drawn: Map<Rewrite, DrawnLook>; used: Map<Rewrite, CodeUse> }> {
   const drawn = new Map<Rewrite, DrawnLook>();
-  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map(), crowded: [], drawn };
+  const used = new Map<Rewrite, CodeUse>();
+  if (!replaced.some((e) => e.v)) return { pushes: [], places: new Map(), crowded: [], drawn, used };
   // Document que l'éditeur n'ouvre pas : la suite le dira avec les bons mots.
   const doc = await openFile(dir, p.path).catch(logged("altair-pdf.phrases", null));
-  if (!doc) return { pushes: [], places: new Map(), crowded: [], drawn };
+  if (!doc) return { pushes: [], places: new Map(), crowded: [], drawn, used };
   // Taille écrite dans la page, tant que l'ancien texte y est encore.
   for (const n of new Set(replaced.map((e) => e.p))) {
     // Relire une page chargée prend du temps : le site répond aux autres entre deux pages.
     await setImmediate();
     const own = replaced.filter((e) => e.p === n);
     drawnLooks(doc.getPage(n - 1), own).forEach((look, i) => look && drawn.set(own[i]!, look));
+    usedCodes(doc.getPage(n - 1), own).forEach((use, i) => used.set(own[i]!, use));
   }
-  const measure = linePen(dir, doc, drawn);
+  const measure = linePen(dir, doc, drawn, used);
   const pageOf = (n: number) => {
     const { box, rot } = pageView(doc.getPage(n - 1));
     return shownSize(box, rot);
@@ -926,7 +930,7 @@ async function placesOf(
   const noted = [...new Set(replaced.map((e) => e.p))].filter((n) => drawnNotes(doc.getPage(n - 1)).any);
   const read = await withoutNotes(dir, p.viewPath, noted);
   const laid = await sentences(dir, read, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
-  return { ...laid, drawn };
+  return { ...laid, drawn, used };
 }
 
 /**
@@ -956,7 +960,7 @@ export async function applyEdits(
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
   p = await openBlocks(dir, p, replaced);
-  const { pushes, places, crowded, drawn } = await placesOf(dir, p, replaced);
+  const { pushes, places, crowded, drawn, used } = await placesOf(dir, p, replaced);
   const { path: cut, removed } = await removeLines(dir, p, replaced);
   // Une ligne seulement recouverte cacherait la suite de la phrase, si elle venait vers elle.
   const held = pushes.filter((l) => l.dx < 0 && replaced.some((e) => e.p === l.p && !removed.has(e))).map((l) => l.by);
@@ -982,7 +986,7 @@ export async function applyEdits(
     const pages = doc.getPages();
     const hidden = [...byPage].map(([n, own]) => hideMasked(pages[n - 1]!, own)).some((k) => k > 0);
     if (hidden) before = (await textOf(dir, doc)) ?? before;
-    const measure = replaced.length ? linePen(dir, doc, drawn) : null;
+    const measure = replaced.length ? linePen(dir, doc, drawn, used) : null;
     const bgPages = new Map<number, Awaited<ReturnType<typeof doc.embedPage>>>();
     let fontKey = 0;
     // Les anciennes lignes restées dans la page sont toutes recouvertes d'abord : le fond d'une ligne cacherait sinon la fin

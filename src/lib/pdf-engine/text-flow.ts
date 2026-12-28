@@ -8,6 +8,7 @@ import type { PDFDocument, PDFFont } from "pdf-lib";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import type { Edit } from "./annotate";
 import { PdfEngineError } from "./exec";
+import type { CodeUse } from "./page-objects";
 import { canWrite, plainFonts, writtenWith, type Written } from "./plain-font";
 import {
   alignLines,
@@ -19,6 +20,7 @@ import {
   lineSize,
   readTextLines,
   textWidth,
+  usualCodes,
   type Word,
   type TextLine,
 } from "./text-edit";
@@ -92,6 +94,8 @@ const level = (a: Box, b: Box) => b.y < a.y + a.h * 0.7 && b.y + b.h > a.y + a.h
 /** Premier texte à droite de la phrase que sa nouvelle fin (`end`, en fraction de la page) couvrirait. Règle pure. */
 export function covered<T extends Box>(row: T[], end: number, lines: T[]): T | null {
   const last = row.at(-1)!;
+  // Des morceaux déjà serrés l'un sur l'autre dans l'original (chinois) : la ligne ne couvre rien de plus qu'avant.
+  if (end <= last.x + last.w) return null;
   const ahead = lines.filter((l) => !row.includes(l) && l.x >= last.x + last.w * 0.9 && l.x < end && level(last, l));
   return ahead.reduce<T | null>((first, l) => (first && first.x <= l.x ? first : l), null);
 }
@@ -190,14 +194,24 @@ export async function sentences(
   return { pushes: [...moved.values()], places, crowded };
 }
 
-/** De quoi écrire chaque ligne corrigée : police, taille, espacement et largeur en points sur une page de taille `shown`. */
-export function linePen(dir: string, doc: PDFDocument, drawn: ReadonlyMap<Rewrite, { size: number }>) {
+/**
+ * De quoi écrire chaque ligne corrigée : police, taille, espacement et largeur en points sur une page de taille `shown`.
+ * `drawn`, `used` : taille et codes lus dans la page tant que l'ancien texte y était.
+ */
+export function linePen(
+  dir: string,
+  doc: PDFDocument,
+  drawn: ReadonlyMap<Rewrite, { size: number }>,
+  used: ReadonlyMap<Rewrite, CodeUse>,
+) {
   doc.registerFontkit(exactFontkit);
   const fonts = docFonts(doc);
   const fallbacks = new Map<string, PDFFont>();
   const fontFor = plainFonts(doc);
   return async (e: Rewrite, shown: { w: number; h: number }) => {
-    const { verdict, font: docFont, fallback } = await fontVerdict(dir, fonts, e.f, e.o, e.v);
+    const { verdict, font, fallback } = await fontVerdict(dir, fonts, e.f, e.o, e.v);
+    const use = used.get(e);
+    const docFont = font && use ? { ...font, codes: usualCodes(font.codes, use.line, use.page) } : font;
     // Taille et ligne de base tirées du cadre exact lu par Poppler (hauteur = ascendante + descendante de la police).
     const span = docFont ? docFont.ascent + docFont.descent : 0;
     const old = docFont ? encodeWith(docFont.codes, e.o) : null;
