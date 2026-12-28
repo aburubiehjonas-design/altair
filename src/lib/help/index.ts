@@ -35,6 +35,7 @@ import {
   restOverNight,
   unreachable,
   someoneHurt,
+  SMOKER,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
@@ -438,6 +439,116 @@ function toldToForge(asked: string): boolean {
   );
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  // Tour 191 : les imprévus du gérant. Règles relues : salaire en espèces (L3241-1), délai de sanction (L1332-4).
+  {
+    words: [
+      "parti en plein service",
+      "partie en plein service",
+      "quitté son poste",
+      "parti sans prévenir",
+      "partie sans prévenir",
+      "parti au milieu du service",
+    ],
+    unless: ["client", "table"],
+    text: "Appelez-le d'abord : il est peut-être malade ou choqué. Notez l'heure de départ et ce qui s'est passé, puis corrigez son pointage. Ne décidez rien ce soir. Une sanction se prépare au calme, avec un entretien, dans les deux mois.",
+    guide: "corriger-un-pointage",
+    gerant: true,
+  },
+  {
+    words: [
+      "pas de compte en banque",
+      "pas de compte bancaire",
+      "payer en espèces un salarié",
+      "payer un salarié en liquide",
+    ],
+    unless: ["trésorerie"],
+    text: "Un salaire de moins de 1 500 € par mois se paie en espèces si le salarié le demande : vous ne pouvez pas refuser. Faites-lui signer un reçu. Au-dessus : chèque ou virement. Il peut aussi demander un compte grâce au droit au compte, à la Banque de France.",
+    gerant: true,
+  },
+  {
+    words: ["mairie me demande", "mairie demande un papier", "préfecture me demande"],
+    text: "Demandez lequel, par écrit, et pour quelle date. Le plus souvent : l'autorisation de terrasse, la licence, le registre de sécurité ou l'accessibilité. Cherchez-le dans vos papiers du restaurant, et gardez une copie de ce que vous donnez.",
+    guide: "ranger-les-papiers-du-restaurant",
+    gerant: true,
+  },
+  {
+    words: ["association demande un don", "demande un don", "donner les invendus", "donner mes restes"],
+    text: "Rien ne vous oblige. Pour des repas ou des invendus, seulement ce qui est resté au froid et avant sa date, avec la liste de ce qui est donné. Demandez un reçu à l'association : votre comptable vous dira s'il fait baisser l'impôt.",
+    guide: "declarer-une-perte",
+    gerant: true,
+  },
+  {
+    words: [
+      "fournisseur refuse de reprendre",
+      "refuse de reprendre la marchandise",
+      "refuse de faire un avoir",
+      "refuse l'avoir",
+    ],
+    text: "Le mieux est de refuser à la livraison et de l'écrire sur le bon. C'est trop tard ? Envoyez les photos et la température par écrit, le jour même, et demandez un avoir. Il dit toujours non ? Parlez-en avant de payer la facture, pas après.",
+    guide: "demander-un-avoir",
+    gerant: true,
+  },
+  {
+    words: [
+      "facture est au mauvais nom",
+      "facture au mauvais nom",
+      "facture n'est pas à mon nom",
+      "mauvais siret sur la facture",
+      "mauvaise adresse sur la facture",
+    ],
+    unless: ["client"],
+    text: "Demandez au fournisseur une facture corrigée, au nom et au SIRET de votre société. Sans cela, la TVA peut vous être refusée. Ne corrigez rien à la main, et attendez la bonne avant de l'enregistrer.",
+    guide: "deposer-une-facture",
+    gerant: true,
+  },
+  {
+    words: ["ordinateur est cassé", "ordinateur est en panne", "ordinateur marche plus", "ordinateur ne marche plus"],
+    unless: ["fume", "fument", "fumée", "brûle", "brûlé", "étincelle", "étincelles"],
+    text: "Rien n'est perdu : vos données ne sont pas dans l'ordinateur. Connectez-vous depuis un autre appareil, même un téléphone, avec votre e-mail et votre mot de passe. L'ancien part en réparation ? Déconnectez-le d'abord.",
+    guide: "deconnecter-un-appareil-perdu",
+    gerant: true,
+  },
+  // Tour 190.
+  {
+    words: [
+      "fume dans la cuisine",
+      "fume dans la réserve",
+      "fument dans la cuisine",
+      "fume en cuisine",
+      "fume dans les vestiaires",
+    ],
+    unless: ["four", "friteuse", "huile", "poubelle", "prise"],
+    text: "Fumer est interdit dans tous les locaux de travail, réserve et vestiaires compris. Rappelez-le à la personne, montrez l'endroit prévu dehors, et demandez de se laver les mains avant de reprendre. Affichez l'interdiction à l'entrée.",
+    guide: "imprimer-laffichage-obligatoire",
+    gerant: true,
+  },
+  {
+    words: [
+      "remplace mon comptable",
+      "remplacer mon comptable",
+      "faire la compta",
+      "faire ma compta",
+      "faire la comptabilité",
+      "se passer de comptable",
+    ],
+    unless: ["comment"],
+    text: "Non. ALTAIR prépare et explique vos chiffres, mais la comptabilité officielle reste chez votre comptable, avec Pennylane. Vous lui donnez un accès, et il retrouve vos factures, vos ventes et les heures de l'équipe.",
+    guide: "inviter-un-collegue",
+    gerant: true,
+  },
+  {
+    words: [
+      "hébergées",
+      "hébergé",
+      "garde mes données",
+      "stocke mes données",
+      "où sont mes données",
+      "où vont mes données",
+    ],
+    text: "Vos données sont hébergées en France. La copie de secours est chiffrée et reste dans l'Union européenne. Vous pouvez tout télécharger quand vous voulez. Le détail est sur la page Confidentialité, en bas du site.",
+    guide: "telecharger-ses-donnees",
+    gerant: true,
+  },
   // Tour 188 : des questions courtes ou inattendues, qui donnaient un guide voisin.
   {
     words: [],
@@ -456,7 +567,23 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:tablette|ecran|page|appli|application|altair) (?:\w+ ){0,4}(?:blanc|blanche|noir|noire|fige|figee|gele|gelee) /.test(
         asked,
       ),
-    unless: ["frigo", "congélateur", "marche", "visite", "liste", "supprimer", "retirer", "pdf"],
+    unless: [
+      "fume",
+      "fument",
+      "fumée",
+      "brûle",
+      "brûlé",
+      "étincelle",
+      "étincelles",
+      "frigo",
+      "congélateur",
+      "marche",
+      "visite",
+      "liste",
+      "supprimer",
+      "retirer",
+      "pdf",
+    ],
     text: "Fermez l'application complètement, puis rouvrez-la. Rien ne change ? Vérifiez le Wi-Fi, puis éteignez et rallumez l'appareil. Ce que vous avez déjà enregistré n'est pas perdu. En attendant, notez vos relevés sur papier, avec l'heure.",
     guide: "comprendre-un-message-derreur",
     gerant: true,
@@ -469,7 +596,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["changement d'heure", "changement d'heures d'hiver", "heure d'hiver", "passage à l'heure"],
-    unless: ["google", "horaire"],
+    unless: ["livraison", "rendez-vous", "service", "réservation", "google", "horaire"],
     text: "Vous n'avez rien à régler. La nuit du changement d'heure, ALTAIR compte les heures vraiment travaillées : une de plus en octobre, une de moins en mars. C'est pareil au planning, à la pointeuse et en paie.",
     guide: "reporter-les-heures-pointees",
     gerant: true,
@@ -942,7 +1069,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     // « Avocat » est aussi un fruit : il faut une lettre ou un contact (CA17-06).
-    words: [],
+    words: ["apporté un recommandé"],
     when: (asked) =>
       / avocat /.test(asked) &&
       / (?:lettre|courrier|mail|email|recu|recoi|ecrit|contacte|appelle|appele|menace) /.test(asked) &&
@@ -1692,6 +1819,236 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  // Tour 191 : ce qui pèse à l'équipe, et la salle. Apprentissage : L6222-18 ; ticket : décret 2022-1565.
+  {
+    words: ["je pleure", "envie de pleurer", "je craque", "je me sens mal au travail"],
+    unless: ["oignon"],
+    text: "Sortez quelques minutes, buvez de l'eau, dites à un collègue que vous revenez. Ensuite parlez-en : à votre responsable, à un proche ou à votre médecin. Le médecin du travail peut vous recevoir, sans que votre patron sache pourquoi. Des idées noires ? Appelez le 3114.",
+  },
+  {
+    words: [
+      "disputé avec un collègue",
+      "disputée avec un collègue",
+      "dispute avec un collègue",
+      "je m'entends pas avec",
+      "fâché avec un collègue",
+    ],
+    text: "Pas devant les clients ni en plein service. Après, reparlez-en à deux, au calme : dites ce qui vous a gêné, sans reproche. Cela recommence ? Demandez à votre responsable de vous écouter tous les deux.",
+  },
+  {
+    words: [
+      "pires horaires",
+      "jamais du week-end",
+      "jamais de week-end",
+      "toujours le soir",
+      "toujours du soir",
+      "horaires injustes",
+      "planning est injuste",
+    ],
+    text: "Notez les plannings des dernières semaines, puis montrez-les à votre responsable, à un moment calme. Demandez une chose précise, par exemple un samedi sur quatre. Vous pouvez aussi écrire vos disponibilités ici.",
+    guide: "donner-mes-disponibilites",
+  },
+  {
+    words: [
+      "tout seul en cuisine",
+      "toute seule en cuisine",
+      "seul en cuisine",
+      "seule en cuisine",
+      "toujours tout seul",
+      "toujours toute seule",
+    ],
+    text: "Dites-le à votre responsable avec un exemple : le jour, le nombre de couverts, ce qui a pris du retard. Seul, gardez un téléphone près de vous et ne portez pas de charge lourde. Un danger ? Arrêtez et appelez-le.",
+    guide: "voir-qui-travaille-avec-moi",
+  },
+  {
+    words: ["trop fatigué", "trop fatiguée"],
+    text: "Dites-le avant de prendre un couteau ou une friteuse : la fatigue blesse. Demandez votre pause. Vérifiez vos heures : 11 heures de repos entre deux journées, 48 heures par semaine au plus. Cela dure ? Voyez votre médecin.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "arrêter mon apprentissage",
+      "arrêter l'apprentissage",
+      "rompre mon apprentissage",
+      "quitter mon apprentissage",
+      "casser mon contrat d'apprentissage",
+    ],
+    text: "Parlez-en d'abord à votre école : elle peut vous aider à trouver un autre restaurant. Les 45 premiers jours en entreprise, vous pouvez arrêter par écrit. Après, voyez d'abord le médiateur de l'apprentissage. Mineur ? Un parent signe aussi.",
+  },
+  {
+    words: ["entretien ailleurs", "entretien d'embauche", "je cherche un autre travail"],
+    text: "Vous n'avez pas à dire pourquoi : demandez votre matinée ou votre jour comme une absence ordinaire. Vous quittez votre poste ? Il y a un préavis : il est écrit dans votre contrat ou dans la convention.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["renvoyé chez moi", "renvoyée chez moi", "renvoyé à la maison", "dit de rentrer chez moi"],
+    text: "Demandez pourquoi, et un message écrit. Notez l'heure et pointez votre départ. Vous étiez au planning et prêt à travailler ? Les heures prévues vous sont en général dues. Pas d'accord ? L'inspection du travail vous renseigne gratuitement.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["couteau ne coupe plus", "couteau coupe mal", "affûter un couteau", "aiguiser un couteau"],
+    text: "Un couteau qui coupe mal est plus dangereux : il glisse. Demandez à le faire affûter, ou qu'on vous montre le fusil. Ne forcez pas dessus. Rangez-le à sa place, jamais au fond d'un évier plein.",
+  },
+  {
+    words: [
+      "commande est illisible",
+      "bon est illisible",
+      "arrive pas à lire la commande",
+      "comprends pas la commande",
+    ],
+    text: "Ne devinez pas. Demandez tout de suite à la personne qui a pris la commande, et relisez-la ensemble à voix haute. Une allergie est peut-être écrite dessus : dans le doute, rien ne part.",
+  },
+  {
+    words: ["ticket ne sort pas", "ticket sort pas", "imprimante de cuisine", "plus de rouleau"],
+    unless: ["fume", "fument", "fumée", "brûle", "brûlé", "étincelle", "étincelles", "étiquette"],
+    text: "Regardez le rouleau de papier et si l'imprimante est allumée. Éteignez-la, rallumez-la. Rien ne sort ? Prévenez la cuisine et passez les commandes à la main, avec le numéro de table et les allergies. ALTAIR ne pilote pas cette imprimante.",
+  },
+  {
+    words: [
+      "payer en liquide",
+      "payer en espèces",
+      "veut un ticket",
+      "demande un ticket",
+      "demande une note",
+      "veut la note",
+    ],
+    unless: ["salaire", "paie", "payé"],
+    text: "Les espèces sont acceptées jusqu'à 1 000 €, plus pour un client qui habite à l'étranger. Comptez devant le client et rendez la monnaie avant de ranger le billet. Le ticket se donne dès que le client le demande, et la note toujours à partir de 25 €.",
+  },
+  {
+    words: ["client veut réserver", "prendre une réservation", "réserver une table", "client a réservé"],
+    text: "Notez le nom, le téléphone, le jour, l'heure, le nombre de personnes et une allergie éventuelle. Relisez tout au client. Puis donnez-le tout de suite à la personne qui tient les réservations.",
+  },
+  {
+    words: ["oublié sa veste", "oublié son sac", "oublié son téléphone", "oublié ses lunettes", "client a oublié"],
+    unless: ["je", "payer"],
+    text: "Gardez l'objet à l'accueil avec un mot : le jour, l'heure, la table. Dites-le à votre responsable. Quelqu'un vient le chercher ? Demandez-lui de le décrire avant de le montrer.",
+  },
+  {
+    // « Ce soir » est retiré de la question avant d'arriver ici.
+    words: ["quel plat on fait", "c'est quoi le plat du jour", "quel est le plat du jour"],
+    when: (asked) =>
+      / combien de (?:personne|client|couvert|reservation|table)s? (?:on attend |on a |il y a |sont prevue?s? )?$/.test(
+        asked,
+      ),
+    text: "ALTAIR ne le montre pas dans votre espace. Demandez à votre responsable au début du service : les réservations, le plat du jour, ce qui manque et les allergies annoncées.",
+  },
+  {
+    words: ["qui le nouveau", "qui la nouvelle", "qui est le nouveau", "qui est la nouvelle"],
+    text: "La liste de vos collègues donne les prénoms et les postes. Allez le saluer et montrez-lui où sont les gants, les vestiaires et la trousse de secours.",
+    guide: "voir-la-liste-de-mes-collegues",
+  },
+  // Tour 190 : l'hygiène entre collègues, la salle, les congés.
+  {
+    words: [],
+    when: (asked) =>
+      SMOKER.test(asked) || / fumer (?:\w+ ){0,2}(?:cuisine|reserve|vestiaire|toilette|travail) /.test(asked),
+    text: "Il est interdit de fumer dans la cuisine, la réserve et les vestiaires. On fume dehors, à l'endroit prévu, pendant sa pause, puis on se lave les mains. Un collègue continue ? Dites-le-lui calmement, puis à votre responsable.",
+  },
+  {
+    words: ["ne se lave pas les mains", "se lave jamais les mains", "se lave pas les mains", "pas lavé les mains"],
+    text: "Dites-le-lui simplement, sans l'accuser devant les autres. On se lave les mains en arrivant, après les toilettes, une pause, une poubelle, de la viande ou du poisson cru. Il continue ? Prévenez votre responsable : un client peut tomber malade.",
+  },
+  {
+    words: ["laver les gants", "changer de gants", "mettre des gants", "porter des gants", "garder les mêmes gants"],
+    text: "Des gants jetables ne se lavent pas : on les jette. Changez-les après du cru, une poubelle, une pause ou s'ils sont percés, et lavez-vous les mains avant d'en remettre. Une coupure au doigt : pansement, puis gant.",
+  },
+  {
+    words: ["une charlotte", "ma charlotte", "attacher les cheveux", "attacher mes cheveux", "porter une toque"],
+    unless: ["plus de", "dessert", "fraises"],
+    text: "En cuisine, oui : les cheveux sont attachés et couverts. Pas de bague, de bracelet ni de montre. En salle, suivez la règle de votre restaurant : demandez à votre responsable.",
+  },
+  {
+    words: ["goûter les plats", "goûter la sauce", "goûter le plat", "goûter un plat"],
+    unless: ["allergique", "allergie", "mauvais", "client"],
+    text: "Oui, si votre chef le demande. Prenez une cuillère propre à chaque fois, et ne la remettez jamais dans le plat. Une odeur ou une couleur bizarre ? Ne goûtez pas : mettez le produit à part et dites-le.",
+  },
+  {
+    words: [
+      "trop salé",
+      "pas assez cuit",
+      "trop cuit",
+      "plat est froid",
+      "client n'aime pas",
+      "client n'est pas content",
+      "client pas content",
+    ],
+    text: "Excusez-vous, reprenez l'assiette et demandez ce qui ne va pas. Portez-la en cuisine et expliquez en une phrase. Refaire, changer ou offrir : c'est votre responsable qui décide. Revenez dire au client combien de temps cela prend.",
+  },
+  {
+    words: ["client veut me parler", "client veut parler avec moi"],
+    text: "Écoutez-le sans l'interrompre et redites son problème avec vos mots. Vous pouvez le régler tout de suite ? Faites-le. Sinon, dites « je vais chercher mon responsable » et allez-y vraiment. Il crie ou insulte ? Reculez et appelez de l'aide.",
+  },
+  {
+    words: [
+      "j'ai pas les clés",
+      "je n'ai pas les clés",
+      "restaurant est fermé",
+      "personne pour ouvrir",
+      "porte est fermée",
+    ],
+    text: "Appelez votre responsable, puis un collègue du matin. Personne ne répond ? Envoyez un message écrit avec l'heure : il prouve que vous étiez là. N'essayez pas de forcer la porte.",
+    guide: "voir-qui-travaille-avec-moi",
+  },
+  {
+    words: [
+      "je fais la fermeture",
+      "je ferme seul",
+      "je ferme seule",
+      "je fais l'ouverture",
+      "j'ouvre seul",
+      "j'ouvre seule",
+      "seul à la fermeture",
+    ],
+    text: "Demandez la liste à votre responsable. Le plus souvent, le soir : gaz et plaques coupés, frigos fermés et relevés, poubelles sorties, lumières, porte et alarme. Le matin : température des frigos d'abord. Seul et inquiet ? Dites-le avant.",
+  },
+  {
+    words: [
+      "travailler ailleurs",
+      "un deuxième travail",
+      "un autre travail en plus",
+      "deux employeurs",
+      "deux emplois",
+      "deux patrons",
+    ],
+    unless: ["planning", "passer", "changer", "compte"],
+    text: "Oui, sauf si votre contrat l'interdit : relisez-le. En tout, vous ne pouvez pas dépasser 48 heures dans une semaine, et il faut 11 heures de repos entre deux journées. Prévenez vos deux responsables. En arrêt maladie, non.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: [
+      "heures des autres",
+      "heures de mes collègues",
+      "salaire des autres",
+      "salaire de mes collègues",
+      "paie des autres",
+    ],
+    text: "Non. Vous voyez vos heures à vous, et avec qui vous travaillez. Vos collègues voient vos services prévus, jamais votre paie ni vos papiers.",
+    guide: "voir-qui-travaille-avec-moi",
+  },
+  {
+    words: [
+      "combien de jours de vacances",
+      "combien de congés",
+      "combien j'ai de congés",
+      "combien de jours de congé",
+      "combien de vacances",
+    ],
+    unless: ["naissance", "mariage", "décès", "enfant", "reste"],
+    text: "Vous gagnez 2,5 jours par mois de travail, soit 30 jours pour une année complète : cinq semaines, samedis compris. À temps partiel aussi. Ce qu'il vous reste est écrit sur la page « Absences ».",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [
+      "photo de la cuisine",
+      "filmer la cuisine",
+      "photo du restaurant",
+      "filmer au travail",
+      "photo sur mes réseaux",
+    ],
+    unless: ["frigo", "envoyer"],
+    text: "Demandez d'abord à votre responsable. Ne prenez jamais un client ou un collègue sans son accord, ni une commande, un nom ou un papier. Et rangez le téléphone avant de cuisiner : lavez-vous les mains après l'avoir touché.",
+  },
   // Tour 188 : pointage et petits soucis de tous les jours.
   {
     words: [
@@ -1702,6 +2059,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "oublié mon badge",
       "oublié mes clés",
       "perdu mes clés",
+      "clé perdue",
+      "clés perdues",
     ],
     text: "Demandez à votre responsable : ALTAIR ne connaît ni les portes ni les clés. Pour pointer, pas besoin de badge : prenez la borne du restaurant ou votre téléphone. Des clés perdues ? Dites-le tout de suite, même si c'est gênant.",
     guide: "pointer-avec-mon-telephone",
@@ -2167,6 +2526,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [
       "premier jour",
+      "je suis nouveau",
+      "je suis nouvelle",
       "je commence aujourd'hui",
       "je débute aujourd'hui",
       "mettre mes affaires",
@@ -2289,7 +2650,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "voir-mon-contrat",
   },
   {
-    words: ["vu un rat", "vu une souris", "vu un cafard", "vu des cafards", "vu une blatte", "vu des souris"],
+    words: [
+      "trouvé une souris",
+      "trouvé un rat",
+      "il y a une souris",
+      "il y a un rat",
+      "il y a des souris",
+      "vu un rat",
+      "vu une souris",
+      "vu un cafard",
+      "vu des cafards",
+      "vu une blatte",
+      "vu des souris",
+    ],
     text: "Dites-le tout de suite à votre responsable, avec l'endroit et l'heure. Ne touchez pas l'animal. Mettez les aliments à l'abri et jetez ce qui a été touché. Ce n'est pas votre faute : plus c'est dit tôt, mieux c'est réglé.",
   },
   {

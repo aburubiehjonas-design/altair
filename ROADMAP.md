@@ -2,6 +2,8 @@
 
 **28/12/2026 (v0.3291)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
 **28/12/2026 (v0.3294.0)** : HACCP, tours 132 et 133 : les gestes d'hygiène de base dans IA.LTAIR, les nettoyages d'une période, et les relevés oubliés justes un lundi (C01-508 à C01-513).
+**28/12/2026 (v0.3298)** : aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
+**28/12/2026 (v0.21750)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
 **28/12/2026 (v0.3280)** : aide, les questions pleines de fautes sont relues par le son, réponses de cuisine et de salle pour le gérant (tours 185 à 187).
 **28/12/2026 (v0.3282.0)** : HACCP, tours 129 à 131 : IA.LTAIR répond juste à dix-sept questions de cuisine de plus, et la température la plus haute d'une période est le vrai plus haut relevé (C01-505 à C01-507).
 
