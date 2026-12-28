@@ -28,7 +28,7 @@ export type CheckInput = {
   /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
   mixedWeeks?: { name: string; days: string[] }[];
   /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
-  legalOvers?: { id: string; name: string; overs: LegalOver[] }[];
+  legalOvers?: { id: string; name: string; overs: LegalOver[]; across?: boolean }[];
   /** Services longs sans la pause légale notée (C02-221). */
   withoutBreak?: { name: string; days: string[] }[];
   /** Congés familiaux au-delà de leur durée légale (C02-242) ; absent quand le motif est réservé. */
@@ -209,7 +209,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       title: "Temps partiel dépassé depuis 12 semaines",
       detail: `${habit
         .slice(0, 6)
-        .map((x) => `${x.name} : ${overText(x.o)}`)
+        .map((x) => `${x.name}${x.across ? " (tous restaurants compris)" : ""} : ${overText(x.o)}`)
         .join(
           " ; ",
         )}${habit.length > 6 ? ` ; et ${pluriel(habit.length - 6, "autre")}` : ""}. À partir de 2 h de plus par semaine, le contrat doit passer à la durée faite, avec 7 jours de préavis, sauf si le salarié s'y oppose (C. trav. L3123-13)`,
@@ -226,7 +226,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       title: "Durée maximale ou repos non respecté",
       detail: `${over
         .slice(0, 6)
-        .map((x) => `${x.name} : ${oversText(x.overs)}`)
+        .map((x) => `${x.name}${x.across ? " (tous restaurants compris)" : ""} : ${oversText(x.overs)}`)
         .join(
           " ; ",
         )}${over.length > 6 ? ` ; et ${pluriel(over.length - 6, "autre")}` : ""}. Vérifiez les heures ; si elles sont justes, allégez les prochaines semaines`,

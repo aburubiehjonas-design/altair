@@ -34,6 +34,8 @@ export type WeekRowData = {
   lastName: string;
   minutes: number;
   worked: number;
+  /** Heures prévues dans les autres restaurants, comptées dans l'écart. */
+  elsewhere?: number;
   diffMinutes: number | null;
   contractMinutes: number | null;
   dueMinutes: number | null;
@@ -196,6 +198,14 @@ export function EmployeeRow({
                 Prévu {fmtHours(r.minutes)}
               </span>
               <span aria-hidden>·</span>
+              {r.elsewhere ? (
+                <>
+                  <span title="Heures planifiées dans un autre restaurant, comptées dans l'écart">
+                    Ailleurs {fmtHours(r.elsewhere)}
+                  </span>
+                  <span aria-hidden>·</span>
+                </>
+              ) : null}
               <span title="Heures réalisées (validées, sinon pointées)">Fait {fmtHours(r.worked)}</span>
               {r.diffMinutes !== null ? (
                 <span

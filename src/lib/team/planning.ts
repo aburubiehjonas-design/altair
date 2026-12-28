@@ -312,6 +312,8 @@ export interface PlannedShift {
   startTime: string;
   endTime: string;
   breakMinutes: number;
+  /** Connu au planning : un total sur plusieurs restaurants le dit, il dépasse les heures de la ligne. */
+  establishmentId?: string;
 }
 export interface PlannedAbsence {
   employeeId: string;
@@ -405,12 +407,13 @@ export function checkEmployeeWeek(
     .sort((a, b) => a.start - b.start);
   const inWeek = own.filter((x) => days.includes(x.s.date));
   const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
+  const planned = `${fmtHours(total)} planifiées${new Set(inWeek.map((x) => x.s.establishmentId)).size > 1 ? " (tous restaurants compris)" : ""}`;
   if (hourLimits && total > HCR_WEEKLY_MAX_MIN)
     out.push({
       employeeId,
       date: null,
       level: "danger",
-      message: `${fmtHours(total)} planifiées : 48 h maximum par semaine`,
+      message: `${planned} : 48 h maximum par semaine`,
       rule: "semaine_max",
     });
   for (const d of days) {
@@ -530,7 +533,7 @@ export function checkEmployeeWeek(
       employeeId,
       date: null,
       level: "warning",
-      message: `${fmtHours(total)} planifiées pour un stage de ${fmtHours(internMax)} : un stagiaire ne fait pas d'heures supplémentaires`,
+      message: `${planned} pour un stage de ${fmtHours(internMax)} : un stagiaire ne fait pas d'heures supplémentaires`,
     });
   if (hourLimits && !intern && cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
     const extra = total - cm;
@@ -539,7 +542,7 @@ export function checkEmployeeWeek(
         employeeId,
         date: null,
         level: "danger",
-        message: `${fmtHours(total)} planifiées pour un temps partiel de ${fmtHours(cm)} : un temps partiel ne peut pas atteindre 35 h (L3123-9)`,
+        message: `${planned} pour un temps partiel de ${fmtHours(cm)} : un temps partiel ne peut pas atteindre 35 h (L3123-9)`,
         rule: "heures_complementaires",
       });
     else if (extra * 3 > cm)

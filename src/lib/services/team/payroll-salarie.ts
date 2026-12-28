@@ -57,7 +57,7 @@ function compterJournee(
     today,
     department,
     siblings,
-    ownSites,
+    legalSites,
     halfAbsentShifts,
     servicesDe,
     pointagesDe,
@@ -138,12 +138,16 @@ function compterJournee(
   const d = doneDay(
     day,
     own,
-    ownSites.map((est) => ({
+    legalSites.map((est) => ({
       shifts: servicesDe(est, p.id, day),
       events: pointagesDe(est, p.id, day),
     })),
   );
-  if (d) done.push(d);
+  if (d) {
+    done.push(d);
+    const here = h.method === "validated" || h.method === "clock" ? worked : 0;
+    if (d.minutes > here) row.legalAcross = true;
+  }
   return worked;
 }
 
@@ -240,6 +244,7 @@ export function ligneDePaie(
     halfAbsentDays: [],
     mixedWeeks: [],
     legalOvers: [],
+    legalAcross: false,
     withoutBreak: [],
   };
   const done: DoneDay[] = [];

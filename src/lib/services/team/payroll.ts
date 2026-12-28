@@ -96,6 +96,8 @@ export type PayrollRow = {
   mixedWeeks: string[];
   /** Durées maximales ou repos non respectés dans les heures faites, validées ou pointées (C02-210). */
   legalOvers: LegalOver[];
+  /** Ces limites comptent aussi des heures faites dans un autre restaurant du groupe : à dire à côté du chiffre. */
+  legalAcross: boolean;
   /** Jours avec un service assez long sans la pause légale, dans les heures faites (C02-221). */
   withoutBreak: string[];
 };
@@ -253,7 +255,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());
   const lu = await lireMoisDePaie(ctx, establishmentId, month, monthLast, dbx);
-  const { from, to, people, siblings, hourBank, overtimeAsRest, cpUnit, ownSites } = lu;
+  const { from, to, people, siblings, hourBank, overtimeAsRest, cpUnit, legalSites } = lu;
   const mois = { ...lu, establishmentId, month, monthLast, mondays, today, department };
   const ailleursCache = siblings.some((x) => !canAccessEstablishment(ctx, x));
   const lignes = people.map((p) => ligneDePaie(p, mois, fullName(p), ailleursCache));
@@ -271,7 +273,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     )
     .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
 
-  const overs = await payrollLegalOvers(ctx.organizationId, ownSites, from, legal, dbx);
+  const overs = await payrollLegalOvers(ctx.organizationId, legalSites, from, legal, dbx);
   for (const r of rows) r.legalOvers = overs.get(r.employee.id) ?? [];
 
   return {
