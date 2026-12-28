@@ -461,7 +461,9 @@ function classify(header: string): { col: Col; score: number } | null {
     )
   )
     return { col: "name", score: aside };
-  if (w.some((x) => ["unite", "unites", "uv", "uc", "unit"].includes(x))) return { col: "unit", score: 1 };
+  if (w.some((x) => ["unite", "unites", "uv", "uc", "unit"].includes(x)))
+    // « Unité de vente | Unité de facturation » : le prix est celui de l'unité facturée (C03-402).
+    return { col: "unit", score: /\b(facturation|facturee?)\b/.test(h) ? 2 : 1 };
   if (/^(conditionnement|cond|contenance|poids net|format)\b/.test(h)) return { col: "pack", score: 1 };
   return null;
 }
@@ -604,7 +606,17 @@ function periodOf(header: string): { year: number; month: number; day: number } 
   const month = MONTHS.findIndex((m) => h.split(" ").some((w) => w.length > 2 && m.startsWith(w))) + 1;
   return { year: Number(/\b20\d{2}\b/.exec(h)?.[0] ?? 0), month, day: 0 };
 }
+/** « Prix S51 », « Tarif sem. 2 », « Semaine 52 » : numéro de semaine, 0 sinon (C03-400). */
+function weekOf(header: string): number {
+  const week = Number(/\b(?:s|sem|semaine) ?(\d{1,2})\b/.exec(normalizeLabel(header))?.[1] ?? 0);
+  return week <= 53 ? week : 0;
+}
 export function isNewer(header: string, than: string): boolean {
+  const week = weekOf(header),
+    other = weekOf(than);
+  // La semaine 1 suit la semaine 52, sauf si l'année est écrite : l'année est alors comparée plus bas.
+  if (week && other && week !== other && periodOf(header).year === periodOf(than).year)
+    return periodOf(header).year ? week > other : (week - other + 53) % 53 < 27;
   const a = periodOf(header),
     b = periodOf(than);
   if (a.year !== b.year) return a.year > b.year;
@@ -623,6 +635,23 @@ function findColumns(cells: string[]): Found {
     if (k && (!kept || k.score > kept.score || newer)) found[k.col] = { idx, score: k.score };
   });
   return found;
+}
+/**
+ * « Article | Description » : quand chaque « article » est un code (« A1 », « 100234 »), le nom est dans l'autre colonne ; tous les
+ * produits prenaient leur code pour nom (C03-401).
+ */
+function codesAreNotNames(cells: string[], found: Found, values: (idx: number) => string[]): void {
+  if (
+    !found.name ||
+    found.ref ||
+    !/^(articles?|produits?|n article|no article)$/.test(normalizeLabel(cells[found.name.idx] ?? ""))
+  )
+    return;
+  const other = cells.findIndex((c) => /^(description|designation|libelle)s?\b/.test(normalizeLabel(c)));
+  const written = values(found.name.idx).filter(Boolean);
+  if (other < 0 || !written.length || !written.every((v) => /^[A-Z]{0,4}[-_.]?\d[\dA-Z._-]{0,17}$/i.test(v))) return;
+  found.ref = found.name;
+  found.name = { idx: other, score: 1 };
 }
 const complete = (f: Found) => !!f.price && (!!f.name || !!f.ref);
 
@@ -689,6 +718,10 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
       const cells = header.slice(from, to);
       const found = findColumns(cells);
       const ours = altairExport(cells);
+      if (!ours)
+        codesAreNotNames(cells, found, (idx) =>
+          table.slice(i + 1, i + 200).map((row) => (row[from + idx] ?? "").trim()),
+        );
       if (ours) {
         found.price = { idx: ours.price, score: 0 };
         found.name = { idx: ours.name, score: 0 };

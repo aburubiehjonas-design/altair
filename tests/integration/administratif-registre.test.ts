@@ -44,6 +44,7 @@ import { setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";
+import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -524,7 +525,7 @@ describe("registre de sécurité, tour 4", () => {
     await note("commission_securite", T, { result: "non_conforme" });
     expect((await dueOf("commission_securite"))[0]!.rework).toBe("non_conforme");
     await note("autre", lastYear, { title: "Monte-charge", nextDueOn: lastYear });
-    await note("autre", T, { title: "Rideau métallique", nextDueOn: "2099-01-01" });
+    await note("autre", T, { title: "Rideau métallique", nextDueOn: addDays(T, 3000) });
     const rows = await dueOf("autre");
     expect(rows.map((x) => [x.label, x.state]).sort()).toEqual([
       ["Monte-charge", "expired"],

@@ -130,6 +130,7 @@ export function Comptes({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedO
                     )}
                     <span className="text-xs text-muted">{ROLE_LABEL[m.role as Role] ?? m.role}</span>
                     {m.unconfirmed && <Badge tone="warning">Adresse non confirmée</Badge>}
+                    {m.mailRefused && <Badge tone="danger">E-mails refusés</Badge>}
                     {m.disabled && <Badge tone="neutral">Désactivé</Badge>}
                     {m.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
                   </span>

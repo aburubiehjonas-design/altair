@@ -8,6 +8,8 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { type Freshness, freshness, checklistDue, cleaningForgotten } from "@/lib/haccp/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { serviceDayStart } from "@/lib/db/service-day";
+import { nonConformFrom } from "@/lib/haccp/non-conform";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { effectiveDueBy } from "@/lib/haccp/now";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
@@ -56,7 +58,7 @@ export async function routineStats(
   const c = schema.cleaningRecords,
     r = schema.checklistRuns,
     o = schema.oilChecks;
-  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const since = serviceDayStart(nonConformFrom(serviceDay(now)));
   const toDate = (v: Date | string | null) => (v ? new Date(v) : null);
   const [cs] = await dbx
     .select({ last: sql<Date | null>`max(${c.doneAt})`, total: sql<number>`count(*)::int` })
@@ -66,7 +68,7 @@ export async function routineStats(
     .select({
       last: sql<Date | null>`max(${r.doneAt})`,
       total: sql<number>`count(*)::int`,
-      nc: sql<number>`count(*) filter (where ${r.noCount} > 0 and ${r.doneAt} >= ${since.toISOString()})::int`,
+      nc: sql<number>`count(*) filter (where ${r.noCount} > 0 and ${r.doneAt} >= ${since})::int`,
     })
     .from(r)
     .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt)));
@@ -74,7 +76,7 @@ export async function routineStats(
     .select({
       last: sql<Date | null>`max(${o.checkedAt})`,
       total: sql<number>`count(*)::int`,
-      nc: sql<number>`count(*) filter (where not ${o.conform} and ${o.checkedAt} >= ${since.toISOString()})::int`,
+      nc: sql<number>`count(*) filter (where not ${o.conform} and ${o.checkedAt} >= ${since})::int`,
     })
     .from(o)
     .where(and(eq(o.establishmentId, establishmentId), isNull(o.cancelledAt)));

@@ -219,4 +219,65 @@ describe("les mêmes chiffres partout", () => {
     const s = await haccpPeriodSummary(A.ctx.organizationId, est, { from: "2026-01-01", to: "2026-01-31" });
     expect(s.suivis).toEqual([]);
   });
+
+  it("IA.LTAIR : une suite garde l'établissement et le registre, jamais ceux du voisin (C01-446 à C01-448)", async () => {
+    const [co] = await db.select({ id: schema.establishments.companyId }).from(schema.establishments);
+    await createEstablishment(A.ctx, { companyId: co!.id, name: "Cantine du port" });
+    const vue = {
+      view: viewOf({ modulePacks: PACKS.map((x) => x.code) }),
+      isDemo: false,
+      guides: async () => HELP_GUIDES,
+    };
+    const fil = async (...questions: string[]) => {
+      let avant: Parameters<typeof repondre>[3] = null;
+      const textes: string[] = [];
+      for (const q of questions) {
+        const r = await repondre(A.ctx, q, vue, avant, NOW);
+        avant = r.contexte;
+        textes.push(`${r.blocs[0]!.titre} : ${r.blocs[0]!.texte}`);
+      }
+      return textes;
+    };
+    const [port, mois, bistrot] = await fil(
+      "Le bilan HACCP du mois à Cantine du port",
+      "et ce mois-ci ?",
+      "et Bistrot des chiffres ?",
+    );
+    expect(port).toMatch(/^Bilan HACCP : (?!26)/);
+    expect(mois).toBe(port);
+    expect(bistrot).toBe("Bilan HACCP : 26 contrôles enregistrés, 9 écarts.");
+    // Le même nombre avec l'établissement écrit dans la question.
+    expect((await fil("Le bilan HACCP du mois à Bistrot des chiffres"))[0]).toBe(
+      "Bilan HACCP : 26 contrôles enregistrés, 9 écarts.",
+    );
+  });
+
+  it("IA.LTAIR : combien de fois l'huile a été changée (C01-445)", async () => {
+    const vue = {
+      view: viewOf({ modulePacks: PACKS.map((x) => x.code) }),
+      isDemo: false,
+      guides: async () => HELP_GUIDES,
+    };
+    const friteuse = await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Friteuse",
+      kind: "friteuse",
+      tempMax: "180",
+    } as never);
+    const base = { organizationId: A.ctx.organizationId, establishmentId: est, equipmentId: friteuse.id };
+    await db.insert(schema.oilChecks).values(
+      ["2026-12-20T10:00:00Z", "2026-12-12T10:00:00Z", "2026-11-12T10:00:00Z"].map((at) => ({
+        ...base,
+        kind: "changement",
+        conform: true,
+        checkedAt: new Date(at),
+        recordedBy: A.userId,
+      })) as never,
+    );
+    const r = await repondre(A.ctx, "Combien de fois on a changé l'huile ce mois-ci ?", vue, null, NOW);
+    expect(r.blocs[0]!.texte).toMatch(/^2 changements d'huile notés : décembre 2026\. /);
+    // Les points critiques et le responsable sont dans le plan, jamais dans les avis ou les contrôles du jour (C01-444).
+    for (const q of ["Quels sont mes points critiques ?", "Qui est responsable HACCP ?"])
+      expect((await repondre(A.ctx, q, vue, null, NOW)).blocs[0]!.liens?.[0]?.href, q).toContain("/haccp/pms");
+  });
 });

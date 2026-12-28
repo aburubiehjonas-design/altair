@@ -34,8 +34,12 @@ export async function answerRequestAction(_p: FormState, f: FormData): Promise<F
         message: r.suspended
           ? "Enregistré. Le client est suspendu : il lira la réponse à sa réactivation."
           : r.notified
-            ? "Enregistré : l'auteur est prévenu."
-            : "Enregistré. L'auteur n'a pas pu être prévenu : compte fermé, ou notifications coupées.",
+            ? r.relais
+              ? "Enregistré : l'auteur n'a plus accès, le propriétaire du restaurant est prévenu."
+              : "Enregistré : l'auteur est prévenu."
+            : r.relais
+              ? "Enregistré. Personne n'a pu être prévenu : l'auteur est parti, et le propriétaire a coupé ces notifications."
+              : "Enregistré. L'auteur n'a pas pu être prévenu : il a coupé ces notifications.",
       };
     } catch (e) {
       if (e instanceof PlatformAccessError) notFound();

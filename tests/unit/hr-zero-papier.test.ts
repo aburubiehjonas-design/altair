@@ -199,6 +199,7 @@ describe("Relevé d'heures", () => {
     extra: Partial<Parameters<typeof timesheetDays>[1][number]> = {},
   ) => ({
     date,
+    establishmentId: "a",
     startTime,
     endTime,
     breakMinutes: 0,
@@ -224,9 +225,15 @@ describe("Relevé d'heures", () => {
         shift("2026-11-04", "18:00", "23:30", { breakMinutes: 30 }),
       ],
       [
-        { day: "2026-11-03", kind: "in", at: new Date("2026-11-03T17:05:00Z"), status: "ok" },
-        { day: "2026-11-03", kind: "out", at: new Date("2026-11-03T22:35:00Z"), status: "ok" },
-        { day: "2026-11-05", kind: "in", at: new Date("2026-11-05T17:00:00Z"), status: "a_valider" },
+        { establishmentId: "a", day: "2026-11-03", kind: "in", at: new Date("2026-11-03T17:05:00Z"), status: "ok" },
+        { establishmentId: "a", day: "2026-11-03", kind: "out", at: new Date("2026-11-03T22:35:00Z"), status: "ok" },
+        {
+          establishmentId: "a",
+          day: "2026-11-05",
+          kind: "in",
+          at: new Date("2026-11-05T17:00:00Z"),
+          status: "a_valider",
+        },
       ],
       [{ date: "2026-11-06", kind: "conge_paye", part: "journee" }],
     );
@@ -247,5 +254,30 @@ describe("Relevé d'heures", () => {
     expect(t.weeks[1]).toMatchObject({ from: "2026-11-02", to: "2026-11-08", minutes: 900 });
     expect(t.weeks.at(-1)!.to).toBe("2026-11-30");
     expect(hm(-75)).toBe("-1 h 15");
+  });
+
+  it("deux restaurants le même jour : midi validé ici et soir pointé ailleurs s'additionnent (C02-291)", () => {
+    const day = "2026-11-10";
+    const at = (h: string) => new Date(`${day}T${h}:00Z`);
+    const [d] = timesheetDays(
+      "2026-11",
+      [
+        shift(day, "18:00", "22:00", { establishmentId: "b" }),
+        shift(day, "10:00", "14:00", { validatedAt: at("20:00"), actualStart: "10:00", actualEnd: "14:30" }),
+      ],
+      [
+        { establishmentId: "b", day, kind: "in", at: at("17:00"), status: "ok" },
+        { establishmentId: "b", day, kind: "out", at: at("21:15"), status: "ok" },
+      ],
+      [],
+    ).filter((x) => x.date === day);
+    expect(d).toMatchObject({
+      minutes: 270 + 255,
+      plannedMin: 480,
+      method: "clock",
+      partial: true,
+      planned: "10:00-14:00, 18:00-22:00",
+      clocked: "18:00-22:15",
+    });
   });
 });

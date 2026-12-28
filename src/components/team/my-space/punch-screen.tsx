@@ -10,6 +10,14 @@ import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives"
 import { QrPunch } from "@/app/(app)/moi/pointer/punch";
 import { PhonePunch } from "@/app/(app)/moi/pointer/phone";
 
+/** Service commencé depuis une heure sans arrivée (tour 133) : l'heure pointée maintenant ferait perdre le début. */
+const ForgottenInNotice = ({ start }: { start: string }) => (
+  <p className="mt-2 text-sm" data-forgotten-in>
+    Votre service commençait à {start.replace(":", " h ")}. Vous avez travaillé sans pointer votre arrivée ? Dites
+    l&apos;heure à votre responsable.
+  </p>
+);
+
 /** Longue pause encore ouverte (tour 131) : sans fin de pause, tout le reste du service serait compté en pause. */
 const LongBreakNotice = () => (
   <p className="mt-2 text-sm" data-long-break>
@@ -126,6 +134,7 @@ export async function PunchScreen({
               {p.since ? ` depuis ${p.eve ? "hier, " : ""}${p.since.replace(":", " h ")}` : ""}
             </p>
             {p.phoneEnabled && p.eve && <EveNotice />}
+            {p.phoneEnabled && p.forgottenIn && !p.eve && <ForgottenInNotice start={p.forgottenIn} />}
             {p.phoneEnabled && p.longBreak && !p.eve && <LongBreakNotice />}
             {p.phoneEnabled ? (
               <PhonePunch

@@ -25,6 +25,7 @@ const card = (o: Partial<KioskCard> = {}): KioskCard => ({
   next: ["in"],
   eve: false,
   breakSince: null,
+  forgottenIn: null,
   mealTaken: null,
   ...o,
 });

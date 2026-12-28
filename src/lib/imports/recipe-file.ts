@@ -76,17 +76,18 @@ function classify(header: string): RecipeColumn | null {
     if (/\b(poids|cout|marge|calories?|kcal|ratio)\b/.test(h)) return null;
   }
   // Prix de vente TTC seulement : un prix d'achat, un coût ou un prix HT n'est pas le prix de la carte (audit 24/12).
+  if (/^(pv ?ttc|prix ttc)$/.test(h)) return "price";
   if (/\b(prix|tarif)\b/.test(h))
     return /\b(achat|revient|unitaire|kg|kilo|litre|ingredient|matiere|cout)\b/.test(h) ||
       (/\bht\b/.test(h) && !/\bttc\b/.test(h))
       ? null
       : "price";
   if (/\b(categorie|famille|rubrique)\b/.test(h)) return "category";
-  if (/\b(perte|dechet|freinte)\b/.test(h)) return "waste";
-  if (/\b(quantites?|qtes?|qty|poids|dose|grammages?)\b/.test(h)) return "quantity";
-  if (/\b(unite|unites|u)\b/.test(h)) return "unit";
-  if (/\b(ingredients?|produits?|articles?|composants?|matieres?)\b/.test(h)) return "ingredient";
-  if (/\b(fiche|recette|plat|preparation|cocktail)\b/.test(h) || h === "nom") return "recipe";
+  if (/\b(pertes?|dechets?|freintes?)\b/.test(h)) return "waste";
+  if (/\b(quantites?|qtes?|qty|quantity|poids|doses?|dosages?|grammages?)\b/.test(h)) return "quantity";
+  if (/\b(unite|unites|u)\b|^(um|uom|units?)$/.test(h)) return "unit";
+  if (/\b(ingredients?|produits?|articles?|composants?|matieres?|denrees?)\b/.test(h)) return "ingredient";
+  if (/\b(fiches?|recettes?|plats?|preparations?|cocktails?|dish|recipe)\b/.test(h) || h === "nom") return "recipe";
   return null;
 }
 
@@ -162,9 +163,19 @@ export function normalizeUnit(raw: string): string | null {
   return known && Object.values(UNIT_ALIASES).includes(known) ? known : null;
 }
 
+/** « ~150 g », « 150 g env. », « 0,150 kg net » : la quantité est là ; « 2 x 150 g » en fait 300 (C03-397). */
+function plainAmount(raw: string): string {
+  const v = raw
+    .replace(/^\s*(~|≈|env(iron|\.)?\s)\s*/i, "")
+    .replace(/\s(env(iron)?|net|nette|brut|brute)\.?\s*$/i, "")
+    .trim();
+  const times = /^(\d{1,3})\s?[x×*]\s?(\d[\d.,]{0,9})\s?([a-zà-ÿœ]{1,12}\.?)?$/i.exec(v);
+  const each = times && parseNumberCell(times[2]!);
+  return each ? `${new D(each).times(times[1]!).toFixed()} ${times[3] ?? ""}`.trim() : v;
+}
 /** Nombre et mot de la même cellule : « 150 g », « 10 personnes ». */
 function numberAndWord(raw: string): { number: string; word: string } | null {
-  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+(?:\.?\s?à\s?(?:soupe|café|thé|[sc]))?)\.?\s*$/i.exec(raw);
+  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿœ]+(?:\.?\s?à\s?(?:soupe|café|thé|[sc]))?)\.?\s*$/i.exec(raw);
   const number = m && parseNumberCell(m[1]!);
   return number ? { number, word: m[2]! } : null;
 }
@@ -180,12 +191,19 @@ function readMeasure(quantity: string | null, word: string): { quantity: string 
 }
 /** « c. à soupe », « cs », « càc », « cuillères à café ». */
 const SPOON = /^(?:c|cu?il?l?(?:ere|eree)?s?)\s?a?\s?(soupe|s|cafe|c|the)$/;
-const PORTION_WORD = /^(portions?|personnes?|pers|p|couverts?|cvts?|parts?|assiettes?)$/i;
+/** « Œuf | 3 œufs », « Gousse d'ail | 2 gousses » : le mot compté est le produit lui-même, donc des pièces (C03-397). */
+function namesItself(word: string, ingredient: string): boolean {
+  const one = (t: string) => normalizeLabel(t.replace(/œ/gi, "oe")).split(" ")[0]!.replace(/[sx]$/, "");
+  return one(word).length > 2 && one(word) === one(ingredient);
+}
+const PORTION_WORD = /^(portions?|personnes?|pers|pax|p|couverts?|cvts?|parts?|assiettes?)$/i;
 /** Portions lues ; « illisible » bloque la fiche : comptée pour 1, une recette pour 10 coûtait dix fois trop (C03-214). */
 function readPortions(raw: string): { value: string | null; unreadable: boolean } {
   if (!raw || /^[-–—]+$/.test(raw)) return { value: null, unreadable: false };
-  const mixed = numberAndWord(raw);
-  const value = parseNumberCell(raw) ?? (mixed && PORTION_WORD.test(mixed.word) ? mixed.number : null);
+  // « pour 4 », « x10 », « 10 pax » (C03-394).
+  const bare = raw.replace(/^\s*(pour|x)\s*(?=\d)/i, "");
+  const mixed = numberAndWord(bare);
+  const value = parseNumberCell(bare) ?? (mixed && PORTION_WORD.test(mixed.word) ? mixed.number : null);
   return { value, unreadable: value === null };
 }
 
@@ -193,6 +211,22 @@ function readPortions(raw: string): { value: string | null; unreadable: boolean 
 function scaleLines(recipe: RecipeFileCandidate, by: D | null): void {
   if (!by || by.eq(1)) return;
   for (const l of recipe.lines) if (l.quantity) l.quantity = new D(l.quantity).times(by).toDecimalPlaces(6).toFixed();
+}
+
+/** Rendement d'un ingrédient en pourcentage, dit en perte ; « » si vide ou illisible (0 %, plus de 100 %). */
+function lossOf(kept: string): string {
+  const value = parseNumberCell(kept);
+  return value && new D(value).gt(0) && new D(value).lte(100) ? new D(100).minus(value).toFixed() : "";
+}
+const RECIPE_TITLE = /^(designation|libelle|intitule|titre)s?$/;
+/** Lignes de total d'un tableur : ni une fiche, ni un ingrédient (« TOTAL » devenait un produit de la recette, C03-395). */
+const TOTAL_LINE =
+  /^(sous )?total( general| recette| fiche| plat)?( des?)?( matieres?| ingredients?)?( premieres?)?( ht| ttc)?$|^(cout|poids) (total|matieres?)( ht)?$/;
+/** Unité écrite dans le titre de la colonne : « Quantité (kg) », « Poids en g ». Deux unités (« kg/L ») : à préciser par ligne. */
+function headUnit(head: string): string {
+  const units = new Set(head.split(" ").filter((w) => /^(kg|kilos?|g|gr|grammes?|l|litres?|dl|cl|ml)$/.test(w)));
+  if (units.size === 1) return [...units][0]!;
+  return units.size === 0 && /\bgrammages?\b/.test(head) ? "g" : "";
 }
 
 /** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
@@ -216,6 +250,11 @@ export function extractRecipes(table: string[][]): {
       const j = table[i]!.findIndex((c) => /^(designation|libelle)s?$/.test(normalizeLabel(c)));
       if (j >= 0) m.ingredient = j;
     }
+    // « Désignation | Ingrédient | Qté » : l'ingrédient a déjà sa colonne, la désignation nomme donc la fiche (C03-394).
+    if (m.recipe === undefined && m.ingredient !== undefined) {
+      const j = table[i]!.findIndex((c, k) => k !== m.ingredient && RECIPE_TITLE.test(normalizeLabel(c)));
+      if (j >= 0) m.recipe = j;
+    }
     if (m.recipe !== undefined && m.ingredient !== undefined) {
       headerLine = i;
       map = m;
@@ -229,9 +268,12 @@ export function extractRecipes(table: string[][]): {
   const recipes: RecipeFileCandidate[] = [];
   let cur: RecipeFileCandidate | null = null;
   let pricesDiffer = false;
+  // « Rendement % » : part gardée après épluchage ; 80 % de rendement = 20 % de perte, pas 80 kg produits (C03-396).
+  const yieldIsPercent = map.yield !== undefined && (table[headerLine]![map.yield] ?? "").includes("%");
   const thousands = dotThousands(table.slice(headerLine + 1).map((r) => cell(r, "quantity")));
   // « Quantité par portion » : multipliée par les portions ; « Quantité pour 10 portions » : la fiche est pour 10 (C03-374).
   const quantityHead = normalizeLabel(map.quantity === undefined ? "" : (table[headerLine]![map.quantity] ?? ""));
+  const unitOfHead = headUnit(quantityHead);
   const headPortions = PER_PORTION.test(quantityHead) ? (/\b[1-9]\d{0,3}\b/.exec(quantityHead)?.[0] ?? null) : null;
   const perPortion = PER_PORTION.test(quantityHead) && !headPortions;
   for (let i = headerLine + 1; i < table.length; i++) {
@@ -239,6 +281,7 @@ export function extractRecipes(table: string[][]): {
     const name = cell(r, "recipe");
     const ingredient = cell(r, "ingredient");
     if (!name && !ingredient) continue;
+    if (TOTAL_LINE.test(normalizeLabel(ingredient || name))) continue;
     if (name && (!cur || cleNom(name) !== cleNom(cur.name))) {
       const existing = recipes.find((x) => cleNom(x.name) === cleNom(name));
       cur = existing ?? {
@@ -261,7 +304,8 @@ export function extractRecipes(table: string[][]): {
     if (price && cur.sellingPriceTtc && !new D(price).eq(cur.sellingPriceTtc)) pricesDiffer = true;
     cur.sellingPriceTtc ??= price;
     cur.category ??= cell(r, "category") || null;
-    const yieldText = withFraction(cell(r, "yield"));
+    const kept = yieldIsPercent || cell(r, "yield").includes("%") ? cell(r, "yield") : "";
+    const yieldText = kept ? "" : withFraction(cell(r, "yield"));
     const made = numberAndWord(yieldText),
       madeMeasure = made && readMeasure(made.number, made.word);
     if (madeMeasure?.unit && cur.yieldQuantity === null) {
@@ -275,16 +319,20 @@ export function extractRecipes(table: string[][]): {
     } else cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit"));
     if (!ingredient) continue;
     const rawQ = cell(r, "quantity"),
-      rawU = cell(r, "unit"),
-      amount = withFraction(thousands(rawQ, rawU)),
-      rawW = cell(r, "waste");
+      rawU = cell(r, "unit") || (/[a-zà-ÿ]/i.test(cell(r, "quantity")) ? "" : unitOfHead),
+      amount = withFraction(plainAmount(thousands(rawQ, rawU))),
+      rawW = cell(r, "waste") || lossOf(kept);
     // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
     const mixed = numberAndWord(amount),
       mixedRead = mixed && readMeasure(mixed.number, mixed.word);
-    const { quantity, unit } = mixedRead?.unit ? mixedRead : readMeasure(parseNumberCell(amount), rawU);
+    const { quantity, unit } = mixedRead?.unit
+      ? mixedRead
+      : mixed && !rawU && namesItself(mixed.word, ingredient)
+        ? { quantity: mixed.number, unit: "pièce" }
+        : readMeasure(parseNumberCell(amount), rawU);
     const waste = rawW ? parseNumberCell(rawW) : null;
     const problem =
-      mixed && !mixedRead?.unit && !rawU
+      mixed && !unit && !rawU
         ? `unité « ${mixed.word} » inconnue (L, cl, ml, kg, g, pièce…)`
         : !quantity || new D(quantity).isZero()
           ? `quantité « ${rawQ || "vide"} » illisible`

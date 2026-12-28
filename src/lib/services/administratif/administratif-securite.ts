@@ -9,7 +9,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { topicOf } from "@/lib/admin/registers";
 import { deviceLabel } from "@/lib/admin/safety";
-import { PIECES } from "@/lib/administratif/catalogue";
+import { PIECES, pieceLabel } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
 import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { viewOf } from "@/lib/modules/packs";
@@ -31,6 +31,7 @@ import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/l
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
+import { siteAnswers, type SiteAnswers } from "./administratif-site";
 import { todayParis } from "@/lib/web/scope";
 import { documentVerdict, loadDocs, notedSince, undatedHref, type AdminDoc } from "./administratif-board";
 
@@ -60,10 +61,12 @@ export function oldControls(
   noted: ReadonlyMap<string, string> = new Map(),
   /** Rapports dont le registre rappelle déjà le contrôle : un seul rappel. */
   reminded: readonly string[] = [],
+  /** Réponses « gaz » et « hotte » du restaurant. */
+  site: SiteAnswers = { gas: null, hood: null },
 ): SafetyReminder[] {
   const out: SafetyReminder[] = [];
   for (const def of PIECES) {
-    if (!def.recurring) continue;
+    if (!def.recurring || (def.flag === "hood" && site.hood === false)) continue;
     const mine = docs.filter((d) => def.slots.includes(slotOf(d.checklistCode)));
     if (!mine.length || mine.some((d) => d.expiresOn)) continue;
     const verdict = documentVerdict(def, mine, today);
@@ -72,7 +75,7 @@ export function oldControls(
     if (on && def.slots.some((s) => reminded.includes(s))) continue;
     out.push({
       key: `${verdict.undated ? "date" : "controle"}-${def.code}`,
-      label: `${def.label} : ${verdict.undated ? "date à indiquer" : on ? "nouveau rapport à déposer" : "contrôle à refaire"}`,
+      label: `${pieceLabel(def, site)} : ${verdict.undated ? "date à indiquer" : on ? "nouveau rapport à déposer" : "contrôle à refaire"}`,
       detail: on ? `contrôle noté le ${fr(on)} au registre` : verdict.detail,
       late: false,
       date: null,
@@ -103,7 +106,7 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stops, trainings, noted] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
@@ -112,6 +115,7 @@ async function remindersOf(
     o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
     o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     notedControls(organizationId, establishmentId, today, dbx),
+    siteAnswers(organizationId, establishmentId, dbx),
   ]);
   const out = oldControls(
     docs.filter(o.readable),
@@ -119,6 +123,7 @@ async function remindersOf(
     today,
     noted,
     register.filter((x) => !x.soon).flatMap((x) => topicOf("controle", x.topic)?.checklistCode ?? []),
+    site,
   );
   // Seul point qui se compte en heures : toujours en premier. Ni nom ni date, comme pour le document unique (C06-151).
   const stop = stops.find((s) => !s.declared);

@@ -1,10 +1,12 @@
 /** « Mon loyer est payé ? » : la charge demandée. */
 import { MOIS, A_PAYER } from "./mots";
 
-const PAYEE = "(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?|en retard)";
+const PAYEE = "(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?|en retard|a jour)";
 
 /** La charge dont on demande si elle est payée, ou rien. « J'ai payé combien d'électricité » demande un montant. */
 export function chargePayee(texte: string): string | null {
+  // « Mon assurance est à jour ? » parle du document, et non du paiement.
+  if (/(?<= |^)assurances?(?= ).* a jour$/.test(texte)) return null;
   if (/(?<= |^)(?:(?<!le )combien|montant|prix|qui)(?= |$)/.test(texte)) return null;
   return (
     new RegExp(

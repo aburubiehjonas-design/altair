@@ -3,7 +3,7 @@
  *
  * pdf-lib décompresse sans aucune limite, dans la mémoire du serveur : 200 Ko dans le fichier peuvent en donner 200 Mo.
  */
-import { inflateSync } from "node:zlib";
+import { constants, inflateSync } from "node:zlib";
 import { PDFArray, PDFName, PDFRawStream, decodePDFRawStream, type PDFContext, type PDFDocument } from "pdf-lib";
 import { PdfEngineError } from "./exec";
 
@@ -87,4 +87,17 @@ export function tooManyAnnots(doc: PDFDocument): boolean {
     const list = doc.context.lookup(p.node.get(PDFName.of("Annots")));
     return (n += list instanceof PDFArray ? list.size() : 0) > MAX_ANNOTS;
   });
+}
+
+/** Début d'un flux, sans le décompresser en entier ; vide s'il est rangé autrement qu'en Flate. Au plus 1 Mo. */
+export function headOf(s: PDFRawStream): Uint8Array {
+  const part = s.contents.subarray(0, 20_000);
+  try {
+    const filters = filtersOf(s);
+    if (!filters.length) return part;
+    if (filters.length > 1 || filters[0] !== PDFName.of("FlateDecode")) return new Uint8Array();
+    return inflateSync(part, { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: 1024 * 1024 });
+  } catch {
+    return new Uint8Array();
+  }
 }

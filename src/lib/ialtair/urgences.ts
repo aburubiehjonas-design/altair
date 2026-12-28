@@ -109,6 +109,49 @@ const VIOLENTE: Definition = {
     "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
 };
 
+/** Consigne d'Enedis après une inondation, reprise par les mairies : ne pas s'approcher, même du disjoncteur. */
+const EAU_ET_COURANT: Definition = {
+  titre: "De l'eau sur l'électricité",
+  texte:
+    "Éloignez tout le monde et ne touchez à rien : ni le tableau, ni le disjoncteur, ni un appareil mouillé. Appelez Enedis au 09 72 67 50 suivi du numéro de votre département, jour et nuit, pour faire couper le courant. Fumée, étincelles ou personne touchée : sortez et appelez le 18 ou le 112. Fermez l'arrivée d'eau si vous pouvez y aller sans marcher dans l'eau. Ne remettez pas le courant avant le passage d'un électricien.",
+  source: {
+    label: "Consignes Enedis en cas d'inondation, ville de La Ferté-sous-Jouarre",
+    url: "https://la-ferte-sous-jouarre.fr/wp-content/uploads/2024/10/Preconisations-en-cas-de-crue.pdf",
+  },
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+};
+const PERSONNES_BRULEES = "s est brule\\w*|est brule\\w*|brulures?|main|bras|visage|cheveux";
+const FEU_DE_SALLE: Definition = {
+  titre: "Un feu dans la salle",
+  texte:
+    "Éloignez les clients. Si le feu est petit et que vous ne risquez rien, éteignez-le tout de suite avec l'extincteur à eau ou un linge bien mouillé, sauf s'il touche un appareil branché. S'il ne s'éteint pas aussitôt, s'il monte vers un rideau ou le plafond, ou s'il y a de la fumée : faites sortir tout le monde, fermez les portes et appelez le 18 ou le 112 une fois dehors. Une personne brûlée : eau tempérée sur la peau et le 15.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+const BLESSE_D_AILLEURS: Definition = {
+  titre: "Le salarié d'une autre entreprise blessé chez vous",
+  texte:
+    "Soignez d'abord : appelez le 15, le 18 ou le 112 si c'est grave ou au moindre doute, et ne laissez pas la personne seule. Prévenez tout de suite son employeur : c'est lui qui déclare l'accident du travail, pas vous. Notez l'heure, le lieu, ce qui s'est passé et les témoins, prenez une photo et supprimez le danger. Prévenez aussi votre assurance si votre local ou votre matériel est en cause.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+const VIOLENCES_AU_FOYER: Definition = {
+  titre: "Des violences dans le couple",
+  texte:
+    "En danger maintenant : appelez le 17 ou le 112, ou envoyez un SMS au 114 si parler est risqué. Pour être écoutée et conseillée, le 3919 est gratuit et anonyme, jour et nuit. Si c'est une personne de votre équipe : écoutez-la, croyez-la, et laissez-la décider de la suite. N'en parlez à personne sans son accord et ne contactez jamais la personne qu'elle craint. Le médecin du travail peut aussi l'aider, en gardant le secret.",
+  source: {
+    label: "Info.gouv.fr, violences conjugales",
+    url: "https://www.info.gouv.fr/actualite/violences-conjugales-les-aides-de-l-etat-pour-sortir-d-une-situation-d-emprise",
+  },
+};
+const EXPLOSION: Definition = {
+  titre: "Un récipient sous pression a éclaté",
+  texte:
+    "Regardez d'abord s'il y a un blessé : appelez le 15 ou le 112, même si la blessure paraît petite aux yeux ou à l'oreille. Un début de feu : faites sortir tout le monde et appelez le 18. Sinon, éteignez les flammes, ouvrez pour aérer et éloignez du chaud les autres aérosols et cartouches de gaz. Jetez les aliments restés à côté, il peut y avoir des éclats. Notez l'accident, même sans blessé.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+
 const FUMEE: Definition = {
   titre: "De la fumée ou une odeur de brûlé",
   texte:
@@ -147,6 +190,16 @@ const ECRASEE: Definition = {
   texte:
     "Appelez tout de suite le 18 ou le 112, en haut-parleur. Dites ce qui l'écrase, quelle partie du corps est prise et depuis combien de temps, et demandez s'il faut la dégager : ne tirez pas sur elle. Si l'objet est tombé sur elle sans la coincer, ne la relevez pas et signalez un choc à la tête. Écartez les autres et empêchez l'objet de bouger ou de tomber encore. Restez avec elle, parlez-lui et ne lui donnez ni à boire ni à manger. Si elle ne répond plus ou respire mal, redites-le aussitôt aux secours. Pour un salarié, déclarez ensuite l'accident dans les 48 heures.",
   certitude: "partielle",
+};
+
+const COUPURE_GRAVE = {
+  titre: "Une coupure grave",
+  texte:
+    "Appuyez fort sur la plaie avec un linge propre, et appelez le 15 ou le 112 si elle est profonde, si un bout de doigt est coupé ou si ça saigne encore beaucoup malgré l'appui. Si les bords s'écartent, si le doigt est engourdi ou bouge mal, ou si ça saigne après 15 minutes, il faut un médecin dans les 6 heures au plus. La personne ne reprend pas le service. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+  source: {
+    label: "Ameli, coupure de la peau",
+    url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
+  },
 };
 
 const URGENCES: readonly RegleDite[] = [
@@ -271,7 +324,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|^(?:il|elle|on|quelqu un) (?:s est|vient de se) (?:\\w+ )?(?:brulee?s?|bruler)|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -598,10 +651,29 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|courant|electricite|gaz|robinet|cheveux|ongles?|barbe|bout de (?:pain|viande|fromage|tissu)"),
+    dit: COUPURE_GRAVE,
+  },
+  // « Il faut des points de suture à mon commis » : la même plaie, dite sans « coupé » (CA15-243).
+  {
+    si: [
+      mots("points? de suture|(?:doit|faut|va falloir) (?:\\w+ ){0,3}(?:recoudre|suturer)"),
+      mots("faut|doit|besoin|falloir|necessite|surement|peut etre"),
+    ],
+    sauf: mots("combien|pantalon|chemise|veste|tablier|nappes?|rideaux?|retirer|enlever"),
+    dit: COUPURE_GRAVE,
+  },
+  // « Je me suis coupé », « il s'est coupé hier » : les gestes, jamais un chiffre (CA15-243).
+  // Un apprenti ou un extra aussi : les soins, jamais son salaire ni un planning (CA15-245).
+  {
+    si: [
+      mots(
+        "^(?:aie |zut |merde )?(?:je me suis|(?:il|elle|on|quelqu un|(?:mon |ma |un |une |l |le |la |notre |cette? )?(?:\\w+ )?(?:apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue|jeune)(?: \\w+)?) (?:s est|vient de se)) (?:\\w+ )?(?:coupee?s?|couper|entaillee?|entailler)(?: (?:au|a la|a l|le|la|l|un) (?:doigt|main|pouce|index|bras|jambe|pied|genou|avant bras))?(?: (?:hier|hier soir|ce matin|ce midi|ce soir|tout a l heure|a l instant|maintenant|en cuisine|en travaillant|avec (?:un |une |le |la |du )?\\w+))*$",
+      ),
+    ],
     dit: {
-      titre: "Une coupure grave",
+      titre: "Une coupure",
       texte:
-        "Appuyez fort sur la plaie avec un linge propre, et appelez le 15 ou le 112 si elle est profonde, si un bout de doigt est coupé ou si ça saigne encore beaucoup malgré l'appui. Si les bords s'écartent, si le doigt est engourdi ou bouge mal, ou si ça saigne après 15 minutes, il faut un médecin dans les 6 heures au plus. La personne ne reprend pas le service. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+        "Lavez-vous les mains, rincez la plaie à l'eau et au savon, puis appuyez avec un linge propre jusqu'à l'arrêt du saignement. Pansement et gant avant de retoucher aux aliments. Il faut un médecin dans les 6 heures si les bords s'écartent, si la plaie est profonde ou sale, si le doigt est engourdi, ou si ça saigne après 15 minutes. Ça coule beaucoup ou un bout de doigt est coupé : appelez le 15 ou le 112. Vérifiez le vaccin contre le tétanos. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
       source: {
         label: "Ameli, coupure de la peau",
         url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/coupure-cutanee",
@@ -613,7 +685,7 @@ const URGENCES: readonly RegleDite[] = [
     si: [
       mots("(?:s est|me suis|s etait|vient de se) (?:\\w+ )?(?:brulee?|bruler|ebouillantee?|ebouillanter)"),
       mots(
-        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau",
+        "huile|eau|vapeur|friteuse|four|plaque|casserole|poele|soupe|sauce|cloques?|mains?|bras|visage|cou|yeux|oeil|jambes?|pieds?|ventre|dos|profond\\w*|grave\\w*|gross\\w*|beaucoup|fort|peau|apprentie?|stagiaire|alternante?|extra|saisonni\\w+|interimaire|collegue",
       ),
     ],
     sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),
@@ -780,7 +852,15 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "menace(?:nt)?|agress(?:e|ent|if|ifs|ive|ion)|violente?s?|bagarre\\w*|se battent|se tapent|(?:frappe|tape|insulte)(?:nt)? (?:un|une|mon|ma|le|la|mes|les|sur)",
+        "violences? (?:conjugales?|au foyer|dans (?:le|son) couple)|(?:battue|frappee|tapee) par (?:son|mon) (?:mari|conjoint|compagnon|copain|ex)|(?:mari|conjoint|compagnon|copain|ex) (?:\\w+ ){0,2}(?:frappe|bat|tape|menace)\\w*",
+      ),
+    ],
+    dit: VIOLENCES_AU_FOYER,
+  },
+  {
+    si: [
+      mots(
+        "menace(?:nt)?|agress(?:e|ent|if|ifs|ive|ion)|violente?s?|violences? (?:d|de|du|des|envers|contre|sur|en)|bagarre\\w*|se battent|se tapent|(?:frappe|tape|insulte)(?:nt)? (?:un|une|mon|ma|le|la|mes|les|sur)",
       ),
       mots(
         "clients?|clientes?|serveu\\w+|salariee?s?|equipe|quelqu un|personne|homme|barman|commis|en salle|bar|restaurant|table|couteau|arme",
@@ -815,6 +895,54 @@ const URGENCES: readonly RegleDite[] = [
     ),
     dit: FUMEE,
   },
+  // « Une bougie est tombée et la nappe brûle » donnait le chiffre d'affaires (C06-349).
+  {
+    si: [
+      mots("bougies?|bougeoirs?|photophores?|nappes?|serviettes?|rideaux?|guirlandes?|sapin|torchons?|cartons?"),
+      mots(
+        "(?:ca |cela |qui |se |s )?(?:brul(?:e|ent)|enflamm\\w*|cram(?:e|ent))|en feu|prend feu|a pris feu|flammes?",
+      ),
+    ],
+    sauf: mots(
+      `${PERSONNES_BRULEES}|combien|vend\\w*|prix|flammes? nues?|parfumee?s?|led|droit|interdit\\w*|autorise\\w*`,
+    ),
+    dit: FEU_DE_SALLE,
+  },
+  // Le salarié d'une autre entreprise : c'est elle qui déclare, et non le restaurant (C06-350).
+  {
+    si: [
+      mots(
+        "livreurs?|prestataires?|sous traitants?|ouvriers?|techniciens?|reparateurs?|depanneurs?|(?:salarie|employe)e?s? (?:d une? |de l |du |de la )(?:autre |societe|entreprise|prestataire|fournisseur|livreur)",
+      ),
+      mots("(?:s est|se sont|a ete|est) (?:\\w+ )?(?:blessee?s?|coupee?s?|brulee?s?|coince\\w*)|accident|blessure"),
+    ],
+    sauf: mots(
+      "combien|scooter|voiture|camion|velo|route|retard|respire (?:mal|plus)|saigne\\w*|inconscient\\w*|assurances?",
+    ),
+    dit: BLESSE_D_AILLEURS,
+  },
+  // L'eau touche déjà l'électricité : aller couper au tableau est justement le danger (C06-347).
+  {
+    si: [
+      mots("eau|fuites?|fuit|inondations?|inondee?s?|coule\\w*|goutte\\w*|mouillee?s?|trempee?s?"),
+      mots(
+        "tableaux? electriques?|compteurs? electriques?|disjoncteurs?|armoires? electriques?|prises?(?: electriques?)?",
+      ),
+    ],
+    sauf: mots(
+      "combien|factures?|prix|prises? d eau|compteurs? d eau|electrocute\\w*|reservations?|commandes?|photos?",
+    ),
+    dit: EAU_ET_COURANT,
+  },
+  // Une bombe aérosol éclate près d'un feu ou d'un four : rien n'était répondu (C06-348).
+  {
+    si: [
+      mots("bombes?|aerosols?|siphons?|cartouches? de gaz|cocottes?|autocuiseurs?"),
+      mots("explose\\w*|explosion|eclate\\w*|saute"),
+    ],
+    sauf: mots("combien|prix|ventes?|blesse\\w*|alerte a la bombe|glacee?s?"),
+    dit: EXPLOSION,
+  },
   {
     si: [
       mots(
@@ -825,7 +953,7 @@ const URGENCES: readonly RegleDite[] = [
     dit: {
       titre: "Une fuite d'eau",
       texte:
-        "Fermez l'arrivée d'eau. Si l'eau approche des prises ou d'un appareil, coupez le courant au tableau, sans marcher dans l'eau. Jetez les produits alimentaires mouillés, prenez des photos, puis appelez le plombier et votre assurance. Rouvrez la zone une fois nettoyée et sèche.",
+        "Fermez l'arrivée d'eau. Si l'eau approche des prises ou d'un appareil, coupez le courant au tableau, seulement si le tableau et le sol sont secs. Jetez les produits alimentaires mouillés, prenez des photos, puis appelez le plombier et votre assurance. Rouvrez la zone une fois nettoyée et sèche.",
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },

@@ -21,7 +21,8 @@ export function NewInventoryForm({
   drafts,
 }: {
   establishments: { id: string; name: string }[];
-  defaults: { establishmentId: string; countDate: string };
+  /** `latest` : dernière date acceptée ; après minuit, elle suit celle proposée. */
+  defaults: { establishmentId: string; countDate: string; latest: string };
   /** Comptages déjà ouverts : deux personnes en commençaient chacune un pour le même jour (tour 127). */
   drafts: { id: string; establishmentId: string; countDate: string }[];
 }) {
@@ -56,7 +57,7 @@ export function NewInventoryForm({
             name="countDate"
             value={day}
             onChange={(e) => setDay(e.target.value)}
-            max={defaults.countDate}
+            max={defaults.latest}
             required
           />
         </div>

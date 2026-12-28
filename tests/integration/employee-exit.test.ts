@@ -159,12 +159,30 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
         breakMinutes: 0,
         createdBy: A.ctx.userId,
       });
+    // Absences posées après la date (C02-287) : une journée en deux moitiés compte un jour, un repos n'est pas signalé.
+    await db.insert(schema.planningAbsences).values(
+      [
+        ["2099-06-30", "conge_paye", "journee"],
+        ["2099-07-06", "conge_paye", "matin"],
+        ["2099-07-06", "maladie", "apres_midi"],
+        ["2099-07-07", "conge_paye", "journee"],
+        ["2099-07-08", "repos_hebdo", "journee"],
+      ].map(([date, kind, part]) => ({
+        organizationId: A.org.id,
+        employeeId: e.id,
+        date: date!,
+        kind: kind as "conge_paye",
+        part: part!,
+        createdBy: A.ctx.userId,
+      })),
+    );
     const r = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
     expect(r.shiftsLeft).toEqual({ count: 2, first: "2099-07-02" });
+    expect(r.absencesLeft).toEqual({ count: 2, first: "2099-07-06" });
     expect(await db.select().from(schema.shifts).where(eq(schema.shifts.employeeId, e.id))).toHaveLength(3);
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2099-07-01" });
     const again = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
-    expect(again.shiftsLeft).toBeNull();
+    expect([again.shiftsLeft, again.absencesLeft]).toEqual([null, null]);
   });
 
   it("heures prévues après le départ : hors de la préparation de la paie, sauf service pointé ou validé (C02-179)", async () => {

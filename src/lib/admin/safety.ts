@@ -59,6 +59,18 @@ export const dueAfterRepair = (
 export const topicsOfDevices = (kinds: readonly string[]) => [
   ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),
 ];
+/**
+ * Matériel que rien n'oblige un restaurant à garder : une fois retiré, son contrôle n'est plus attendu (C06-339). Les
+ * extincteurs, l'alarme, l'éclairage et la trousse restent dus, même retirés de la liste.
+ */
+const OPTIONAL_KINDS = ["defibrillateur"] as const satisfies readonly DeviceKind[];
+export const retiredTopics = (devices: readonly { kind: string; active: boolean }[]) =>
+  topicsOfDevices(
+    OPTIONAL_KINDS.filter((k) => {
+      const mine = devices.filter((d) => d.kind === k);
+      return mine.length > 0 && mine.every((d) => !d.active);
+    }),
+  );
 export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === c)?.label ?? null;
 
 /**

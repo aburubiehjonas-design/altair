@@ -29,6 +29,7 @@ import {
   establishmentConnection,
   isConnected,
   locationOf,
+  noterApresGoogle,
   orgConnection,
   safeError,
 } from "@/lib/services/marketing/google-connection";
@@ -115,7 +116,7 @@ export async function saveGoogleFiche(
   await patchFiche(token, l.location, patch, f);
   // Infos de la fiche gardées pour « Ma fiche » : relues à la prochaine synchronisation (marquées à relire).
   // Seul ce repère est écrit : une lecture des avis faite pendant l'échange avec Google n'est pas écrasée.
-  await dbx.transaction(async (tx) => {
+  await noterApresGoogle(dbx, async (tx) => {
     await tx
       .update(schema.integrationConnections)
       .set({
@@ -200,15 +201,17 @@ export async function saveGoogleAttributes(
   const patch = buildAttributesPatch(defs, values, next);
   if (!patch) return { sent: [] };
   await patchAttributes(token, l.location, patch, f);
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google.fiche_attributes_update",
-    entityType: "establishment",
-    entityId: establishmentId,
-    before: Object.fromEntries(patch.mask.map((m) => [m, values[m] ?? null])),
-    after: { ...Object.fromEntries(patch.mask.map((m) => [m, next[m] ?? null])), attributeMask: patch.mask },
-  });
+  await noterApresGoogle(dbx, (tx) =>
+    writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "google.fiche_attributes_update",
+      entityType: "establishment",
+      entityId: establishmentId,
+      before: Object.fromEntries(patch.mask.map((m) => [m, values[m] ?? null])),
+      after: { ...Object.fromEntries(patch.mask.map((m) => [m, next[m] ?? null])), attributeMask: patch.mask },
+    }),
+  );
   return { sent: patch.mask };
 }
 

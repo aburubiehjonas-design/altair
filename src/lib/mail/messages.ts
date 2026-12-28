@@ -448,10 +448,13 @@ export function feedbackAnswerMail(o: {
   status: string | null;
   note: string | null;
   link: string;
+  /** Lu par le propriétaire à la place d'un auteur parti : ce n'est pas « sa » demande. */
+  duRestaurant?: boolean;
 }) {
+  const la = o.duRestaurant ? "La demande de votre restaurant" : "Votre demande";
   return {
-    subject: o.status ? `Votre demande à ALTAIR : ${o.status}` : "L'équipe ALTAIR vous a répondu",
-    text: `Bonjour ${o.firstName},\n\n${o.status ? `Votre demande « ${o.title} » passe au statut : ${o.status}.` : `L'équipe ALTAIR a répondu à votre demande « ${o.title} ».`}${o.note ? `\n\n${o.note}` : ""}\n\nVoir la demande et répondre : ${o.link}${sign("L'équipe ALTAIR")}`,
+    subject: o.status ? `${la} à ALTAIR : ${o.status}` : "L'équipe ALTAIR vous a répondu",
+    text: `Bonjour ${o.firstName},\n\n${o.status ? `${la} « ${o.title} » passe au statut : ${o.status}.` : `L'équipe ALTAIR a répondu à ${o.duRestaurant ? "une demande de votre restaurant" : "votre demande"} « ${o.title} ».`}${o.note ? `\n\n${o.note}` : ""}\n\nVoir la demande et répondre : ${o.link}${sign("L'équipe ALTAIR")}`,
   };
 }
 

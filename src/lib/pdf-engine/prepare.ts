@@ -143,7 +143,7 @@ export async function preparePdf(dir: string, i: number, f: InputFile): Promise<
  * sont recadrées, on travaille sur une copie dont la page EST la zone visible : positions justes dans l'éditeur, et ce que
  * l'utilisateur a rogné ne réapparaît ni dans une image, ni dans un texte, ni sous un caviardage.
  */
-async function visibleCopy(dir: string, i: number, path: string, pages: number): Promise<string> {
+export async function visibleCopy(dir: string, i: number, path: string, pages: number): Promise<string> {
   const r = await runEngine("pdfinfo", ["-box", "-f", "1", "-l", String(pages), path], {
     cwd: dir,
     maxOutputBytes: 32 * 1024 * 1024,

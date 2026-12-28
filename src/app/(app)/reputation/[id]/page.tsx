@@ -7,8 +7,8 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { sentimentOf, sourceLabel } from "@/lib/reputation/rules";
 import { reviewAssignees } from "@/lib/services/marketing/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/marketing/reputation";
-import { canPublishReply, publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
-import { PageHeader } from "@/components/ui/primitives";
+import { canPublishReply, publicationsFor, replyHold } from "@/lib/services/marketing/avis-auto-actions";
+import { Alert, PageHeader } from "@/components/ui/primitives";
 import { frDay } from "../ui";
 import { REMOVED_BY_PERSON, cancelledReplyText } from "@/lib/reputation/reponse-annulee";
 import { requestNow } from "@/lib/request-now";
@@ -44,6 +44,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && (!r.replyText || !!pub.replaces);
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
+  /** Une réponse attend ou peut partir : ce qui la retient est dit avant l'appui, pas découvert le lendemain. */
+  const hold = canPublish || editable ? await replyHold(s.ctx) : null;
   const cancelled = manage ? cancelledReplyText(pub, r.replyText, requestNow()) : null;
   return (
     <>
@@ -53,6 +55,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         title={`Avis ${deNom(r.author ?? "un client anonyme")}`}
         meta={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`}
       />
+      {hold && (
+        <div className="mb-4" data-reply-hold={hold.kind}>
+          <Alert tone="warning" title={hold.text} />
+        </div>
+      )}
       <div className="grid gap-6 xl:grid-cols-[1fr_420px] xl:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-6">
           <AvisRecu g={g} sent={sent} pub={pub} moi={s.ctx.userId} />
@@ -64,7 +71,15 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             />
           )}
           {editable && pub && (
-            <ReponsePrevue r={r} pub={pub} manage={manage} rejected={rejected} stopped={stopped} leaving={leaving} />
+            <ReponsePrevue
+              r={r}
+              pub={pub}
+              manage={manage}
+              rejected={rejected}
+              stopped={stopped}
+              leaving={leaving}
+              held={!!hold}
+            />
           )}
         </div>
         {manage && !ready && (

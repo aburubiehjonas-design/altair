@@ -20,8 +20,8 @@ import { eq, and, inArray, isNotNull, isNull, gte, lt, asc, desc, or, sql, type 
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type GoogleFetcher, deleteLocalPost } from "@/lib/google/business";
-import { isGone } from "@/lib/google/moderation";
+import { type GoogleFetcher, deleteLocalPost, peutEtreFait } from "@/lib/google/business";
+import { isGone, isPostDeleted } from "@/lib/google/moderation";
 import { inPublishHours, OUT_OF_HOURS } from "@/lib/google/publishing";
 import {
   isTopic,
@@ -37,7 +37,7 @@ import { versionActualite, CHANGE_AVANT_SAISIE, CHANGE_AVANT_ENVOI } from "@/lib
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { accessToken, safeError } from "@/lib/services/marketing/google-connection";
+import { accessToken, noterApresGoogle, safeError } from "@/lib/services/marketing/google-connection";
 import {
   getPostRow,
   V,
@@ -651,9 +651,10 @@ export async function removeFromGoogle(
     throw new GooglePostError("Organisation de démonstration : rien n'est envoyé à Google.");
   try {
     const token = await accessToken(ctx.organizationId, dbx, f, now);
-    // Déjà supprimée directement sur Google (404) : elle est bien retirée.
-    await deleteLocalPost(token, p.googleName, f).catch((e) => {
-      if (!isGone(e)) throw e;
+    // Déjà supprimée directement sur Google (404) : elle est bien retirée. Coupure après l'envoi : peut-être aussi, la fiche
+    // le confirme (C21-266).
+    await deleteLocalPost(token, p.googleName, f).catch(async (e) => {
+      if (!isGone(e) && !(peutEtreFait(e) && (await isPostDeleted(token, p.googleName!, f)))) throw e;
     });
   } catch (e) {
     await writeAudit(dbx, {
@@ -666,21 +667,25 @@ export async function removeFromGoogle(
     });
     throw new GooglePostError(safeError(e));
   }
-  await dbx.transaction(async (tx) => {
-    const done = await tx
-      .update(P)
-      .set({ status: "retire", updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
-      .returning({ id: P.id });
-    if (!done.length) return; // Retirée au même moment par un double appui : une seule trace au journal.
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google_post.remove",
-      entityType: "google_post",
-      entityId: p.id,
-      before: { status: "publie", googleName: p.googleName },
-      after: { status: "retire" },
-    });
-  });
+  await noterApresGoogle(
+    dbx,
+    async (tx) => {
+      const done = await tx
+        .update(P)
+        .set({ status: "retire", updatedAt: now })
+        .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId), eq(P.status, "publie")))
+        .returning({ id: P.id });
+      if (!done.length) return; // Retirée au même moment par un double appui : une seule trace au journal.
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "google_post.remove",
+        entityType: "google_post",
+        entityId: p.id,
+        before: { status: "publie", googleName: p.googleName },
+        after: { status: "retire" },
+      });
+    },
+    GooglePostError,
+  );
 }

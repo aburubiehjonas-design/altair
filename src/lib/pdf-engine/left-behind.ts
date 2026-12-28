@@ -3,7 +3,19 @@
  * que le document en disait ailleurs : le texte lu à voix haute, les champs de formulaire, les titres de l'ancien sommaire.
  * Invisible à l'écran, il se retrouvait en ouvrant le fichier avec un autre logiciel. Serveur seulement.
  */
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, PDFStream, type PDFDocument, type PDFObject } from "pdf-lib";
+import {
+  PDFArray,
+  PDFDict,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFRef,
+  PDFStream,
+  PDFString,
+  type PDFDocument,
+  type PDFObject,
+  type PDFPage,
+} from "pdf-lib";
 import type { Morceaux } from "@/lib/files/par-morceaux";
 
 const N = PDFName.of;
@@ -111,14 +123,16 @@ function* pairsOf(doc: PDFDocument, root: PDFObject | undefined, key: "Nums" | "
   return pairs;
 }
 
+const untagged = (doc: PDFDocument) => {
+  for (const k of ["StructTreeRoot", "MarkInfo"]) doc.catalog.delete(N(k));
+};
+
 /** Repères de lecture (titres, paragraphes, tableaux) : ceux des pages retirées partent, avec le texte qu'ils portent. */
 function* trimmedTags(doc: PDFDocument, kept: Kept): Morceaux<void> {
   const c = doc.context;
   const root = c.lookup(doc.catalog.get(N("StructTreeRoot")));
   if (!(root instanceof PDFDict)) return;
-  const forget = () => {
-    for (const k of ["StructTreeRoot", "MarkInfo"]) doc.catalog.delete(N(k));
-  };
+  const forget = () => untagged(doc);
   const onPage = (d: PDFDict | null) => {
     const page = d?.get(N("Pg"));
     return page instanceof PDFRef && kept.pages.has(page.toString());
@@ -173,6 +187,49 @@ function* trimmedTags(doc: PDFDocument, kept: Kept): Morceaux<void> {
   else root.delete(N("IDTree"));
 }
 
+const bare = (s: string) => s.normalize("NFKC").replace(/\s+/g, "");
+
+/**
+ * Texte de remplacement (« ActualText ») des passages `ids` d'une page dont des lettres viennent de partir : un lecteur d'écran dirait
+ * encore l'ancien prix. `said` : lignes parties ; ce que dit un repère plus large ne tombe que s'il les cite.
+ */
+export function* silenced(doc: PDFDocument, page: PDFPage, ids: ReadonlySet<number>, said: string[]): Morceaux<void> {
+  const c = doc.context;
+  const root = c.lookup(doc.catalog.get(N("StructTreeRoot")));
+  if (!(root instanceof PDFDict) || !ids.size) return;
+  const gone = said.map(bare).filter(Boolean);
+  const here = page.ref.toString();
+  const seen = new Set<PDFObject>();
+  const todo: { raw: PDFObject; up: Tag | null }[] = listOf(doc, root.get(N("K"))).map((raw) => ({ raw, up: null }));
+  type Tag = { dict: PDFDict; up: Tag | null; done?: boolean };
+  let n = 0;
+  while (todo.length) {
+    if (++n > MOST) return untagged(doc);
+    if (n % PAUSE === 0) yield;
+    const { raw, up } = todo.pop()!;
+    const o = c.lookup(raw);
+    const mark = o instanceof PDFDict && c.lookup(o.get(N("Type"))) === N("MCR") ? o : null;
+    const id = mark ? c.lookup(mark.get(N("MCID"))) : o;
+    if (id instanceof PDFNumber) {
+      const at = mark?.get(N("Pg")) ?? up?.dict.get(N("Pg"));
+      if (!up || !ids.has(id.asNumber()) || String(at) !== here) continue;
+      for (const k of SAYS) up.dict.delete(k);
+      for (let above = up.up; above && !above.done; above = above.up) {
+        above.done = true;
+        for (const k of SAYS) {
+          const text = c.lookup(above.dict.get(k));
+          const spelled = text instanceof PDFString || text instanceof PDFHexString ? bare(text.decodeText()) : "";
+          if (k === SAYS[0] || gone.some((g) => spelled.includes(g))) above.dict.delete(k);
+        }
+      }
+    } else if (o instanceof PDFDict && !mark && !seen.has(o)) {
+      seen.add(o);
+      const tag: Tag = { dict: o, up };
+      for (const kid of listOf(doc, o.get(N("K")))) todo.push({ raw: kid, up: tag });
+    }
+  }
+}
+
 /** Champs de formulaire des pages retirées, avec ce qui y était écrit. */
 function* trimmedFields(doc: PDFDocument, kept: Kept): Morceaux<void> {
   const c = doc.context;
@@ -195,7 +252,7 @@ function* trimmedFields(doc: PDFDocument, kept: Kept): Morceaux<void> {
 }
 
 /** Objets que plus rien n'appelle : pdf-lib les réécrirait tels quels. */
-function* swept(doc: PDFDocument): Morceaux<void> {
+export function* swept(doc: PDFDocument): Morceaux<void> {
   const c = doc.context;
   const { Root, Info, Encrypt, ID } = c.trailerInfo;
   const reached = new Set<string>();

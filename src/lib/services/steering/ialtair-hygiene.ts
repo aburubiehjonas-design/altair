@@ -10,7 +10,7 @@ import { addDaysIso } from "@/lib/reports/period";
 import { OIL_POLAR_MAX } from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { correspond, motsPropres } from "@/lib/ialtair/precision";
-import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
+import { lirePeriode, nomJour, periodeTexte } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp-temperatures";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
@@ -144,6 +144,9 @@ export async function dernierNettoyage(d: Demande): Promise<Bloc> {
 
 /** « Quand changer l'huile de friteuse ? » : le dernier changement et le dernier contrôle de chaque friteuse. */
 export async function huiles(d: Demande): Promise<Bloc> {
+  // « Combien de fois on a changé l'huile ce mois-ci ? » : le nombre, puis l'état des friteuses (C01-445).
+  const compte = /^(?:combien de (?:fois|changements?)|nombre de changements?)(?= )/.test(d.texte);
+  const du = d.periode?.entiere ?? { from: addDaysIso(d.today, -180), to: d.today };
   const sites = lus(d);
   const friteuses = (
     await Promise.all(sites.map(async (s) => (await listFryers(d.ctx, s.id)).map((f) => ({ s, f }))))
@@ -152,7 +155,7 @@ export async function huiles(d: Demande): Promise<Bloc> {
     await listOilChecks(
       d.ctx,
       sites.map((s) => s.id),
-      { from: addDaysIso(d.today, -180), to: d.today },
+      { from: compte && du.from < addDaysIso(d.today, -180) ? du.from : addDaysIso(d.today, -180), to: d.today },
     )
   ).filter((x) => !x.check.cancelledAt);
   const lignes = friteuses.map(({ s, f }) => {
@@ -162,19 +165,31 @@ export async function huiles(d: Demande): Promise<Bloc> {
   const refus = lignes.filter((x) => x.dernier && !x.dernier.check.conform);
   const connus = lignes.filter((x) => x.dernier);
   const une = lignes.length === 1 ? lignes[0]! : null;
+  const changes = compte
+    ? controles.filter((x) => {
+        const jour = serviceDay(new Date(x.check.checkedAt));
+        return x.check.kind === "changement" && jour >= du.from && jour <= du.to;
+      }).length
+    : 0;
+  const passages =
+    compte && friteuses.length
+      ? `${pluriel(changes, "changement")} d'huile ${changes > 1 ? "notés" : "noté"} : ${periodeTexte(du)}. `
+      : "";
   return blocChiffres("haccp", d, null, {
     titre: "Huile de friture",
-    texte: !friteuses.length
-      ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
-      : !connus.length
-        ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
-        : refus.length
-          ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
-          : une
-            ? une.change
-              ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
-              : "Dernier contrôle conforme. Aucun changement d'huile n'est noté depuis 6 mois."
-            : "Les derniers contrôles d'huile notés sont conformes.",
+    texte:
+      passages +
+      (!friteuses.length
+        ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
+        : !connus.length
+          ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
+          : refus.length
+            ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
+            : une
+              ? une.change
+                ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
+                : "Dernier contrôle conforme. Aucun changement d'huile n'est noté depuis 6 mois."
+              : "Les derniers contrôles d'huile notés sont conformes."),
     points: [
       `L'huile se change dès que les composés polaires dépassent ${OIL_POLAR_MAX} %, limite fixée par la réglementation.`,
       "Changez-la aussi sans attendre si elle fonce, mousse, fume ou sent fort.",
@@ -270,14 +285,16 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
   // « Combien de fois la chambre froide a dépassé 4 degrés » : une limite dite, sur une période passée.
   const seuil = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:\w+ ){0,2}(\d+(?:,\d+)?)(?= |$)/.exec(d0.texte)?.[1];
   const compte = seuil || /(?<= |^)depasse\w*(?= |$)/.test(d0.texte);
-  const d = compte && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
+  // « Quel frigo a le plus de relevés hors limites ? » : un classement se lit sur la durée, pas sur aujourd'hui (C01-436).
+  const classe = /(?<= |^)le plus (?:de |souvent )/.test(d0.texte);
+  const d = (compte || classe) && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
   const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
   // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
   const passee =
     lue && lue.nature !== "jour" && lue.period.to === addDaysIso(d.today, -1)
       ? { ...lue, period: { from: lue.period.from, to: d.today }, enCours: false }
       : lue;
-  const mot = objet(d.texte);
+  const mot = classe ? null : objet(d.texte);
   const vise = (nom: string) => !mot || correspond(nom, mot);
   const base = {
     titre: mot ? `Températures : ${mot}` : "Températures relevées",
@@ -293,6 +310,8 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
       { seuil: seuil?.replace(",", ".") },
     );
     const par = tous.filter((x) => vise(x.equipmentName));
+    if (classe) par.sort((a, b) => b.nonConform - a.nonConform);
+    const premier = classe && par[0]?.nonConform ? par[0] : null;
     // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
     const au = par.reduce((n, x) => n + x.above, 0);
     const plusHaut = [...par].sort((a, b) => toDecimal(b.max).comparedTo(toDecimal(a.max)))[0];
@@ -307,7 +326,7 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
           : total === 1
             ? `${avecSite(d, par.find((x) => x.n)!.establishmentName, par.find((x) => x.n)!.equipmentName)} : ${degres(par.find((x) => x.n)!.max)}, un seul relevé sur cette période. C'est ${hors ? "hors des limites" : "dans les limites"}.`
             : total
-              ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.`
+              ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.${premier ? ` Le plus souvent hors limites : ${avecSite(d, premier.establishmentName, premier.equipmentName)} (${premier.nonConform} fois).` : ""}`
               : tous.length && mot
                 ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
                 : "Aucune température n'a été relevée sur cette période.",

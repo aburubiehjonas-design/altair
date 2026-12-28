@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { listItems } from "@/lib/services/purchasing/stock";
+import { serviceDay } from "@/lib/team/clock";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
@@ -46,6 +47,7 @@ export default async function ImportInventoryPage({
             establishments={scope.establishments}
             defaultEstablishmentId={scope.selection === "all" ? scope.establishments[0]!.id : scope.selection}
             today={todayParis()}
+            defaultDate={serviceDay(new Date())}
             items={items}
           />
         )}

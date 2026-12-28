@@ -150,6 +150,7 @@ const TEAM_KINDS = new Set([
   "transport_depose",
   "oubli_pointage",
   "depart_indique",
+  "reprise_indiquee",
   "commande_a_valider",
 ]);
 /** Absences où la personne n'est pas joignable pour le travail (ni repos de la semaine, ni formation, ni visite médicale). */

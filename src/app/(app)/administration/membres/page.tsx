@@ -34,6 +34,7 @@ export default async function MembersPage({
           ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}
           isOwner={s.ctx.role === "owner"}
           restricted={s.ctx.establishmentIds !== null}
+          assistance={!!s.assistance}
           allowedRoles={grantableRolesFor(s.ctx)}
           allowedLevels={grantableModuleLevelsFor(s.ctx)}
         />

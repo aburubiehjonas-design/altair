@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createUser } from "@/lib/services/core/auth";
@@ -339,13 +339,19 @@ describe("Idées et demandes à ALTAIR", () => {
     expect(after).toMatchObject({ status: "desactive", error: "Demande retirée avant l'envoi." });
   });
 
-  it("auteur parti : la réponse est gardée, et l'administrateur sait que personne n'est prévenu", async () => {
+  it("auteur parti : la réponse va au propriétaire du restaurant, et l'administrateur le sait (C14-284)", async () => {
     const gone = await member(A.org.id, "Paul", "staff");
     const r = await submitFeedback(gone, { kind: "probleme", title: "Écran blanc au relevé" }, null);
     await db.delete(schema.memberships).where(eq(schema.memberships.userId, gone.userId));
     expect((await getRequest(altair.userId, r.id)).authorActive).toBe(false);
     const a = await answerRequest(altair.userId, r.id, { status: "livree", seenStatus: "recue", message: "Corrigé." });
-    expect(a.notified).toBe(false);
+    expect(a).toMatchObject({ notified: true, relais: true });
+    const N = schema.notifications;
+    const recues = await db
+      .select({ userId: N.userId })
+      .from(N)
+      .where(and(eq(N.organizationId, A.org.id), eq(N.href, `/idees/${r.id}`)));
+    expect([...new Set(recues.map((x) => x.userId))]).toEqual([A.userId]);
   });
 
   it("un restaurant ne peut pas noyer l'équipe : limite par personne et par jour", async () => {
