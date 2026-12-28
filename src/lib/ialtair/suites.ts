@@ -6546,6 +6546,84 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)augmentation (?:\w+ ){0,2}\d+ ?(?:€|euros?)/,
     question: (_, d) => `une augmentation de ${/(\d+) ?(?:€|euros?)/.exec(d)![1]} euros coute combien par an`,
   },
+  // Tour 130.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:(?:le |la |les |l |en )?(?:garde|renvoie|refuse|rends|rend|prends|prend|accepte)(?: tout)?)(?: ou (?:je |on )?(?:(?:le |la |les |l )?(?:garde|renvoie|refuse|rends|rend|prends|jette)))",
+    ),
+    dite: /(?<= |^)livr\w*(?= ).*(?<= )(?:au lieu|trop|en trop|le double|pas le bon|pas la bonne)(?= |$)/,
+    question: "on m a livre un produit au lieu d un autre",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:qu est ce qu |que |quoi )?(?:il |elle |ils |l inspecteur )?(?:va |vont |peut |peuvent )?(?:regarder?|controler?|verifier?|demander?|me demander|vouloir voir)(?: quoi| en premier| exactement)?",
+    ),
+    dite: /(?<= |^)(?:inspect\w+ du travail|urssaf)(?= |$)/,
+    question: "l inspecteur du travail arrive que preparer",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:on |je )(?:fait|fais) (?:comment|quoi)(?: (?:pour |avec )?(?:ce soir|ce midi|le service|la vaisselle|en attendant|maintenant))?|(?:et )?comment (?:on fait|faire|je fais)(?: (?:ce soir|ce midi|en attendant))?",
+    ),
+    dite: /(?<= |^)(?:lave vaisselle|lave verres?)(?= |$)/,
+    question: "laver la vaisselle a la main",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:le |l )?(?:peux |peut )?(?:fais|fait|faire) (?:moi meme|nous memes?|maison|sur place)|(?:et )?(?:si )?(?:je |on )(?:le )?(?:faisais|faisait|fais) (?:moi meme|nous memes?|maison)",
+    ),
+    dite: /(?<= |^)pain(?= |$)/,
+    question: "faire mon pain moi meme",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:les |mes )?(?:tickets?(?: de caisse| z| de carte)?|z de caisse|factures?|releves? de (?:banque|caisse))",
+    ),
+    dite: /(?<= |^)(?:garder?|conserver?|archiver?)(?= |$)/,
+    question: "combien de temps garder les factures et tickets de caisse",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:je |on )(?:me |se )?(?:trompe|trompait|fais une erreur|fait une erreur)|(?:et )?en cas d erreur",
+    ),
+    dite: /(?<= |^)(?:sans gluten|allergi\w*|allergenes?|sans (?:lactose|arachides?))(?= |$)/,
+    question: "quels risques si je me trompe sur un allergene",
+  },
+  // « Trop de personnel le mardi ? », puis « j'enlève qui ? » : ce jour-là, et non aujourd'hui.
+  {
+    mots: seule(
+      "(?:et )?(?:je |j |on )(?:enleve|retire|libere|renvoie|mets en repos) (?:qui|lequel|laquelle)|(?:et )?qui (?:j |je |on )?(?:enleve|enlever|retirer?|liberer?)",
+    ),
+    dite: /(?<= |^)(?:personnel|monde|serveu\w+|equipe|salaries)(?= ).*(?<= )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/,
+    question: (_, d) =>
+      `qui travaille ${/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)![0]} prochain`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour |avec )?(?:le |la |les |du |des )?(poissons?|fruits de mer|crustaces?|volailles?|poulet|porc|boeuf|agneau)",
+    ),
+    dite: /(?<= |^)(?:origines?|provenance)(?= |$)/,
+    question: (m) => `afficher l origine du ${m[1]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:celui |le salaire )?(?:du |de la |de l |le |la )?(chef|cheffe|second|seconde|commis|plongeur|serveur|serveuse|gerant|barman)",
+    ),
+    dite: /(?<= |^)salaire (?:du|de la|de l|de|d un|d une) (?:chef|cheffe|second|seconde|commis|plongeur|serveur|serveuse|gerant|barman)(?= |$)/,
+    question: (m) => `quel est le salaire du ${m[1]}`,
+  },
+  {
+    mots: seule("(?:et )?(?:combien )?(?:de |d )?(?:deja )?(?:non |pas (?:encore )?)?(?:payees?|reglees?|impayees?)"),
+    dite: /(?<= |^)combien (?:de |d )factures?(?= |$)/,
+    question: (m) => (/non|pas|impaye/.test(m[0]) ? "combien de factures a payer" : "quelles factures sont payees"),
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )?(?:me |nous )?(?:coute(?:ra)? combien|combien (?:ca |cela )?(?:me |nous )?coute(?:ra)?) (?:pour |si je donne |avec )?(\\d+) ?(?:€|euros?)?(?: (?:chacun|par personne|chaque))?",
+    ),
+    dite: /(?<= |^)primes?(?= |$)/,
+    question: (m) => `combien coute une prime de ${m[1]} euros`,
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

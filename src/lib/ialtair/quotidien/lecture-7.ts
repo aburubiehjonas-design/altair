@@ -4,11 +4,11 @@ import { quand } from "./mots";
 export function lecture7(texte: string): string | null {
   // « Quel plat je vends jamais ? » : les moins vendus, et non leur marge.
   if (
-    /^(?:quels? |quelles? |les )(?:plats?|produits?|desserts?|boissons?|vins?) (?:\w+ ){0,3}?(?:jamais|presque pas|presque jamais|personne ne (?:prend|commande|mange))(?= |$)/.test(
+    /^(?:quels? |quelles? |les )(?:plats?|produits?|desserts?|boissons?|vins?|entrees?) (?:\w+ ){0,5}?(?:jamais|presque pas|presque jamais|personne ne (?:prend|commande|mange))(?= |$)/.test(
       texte,
     )
   )
-    return `${/(?:plats?|produits?|desserts?|boissons?|vins?)/.exec(texte)![0].replace(/s?$/, "s")} les moins vendus ${quand(texte)}`.trim();
+    return `${/(?:plats?|produits?|desserts?|boissons?|vins?|entrees?)/.exec(texte)![0].replace(/s?$/, "s")} les moins vendus ${quand(texte)}`.trim();
   // « Qui remplace Sacha s'il est malade ? » : trouver un remplaçant, et non la liste de ses absences.
   const remplace =
     /^(?:mais )?qui (?:peut |va |pourrait )?rempla(?:ce|cer|cera) (?:le |la |l |mon |ma )?([a-z]{2,}) (?:si |s |quand |pendant |demain|ce soir|aujourd hui)/.exec(

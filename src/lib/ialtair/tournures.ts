@@ -21,6 +21,21 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 130. « Quel est le plat que personne ne commande ? » : les moins vendus, et non les plus vendus.
+  [
+    /^(?:quel(?:le)?s? (?:est |sont )?(?:le |la |les )?)(plats?|desserts?|boissons?|entrees?|produits?|vins?) (?:que |qu )?(?:personne (?:ne |n )?|(?:les |mes )?clients? (?:ne )?)(?:commandent|commande|prennent|prend|mangent|mange|achetent|achete|veulent|veut)(?: jamais| pas)?$/,
+    (m) => `quels sont mes ${m[1]!.replace(/s?$/, "s")} les moins vendus`,
+  ],
+  // « Combien de pauses pour un shift de 7 heures ? » : la règle, et non le coût de l'équipe.
+  [
+    /^(?:combien de |quelles? )pauses? (?:pour|sur|dans|pendant|quand on fait) (?:un |une |le |la )?(?:shift |service |journee |poste )?(?:de )?(\d{1,2}) ?(?:h|heures?)(?: (?:de travail|de service))?$/,
+    (m) => `pause pour ${m[1]} heures de travail`,
+  ],
+  // « Quand est-ce que je fais le plus de chiffre dans la journée ? » : les heures, et non les jours de la semaine.
+  [
+    /^(?:quand (?:est ce que )?|a quelle heure (?:est ce que )?|a quel moment (?:est ce que )?)(?:je |on )(?:fais|fait|vends|vend|gagne) le plus (?:de |d )?(?:chiffre|ca|ventes?|argent)?(?: ?(?:dans|de|sur) la journee)$/,
+    "mes ventes par heure",
+  ],
   // Tour 127. « Combien de temps pour rembourser le four ? », « rentable en combien de temps ? »
   [
     /^(?:en )?combien de (?:temps|mois) (?:il faut )?(?:pour |avant de )(?:rembourser|rentabiliser|amortir) (?:le |la |mon |ma |un |une )(?:nouveau |nouvelle )?(?!credit|pret|emprunt|dette)[a-z ]{3,30}$|^(?:un |une |le |la )[a-z ]{3,25} a \d[\d ]* ?(?:€|euros?) (?:c est |est )?(?:rentable|rembourse|amorti) en combien de (?:temps|mois)$/,
