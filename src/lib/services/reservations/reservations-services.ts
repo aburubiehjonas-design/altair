@@ -1,8 +1,9 @@
+import { JOUR_TROP_LOIN, jourTropLoin } from "@/lib/format/date-lointaine";
 import { and, eq, asc, sql, gte, lte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { addDays } from "@/lib/reservations/rules";
+import { addDays, serviceHoursProblem } from "@/lib/reservations/rules";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -98,6 +99,9 @@ export async function saveService(
       // Un service déjà sans limite sur une page ouverte (réglage ancien) reste modifiable.
       const garde = Object.fromEntries(Object.entries(valuesOf(before)).filter(([k]) => inchanges.has(k)));
       const d = { ...saisie, ...garde };
+      const heures = serviceHoursProblem(d);
+      if (heures && (d.firstTime !== before.firstTime || d.lastTime !== before.lastTime))
+        throw new ReservationError(heures);
       if (!sansLimite(before)) await refuserSansLimite(tx, d);
       const [row] = await tx
         .update(schema.reservationServices)
@@ -115,6 +119,8 @@ export async function saveService(
       });
       return row!;
     }
+    const heures = serviceHoursProblem(saisie);
+    if (heures) throw new ReservationError(heures);
     await refuserSansLimite(tx, saisie);
     // Ajout renvoyé après une coupure : un service en double doublerait les places proposées en ligne (C07-081).
     const deja = await dejaSaisi(tx, schema.reservationServices, `services-resa:${saisie.establishmentId}`, {
@@ -276,6 +282,7 @@ export async function closeDays(
     to = isoDate.parse(input.to || input.from);
   if (from < today) throw new ReservationError("Choisissez une date à venir.");
   if (to < from) throw new ReservationError("La fin de la période est avant son début.");
+  if (jourTropLoin(from, new Date(`${today}T12:00:00Z`))) throw new ReservationError(JOUR_TROP_LOIN);
   if (to > addDays(from, MAX_CLOSED_DAYS - 1))
     throw new ReservationError(`Une période de ${MAX_CLOSED_DAYS} jours au plus.`);
   const serviceId = input.serviceId || null;

@@ -100,7 +100,15 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
           </Alert>
         </div>
       )}
-      {g.toValidate && (
+      {d.goneSince && (
+        <div className="mb-4" data-group-gone>
+          <Alert tone="warning" title="Ce groupe n'est plus sur le site du Club">
+            Vu pour la dernière fois le {stamp(d.goneSince)}, sans annulation annoncée. Demandez au Club s&apos;il vient
+            toujours : ses couverts restent comptés au planning.
+          </Alert>
+        </div>
+      )}
+      {g.toValidate && g.state !== "annulee" && (
         <div className="mb-4">
           <Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">
             Validez-la avec le bouton « OK » du site du Club.

@@ -1098,6 +1098,10 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     // Audit 360° (C04-002) : une story, sans légende, se déplace ; une photo garde sa légende obligatoire.
     const later = local(new Date(NOW.getTime() + 3.5 * 3_600_000));
     await updatePost(A.ctx, story, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW);
+    // Année mal choisie : jamais partie, elle serait restée « prévue » (tour 157).
+    await expect(
+      updatePost(A.ctx, story, { networks: ["instagram"], caption: "", scheduledAt: `2099${later.slice(4)}` }, NOW),
+    ).rejects.toThrow(/vérifiez l'année/);
     expect(local((await getPost(A.ctx, story)).scheduledAt)).toBe(later);
     await expect(
       updatePost(A.ctx, car, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW),

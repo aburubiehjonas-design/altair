@@ -1,4 +1,5 @@
 "use server";
+import { JOUR_TROP_LOIN, jourTropLoin } from "@/lib/format/date-lointaine";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -17,6 +18,7 @@ import { ReservationError } from "@/lib/services/reservations/reservations-commu
 import {
   closeDays,
   createDefaultServices,
+  listServices,
   removeExceptions,
   saveService,
 } from "@/lib/services/reservations/reservations-services";
@@ -35,7 +37,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { champsInchanges, fusionner } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
-import { normalizePhone, type ReservationSource } from "@/lib/reservations/rules";
+import { parisInstant, phoneProblem, servicesOverlap, type ReservationSource } from "@/lib/reservations/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATH = "/reservations-google";
@@ -191,8 +193,9 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
     f,
   );
   if (autre) return { status: "error", message: autre };
+  let doubles: string[];
   try {
-    await saveService(
+    const row = await saveService(
       s.ctx,
       id,
       {
@@ -210,11 +213,19 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
       undefined,
       champsInchanges(f),
     );
+    const autres =
+      row.active && hasPermission(s.ctx, "reservations.view") ? await listServices(s.ctx, row.establishmentId) : [];
+    doubles = autres.filter((x) => x.id !== row.id && x.active && servicesOverlap(x, row)).map((x) => x.name);
   } catch (e) {
     return fail(e);
   }
   revalidatePath(PATH);
-  return { status: "success", message: id ? "Service enregistré." : "Service ajouté." };
+  return {
+    status: "success",
+    message: `${id ? "Service enregistré." : "Service ajouté."}${
+      doubles.length ? ` Attention : mêmes heures que ${doubles.join(", ")}, les places s'additionnent.` : ""
+    }`,
+  };
 }
 
 /** Ferme la réservation en ligne un jour ou une période. */
@@ -288,8 +299,10 @@ function bookingFields(f: FormData) {
     phone = str(f, "phone").trim(),
     email = str(f, "email").trim();
   if (day < todayParis()) throw new ReservationError("Choisissez aujourd'hui ou une date à venir.");
-  if (phone && !normalizePhone(phone))
-    throw new ReservationError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
+  if (jourTropLoin(day, new Date()) && !champsInchanges(f).has("day")) throw new ReservationError(JOUR_TROP_LOIN);
+  // Un ancien numéro mal noté n'empêche pas de changer l'heure ou le nombre de personnes.
+  const souci = phone && !champsInchanges(f).has("phone") ? phoneProblem(phone) : null;
+  if (souci) throw new ReservationError(souci);
   return {
     day,
     time: str(f, "time"),
@@ -313,6 +326,9 @@ export async function addBookingAction(_p: FormState, f: FormData): Promise<Form
     let r, asked;
     try {
       const d = bookingFields(f);
+      // Client déjà venu, noté après coup : lui confirmer une heure passée n'aurait pas de sens (après minuit : service du soir).
+      const passee = d.day === todayParis() && d.time >= "05:00" && parisInstant(d.day, d.time) < new Date();
+      d.sendEmail &&= !passee;
       asked = d.sendEmail;
       if (!d.force) await refuseClosedDay(s.ctx, str(f, "establishmentId"), todayParis(), d.day);
       r = await createReservation(s.ctx, {

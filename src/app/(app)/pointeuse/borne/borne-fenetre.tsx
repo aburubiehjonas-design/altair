@@ -5,7 +5,7 @@ import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { useState } from "react";
 import { Clock3, Coffee, UtensilsCrossed, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import { CLOCK_KIND_LABEL, longBreakSince, type ClockKind } from "@/lib/team/clock";
 import { KIOSK_STATUS_LABEL } from "@/lib/team/emargement";
 import { type Flow, type PhotoMode, STATUS_CLASS, fmtTime, plannedText, plannedBreak } from "./borne-commun";
 import { type PointageBorne } from "./borne-pointage";
@@ -26,6 +26,8 @@ function Detail({
 }) {
   const c = flow.card;
   const pt = plannedText(c);
+  const longBreak =
+    now && c.breakSince && !c.eve ? longBreakSince({ kind: "break_start", at: new Date(c.breakSince) }, now) : null;
   const row = "flex items-start gap-3 py-3";
   return (
     <div>
@@ -94,6 +96,12 @@ function Detail({
             <p className="text-base" data-kiosk-eve-out>
               Votre dernier départ n&apos;est pas pointé. Vous commencez un nouveau service ? Touchez « Commencer mon
               shift », puis dites l&apos;heure oubliée à votre responsable.
+            </p>
+          )}
+          {longBreak && (
+            <p className="text-base" data-kiosk-long-break>
+              En pause depuis {longBreak.replace(":", " h ")}. Vous avez déjà repris le travail ? Dites l&apos;heure à
+              votre responsable, sinon ce temps compte en pause.
             </p>
           )}
           {c.next.includes("in") && (

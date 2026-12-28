@@ -11,7 +11,7 @@ import { adsOverview } from "@/lib/services/marketing/ads";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getSocialAuto } from "@/lib/services/marketing/social-auto";
-import { xhsOutOfPhotos } from "@/lib/services/marketing/xiaohongshu";
+import { xhsPhotosManquantes } from "@/lib/services/marketing/xiaohongshu";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 
 export interface PausedAutomatics {
@@ -122,7 +122,7 @@ export async function xhsWaiting(ctx: AccessContext, establishmentId: string, no
     toApprove: rows.filter((r) => r.status === "a_valider" && r.at >= now).length,
     held: rows.filter((r) => r.status === "a_valider" && r.at < now).length,
     toConfirm: rows.filter((r) => r.status === "programmee" && r.at <= now),
-    noPhoto: await xhsOutOfPhotos(ctx, establishmentId, dbx),
+    noPhoto: await xhsPhotosManquantes(ctx, establishmentId, dbx),
   };
 }
 

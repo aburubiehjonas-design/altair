@@ -15,6 +15,7 @@ describe("aide : la règle demandée", () => {
     ["un salarié vomit en cuisine", "ne doit pas toucher"],
     ["un client demande le remboursement d'un acompte", "devis signé"],
     ["arrhes ou acompte", "devis signé"],
+    ["quand est ce que je paye l'urssaf", "le 15 au plus tard"],
     // Tour 148 : les règles que IA.LTAIR n'avait pas.
     ["produit qui a dépassé sa date d'un jour", "À consommer jusqu'au"],
     ["les gants sont obligatoires", "Aucune règle"],
@@ -39,6 +40,11 @@ describe("aide : la règle demandée", () => {
     expect(knownRule("corriger un inventaire validé")?.after).toBe(true);
     expect(knownRule("je peux recongeler")?.after).toBe(false);
   });
+
+  it.each(["combien d'heures sup ce mois ci", "l'extincteur a été contrôlé"])(
+    "« %s » : le guide passe avant la règle",
+    (q) => expect(knownRule(q)?.after).toBe(true),
+  );
 
   it("l'invitation à parler à IA.LTAIR est retirée, la règle reste", () => {
     const texte = knownRule("j'ai oublié de relever les températures hier")?.texte;
