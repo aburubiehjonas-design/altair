@@ -179,6 +179,7 @@ const ABBREVIATIONS: Record<string, string> = {
   fil: "filet",
   pap: "papier",
   ent: "entier",
+  ecr: "ecreme",
   jne: "jaune",
   rge: "rouge",
   rg: "rouge",
@@ -201,6 +202,10 @@ const ABBREVIATIONS: Record<string, string> = {
 const spelledOut = memoize(
   (s: string): string =>
     normalizeLabel(s)
+      // « LAIT 1/2 ECREME », « PAIN S/GLUTEN », « CHAMP BRUT » (un champagne) ; « S/VIDE » reste « sous vide ».
+      .replace(/\b1 2 (?=ecr|sel)/g, "demi ")
+      .replace(/\bss? (?=gluten|sucres?\b|alcool)/g, "sans ")
+      .replace(/\bchamp (?=.*\b(?:brut|75 ?cl|magnum)\b)/g, "champagne ")
       .split(" ")
       .map((w) => (Object.hasOwn(ABBREVIATIONS, w) ? ABBREVIATIONS[w]! : w))
       .join(" "),
@@ -222,7 +227,11 @@ const traits = memoize((s: string): Traits => {
   // « Faux-filet » n'est pas du « Filet de bœuf ».
   if (/\bfaux filets?\b/.test(text)) without.add("filet");
   if (/\b(?:zero|light|sans sucres?)\b/.test(text)) without.add("sucre");
-  if (/\b(?:sans alcool|desalcoolise(?:e|s|es)?)\b/.test(text)) without.add("alcool");
+  if (
+    /\b(?:sans alcool|desalcoolise(?:e|s|es)?)\b/.test(text) ||
+    (/(?:^|[^\d.,])0[.,]0(?!\d)/.test(s) && /\b(?:bieres?|vins?|gin|rhum|heineken|1664)\b/.test(text))
+  )
+    without.add("alcool");
   if (/\bsans gluten\b/.test(text)) without.add("gluten");
   if (/\b(?:deca|decafeine)\b/.test(text)) without.add("cafeine");
   return {
@@ -232,10 +241,15 @@ const traits = memoize((s: string): Traits => {
     ),
     salt: found(/\b(doux|sel|sale)\b/g, text.replace(/\bsales?\b/g, "sel")),
     fat: found(/\b(entier|demi ecreme|ecreme)\b/g, text),
-    percent: new Set([...s.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?) ?%/g)].map((m) => m[1]!.replace(",", "."))),
+    percent: new Set(
+      [...s.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?) ?%/g)].map((m) => m[1]!.replace(",", ".")).filter((v) => v !== "100"),
+    ),
     without,
   };
 }, 20_000);
+/** Pourcentages comparés comme des nombres : « 82% » et « 82,0% », « 35 % » et « 35,1% MG » disent la même chose. */
+const percentsApart = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size > 0 && b.size > 0 && ![...a].some((x) => [...b].some((y) => new D(x).minus(y).abs().lte("0.5")));
 const apart = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
   a.size > 0 && b.size > 0 && ![...a].some((x) => b.has(x));
 /**
@@ -249,7 +263,7 @@ function contradicts(a: string, b: string): boolean {
     apart(x.color, y.color) ||
     apart(x.salt, y.salt) ||
     apart(x.fat, y.fat) ||
-    apart(x.percent, y.percent) ||
+    percentsApart(x.percent, y.percent) ||
     x.without.size !== y.without.size ||
     [...x.without].some((w) => !y.without.has(w))
   );
