@@ -66,6 +66,8 @@ async function relevesHorsPlage(ctx: AccessContext, actions: readonly Ecart[], d
 /**
  * Texte de chaque écart « sonde hors plage » de la liste, par identifiant ; les autres écarts n'y sont pas.
  * Un écart va de sa première mesure à sa clôture, ou à l'écart suivant de la même sonde (une autre panne en ouvre un).
+ * Les écarts sont calculés d'abord (MATERIALIZED), puis leurs mesures lues une sonde à la fois : sans cela, un an de sondes
+ * faisait croiser chaque mesure avec chaque écart, 17 s pour un dossier (tour 178).
  */
 export async function pannesDeSonde(
   ctx: AccessContext,
@@ -78,7 +80,7 @@ export async function pannesDeSonde(
   const etablissements = await resolveEstablishmentScope(ctx, "all", dbx);
   if (!etablissements.length) return new Map();
   const { rows } = await dbx.execute(sql`
-    WITH ecart AS (
+    WITH ecart AS MATERIALIZED (
       SELECT a.id, a.closed_at, s.sensor_id, s.read_at AS debut,
         (SELECT min(n.detected_at) FROM haccp_corrective_actions n
           WHERE n.organization_id = a.organization_id AND n.source = 'sonde_hors_plage' AND n.detected_at > a.detected_at
@@ -88,13 +90,16 @@ export async function pannesDeSonde(
       WHERE a.organization_id = ${ctx.organizationId} AND a.establishment_id IN (${liste(etablissements)})
         AND a.id IN (${liste(ids)}) AND s.sensor_id IS NOT NULL
     ), mesure AS (
-      SELECT e.id, e.closed_at, r.read_at, r.temperature, r.temp_min, r.temp_max, r.conform,
-        lead(r.read_at) OVER w AS apres, lag(r.conform) OVER w AS avant
-      FROM ecart e
-      JOIN temperature_readings r ON r.organization_id = ${ctx.organizationId} AND r.sensor_id = e.sensor_id
-        AND r.cancelled_at IS NULL AND r.read_at >= e.debut
-        AND (e.closed_at IS NULL OR r.read_at <= e.closed_at) AND (e.suivant IS NULL OR r.read_at < e.suivant)
-      WINDOW w AS (PARTITION BY e.id ORDER BY r.read_at, r.id)
+      SELECT e.id, e.closed_at, m.*
+      FROM ecart e CROSS JOIN LATERAL (
+        SELECT r.read_at, r.temperature, r.temp_min, r.temp_max, r.conform,
+          lead(r.read_at) OVER w AS apres, lag(r.conform) OVER w AS avant
+        FROM temperature_readings r
+        WHERE r.organization_id = ${ctx.organizationId} AND r.sensor_id = e.sensor_id AND r.cancelled_at IS NULL
+          AND r.read_at >= e.debut AND r.read_at <= coalesce(e.closed_at, 'infinity')
+          AND r.read_at < coalesce(e.suivant, 'infinity')
+        WINDOW w AS (ORDER BY r.read_at, r.id)
+      ) m
     )
     SELECT id, bool_or(closed_at IS NOT NULL) AS close,
       (count(*) FILTER (WHERE NOT conform AND avant IS NOT FALSE))::int AS fois,

@@ -35,7 +35,7 @@ describe("route du dossier HACCP en PDF", () => {
     const res = await GET(req());
     expect(res.status).toBe(422);
     expect(res.headers.get("Content-Type")).toContain("text/plain");
-    expect(await res.text()).toMatch(/Découpez la période/);
+    expect(await res.text()).toMatch(/Découpez la période .+ Par exemple, d.abord du 01\/01\/2026 au 31\/03\/2026\.$/);
   });
 
   it("garde 403 pour un refus d'accès", async () => {
