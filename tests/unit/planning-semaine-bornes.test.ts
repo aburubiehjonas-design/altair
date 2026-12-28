@@ -77,7 +77,7 @@ describe("repos", () => {
     expect(textes([s("08", "09:00", "12:00"), s("08", "12:00", "15:00")])).toEqual([
       "Shift de 6h le 08/12 : pause de 20 min dès 6 h (C. trav. L3121-16)",
     ]);
-    expect(textes([s("08", "09:00", "12:00"), s("08", "11:59", "15:00")])).toEqual([
+    expect(textes([s("08", "09:00", "12:00"), s("08", "11:59", "14:59")])).toEqual([
       "Deux shifts se chevauchent le 08/12",
     ]);
     // Le lundi suivant se contrôle dans sa propre semaine.
