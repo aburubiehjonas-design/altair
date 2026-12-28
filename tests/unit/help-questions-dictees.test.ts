@@ -17,6 +17,8 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "mettre-un-commentaire-de-cote": ["ne plus voir un commentaire facebook qui dit rien"],
+  "publier-une-actualite-google": ["mettre une image avec mon annonce google"],
   "completer-le-cout-dun-plat": ["le coût du plat ne s'affiche plus"],
   "publier-une-photo-deja-la": ["publier une photo que j'ai déjà"],
   "dire-quand-un-fournisseur-livre": ["mon fournisseur livre aujourd'hui même"],
@@ -742,6 +744,15 @@ describe("aide : questions dictées", () => {
   it.each(["je vais arriver en retard", "mes heures sup n'ont pas été payées", "où est ma fiche de paie"])(
     "« %s » n'est pas un salaire en retard",
     (q) => expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toBeNull(),
+  );
+
+  it.each([
+    ["je me marie combien de jours", "4 jours"],
+    ["mon fils est malade je peux pas venir", "3 jours par an"],
+    ["je suis enceinte à qui je dis", "certificat"],
+    ["ma collègue veut changer de jour avec moi", "échanges entre collègues"],
+  ])("salarié, tour 139 : « %s »", (q, said) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing).toContain(said),
   );
 
   it("le nombre de réponses se dit en une phrase, pour les lecteurs d'écran", () => {
