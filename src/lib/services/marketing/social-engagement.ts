@@ -113,7 +113,11 @@ export async function listRecentComments(
   // Les publications de l'autre réseau ne prennent pas la place de celles qu'on lit ici.
   const readable = found.filter((p) =>
     (["instagram", "facebook"] as const).some(
-      (n) => (!network || network === n) && p.external[n]?.id && (n === "facebook" || c.conn.igUserId),
+      (n) =>
+        (!network || network === n) &&
+        p.external[n]?.id &&
+        !p.external[n]?.parAltair &&
+        (n === "facebook" || c.conn.igUserId),
     ),
   );
   const posts = readable.slice(0, COMMENT_POSTS_MAX);
@@ -126,7 +130,9 @@ export async function listRecentComments(
   const reads = posts.flatMap((p) =>
     (["instagram", "facebook"] as const).flatMap((n) => {
       const ext = p.external[n];
-      return (network && network !== n) || !ext?.id || (n === "instagram" && !c.conn.igUserId) ? [] : [{ p, n, ext }];
+      return (network && network !== n) || !ext?.id || ext.parAltair || (n === "instagram" && !c.conn.igUserId)
+        ? []
+        : [{ p, n, ext }];
     }),
   );
   // Quelques lectures à la fois (tour 38) : l'une après l'autre, dix publications faisaient attendre la page plusieurs secondes.

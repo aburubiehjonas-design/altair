@@ -590,6 +590,8 @@ const EXACT: Record<string, string> = {
   "review_platform.save": "Lien d'une plateforme d'avis modifié",
   "seo.profile.save": "Fiche de référencement modifiée",
   "social.auto_save": "Publication automatique sur les réseaux modifiée",
+  "social.facebook_correct": "Publication Facebook : texte corrigé en ligne",
+  "social.facebook_remove": "Publication Facebook : retirée de la page",
   "social.comment_reply": "Réponse à un commentaire sur les réseaux",
   "social.comment_aside": "Commentaire sur les réseaux noté sans réponse à faire",
   "social.comment_back": "Commentaire sur les réseaux remis à répondre",

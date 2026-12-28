@@ -16,6 +16,7 @@ import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
 import * as gpVisuels from "@/lib/services/marketing/google-posts-visuels";
 import * as xhs from "@/lib/services/marketing/xiaohongshu";
 import * as soBase from "@/lib/services/marketing/social";
+import * as el from "@/lib/services/marketing/social-en-ligne";
 import * as soConnexion from "@/lib/services/marketing/social-connexion";
 import * as soImages from "@/lib/services/marketing/social-images";
 import * as soPage from "@/lib/services/marketing/social-page";
@@ -94,6 +95,8 @@ const FICHES: Record<string, Geste> = {
   approvePost: (c, i) => so.approvePost(c, i),
   cancelPost: (c, i) => so.cancelPost(c, i),
   retryPost: (c, i) => so.retryPost(c, i),
+  correctFacebookPost: (c, i) => el.correctFacebookPost(c, i, "Texte"),
+  removeFacebookPost: (c, i) => el.removeFacebookPost(c, i),
   replyToPostComment: (c, i) =>
     en.replyToPostComment(c, { postId: i, network: "facebook", commentId: "1", message: "Merci !" }),
   setCommentAside: (c, i) => en.setCommentAside(c, { postId: i, network: "facebook", commentId: "1234", aside: true }),

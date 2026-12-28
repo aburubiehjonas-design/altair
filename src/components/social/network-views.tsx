@@ -175,7 +175,8 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   // Une semaine après le constat, l'information reste sur la publication seulement.
   const removed = open.filter((p) => {
     const at = p.external[network]?.retiree;
-    return !!at && requestNow().getTime() - Date.parse(at) < 7 * 86_400_000;
+    // Retirée d'ici par une personne : elle le sait déjà.
+    return !!at && !p.external[network]?.parAltair && requestNow().getTime() - Date.parse(at) < 7 * 86_400_000;
   });
   const failed = failedAll.filter((p) => p.networks.includes(network));
   const next = upcoming.find((p) => p.status === "planifie");
