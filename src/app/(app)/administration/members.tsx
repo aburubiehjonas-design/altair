@@ -293,6 +293,7 @@ export function MembersCard({
   packs,
   isOwner,
   restricted,
+  assistance = false,
   allowedRoles,
   allowedLevels,
 }: {
@@ -301,6 +302,8 @@ export function MembersCard({
   packs: readonly PackCode[];
   isOwner: boolean;
   restricted: boolean;
+  /** Assistance ALTAIR : inviter est réservé au restaurant (C07-192). */
+  assistance?: boolean;
   allowedRoles?: readonly Role[];
   allowedLevels?: Record<string, readonly string[]>;
 }) {
@@ -312,52 +315,58 @@ export function MembersCard({
       filterClassName="border-b border-border p-3"
       // C07-007 : l'invitation en tête (avant : sous toute la liste) ; ouverte, elle prend toute la largeur.
       lead={
-        <details className="max-sm:w-full open:w-full" data-invite>
-          <summary
-            className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
-            data-invite-open
-          >
-            <Plus aria-hidden className="h-4 w-4" />
-            Inviter un membre
-          </summary>
-          <div className="mt-4">
-            <ActionForm action={inviteMemberAction} uneFois reset submit="Inviter" pending="Invitation…">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="inv-name" required>
-                    Nom
-                  </Label>
-                  <Input id="inv-name" name="name" required autoComplete="off" />
+        assistance ? (
+          <p className="py-2 text-sm text-muted" data-assistance-blocked>
+            Inviter ou changer un accès : réservé au restaurant pendant une assistance.
+          </p>
+        ) : (
+          <details className="max-sm:w-full open:w-full" data-invite>
+            <summary
+              className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
+              data-invite-open
+            >
+              <Plus aria-hidden className="h-4 w-4" />
+              Inviter un membre
+            </summary>
+            <div className="mt-4">
+              <ActionForm action={inviteMemberAction} uneFois reset submit="Inviter" pending="Invitation…">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="inv-name" required>
+                      Nom
+                    </Label>
+                    <Input id="inv-name" name="name" required autoComplete="off" />
+                  </div>
+                  <div>
+                    <Label htmlFor="inv-email" required>
+                      E-mail
+                    </Label>
+                    <EmailInput id="inv-email" name="email" required autoComplete="off" />
+                  </div>
                 </div>
-                <div>
-                  <Label htmlFor="inv-email" required>
-                    E-mail
-                  </Label>
-                  <EmailInput id="inv-email" name="email" required autoComplete="off" />
-                </div>
-              </div>
-              <RoleScope
-                prefix="inv"
-                ests={ests}
-                packs={packs}
-                isOwner={isOwner}
-                restricted={restricted}
-                allowedRoles={allowedRoles}
-                allowedLevels={allowedLevels}
-              />
-              {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
-              {packs.includes("rh") && (
-                <p className="text-xs text-muted">
-                  Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
-                  <LienIci href="/equipe" className="font-semibold text-accent underline" data-team-link>
-                    Ouvrir l&apos;Équipe
-                  </LienIci>
-                  .
-                </p>
-              )}
-            </ActionForm>
-          </div>
-        </details>
+                <RoleScope
+                  prefix="inv"
+                  ests={ests}
+                  packs={packs}
+                  isOwner={isOwner}
+                  restricted={restricted}
+                  allowedRoles={allowedRoles}
+                  allowedLevels={allowedLevels}
+                />
+                {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
+                {packs.includes("rh") && (
+                  <p className="text-xs text-muted">
+                    Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
+                    <LienIci href="/equipe" className="font-semibold text-accent underline" data-team-link>
+                      Ouvrir l&apos;Équipe
+                    </LienIci>
+                    .
+                  </p>
+                )}
+              </ActionForm>
+            </div>
+          </details>
+        )
       }
       rows={waitingFirst(members).map((m) => ({
         id: m.id,

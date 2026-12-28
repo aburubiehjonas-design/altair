@@ -290,6 +290,8 @@ label:has(input.sr-only:focus-visible) { outline: 2px solid var(--ring); outline
 @media (forced-colors: active) {
   :where(button, a.rounded-btn) { border: 1px solid; }
   :where([aria-current], [aria-pressed="true"], [aria-checked="true"], label:has(input.sr-only:checked)) { outline: 3px solid Highlight; outline-offset: -3px; }
+  /* Case ou rond coché : le dessin est un fond, effacé ici. Celui du système revient, sinon tout paraît décoché (C07-193). */
+  input:is([type="checkbox"], [type="radio"]):not(.sr-only) { appearance: auto !important; }
   [data-barre] { forced-color-adjust: none; background: CanvasText; }
   [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
 }
