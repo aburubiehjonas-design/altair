@@ -79,7 +79,17 @@ const PROBLEME_DE_FROID =
 /** Prépare les façons de rendre une réponse à cette question. */
 const RESERVEE = "La page de ce sujet est réservée : demandez à la direction, ou au propriétaire du compte ALTAIR.";
 /** Un bouton vers une page que ce compte ne peut pas ouvrir menait à « Accès refusé » (C06-323) : il s'en va, et c'est dit. */
-export function sansPageRefusee(b: Bloc, ctx: AccessContext): Bloc {
+export function sansPageRefusee(bloc: Bloc, ctx: AccessContext): Bloc {
+  // Le lien d'un constat s'en va aussi, le constat reste (C11-182).
+  const b: Bloc = bloc.constats
+    ? {
+        ...bloc,
+        constats: bloc.constats.map(({ lien, ...c }) => {
+          const href = lien && lienOuvrable(ctx, lien.href);
+          return href ? { ...c, lien: { ...lien, href } } : c;
+        }),
+      }
+    : bloc;
   if (!b.liens?.length) return b;
   const liens = b.liens.flatMap((x) => {
     const href = lienOuvrable(ctx, x.href);
