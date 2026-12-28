@@ -196,6 +196,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       oil_checks: "contrôles des huiles",
       trace_labels: "étiquettes de traçabilité",
       trace_label_photos: "photos des étiquettes de traçabilité",
+      trace_label_outcomes: "produits entamés notés finis ou jetés",
       kitchen_labels: "étiquettes cuisine imprimées",
       product_temperatures: "refroidissements et remises en température",
       product_temperature_points: "mesures intermédiaires des refroidissements",

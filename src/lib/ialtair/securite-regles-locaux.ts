@@ -16,6 +16,23 @@ const REGLE =
 
 /** À lire avant les autres : la règle générale du port de charges conseille un diable, interdit à une femme enceinte. */
 export const REGLES_PRIORITAIRES: readonly RegleDite[] = [
+  // « Je n'ai pas de hotte » donnait les factures à payer (C06-343). « Pas de gaz » seul reste une coupure.
+  {
+    si: [
+      mots(
+        "(?:pas|sans|aucune?|plus) (?:de |d )?hotte|tout(?:e|es)? electriques?|(?:hottes?|gaz)(?= ).*(?<= )(?:on |j |nous )?n en (?:a|ai|avons) pas|(?:pas de|sans|aucun) (?:installation|compteur) (?:de |d )?gaz",
+      ),
+    ],
+    sauf: mots(
+      "combien|prix|devis|acheter|voitures?|factures?|tarifs?|sent|odeur|panne|marche|fonctionne|coupee?|droit|friture|poele",
+    ),
+    dit: {
+      titre: "Un restaurant sans gaz ou sans hotte",
+      texte:
+        "Dites-le une fois dans « Mon activité », en haut de la page Contrôles : répondez « Non » à Gaz ou à Hotte. Le registre de sécurité et les rappels ne demandent alors plus ce contrôle, et ce qui est déjà noté reste. Sans gaz, les appareils de cuisson restent à faire vérifier : leur rapport est toujours attendu. Si vous ouvrez le gaz ou posez une hotte plus tard, changez simplement la réponse.",
+      page: { href: "/administratif/controles", label: "Ouvrir les contrôles" },
+    },
+  },
   {
     si: [
       mots("enceintes?|grossesse"),

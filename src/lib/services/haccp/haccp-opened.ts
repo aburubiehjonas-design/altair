@@ -4,7 +4,7 @@
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
  */
-import { and, asc, between, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, between, eq, gt, inArray, isNull, lte, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
@@ -26,6 +26,21 @@ export type OpenedProduct = {
   takenAt: Date;
   status: OpenedStatus;
 };
+
+/** Étiquettes dont la date se surveille : entamé, préparé ou décongelé ici. */
+const USAGES_SUIVIS = ["ouverture", "production", "decongelation"] as const;
+
+/** Étiquette pas encore notée « Fini » ni « Jeté » (tour 167) : plus rien à vérifier ni à utiliser une fois notée. */
+function nonSorti(dbx: DB) {
+  const T = schema.traceLabels,
+    O = schema.traceLabelOutcomes;
+  return notExists(
+    dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(eq(O.traceLabelId, T.id), isNull(O.removedAt))),
+  );
+}
 
 /** Fermeture la plus longue suivie, avant comme après : 92 jours, le maximum d'une fermeture notée (`addClosure`). */
 const CLOSED_DAYS_MAX = 92;
@@ -72,8 +87,41 @@ export async function expiredWatchStart(
   return debutRappel(dbx, establishmentId, parisDay(now));
 }
 
+/** Les dates limites après demain, jusqu'à `until` compris : « quels produits périment cette semaine ? » (C01-430). */
+export async function openedProductsLater(
+  ctx: AccessContext,
+  establishmentId: string,
+  until: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const T = schema.traceLabels;
+  return dbx
+    .select({
+      id: T.id,
+      productLabel: T.productLabel,
+      productionName: T.productionName,
+      dlc: sql<string>`${T.dlc}::text`,
+    })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        eq(T.establishmentId, establishmentId),
+        isNull(T.cancelledAt),
+        inArray(T.usage, [...USAGES_SUIVIS]),
+        gt(T.dlc, nextDay(parisDay(now))),
+        lte(T.dlc, until),
+        nonSorti(dbx),
+      ),
+    )
+    .orderBy(asc(T.dlc), asc(T.productLabel));
+}
+
 /**
- * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, quel
+ * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui, de demain ou des jours de fermeture qui suivent, étiquette non annulée, produit ni fini ni jeté, quel
  * que soit son âge : une sauce ouverte il y a deux mois et valable deux mois est aussi à jeter (C01-109). Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
  * qui a expiré le premier jour fermé est encore signalé (C01-006), alors qu'il disparaissait sans avoir été vu.
  */
@@ -107,8 +155,9 @@ export async function openedProductsWatch(
         eq(T.organizationId, ctx.organizationId),
         eq(T.establishmentId, establishmentId),
         isNull(T.cancelledAt),
-        inArray(T.usage, ["ouverture", "production", "decongelation"]),
+        inArray(T.usage, [...USAGES_SUIVIS]),
         between(T.dlc, from, to),
+        nonSorti(dbx),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));
@@ -129,4 +178,51 @@ export async function openedProductsWatch(
         ]
       : [];
   });
+}
+
+export type ClosureLoss = { establishmentId: string; names: string[]; reopens: string };
+
+/**
+ * Le dernier jour ouvert avant une fermeture : produits entamés, décongelés ou préparés dont la date tombe pendant les jours
+ * fermés, pour l'accueil (C08-300). Rien les autres jours, ni pendant la fermeture. Mêmes produits que l'accueil HACCP, lus en
+ * une fois pour tous les restaurants ; les jours d'ouverture ne se lisent que là où un produit attend.
+ */
+export async function lostToClosure(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<ClosureLoss[]> {
+  assertPermission(ctx, "haccp.view");
+  const ids = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!ids.length) return [];
+  const today = parisDay(now),
+    tomorrow = nextDay(today);
+  const T = schema.traceLabels;
+  const products = await dbx
+    .select({ est: T.establishmentId, label: T.productLabel, made: T.productionName, dlc: T.dlc })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        inArray(T.establishmentId, ids),
+        isNull(T.cancelledAt),
+        inArray(T.usage, [...USAGES_SUIVIS]),
+        between(T.dlc, tomorrow, addDaysIso(today, CLOSED_DAYS_MAX)),
+        nonSorti(dbx),
+      ),
+    )
+    .orderBy(asc(T.dlc), asc(T.productLabel));
+  const waiting = [...new Set(products.map((p) => p.est))];
+  if (!waiting.length) return [];
+  const open = await openDaysOf(dbx, waiting, [today, tomorrow]);
+  const eve = waiting.filter((id) => open.has(`${id}|${today}`) && !open.has(`${id}|${tomorrow}`));
+  const out = await Promise.all(
+    eve.map(async (id) => {
+      const reopens = await premierOuvert(dbx, id, tomorrow, 1);
+      const names = products.filter((p) => p.est === id && p.dlc! < reopens).map((p) => p.made ?? p.label);
+      return { establishmentId: id, names, reopens };
+    }),
+  );
+  return out.filter((x) => x.names.length);
 }

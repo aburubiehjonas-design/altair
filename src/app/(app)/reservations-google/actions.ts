@@ -362,7 +362,9 @@ export async function editBookingAction(_p: FormState, f: FormData): Promise<For
     const d = fusionner(bookingFields(f), cur, champsInchanges(f));
     const sameSlot = cur.day === d.day && cur.time === d.time;
     if (!d.force && cur.day !== d.day) await refuseClosedDay(s.ctx, cur.establishmentId, todayParis(), d.day);
-    asked = d.sendEmail && !(sameSlot && cur.covers === Number(d.covers));
+    // Adresse corrigée : la confirmation part à la nouvelle (C16-350), sauf demande encore sans réponse.
+    const readdressed = cur.status === "confirmee" && cur.email?.toLowerCase() !== d.email?.toLowerCase();
+    asked = d.sendEmail && (!(sameSlot && cur.covers === Number(d.covers)) || readdressed);
     r = await updateReservation(s.ctx, cur.id, {
       ...d,
       // Même créneau et pas plus de monde (coordonnées, demande) : rien à revérifier, même un jour fermé depuis.

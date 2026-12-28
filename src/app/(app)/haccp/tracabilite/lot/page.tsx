@@ -95,9 +95,9 @@ export default async function LotSearchPage({
             </Alert>
           )}
           <SitesConcernes sites={sites} sections={sections} query={r.query} canAlert={canAlert} />
-          <Preparations preparations={r.preparations} />
+          <Preparations preparations={r.preparations} sorties={r.sorties} />
           <Livraisons receptions={r.receptions} />
-          <Etiquettes labels={r.labels} />
+          <Etiquettes labels={r.labels} sorties={r.sorties} />
           <LotsEnStock lots={r.lots} />
           <LignesImportees imported={imported} />
         </div>

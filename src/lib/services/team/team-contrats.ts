@@ -22,7 +22,7 @@ import {
   isUuid,
   isoDate,
 } from "@/lib/services/team/team-commun";
-import { shiftsAfter } from "@/lib/services/team/team-depart";
+import { absencesAfter, shiftsAfter } from "@/lib/services/team/team-depart";
 
 /** Masse salariale estimée d'un établissement sur une plage (brut, chargé), lue dans la transaction en cours. */
 async function payrollTotals(
@@ -733,6 +733,7 @@ export async function endContract(
       employeeId: string;
       exited: ExitOutcome | null;
       shiftsLeft: { count: number; first: string } | null;
+      absencesLeft: { count: number; first: string } | null;
     }> => {
       // Le salarié d'abord, puis son contrat : même ordre qu'un transfert, sinon les deux gestes se bloquent (C12-074).
       await tx
@@ -766,7 +767,13 @@ export async function endContract(
       // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
       const shiftsLeft = later.length ? null : await shiftsAfter(tx, ctx.organizationId, c.employeeId, endDate);
       // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
-      if (later.length || endDate >= today()) return { employeeId: c.employeeId, exited: null, shiftsLeft };
+      if (later.length || endDate >= today())
+        return {
+          employeeId: c.employeeId,
+          exited: null,
+          shiftsLeft,
+          absencesLeft: later.length ? null : await absencesAfter(tx, ctx.organizationId, c.employeeId, endDate),
+        };
       await tx
         .update(schema.employees)
         .set({ archivedAt: new Date(), updatedAt: new Date() })
@@ -775,6 +782,8 @@ export async function endContract(
         employeeId: c.employeeId,
         exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp),
         shiftsLeft,
+        // Sorti des effectifs : ses absences d'après ne comptent déjà plus nulle part.
+        absencesLeft: null,
       };
     },
   );

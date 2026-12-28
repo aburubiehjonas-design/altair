@@ -173,6 +173,10 @@ export function longBreakSince(last: ClockEventLite | null, now: Date): string |
     : null;
 }
 
+/** Période dont la fin de pause n'a jamais été pointée : le salarié peut dire quand il a repris (tour 135). */
+export const missesBreakEnd = (s: ClockSession) =>
+  !!s.breakUnended && !!s.end && s.breaks.at(-1)?.end.getTime() === s.end.getTime();
+
 /**
  * Regroupe les pointages d'une journée en périodes de travail (arrivée → départ), pauses déduites.
  * Les pointages incohérents (départ sans arrivée, double arrivée) sont signalés, jamais inventés.

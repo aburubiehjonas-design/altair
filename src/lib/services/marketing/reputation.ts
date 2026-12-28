@@ -671,7 +671,7 @@ export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 /**
  * Avis Google qui attendent une personne : réponse ou correction retenue (1-2 ★, sensible, autre langue, mot interdit) ;
  * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
- * derniers jours sans réponse prévue ; avis tombé à 1-2 ★ après la réponse (même règle que `avisChange`). À joindre à un filtre d'organisation et d'établissement.
+ * derniers jours sans réponse prévue ; réponse disparue de Google depuis moins de 7 jours ; avis tombé à 1-2 ★ après la réponse (même règle que `avisChange`). À joindre à un filtre d'organisation et d'établissement.
  */
 export function needsPerson(today: string, now: Date) {
   const P = schema.reviewPublications;
@@ -697,6 +697,19 @@ export function needsPerson(today: string, now: Date) {
         lte(V.rating, 2),
         gte(V.reviewedOn, monthAgo),
         sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+      ),
+      // Réponse d'ALTAIR disparue de Google : l'avis y est sans réponse alors qu'il compte ici comme répondu (C04-386).
+      // Une semaine, comme une publication Instagram ou Facebook disparue : elle a pu être retirée exprès.
+      and(
+        isNotNull(V.replyText),
+        publication(
+          and(
+            eq(P.status, "published"),
+            eq(P.googleReplyState, "DELETED"),
+            gte(P.updatedAt, new Date(now.getTime() - 7 * 86_400_000)),
+            sql`${P.lastError} IS DISTINCT FROM ${REVIEW_GONE}`,
+          ),
+        ),
       ),
       and(
         isNotNull(V.replyText),

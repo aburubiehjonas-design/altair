@@ -998,6 +998,22 @@ export const LIMITES: readonly {
     lien: { href: "/achats/receptions", label: "Voir les réceptions" },
   },
   {
+    // Donnait les avis des clients (C01-444).
+    mots: /^(?:quels sont |c est quoi |montre moi )?(?:mes |les |nos )?(?:points? critiques?|ccp)(?: (?:haccp|en cuisine|a maitriser|de la cuisine))?$/,
+    titre: "Points critiques HACCP",
+    texte:
+      "Ce sont les étapes où un danger se maîtrise par une mesure : le froid, la cuisson, le refroidissement, la réception. Les vôtres, avec leurs limites, sont écrits dans votre plan de maîtrise sanitaire.",
+    lien: { href: "/haccp/pms", label: "Ouvrir le PMS" },
+  },
+  {
+    // Donnait les contrôles du jour (C01-444).
+    mots: /^(?:qui est|c est qui|quel est) (?:le |la |notre |mon )?(?:responsable|referent) (?:de l |du |de |d )?(?:haccp|hygiene|pms|plan de maitrise sanitaire)$/,
+    titre: "Responsable HACCP",
+    texte:
+      "Le nom du responsable est écrit dans votre plan de maîtrise sanitaire, à la partie Établissement. Je ne le redis pas ici.",
+    lien: { href: "/haccp/pms#reglages", label: "Voir le responsable" },
+  },
+  {
     mots: /(?<= |^)(?:clients?|couverts?|gens|personnes?|monde) (?:\w+ ){0,4}(?:sans (?:reserver|reservations?|resa)|a l improviste|de passage)(?= |$)/,
     titre: "Clients sans réservation",
     texte:

@@ -369,6 +369,24 @@ it("adresse de son propre compte refusée : dit une fois dans la cloche, réglé
   expect(await unread("adresse_refusee")).toBe(0);
 });
 
+it("rapport ou alerte écrits à un membre hors du centre : il apprend que son adresse est refusée (C16-352)", async () => {
+  await db.delete(schema.notificationDeliveries).where(eq(schema.notificationDeliveries.userId, A.userId));
+  const [me] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
+  const before = (await bell("adresse_refusee")).length;
+  const to = "rapport@refus-definitif.invalid";
+  await db.update(schema.users).set({ email: to }).where(eq(schema.users.id, A.userId));
+  // Même adresse, mais e-mail d'un client : rien.
+  await enqueueMail(db, A.org.id, { kind: "campagne", to, subject: "Offre", text: "Offre" });
+  await deliverOutbox(A.org.id);
+  expect(await bell("adresse_refusee")).toHaveLength(before);
+  await enqueueMail(db, A.org.id, { kind: "rapport_marketing", to, subject: "Rapport du mois", text: "Rapport" });
+  await deliverOutbox(A.org.id);
+  const alerts = await bell("adresse_refusee");
+  expect(alerts).toHaveLength(before + 1);
+  expect(alerts[0]!.body).toContain(to);
+  await db.update(schema.users).set({ email: me!.email }).where(eq(schema.users.id, A.userId));
+});
+
 /** Accès d'un contrôleur et son e-mail, écrits ensemble comme par createAdminShare. */
 async function giveDossier(to: string, o: { ageH?: number; hours?: number } = {}) {
   const token = randomBytes(32).toString("base64url");

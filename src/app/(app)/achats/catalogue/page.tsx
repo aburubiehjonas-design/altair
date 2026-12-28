@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ClosedDays } from "@/components/purchasing/closed-days";
 import { closedDeliveryDays } from "@/lib/services/purchasing/orders-lecture";
+import { param } from "@/lib/web/params";
 import { todayParis } from "@/lib/web/scope";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { orderingCatalog } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
+import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { suppliersWithCustomerRef } from "@/lib/services/purchasing/supplier-customer-refs";
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -64,7 +66,7 @@ export default async function CataloguePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.selection === "all" ? scope.establishments[0]?.id : scope.selection;
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [cat, logos, withRef, familyIcons, familySettings, board, closed] = await Promise.all([
+  const [cat, logos, withRef, familyIcons, familySettings, board, closed, control] = await Promise.all([
     orderingCatalog(s.ctx, est),
     suppliersWithLogo(s.ctx),
     suppliersWithCustomerRef(s.ctx, est),
@@ -72,6 +74,7 @@ export default async function CataloguePage({
     listFamilySettings(s.ctx),
     budgetBoard(s.ctx, est),
     closedDeliveryDays(s.ctx, est, todayParis()),
+    getPurchaseControl(s.ctx, est),
   ]);
   // Catégories du restaurant (v0.356) : son ordre et ses vignettes (image importée, icône choisie ou automatique).
   const families = orderFamilies(cat.families, familySettings);
@@ -121,6 +124,7 @@ export default async function CataloguePage({
         <ClosedDays days={closed}>
           <CatalogShop
             establishmentId={est}
+            recherche={param(sp.q).trim().slice(0, 80)}
             canManage={canManage}
             canApprove={hasPermission(s.ctx, "purchases.approve")}
             budgets={budgetViews(board)}
@@ -134,6 +138,7 @@ export default async function CataloguePage({
               ...x,
               logo: logos.get(x.id) ?? null,
               noCustomerRef: !withRef.has(x.id),
+              refRequired: control.effective.requireCustomerRef,
             }))}
           />
         </ClosedDays>

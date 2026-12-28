@@ -1,6 +1,8 @@
+import { offerShown } from "@/lib/billing/switch";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -71,6 +73,7 @@ const Notice = ({ title, children }: { title: string; children?: React.ReactNode
 /** Réglages › Abonnement : période gratuite, signature en ligne, factures, compte prélevé, arrêt. */
 export default async function SubscriptionPage({ searchParams }: { searchParams: Promise<{ signe?: string }> }) {
   const s = await requirePage("structure.view", { arret: true });
+  if (!offerShown()) notFound();
   // Règle des stores : ni prix, ni achat dans l'application.
   if (storeAppFromUserAgent((await headers()).get("user-agent")))
     return <Notice title="L'abonnement se gère sur le site, depuis un navigateur." />;

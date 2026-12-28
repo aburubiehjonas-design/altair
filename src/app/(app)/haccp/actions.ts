@@ -60,6 +60,7 @@ import {
   recordTrace,
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
+import { noterSortie, retirerSortie } from "@/lib/services/haccp/haccp-sorties";
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import { avisDatePassee } from "@/lib/haccp/date-passee";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
@@ -852,6 +853,21 @@ export async function cancelTraceAction(_p: FormState, f: FormData): Promise<For
     await cancelTrace(ctx, str(f, "id"), str(f, "reason"));
     return "Enregistrement annulé (il reste visible avec le motif).";
   });
+}
+/** « Fini » ou « Jeté » (tour 167) : l'étiquette reste au registre, le produit quitte la liste à vérifier. */
+export async function noterSortieAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("haccp.record", async (ctx) => {
+    const kind = str(f, "kind");
+    const r = await noterSortie(ctx, str(f, "ids").split(","), kind);
+    if (!r.faites) return `${r.nom} : déjà noté par un collègue.`;
+    const n = r.faites > 1 ? ` (${pluriel(r.faites, "étiquette")})` : "";
+    return `${r.nom} : ${kind === "jete" ? "jeté" : "fini"}${n}. Une erreur ? Remettez-le depuis la traçabilité.`;
+  });
+}
+export async function retirerSortieAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("haccp.record", async (ctx) => `${await retirerSortie(ctx, str(f, "id"))} : remis dans la liste.`);
 }
 export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);

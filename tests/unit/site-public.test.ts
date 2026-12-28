@@ -342,7 +342,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
   });
   it("questions sur le prix : durée de garde et mois dus, comme dans les conditions générales (tour 45)", () => {
     const faq = readFileSync("src/lib/site/pricing-faq.ts", "utf8");
-    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8")
+    const cgu = readFileSync("src/app/cgu/article-prix.tsx", "utf8")
       .replace(/&apos;/g, "'")
       .replace(/\s+/g, " ");
     expect(faq).toContain("gardées au moins 90 jours");
@@ -390,6 +390,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
       "src/app/llms.txt/route.ts",
       "src/app/inscription/page.tsx",
       "src/app/cgu/page.tsx",
+      "src/app/cgu/article-prix.tsx",
       "src/app/mentions-legales/page.tsx",
       "src/app/assistance/page.tsx",
       "src/app/(app)/aide/applications/page.tsx",
@@ -414,7 +415,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
       return PROMISE.test(code.replace(/\s+/g, " "));
     });
     expect(split).toEqual([]);
-    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
+    const cgu = ["page", "article-prix"].map((f) => readFileSync(`src/app/cgu/${f}.tsx`, "utf8")).join("\n");
     // Prix, durées et délais viennent du code qui les applique : le contrat ne peut pas dire autre chose.
     for (const name of [
       "monthQuote",

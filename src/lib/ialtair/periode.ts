@@ -356,7 +356,7 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
       : null;
   }
   const m =
-    /(?<= |^)(?:(jour|semaine|mois|annee|an|celle|celui) (d avant|precedente?|d apres|suivante?)|(veille|lendemain)|(annee derniere|an dernier|annee passee|an passe))(?= |$)/.exec(
+    /(?<= |^)(?:(jour|semaine|mois|trimestre|semestre|annee|an|celle|celui) (d avant|precedente?|d apres|suivante?)|(veille|lendemain)|(annee derniere|an dernier|annee passee|an passe))(?= |$)/.exec(
       texte,
     );
   if (!m) return null;
@@ -368,6 +368,21 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
         ? "semaine"
         : base.nature
       : m[1];
+  // « CA du trimestre dernier », puis « et celui d'avant ? » : le même nombre de mois entiers, juste avant (C19-444).
+  const { from: du, to: au } = base.entiere;
+  const longueur =
+    (Number(au.slice(0, 4)) - Number(du.slice(0, 4))) * 12 + Number(au.slice(5, 7)) - Number(du.slice(5, 7)) + 1;
+  const entiere =
+    pareil === "plage" || (pareil === "trimestre" && longueur === 3) || (pareil === "semestre" && longueur === 6);
+  if (
+    entiere &&
+    base.nature === "plage" &&
+    sens < 0 &&
+    monthOf(du).from === du &&
+    monthOf(au).to === au &&
+    longueur < 12
+  )
+    return periodeRelative(`les ${longueur} d avant`, base);
   const unite = m[3] ? "jour" : m[4] || pareil === "an" ? "annee" : pareil!;
   const { from } = base.entiere;
   const jourDit = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;

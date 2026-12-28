@@ -2,7 +2,7 @@ import { D, Money, NO_PAYMENT_METHOD, type Period, formatEUR, toDecimal } from "
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, lirePeriode } from "@/lib/ialtair/periode";
-import { paiementDemande, paiementsDemandes } from "@/lib/ialtair/precision";
+import { moyenneParJour, paiementDemande, paiementsDemandes, paiementsMoisParMois } from "@/lib/ialtair/precision";
 import { normaliser, majuscule } from "@/lib/ialtair/texte";
 import { valeur, chiffre } from "@/lib/ialtair/reponse";
 import { cashPosition } from "@/lib/services/finance/cash-position";
@@ -16,7 +16,8 @@ import {
   lienSite,
   lienPeriode,
 } from "@/lib/services/steering/ialtair-commun";
-import { frDate, nomMois, metriques } from "@/lib/services/steering/ialtair-finance-commun";
+import { frDate, nomMois, metriques, moisDe } from "@/lib/services/steering/ialtair-finance-commun";
+import { paiementParJour, paiementsParMois } from "@/lib/services/steering/ialtair-mois";
 
 /** « La TVA à reverser », « à mettre de côté » : ce qui sort de la banque, et non la TVA encaissée sur les ventes. */
 const demandeTvaDue = (texte: string) =>
@@ -193,19 +194,27 @@ export const tva: Reponseur = async (d) => {
 
 export const paiements: Reponseur = async (d) => {
   const p = periodeDe(d, "paiements");
+  // « Espèces par mois », « combien d'espèces en moyenne par jour » : le tableau ou la moyenne, et non un seul total (C19-446).
+  const nomme = paiementDemande(d.texte);
+  if (paiementsMoisParMois(d.texte) && (p.enCours || moisDe(p).length > 1)) return paiementsParMois(d, nomme);
+  const parJour = nomme && moyenneParJour(d.texte) ? await paiementParJour(d, p, nomme) : null;
+  if (parJour) return parJour;
   const m = await metriques(d, p.period);
   const rows = m.paymentSplit.filter((r) => r.ttc.value !== null);
   const connu = rows.length > 0 && m.paymentCoverage.value !== null;
   // Des ventes sans moyen de paiement : jamais « le moyen le plus utilisé », et le montant demandé est un minimum (C19-311).
   const inconnu = rows.find((r) => r.method === NO_PAYMENT_METHOD && !Money.of(r.ttc.value!).isZero());
-  const tete = rows
-    .filter((r) => r.method !== NO_PAYMENT_METHOD)
-    .sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
+  // « Mixte » n'est pas un moyen de paiement : le premier vrai moyen est nommé, et ce montant est dit à part (C19-447).
+  const estMixte = (r: { method: string }) => /mixte/.test(normaliser(r.method));
+  const vraisMoyens = rows.filter((r) => r.method !== NO_PAYMENT_METHOD && !estMixte(r));
+  const tete = (vraisMoyens.length ? vraisMoyens : rows.filter((r) => r.method !== NO_PAYMENT_METHOD)).sort((a, b) =>
+    toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)),
+  )[0];
   // Un moyen nommé reçoit son montant, pas celui du moyen le plus utilisé.
-  const voulu = paiementDemande(d.texte);
+  const voulu = nomme;
   const trouves = voulu ? rows.filter((r) => voulu.libelle.test(normaliser(r.method))) : [];
   const nommes = voulu ? [voulu] : paiementsDemandes(d.texte);
-  const mixte = nommes.length ? rows.find((r) => /mixte/.test(normaliser(r.method))) : undefined;
+  const mixte = nommes.length || vraisMoyens.length ? rows.find(estMixte) : undefined;
   // « Combien de CB et combien d'espèces ? » : un montant pour chacun.
   const plusieurs = (voulu ? [] : nommes).map((x) => {
     const lignes = rows.filter((r) => x.libelle.test(normaliser(r.method)));
@@ -244,7 +253,7 @@ export const paiements: Reponseur = async (d) => {
           aSavoir: [
             ...(mixte
               ? [
-                  `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${nommes.map((x) => x.dit).join(" et en ")} n'y est pas connue.`,
+                  `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : ${nommes.length ? `la part en ${nommes.map((x) => x.dit).join(" et en ")}` : "la part de chaque moyen"} n'y est pas connue.`,
                 ]
               : []),
             ...(inconnu ? [`${valeur(inconnu.ttc)} de ventes ne disent pas comment les clients ont payé.`] : []),

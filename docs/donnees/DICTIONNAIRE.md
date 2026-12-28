@@ -5,14 +5,14 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-331 tables, 4407 colonnes, 1452 clés étrangères, 1554 index, 599 contrôles, 173 déclencheurs.
+332 tables, 4416 colonnes, 1459 clés étrangères, 1561 index, 600 contrôles, 175 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 30 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 60 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [HACCP et hygiène](#haccp) | 61 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
@@ -2811,6 +2811,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [temperature_readings](#t-temperature_readings) | Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule avec un motif (trace). | 19 | RLS par organisation |
 | [temperature_sensors](#t-temperature_sensors) | Sondes de température connectées (v0.136) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). | 13 | RLS par organisation |
 | [thermometer_checks](#t-thermometer_checks) | Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart à 0 °C, conforme si \|écart\| ≤ 1 °C. | 16 | RLS par organisation |
+| [trace_label_outcomes](#t-trace_label_outcomes) | Fin de vie d'un produit entamé, décongelé ou préparé (appli HACCP, tour 167) : « Fini » ou « Jeté », d'un geste. | 9 | RLS par organisation |
 | [trace_label_photos](#t-trace_label_photos) | Photos d'une étiquette de traçabilité (v0.249) : autant que voulu, ajoutées à tout moment. | 11 | RLS par organisation |
 | [trace_labels](#t-trace_labels) | Traçabilité : photo de l'étiquette d'un produit (lot, DLC, marque) et informations relevées. | 23 | RLS par organisation |
 
@@ -4609,6 +4610,32 @@ Index : `thermometer_checks_cancelled_by_fkx` `btree (cancelled_by)` ; `thermome
 Contrôles : `thermometer_checks_action_ck` `CHECK ((conform OR (action = ANY (ARRAY['retire'::text, 'recale'::text, 'remplace'::text]))))` ; `thermometer_checks_action_value_ck` `CHECK (((action IS NULL) OR (action = ANY (ARRAY['retire'::text, 'recale'::text, 'remplace'::text]))))`.
 
 Déclencheurs : `thermometer_checks_cancel_only`, `thermometer_checks_no_delete`, `thermometer_checks_no_truncate`.
+
+<a id="t-trace_label_outcomes"></a>
+
+### trace_label_outcomes
+
+Fin de vie d'un produit entamé, décongelé ou préparé (appli HACCP, tour 167) : « Fini » ou « Jeté », d'un geste.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `trace_label_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `recorded_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `removed_at` | timestamptz | oui |  |  |
+| `removed_by` | uuid | oui |  |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, trace_label_id` → trace_labels(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action ; `removed_by` → users(id), suppression aucune action ; `trace_label_id` → trace_labels(id), suppression refusée.
+
+Index : `trace_label_outcomes_est_idx` `btree (establishment_id)` ; `trace_label_outcomes_label_idx` `btree (trace_label_id)` ; `trace_label_outcomes_live_uq` (unique) `btree (trace_label_id) WHERE (removed_at IS NULL)` ; `trace_label_outcomes_org_idx` `btree (organization_id)` ; `trace_label_outcomes_pkey` (clé primaire) `btree (id)` ; `trace_label_outcomes_recorded_by_fkx` `btree (recorded_by)` ; `trace_label_outcomes_removed_by_fkx` `btree (removed_by)`.
+
+Contrôles : `trace_label_outcomes_kind_ck` `CHECK ((kind = ANY (ARRAY['fini'::text, 'jete'::text])))`.
+
+Déclencheurs : `trace_label_outcomes_guard`, `trace_label_outcomes_no_truncate`.
 
 <a id="t-trace_label_photos"></a>
 

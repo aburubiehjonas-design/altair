@@ -212,6 +212,32 @@ export async function connectManagers(dbx: DB | Tx, organizationId: string) {
   return rows.filter((r) => !r.disabled && hasPermission(memberSubject(r), "connect.manage")).map((r) => r.id);
 }
 
+/** Google a fait le geste, ALTAIR n'a pas pu l'écrire. */
+export class NonNoteError extends GoogleError {}
+const NON_NOTE =
+  "Google a bien fait la modification, mais ALTAIR n'a pas pu la noter. Regardez votre fiche Google avant de recommencer.";
+
+/**
+ * Note dans ALTAIR ce que Google vient de faire. Une panne passagère de la base à ce moment perdait la trace du geste et
+ * affichait « rien n'a été modifié » : une photo déjà en ligne était renvoyée en double (C21-267). Un second essai, puis la vérité.
+ */
+export async function noterApresGoogle(
+  dbx: DB,
+  ecrire: Parameters<DB["transaction"]>[0],
+  Erreur: new (message: string) => Error = NonNoteError,
+) {
+  try {
+    await dbx.transaction(ecrire);
+  } catch (premiere) {
+    console.error("[google] geste fait, pas noté : nouvel essai", premiere);
+    await new Promise((r) => setTimeout(r, 300));
+    await dbx.transaction(ecrire).catch((e) => {
+      console.error("[google] geste fait, pas noté", e);
+      throw new Erreur(NON_NOTE);
+    });
+  }
+}
+
 /** Message d'erreur sûr (tronqué, jamais de jeton). */
 export const safeError = (e: unknown) =>
   (e instanceof GoogleError ? e.message : "Erreur technique pendant l'échange avec Google.").slice(0, 300);

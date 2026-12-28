@@ -1,4 +1,5 @@
 /** Offre d'un compte : places restantes de l'offre de lancement et attribution à l'inscription. */
+import { offerShown } from "@/lib/billing/switch";
 import { and, count, eq, exists, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -52,6 +53,8 @@ export async function countRealAccounts(dbx: DB | Tx = defaultDb): Promise<numbe
  * une période gratuite avec un autre compte n'en reçoit pas une seconde : elle garde la date de la première.
  */
 export async function grantOffer(tx: Tx, organizationId: string, now = new Date()): Promise<BillingOffer | null> {
+  // Offre masquée : aucune période gratuite à compter, l'inscription est simplement ouverte.
+  if (!offerShown()) return null;
   await tx.execute(sql`SELECT pg_advisory_xact_lock(${OFFER_LOCK_KEY})`);
   // Les empreintes appartiennent à tous les comptes (ADR-180).
   return withoutTenant(async () => {

@@ -204,6 +204,29 @@ async function tellBilling(tx: Tx, mail: FailedMail, reason: string) {
 const OWN_ADDRESS_TITLE = "Vos e-mails d'ALTAIR n'arrivent pas";
 const OWN_ADDRESS_AGAIN_MS = 30 * 86_400_000;
 
+/** E-mails écrits à un membre sans passer par le centre : rapport du mois, objectifs, avis, sécurité du compte… (C16-352). */
+const TO_MEMBER = new Set([
+  "rapport_marketing",
+  "objectif_analyses",
+  "avis_alerte",
+  "acces_groupe",
+  "alerte_securite",
+  "app_install",
+  "telephone_perdu",
+]);
+/** Le membre de la société qui a cette adresse. */
+async function memberAt(tx: Tx, mail: FailedMail) {
+  const U = schema.users,
+    M = schema.memberships;
+  const [u] = await tx
+    .select({ id: U.id, email: U.email })
+    .from(U)
+    .innerJoin(M, and(eq(M.userId, U.id), eq(M.organizationId, mail.org)))
+    .where(and(isNull(U.disabledAt), sameAddress(U.email, mail.to)))
+    .limit(1);
+  return u ?? null;
+}
+
 /**
  * E-mail d'une notification : vrai, et la personne apprend une fois par mois au plus que son adresse est refusée (C16-149). Avant,
  * seule la page de ses réglages le disait, et chaque alerte par e-mail se perdait sans qu'elle le sache.
@@ -211,12 +234,13 @@ const OWN_ADDRESS_AGAIN_MS = 30 * 86_400_000;
 async function tellOwner(tx: Tx, mail: FailedMail, reason: string): Promise<boolean> {
   const D = schema.notificationDeliveries,
     U = schema.users;
-  const [who] = await tx
+  const [byCentre] = await tx
     .select({ id: U.id, email: U.email })
     .from(D)
     .innerJoin(U, eq(U.id, D.userId))
     .where(and(eq(D.organizationId, mail.org), eq(D.emailOutboxId, mail.id)))
     .limit(1);
+  const who = byCentre ?? (TO_MEMBER.has(mail.kind) ? await memberAt(tx, mail) : null);
   if (!who) return false;
   const address = mail.to.trim().toLowerCase();
   // Adresse changée depuis, ou boîte pleine : rien à corriger.
@@ -272,18 +296,30 @@ async function tellPlanner(tx: Tx, mail: FailedMail, reason: string) {
     kind: "planning_non_remis",
     establishmentId: e.est,
     title: `Planning non remis à ${`${e.first} ${e.last}`.trim()}`,
-    body: `${reason} Donnez-lui ses horaires, puis corrigez l'e-mail sur sa fiche.`,
+    body: `${reason} Corrigez l'e-mail sur sa fiche : les horaires publiés y repartent aussitôt.`,
     href: `/equipe/${e.id}`,
     emailSansTelephone: true,
   });
 }
+
+/** « : Nom, » : même forme que les autres alertes de réservation, l'effacement d'un client la retrouve (customers.ts). */
+export const undeliveredTitle = (r: { name: string; covers: number }) =>
+  `Réservation sans e-mail reçu : ${r.name}, ${r.covers} pers.`;
 
 /** Le client n'a pas reçu la réponse du restaurant (confirmée, modifiée, annulée) : il faut l'appeler (C16-147). */
 async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
   if (mail.kind === "reservation_liste_attente") return tellWaitlist(tx, mail, reason);
   const R = schema.reservations;
   const [r] = await tx
-    .select({ est: R.establishmentId, day: R.day, time: R.time, name: R.name, covers: R.covers, phone: R.phone })
+    .select({
+      est: R.establishmentId,
+      day: R.day,
+      time: R.time,
+      name: R.name,
+      covers: R.covers,
+      phone: R.phone,
+      status: R.status,
+    })
     .from(R)
     .where(and(eq(R.organizationId, mail.org), gt(R.startsAt, new Date()), sameAddress(R.email, mail.to)))
     .orderBy(desc(R.updatedAt))
@@ -292,13 +328,17 @@ async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
   const hosts = await membersWith(tx, mail.org, "reservations.manage", r.est);
   if (!hosts.length) return;
   const day = r.day.split("-").reverse().join("/");
+  // Encore confirmée : corriger l'adresse suffit, la confirmation y part (C16-350).
+  const again = r.status === "confirmee";
+  const todo = r.phone
+    ? `Appelez le client pour le prévenir${again ? ", ou corrigez son adresse : la confirmation y repart" : ""}.`
+    : `Aucun téléphone n'est noté : ${again ? "corrigez l'adresse, la confirmation y repart" : "vérifiez l'adresse"}.`;
   await dispatchNotification(tx, mail.org, hosts, {
     category: "reservations",
     kind: "reservation_non_remise",
     establishmentId: r.est,
-    // « : Nom, » : même forme que les autres alertes de réservation, l'effacement d'un client la retrouve (customers.ts).
-    title: `Réservation sans e-mail reçu : ${r.name}, ${r.covers} pers.`,
-    body: `${day} à ${r.time.replace(":", " h ")}. ${reason} ${r.phone ? "Appelez le client pour le prévenir." : "Aucun téléphone n'est noté : vérifiez l'adresse."}`,
+    title: undeliveredTitle(r),
+    body: `${day} à ${r.time.replace(":", " h ")}. ${reason} ${todo}`,
     href: reservationNoticeHref(r.est, r.day),
   });
 }
@@ -479,7 +519,7 @@ async function tellSender(tx: Tx, org: string, requestId: string, reason: string
     category: "documents_rh",
     kind: "signature_non_remise",
     title: `Document à signer non remis à ${`${r.first} ${r.last}`.trim()}`,
-    body: `${reason} Vérifiez l'e-mail sur sa fiche, puis renvoyez le document.`,
+    body: `${reason} Corrigez l'e-mail sur sa fiche, le document y repart. S'il est juste, renvoyez le document.`,
     href: `/equipe/${r.id}?onglet=documents`,
     emailSansTelephone: true,
   });

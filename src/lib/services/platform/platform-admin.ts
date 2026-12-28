@@ -35,6 +35,7 @@ import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
+import { adressesRefusees } from "@/lib/services/platform/adresses-refusees";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { hasPgCode } from "@/lib/errors";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
@@ -95,6 +96,8 @@ export type PlatformClient = {
     platformAdmin: boolean;
     /** Lien de confirmation de l'inscription jamais ouvert : connexion refusée. */
     unconfirmed: boolean;
+    /** Son adresse a été refusée pour de bon et rien n'est arrivé depuis. */
+    mailRefused: boolean;
   }[];
 };
 
@@ -185,6 +188,7 @@ async function getPlatformClientUnscoped(
         .orderBy(asc(g.name))
         .then((l) => rangerParNom(l, (x) => x.name))
     : [];
+  const refused = await adressesRefusees(dbx);
   return {
     id: org.id,
     name: org.name,
@@ -211,6 +215,7 @@ async function getPlatformClientUnscoped(
       disabled: !!m.disabledAt,
       platformAdmin: m.platformAdmin,
       unconfirmed: m.unconfirmed && !m.disabledAt,
+      mailRefused: !m.disabledAt && refused.has(m.email.toLowerCase()),
     })),
   };
 }

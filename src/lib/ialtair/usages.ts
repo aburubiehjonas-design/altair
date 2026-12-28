@@ -106,6 +106,446 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 137.
+  {
+    si: [
+      mots(
+        "poissons?|saumons?|thons?|sushis?|sashimis?|ceviches?|daurades?|dorades?|bars?|maquereaux?|harengs?|cabillauds?",
+      ),
+      mots("crue?s?|tartares?|carpaccios?|sushis?|sashimis?|ceviches?|marinee?s?|parasites?|anisakis"),
+      mots(
+        "peux|peut|puis je|dois|doit|faut|faire|servir|sers|sert|propos\\w*|prepar\\w*|congel\\w*|surgel\\w*|droit|regles?|normes?|parasites?|anisakis|vers|risques?|dangers?|dangereux|attention",
+      ),
+    ],
+    sauf: mots(
+      "combien (?:j ai|on a|de (?:kilos|ventes|tartares|portions))|prix|vendus?|ventes?|marges?|recette|achet\\w*|livre\\w*|recue?|cuisson|temperature|degres?|garder|conserver|stock|commander|enceintes?|enfants?|bebes?|cout\\w*|vin|tva",
+    ),
+    dit: {
+      titre: "Servir du poisson cru",
+      texte:
+        "Oui, mais un poisson sauvage doit d'abord être congelé, pour tuer les vers : au moins 24 heures à −20 °C, ou 15 heures à −35 °C, au cœur du poisson et partout. Un congélateur à −18 °C ne suffit pas pour ce délai. Un poisson d'élevage peut en être dispensé si le fournisseur garantit son alimentation : demandez-lui un écrit et gardez-le, avec la date de congélation. Ensuite : froid à 2 °C au plus, planche et couteau propres, servi le jour même, et pas de plat cru pour une femme enceinte.",
+      source: {
+        label: "Règlement européen 1276/2011, parasites du poisson",
+        url: "https://eur-lex.europa.eu/eli/reg/2011/1276/oj",
+      },
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("tickets? z|z de caisse|(?:mes |les |la |ma )?clotures?(?: de)?(?: la)? caisses?|rapports? z")],
+    sauf: mots("combien|annule\\w*|ecart|juste|manque"),
+    dit: {
+      titre: "Les tickets Z",
+      texte:
+        "Le ticket Z est la clôture du jour de votre caisse : imprimez-le ou exportez-le depuis la caisse, qui garde l'original. Dans ALTAIR, la page Caisse montre les clôtures reçues de Cashpad. Envoyez à votre comptable un fichier par mois plutôt que des photos. Gardez-les six ans au moins, et ne les corrigez jamais : une erreur s'explique par une note à part.",
+      page: { href: "/ventes/caisse", label: "Voir les clôtures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "surbooking|surreservation|(?:deux|trois|plusieurs) (?:tables|groupes|clients|reservations?) (?:\\w+ ){0,4}(?:meme heure|meme table|en meme temps)|(?:plus|pas assez) de (?:place|tables?) (?:\\w+ ){0,3}(?:reserv\\w*|groupe|clients?)",
+      ),
+    ],
+    sauf: mots("combien|stock|frigo"),
+    dit: {
+      titre: "Trop de réservations à la même heure",
+      texte:
+        "Appelez tout de suite l'une des deux tables, avant qu'elle ne parte de chez elle. Proposez trente minutes plus tôt ou plus tard, ou une table en terrasse ou au bar, avec un apéritif offert. Sur place : annoncez un délai vrai, faites asseoir avec un verre. Pour la suite, écrivez dans un seul cahier, limitez le nombre de couverts par quart d'heure, et gardez une petite table libre.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:cuisiner|servir|manger|menu|carte|quoi) .*sans (?:gaz|feu|cuisson)|sans (?:gaz|cuisson) .*(?:cuisiner|servir|menu)",
+      ),
+    ],
+    sauf: mots("combien|allumer|odeur"),
+    dit: {
+      titre: "Un service sans gaz",
+      texte:
+        "Faites une carte courte avec ce qui ne demande pas de flamme : salades, tartares et carpaccios si vos produits le permettent, planches, plats froids, desserts prêts. Le four électrique, la plaque à induction et la plancha électrique servent encore : comptez ce qu'ils peuvent sortir en même temps. Prévenez la salle et les réservations du soir, puis écrivez la carte du jour. N'installez pas de réchaud de camping en cuisine : risque de feu et de gaz.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?|serveu\\w+|cuisini\\w+|commis|employee?|plongeu\\w+|chef|barman"),
+      mots("insult\\w*|menac\\w*|hurle\\w*|crie\\w* dessus|traitee? de"),
+    ],
+    sauf: mots("client\\w*|combien|couteau|frapp\\w*|harcel\\w*|entre eux"),
+    dit: {
+      titre: "Un salarié vous insulte",
+      texte:
+        "Ne répondez pas sur le même ton. Emmenez-le à l'écart avec un témoin et demandez-lui de rentrer si le service ne peut pas continuer : ces heures-là, payez-les tant qu'aucune décision n'est prise. Notez le soir même les mots exacts, l'heure et les témoins. Vous avez deux mois pour sanctionner : avertissement, mise à pied ou plus grave. Pour l'écarter plusieurs jours, il faut une mise à pied conservatoire avec une convocation écrite : appelez votre cabinet de paie ou un avocat avant.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("devis|prix|tarif|combien|menu"),
+      mots("groupes?|\\d+ (?:personnes|couverts|convives)|banquet|mariage|anniversaire"),
+      mots("par (?:tete|personne)|devis|facturer|demander|proposer|menu (?:de |du )?groupe"),
+    ],
+    sauf: mots("combien (?:j ai|on a)|personnel|salariee?s?|acompte|vendus?"),
+    dit: {
+      titre: "Le prix d'un menu de groupe",
+      texte:
+        "Partez du coût, pas du prix de la carte. Additionnez les ingrédients d'un menu, divisez par 30 % et ajoutez la TVA : 9 € d'ingrédients donnent 30 € HT, soit 33 € TTC à 10 %. Ajoutez les boissons, à 20 % pour l'alcool. Comptez aussi un serveur en plus et la salle prise. Proposez un menu unique avec deux choix. Écrivez sur le devis : le nombre garanti, la date limite, l'acompte et les conditions d'annulation.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 136.
+  {
+    si: [
+      mots(
+        "(?:erreur|trompee?s?|tape (?:trop|mal|faux)|mauvais montant|faux montant) (?:\\w+ ){0,4}(?:caisse|addition|note|encaisse\\w*|ticket|montant)|corriger (?:une |l )?erreur de caisse",
+      ),
+    ],
+    sauf: mots("combien|rembourser|serveur|salariee?|payer|fournisseurs?|livraison|client\\w*"),
+    dit: {
+      titre: "Corriger une erreur de caisse",
+      texte:
+        "Corrigez-la sur la caisse, le jour même, et jamais en gardant ou en ajoutant de l'argent sans trace : annulez le ticket faux avec son motif, puis refaites-le juste. Si la journée est déjà clôturée, ne touchez pas à la clôture : notez l'écart, le montant et l'heure, gardez le ticket, et prévenez votre comptable. Si un client a payé trop, remboursez-le par le même moyen de paiement. ALTAIR ne modifie jamais votre caisse.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("marges?|benefices?|rentab\\w*"), mots("midis?"), mots("soirs?")],
+    sauf: mots("combien de|couverts?|fermer|ferme|ouvrir|ouvre"),
+    dit: {
+      titre: "La marge du midi et du soir",
+      texte:
+        "Je ne peux pas la séparer : vos achats ne disent pas à quel service ils ont servi. Je peux vous donner les ventes et le ticket moyen de chaque service. Demandez « Si je ferme le midi, je perds combien ? » : je retire les marchandises estimées et je dis ce qu'il manquerait pour les autres charges.",
+      certitude: "absente",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?|transporteurs?|chauffeurs?"),
+      mots("refuse\\w*|veut pas|voulu"),
+      mots("rentrer|monter|decharger|porter|descendre|livrer|cave|cuisine|interieur"),
+    ],
+    sauf: mots("combien|signer"),
+    dit: {
+      titre: "Un livreur qui refuse de rentrer les cartons",
+      texte:
+        "Lisez le bon de commande : beaucoup de livraisons s'arrêtent à la porte, sauf si « livré en cave » ou « en réserve » est écrit. Rentrez d'abord le frais et le surgelé vous-même, à deux. Contrôlez les colis avant de signer, et écrivez sur le bon ce qui manque ou ce qui est abîmé. Appelez ensuite le fournisseur : demandez par écrit que la livraison à l'intérieur soit prévue, et son prix.",
+      page: { href: "/fournisseurs", label: "Voir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("surveill\\w*|suivre|regarder|controler|gerer"),
+      mots(
+        "a distance|de loin|pendant mes (?:vacances|conges)|quand je suis (?:absente?|en vacances)|depuis (?:mon telephone|chez moi)",
+      ),
+    ],
+    sauf: mots("cameras?|combien|frigos?|temperatures?|sondes?"),
+    dit: {
+      titre: "Suivre le restaurant à distance",
+      texte:
+        "Cinq choses suffisent, une fois par jour : les ventes de la veille, la clôture de caisse, les contrôles d'hygiène faits ou non, les absences du jour, et le solde en banque. Demandez-moi chaque matin « Que s'est-il passé hier ? » : je réunis tout cela. Mettez-vous d'accord avec votre remplaçant sur ce qui mérite un appel : un accident, une panne de froid, un contrôle, une absence. Le reste attend.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "pressing|teinturier|nettoyage (?:de |d )?(?:la |sa |son |une |un )?(?:robe|veste|chemise|pantalon|manteau|vetement\\w*)",
+      ),
+    ],
+    sauf: mots("combien|tenues?|uniformes?|salariee?s?|nappes?|torchons?|tabliers?"),
+    dit: {
+      titre: "Le pressing d'un client taché",
+      texte:
+        "Oui, si la tache vient de votre équipe : c'est juste, et bien moins cher qu'un mauvais avis. Demandez la facture du pressing et remboursez-la par virement, sans donner d'argent sans trace. Notez le jour, le nom, le vêtement et le montant. Si le vêtement ne se récupère pas ou coûte cher, prévenez votre assurance responsabilité civile avant de promettre une somme.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 135.
+  {
+    si: [
+      mots("oublie\\w*|laisse\\w*|trop longtemps"),
+      mots("(?:dans|sur) (?:la |le |l |une? )?(?:friteuse|four|feu|plaques?|grill|plancha|poele|casserole)"),
+    ],
+    sauf: mots("combien|eteindre|eteint|allumee?|nettoy\\w*"),
+    dit: {
+      titre: "Un plat oublié à la cuisson",
+      texte:
+        "Coupez l'appareil. Si l'huile fume, ne la déplacez pas et n'y mettez jamais d'eau : couvrez-la si vous pouvez le faire sans danger et laissez-la refroidir. Des flammes : faites sortir tout le monde et appelez le 18 ou le 112. Sinon, jetez ce qui est noirci, filtrez ou changez l'huile qui a noirci ou qui sent fort, puis relancez le plat et prévenez la salle du retard.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("odeurs?|sent (?:bizarre|mauvais|pas bon|fort|l egout|l oeuf|le moisi|mal)|pue|puent"),
+      mots(
+        "bizarre|mauvaise?|mal|egouts?|moisi|humidite|cave|oeufs?|pas bon|etrange|suspecte?|toilettes|cuisine|salle|fort",
+      ),
+    ],
+    sauf: mots(
+      "produits?|aliments?|plats?|gaz|brulee?|fumee|combien|viande|poisson|poulet|huile|frigo|clients?|avis|parfum|vin|bouchon|haleine|transpir\\w*|salariee?|serveu\\w+|cuisinier|commis|gens",
+    ),
+    dit: {
+      titre: "Une odeur que vous ne reconnaissez pas",
+      texte:
+        "Pensez d'abord au gaz et au feu : si cela ressemble à du gaz, à de l'œuf pourri ou à du brûlé, ne touchez à aucun interrupteur, sortez, puis appelez le 0 800 47 33 33 pour le gaz ou le 18 pour le feu. Sinon, aérez et cherchez : siphon ou évier sec (versez de l'eau), bac à graisse plein, poubelle, produit oublié, moisissure sur un mur humide. Une odeur d'égout qui dure demande un plombier. Des maux de tête chez plusieurs personnes : sortez et appelez le 18.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:quitter|annonce\\w*) .*fournisseur")],
+    sauf: mots("combien|livraison|litige|prix"),
+    dit: {
+      titre: "Annoncer à un fournisseur que vous le quittez",
+      texte:
+        "Relisez d'abord votre contrat : durée, préavis, matériel prêté. Réglez les factures en cours, puis appelez, et confirmez par e-mail : la date de la dernière commande, le retour des consignes ou du matériel, et un merci. Pas besoin de vous justifier longtemps. S'il propose un meilleur prix, demandez-le par écrit. Si vous travaillez avec lui depuis des années, laissez-lui un vrai délai : une rupture trop brusque peut vous être reprochée.",
+      page: { href: "/fournisseurs", label: "Voir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("siret|siren|numero de tva"),
+      mots("client\\w*|facture"),
+      mots("oublie\\w*|manque\\w*|connai\\w*|sait pas|pas (?:son|le|de)|sans|trouver"),
+    ],
+    sauf: mots("fournisseurs?|combien|mon siret|notre"),
+    dit: {
+      titre: "Le numéro SIRET d'un client",
+      texte:
+        "Cherchez le nom et la ville de sa société sur l'Annuaire des entreprises, le site public gratuit : le numéro y est. Montrez-lui la ligne avant d'écrire la facture, car des sociétés portent le même nom. S'il est pressé, donnez-lui la note, prenez son e-mail et envoyez la facture ensuite.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:gouter|goute|deguster|degustation|tester|echantillons?) .*(?:vins?|produits?|fromages?|bieres?|cafes?)"),
+      mots("avant|fournisseur|vigneron|caviste|achat|acheter|commercial|commander"),
+    ],
+    sauf: mots("combien|clients?"),
+    dit: {
+      titre: "Goûter avant d'acheter",
+      texte:
+        "Oui, demandez-le : un fournisseur sérieux apporte des échantillons ou vous invite à goûter. Réservez une heure calme, avec un serveur et le chef. Goûtez deux ou trois produits du même prix, sans voir les étiquettes, et avec le plat prévu. Notez le prix HT, le minimum de commande et le délai de livraison. Un vin : calculez tout de suite son prix au verre. Goûter ne vous oblige pas à acheter.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:reclame\\w*|relance\\w*|demande\\w*|dit que) .*(?:deja (?:payee?|reglee?)|n ai pas paye|pas ete payee?)|facture (?:deja|qui est) (?:payee?|reglee?).*(?:reclam\\w*|relanc\\w*)|prouver .*(?:paiement|payee?)",
+      ),
+    ],
+    sauf: mots("combien|clients?|salariee?|serveu\\w+"),
+    dit: {
+      titre: "Une facture déjà payée est réclamée",
+      texte:
+        "Cherchez le paiement sur votre relevé de banque : la date, le montant et le nom du bénéficiaire. Envoyez au fournisseur l'avis de virement ou le ticket de carte, avec le numéro de la facture, et demandez-lui de confirmer par écrit que tout est réglé. Vérifiez aussi le compte payé : si ce n'est pas le sien, appelez votre banque tout de suite. Ne payez pas une deuxième fois pour aller plus vite.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("apprentie?s?|alternante?s?"),
+      mots(
+        "(?:rate\\w*|echou\\w*|echec|redouble\\w*|pas eu|loupe\\w*) (?:\\w+ ){0,3}(?:examen|cap|bac|bep|diplome|bts|bp)|redouble\\w*",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un apprenti qui rate son examen",
+      texte:
+        "Le contrat peut être prolongé d'un an au plus, pour qu'il se présente de nouveau : soit vous prolongez le sien, soit il signe un nouveau contrat avec un autre employeur. Parlez-en vite avec lui et avec son école, car il faut un avenant signé avant la fin du contrat. Demandez au CFA les dates et les épreuves à repasser. S'il ne continue pas, le contrat s'arrête à sa date de fin.",
+      source: {
+        label: "Code du travail numérique, article L6222-11",
+        url: "https://code.travail.gouv.fr/code-du-travail/l6222-11",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 134.
+  {
+    si: [
+      mots("enceintes?|grossesse"),
+      mots(
+        "(?:port|porter|porte|soulever|soulevent) (?:de |des |du |les |une |un )?(?:charges?|plateaux?|cartons?|caisses?|sacs?|lourd|piles?)|charges? lourdes?",
+      ),
+    ],
+    sauf: mots("combien|clientes?"),
+    dit: {
+      titre: "Une salariée enceinte et les charges",
+      texte:
+        "Évitez-lui les charges, plateaux lourds compris, et voyez avec le médecin du travail ce qu'elle peut porter : il peut demander un poste plus léger, sans baisse de salaire. Déplacer des charges avec un diable lui est interdit. Aucune femme ne doit porter plus de 25 kg, enceinte ou non. En attendant l'avis : plateaux légers, service à deux, caisse ou accueil, et une chaise à portée.",
+      source: {
+        label: "INRS, femmes enceintes au travail",
+        url: "https://www.inrs.fr/publications/juridique/focus-juridiques/focus-femmes-enceintes.html",
+      },
+    },
+  },
+  {
+    si: [
+      mots("remplac\\w*|embauch\\w*|recrut\\w*"),
+      mots("abandon(?:ne)? (?:de |son )?poste|sans nouvelles?|ne vient plus|absente? sans (?:raison|prevenir)"),
+    ],
+    sauf: mots("combien|clients?|fournisseurs?"),
+    dit: {
+      titre: "Remplacer un salarié qui ne vient plus",
+      texte:
+        "Oui. Tant que son contrat n'est pas rompu, prenez un CDD de remplacement : écrivez le motif, le nom et la qualification de la personne remplacée, et une date de fin ou une durée minimale. Remettez-le signé au plus tard 2 jours ouvrables après l'embauche, et faites la déclaration avant la première heure. N'embauchez pas en CDI à sa place tant que son départ n'est pas réglé.",
+      source: {
+        label: "Service-Public, conclusion d'un CDD",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F36",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("primes?"),
+      mots(
+        "(?:au lieu|a la place|plutot|ou) (?:d une |de l |une |qu une )?augmentation|augmentation ou (?:une )?prime",
+      ),
+    ],
+    sauf: mots("fournisseurs?"),
+    dit: {
+      titre: "Une prime ou une augmentation",
+      texte:
+        "La prime se verse une fois et ne vous engage pas pour la suite, si vous écrivez qu'elle est exceptionnelle. L'augmentation reste, chaque mois, même quand les ventes baissent. Les deux paient des cotisations. Pour remercier d'un gros mois, la prime suffit ; pour garder quelqu'un qui peut gagner plus ailleurs, l'augmentation pèse plus. Une prime versée chaque année au même moment peut devenir un dû.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:offrir|offre|payer|facturer|fais payer|faire payer) (?:le |son |tout le |un )?(?:repas|plat)"),
+      mots("client\\w*"),
+      mots("rate|cheveux?|poils?|insecte|mouche|cafard|verre|plastique|froid|brulee?|crue?|pas cuite?"),
+    ],
+    sauf: mots("combien|personnel|salariee?s?"),
+    dit: {
+      titre: "Un plat raté : que faut-il offrir ?",
+      texte:
+        "Ne faites pas payer ce plat, ou refaites-le tout de suite. Rien ne vous oblige à offrir tout le repas : ce qui a été mangé et qui était bon reste dû. Un dessert ou un café en plus suffit souvent, et évite un mauvais avis. Tapez le geste en « offert » sur la caisse, pour que le stock et la marge restent justes.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("que risque|risques?|risquer|apres|suites?|resultat"),
+      mots(
+        "services? (?:sanitaires?|d hygiene|veterinaires?)|(?:controle|inspection|visite) (?:d |de l |sanitaire|de la ddpp|des services)(?:hygiene)?|inspecteurs?",
+      ),
+    ],
+    sauf: mots(
+      "combien|mauvaise?|travail|urssaf|fiscale?|impots?|frigos?|temperatures?|securite|incendie|a faire|notee?s?",
+    ),
+    dit: {
+      titre: "Après un contrôle d'hygiène",
+      texte:
+        "Tout dépend de ce qui est trouvé. De petits défauts : un avertissement écrit. Des défauts plus sérieux : une mise en demeure, avec un délai pour corriger et une nouvelle visite. Un danger pour les clients : un procès-verbal, et la fermeture jusqu'aux corrections. Le résultat est publié sur Alim'confiance. Corrigez tout de suite ce qui peut l'être, prenez des photos et gardez les factures : elles prouvent votre réaction.",
+      source: {
+        label: "Service-Public, résultats des contrôles sanitaires",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34201",
+      },
+      page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:regard\\w*|verifi\\w*|commenc\\w*|voi\\w*) (?:quoi|en premier|d abord)|en premier"),
+      mots("(?:controle|inspection) (?:d hygiene|sanitaire)|inspecteurs?"),
+    ],
+    sauf: mots("combien|travail|urssaf|fiscale?"),
+    dit: {
+      titre: "Ce qui se voit d'abord dans un contrôle",
+      texte:
+        "Je ne connais pas l'ordre de votre inspecteur. Mais vérifiez ce soir ce qui se voit tout de suite : un lave-mains avec savon et papier, des sols et des plans propres, des frigos à la bonne température, des bacs couverts avec un nom et une date, rien de périmé, le cru séparé du cuit, et des tenues propres. Rangez ensuite les relevés et l'attestation de formation au même endroit.",
+      page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("legumes?|fruits?|salades?"),
+      mots("garder|conserver|jeter|servir|bons?"),
+      mots("panne|frigo (?:\\w+ ){0,2}(?:chaud|arrete|coupe)|coupure"),
+    ],
+    sauf: mots("combien|surgeles?|congel\\w*"),
+    dit: {
+      titre: "Les légumes après une panne de froid",
+      texte:
+        "Les légumes et les fruits entiers et crus tiennent souvent quelques heures hors du froid : gardez ceux qui restent fermes, sans odeur, et utilisez-les vite. Jetez ce qui est coupé, lavé en sachet, cuit ou mélangé à une sauce s'il est resté trop chaud, ou si vous ne savez pas depuis quand. Notez ce que vous jetez et la température mesurée.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|volailles?|poulets?|cremes?|laitages?|fromages?|oeufs?|charcuterie|sauces?|plats cuisines",
+      ),
+      mots("garder|conserver|jeter|servir|bons?"),
+      mots("panne|frigo (?:\\w+ ){0,2}(?:chaud|arrete|coupe)|coupure"),
+    ],
+    sauf: mots("combien|surgeles?|congel\\w*"),
+    dit: {
+      titre: "Les produits fragiles après une panne de froid",
+      texte:
+        "Mesurez la température au cœur du produit. S'il est trop chaud, ou si vous ne savez pas depuis combien de temps, jetez-le : viande, poisson, crème, plats cuisinés et œufs cassés ne se rattrapent pas en les remettant au froid, même bien cuits ensuite. Si la panne dure depuis la veille, considérez-les comme perdus, sauf relevé qui prouve le contraire. Notez ce que vous jetez et prenez des photos pour l'assurance.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("ne pointe pas|n a pas pointe|oublie\\w* (?:de |son |le |leur )(?:pointer|pointage)|pointage oublie")],
+    sauf: mots("qui|combien|comment|quel|hier|aujourd hui|semaine|mois"),
+    dit: {
+      titre: "Un pointage oublié",
+      texte:
+        "Demandez à la personne ses heures le jour même, puis corrigez le pointage dans ALTAIR : la correction garde votre nom et la date. Une heure travaillée se paie, même sans pointage : ne la retirez jamais pour punir. Si l'oubli se répète, rappelez la règle par écrit et mettez la tablette sur le chemin du vestiaire.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:tous?|toutes?|tout) (?:\\w+ ){0,3}(?:en |au mois d |au mois de )?(?:aout|juillet)|tout (?:son |ses |prendre )?(?:mois|conges?)",
+      ),
+      mots("prendre|conges?|vacances|poser"),
+      mots("veut|voudrait|demande|refuser|peux|peut"),
+    ],
+    sauf: mots("combien|quels?|qui|ferm\\w*|solde"),
+    dit: {
+      titre: "Tous les congés au même moment",
+      texte:
+        "C'est vous qui fixez les dates, après avoir écouté la personne. Elle ne peut pas prendre plus de 24 jours ouvrables d'un coup, soit quatre semaines, sauf cas particulier. Entre le 1er mai et le 31 octobre, elle a droit à au moins 12 jours ouvrables de suite. Si août est votre gros mois, proposez deux semaines alors et le reste avant ou après. Répondez vite et par écrit : ensuite, vous ne pouvez plus changer ses dates à moins d'un mois du départ.",
+      page: { href: "/equipe/conges", label: "Voir les congés" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("voisins?|voisinage"),
+      mots("police|gendarmes?|gendarmerie"),
+      mots("appel\\w*|prevenu\\w*|venue?s?|passee?|plainte"),
+    ],
+    sauf: mots("vole\\w*|combien|cambriol\\w*"),
+    dit: {
+      titre: "La police est venue pour le bruit",
+      texte:
+        "Restez calme, baissez le son tout de suite et montrez vos horaires et votre autorisation de terrasse. Une amende pour bruit est de 68 €, ou 180 € après 45 jours. Notez le jour, l'heure, le nom de la rue et ce que vous avez changé. Allez voir le voisin le lendemain, avec un numéro où vous joindre en service. Si cela se répète, le préfet peut fermer le restaurant un temps.",
+      certitude: "partielle",
+    },
+  },
   // Tour 133.
   {
     si: [
@@ -5737,7 +6177,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:clients?|clientes?|enfant|convive) (?:\\w+ ){1,7}?et (?:il |elle )?s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal)|(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
+        "chutes? (?:(?:dans|sur|a|au|en) (?:\\w+ ){1,4})?(?:d un |d une |du |de la )(?:client|cliente|enfant|convive)|(?:clients?|clientes?|enfant|convive) (?:\\w+ ){1,7}?et (?:il |elle )?s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal)|(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
       ),
     ],
     // « Qui appeler ? » demande un numéro, et non une liste (CA15-177).
@@ -5816,14 +6256,18 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambrioles?|cambriolee|braquee?s?|braquer|cambrioler|voler)|(?:avons|etes|etions) ete (?:voles?|braques?|cambrioles?)|cambriolages?|braquages?|hold up|(?:voleurs?|cambrioleurs?) (?:\\w+ ){0,3}(?:parti\\w*|enfui\\w*)|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
+        "vol (?:dans|de) (?:la |ma |notre )?caisse|ai ete (?:volee?|cambriolee?|braquee?)|(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambrioles?|cambriolee|braquee?s?|braquer|cambrioler|voler)|(?:avons|etes|etions) ete (?:voles?|braques?|cambrioles?)|cambriolages?|braquages?|hold up|(?:voleurs?|cambrioleurs?) (?:\\w+ ){0,3}(?:parti\\w*|enfui\\w*)|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
       ),
     ],
     sauf: mots("combien|quels?|quelles?|liste"),
     dit: {
       titre: "Un vol au restaurant",
       texte:
-        "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, et il est court pour un vol. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
+        "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, au moins 2 jours ouvrés après la découverte. Avant son accord, ne faites que les réparations urgentes. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
+      source: {
+        label: "Justice.fr, déclarer un vol à l'assurance",
+        url: "https://www.justice.fr/fiche/assurance-habitation-vol-cambriolage",
+      },
       page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
     },
   },
@@ -5986,7 +6430,7 @@ const USAGES: readonly RegleDite[] = [
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|equipe|chef|plongeu\\w+|barman"),
       mots("demand\\w+|veut|voudrait|reclame\\w*|refuser|repondre|accepter"),
     ],
-    sauf: mots("combien|prix|fournisseurs?|clients?|coute\\w*|smic|cette semaine|heures?"),
+    sauf: mots("\\d+|combien|prix|fournisseurs?|clients?|coute\\w*|smic|cette semaine|heures?"),
     dit: {
       titre: "Un salarié demande une augmentation",
       texte:
@@ -6298,7 +6742,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("augment(?:er|e|ation)|(?:donner|donne|payer|paye) (?:\\w+ ){0,3}de plus"),
       mots("\\d{2,4} ?(?:€|euros?|%)|combien (?:ca )?(?:me )?coute"),
-      mots("(?:je veux|je voudrais|j aimerais|je peux|si j|combien coute|cout d|on veut) .*"),
+      mots("(?:je veux|je voudrais|j aimerais|je peux|si j|combien (?:me |nous )?coute|cout d|on veut) .*"),
     ],
     sauf: mots(
       "prix|cartes?|menus?|plats?|cafes?|tarifs?|ventes?|ca|chiffre|marge|ticket|couverts?|loyer|tout le monde|equipe|mes salaries|les salaires|budget|stock|objectif|benefice|resultat|clients?|reservations?|commandes?|portions?|factures?",
@@ -6602,8 +7046,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("(?:veut|demande|voudrait|reclame|si j augmente|augmenter|je donne|je lui donne)"),
-      mots("\\d+ ?(?:euros?|€) (?:de |en )?plus|\\d+ ?(?:euros?|€) d augmentation|augmentation de \\d+ ?(?:euros?|€)"),
-      mots("par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation"),
+      mots(
+        "\\d+ ?(?:euros?|€)(?: net| brut)? (?:de |en )?plus|\\d+ ?(?:euros?|€) d augmentation|augmentation de \\d+ ?(?:euros?|€)",
+      ),
+      mots("par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation|(?:€|euros?) (?:net|brut)"),
     ],
     sauf: mots("loyer|proprietaire|fournisseurs?|clients?|heure|smic"),
     dit: {
@@ -7677,14 +8123,16 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("tartares?|carpaccios?|viande crue|steak (?:cru|bleu|saignant)"),
+      mots(
+        "tartares?|carpaccios?|viande crue|(?:poisson|saumon|thon) crue?|sushis?|sashimis?|ceviches?|steak (?:cru|bleu|saignant)",
+      ),
       mots("enfants?|bebe|petits?|gamins?|enceintes?|agees?"),
     ],
     sauf: mots("combien|vend\\w*|ventes?|prix|malades?|petits? prix"),
     dit: {
-      titre: "De la viande crue pour un enfant",
+      titre: "De la viande ou du poisson cru pour un enfant",
       texte:
-        "Non, ne la conseillez pas : dites-le aux parents et proposez une viande cuite. La viande crue peut porter des bactéries dangereuses pour un enfant, une femme enceinte ou une personne fragile. Un steak haché pour un enfant se cuit à cœur, à 70 °C, sans rose à l'intérieur.",
+        "Non, ne la conseillez pas : dites-le aux parents et proposez un plat cuit. La viande et le poisson crus peuvent porter des bactéries dangereuses pour un enfant, une femme enceinte ou une personne fragile. Un steak haché pour un enfant se cuit à cœur, à 70 °C, sans rose à l'intérieur.",
       source: {
         label: "L'Hôtellerie Restauration, hygiène de la viande hachée",
         url: "https://www.lhotellerie-restauration.fr/actualite/les-regles-d-hygiene-a-respecter-pour-proposer-de-la-viande-hachee-tartares",
@@ -7695,9 +8143,11 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("tartares?|carpaccios?"),
-      mots("servir|sers|sert|servi|proposer|faire|prepar\\w*|hach\\w*|regles?|droit"),
+      mots("servir|sers|sert|servi|proposer|faire|prepar\\w*|hach\\w*|regles?|droit|garde\\w*|conserv\\w*"),
     ],
-    sauf: mots("combien|marge|prix|vend\\w*|ventes?|fiche|coute|cout|stock|enceinte|malades?|saumon|thon|poisson|bar"),
+    sauf: mots(
+      "combien (?:j|on|je|de (?:tartares|portions|ventes))|marge|prix|vend\\w*|ventes?|fiche|coute|cout|stock|enceinte|malades?|saumon|thon|poisson|bar",
+    ),
     dit: {
       titre: "Servir un tartare",
       texte:

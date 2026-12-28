@@ -85,7 +85,8 @@ export function AccessPartsFields({
       </div>
       {offered.length < OFFERED_PARTS.length && (
         <p className="mt-2 text-xs text-muted">
-          Les modules que votre restaurant n&apos;utilise pas ne sont pas proposés.
+          Les modules que votre restaurant n&apos;utilise pas, ou que votre compte n&apos;ouvre pas, ne sont pas
+          proposés.
         </p>
       )}
     </fieldset>

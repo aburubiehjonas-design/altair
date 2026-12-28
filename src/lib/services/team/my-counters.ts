@@ -19,7 +19,7 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { todayParis } from "@/lib/services/team/employee-commun";
 import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance } from "@/lib/services/team/leave";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireOwnEstablishment } from "@/lib/services/core/scope";
 
 const MONTHS = [
   "janvier",
@@ -83,7 +83,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error("Mois au format AAAA-MM");
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
-  await requireEstablishment(ctx, me.establishmentId, dbx);
+  await requireOwnEstablishment(ctx, me, dbx);
   const from = `${ym}-01`,
     to = lastDayOf(ym);
   const firstMonday = mondayOf(from),
@@ -187,13 +187,14 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     const h = visible.length
       ? chooseDayMinutes(visible, events, { plannedFallback: "any" })
       : chooseDayMinutes(all, events, { plannedFallback: "published", published: false });
-    if (!h.method) continue;
-    // Journée en partie validée et sans pointage : les services validés restent dans « Validées ».
-    const real = visible.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
+    // Journée en partie validée et sans pointage : les services validés restent dans « Validées », semaine publiée ou non (C02-293).
+    const kept = visible.length ? visible : all;
+    if (!h.method && !kept.some((s) => s.validatedAt)) continue;
+    const real = kept.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
     days.push({
       date,
-      validated: visible.length && h.method !== "clock" ? real : 0,
-      clocked: h.method === "clock" || !visible.length ? h.minutes : 0,
+      validated: h.method === "clock" ? 0 : real,
+      clocked: h.method === "clock" ? h.minutes : 0,
       planned: h.method === "planning" ? h.minutes - real : 0,
     });
   }

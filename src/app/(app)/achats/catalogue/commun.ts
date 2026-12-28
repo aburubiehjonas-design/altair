@@ -31,7 +31,7 @@ export type ShopItem = Pick<
   | "cheapest"
 > & { offers: ShopOffer[] };
 export type CatalogItem = ShopItem;
-export type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
+export type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean; refRequired?: boolean };
 export type CartLine = SharedCartLine;
 
 /** Frais de livraison du bon, comme le serveur les ajoutera ; règle illisible : rien n'est annoncé, le serveur tranche. */

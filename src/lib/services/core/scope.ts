@@ -50,6 +50,14 @@ export async function requireEstablishment(ctx: AccessContext, establishmentId: 
   return e;
 }
 
+/**
+ * Établissement de la fiche du salarié connecté, pour ses propres heures (C06-332). Son compte peut être limité à un autre
+ * restaurant (accès modifié dans Membres) : « Mon espace » répondait alors par une page d'erreur. Comme au pointage par
+ * téléphone, la vérification porte sur sa fiche, déjà lue avec son compte (`myEmployee`), jamais sur un identifiant reçu.
+ */
+export const requireOwnEstablishment = (ctx: AccessContext, me: { establishmentId: string }, dbx: DB = defaultDb) =>
+  requireEstablishment({ ...ctx, establishmentIds: [me.establishmentId] }, me.establishmentId, dbx);
+
 /** Réglage partagé par tous les établissements du compte, demandé par une personne qui n'en voit qu'une partie. */
 export class SharedSettingError extends PermissionDeniedError {
   constructor(

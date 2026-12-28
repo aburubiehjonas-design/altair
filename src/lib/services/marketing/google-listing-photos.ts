@@ -35,6 +35,7 @@ import {
   establishmentConnection,
   isConnected,
   locationOf,
+  noterApresGoogle,
   orgConnection,
   safeError,
 } from "@/lib/services/marketing/google-connection";
@@ -194,20 +195,24 @@ export async function sendPhotoToListing(
     const unsure = creating && !(e instanceof GoogleError && e.status !== null && e.status < 500);
     error = unsure ? LISTING_PHOTO_UNSURE : safeError(e);
   }
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(L)
-      .set({ status: error ? "echec" : "envoyee", googleName, lastError: error, updatedAt: now })
-      .where(and(eq(L.id, row.id), eq(L.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google_photo.send",
-      entityType: "media_asset",
-      entityId: m.id,
-      after: { establishmentId: input.establishmentId, category: input.category, googleName, error },
-    });
-  });
+  await noterApresGoogle(
+    dbx,
+    async (tx) => {
+      await tx
+        .update(L)
+        .set({ status: error ? "echec" : "envoyee", googleName, lastError: error, updatedAt: now })
+        .where(and(eq(L.id, row.id), eq(L.organizationId, ctx.organizationId)));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "google_photo.send",
+        entityType: "media_asset",
+        entityId: m.id,
+        after: { establishmentId: input.establishmentId, category: input.category, googleName, error },
+      });
+    },
+    ListingPhotoError,
+  );
   if (error) throw new ListingPhotoError(error);
 }
 
@@ -243,18 +248,22 @@ export async function removePhotoFromListing(
     // Déjà retirée directement sur Google : le résultat voulu est atteint.
     if (!(e instanceof GoogleError && e.status === 404)) error = safeError(e);
   }
-  await dbx.transaction(async (tx) => {
-    if (!error) await tx.delete(L).where(and(eq(L.id, row.id), eq(L.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google_photo.remove",
-      entityType: "media_asset",
-      entityId: row.mediaId,
-      before: { googleName: row.googleName },
-      after: { error },
-    });
-  });
+  await noterApresGoogle(
+    dbx,
+    async (tx) => {
+      if (!error) await tx.delete(L).where(and(eq(L.id, row.id), eq(L.organizationId, ctx.organizationId)));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "google_photo.remove",
+        entityType: "media_asset",
+        entityId: row.mediaId,
+        before: { googleName: row.googleName },
+        after: { error },
+      });
+    },
+    ListingPhotoError,
+  );
   if (error) throw new ListingPhotoError(error);
 }
 

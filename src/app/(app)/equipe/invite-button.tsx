@@ -5,7 +5,7 @@ import { IDLE } from "@/components/ui/action-form";
 import { grantAccessAction } from "./space-actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
-/** Envoie l'invitation (accès Espace salarié) d'un collaborateur depuis la liste Équipe. */
+/** Envoie l'invitation (accès Mon planning, celui que la fiche propose d'abord) depuis la liste Équipe (C11-176). */
 export function InviteButton({ employeeId, name }: { employeeId: string; name: string }) {
   const [s, action, pending] = useActionState(sansCoupure(grantAccessAction), IDLE);
   if (s.status === "success")
@@ -27,11 +27,11 @@ export function InviteButton({ employeeId, name }: { employeeId: string; name: s
   return (
     <form action={action} className="inline-flex items-center gap-1.5">
       <input type="hidden" name="employeeId" value={employeeId} />
-      <input type="hidden" name="kind" value="staff" />
+      <input type="hidden" name="parts" value="planning" />
       <button
         type="submit"
         disabled={pending}
-        title="Envoyer l'invitation"
+        title="Envoyer l'invitation à Mon planning"
         aria-label={`Envoyer l'invitation à ${name}`}
         className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-accent disabled:opacity-50"
       >

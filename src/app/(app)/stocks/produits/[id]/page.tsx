@@ -16,6 +16,7 @@ import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
+import { serviceDay } from "@/lib/team/clock";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
@@ -116,15 +117,20 @@ export default async function ProductPage({
           .join(" · ")}
         actions={
           <div className="flex items-center gap-3">
-            <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
-              Historique des prix
-            </Link>
-            <Link
-              href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
-              className="text-sm text-muted hover:text-fg max-sm:hidden"
-            >
-              ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
-            </Link>
+            {/* Barman, « stock en lecture » : ces deux pages lui sont refusées, les boutons menaient à un refus (CMD-375). */}
+            {canPurchases && (
+              <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
+                Historique des prix
+              </Link>
+            )}
+            {(canPurchases || isCentralPurchasing(s.user)) && (
+              <Link
+                href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
+                className="text-sm text-muted hover:text-fg max-sm:hidden"
+              >
+                ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
+              </Link>
+            )}
           </div>
         }
       />
@@ -195,7 +201,7 @@ export default async function ProductPage({
               establishments={scope.establishments}
               items={[{ id, name: item.name, unit: item.unit }]}
               reasons={LOSS_REASONS}
-              defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }}
+              defaults={{ establishmentId: est, lossDate: serviceDay(new Date()), itemId: id }}
             />
           </PhoneFold>
         </Card>

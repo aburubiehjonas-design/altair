@@ -7,6 +7,8 @@ import { TOPICS } from "@/lib/admin/registers";
 import { controlesDemandes } from "./controles";
 import { mots, type RegleDite } from "./regles-dites";
 import { REGLES_LOCAUX, REGLES_PRIORITAIRES } from "./securite-regles-locaux";
+import { REGLES_QUOTIDIENNES } from "./securite-regles-quotidien";
+import { REGLES_SALLE } from "./securite-regles-salle";
 import { REGLES_SUITE } from "./securite-regles-suite";
 import { REGLES_TRAVAIL } from "./securite-regles-travail";
 import type { Definition } from "./savoir";
@@ -239,7 +241,7 @@ const REGLES: readonly RegleDite[] = [
     si: [
       mots("secouristes?|sst"),
       mots(
-        "combien (?:de |d )?(?:secouristes?|sst|personnes?|salaries?|temps)|faut|obligatoires?|oblige\\w*|validite|valables?|duree",
+        "combien (?:de |d )?(?:secouristes?|sst|personnes?|salaries?|temps)|faut|dois|doit|besoin|obligatoires?|oblige\\w*|validite|valables?|duree",
       ),
     ],
     sauf: mots("prix|coute\\w*|tarifs?|(?:j ai|on a|avons nous|ai je|a t on)"),
@@ -257,7 +259,7 @@ const REGLES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "combien de (?:personnes?|clients?|gens) peu\\w* (?:\\w+ )?(?:entrer|rentrer|tenir|accueillir)|erp|(?:5e|5eme|cinquieme|4e|4eme) categorie|combien de (?:personnes?|clients?|gens) (?:max\\w*|au max\\w*|au plus|(?:\\w+ ){0,4}(?:droit|maximum|autorisee?s?|accueillir)|(?:\\w+ ){0,5}max\\w*)|(?:capacite|effectif|jauge) (?:\\w+ ){0,3}(?:maxim\\w*|accueil|autorisee?|public)",
+        "combien de (?:personnes?|clients?|gens) peu\\w* (?:\\w+ )?(?:entrer|rentrer|tenir|accueillir|contenir|recevoir)|erp|(?:5e|5eme|cinquieme|4e|4eme) categorie|combien de (?:personnes?|clients?|gens) (?:max\\w*|au max\\w*|au plus|(?:\\w+ ){0,4}(?:droit|maximum|autorisee?s?|accueillir)|(?:\\w+ ){0,5}max\\w*)|(?:capacite|effectif|jauge) (?:\\w+ ){0,3}(?:maxim\\w*|accueil|autorisee?|public)",
       ),
     ],
     sauf: mots("logiciel|ventes?|servi\\w*|reserv\\w*|hier|semaine|mois|dernier\\w*|reunion|equipe|salaries|par table"),
@@ -308,7 +310,7 @@ const REGLES: readonly RegleDite[] = [
         "chaussures? (?:de )?(?:securite|cuisine|antiderapantes?)|epi|gants? (?:anti ?coupures?|thermiques?)|equipements? de protection",
       ),
       mots(
-        "faut|obligatoires?|oblige\\w*|qui (?:paie|paye|achete|fournit|doit)|a la charge|payer|fournir|gratuit\\w*|rembours\\w*",
+        "faut|quelles?|quels?|obligatoires?|oblige\\w*|qui (?:paie|paye|achete|fournit|doit)|a la charge|payer|fournir|gratuit\\w*|rembours\\w*",
       ),
     ],
     sauf: mots("refuse\\w*|combien|prix"),
@@ -508,9 +510,15 @@ function frequence(texte: string): Definition | null {
 export function regleSecurite(texte: string): Definition | null {
   return (
     frequence(texte) ??
-    [...REGLES_PRIORITAIRES, ...REGLES, ...REGLES_SUITE, ...REGLES_TRAVAIL, ...REGLES_LOCAUX].find(
-      (u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte),
-    )?.dit ??
+    [
+      ...REGLES_PRIORITAIRES,
+      ...REGLES_SALLE,
+      ...REGLES,
+      ...REGLES_SUITE,
+      ...REGLES_TRAVAIL,
+      ...REGLES_LOCAUX,
+      ...REGLES_QUOTIDIENNES,
+    ].find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ??
     null
   );
 }

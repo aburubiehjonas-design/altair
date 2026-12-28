@@ -738,6 +738,23 @@ export async function listSalePayments(
   );
 }
 
+/** Empreinte des lignes de `listSales` et de `listSalePayments` d'une période : change dès que l'une d'elles change. */
+export function salesPrint(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
+  const P = schema.salesPayments;
+  return empreinteDe(dbx, [
+    { suivie: "sales_entries", org: ctx.organizationId, scopes: establishmentIds, jours: period },
+    {
+      table: P,
+      where: and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(P.establishmentId, establishmentIds),
+        gte(P.businessDate, period.from),
+        lte(P.businessDate, period.to),
+      ),
+    },
+  ]);
+}
+
 export class SalesError extends DomainError {}
 
 /**

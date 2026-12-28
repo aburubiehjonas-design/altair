@@ -15,6 +15,7 @@ import {
   PAUSE_MIN,
   addDays,
   ageOn,
+  backToBack,
   dayAmplitudeMax,
   fmtHours,
   legalLimits,
@@ -74,7 +75,7 @@ export function weekContract(
 
 /**
  * Services sans la pause légale (C02-221) : 20 min dès 6 h de travail (L3121-16), 30 min au-delà de 4 h 30 avant 18 ans
- * (L3162-3). Un départ non pointé ne dit rien. La pause a pu être prise sans être notée : c'est à vérifier, pas une faute.
+ * (L3162-3). Deux services qui se suivent sans arrêt n'en font qu'un. Un départ non pointé ne dit rien. La pause a pu être prise sans être notée : c'est à vérifier, pas une faute.
  */
 export function shiftsWithoutBreak(
   birthDate: string | null,
@@ -87,15 +88,31 @@ export function shiftsWithoutBreak(
   const short = (span: number, pause: number) =>
     minor ? span > MINOR_PAUSE_AFTER_MIN && pause < MINOR_PAUSE_MIN : span >= PAUSE_AFTER_MIN && pause < PAUSE_MIN;
   if (method === "validated")
-    return shifts.filter((s) => {
-      if (s.noShow) return false;
-      const { start, end } = shiftInstants(day, s.actualStart ?? s.startTime, s.actualEnd ?? s.endTime);
-      return short((end.getTime() - start.getTime()) / 60_000, s.actualBreakMinutes ?? s.breakMinutes);
-    }).length;
+    return backToBack(
+      shifts
+        .filter((s) => !s.noShow)
+        .map((s) => {
+          const { start, end } = shiftInstants(
+            startsNextDay(s) ? addDays(day, 1) : day,
+            s.actualStart ?? s.startTime,
+            s.actualEnd ?? s.endTime,
+          );
+          return {
+            start: start.getTime() / 60_000,
+            end: end.getTime() / 60_000,
+            pause: s.actualBreakMinutes ?? s.breakMinutes,
+          };
+        }),
+    ).filter((x) => short(x.end - x.start, x.pause)).length;
   if (method !== "clock") return 0;
-  return buildSessions(
+  const { sessions } = buildSessions(
     events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at })),
-  ).sessions.filter((x) => x.end && short((x.end.getTime() - x.start.getTime()) / 60_000, x.breakMinutes)).length;
+  );
+  return backToBack(
+    sessions.flatMap((x) =>
+      x.end ? [{ start: x.start.getTime() / 60_000, end: x.end.getTime() / 60_000, pause: x.breakMinutes }] : [],
+    ),
+  ).filter((x) => short(x.end - x.start, x.pause)).length;
 }
 
 export interface LegalOver {

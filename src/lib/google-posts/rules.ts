@@ -55,6 +55,11 @@ export const statusInfo = (s: string) =>
     label: s,
     tone: "neutral" as const,
   };
+/** Statut à afficher : retirée directement chez Google, elle n'est plus dite « Publiée » (C04-384). */
+export const postStatus = (p: { status: string; googleState?: string | null }) =>
+  p.status === "publie" && p.googleState === "DELETED"
+    ? { label: "Plus sur Google", tone: "warning" as const }
+    : statusInfo(p.status);
 /** Statuts modifiables par une personne (texte, bouton, image, annulation). */
 /** Demandé avant de valider une actualité dont l'heure est passée : Google ne reçoit rien la nuit (C04-375). */
 export const LATE_NEWS_CONFIRM =

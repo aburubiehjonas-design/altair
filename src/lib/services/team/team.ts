@@ -17,6 +17,7 @@ import { noticeIbanChange } from "@/lib/services/account/security-alerts";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { sendWeeksToNewAddress } from "@/lib/services/team/planning-notices";
 import { moveEmployee } from "@/lib/services/team/employee-move";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -258,9 +259,21 @@ export async function updateEmployee(
       before: redact(before),
       after: redact(row!),
     });
-    return { ...row!, movedAccess: access, movedSince };
+    const readdressed = before.email?.trim().toLowerCase() !== row!.email?.trim().toLowerCase();
+    return { row: row!, readdressed, more: { movedAccess: access, movedSince } };
   });
-  return { ...saved, resent: await resendToNewAddress(ctx, saved, dbx) };
+  return {
+    ...saved.row,
+    ...saved.more,
+    resent: await resendToNewAddress(ctx, saved.row, dbx),
+    // La fiche est enregistrée : un envoi raté ne la fait pas passer pour refusée.
+    weeksSent: saved.readdressed
+      ? await sendWeeksToNewAddress(saved.row, new Date(), dbx).catch((err: unknown) => {
+          console.error("[planning] envoi à la nouvelle adresse", err);
+          return 0;
+        })
+      : 0,
+  };
 }
 
 /**

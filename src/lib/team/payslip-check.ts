@@ -168,8 +168,9 @@ function quantityOf(read: Read[], hours: boolean): D | null {
   const q = rest[0]!;
   // Un taux horaire à côté d'autres nombres sans calcul qui le confirme : « non reconnu » plutôt que des heures fausses.
   if (hours && rest.length > 1 && isRate(nums.length - rest.length)) return null;
-  // Un montant seul n'est pas une quantité : des centimes pour des repas, plus de 100 h supplémentaires dans le mois.
-  if (rest.length === 1 && (hours ? q.abs().greaterThan(100) : !q.isInteger())) return null;
+  // Un montant n'est pas une quantité : plus de 100 h supplémentaires seules sur la ligne, ou un nombre de repas à centimes
+  // qu'aucun calcul ne confirme (« 4,39 22,00 » se lisait 4,39 repas, C12-323).
+  if (hours ? rest.length === 1 && q.abs().greaterThan(100) : !q.isInteger()) return null;
   return q;
 }
 

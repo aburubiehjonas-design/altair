@@ -19,13 +19,16 @@ export function useListeProduits({
   families,
   familyImages,
   favs,
+  recherche = "",
 }: {
   items: CatalogItem[];
   families: string[];
   familyImages?: Readonly<Record<string, string>>;
   favs: string[];
+  /** Recherche déjà remplie à l'ouverture. */
+  recherche?: string;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(recherche);
   const [filter, setFilter] = useRetrouve<string>("famille", "tout");
   const [favOnly, setFavOnly] = useRetrouve("favoris", false);
   const [onlySup, setOnlySup] = useState<string[]>([]);

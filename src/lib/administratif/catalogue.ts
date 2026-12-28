@@ -12,7 +12,7 @@
  * relus le 23/12/2026. En 5e catégorie sans sommeil l'article PE 4 admet jusqu'à 3 ans : c'est un repère, pas un manquement.
  */
 export type PieceSource = "document" | "haccp" | "rh" | "affichage" | "registre";
-export type ActivityFlag = "terrace" | "alcohol" | "music" | "cameras" | "fryer";
+export type ActivityFlag = "terrace" | "alcohol" | "music" | "cameras" | "fryer" | "hood" | "gas";
 
 export const FAMILIES = [
   { code: "etablissement", label: "Établissement" },
@@ -173,6 +173,7 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["hotte"],
+    flag: "hood",
     maxAgeDays: YEAR,
     recurring: true,
   },
@@ -647,6 +648,10 @@ export type Activity = Record<ActivityFlag, boolean | null>;
 /** Un contrôle ou une pièce est masqué seulement si la réponse « non » a été donnée (inconnu = montré). */
 export const concerned = (flag: ActivityFlag | undefined, a: Activity) => !flag || a[flag] !== false;
 
+/** Sans gaz, les appareils de cuisson restent à vérifier : la pièce change de nom, elle ne disparaît pas (C06-342). */
+export const pieceLabel = (d: Pick<PieceDef, "code" | "label">, a: Pick<Activity, "gas">) =>
+  d.code === "gaz" && a.gas === false ? "Vérification des appareils de cuisson" : d.label;
+
 /** Affiches sans objet quand l'activité dit « non » (codes de compliance/postings.ts). */
 export const POSTING_FLAGS: Readonly<Record<string, ActivityFlag>> = {
   mineurs_alcool: "alcohol",
@@ -692,4 +697,6 @@ export const ACTIVITY_QUESTIONS: readonly { flag: ActivityFlag; label: string }[
   { flag: "music", label: "Musique" },
   { flag: "cameras", label: "Caméras" },
   { flag: "fryer", label: "Friteuse" },
+  { flag: "hood", label: "Hotte" },
+  { flag: "gas", label: "Gaz" },
 ];

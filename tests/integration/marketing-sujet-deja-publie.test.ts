@@ -129,6 +129,40 @@ describe("Instagram et Facebook", () => {
     expect(await prepared()).toMatchObject([{ source: "saison" }]);
   });
 
+  it("en échec ou retirée partout, elle ne prend pas la place du jour (C04-388)", async () => {
+    await auto({ srcSeasonal: true });
+    const that = { scheduledAt: new Date("2027-02-10T17:00:00Z") };
+    const first = await byHand("Plat du jour", that);
+    const second = await byHand("Dessert du jour", that);
+    expect(await prepared()).toEqual([]);
+    await db.update(P).set({ status: "echec" }).where(eq(P.id, first));
+    expect(await prepared()).toHaveLength(1);
+    await db.delete(P).where(eq(P.source, "saison"));
+    await db.update(P).set({ status: "publie" }).where(eq(P.id, first));
+    expect(await prepared()).toEqual([]);
+    await db
+      .update(P)
+      .set({ external: { instagram: { id: "1", retiree: "2027-02-09T07:00:00Z" } } })
+      .where(eq(P.id, second));
+    expect(await prepared()).toHaveLength(1);
+  });
+
+  it("retirée partout, elle n'annonce plus rien ; encore visible sur un réseau, si (C04-383)", async () => {
+    await auto({ srcSeasonal: true });
+    const at = "2027-02-08T12:00:00Z";
+    await byHand("Menu de la St-Valentin : réservez !", {
+      networks: ["instagram", "facebook"],
+      external: { instagram: { id: "1" }, facebook: { id: "2", retiree: at } },
+    });
+    expect(await prepared()).toEqual([]);
+    await db.update(P).set({ external: { instagram: { id: "1", retiree: at }, facebook: { id: "2", retiree: at } } });
+    expect(await prepared()).toMatchObject([{ source: "saison" }]);
+    await db.delete(P);
+    await auto({ srcReviews: true });
+    await byHand(`« ${REVIEW} »`, { external: { instagram: { id: "1", retiree: at } } });
+    expect((await ideas()).some((i) => i.key === "avis")).toBe(true);
+  });
+
   it("le même avis ne repart pas, l'idée non plus", async () => {
     await auto({ srcReviews: true });
     expect((await ideas()).find((i) => i.key === "avis")?.caption).toContain("belle adresse");
@@ -331,6 +365,12 @@ describe("actualités Google", () => {
     await manual("Soirée Saint-Valentin : il reste des tables. Et notre crème brûlée !");
     await db.update(schema.googlePostSettings).set({ lastGeneratedAt: null });
     expect(await drafts()).toEqual([]);
+    // Retirée directement chez Google : la fête n'est plus annoncée nulle part (C04-383).
+    await db.update(G).set({ googleState: "DELETED" });
+    await db.update(schema.googlePostSettings).set({ lastGeneratedAt: null });
+    expect(await drafts()).toMatchObject([{ source: "saison" }]);
+    await db.update(G).set({ googleState: "LIVE" });
+    await db.delete(G).where(eq(G.source, "saison"));
     await google({ srcPhotos: true });
     await db.update(schema.googlePostSettings).set({ lastGeneratedAt: null });
     expect((await drafts())[0]!.summary).toContain("oignon");

@@ -7,6 +7,7 @@
 import {
   ROLE_PERMISSIONS,
   effectivePermissions,
+  hasPermission,
   type AccessContext,
   type Permission,
   type Role,
@@ -174,6 +175,11 @@ export function partsOfMembership(m: {
 
 /** Accès salarié tel que la fiche l'affiche : repris par le formulaire pour voir s'il a changé entre-temps (C07-072). */
 export const partsFingerprint = (parts: readonly string[] | null) => (parts ? [...parts].sort().join() : "");
+
+/** Cases que ce compte peut donner : jamais plus de droits qu'il n'en a, sinon l'enregistrement les refuse (C11-177). */
+export function givableParts(ctx: AccessContext): AccessPart[] {
+  return OFFERED_PARTS.filter((p) => [...accessForParts([p]).permissions].every((d) => hasPermission(ctx, d)));
+}
 
 export function describeParts(parts: readonly AccessPart[]): string {
   return parts.map((p) => ACCESS_PART_LABEL[p].label).join(" + ") || "aucun accès";
