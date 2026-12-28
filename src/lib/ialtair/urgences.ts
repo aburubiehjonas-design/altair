@@ -107,7 +107,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -230,6 +230,23 @@ const URGENCES: readonly RegleDite[] = [
       titre: "Une femme va accoucher",
       texte:
         "Appelez le 15 ou le 112 maintenant et suivez ce qu'on vous dit. Installez-la au calme, allongée sur le côté, dans une pièce chaude, avec une seule personne près d'elle. Dites aux secours depuis quand elle a mal et si elle attend plus d'un enfant. Envoyez quelqu'un les attendre dehors.",
+    },
+  },
+  // « On nous braque » : le vol avec une arme, en ce moment ; un braquage passé garde la fiche du vol (CA15-223).
+  {
+    si: [
+      mots(
+        "braqu\\w*|hold up|vol a main armee|(?:a|ont|sort|sorti|sortent|pointe\\w*|brandi\\w*|tient|menace\\w* (?:\\w+ ){0,3}avec) (?:\\w+ ){0,2}(?:une |des |son |leurs? )armes?|(?:on (?:nous|me)|ils (?:nous|me)) (?:cambriole(?:nt)?|devalise(?:nt)?|vole(?:nt)?(?= la caisse| en ce moment|$))|(?:voleurs?|cambrioleurs?) (?:\\w+ ){0,2}(?:dans|en ce moment|ici|la|arme)",
+      ),
+    ],
+    sauf: mots(
+      "(?:m|nous) (?:a|ont) braque|combien|assurances?|assure|formation|affich\\w*|hier|avant hier|cette nuit|apres|derniere?|semaine|mois|annee|plainte|declarer|a ete|avons ete|ont ete|avait|camera|cameras|eviter|risques?|prevenir un|four|chariot",
+    ),
+    dit: {
+      titre: "Un vol ou une personne armée",
+      texte:
+        "Ne résistez pas : donnez ce qui est demandé, sans geste brusque, et ne poursuivez personne. Appelez le 17 ou le 112 dès que vous pouvez le faire sans danger. Si vous ne pouvez pas parler, écrivez un SMS au 114. Retenez ce que vous voyez : visages, vêtements, voiture, direction de fuite. Après leur départ, fermez, ne touchez à rien, soignez l'équipe et gardez les images. Portez plainte et prévenez l'assurance.",
+      certitude: "partielle",
     },
   },
   {

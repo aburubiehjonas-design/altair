@@ -1028,7 +1028,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "coupures? (?:d |de l )eau|(?:plus|pas) (?:d|de l) eau|eau (?:\\w+ ){0,3}(?:coupee|ne coule (?:plus|pas)|coule (?:plus|pas)|marron|sale|trouble|rouillee)|sans eau",
+        "coupures? (?:d |de l )eau|(?:plus|pas) (?:d|de l) eau|eau (?:\\w+ ){0,3}(?:coupee|ne coule (?:plus|pas)|coule (?:plus|pas)|marron|sale|trouble|rouillee)|sans eau|(?:a|ont|avez) coupee? (?:l |notre )eau",
       ),
     ],
     sauf: mots("minerales?|gazeuses?|petillantes?|plates?|bouteilles?|chaude|stocks?|servir"),
@@ -1046,7 +1046,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|(?:arrive|marche|fonctionne|vient) (?:plus|pas))|coupures? de gaz|bouteille de gaz (?:\\w+ )?vide",
+        "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|(?:arrive|marche|fonctionne|vient) (?:plus|pas))|coupures? de gaz|(?:a|ont|avez) coupe (?:le |notre )?gaz|bouteille de gaz (?:\\w+ )?vide",
       ),
     ],
     sauf: mots("odeur|sent|fuite|facture|contrat|eau"),
@@ -1132,7 +1132,9 @@ const CONSTATS: readonly RegleDite[] = [
         "en panne|(?:marche|fonctionne|s allume|demarre|repond|imprime|s ouvre)(?:nt)? (?:pas|plus)|bloquee?|plante\\w*|hs|cassee?|a lache|ecran noir",
       ),
     ],
-    sauf: mots("combien|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*"),
+    sauf: mots(
+      "combien|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*|livreurs?|livreuses?|livraison|fournisseurs?",
+    ),
     dit: {
       titre: "La caisse ou son imprimante est en panne",
       texte:

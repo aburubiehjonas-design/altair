@@ -14,6 +14,10 @@ import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { importSalesFile, listSalesTotals, revertImport } from "@/lib/services/finance/sales";
+import { jourParis } from "@/lib/format/date-heure";
+import { debutDuCourant, morceaux } from "@/lib/cache/morceaux";
+import { addDays, mondayOf } from "@/lib/team/planning";
+import { computePayrollEstimate } from "@/lib/finance";
 import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
@@ -103,6 +107,41 @@ describe("masse salariale d'une année", () => {
   const lire = (dbx?: DB) => payrollCostInputs(A.ctx, [est], YEAR, dbx);
   const org = () => A.ctx.organizationId,
     user = () => A.ctx.userId;
+
+  it("un shift du jour ne fait relire que les semaines en cours, avec la même estimation (C10-124)", async () => {
+    const today = jourParis(),
+      PERIODE = { from: addDays(today, -150), to: today };
+    const shift = (day: string, fin: string) =>
+      sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, validated_at, meals, created_by)
+        VALUES (${org()}, ${est}, ${lea}, 'Cuisine', ${day}, '09:00', ${fin}, now(), 1, ${user()})`;
+    const estimer = async (dbx?: DB) => {
+      const { days, ...reste } = await payrollCostInputs(A.ctx, [est], PERIODE, dbx);
+      return computePayrollEstimate({
+        ...reste,
+        days: [...days].sort((a, b) => a.date.localeCompare(b.date)),
+        period: PERIODE,
+        establishmentIds: [est],
+        payrollCharges: [],
+        withDetail: true,
+        isDemo: false,
+      });
+    };
+    const chiffres = (e: Awaited<ReturnType<typeof estimer>>) =>
+      JSON.parse(JSON.stringify(e, (k, v) => (k === "computedAt" ? null : v)));
+    // Six jours de 9 h à 20 h la même semaine, il y a longtemps : des heures supplémentaires dans le premier morceau.
+    const lundi = mondayOf(addDays(today, -120));
+    for (let i = 0; i < 6; i++) await run(shift(addDays(lundi, i), "20:00"));
+    await run(shift(today, "15:00"));
+    const deuxMorceaux = await lecturesDe("employee_contracts", estimer);
+    expect(deuxMorceaux).toBeGreaterThan(0);
+    expect(chiffres(await estimer())).toEqual(chiffres(await neuf(estimer)));
+    await run(sql`UPDATE shifts SET end_time = '17:00' WHERE employee_id = ${lea} AND date = ${today}`);
+    let vu: Awaited<ReturnType<typeof estimer>> | undefined;
+    expect(await lecturesDe("employee_contracts", async () => (vu = await estimer()))).toBe(deuxMorceaux / 2);
+    expect(chiffres(vu!)).toEqual(chiffres(await neuf(estimer)));
+    expect(vu!.grossHt.value).not.toBeNull();
+    await run(sql`DELETE FROM shifts WHERE employee_id = ${lea}`);
+  });
 
   it("suit chaque table lue", async () => {
     await suivre(lire, [
@@ -625,6 +664,47 @@ describe("ventes et derniers prix", () => {
     ]);
     await run(vente(est2, "2026-04-02", 10));
     expect(await lecturesDe("sales_entries", lire)).toBe(0);
+  });
+
+  it("une vente du jour ne fait relire que le mois en cours (C10-123)", async () => {
+    const today = jourParis(),
+      PERIODE = { from: addDays(today, -120), to: today };
+    const vente = (day: string, ht: number) =>
+      sql`WITH b AS (INSERT INTO sales_import_batches (organization_id, establishment_id, source, file_name, file_sha256, row_count, total_ht, total_ttc, period_from, period_to, status, imported_by)
+        VALUES (${org()}, ${est2}, 'csv', 'mois.csv', ${`mois${day}${ht}`}, 1, ${ht}, ${ht}, ${day}, ${day}, 'completed', ${user()}) RETURNING id)
+      INSERT INTO sales_entries (organization_id, establishment_id, batch_id, ticket_ref, business_date, amount_ht, vat_amount, amount_ttc, vat_rate, row_hash, data_status)
+      SELECT ${org()}, ${est2}, id, 'T1', ${day}, ${ht}, 0, ${ht}, 0, ${`mois${day}${ht}`}, 'real_unvalidated' FROM b`;
+    const lire = async (dbx?: DB) =>
+      (await listSalesTotals(A.ctx, [est2], PERIODE, dbx))
+        .map((r) => ({ ...r }))
+        .sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.id.localeCompare(b.id));
+    await run(vente(addDays(today, -100), 80));
+    await run(vente(today, 10));
+    expect(await lire()).toEqual(await neuf(lire));
+    await run(vente(today, 20));
+    let lues: unknown;
+    expect(await lecturesDe("sales_entries", async () => (lues = await lire()))).toBe(1);
+    expect(lues).toEqual(await neuf(lire));
+    // Une vente ancienne est vue aussi : c'est l'autre morceau qui est relu.
+    await run(vente(addDays(today, -90), 30));
+    expect(await lecturesDe("sales_entries", async () => (lues = await lire()))).toBe(1);
+    expect(lues).toEqual(await neuf(lire));
+    expect(morceaux(PERIODE)).toHaveLength(2);
+  });
+
+  it("morceaux d'une période : bout à bout, sans jour perdu ni compté deux fois", () => {
+    const an = { from: "2026-01-01", to: "2026-12-31" };
+    const coupe = (p: typeof an, today: string) => morceaux(p, debutDuCourant(today));
+    expect(coupe(an, "2026-12-27")).toEqual([
+      { from: "2026-01-01", to: "2026-11-30" },
+      { from: "2026-12-01", to: "2026-12-31" },
+    ]);
+    // Première semaine du mois : le mois d'avant bouge encore.
+    expect(coupe(an, "2026-03-03")[0]).toEqual({ from: "2026-01-01", to: "2026-01-31" });
+    // Période finie, ou tout entière dans le mois : un seul morceau.
+    expect(coupe(an, "2027-04-20")).toEqual([an]);
+    const mois = { from: "2026-12-01", to: "2026-12-27" };
+    expect(coupe(mois, "2026-12-27")).toEqual([mois]);
   });
 
   it("derniers prix : suivent factures et réceptions", async () => {

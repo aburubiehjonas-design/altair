@@ -317,7 +317,11 @@ export default async function MyDocuments() {
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs" data-depot>
+      <section
+        className="rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs scroll-mt-20"
+        id="envoyer"
+        data-depot
+      >
         <h2 className="mb-1 text-body font-bold text-fg">Envoyer un document</h2>
         <p className="mb-3 text-xs text-muted">
           Arrêt maladie, pièce d&apos;identité… Il arrive sur votre fiche, votre responsable est prévenu.

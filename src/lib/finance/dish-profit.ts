@@ -67,7 +67,7 @@ export function dishProfits(dishes: readonly DishInput[], period: ProfitLine): D
   const rev = m(period.revenueHt),
     pay = m(period.payroll),
     other = m(period.otherCharges);
-  const overheadRate = rev && !rev.isZero() && pay && other ? pay.add(other).amount.div(rev.amount) : null;
+  const overheadRate = rev?.amount.gt(0) && pay && other ? pay.add(other).amount.div(rev.amount) : null;
   const before = m(period.profitBeforeTax),
     tax = m(period.tax);
   // Taux effectif de la période (impôt ÷ bénéfice avant impôt). Impôt inconnu (taux « Donnée manquante ») ou bénéfice nul :
@@ -143,9 +143,8 @@ export function dishProfits(dishes: readonly DishInput[], period: ProfitLine): D
           diff: actual ? actual.amount.minus(theoretical).toFixed(2) : null,
         }
       : null,
-    revenueCoveragePct:
-      rev && !rev.isZero()
-        ? costedRevenue.div(rev.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1)
-        : null,
+    revenueCoveragePct: rev?.amount.gt(0)
+      ? costedRevenue.div(rev.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1)
+      : null,
   };
 }

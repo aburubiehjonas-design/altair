@@ -6,6 +6,10 @@ import { db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { socialAutoStopped } from "@/lib/services/marketing/a-reprendre";
 import { generateAutoPosts, getSocialAuto, saveSocialAuto } from "@/lib/services/marketing/social-auto";
+import { saveReputationPolicy } from "@/lib/services/marketing/reputation-policy";
+import { approvePost, updatePost } from "@/lib/services/marketing/social";
+import { saveCompetitors } from "@/lib/services/marketing/social-engagement";
+import { changeSocialSettings, rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { marketingToday } from "@/lib/services/marketing/today";
 import {
@@ -15,6 +19,7 @@ import {
   saveXhsSettings,
   xhsOutOfPhotos,
 } from "@/lib/services/marketing/xiaohongshu";
+import { setPaused } from "@/lib/services/steering/automations";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-10-06T08:00:00Z"); // mardi, 10 h à Paris
@@ -94,6 +99,10 @@ describe("publications automatiques qui ne partent plus (C04-357 à C04-359)", (
       href: `/facebook/photos?e=${est}`,
     });
     expect(await alerts("aucune photo")).toHaveLength(1);
+    // Automatisations arrêtées exprès : ce n'est pas une panne (CA04-14).
+    await setPaused(A.ctx, true, "essai");
+    expect(await socialAutoStopped(A.ctx, est, NOW)).toBeNull();
+    await setPaused(A.ctx, false, null);
     await photo("Tarte aux pommes");
     expect(await socialAutoStopped(A.ctx, est, NOW)).toBeNull();
   });
@@ -113,6 +122,39 @@ describe("publications automatiques qui ne partent plus (C04-357 à C04-359)", (
     await db.update(U).set({ disabledAt: null }).where(eq(U.id, A.ctx.userId));
     await auto();
     expect(await socialAutoStopped(A.ctx, est, NOW)).toBeNull();
+  });
+
+  it("programmer une photo ou comparer des comptes ne change pas l'auteur des publications automatiques (C04-361)", async () => {
+    const other = await makeTenant("Collègue", "owner", ["marketing"]);
+    const colleague = { ...A.ctx, userId: other.userId };
+    const author = async () => (await db.select({ by: S.updatedBy }).from(S).where(eq(S.establishmentId, est)))[0]!.by;
+    await rememberSocialChoices(colleague, est, ["facebook"], ["#fictif"]);
+    await saveCompetitors(colleague, est, "comptefictif");
+    expect(await author()).toBe(A.ctx.userId);
+    // Décider qui valide, c'est reprendre les publications automatiques à son compte.
+    await changeSocialSettings(colleague, est, () => ({ requireApproval: true }));
+    expect(await author()).toBe(other.userId);
+    await auto();
+  });
+
+  it("retenue pour un mot interdit : à corriger avant de valider (C04-362)", async () => {
+    await saveReputationPolicy(A.ctx, { establishmentId: null, forbiddenWords: ["tarte"] });
+    expect(await generateAutoPosts(NOW)).toBe(1);
+    const P = schema.socialPosts;
+    const read = async () => (await db.select().from(P).where(eq(P.establishmentId, est)))[0]!;
+    const { id, lastError } = await read();
+    expect(lastError).toMatch(/Mot interdit/);
+    await expect(approvePost(A.ctx, id)).rejects.toThrow(/mot interdit : « tarte »/i);
+    await updatePost(
+      A.ctx,
+      id,
+      { networks: ["facebook"], caption: "Bon appétit", scheduledAt: "2026-10-07T12:00" },
+      NOW,
+    );
+    await approvePost(A.ctx, id);
+    expect((await read()).status).toBe("planifie");
+    await db.delete(P);
+    await saveReputationPolicy(A.ctx, { establishmentId: null, forbiddenWords: [] });
   });
 
   it("compte de l'auteur supprimé : la publication est quand même préparée, à valider", async () => {

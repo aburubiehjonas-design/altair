@@ -1,4 +1,5 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { morceaux } from "@/lib/cache/morceaux";
 import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -411,17 +412,22 @@ export async function listSalesTotals(
 }
 
 const salesTotalsMemo = cache(
-  (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    KEPT_TOTALS.lire(
-      `${ctx.organizationId}|${ests}|${from}|${to}`,
-      () =>
-        empreinteDe(defaultDb, [
-          { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
-        ]),
-      () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
-    ),
+  async (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
+    (await Promise.all(morceaux({ from, to }).map((p) => salesTotalsKept(ctx, ests, p)))).flat(),
 );
-/** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
+const salesTotalsKept = (ctx: AccessContext, ests: string, { from, to }: Period) =>
+  KEPT_TOTALS.lire(
+    `${ctx.organizationId}|${ests}|${from}|${to}`,
+    () =>
+      empreinteDe(defaultDb, [
+        { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
+      ]),
+    () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+  );
+/**
+ * Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29), et seulement pour le passé ou le
+ * mois en cours (tour 91) : ils sont regroupés par jour, et un ticket ne couvre qu'un jour.
+ */
 const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length);
 
 /**
