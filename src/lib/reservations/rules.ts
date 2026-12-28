@@ -174,6 +174,20 @@ export function serviceHoursProblem(s: Horaires): string | null {
   const h = (v: string) => v.replace(":", " h ");
   return `La dernière arrivée (${h(s.lastTime)}) est avant la première (${h(s.firstTime)}) : vérifiez les deux heures.`;
 }
+/**
+ * Page de réservation ouverte qui ne propose jamais rien, sans que le restaurant le voie (tour 164) : aucun service ouvert, ou
+ * un nombre de personnes annoncé qu'aucun créneau ne peut prendre. `max` : la plus grande table possible.
+ */
+export function onlineDeadEnd(
+  services: readonly { active: boolean; slotCapacity: number | null; serviceCapacity: number | null }[],
+  maxCovers: number,
+): { kind: "aucun_service" } | { kind: "trop_grand"; max: number } | null {
+  const ouverts = services.filter((s) => s.active);
+  if (!ouverts.length) return { kind: "aucun_service" };
+  const places = ouverts.map((s) => Math.min(s.slotCapacity ?? Infinity, s.serviceCapacity ?? Infinity));
+  const max = Math.max(...places);
+  return max < maxCovers ? { kind: "trop_grand", max } : null;
+}
 /** Deux services ouverts le même jour aux mêmes heures : leurs places s'additionnent sur la page de réservation. */
 export function servicesOverlap(a: Horaires & { weekdays: number[] }, b: Horaires & { weekdays: number[] }): boolean {
   const fin = (s: Horaires) => toMinutes(s.lastTime) + (s.lastTime < s.firstTime ? 1440 : 0);

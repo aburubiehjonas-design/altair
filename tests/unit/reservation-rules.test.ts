@@ -11,6 +11,7 @@ import {
   suggestTables,
   tableFit,
   timeInService,
+  onlineDeadEnd,
   phoneProblem,
   serviceHoursProblem,
   servicesOverlap,
@@ -145,5 +146,20 @@ describe("horaires d'un service (tour 160)", () => {
     expect(servicesOverlap(h("12:00", "14:30"), h("14:00", "22:00"))).toBe(true);
     expect(servicesOverlap(h("12:00", "14:30"), h("12:00", "14:30", [6, 7]))).toBe(false);
     expect(servicesOverlap(h("19:00", "01:00"), h("23:00", "02:00"))).toBe(true);
+  });
+});
+
+describe("page de réservation ouverte qui ne propose rien (tour 164)", () => {
+  const sv = (slotCapacity: number | null, serviceCapacity: number | null, active = true) => ({
+    slotCapacity,
+    serviceCapacity,
+    active,
+  });
+  it("aucun service ouvert, ou tables trop grandes pour tous les créneaux", () => {
+    expect(onlineDeadEnd([sv(null, 40, false)], 8)).toEqual({ kind: "aucun_service" });
+    expect(onlineDeadEnd([sv(4, 40), sv(6, 30)], 8)).toEqual({ kind: "trop_grand", max: 6 });
+    expect(onlineDeadEnd([sv(4, 40), sv(10, 30)], 8)).toBeNull();
+    expect(onlineDeadEnd([sv(null, 40)], 8)).toBeNull();
+    expect(onlineDeadEnd([sv(null, null)], 50)).toBeNull();
   });
 });
