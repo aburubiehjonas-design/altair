@@ -75,6 +75,13 @@ export function nommeDansRegistre(texte: string): Nomme | null {
     const nom = lire(re);
     if (nom && !PAS_UN_NOM.test(nom)) return { quoi: "servir", nom };
   }
+  // « Le dernier refroidissement a duré combien de temps ? » récitait la règle des deux heures (C01-477).
+  if (
+    /^(?:(?:en )?combien de temps a dure |est ce que )?(?:le |mon )?dernier refroidissement(?: (?:a dure combien de temps|a dure|etait (?:bon|conforme)|est (?:bon|conforme)))?$/.test(
+      texte,
+    )
+  )
+    return { quoi: "refroidi", nom: "" };
   const duree = lire(DUREE);
   if (duree) return { quoi: "refroidi", nom: duree };
   if (CONSEIL.test(texte)) return null;

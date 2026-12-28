@@ -433,6 +433,7 @@ async function retenueCarPerimee(p: DuePost, now: Date, dbx: DB): Promise<boolea
       day: parisDay(now),
       announced: { day: facts?.day ?? "", until: facts?.until },
       review: { stars: facts?.rating ?? null, quote: facts?.excerpt ?? null },
+      written: { text: p.summary, at: p.createdAt },
     },
     dbx,
   );

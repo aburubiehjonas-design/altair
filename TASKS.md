@@ -5,6 +5,9 @@
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3233.0 : audit 360° chantier 11, tours 144 et 145 : « Retour » du téléphone ferme ce qui est ouvert (C11-187), gestes du planning (C11-188, C11-189), signature au doigt (C11-190, C11-191)
 - [x] v0.3235.0 : aide, 3 guides et réponses du quotidien (audit 360°, tours 170 à 172)
+- [x] v0.3238 : aide, réponses à côté corrigées, texte d'employeur retiré de l'aide des salariés.
+- [x] v0.18990.0 : aide, 3 guides et réponses du quotidien (audit 360°, tours 170 à 172)
+- [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
 - [x] v0.3216.0 : audit 360° chantier 11, tours 140 à 143 : après une session expirée, le message nomme les champs secrets à retaper (C11-183), actualité Offre ou Événement retrouvée (C11-184), affiches, durées de conservation et notes du planning (C11-185), « Suivant » d'une liste ouvert sur la première ligne (C11-186).
 - [x] v0.3197.0 : Achats, tours 107 et 108 de l'audit 360° (C03-403 à C03-407, CA03-22)
 - [x] v0.3198.0 : audit 360° chantier 11, tours 134 à 139 : derniers textes parlant d'abonnement retirés tant que l'offre est masquée (C11-179), consignes qui citaient une page renommée (C11-180), liens vers les factures et le stock (C11-181), boutons d'IA.LTAIR vers une page refusée (C11-182).
@@ -563,6 +566,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 108 à 111 (v0.3148) : tablettes en service dites avant de masquer un module (C07-189) ; exemples de nuit selon les modules (C07-190) ; saisie de la boîte d'envoi gardée (C07-191)
 - [x] Audit 360°, chantier 07, Réglages, tours 112 à 116 (v0.3168) : gestes réservés éteints pendant une assistance (C07-192) ; cases cochées visibles en contraste élevé (C07-193)
 - [x] Audit 360°, chantier 07, Réglages, tours 117 à 123 (v0.3209.0) : recherche rapide dans les longues listes (C07-194) ; module nommé en téléphone couché (C07-195) ; dernières mentions de l'abonnement masquées (C07-196)
+- [x] Audit 360°, chantier 07, Réglages, tours 124 à 128 (v0.3237.0) : jours fermés chaque semaine suivis au planning, aux commandes et aux prévisions (C07-197) ; IA.LTAIR dit où les lire (C07-198)
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

@@ -31,6 +31,7 @@ import {
   dismisses,
   hoursNotApproved,
   restOverNight,
+  unreachable,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -379,6 +380,7 @@ type Answer = {
   /** Mots qui montrent qu'on parle d'autre chose. */ unless?: readonly string[];
   /** Une tournure plutôt que des mots : reçoit la question nettoyée. */ when?: (asked: string) => boolean;
   /** Le geste le plus proche qu'ALTAIR sait faire, montré sous la réponse. */ guide?: string;
+  /** Écrite pour l'employeur (« Elle est protégée… ») : jamais dite à un salarié (tour 174). */ gerant?: true;
   text: string;
 };
 
@@ -390,7 +392,8 @@ const MONEY_OR_MINE =
 /** « recette de la blanquette », « comment faire une mayonnaise » : la question est pour un livre de cuisine. */
 function asksRecipe(asked: string): boolean {
   if (MONEY_OR_MINE.test(asked)) return false;
-  if (/^ (donne moi |je cherche |quelle est |c est quoi )?(la |une )?recette (de|du|d|pour) /.test(asked)) return true;
+  if (/^ (donne moi |je cherche |quelle est |c est quoi )?(la |une )?recette (de|du|d|pour) \S/.test(asked))
+    return true;
   const how = / comment (?:faire|cuisiner|preparer|cuire|reussir) (?:un |une |de |du |la |le |l |d )*(\S+)( .*)?$/.exec(
     asked,
   );
@@ -433,12 +436,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "payer le loyer",
     ],
     unless: ["note", "noter", "ajouter", "saisir", "automatique"],
+    gerant: true,
     text: "La hausse d'un bail commercial suit un indice, et votre bail dit quand. Relisez-le avant de payer plus. Pas d'accord, ou trop cher ? Écrivez au bailleur, puis saisissez la commission de conciliation, gratuite. Continuez à payer le loyer prévu.",
     guide: "ajouter-une-charge-fixe",
   },
   {
     words: ["enceinte", "grossesse"],
     unless: ["planning", "absence", "congé", "cliente", "client"],
+    gerant: true,
     text: "Elle est protégée : pas de licenciement à cause de sa grossesse, et ses examens obligatoires sont payés. Évitez-lui les charges lourdes, les produits forts et les longues heures debout. Le médecin du travail peut demander un autre poste.",
     guide: "poser-une-absence",
   },
@@ -448,11 +453,13 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / arret /.test(asked) &&
       / (?:controler|contre visite|travaille ailleur|travailler ailleur|verifier) /.test(asked),
+    gerant: true,
     text: "Vous pouvez demander une contre-visite à un organisme de médecins, sauf en Alsace-Moselle. Si l'arrêt n'est pas justifié, vous pouvez arrêter le complément de salaire. Prévenez l'Assurance maladie, et ne le sanctionnez pas sans l'avis d'un avocat.",
     guide: "poser-une-absence",
   },
   {
     words: ["se sont battus", "se sont battues", "se sont frappés", "en sont venus aux mains"],
+    gerant: true,
     text: "Séparez-les et ne les laissez pas finir le service ensemble. Quelqu'un est blessé ? Appelez le 15, puis déclarez l'accident sous 48 heures. Écoutez chacun seul, notez les faits et les témoins, puis voyez un avocat avant toute sanction.",
     guide: "faire-un-avertissement",
   },
@@ -506,6 +513,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: ["fait grève", "faire grève", "en grève", "la grève"],
     unless: ["train", "métro", "transport", "livreur", "livraison", "fournisseur"],
+    gerant: true,
     text: "La grève est un droit : ne menacez personne et ne sanctionnez personne. Écoutez ce que l'équipe demande et répondez vite. Le temps de grève n'est pas payé. Vous pouvez servir avec ceux qui viennent, ou réduire la carte.",
     guide: "voir-qui-travaille",
   },
@@ -517,6 +525,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "trouvé un repreneur",
       "vendre mon fonds",
     ],
+    gerant: true,
     text: "ALTAIR ne vend pas votre restaurant, mais il aide à le montrer : chiffre d'affaires, charges, contrats et contrôles sont déjà rangés. Sous 50 salariés, prévenez l'équipe au moins un mois avant : c'est la loi. Voyez un notaire ou un avocat.",
     guide: "faire-un-dossier-pour-la-banque",
   },
@@ -534,6 +543,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
         asked,
       ),
     unless: ["planning", "commande", "livraison"],
+    gerant: true,
     text: "Appelez-le d'abord : il est peut-être malade ou blessé. Sans réponse, écrivez-lui en recommandé de justifier son absence et de revenir, avec au moins 15 jours de délai. Il ne revient pas ? La loi peut le considérer comme démissionnaire.",
     guide: "enregistrer-un-depart",
   },
@@ -542,6 +552,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: ["faute grave", "faute lourde", "mettre à pied", "mise à pied"],
     when: (asked) => / (?:licencier|licenciement|virer) /.test(asked) || dismisses(asked),
     unless: ["économique", "indemnité", "combien", "calculer"],
+    gerant: true,
     text: "ALTAIR ne fait pas cette procédure. Il faut une lettre de convocation, 5 jours ouvrables, un entretien, puis 2 jours ouvrables avant d'écrire. Vous avez 2 mois après les faits pour agir. Voyez un avocat avant la première lettre.",
     guide: "enregistrer-un-depart",
   },
@@ -554,6 +565,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti) /.test(
         asked,
       ),
+    gerant: true,
     text: "Retirez-le de son poste sans dispute, surtout s'il touche aux couteaux ou au feu, et ne le laissez pas conduire. Notez les faits et l'heure. Il va mal ? Appelez le 15. Demandez ensuite une visite au médecin du travail.",
     guide: "faire-un-avertissement",
   },
@@ -568,6 +580,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
         asked,
       ),
     unless: ["fournisseur", "client"],
+    gerant: true,
     text: "Appelez votre comptable aujourd'hui. Si la caisse ne suffit plus à payer ce qui est dû, la loi donne 45 jours pour le déclarer au tribunal. Plus tôt, il peut vous aider discrètement. Vos salariés peuvent être payés par une garantie, l'AGS.",
   },
   {
@@ -577,6 +590,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / urssaf /.test(asked) &&
       / (?:peux pas|peux plu|pas payer|plu payer|delai|echeancier|en retard|etaler) /.test(asked),
     unless: ["contrôle", "dpae"],
+    gerant: true,
     text: "Demandez un délai avant l'échéance, dans votre compte sur urssaf.fr : la réponse arrive en général sous 48 heures. Il faut avoir envoyé vos déclarations et payé la part retenue sur les salaires. Notez ensuite les dates ici.",
     guide: "noter-une-depense-a-venir",
   },
@@ -586,6 +600,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:hygiene|prefet|prefecture|inspecteur|police|mairie|ddpp) (?:\w+ ){0,3}(?:fermer|ferme|fermeture) /.test(
         asked,
       ),
+    gerant: true,
     text: "Lisez l'arrêté : il dit quoi corriger. Faites les travaux, gardez photos et factures, puis demandez une nouvelle visite. Déjà fermé ? N'ouvrez pas sans l'accord écrit de la préfecture. Pour contester, vous avez 2 mois : voyez vite un avocat.",
     guide: "traiter-une-action-corrective",
   },
@@ -694,6 +709,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "écrire à l'équipe",
       "écrire à toute l'équipe",
     ],
+    unless: ["altair"],
     text: "ALTAIR n'a pas de messagerie d'équipe. Votre équipe est prévenue toute seule quand vous publiez le planning ou envoyez un papier à signer. Pour le reste, dites-le de vive voix ou affichez-le.",
   },
   {
@@ -740,7 +756,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "verser les salaire",
       "virement des salaire",
     ],
-    unless: ["pas payé", "combien", "pouvoir", "de quoi"],
+    unless: ["pas payé", "combien", "pouvoir", "de quoi", "assez", "est-ce que je peux", "trésorerie", "en banque"],
     text: "ALTAIR ne verse pas les salaires. Il prépare les heures et les primes pour votre comptable ; le virement se fait depuis votre banque.",
     guide: "envoyer-la-paie-a-la-comptable",
   },
@@ -754,6 +770,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "arrondir le pointage",
       "arrondi des heure",
     ],
+    gerant: true,
     text: "ALTAIR garde l'heure exacte du pointage : il ne bloque pas une arrivée en avance et n'arrondit pas. Vous décidez des heures à payer au moment de les valider.",
     guide: "corriger-un-pointage",
   },
@@ -811,6 +828,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["sms", "texto"],
+    unless: ["ne veut plus", "veut plus", "ne plus recevoir", "désinscrire", "réparateur", "dépanneur", "fournisseur"],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
@@ -854,10 +872,12 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) => / urssaf (?:.* )?combien |combien .*(?:dois|doi|payer|verser) .*urssaf /.test(asked),
     words: ["combien d'urssaf"],
     unless: ["contrôle", "règle", "banque", "combien de fois"],
+    gerant: true,
     text: "ALTAIR ne calcule pas ce que vous devez à l'URSSAF. Le montant exact est sur votre compte urssaf.fr ou chez votre comptable.",
   },
   {
     words: ["volé dans la caisse", "vole dans la caisse", "volé de l'argent", "vol dans la caisse", "volé la caisse"],
+    gerant: true,
     text: "N'accusez personne sans preuve et ne fouillez personne. Notez la date, la somme et les témoins, et gardez les images. Vous pouvez porter plainte à la police ou à la gendarmerie. Avant toute sanction, demandez conseil à un avocat.",
   },
   {
@@ -928,13 +948,13 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["biodéchet", "bio déchet", "tri des déchet", "trier les déchet", "poubelle"],
-    unless: ["nettoyage", "nettoyer", "checklist", "liste de contrôle"],
+    unless: ["nettoyage", "nettoyer", "checklist", "liste de contrôle", "à la poubelle", "en poubelle", "perdu"],
     text: "Le tri des biodéchets est obligatoire depuis 2024. ALTAIR n'organise pas la collecte : gardez le contrat du collecteur dans vos papiers, un contrôleur peut le demander.",
     guide: "ranger-les-papiers-du-restaurant",
   },
   {
     words: ["caméra", "caméra de surveillance", "vidéosurveillance", "vidéoprotection"],
-    unless: ["photo", "scanner", "qr"],
+    unless: ["photo", "scanner", "qr", "code", "scan", "pas de caméra"],
     text: "ALTAIR ne gère pas les caméras. Clients et salariés doivent être prévenus, et filmer la salle demande une autorisation de la préfecture : gardez-la dans vos papiers.",
     guide: "ranger-les-papiers-du-restaurant",
   },
@@ -1002,12 +1022,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "dividendes",
       "me verser des dividendes",
     ],
+    gerant: true,
     text: "ALTAIR ne calcule pas votre rémunération : elle dépend de votre société et de vos cotisations, votre cabinet la fixe avec vous. Pour savoir si l'argent est là, regardez le résultat du mois et la trésorerie.",
     guide: "suivre-la-tresorerie",
   },
   {
     words: ["subvention", "subventions", "crédit d'impôt", "aide de l'état", "aides de l'état"],
     unless: ["noter", "banque", "opération"],
+    gerant: true,
     text: "ALTAIR ne cherche pas les aides à votre place. Demandez à votre cabinet et à votre chambre de commerce : elles connaissent celles de votre ville. Une aide se demande souvent avant de payer les travaux.",
   },
   {
@@ -1015,6 +1037,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: ["repos entre deux services", "repos entre deux journées"],
     when: restOverNight,
     unless: ["coupure", "pause"],
+    gerant: true,
     text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante, et 12 heures à 16 ou 17 ans. Quelques cas permettent moins, avec du repos en plus ensuite. Le planning vous alerte quand c'est trop court.",
     guide: "verifier-les-durees-de-travail",
   },
@@ -1030,6 +1053,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "deux fiches pour le même salarié",
       "salarié en double",
     ],
+    gerant: true,
     text: "ALTAIR ne réunit pas deux fiches d'un salarié. Gardez celle qui porte le contrat et les heures. L'autre est vide ? Supprimez-la. Elle contient déjà des heures ou des papiers ? Enregistrez son départ, avec la bonne date.",
     guide: "supprimer-une-fiche-salarie",
   },
@@ -1051,6 +1075,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:cheque|carte|bon) cadeau /.test(asked) && / (?:salarie|equipe|employe|personnel) /.test(asked),
+    gerant: true,
     text: "Cela ne s'achète pas dans ALTAIR. Un petit cadeau à l'équipe est en général sans cotisations sous un plafond fixé chaque année : demandez-le à votre cabinet avant d'acheter. Notez ensuite la dépense.",
   },
   {
@@ -1065,11 +1090,24 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["note de frais"],
-    unless: ["client", "cliente"],
+    unless: ["justificatif", "client", "cliente", "facture"],
     text: "ALTAIR n'a pas de notes de frais. Envoyez les tickets à votre comptable ou dans Pennylane.",
   },
   {
     words: ["entretien annuel", "entretien professionnel", "entretien individuel"],
+    unless: [
+      "clim",
+      "climatisation",
+      "hotte",
+      "chaudière",
+      "four",
+      "frigo",
+      "machine",
+      "matériel",
+      "équipement",
+      "appareil",
+      "extracteur",
+    ],
     text: "Les entretiens annuels ne se font pas dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
   },
   {
@@ -1158,6 +1196,48 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    // Tour 175 : questions neuves restées sans réponse juste.
+    words: ["en stage", "stagiaire", "stage payé", "gratification"],
+    text: "Un stage de plus de 2 mois, soit à partir de 309 heures, doit être payé. Plus court, votre restaurant n'y est pas obligé. Relisez votre convention de stage, et demandez aussi à votre école.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["wifi"],
+    unless: [
+      "planning",
+      "pointer",
+      "horaires",
+      "sans wifi",
+      "pas de wifi",
+      "plus de wifi",
+      "marche pas",
+      "marche plus",
+      "en panne",
+      "coupé",
+      "application",
+      "appli",
+    ],
+    text: "ALTAIR ne connaît pas le mot de passe du wifi : demandez-le à votre responsable. Votre planning s'ouvre aussi avec le réseau de votre téléphone.",
+    guide: "planning-sans-internet",
+  },
+  {
+    words: ["arrivé en avance", "arrivée en avance", "arrive en avance", "pointer en avance", "badger en avance"],
+    text: "Pointez en arrivant : ALTAIR garde l'heure exacte. Votre responsable décide ensuite des heures à payer quand il les valide. On vous a demandé de venir plus tôt ? Dites-le-lui.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      unreachable.test(asked) && !/ (?:fournisseur|livreur|comptable|reparateur|depanneur|plombier) /.test(asked),
+    text: "En retard ou absent ? Prévenez-le dans ALTAIR : il reçoit une alerte. Pour un congé ou un acompte, la réponse s'affiche sous votre demande. C'est pressé ? Appelez le restaurant.",
+    guide: "prevenir-dun-retard",
+  },
+  {
+    words: ["chef est injuste", "responsable est injuste", "patron est injuste", "injuste avec moi", "traite mal"],
+    text: "Parlez-en d'abord avec cette personne, au calme, avec des faits et des dates. Rien ne change ? Parlez au patron ou à un élu du personnel. L'inspection du travail répond aussi, gratuitement.",
+    guide: "lire-laffichage-du-restaurant",
+  },
   {
     words: ["heures pas validées", "heures non validées"],
     when: hoursNotApproved,
@@ -1462,7 +1542,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["temps partiel", "que mes week-ends", "que le week-end", "moins d'heures", "temps plein"],
-    unless: ["pause"],
+    unless: ["pause", "compté", "comptées", "payé", "payées", "sur ma paie"],
     text: "Vos heures sont fixées par votre contrat : les changer demande un avenant signé par vous deux. Faites la demande par écrit à votre responsable, avec les jours que vous voulez garder.",
     guide: "donner-mes-disponibilites",
   },
@@ -1493,6 +1573,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "je n'en peux plus du travail",
       "trop de stress",
       "je dors plus",
+      "je dors mal",
     ],
     unless: ["glissé", "tombé", "tombée", "accident", "blessé", "blessée", "chute"],
     text: "Ne restez pas seul avec ça : parlez-en à votre médecin. Vous pouvez aussi demander une visite à la médecine du travail, à tout moment. Son numéro est dans « Affichage du restaurant », dans Documents.",
@@ -1623,6 +1704,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "partir du restaurant",
       "partir de ce restaurant",
       "quitter mon travail",
+      "quitter mon poste",
+      "quitter mon boulot",
       "arrêter de travailler ici",
       "préavis",
     ],
@@ -1797,7 +1880,21 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["en panne", "ne marche plus", "est cassé", "est cassée", "ne chauffe plus", "ne refroidit plus"],
-    unless: ["appli", "application", "téléphone", "altair", "métro", "train", "bus", "voiture", "scooter", "vélo"],
+    unless: [
+      "appli",
+      "application",
+      "téléphone",
+      "altair",
+      "lien",
+      "mot de passe",
+      "code",
+      "métro",
+      "train",
+      "bus",
+      "voiture",
+      "scooter",
+      "vélo",
+    ],
     text: "Prévenez votre responsable tout de suite, et n'utilisez plus l'appareil. Vous avez l'application HACCP ou une tablette en cuisine ? Touchez « Panne », puis dites ce que vous voyez.",
   },
   {
@@ -1806,7 +1903,18 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["temps de pause", "droit à une pause", "ma pause", "pause"],
-    unless: ["oublié", "reprendre", "repris"],
+    unless: [
+      "oublié",
+      "reprendre",
+      "repris",
+      "pointer",
+      "badger",
+      "pointé",
+      "comptée",
+      "compté",
+      "comptées",
+      "déduite",
+    ],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },
   {
@@ -1892,7 +2000,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     ],
     text: "La borne peut prendre une photo quand vous pointez, si votre restaurant l'a choisi : elle montre que c'est bien vous. Elle est effacée au bout de 31 jours.",
   },
-  ...NOT_IN_ALTAIR,
+  ...NOT_IN_ALTAIR.filter((a) => !a.gerant),
 ];
 /**
  * Aide d'un salarié selon son accès : un compte « Mon planning » seul n'ouvre pas le planning de l'équipe. Le guide y menait
@@ -1974,6 +2082,33 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
+  const hits = search(written, guides, limit, answers);
+  if (hits.missing || hits.defined) return hits;
+  const known = knownPhrase(written, guides);
+  if (!known.length || hits.guides.slice(0, 3).some((g) => known.includes(g))) return hits;
+  const list = [...known, ...hits.guides.filter((g) => !known.includes(g))].slice(0, limit);
+  return {
+    guides: list,
+    sure: known.length + (hits.sure ?? hits.guides.length),
+    terms: hits.terms,
+    missing: null,
+    unknown: [],
+  };
+}
+
+/** « Qui fait quoi » n'a que des petits mots : une phrase connue, tapée telle quelle, mène toujours à son guide (tour 174). */
+let phraseOwners: Map<string, string[]> | undefined;
+function knownPhrase(written: string, guides: readonly HelpGuide[]): HelpGuide[] {
+  phraseOwners ??= HELP_GUIDES.reduce((map, g) => {
+    for (const p of phrasesOf(g.slug)) map.set(searchKey(p), [...(map.get(searchKey(p)) ?? []), g.slug]);
+    return map;
+  }, new Map<string, string[]>());
+  const key = searchKey(written);
+  const slugs = phraseOwners.get(key) ?? [];
+  return guides.filter((g) => slugs.includes(g.slug) && FIRST_ONLY_IF[g.slug]?.test(` ${key} `) !== false);
+}
+
+function search(written: string, guides: readonly HelpGuide[], limit: number, answers: readonly Answer[]): HelpHits {
   const raw = enToutesLettres(written);
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
   const all = searchKey(raw)

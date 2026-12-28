@@ -428,8 +428,8 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     .replace(/^(?:le |mon )?mois (?:le |qui est le )moins rentable(?= |$)/, "quel mois j ai gagne le moins d argent")
     .replace(
-      /^(?:quel (?:est |a ete )?(?:le |mon )?)?trimestre (?:a ete |est |etait )?(?:le |mon )?(?:plus|moins) rentable(?= |$)/,
-      "resultat par trimestre",
+      /^(?:quel (?:est |a ete )?(?:le |mon )?)?(trimestre|semestre) (?:a ete |est |etait )?(?:le |mon )?(?:plus|moins) rentable(?= |$)/,
+      "resultat par $1",
     )
     // « Les 3 derniers mois par rapport aux 3 mois d'avant » : la période qui précède, et non le mois dernier seul (C19-338).
     .replace(

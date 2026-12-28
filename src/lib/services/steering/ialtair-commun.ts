@@ -81,6 +81,15 @@ const SUIVENT_LES_VENTES = new Set<IntentionId>([
 const dernierRecu = (d: Demande) =>
   d.ids.reduce((m, id) => ((d.ventesAu?.get(id) ?? "") > m ? d.ventesAu!.get(id)! : m), "");
 
+/**
+ * Une période finie dont les derniers jours de ventes ne sont pas reçus (C19-472) : elle se montre, mais ne se classe pas. Un ou
+ * deux jours sans vente à la fin sont une fermeture habituelle.
+ */
+export const ventesCoupees = (d: Demande, fin: string): string | null => {
+  const au = dernierRecu(d);
+  return au && fin < d.today && addDaysIso(au, 2) < fin ? au : null;
+};
+
 /** « Hier », sans vente reçue : le dernier jour connu est dit, plutôt qu'un simple « rien ». */
 export const dernieresVentes = (d: Demande, p: PeriodeLue): string | null => {
   const au = dernierRecu(d);
@@ -165,10 +174,31 @@ export function lienPeriode(d: Demande, href: string, label: string, p: PeriodeL
 }
 export const lienSite = (d: Demande, href: string, label: string): Lien => lienPeriode(d, href, label, null);
 
-/** Une période entièrement à venir n'a pas de réalisé : le sujet « prévision » répond à sa place. */
-/** Une période qui commence demain ou plus tard, ou « les 6 prochains mois » qui partent d'aujourd'hui (CA15-152). */
+/** « Par trimestre » ou « par semestre » (C19-471) : la durée de chaque part, son nom et le titre des ventes. */
+export const decoupage = (d: Demande) =>
+  /(?<= |^)semestres?(?= |$)/.test(d.texte)
+    ? { mois: 6, nom: "semestre", titre: "Ventes par semestre" }
+    : { mois: 3, nom: "trimestre", titre: "Ventes par trimestre" };
+/** L'année en cours, ou depuis janvier de l'an dernier tant que deux parts ne sont pas finies cette année (C19-471). */
+export function anneeDecoupee(texte: string, today: string, mois: number): PeriodeLue {
+  const y = Number(today.slice(0, 4));
+  const finies = Math.floor((Number(today.slice(5, 7)) - 1) / mois);
+  return finies > 1 || /(?<= |^)cette annee(?= |$)/.test(texte)
+    ? lirePeriode("cette annee", today)!
+    : lirePeriode(`du 01/01/${mois === 6 && !finies ? y - 2 : y - 1} au ${frDate(addDaysIso(today, -1))}`, today)!;
+}
+
+/**
+ * Une période qui commence demain ou plus tard, ou « les 6 prochains mois » qui partent d'aujourd'hui (CA15-152).
+ * Elle n'a pas de réalisé : le sujet « prévision » répond à sa place. « Ce trimestre », le jour où il commence, est en cours,
+ * comme « ce mois-ci » (C19-469).
+ */
 export const aVenir = (d: Demande, p: PeriodeLue) =>
-  p.period.from > d.today || (p.nature === "plage" && p.entiere.from === d.today && p.entiere.to > d.today);
+  p.period.from > d.today ||
+  (p.nature === "plage" &&
+    p.entiere.from === d.today &&
+    p.entiere.to > d.today &&
+    !/^(?:ce|le \S+) (?:tri|se)mestre(?: \d{4})?$/.test(p.dit));
 
 /** Les deux périodes de comparaison ; celle écrite dans la question passe devant. */
 export function references(d: Demande, p: PeriodeLue) {
@@ -196,15 +226,28 @@ const contreInacheve = (d: Demande, p: PeriodeLue | null): boolean =>
     nbJours(d.contre.period) !== nbJours(p.period),
   );
 
+/** Leurs charges et leurs salaires courent jusqu'au bout de la période : sans les dernières ventes, le chiffre paraît trop mauvais. */
+const FACE_AUX_CHARGES = new Set<IntentionId>(["resultat", "marge", "prime_cost", "personnel", "rentabilite"]);
+/** Un mois fini depuis quelques jours, dont les dernières ventes manquent : dit avant le chiffre (C19-473). */
+function ventesIncompletes(sujet: IntentionId, d: Demande, p: PeriodeLue | null, certitude: Bloc["certitude"]): string {
+  const au =
+    p && certitude !== "absente" && nbJours(p.period) > 1 && FACE_AUX_CHARGES.has(sujet)
+      ? ventesCoupees(d, p.period.to)
+      : null;
+  return au && au >= p!.period.from ? `Ventes reçues jusqu'au ${frDate(au)} seulement. ` : "";
+}
+
 export function blocChiffres(
   sujet: IntentionId,
   d: Demande,
   p: PeriodeLue | null,
-  b: { texte: string; chiffres: Chiffre[] } & Partial<Bloc>,
+  lu: { texte: string; chiffres: Chiffre[] } & Partial<Bloc>,
 ): Bloc {
+  const manque = ventesIncompletes(sujet, d, p, lu.certitude ?? certitudeDe(lu.chiffres.map((c) => c.figure)));
+  const b = manque ? { ...lu, texte: `${manque}${lu.texte}` } : lu;
   const figures = b.chiffres.map((c) => c.figure);
   const lue = b.certitude ?? certitudeDe(figures);
-  const certitude = lue === "sure" && contreInacheve(d, p) ? "partielle" : lue;
+  const certitude = lue === "sure" && (manque || contreInacheve(d, p)) ? "partielle" : lue;
   // « Les congés de Karim » sans Karim dans l'équipe : dit d'abord, et la réponse de toute l'équipe n'est plus « sûre ».
   const introuvables = (d.absents ?? []).filter(() => !b.texte.startsWith("Je ne trouve personne"));
   return {

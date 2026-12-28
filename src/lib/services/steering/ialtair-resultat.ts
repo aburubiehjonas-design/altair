@@ -40,6 +40,9 @@ import {
   miseEnGarde,
   ACHATS_INCOMPLETS,
   dernieresVentes,
+  anneeDecoupee,
+  decoupage,
+  ventesCoupees,
 } from "@/lib/services/steering/ialtair-commun";
 import {
   PAR_RAPPORT_A_L_AN,
@@ -421,7 +424,12 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   // « Combien je gagne par mois en moyenne ? » : la moyenne d'abord, sauf si la question cherche un mois.
   // Un mois en cours, ou sans ses achats, fausserait la moyenne (C19-422).
   const finis = connus.filter(
-    ({ m, r }) => m.from.endsWith("-01") && m.to === monthOf(m.from).to && m.to < d.today && !achatsIncomplets(r),
+    ({ m, r }) =>
+      m.from.endsWith("-01") &&
+      m.to === monthOf(m.from).to &&
+      m.to < d.today &&
+      !ventesCoupees(d, m.to) &&
+      !achatsIncomplets(r),
   );
   const moyenne =
     finis.length > 1 && (/(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte) || pasDeLaMoyenne(d.texte))
@@ -495,22 +503,24 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
 
 /** « Quel trimestre a été le plus rentable ? » (C19-333) : le résultat estimé de chaque trimestre ; celui en cours n'est pas classé. */
 async function resultatParTrimestre(d: Demande): Promise<Bloc> {
+  const { mois, nom: duree } = decoupage(d);
   const p =
     d.periode && moisDe(d.periode).length > 3 && d.periode.period.from <= d.today
       ? d.periode
-      : lirePeriode("cette annee", d.today)!;
+      : anneeDecoupee(d.texte, d.today, mois);
   const par = new Map<string, Period>();
   for (const m of moisDe(p)) {
-    const n = Math.floor((Number(m.from.slice(5, 7)) - 1) / 3) + 1;
-    const nom = `${n === 1 ? "1er" : `${n}e`} trimestre ${m.from.slice(0, 4)}`;
+    const n = Math.floor((Number(m.from.slice(5, 7)) - 1) / mois) + 1;
+    const nom = `${n === 1 ? "1er" : `${n}e`} ${duree} ${m.from.slice(0, 4)}`;
     par.set(nom, { from: par.get(nom)?.from ?? m.from, to: m.to });
   }
   const lus = await Promise.all(
     [...par].slice(-8).map(async ([nom, t]) => {
-      const debut = /-(?:01|04|07|10)-01$/.test(t.from);
+      const debut = (Number(t.from.slice(5, 7)) - 1) % mois === 0;
       return {
         nom,
-        plein: debut && t.to === monthOf(addDaysIso(t.from, 70)).to && t.to < d.today,
+        plein:
+          debut && t.to === monthOf(addDaysIso(t.from, mois * 30 - 20)).to && t.to < d.today && !ventesCoupees(d, t.to),
         r: await getOperatingResult(d.ctx, d.ids, t),
       };
     }),
@@ -522,11 +532,11 @@ async function resultatParTrimestre(d: Demande): Promise<Bloc> {
   const surs = rang.filter(({ r }) => !achatsIncomplets(r));
   const dit = (x: (typeof connus)[number]) => `${x.nom} (${valeur(x.r.operatingResult)})`;
   return blocChiffres("resultat", d, p, {
-    titre: "Résultat estimé, trimestre par trimestre",
+    titre: `Résultat estimé, ${duree} par ${duree}`,
     texte:
       surs.length > 1
         ? `Le plus rentable : ${dit(surs[0]!)}. Le moins rentable : ${dit(surs.at(-1)!)}.`
-        : "Il n'y a pas assez de trimestres finis et complets pour les comparer.",
+        : `Il n'y a pas assez de ${duree}s finis et complets pour les comparer.`,
     points: rang
       .filter((x) => !surs.includes(x))
       .map((x) => `${majuscule(x.nom)} n'est pas classé : des achats manquent.`),
@@ -536,7 +546,7 @@ async function resultatParTrimestre(d: Demande): Promise<Bloc> {
     ...(connus.length
       ? {
           tableau: {
-            colonnes: ["Trimestre", "CA HT", "Résultat estimé"],
+            colonnes: [majuscule(duree), "CA HT", "Résultat estimé"],
             nombres: [1, 2],
             lignes: connus.map((x) => [
               `${x.nom}${x.plein ? "" : " (incomplet)"}`,
@@ -835,7 +845,7 @@ export const resultat: Reponseur = async (d) => {
   const extreme = /(?<= |^)le jour ou j ai (perdu|gagne) le plus d argent(?= |$)/.exec(d.texte);
   if (extreme) return joursEnPerte(d, extreme[1] === "gagne", true);
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
-  if (/(?<= |^)(?:par|chaque|quel|meilleur|pire) trimestre(?= |$)/.test(d.texte)) return resultatParTrimestre(d);
+  if (/(?<= |^)(?:par|chaque|quel|meilleur|pire) (?:tri|se)mestre(?= |$)/.test(d.texte)) return resultatParTrimestre(d);
   if (
     /(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte) ||
     pasDeLaMoyenne(d.texte) === "mois" ||

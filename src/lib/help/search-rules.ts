@@ -70,9 +70,23 @@ const SMALL = new RegExp(
   ` ${oneOf("petit, petite, léger, légère, bénin, bénigne, registre, trousse, pansement, pansements, égratignure, sans arrêt, sans gravité, pas grave, noter, écrire, imprimer")} `,
 );
 
+/**
+ * Les deux seules tournures qui retirent la consigne de secours. Elles décrivent la phrase ENTIÈRE : « mon chef ne me répond
+ * pas, il est par terre » ou « on m'a piqué mon sac et je saigne » gardent la consigne, comme tout mot inconnu (CA17-10).
+ */
+const HELLO =
+  "(?:(?:bonjour|salut|bonsoir|aide|et|mais|si|que|quoi|faire|depuis|ce|cette|hier|matin|midi|soir|nuit) )*";
+/** « On m'a piqué la tablette » : un vol, et non une piqûre. */
+export const stolen = new RegExp(
+  `^ ${HELLO}(?:on|quelqu un|il|elle|un client|un salarie|un employe) (?:(?:m|me|nou|nous|lui|leur) )?a pique (?:\\w+ ){0,2}(?:tablette|telephone|portable|ordinateur|ordi|ipad|caisse|argent|recette|pourboire|sac|portefeuille|veste|manteau|velo|scooter|cle|carte|bouteille|materiel|affaire)s? ${HELLO}(?:(?:au|du|dans|le|la|l|restaurant|cuisine|salle|bar|vestiaire|reserve|bureau) )*$`,
+);
+/** « Mon chef ne me répond pas » : au téléphone ou par message. « Le chef ne répond pas », tout court, reste une urgence. */
+export const unreachable =
+  /^ (?:bonjour )?(?:mon|ma|le|la|notre) (?:chef|cheffe|responsable|patron|patronne|manager|directeur|directrice|fournisseur|livreur|comptable|reparateur|depanneur|plombier) (?:ne |n )?(?:(?:me|nou|nous|m) repond (?:pas|jamais?)(?: (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp))?|repond (?:pas|jamais?) (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp)) $/;
+
 /** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
 export function someoneHurt(asked: string): "petit" | "oui" | null {
-  if (notWork.test(asked)) return null;
+  if (notWork.test(asked) || stolen.test(asked)) return null;
   const hurt =
     always.test(asked) ||
     taken.test(asked) ||
@@ -168,7 +182,7 @@ export const customerHurt = (asked: string): boolean =>
 export function restOverNight(asked: string): boolean {
   if (/ (?:coupure|pause|meme jour|meme journee|midi) /.test(asked)) return false;
   const m =
-    / (?:fini|finis|termine|sor|ferme) (?:\w+ ){0,6}?(minuit|\d{1,2})\w* .*?(?:reprend|recommence|commence|ouvre) (?:\w+ ){0,6}?(minuit|\d{1,2})/.exec(
+    / (?:fini|finis|finit|finissent|termine|terminent|sor|sort|ferme) (?:\w+ ){0,6}?(minuit|\d{1,2})\w* .*?(?:reprend|recommence|commence|ouvre) (?:\w+ ){0,6}?(minuit|\d{1,2})/.exec(
       asked,
     );
   if (!m) return false;
@@ -180,7 +194,7 @@ export function restOverNight(asked: string): boolean {
 /** « Le chef n'a pas validé la commande » ou « mon repos » : seules les heures restent comptées (contre-audit CA17-09). */
 export const hoursNotApproved = (asked: string): boolean =>
   / (?:heure|pointage|semaine|badgeage) /.test(asked) &&
-  !/ (?:repo|conge|demande|absence|planning|echange) /.test(asked) &&
+  !/ (?:repo|conge|demande|absence|vacance|planning|echange) /.test(asked) &&
   / (?:pa|pas|plu|jamai|toujour|toujours) (?:\w+ )?(?:valide|validee|approuve|approuvee|accepte|acceptee) /.test(asked);
 
 /** « Je veux renvoyer mon serveur » : un licenciement. « Renvoyer chez lui » un malade, ou un contrat, non (CA17-09). */
