@@ -1,3 +1,4 @@
+import { offerShown } from "@/lib/billing/switch";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -32,7 +33,7 @@ export default async function SubscriptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  if (!offerShown() || !(await isPlatformAdmin(s.user.id))) notFound();
   const [b, without, months, sp] = await Promise.all([
     billingOverview(s.user.id),
     membersWithoutOffer(s.user.id),

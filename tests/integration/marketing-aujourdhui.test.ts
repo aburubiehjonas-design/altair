@@ -274,6 +274,30 @@ describe("Marketing › Aujourd'hui", () => {
     expect(list.rows.some((r) => r.reviewedOn === "2026-06-02" || r.reviewedOn === "2026-06-04")).toBe(false);
   });
 
+  it("réponse d'ALTAIR disparue de Google : à relire pendant une semaine (C04-386)", async () => {
+    const start = await marketingToday(A.ctx, est, TODAY, NOW);
+    const disparue = async (author: string, days: number, lastError: string | null = null) => {
+      const r = await review(5, "2026-05-01", { author, replyText: "Merci !", repliedAt: NOW, replyOrigin: "auto" });
+      await db.insert(schema.reviewPublications).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        reviewId: r.id,
+        rating: 5,
+        text: "Merci !",
+        status: "published",
+        googleReplyState: "DELETED",
+        lastError,
+        updatedAt: new Date(NOW.getTime() - days * 86_400_000),
+      });
+    };
+    await disparue("Disparue", 1);
+    await disparue("Ancienne", 8);
+    await disparue("Avis supprimé", 1, REVIEW_GONE);
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.toReviewCount).toBe(start.toReviewCount + 1);
+    await db.delete(schema.reviews).where(eq(schema.reviews.reviewedOn, "2026-05-01"));
+  });
+
   it("avis baissé à 1-2 ★ après la réponse : à relire jusqu'à la nouvelle réponse (tour 90)", async () => {
     const start = await marketingToday(A.ctx, est, TODAY, NOW);
     const jours = (d: number) => new Date(NOW.getTime() - d * 86_400_000);

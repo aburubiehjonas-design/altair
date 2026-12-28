@@ -89,7 +89,7 @@ const MOTS_DU_METIER: readonly Regle[] = [
   ),
   // « Coût des réparations » : la charge d'entretien, et non le coût des marchandises.
   regle(
-    /^(?:le |mon |mes |quel est le )?(?:cout|depenses?|montant|budget) (?:des |de |de la |d |en )(?:mes |nos )?(?:reparations?|depannages?)(?= |$)|^combien (?:j ai |on a )?(?:depense|paye|mis) (?:en|pour|dans) (?:les |des |mes )?(?:reparations?|depannages?)(?= |$)/,
+    /^(?:le |mon |mes |quel est le )?(?:cout|depenses?|montant|budget) (?:des |de |de la |d |en )?(?:mes |nos )?(?:reparations?|depannages?)(?= |$)|^combien (?:j ai |on a )?(?:depense|paye|mis) (?:en|pour|dans) (?:les |des |mes )?(?:reparations?|depannages?)(?= |$)/,
     "combien m ont coute les reparations",
   ),
   // « On a fermé trois jours en août, on a perdu combien ? » : la même estimation, pour une fermeture passée.

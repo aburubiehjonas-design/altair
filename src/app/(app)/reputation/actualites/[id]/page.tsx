@@ -10,7 +10,7 @@ import {
   EDITABLE,
   TOPIC_LABELS,
   sourceLabel,
-  statusInfo,
+  postStatus,
   type GooglePostStatus,
 } from "@/lib/google-posts/rules";
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
@@ -44,7 +44,7 @@ export default async function GooglePostPage({
   // Photo retirée depuis de Mes photos : encore sur cette actualité, elle reste visible et choisie.
   if (library && p.photoMediaId && !library.photos.some((x) => x.id === p.photoMediaId))
     library.photos.unshift({ id: p.photoMediaId, title: "Photo actuelle" });
-  const st = statusInfo(p.status);
+  const st = postStatus(p);
   const ready = publishReadiness(await accessState(s.ctx.organizationId, p.establishmentId));
   const today = todayParis();
   const past = EDITABLE.includes(p.status as GooglePostStatus) ? alerteDatePassee(p.summary, p.day, today) : null;

@@ -7,6 +7,7 @@ import { TOPICS } from "@/lib/admin/registers";
 import { controlesDemandes } from "./controles";
 import { mots, type RegleDite } from "./regles-dites";
 import { REGLES_LOCAUX, REGLES_PRIORITAIRES } from "./securite-regles-locaux";
+import { REGLES_QUOTIDIENNES } from "./securite-regles-quotidien";
 import { REGLES_SUITE } from "./securite-regles-suite";
 import { REGLES_TRAVAIL } from "./securite-regles-travail";
 import type { Definition } from "./savoir";
@@ -508,9 +509,14 @@ function frequence(texte: string): Definition | null {
 export function regleSecurite(texte: string): Definition | null {
   return (
     frequence(texte) ??
-    [...REGLES_PRIORITAIRES, ...REGLES, ...REGLES_SUITE, ...REGLES_TRAVAIL, ...REGLES_LOCAUX].find(
-      (u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte),
-    )?.dit ??
+    [
+      ...REGLES_PRIORITAIRES,
+      ...REGLES,
+      ...REGLES_SUITE,
+      ...REGLES_TRAVAIL,
+      ...REGLES_LOCAUX,
+      ...REGLES_QUOTIDIENNES,
+    ].find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ??
     null
   );
 }

@@ -48,7 +48,7 @@ function OrderRowName({ o, r }: { o: OrderEditorState; r: CatalogRow }) {
                 className="font-medium text-accent underline underline-offset-2"
                 onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}
               >
-                {fmtQ(r.suggested)} {r.packSize ? (r.packLabel ?? "colis") : r.unit}
+                {unitCount(r.suggested, r.packSize ? (r.packLabel ?? "colis") : r.unit)}
               </button>
             </span>
           </>
@@ -75,7 +75,7 @@ function OrderRowStock({ r }: { r: CatalogRow }) {
         {new D(r.incoming).isZero() ? "—" : unitCount(r.incoming, r.unit)}
       </span>
       <span className="num hidden text-right xl:block">
-        {r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? (r.packLabel ?? "colis") : r.unit}` : "—"}
+        {r.suggested ? unitCount(r.suggested, r.packSize ? (r.packLabel ?? "colis") : r.unit) : "—"}
       </span>
     </>
   );
