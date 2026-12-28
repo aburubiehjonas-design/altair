@@ -15,7 +15,7 @@ const veilleurs = (source: string) =>
   );
 
 /** Liés à une session de compte ou au choix du restaurant : une tablette n'a ni l'un ni l'autre. */
-const COMPTE_SEULEMENT = ["SessionWatch", "RestaurantWatch"];
+const COMPTE_SEULEMENT = ["SessionWatch", "RestaurantWatch", "LienHorsAcces"];
 
 describe("la tablette appairée a les mêmes veilleurs qu'un compte", () => {
   it("les deux mises en page sont bien trouvées", () => {

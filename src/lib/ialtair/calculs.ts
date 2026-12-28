@@ -37,7 +37,7 @@ export type Calcul =
   | { genre: "palmares"; rang: number; sens: "haut" | "bas" }
   /** « Combien de tickets à plus de 100 € » : les tickets un par un. */
   | ({ genre: "tickets" } & Pick<Limite, "de" | "a" | "compris">)
-  | { genre: "semaines"; mesure: "ca" | "couverts" | "ticket" | "achats"; weekEnds?: true }
+  | { genre: "semaines"; mesure: "ca" | "couverts" | "ticket" | "achats"; weekEnds?: true; parMois?: true }
   | { genre: "mois"; douze?: true }
   | { genre: "postes"; sujet: "personnel" | "matiere" | "marge" }
   | { genre: "sauf"; rangs: readonly number[]; dit: string }
@@ -186,6 +186,8 @@ const AUTRE_SUJET = ici(
 const SEMAINES = ici(
   "semaine (?:par|apres) semaine|(?:par|chaque) semaine|(?:quelle|meilleure|pire|plus mauvaise|plus (?:forte|faible)) semaine|semaine (?:la |le )?(?:plus|moins) (?:forte|faible|bonne|mauvaise)",
 );
+const ACHATS_PAR_MOIS =
+  /^(?:(?:mes|les|nos|montant|total|des|de|d) )*(?:achats?|combien (?:j |on )achete)(?: (?:fournisseurs?|de marchandises))? (?:par (?:mois|trimestre|semestre)|mois par mois)(?: (?:en |de )?\d{4}| (?:de )?(?:cette|l) annee(?: derniere)?| (?:des |sur les |les )?\d+ derniers mois)?$/;
 const PAR_MOIS = ici("evolu\\w*|mois (?:par|apres) mois|par mois|chaque mois");
 const VENTES = ici("ca|chiffres?|ventes?|vendu\\w*|recettes?|fait");
 const BOISSON = ici("boissons?|bar");
@@ -413,6 +415,8 @@ export function calculDemande(
       if (/(?<= |^)achats(?= |$)/.test(texte)) return { genre: "semaines", mesure: "achats" };
     }
   }
+  // « Mes achats par mois » : le total du seul mois en cours répondait à la place (C19-485).
+  if (ACHATS_PAR_MOIS.test(texte)) return { genre: "semaines", mesure: "achats", parMois: true };
   if (PAR_MOIS.test(texte) && VENTES.test(texte) && !autre) {
     // Une année entière a déjà sa réponse, mois par mois et classée.
     if (longue(periode) && (periode!.nature !== "annee" || /evolu/.test(texte))) return { genre: "mois" };
@@ -538,6 +542,7 @@ export function phraseDuCalcul(c: Calcul): string {
       return `${c.derniere ? "derniers" : "combien de"} ${quoi} ${phraseDeLaLimite(c)}`;
     }
     case "semaines":
+      if (c.parMois) return "achats par mois";
       return `${{ ca: "ventes", couverts: "couverts", ticket: "ticket moyen", achats: "achats" }[c.mesure]} semaine par semaine`;
     case "mois":
       return c.douze ? "ventes par mois des 12 derniers mois" : "evolution des ventes";
@@ -666,7 +671,7 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
     }
   }
   if (c.genre === "manque" && /^(?:et )?(?:ca fait combien )?par jour$/.test(texte)) return c;
-  if (c.genre === "semaines") {
+  if (c.genre === "semaines" && !c.parMois) {
     const mesure = /^(?:et )?(?:les? |mes |mon )?(ca|ventes|couverts|clients|ticket(?: moyen)?|achats)$/.exec(
       texte,
     )?.[1];

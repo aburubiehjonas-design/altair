@@ -12,36 +12,19 @@ import { DomainError } from "@/lib/errors";
 import { memoize } from "@/lib/cache/memo";
 import { paidMonthlyHours } from "./salary";
 import { valeurDe } from "@/lib/format/dictionnaire";
+import {
+  elapsedSpanMinutes,
+  isDstWeekendDay,
+  parisOffsetMin,
+  parisWall,
+  span,
+  toMinutes,
+  workedMinutes,
+} from "./heures-murales";
+
+export { elapsedSpanMinutes, isDstWeekendDay, span, toMinutes, workedMinutes };
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-/** Début et fin en minutes depuis minuit du jour du shift ; fin ≤ début = lendemain. */
-export function span(s: { startTime: string; endTime: string }) {
-  const a = toMinutes(s.startTime);
-  let b = toMinutes(s.endTime);
-  if (b <= a) b += 1440;
-  return { start: a, end: b };
-}
-/**
- * Minutes travaillées d'un shift. Quand sa date est connue, la nuit du changement d'heure compte le temps réellement
- * écoulé (fin mars : 22:00–06:00 = 7 h ; fin octobre : 9 h), sans rien saisir (v0.677). Ailleurs : heures murales.
- */
-export const workedMinutes = (s: { startTime: string; endTime: string; breakMinutes: number; date?: unknown }) => {
-  const { start, end } = span(s);
-  if (typeof s.date === "string" && isDstWeekendDay(s.date))
-    return Math.max(0, elapsedSpanMinutes(s.date, s.startTime, s.endTime) - s.breakMinutes);
-  return Math.max(0, end - start - s.breakMinutes);
-};
-/** Dernier dimanche de mars ou d'octobre (changement d'heure en France) ou sa veille (shift de nuit qui le traverse). */
-export function isDstWeekendDay(day: string): boolean {
-  if (!/^\d{4}-(03|10)-\d{2}$/.test(day)) return false;
-  const y = +day.slice(0, 4),
-    m = +day.slice(5, 7) - 1,
-    d = +day.slice(8, 10);
-  const last = new Date(Date.UTC(y, m + 1, 0));
-  const lastSunday = last.getUTCDate() - last.getUTCDay();
-  return d === lastSunday || d === lastSunday - 1;
-}
 /** Shift prédéfini avec ou sans coupure (v0.273) : heures travaillées des deux services, libellé « 10:00–14:30 / 18:30–23:00 ». */
 export const templateMinutes = (t: {
   startTime: string;
@@ -902,47 +885,6 @@ export const grossCost = (minutes: number, rate: D) => rate.times(minutes).div(6
 
 /** Heures réellement travaillées d'un shift validé (heures saisies, sinon prévues) ; 0 si absent ; null si non validé. */
 /** Décalage (minutes) de Paris sur UTC à un instant donné (heure d'été +120, d'hiver +60). */
-// Audit RH v0.631 (P1-6) : un DateTimeFormat créé à chaque appel coûtait 20 s sur la masse salariale de 3 000 salariés.
-// Règle de l'Union européenne (directive 2000/84/CE, appliquée depuis 1996) : heure d'été du dernier dimanche de mars
-// 01:00 UTC au dernier dimanche d'octobre 01:00 UTC. Avant 1996, formateur unique mis en cache.
-const lastSundayUtc = (year: number, month: number) => {
-  const last = new Date(Date.UTC(year, month + 1, 0));
-  return Date.UTC(year, month, last.getUTCDate() - last.getUTCDay(), 1);
-};
-let parisFormat: Intl.DateTimeFormat | null = null;
-function parisOffsetMin(at: Date): number {
-  const y = at.getUTCFullYear();
-  if (y >= 1996) {
-    const t = at.getTime();
-    return t >= lastSundayUtc(y, 2) && t < lastSundayUtc(y, 9) ? 120 : 60;
-  }
-  parisFormat ??= new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Paris",
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const parts = parisFormat.formatToParts(at);
-  const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - at.getTime()) / 60000;
-}
-/** Instant d'une heure murale de Paris (heure absente au passage à l'été : l'heure qui suit ; heure doublée à l'hiver : la seconde). */
-function parisWall(day: string, hhmm: string, plusDays: number): number {
-  const guess = Date.UTC(
-    +day.slice(0, 4),
-    +day.slice(5, 7) - 1,
-    +day.slice(8, 10) + plusDays,
-    toMinutes(hhmm) / 60,
-    toMinutes(hhmm) % 60,
-  );
-  const first = parisOffsetMin(new Date(guess - 60 * 60000));
-  const t = guess - first * 60000;
-  const off = parisOffsetMin(new Date(t));
-  return off === first ? t : guess - off * 60000;
-}
 /** Début et fin réels (instants UTC) d'un shift daté, heure de Paris ; une fin avant le début = le lendemain (v0.632). */
 export function shiftInstants(day: string, startTime: string, endTime: string): { start: Date; end: Date } {
   const { end } = span({ startTime, endTime });
@@ -951,19 +893,6 @@ export function shiftInstants(day: string, startTime: string, endTime: string): 
     end: new Date(parisWall(day, endTime, end >= 1440 ? 1 : 0)),
   };
 }
-/**
- * Durée écoulée réelle d'un shift daté (audit ChatGPT PEO-18) : un shift de nuit qui traverse le changement d'heure dure une
- * heure de moins (fin mars) ou de plus (fin octobre) que ce que disent ses heures murales.
- */
-export function elapsedSpanMinutes(day: string, startTime: string, endTime: string): number {
-  const { start, end } = span({ startTime, endTime });
-  const a = parisWall(day, startTime, 0);
-  const b = parisWall(day, endTime, end >= 1440 ? 1 : 0);
-  const elapsed = Math.round((b - a) / 60000);
-  // Garde-fou : jamais plus d'une heure d'écart avec les heures murales.
-  return Math.abs(elapsed - (end - start)) <= 60 ? elapsed : end - start;
-}
-
 /**
  * Jours du intervalle [from, to] (AAAA-MM-JJ) où un shift peut chevaucher un changement d'heure de Paris : la veille et le
  * jour du changement (un shift finit au plus le lendemain de sa date). Ailleurs, temps écoulé = heures murales.

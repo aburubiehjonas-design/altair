@@ -1,8 +1,8 @@
 /** Choix du restaurant dans l'en-tête (voir `layout.tsx`). */
-import type { requirePage } from "@/lib/auth/session";
+import { requestPathAndSearch, type requirePage } from "@/lib/auth/session";
 import { cookies } from "next/headers";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
+import { ESTABLISHMENT_COOKIE, lienHorsAcces, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import type { RestaurantGroup } from "@/components/shell/restaurant-switcher";
 
 /**
@@ -38,4 +38,12 @@ export async function restaurantChoices(
         ? `e:${ests[0].id}`
         : `o:${s.org.id}`;
   return { current, groups: groups.filter((g) => g.options.length) };
+}
+
+/** Avertissement d'un lien vers un restaurant hors des accès du compte (C07-201) ; la liste est déjà lue par l'en-tête. */
+export async function avisLienHorsAcces(s: Awaited<ReturnType<typeof requirePage>>) {
+  const recherche = (await requestPathAndSearch()).split("?")[1] ?? "";
+  if (!recherche) return null;
+  const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  return lienHorsAcces(recherche, ests, s.orgs.length > 1);
 }

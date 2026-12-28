@@ -302,6 +302,45 @@ export async function requestProfileCorrection(
   return label;
 }
 
+/**
+ * Congés payés réellement posés par une demande acceptée : un férié chômé ou un arrêt déjà au planning n'est pas décompté.
+ * La liste du salarié annonçait toujours la période entière, « 6 j » pour 5 retirés de son solde (tour 152).
+ */
+async function paidLeavePosted(
+  dbx: DB,
+  organizationId: string,
+  employeeId: string,
+  requests: readonly (typeof schema.absenceRequests.$inferSelect)[],
+): Promise<Map<string, { date: string; part: string }[]>> {
+  const granted = requests.filter((r) => r.status === "acceptee" && r.kind === "conge_paye");
+  if (!granted.length) return new Map();
+  const P = schema.planningAbsences;
+  const days = await dbx
+    .select({ date: P.date, part: P.part })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        eq(P.employeeId, employeeId),
+        eq(P.kind, "conge_paye"),
+        gte(P.date, granted.map((r) => r.startDate).sort()[0]!),
+        lte(
+          P.date,
+          granted
+            .map((r) => r.endDate)
+            .sort()
+            .at(-1)!,
+        ),
+      ),
+    );
+  return new Map(
+    granted.map((r) => [
+      r.id,
+      days.filter((d) => d.date >= r.startDate && d.date <= r.endDate && (r.part === "journee" || d.part === r.part)),
+    ]),
+  );
+}
+
 export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
@@ -320,12 +359,15 @@ export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb)
     )
     .limit(100);
   // Acceptée, puis retirée du planning par le responsable : la liste affichait encore « Acceptée » (C16-252).
-  const removed = await removedLeaveDays(dbx, ctx.organizationId, me.id, rows);
+  const [removed, posted] = await Promise.all([
+    removedLeaveDays(dbx, ctx.organizationId, me.id, rows),
+    paidLeavePosted(dbx, ctx.organizationId, me.id, rows),
+  ]);
   // Jours retirés : en haut avec les demandes en attente. Une demande ancienne était repliée sous « Plus anciens », et l'alerte
   // menait à une page où rien ne se voyait.
   const first = (r: (typeof rows)[number]) => (r.status === "en_attente" ? 0 : removed.has(r.id) ? 1 : 2);
   return rows
-    .map((r) => ({ ...r, removedDays: removed.get(r.id) ?? [] }))
+    .map((r) => ({ ...r, removedDays: removed.get(r.id) ?? [], postedDays: posted.get(r.id) ?? null }))
     .sort((a, b) => first(a) - first(b) || b.createdAt.getTime() - a.createdAt.getTime());
 }
 

@@ -42,9 +42,7 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
     },
     a_publier: {
       title: "Modifié depuis la dernière version",
-      body: review.changes?.length
-        ? `La version ${last?.versionNo} du ${on} ne contient pas vos derniers changements.`
-        : `Son contenu est pourtant le même que celui de la version ${last?.versionNo} du ${on}.`,
+      body: `La version ${last?.versionNo} du ${on} ne contient pas vos derniers changements.`,
     },
     a_relire: { title: "À relire", body: `La version ${last?.versionNo} date du ${on}, il y a plus d'un an.` },
     a_jour: d.counts.toEvaluate
