@@ -52,6 +52,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
+- [x] v0.3278.0 (audit 360°, chantier 20, tours 107 et 108) : AltairPDF, numéro de page et filigrane lisibles sur un fond sombre et sur une page très basse (CA20-251, CA20-252)
 - [x] v0.3268.0 (audit 360°, chantier 20, tours 105 et 106) : AltairPDF, texte ajouté au bord d'une page gardé en entier, taille d'un champ rendue à une réponse plus courte (CA20-249, CA20-250)
 - [x] v0.3252.0 (audit 360°, chantier 20, tours 102 à 104) : AltairPDF, réponse longue ou case trop basse lisible en entier dans un formulaire rempli (CA20-247, CA20-248)
 - [x] v0.3230.0 (audit 360°, chantier 20, tour 101) : AltairPDF, accents gardés à la copie et à la recherche dans Chrome après « Compresser » (CA20-246)
@@ -92,6 +93,7 @@
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - [x] v0.3274.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 168 à 170. Un geste annulé dans le document unique ne demande plus de publier (C06-373), échéance ou organisme effacé d'un rapport retiré aussi du registre (C06-374).
+- [x] v0.3277.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 171 à 174. La cloche garde le nom des actions de prévention tel qu'il est écrit (C06-375).
 - [x] v0.3263.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 165 à 167. Règles de sécurité d'IA.LTAIR resserrées pour laisser le stock, les horaires et les machines à leur sujet (C06-371), collègue blessé et dépanneur qui ne vient pas (C06-372).
 - [x] v0.3255.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 163 et 164. Questions de l'équipe à IA.LTAIR, dont une blessure qui donne d'abord les premiers gestes (C06-369), sécurité d'un seul restaurant ou comparaison (C06-370).
 - [x] v0.3246.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 159 à 162. Point sécurité donné par IA.LTAIR, sans jamais dire « rien à faire » à tort (C06-365, C06-368), une vingtaine de questions dites avec les mots de tous les jours (C06-366), numéro d'une société notée seulement dans l'annuaire, date mal notée d'un relevé et chaleur maximale en cuisine (C06-367).

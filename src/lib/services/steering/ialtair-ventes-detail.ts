@@ -107,6 +107,10 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     place >= 0
       ? `${majuscule(nom(finis[place]!.m))} est votre mois n° ${place + 1} sur ${finis.length}, avec ${formatEUR(finis[place]!.total)} HT. `
       : "";
+  const ecart =
+    premier && dernier && /(?<= |^)(?:ecart|difference)(?= |$)/.test(d.texte)
+      ? `${formatEUR(premier.total.sub(dernier.total))} HT d'écart entre les deux. `
+      : "";
   // « Quel mois sera le plus dur l'an prochain ? » : une habitude, dite comme telle.
   const futur = /(?<= |^)(?:sera|seront|prochaine?|marchera|fera|va etre)(?= |$)/.test(d.texte);
   const sur = debutAnnee ? "Cette année n'a pas encore deux mois terminés, voici les douze derniers mois. " : "";
@@ -117,7 +121,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `${aPrevoir}${sur}${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${aPrevoir}${sur}${lePlace}${moyenne}${ecart}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
     certitude: finis.length > 1 ? (futur ? "partielle" : "sure") : "absente",
