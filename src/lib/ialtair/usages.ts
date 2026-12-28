@@ -153,7 +153,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots(EMPLOYE),
       mots(
-        "(?:parl\\w*|repond\\w*) (?:tres |si |super )?mal (?:a|au|aux)|impolie?s?|desagreables?|malpolie?s?|insolente?s?|manque de respect|agressi(?:f|ve)s?|grossi(?:er|ere)s?",
+        "(?:parl\\w*|repond\\w*) (?:tres |si |super )?mal (?:a|au|aux)|impolie?s?|desagreables?|malpolie?s?|insolente?s?|insulte\\w* (?:un |une |des |les |mon |mes |le |la )(?:clients?|clientes?|tables?)|manque de respect|agressi(?:f|ve)s?|grossi(?:er|ere)s?",
       ),
     ],
     sauf: mots(
@@ -3084,7 +3084,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cameras?|video ?surveill\\w*|filmer|filme"),
-      mots("droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle"),
+      mots(
+        "droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle|installer|mettre|poser|veux|voudrais|prevenir",
+      ),
     ],
     sauf: mots("prix|coute\\w*|combien"),
     dit: {
@@ -3793,7 +3795,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|cartes? (?:bancaires?|bleues?)|cb"),
-      mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
+      mots(
+        "en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus|(?:est |trop |tres )lente?|rame|lent",
+      ),
     ],
     sauf: mots("combien|hier|encaiss\\w*"),
     dit: {
@@ -4104,6 +4108,250 @@ const USAGES: readonly RegleDite[] = [
         label: "Service-Public, réglementation dans un bar ou un restaurant",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34287",
       },
+    },
+  },
+  // « Le produit le plus ancien en stock » : un produit, et non un salarié (CA15-226).
+  {
+    si: [
+      mots("produits?|articles?|bouteilles?|aliments?|denrees?|marchandises?|ingredients?|stocks?|cave|frigo|reserve"),
+      mots("(?:plus|moins) (?:anciens?|anciennes?|vieux|vieilles?|vieille|recente?s?)"),
+    ],
+    sauf: mots(
+      "salariee?s?|employee?s?|equipe|contrats?|factures?|commandes?|livraisons?|clients?|fournisseurs?|releves?|avis|inventaires?|age",
+    ),
+    dit: {
+      titre: "Le produit le plus ancien en stock",
+      texte:
+        "Je ne peux pas classer vos produits du plus ancien au plus récent. Regardez les dates sur place : ce qui périme en premier se range devant et se sert en premier. Pour les produits entamés ou préparés avec une étiquette, demandez-moi « Quels produits périment bientôt ? ».",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  // « Le voyant est rouge après la coupure » : un appareil, et non une coupure d'horaires (CA15-229).
+  {
+    si: [
+      mots("voyants?|lumiere rouge|clignote\\w*"),
+      mots("coupures?|disjoncte\\w*|(?:plombs?|courant) (?:a |ont )?sautee?s?"),
+    ],
+    sauf: mots("combien|gaz"),
+    dit: {
+      titre: "Un voyant rouge après une coupure",
+      texte:
+        "Frigo ou congélateur : un voyant rouge dit souvent que l'intérieur est trop chaud. Mesurez les produits avant de servir, et gardez la porte fermée. Autre appareil : éteignez-le, attendez quelques minutes, puis rallumez-le. Si le voyant reste rouge, lisez la notice et appelez votre dépanneur. Une odeur de brûlé ou de la fumée : ne le rallumez pas et coupez le courant.",
+      page: { href: "/maintenance/panne", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  // « Le client a oublié son portefeuille » : il ne peut pas payer, ou il l'a laissé à table (CA15-225).
+  {
+    si: [mots("clients?|clientes?|table"), mots("oubliee?s?"), mots("portefeuilles?|porte monnaie|moyen de paiement")],
+    sauf: mots("combien|retrouvee?s?|trouvee?s?|terminal|sur (?:la |une )table"),
+    dit: {
+      titre: "Un portefeuille oublié",
+      texte:
+        "S'il ne peut pas payer : proposez un paiement par téléphone, un virement ou un proche qui règle à distance. Sinon, notez son nom, son téléphone, le montant et une date, et faites signer. Ne gardez pas ses papiers. S'il l'a laissé chez vous : mettez-le à l'abri devant un témoin, avec la date et la table, et ne le rendez qu'à la personne qui sait le décrire.",
+      certitude: "partielle",
+    },
+  },
+  // « Le plombier a cassé un carreau » : une entreprise, et non un salarié (CA15-225).
+  {
+    si: [
+      mots(
+        "plombiers?|electriciens?|artisans?|peintres?|depanneurs?|frigoristes?|chauffagistes?|macons?|menuisiers?|technicien\\w*|reparateurs?|ouvriers?|prestataires?|(?:societe|entreprise) (?:de |d )?(?:menage|nettoyage|travaux|maintenance)",
+      ),
+      mots(
+        "(?:a|ont|avait) (?:\\w+ ){0,2}(?:abime\\w*|casse\\w*|endommage\\w*|raye\\w*|perce\\w*|brule\\w*|inonde\\w*|fait tomber)",
+      ),
+    ],
+    sauf: mots("combien|jambe|bras|pied|doigts?|main|dos"),
+    dit: {
+      titre: "Un artisan a abîmé quelque chose",
+      texte:
+        "C'est à son entreprise, ou à son assurance, de réparer. Prenez des photos, écrivez le dégât sur le bon d'intervention et faites-le signer. Envoyez ensuite un courrier recommandé avec les photos et un devis. Ne retirez rien de sa facture sans son accord écrit : payez la partie non discutée et dites pourquoi vous gardez le reste.",
+      page: { href: "/administratif/pannes", label: "Noter le dégât" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w+|salariee?|employee?|plongeu\\w+|barman|commis|equipe"),
+      mots(
+        "casse(?:nt)? (?:tout|trop|beaucoup|souvent|toujours|sans arret|tout le temps)|(?:casse|cassent) (?:trop |beaucoup )?(?:de |d )?(?:vaisselle|verres|assiettes) (?:souvent|tout le temps|toujours|chaque \\w+)",
+      ),
+    ],
+    sauf: mots("combien|retenir|payer"),
+    dit: {
+      titre: "Un salarié qui casse souvent",
+      texte:
+        "Vous ne pouvez pas le retenir sur sa paie. Regardez d'abord la cause : casiers trop pleins, sol glissant, piles trop hautes ou trop peu de monde au moment du rush. Montrez-lui le bon geste et notez la casse dans vos pertes pendant deux semaines, pour voir si elle baisse. Prévoyez des verres et des assiettes plus solides pour le service.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("loyers?"), mots("(?:en )?retard|impayee?s?|pas (?:pu |encore )?(?:paye|payer|regle|regler)")],
+    sauf: mots("combien|quand|clients?|locataire"),
+    dit: {
+      titre: "Un loyer en retard",
+      texte:
+        "Appelez le propriétaire avant qu'il n'écrive, et proposez par écrit des dates de paiement précises. Relisez le bail : il prévoit souvent des pénalités, et une clause qui permet d'y mettre fin si le loyer reste impayé un mois après un acte de commissaire de justice. Si vous recevez cet acte, appelez un avocat le jour même : un juge peut accorder des délais.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("voisin peut faire fermer")],
+    dit: {
+      titre: "Un voisin peut-il faire fermer ?",
+      texte:
+        "Pas lui-même. Il peut se plaindre à la mairie, à la police ou devant un juge. Si le bruit est constaté et continue, vous risquez une amende, des travaux ou des horaires imposés, et une fermeture décidée par la préfecture dans les cas graves. Montrez que vous agissez : notez vos échanges, vos réglages et les travaux faits.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("prevenir d une fermeture plus tot")],
+    dit: {
+      titre: "Prévenir d'une fermeture plus tôt",
+      texte:
+        "Les clients qui ont réservé, en premier et par téléphone. L'équipe prévue ce soir, avec l'heure de fin : les heures prévues au contrat restent en général payées. Les plateformes de livraison et votre fiche Google, pour l'horaire du jour. Mettez aussi un mot sur la porte.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("alarmes?"), mots("installer|mettre|poser|veux|voudrais|choisir|acheter|prendre")],
+    sauf: mots("incendie|frigos?|congel\\w*|chambres?|temperatures?|sonne\\w*|combien|reveil"),
+    dit: {
+      titre: "Installer une alarme contre le vol",
+      texte:
+        "Demandez d'abord à votre assurance : le contrat peut imposer un modèle ou une surveillance à distance, et baisser le prix si vous l'avez. Faites faire deux devis, avec la pose, l'abonnement et les frais de déplacement. Donnez un code différent à chaque personne et retirez-le au départ d'un salarié. Si elle filme, les règles des caméras s'appliquent.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 127.
+  {
+    si: [
+      mots("invendus?|restes?|surplus"),
+      mots("associations?|donner|dons?|banque alimentaire|croix rouge|restos du coeur"),
+    ],
+    sauf: mots("combien|clients?|emporter"),
+    dit: {
+      titre: "Donner ses invendus à une association",
+      texte:
+        "Oui, et mieux vaut donner que jeter. Signez d'abord une convention avec une association habilitée à l'aide alimentaire : donner sans convention est puni d'une amende. Elle dit qui trie, qui transporte et comment garder le froid. À chaque don, faites signer un bon de retrait et laissez la date limite, le lot et les allergènes. Évitez ce qui expire dans moins de 48 heures, sauf si l'association peut le distribuer à temps. Certains produits animaux ont des règles à part : demandez à l'association.",
+      certitude: "partielle",
+      source: {
+        label: "Service-Public Entreprendre, invendus alimentaires",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F37829",
+      },
+    },
+  },
+  {
+    si: [
+      mots("comptables?|expert comptable|cabinet"),
+      mots("changer|change|nouveau|nouvelle|trouver|cherche|chercher|choisir|quitter"),
+    ],
+    sauf: mots("combien|acces|inviter|numero|telephone|envoyer"),
+    dit: {
+      titre: "Changer de comptable",
+      texte:
+        "Relisez votre contrat actuel : il fixe le délai pour prévenir, souvent avant la fin de l'exercice. Demandez deux ou trois devis à des cabinets qui suivent déjà des restaurants, avec le prix de la paie, du bilan et des conseils à part. Le nouveau cabinet récupère les dossiers auprès de l'ancien. Changez de préférence juste après un bilan, pour ne pas couper l'année en deux.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("benefices?|resultat"),
+      mots("(?:pas|moins d argent|moins|plus|ou est|ou passe)"),
+      mots("banque|compte|argent|tresorerie"),
+      mots("pourquoi|comment ca se fait|normal"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Bénéfice et argent en banque",
+      texte:
+        "Ce sont deux choses différentes. Le bénéfice compte les ventes et les charges du mois. La banque compte ce qui est vraiment entré et sorti. L'écart vient souvent d'un emprunt remboursé, d'un matériel acheté, de la TVA à reverser, d'une facture payée pour un autre mois, ou de ce que vous vous versez. Demandez « Quelles sont mes prochaines échéances ? » pour voir ce qui va encore sortir.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:mon|notre) site(?: (?:internet|web))?"),
+      mots("(?:marche|fonctionne|s ouvre|charge)(?:nt)? (?:plus|pas)|en panne|bloque|hs|plante|inaccessible"),
+    ],
+    sauf: mots("altair|combien"),
+    dit: {
+      titre: "Votre site internet ne marche plus",
+      texte:
+        "Essayez depuis un téléphone sans le wifi du restaurant : si le site s'ouvre, le souci vient de votre connexion. Sinon, appelez la personne ou la société qui l'héberge et vérifiez que le nom de domaine a été payé. En attendant, mettez le téléphone et le lien de réservation sur votre fiche Google et vos réseaux.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("produit d un autre jour a servir ou non")],
+    dit: {
+      titre: "Un produit qui reste d'un autre jour",
+      texte:
+        "Regardez trois choses. La date limite, ou celle que vous avez écrite à l'ouverture : dépassée, jetez. Le froid : il doit être resté sous sa limite tout le temps, 2 °C pour le poisson frais et la viande hachée, 4 °C pour la viande. L'odeur et l'aspect : au moindre doute, jetez sans goûter. Sans étiquette ni relevé, ne le servez pas. Votre plan de maîtrise sanitaire fixe la durée pour chaque produit.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("pleure(?:nt)?|en larmes|craque|effondree?s?|en pleurs"),
+      mots("serveu\\w+|cuisini\\w+|salariee?s?|employee?s?|commis|plongeu\\w+|barman|chef|equipe"),
+    ],
+    sauf: mots("ventes?|chiffre|marge|resultat|combien"),
+    dit: {
+      titre: "Une personne de l'équipe va mal",
+      texte:
+        "Faites-la remplacer quelques minutes et emmenez-la au calme, loin de la salle. Demandez ce qui se passe et écoutez, sans juger ni insister. Si elle parle d'un collègue ou d'un client, notez les faits et agissez le jour même. Si elle ne peut pas reprendre, laissez-la rentrer et proposez d'appeler un proche. Si elle parle de se faire du mal, appelez le 3114, ou le 15 en cas de danger.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("oublie\\w*|pas"),
+      mots(
+        "(?:factur\\w*|encaisser|encaisse|faire payer) (?:un |une |le |la |des |mon |ma )(?:clients?|clientes?|table|groupe|traiteur|boisson|bouteille|plat|dessert)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un client pas facturé",
+      texte:
+        "Si vous avez son nom ou sa réservation, appelez-le le jour même, avec le détail et un moyen simple de payer. Pour une société ou un groupe, envoyez la facture maintenant, à la date du jour, en écrivant la date du repas. Sans contact, notez le montant dans l'écart de caisse avec la raison. Pour l'éviter, relisez la note avec le plan de salle avant de l'imprimer.",
+      certitude: "partielle",
+    },
+  },
+  // « Je peux refuser ? » après une demande de temps partiel.
+  {
+    si: [mots("refuser un temps partiel")],
+    dit: {
+      titre: "Refuser un temps partiel",
+      texte:
+        "Oui, c'est possible, mais répondez toujours par écrit et dites pourquoi. Sans accord d'entreprise, la personne envoie sa demande en recommandé six mois avant la date voulue, et vous avez trois mois pour répondre, en recommandé aussi. Elle est prioritaire si un poste à temps partiel se libère. Pour un parent d'un enfant de moins de 3 ans, les règles sont différentes : demandez à votre cabinet de paie avant de refuser.",
+      certitude: "partielle",
+      source: {
+        label: "Code du travail numérique, passer à temps partiel",
+        url: "https://code.travail.gouv.fr/fiche-service-public/comment-faire-pour-passer-a-temps-partiel-dans-le-secteur-prive",
+      },
+    },
+  },
+  {
+    si: [mots("montant et taux du credit")],
+    dit: {
+      titre: "Mensualité d'un crédit",
+      texte:
+        "Il me manque le montant ou le taux. Donnez-les avec la durée et je calcule : « Mensualité d'un crédit de 10 000 € sur 5 ans à 4 % ». Le taux est sur l'offre de votre banque.",
+      certitude: "absente",
+    },
+  },
+  // « La banque peut me couper ? » après un découvert.
+  {
+    si: [mots("banque peut (?:elle )?(?:arreter|couper|supprimer) (?:mon |le )decouvert")],
+    dit: {
+      titre: "La banque peut arrêter le découvert",
+      texte:
+        "Oui, mais elle doit en principe vous prévenir par écrit et vous laisser un délai, sauf faute grave ou situation sans issue. Si aucun découvert n'a été accordé, elle peut rejeter les paiements tout de suite, avec des frais. Relisez votre contrat et appelez votre conseiller avant la prochaine grosse échéance. En cas de refus, la Médiation du crédit aide gratuitement les entreprises.",
+      certitude: "partielle",
     },
   },
   {
@@ -4471,7 +4719,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("demande\\w*|reclame\\w*|veut|besoin|donner|faire"),
-      mots("(?:attestation|certificat) (?:de travail|employeur|d emploi|de salaire)"),
+      mots("(?:attestation|certificat) (?:de travail|(?:d |de l )?employeur|d emploi|de salaire)"),
     ],
     sauf: mots("combien|qui|quand"),
     dit: {
@@ -5522,7 +5770,10 @@ const USAGES: readonly RegleDite[] = [
         "(?:oubliee?|laissee?|perdue?|laisse) (?:\\w+ ){0,2}(?:carte|cb)|(?:carte|cb) (?:\\w+ ){0,3}(?:oubliee?|laissee?|perdue?)",
       ),
     ],
-    sauf: mots("combien de|fidelite|vitale|menu|des vins|ma carte"),
+    // « Il ne peut pas payer, il a oublié sa carte » : elle est chez lui, et non chez vous (CA15-228).
+    sauf: mots(
+      "combien de|fidelite|vitale|menu|des vins|ma carte|pas (?:\\w+ )?(?:payer|regler)|chez (?:lui|elle|eux)|(?:a la|sa) maison|a l hotel|(?:sa|la) voiture",
+    ),
     dit: {
       titre: "La carte bancaire d'un client oubliée",
       texte:
@@ -6968,7 +7219,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("clients?|clientes?|table"),
       mots(
-        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?(?:payer|regler)|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|pas pu (?:payer|regler)|carte (?:est )?refusee|carte (?:ne )?passe pas",
+        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?(?:payer|regler)|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|pas pu (?:payer|regler)|carte (?:est )?refusee|carte (?:ne )?passe pas|oubliee? (?:\\w+ ){0,2}(?:carte|cb)(?: \\w+)? (?:chez (?:lui|elle|eux)|a la maison|a l hotel|dans sa voiture)",
       ),
     ],
     sauf: mots("combien|sans payer|terminal|tpe"),
