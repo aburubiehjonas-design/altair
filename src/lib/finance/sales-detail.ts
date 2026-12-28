@@ -10,7 +10,7 @@ import {
   makeFig,
   matchesFilters,
   type Ctx,
-  type DetailLineInput,
+  type AnalysisLineInput,
   type SalesDetail,
   type SalesDetailFilters,
   type TableRow,
@@ -22,6 +22,7 @@ import { productsOf } from "./sales-detail-produits";
 
 export * from "./sales-detail-tickets";
 export {
+  type AnalysisLineInput,
   type DetailLineInput,
   type SalesDetailFilters,
   WEEKDAYS,
@@ -39,9 +40,9 @@ export {
  * ventes de la période donne « Donnée manquante » avec son motif. Lecture seule : Cashpad reste la caisse officielle.
  */
 
-type LabelOf = (x: DetailLineInput) => { key: string; label: string } | null;
+type LabelOf = (x: AnalysisLineInput) => { key: string; label: string } | null;
 const labelled = (v: string | null | undefined) => (v?.trim() ? { key: normalizeLabelKey(v), label: v.trim() } : null);
-const serviceLabel = (x: DetailLineInput, periods?: ReadonlyMap<string, readonly ServicePeriod[]>) => {
+const serviceLabel = (x: AnalysisLineInput, periods?: ReadonlyMap<string, readonly ServicePeriod[]>) => {
   const s = lineService(x, periods);
   return s ? { key: normalizeLabelKey(s), label: s } : null;
 };
@@ -50,7 +51,7 @@ const tableOf: LabelOf = (x) => labelled(x.tableLabel);
 
 /** Valeurs proposées dans les filtres de Ventes détaillées et des Tickets, sans calculer les ventes elles-mêmes. */
 export function salesDetailOptions(
-  lines: readonly DetailLineInput[],
+  lines: readonly AnalysisLineInput[],
   periods: ReadonlyMap<string, readonly ServicePeriod[]> | undefined,
   withServerDetail: boolean,
 ): SalesDetail["options"] {
@@ -73,8 +74,8 @@ export function salesDetailOptions(
 export async function computeSalesDetail(input: {
   period: Period;
   previousPeriod?: Period | null;
-  lines: readonly DetailLineInput[];
-  previousLines?: readonly DetailLineInput[] | null;
+  lines: readonly AnalysisLineInput[];
+  previousLines?: readonly AnalysisLineInput[] | null;
   filters?: SalesDetailFilters;
   servicePeriods?: ReadonlyMap<string, readonly ServicePeriod[]>;
   /** Détail par serveur (donnée personnelle de salarié) : seulement avec le droit « team.view ». */
@@ -95,7 +96,7 @@ export async function computeSalesDetail(input: {
   const filters = { ...(input.filters ?? {}) };
   if (!input.withServerDetail) filters.server = null;
   const sp = input.servicePeriods;
-  const inPeriod = (p: Period) => (x: DetailLineInput) => x.businessDate >= p.from && x.businessDate <= p.to;
+  const inPeriod = (p: Period) => (x: AnalysisLineInput) => x.businessDate >= p.from && x.businessDate <= p.to;
   const all = input.lines.filter(inPeriod(input.period));
   await souffler();
   const ls = all.filter((x) => matchesFilters(x, filters, sp));
@@ -108,13 +109,13 @@ export async function computeSalesDetail(input: {
   const fig = makeFig(c, ls, input.period);
   const figPrev = prevP && prev ? makeFig({ ...c, period: prevP }, prev, prevP) : null;
 
-  const service = (x: DetailLineInput) => serviceLabel(x, sp),
+  const service = (x: AnalysisLineInput) => serviceLabel(x, sp),
     server = serverLabel,
     table = tableOf;
-  const channel = (x: DetailLineInput) =>
+  const channel = (x: AnalysisLineInput) =>
     x.channel ? { key: x.channel, label: CHANNEL_LABELS[x.channel] ?? x.channel } : null;
   // « Midi » et « MIDI » : un seul service, comme dans le tableau « Par service » (C12-198).
-  const occurrence = (x: DetailLineInput) => `${keysOf(x).day}|${service(x)?.key ?? ""}`;
+  const occurrence = (x: AnalysisLineInput) => `${keysOf(x).day}|${service(x)?.key ?? ""}`;
 
   const tablesG = groupBy(fig, ls, "table", table, {
     formula: "colonne « table » du format v2",

@@ -18,7 +18,7 @@ import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
 import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
 import { emergencyFor } from "@/lib/search/secours";
-import { EmergencyNotice } from "@/components/emergency-notice";
+import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -212,6 +212,7 @@ export default async function SearchPage({
       {missing && (
         <div className="mb-4" data-search-missing>
           <Alert tone="info" title={missing} />
+          {!emergency && <CallNumbers text={missing} />}
         </div>
       )}
       {q.length < 2 ? (

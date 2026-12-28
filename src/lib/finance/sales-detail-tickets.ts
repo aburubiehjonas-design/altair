@@ -252,12 +252,10 @@ export function queryTickets(
         matchesFilters(
           {
             ...l,
-            id: l.id,
             establishmentId: t.establishmentId,
             businessDate: t.businessDate,
             ticketRef: t.ticketRef,
             covers: null,
-            paymentMethod: null,
             status: l.status,
             batchId: l.batchId,
           },
