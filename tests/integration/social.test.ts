@@ -947,6 +947,23 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(JSON.parse(envois[2]!.hours!)).toEqual({ mon_1_open: "18:00", mon_1_close: "23:00" });
     expect(await envoie({}, sauf())).toBe(false);
     expect(envois).toHaveLength(3);
+    // Numéro copié d'une page web ou écrit avec l'indicatif entre parenthèses : accepté ; du texte : refusé (tour 149).
+    for (const phone of [
+      "01\u00a042\u202f00 00\u00a000",
+      "(+33) 1 42 00 00 00",
+      "01/42/00/00/00",
+      "01\u201142\u201100\u201100\u201100",
+    ]) {
+      envois.length = 0;
+      expect(await saveFacebookPage(A.ctx, est, { ...lu, phone, hours: {} }, db, meta, sauf("phone")), phone).toBe(
+        true,
+      );
+      expect(envois[0]!.phone).toMatch(/^[\d+() /-]+$/);
+    }
+    for (const phone of ["(((((((", "voir le site", "12"])
+      await expect(saveFacebookPage(A.ctx, est, { ...lu, phone, hours: {} }, db, meta, sauf("phone"))).rejects.toThrow(
+        /mal écrit/,
+      );
   });
 
   it("horaires saisis une fois (v0.635, MKX-12) : les horaires Google partent sur la page Facebook, audités", async () => {
