@@ -35,6 +35,8 @@ type Meta = {
   onMailQueued?: (organizationId: string) => void;
   /** Geste qui ne fait que retirer : aucun accès n'est donné ni élargi, donc aucun « Demandé par » à fournir (C14-105). */
   removeOnly?: boolean;
+  /** Établissements que ce geste ouvre. Un accès retiré ailleurs par le restaurant ne revient pas (C14-273). */
+  opening?: readonly string[];
 };
 
 /** Saisie « Demandé par » nettoyée (5 à 200 caractères), ou null. */
@@ -55,6 +57,8 @@ export type GroupManager = {
   email: string;
   lastLoginAt: Date | null;
   ownAccess: string[];
+  /** Clients du groupe où il n'a plus aucun accès : le restaurant le lui a retiré (C14-273). */
+  noAccess: string[];
 };
 export type EstablishmentGroup = {
   id: string;
@@ -176,6 +180,8 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
     const m = current.find((x) => x.org === org);
     if (m && !m.viaGroup) continue;
     if (!m) {
+      // Restaurant vendu puis gérant retiré par le nouveau patron : ajouter un autre établissement au groupe lui rendait tout.
+      if (meta.opening && !ests.some((e) => meta.opening!.includes(e))) continue;
       if (!demande) throw new PlatformActionError(DEMANDE_REQUIRED);
       const [nm] = await tx
         .insert(schema.memberships)
@@ -363,16 +369,15 @@ async function listGroupsUnscoped(adminUserId: string, dbx: DB = defaultDb): Pro
     .where(inArray(schema.establishmentGroupManagers.groupId, ids))
     .orderBy(asc(schema.users.displayName));
   // Accès propres au restaurant (non gérés par un groupe) : signalés, car le groupe ne les modifie pas.
-  const own = mgrs.length
+  const access = mgrs.length
     ? await dbx
-        .select({ userId: schema.memberships.userId, org: schema.memberships.organizationId })
+        .select({
+          userId: schema.memberships.userId,
+          org: schema.memberships.organizationId,
+          viaGroup: schema.memberships.viaGroup,
+        })
         .from(schema.memberships)
-        .where(
-          and(
-            inArray(schema.memberships.userId, [...new Set(mgrs.map((m) => m.userId))]),
-            eq(schema.memberships.viaGroup, false),
-          ),
-        )
+        .where(inArray(schema.memberships.userId, [...new Set(mgrs.map((m) => m.userId))]))
     : [];
   return groups.map((g) => {
     const establishments = ests.filter((e) => e.groupId === g.id).map(({ groupId: _g, ...e }) => e);
@@ -386,7 +391,8 @@ async function listGroupsUnscoped(adminUserId: string, dbx: DB = defaultDb): Pro
         .filter((m) => m.groupId === g.id)
         .map(({ groupId: _g, ...m }) => ({
           ...m,
-          ownAccess: own.filter((o) => o.userId === m.userId && orgs.has(o.org)).map((o) => o.org),
+          ownAccess: access.filter((o) => !o.viaGroup && o.userId === m.userId && orgs.has(o.org)).map((o) => o.org),
+          noAccess: [...orgs].filter((org) => !access.some((o) => o.userId === m.userId && o.org === org)),
         })),
     };
   });
@@ -595,8 +601,11 @@ async function replaceEstablishments(
       ip: meta.ip,
     });
   }
+  // Même sélection enregistrée de nouveau : geste voulu pour remettre les accès du groupe d'accord.
+  const opening = same ? kept : kept.filter((id) => !before.includes(id));
   const removeOnly = !same && kept.every((id) => before.includes(id));
-  for (const u of await managersOf(tx, groupId)) await syncManager(tx, adminUserId, u, { ...meta, removeOnly });
+  for (const u of await managersOf(tx, groupId))
+    await syncManager(tx, adminUserId, u, { ...meta, removeOnly, opening });
   return kept;
 }
 
@@ -680,7 +689,7 @@ async function addGroupManagerUnscoped(
       );
     if (already) throw new PlatformActionError("Cette personne gère déjà ce groupe.");
     await tx.insert(schema.establishmentGroupManagers).values({ groupId: g.id, userId: user.id });
-    await syncManager(t, adminUserId, user.id, meta);
+    await syncManager(t, adminUserId, user.id, { ...meta, opening: await establishmentsOf(tx, g.id) });
     let token: string | null = null,
       emailed = false;
     if (!user.lastLoginAt) {
