@@ -6,7 +6,7 @@
  * Le `.svg` reste la source. Après l'ajout d'une illustration : `node scripts/icones-webp.mjs`.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { chromium } from "@playwright/test";
+import { chromium } from "playwright";
 
 const DIR = "public/produits";
 const SIZE = 256;
