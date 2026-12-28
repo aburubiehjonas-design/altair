@@ -140,6 +140,7 @@ function ligneCompteur(r: Compteurs[number], several: boolean, anyRc: boolean) {
         <Link
           href={`/equipe/conges/${r.employee.id}`}
           className={buttonClass("secondary", "sm") + " whitespace-nowrap"}
+          aria-label={`Voir le détail : ${r.employee.name}`}
         >
           Voir le détail
         </Link>

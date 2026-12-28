@@ -32,6 +32,7 @@ export function SuggestionButton({
       <button
         type="submit"
         disabled={p}
+        aria-label={`Garder : ${s.name}, ${s.startTime} à ${s.endTime}`}
         className="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
       >
         Garder

@@ -48,7 +48,7 @@ export default async function SalesSettingsPage({
       )}
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
-        <CarteFamilles families={families} canFamilies={canFamilies} />
+        <CarteFamilles families={families} canFamilies={canFamilies} several={scope.establishments.length > 1} />
         <Correspondances families={families} rules={rules} unmapped={unmapped} canFamilies={canFamilies} />
       </div>
 
