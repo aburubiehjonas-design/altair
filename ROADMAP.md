@@ -1,5 +1,6 @@
 # Feuille de route
 
+- Audit 360°, chantier 17 (Aide), tour 188 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, guide « Faire une attestation employeur pour un salarié » (v0.21750.0).
 **28/12/2026 (v0.21450)** : aide, les questions pleines de fautes sont relues par le son, réponses de cuisine et de salle pour le gérant (tours 185 à 187).
 
 **28/12/2026 (v0.3266.0)** : Google, tours 113 et 114 de l'audit : fiche passée sous un autre compte Google retrouvée sans rien perdre, alcool servi à un mineur reconnu dans toutes les langues (C21-277, C21-278).
