@@ -339,7 +339,7 @@ export async function uploadMyFile(
         kind: "document_salarie",
         body: "À consulter sur sa fiche, onglet Documents.",
         ...uploadNotice(me),
-        email: false,
+        emailSansTelephone: true,
       });
     return row!.id;
   });
