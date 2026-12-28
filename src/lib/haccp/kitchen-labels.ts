@@ -11,6 +11,7 @@
  *   consommable) et ne plafonne plus la date imprimée.
  * - N° de lot interne : L-AAMMJJ-NN, séquence par établissement et par jour.
  */
+import { jourParis } from "@/lib/format/date-heure";
 import { sansAccent } from "@/lib/format/sans-accent";
 import { chiffresLatins } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance";
@@ -176,7 +177,7 @@ export function shelfText(l: {
   producedAt: Date;
   shelfLifeDays: number;
 }): string {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(l.producedAt);
+  const day = jourParis(l.producedAt);
   return l.dlc === l.originalDlc && l.dlc < addDaysIso(day, l.shelfLifeDays)
     ? "date d'origine"
     : `J+${l.shelfLifeDays}`;
