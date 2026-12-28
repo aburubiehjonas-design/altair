@@ -10,6 +10,7 @@
  * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
+import { ordreNom } from "@/lib/db/contient";
 import { rangerParNom } from "@/lib/format/ordre";
 import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { uneLigne } from "@/lib/platform/texte";
@@ -353,7 +354,7 @@ async function listGroupsUnscoped(adminUserId: string, dbx: DB = defaultDb): Pro
     )
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
     .where(and(inArray(schema.establishmentGroupEstablishments.groupId, ids), isNull(schema.organizations.deletedAt)))
-    .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
+    .orderBy(ordreNom(schema.organizations.name), ordreNom(schema.establishments.name));
   const mgrs = await dbx
     .select({
       groupId: schema.establishmentGroupManagers.groupId,
@@ -416,7 +417,7 @@ async function listGroupableUnscoped(adminUserId: string, dbx: DB = defaultDb): 
         ne(schema.organizations.name, PURGED_SIGNUP_NAME),
       ),
     )
-    .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
+    .orderBy(ordreNom(schema.organizations.name), ordreNom(schema.establishments.name));
   const byOrg = new Map<string, GroupableClient>();
   for (const r of rows) {
     const c = byOrg.get(r.orgId) ?? { id: r.orgId, name: r.orgName, establishments: [] };
@@ -665,7 +666,7 @@ async function addGroupManagerUnscoped(
       .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
       .where(and(eq(schema.establishmentGroupEstablishments.groupId, g.id), isNull(schema.organizations.deletedAt)))
       // Invitation rattachée à un client ouvert : les e-mails d'un client suspendu ne partent pas (C14-057).
-      .orderBy(sql`${schema.organizations.suspendedAt} IS NOT NULL`, asc(schema.establishments.name))
+      .orderBy(sql`${schema.organizations.suspendedAt} IS NOT NULL`, ordreNom(schema.establishments.name))
       .limit(1);
     if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
     let [u] = await tx

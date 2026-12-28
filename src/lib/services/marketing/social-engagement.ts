@@ -6,6 +6,7 @@
  *   (nom, quartier), photos partagées seulement.
  * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
  */
+import { ordreNom } from "@/lib/db/contient";
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
@@ -579,6 +580,6 @@ export async function copyTargets(ctx: AccessContext, establishmentId: string, d
     .select({ id: E.id, name: E.name })
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), ne(E.id, establishmentId)))
-    .orderBy(E.name);
+    .orderBy(ordreNom(E.name));
   return rows.filter((r) => canAccessEstablishment(ctx, r.id));
 }
