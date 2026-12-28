@@ -566,6 +566,22 @@ const isPlainUnit = (unit: string | null) => {
   return !unit || (!!u && !u.count && !u.each && u.quantity === "1" && (isMeasureUnit(u.unit) || u.unit === "pièce"));
 };
 
+const TINY_UNIT = /^(?:g|gr|grs|grammes?|ml|millilitres?)$/i;
+const PIECE_UNIT = /^(?:u|un|unit[eé]s?|pi[eè]ces?|pces?|pcs?)$/i;
+/**
+ * « 1.500 » grammes au milieu de quantités comme « 250 » : mille cinq cents (C03-369). Excel en français garde cette écriture en
+ * texte, et elle était lue un gramme et demi. Un logiciel qui écrit tout à trois décimales (« 150.000 ») n'a pas d'entier nu dans
+ * sa colonne : il est lu comme avant, de même qu'un kilo, un litre ou un nombre calculé (« 1.234 »).
+ */
+export function dotThousands(column: readonly string[], pieces = false): (raw: string, unit: string | null) => string {
+  const plain = column.some((c) => /^\s*\d{1,3}(?:\s*[a-zà-ÿ]+\.?)?\s*$/i.test(c));
+  return (raw, unit) => {
+    const m = plain ? /^\s*([1-9]\d{0,2})\.(\d\d0)\s*([a-zà-ÿ]*)\.?\s*$/i.exec(raw) : null;
+    const u = (m?.[3] || unit || "").trim();
+    return m && (TINY_UNIT.test(u) || (pieces && PIECE_UNIT.test(u))) ? `${m[1]}${m[2]} ${m[3]}`.trim() : raw;
+  };
+}
+
 /** « Total », « Sous-total HT » en bas de tableau : une addition, pas un produit (C03-250). */
 export const isTotalRow = (r: Pick<PriceListRow, "ref" | "name">) =>
   !r.ref && /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? ""));

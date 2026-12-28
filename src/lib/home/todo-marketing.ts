@@ -31,7 +31,16 @@ export interface MarketingStopped {
   google: ClosedStatus;
   ads: (Period & { now: boolean }) | null;
   renewal: MetaRenewal | null;
-  xhs: { due: readonly { id: string }[]; held: number; toConfirm: readonly { id: string }[] } | null;
+  /** Ce que Facebook n'a pas autorisé, « publier sur Instagram » : ces publications échouent. */
+  refused: string | null;
+  /** Publications automatiques Instagram et Facebook qui ne partent plus comme réglé. */
+  auto: { photos: boolean; href: string } | null;
+  xhs: {
+    due: readonly { id: string }[];
+    held: number;
+    toConfirm: readonly { id: string }[];
+    noPhoto: boolean;
+  } | null;
 }
 
 export function fromMarketingStopped(w: MarketingStopped, today: string, place: Place): TodoTask[] {
@@ -107,6 +116,28 @@ export function fromMarketingStopped(w: MarketingStopped, today: string, place: 
       href: `/administration/connexions?e=${place.id}#cx-meta`,
       action: "Relier",
     });
+  if (w.refused)
+    one("marketing-refus-meta", "Autorisation Facebook manquante", {
+      level: "semaine",
+      minutes: 5,
+      detail: w.refused,
+      href: `/administration/connexions?e=${place.id}#cx-meta`,
+      action: "Relier",
+    });
+  if (w.auto)
+    one(
+      "marketing-reseaux-auto",
+      w.auto.photos
+        ? "Publications automatiques sans photo"
+        : "Publications Instagram et Facebook : plus rien ne part seul",
+      {
+        level: "semaine",
+        minutes: 3,
+        detail: w.auto.photos ? "Instagram et Facebook, plus rien ne se prépare" : "réglages à enregistrer de nouveau",
+        href: w.auto.href,
+        action: w.auto.photos ? "Ajouter" : "Réactiver",
+      },
+    );
   if (w.replies)
     one("marketing-reponses-pause", "Réponses automatiques aux avis en pause", {
       level: "semaine",
@@ -159,6 +190,14 @@ export function fromMarketingStopped(w: MarketingStopped, today: string, place: 
       at(w.xhs.toConfirm),
       "Confirmer",
     );
+    if (w.xhs.noPhoto)
+      one("marketing-xhs-photos", "Xiaohongshu : toutes vos photos ont servi", {
+        level: "semaine",
+        minutes: 5,
+        detail: "plus rien ne se prépare",
+        href: `/instagram/photos?e=${place.id}`,
+        action: "Ajouter",
+      });
   }
   return out;
 }

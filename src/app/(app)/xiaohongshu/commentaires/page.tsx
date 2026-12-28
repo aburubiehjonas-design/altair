@@ -4,7 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { parisDay } from "@/lib/social/rules";
 import { getXhsFacts, getXhsProfile, xhsCommentsToSee } from "@/lib/services/marketing/xiaohongshu";
-import { xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
+import { XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { XhsCommentHelper } from "@/components/xiaohongshu/comment-helper";
 import { XhsSettingsForm } from "@/components/xiaohongshu/settings-form";
 import { ActionForm } from "@/components/ui/action-form";
@@ -49,10 +49,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
               <ul className="divide-y divide-border" data-xhs-due>
                 {due.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
+                    <XhsThumb mediaId={p.mediaIds[0]} />
                     <div className="min-w-0 flex-1 basis-40">
                       <p lang="zh" className="text-sm font-semibold wrap-anywhere">
                         {p.title}
                       </p>
+                      {/* Le titre est en chinois : la photo et le sujet en français disent de quelle publication il s'agit. */}
+                      <p className="text-sm text-muted">{p.label}</p>
                       <p className="text-sm text-muted">{xhsWhen(p.publishedAt ?? p.scheduledAt)}</p>
                     </div>
                     {manage && (

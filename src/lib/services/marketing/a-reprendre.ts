@@ -10,6 +10,8 @@ import { addDaysIso } from "@/lib/reputation/fiche";
 import { adsOverview } from "@/lib/services/marketing/ads";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { getSocialAuto } from "@/lib/services/marketing/social-auto";
+import { xhsOutOfPhotos } from "@/lib/services/marketing/xiaohongshu";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 
 export interface PausedAutomatics {
@@ -59,6 +61,35 @@ export async function pausedAutomatics(
   };
 }
 
+export interface SocialAutoStopped {
+  /** Réglées pour partir seules, mais leur auteur n'a plus accès : chacune attend un accord. */
+  approval: boolean;
+  /** Aucune photo : rien ne se prépare. */
+  photos: boolean;
+  href: string;
+}
+
+/**
+ * Publications automatiques Instagram et Facebook (tour 102) : même règle que les actualités Google, dont l'arrêt était dit
+ * alors que le leur ne l'était nulle part. Null si tout part comme réglé, ou si rien n'est automatique.
+ */
+export async function socialAutoStopped(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date,
+  dbx: DB = defaultDb,
+): Promise<SocialAutoStopped | null> {
+  assertPermission(ctx, "marketing.view");
+  const a = await getSocialAuto(ctx, establishmentId, now, dbx);
+  if (!a.enabled || (a.hasPhoto && !a.approvalForced)) return null;
+  const network = a.networks.includes("instagram") ? "instagram" : "facebook";
+  return {
+    approval: a.approvalForced,
+    photos: !a.hasPhoto,
+    href: `/${network}/${a.hasPhoto ? "automatique" : "photos"}?e=${establishmentId}`,
+  };
+}
+
 /**
  * Xiaohongshu (tour 69) : la personne publie elle-même. Un seul rappel partait à l'heure prévue ; manqué, la publication
  * restait prête sans que rien ne le redise. De même (tour 71) pour celle restée à valider ou retenue après son heure, et
@@ -90,6 +121,7 @@ export async function xhsWaiting(ctx: AccessContext, establishmentId: string, no
     toApprove: rows.filter((r) => r.status === "a_valider" && r.at >= now).length,
     held: rows.filter((r) => r.status === "a_valider" && r.at < now).length,
     toConfirm: rows.filter((r) => r.status === "programmee" && r.at <= now),
+    noPhoto: await xhsOutOfPhotos(ctx, establishmentId, dbx),
   };
 }
 

@@ -552,4 +552,35 @@ describe("Mercuriales reçues par e-mail", () => {
     await expect(assignReceivedPriceList(C.ctx, r.id, supC)).rejects.toThrow("déjà connu");
     expect(await applyPendingPriceLines(C.ctx, r.id, [after.pending[0]!.line])).toMatchObject({ applied: 1, left: 0 });
   });
+
+  it("une mercuriale à vérifier reste sur la page après beaucoup d'autres, jusqu'à la décision (C16-305)", async () => {
+    const [box] = await db.select().from(schema.priceListInboxes).where(eq(schema.priceListInboxes.token, groupToken));
+    const put = async (day: number, status: string) => {
+      const [m] = await db
+        .insert(schema.priceListMails)
+        .values({
+          inboxId: box!.id,
+          messageId: `<longue-${day}-${status}@x>`,
+          receivedAt: new Date(Date.UTC(2027, 0, day)),
+          status: "traite",
+        })
+        .returning();
+      const [r] = await db
+        .insert(schema.priceListMailResults)
+        .values({ organizationId: B.org.id, mailId: m!.id, status })
+        .returning();
+      return r!.id;
+    };
+    const waiting = await put(1, "a_verifier");
+    const old = await put(2, "appliquee");
+    for (const day of [3, 4, 5]) await put(day, "appliquee");
+    const ids = async () => (await receivedPriceLists(B.ctx, 3)).map((r) => r.id);
+    expect(await ids()).toContain(waiting);
+    expect(await ids()).not.toContain(old);
+    await db
+      .update(schema.priceListMailResults)
+      .set({ reviewedAt: new Date() })
+      .where(eq(schema.priceListMailResults.id, waiting));
+    expect(await ids()).not.toContain(waiting);
+  });
 });

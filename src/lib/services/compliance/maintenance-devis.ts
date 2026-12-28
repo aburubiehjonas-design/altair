@@ -25,6 +25,7 @@ import {
   amountText,
   isUuid,
 } from "@/lib/services/compliance/maintenance-repairs-commun";
+import { invoicesArrive } from "@/lib/services/compliance/maintenance-repairs";
 import { autoLinkInvoices, hasInvoice } from "@/lib/services/compliance/maintenance-factures";
 
 /* ──────────────── Devis ──────────────── */
@@ -170,7 +171,7 @@ export async function decideQuote(
   input: { id: string; decision: string; note?: string | null },
   now: Date = new Date(),
   dbx: DB = defaultDb,
-) {
+): Promise<{ invoiceArrives: boolean }> {
   assertPermission(ctx, "maintenance.approve");
   const decision = z.enum(["valide", "refuse"], { message: "Décision invalide" }).parse(input.decision);
   const q = await loadQuote(ctx, input.id, dbx);
@@ -252,7 +253,9 @@ export async function decideQuote(
       });
     }
   });
-  if (decision === "valide") await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx);
+  if (decision !== "valide") return { invoiceArrives: false };
+  await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx);
+  return { invoiceArrives: await invoicesArrive(ctx.organizationId, q.establishmentId, dbx) };
 }
 
 /**

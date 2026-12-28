@@ -3,7 +3,7 @@ import { db } from "@/lib/db/pool";
 import { plural } from "@/lib/home/todo";
 import { fromMarketingWaiting } from "@/lib/home/todo-waiting";
 import { fromMarketingStopped } from "@/lib/home/todo-marketing";
-import { adsWhileClosed, pausedAutomatics, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
+import { adsWhileClosed, pausedAutomatics, socialAutoStopped, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { closedDays } from "@/lib/services/marketing/post-facts";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
@@ -129,11 +129,12 @@ export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs
         // Page fermée ou coupée : aucun client ne réserve, il n'y a pas de jour à fermer.
         const online = book || reopen ? await getOnlineSettings(ctx, e.id) : null;
         const open = !!online?.enabled && !!online.token && (await isPublicBookingOpen(online.token));
-        const [bookable, weekdays, shortfalls, paused, xhs, ads, listing, meta] = await Promise.all([
+        const [bookable, weekdays, shortfalls, paused, auto, xhs, ads, listing, meta] = await Promise.all([
           book && open ? closedElsewhere(ctx, e.id, today) : [],
           book && open ? closedWeekdaysBookable(ctx, e.id) : [],
           book && open ? groupShortfalls(ctx, e.id, today) : [],
           reply ? pausedAutomatics(ctx, e.id) : null,
+          publish ? socialAutoStopped(ctx, e.id, now) : null,
           publish ? xhsWaiting(ctx, e.id, now) : null,
           publish ? adsWhileClosed(ctx, e.id, today, now) : null,
           publish && reply ? googleListingInfo(ctx.organizationId, e.id) : null,
@@ -154,6 +155,8 @@ export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs
             google: wanted ? null : said,
             ads,
             renewal: meta?.renewal ?? null,
+            refused: meta?.refused ?? null,
+            auto,
             xhs,
           },
           today,

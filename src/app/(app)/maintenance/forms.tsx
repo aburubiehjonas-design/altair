@@ -3,7 +3,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import Link from "next/link";
 import { Camera, Check, OctagonX, TriangleAlert, Wrench } from "lucide-react";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CHOICE_MANY, equipmentChoices } from "@/lib/maintenance/choice";
 import {
   addQuoteAction,
@@ -19,7 +19,7 @@ import {
 } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { photoFile, preparerPhotos } from "@/lib/web/shrink-photo";
 import { AlsoFold } from "@/components/ui/also-fold";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
@@ -95,46 +95,79 @@ function EquipmentPicker({
 
 const SEVERITY_ICON: Record<string, typeof Wrench> = { bloquant: OctagonX, genant: TriangleAlert, mineur: Wrench };
 
-/** Photo réduite avant l'envoi, avec son aperçu. */
+/**
+ * Photo réduite avant l'envoi, avec son aperçu. L'envoi attend qu'elle soit prête : touché juste après la photo, « Signaler »
+ * partait sans elle et sans le dire (C06-293).
+ */
 function usePhoto() {
-  const [photo, setPhoto] = useState<Blob | null>(null);
+  const ready = useRef<File | null>(null);
+  const job = useRef<Promise<void>>(Promise.resolve());
   const [preview, setPreview] = useState<string | null>(null);
-  const onFile = async (f?: File) => {
-    if (!f) return;
-    const b = await shrinkPhoto(f);
-    setPhoto(b);
-    setPreview((p) => {
-      if (p) URL.revokeObjectURL(p);
-      return URL.createObjectURL(b);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const show = useCallback((file: File | null) => {
+    ready.current = file;
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return file && URL.createObjectURL(file);
     });
+  }, []);
+  const clear = useCallback(() => {
+    setProblem(null);
+    show(null);
+  }, [show]);
+  const prepare = async (input: HTMLInputElement) => {
+    setBusy(true);
+    const why = await preparerPhotos(input.files, {
+      places: 1,
+      prete: (blob, f) => show(photoFile(blob, "panne.jpg", f.lastModified)),
+    });
+    // Vidé : la même photo peut être reprise après avoir été enlevée.
+    input.value = "";
+    setProblem(why);
+    setBusy(false);
   };
-  const into = (fd: FormData) => {
+  const pick = (input: HTMLInputElement) => {
+    if (input.files?.length) job.current = prepare(input);
+  };
+  /** Ajoute la photo prête, puis envoie. */
+  const send = async (fd: FormData, dispatch: (fd: FormData) => void) => {
+    await job.current;
     fd.delete("photoInput");
-    if (photo) fd.set("photo", photo, "panne.jpg");
+    if (ready.current) fd.set("photo", ready.current);
+    startTransition(() => dispatch(fd));
   };
-  return { preview, onFile, into };
+  return { preview, busy, problem, pick, clear, send };
 }
+
+const photoLink = "inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent hover:underline";
 
 function PhotoField({
   id,
-  photo: { preview, onFile },
+  photo: { preview, busy, problem, pick, clear },
   label = "Ajouter une photo (facultatif)",
 }: {
   id: string;
   photo: ReturnType<typeof usePhoto>;
   label?: string;
 }) {
+  const ref = useRef<HTMLInputElement>(null);
+  // Correction enregistrée : la photo est partie, elle ne repart pas à l'enregistrement suivant.
+  useEffect(() => {
+    const form = ref.current?.form;
+    form?.addEventListener("reset", clear);
+    return () => form?.removeEventListener("reset", clear);
+  }, [clear]);
+  const input = {
+    name: "photoInput",
+    type: "file",
+    accept: "image/*",
+    disabled: busy,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => pick(e.target),
+  } as const;
   return (
-    <>
-      <input
-        id={id}
-        name="photoInput"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="peer sr-only"
-        onChange={(e) => onFile(e.target.files?.[0])}
-      />
+    <div data-photo-field>
+      <input ref={ref} id={id} {...input} capture="environment" className="peer sr-only" />
       {preview ? (
         <div className="flex items-center gap-3">
           <Img
@@ -142,9 +175,14 @@ function PhotoField({
             alt="Photo de la panne"
             className="h-20 w-20 rounded-xl border border-border object-cover"
           />
-          <label htmlFor={id} className="inline-flex min-h-11 cursor-pointer items-center text-sm text-accent">
-            Reprendre la photo
-          </label>
+          <div className="flex flex-wrap gap-x-4">
+            <label htmlFor={id} className={photoLink}>
+              Reprendre la photo
+            </label>
+            <button type="button" onClick={clear} className={photoLink}>
+              Enlever
+            </button>
+          </div>
         </div>
       ) : (
         <label
@@ -152,10 +190,24 @@ function PhotoField({
           className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg peer-focus-visible:border-accent peer-focus-visible:text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 touch-manipulation"
         >
           <Camera className="h-4 w-4" aria-hidden />
-          {label}
+          {busy ? "Préparation de la photo…" : label}
         </label>
       )}
-    </>
+      {/* Sur un téléphone, le premier bouton ouvre l'appareil photo : une photo reçue ou déjà prise passe par ici (C06-294). */}
+      {!preview && !busy && (
+        <>
+          <input id={`${id}-deja`} {...input} className="peer sr-only" />
+          <label htmlFor={`${id}-deja`} className={`${photoLink} peer-focus-visible:underline`}>
+            Choisir une photo déjà prise
+          </label>
+        </>
+      )}
+      {problem && (
+        <p role="alert" className="mt-1 text-sm text-danger">
+          {problem}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -179,16 +231,13 @@ export function IssueForm({
   subject?: string;
 }) {
   const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
-  const [eq, setEq] = useState(selected ?? "");
+  const [eq, setEq] = useState(equipment.some((e) => e.id === selected) ? selected! : "");
   const [sev, setSev] = useState("genant");
   const photo = usePhoto();
   const mine = known.filter((k) => k.equipmentId === eq);
   const already = mine.filter((k) => !k.repaired),
     back = mine.filter((k) => k.repaired);
-  const submit = (fd: FormData) => {
-    photo.into(fd);
-    dispatch(fd);
-  };
+  const submit = (fd: FormData) => void photo.send(fd, dispatch);
   const onSubmit = useKeptSubmit(s, submit);
   return (
     <form
@@ -293,10 +342,16 @@ export function IssueForm({
         <Msg s={s} />
         <button
           type="submit"
-          disabled={pending || !eq}
+          disabled={pending || photo.busy || !eq}
           className="h-14 w-full rounded-btn bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
-          {pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}
+          {pending
+            ? "Envoi…"
+            : photo.busy
+              ? "Préparation de la photo…"
+              : eq
+                ? "Signaler la panne"
+                : "Choisissez l'équipement"}
         </button>
       </div>
     </form>
@@ -325,10 +380,7 @@ export function CorrectIssueForm({
   const [open, setOpen] = useState(false);
   const loadedAt = useLoadedAt(issue);
   const photo = usePhoto();
-  const submit = (fd: FormData) => {
-    photo.into(fd);
-    action(fd);
-  };
+  const submit = (fd: FormData) => void photo.send(fd, action);
   const actionSubmit = useKeptSubmit(s, submit);
   if (!open)
     return (
@@ -395,7 +447,7 @@ export function CorrectIssueForm({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || photo.busy}>
           Enregistrer la correction
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>

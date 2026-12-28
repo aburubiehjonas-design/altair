@@ -97,8 +97,11 @@ export default async function MesFichiersPage({
             Rechercher
           </label>
           <Input
+            key={q}
             id="mf-q"
             name="q"
+            enterKeyHint="search"
+            maxLength={80}
             defaultValue={q}
             type="search"
             placeholder="Rechercher"
@@ -109,9 +112,16 @@ export default async function MesFichiersPage({
 
       {rows.length === 0 ? (
         <EmptyState title={all.length ? "Aucun fichier ne correspond" : "Aucun fichier rangé"}>
-          {all.length
-            ? "Changez le rangement ou la recherche."
-            : "Déposez vos menus, affiches et visuels d'événement en PDF ou en image : vous les retrouverez ici pour les réimprimer."}
+          {all.length ? (
+            <>
+              {q ? `Rien pour « ${q} »${kind ? " dans ce rangement" : ""}. ` : "Rien dans ce rangement. "}
+              <Link href={`/mes-fichiers?e=${est.id}`} className="text-accent underline">
+                Revoir tous les fichiers
+              </Link>
+            </>
+          ) : (
+            "Déposez vos menus, affiches et visuels d'événement en PDF ou en image : vous les retrouverez ici pour les réimprimer."
+          )}
         </EmptyState>
       ) : (
         <ul
@@ -150,7 +160,7 @@ export default async function MesFichiersPage({
                 </a>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold" title={f.title}>
+                    <p className="line-clamp-3 font-semibold wrap-anywhere" title={f.title}>
                       {f.title}
                     </p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
