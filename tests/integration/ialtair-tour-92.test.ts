@@ -283,7 +283,7 @@ describe("IA.LTAIR : questions neuves, tour 92", () => {
   it.each([
     [["Pourquoi je fais moins de couverts le mardi ?", "et le mercredi ?"], "Couverts et ticket moyen le mercredi"],
     [["Quel est le prochain jour férié ?", "on ouvre ?"], "Ouvrir un jour férié"],
-    [["Une serveuse est enceinte", "elle peut porter des charges ?"], "Une salariée enceinte"],
+    [["Une serveuse est enceinte", "elle peut porter des charges ?"], "Une salariée enceinte et les charges"],
     [["Je me suis trompé dans l'inventaire", "je corrige où ?"], "Corriger un inventaire"],
     [["On a reçu un avis 1 étoile", "je peux le supprimer ?"], "Un avis injuste ou faux"],
     [["Le poulet sent mauvais", "je le rends au fournisseur ?"], "Un produit douteux"],

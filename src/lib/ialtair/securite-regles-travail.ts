@@ -52,7 +52,7 @@ export const REGLES_TRAVAIL: readonly RegleDite[] = [
         "port(?:er|e)? (?:de |des |une )?charges?(?: lourdes?)?|charges? lourdes?|poids (?:max\\w*|a porter|autorise)|(?:combien|quel poids) (?:\\w+ ){0,5}porter|troubles? musculo ?squelettiques?|musculosquelettiques?|tms|manutention",
       ),
     ],
-    sauf: mots(`${CHIFFRE}|personnel|sociales?|plateaux?|mineure?s?|1[4-7] ans`),
+    sauf: mots(`${CHIFFRE}|personnel|sociales?|plateaux?|mineure?s?|1[4-7] ans|enceintes?`),
     dit: {
       titre: "Porter des charges",
       texte:

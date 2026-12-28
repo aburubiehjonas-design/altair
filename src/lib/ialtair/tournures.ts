@@ -21,6 +21,43 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Est-ce que mon loyer est à jour ? » : payé ou non, que je ne sais pas.
+  [/^(?:est ce que )?(?:mon |le |notre )(loyer|bail)(?: du mois)? est (?:bien )?a jour$/, "mon loyer est paye"],
+  // « Quand est-ce que mon contrat d'apprenti se termine ? » : les contrats de l'équipe.
+  [
+    /^quand (?:est ce que )?(?:se termine |finit |s arrete )?(?:mon |le |son )contrat (?:d |de l )(apprenti|apprentie|alternant|alternante|apprentissage|alternance)(?: se termine| finit| s arrete)?$/,
+    "quand finit le contrat de mon apprenti",
+  ],
+  [/^refuser (?:des |un |les |ses |une demande de )(?:conges?|vacances)( .+)?$/, "un salarie demande un conge"],
+  // Tour 135. « Quel est le jour où je paie le plus de personnel ? » : le coût de l'équipe, et non les ventes.
+  [
+    /^quel (?:est le )?jour (?:ou |est ce que )?(?:je |on |j )?(?:paie|paye|depense|ai) le plus (?:de |d |en |pour )(?:le |l |mon |la )?(?:personnel|salaires?|equipe|masse salariale)$/,
+    "quel jour la masse salariale est la plus elevee",
+  ],
+  // « Quelle recette me coûte le plus cher ? » : le coût d'un plat, et non la hausse d'un fournisseur.
+  [
+    /^quel(?:le)?s? (?:est la |est le |sont les )?(?:recettes?|plats?) (?:qui )?(?:me |nous )?coute(?:nt)? le plus(?: cher)?(?: a (?:produire|faire|preparer))?$/,
+    "quel plat coute le plus cher a produire",
+  ],
+  // « Le camion de livraison est tombé en panne » : une livraison en retard, et non mon matériel.
+  [
+    /^(?:le |mon |son )?(?:camion|vehicule) (?:de |du |d )?(?:livraison|livreur|fournisseur|mon fournisseur) (?:est |a )(?:tombe |ete )?(?:en panne|accident\w*|bloque|creve).*$/,
+    "ma livraison n arrive pas",
+  ],
+  [
+    /^(?:les )?prix (?:de |des |chez )(?:mes |les |nos )?(?:voisins?|concurrents?|autres restaurants)$/,
+    "quels sont les prix des concurrents",
+  ],
+  // Tour 134. « Qui dépasse la limite d'heures ? » : les alertes du planning, et non la masse salariale.
+  [
+    /^(?:est ce que )?(?:qui|quelqu un|quelqu un d autre) (?:depasse|a depasse|est au dessus de) (?:la limite|le maximum|la duree|les limites)(?: d heures?| de travail| legale)*( .+)?$/,
+    (m) => `qui fait trop d heures${m[1] ?? " cette semaine"}`,
+  ],
+  // « Je fais combien avec les boissons chaudes ? » : des ventes, et non un service.
+  [
+    /^(?:je fais |on fait )?(?:combien|mes ventes|les ventes|ventes?|quel ca) (?:je fais |on fait )?(?:avec |de |sur |en |pour )?(?:les |des )?boissons? (chaudes|froides)(?: vendues?)?( .+)?$/,
+    (m) => `mes ventes de boissons ${m[1]}${m[2] ?? ""}`,
+  ],
   // « Comment avoir plus de clients le midi ? » : les idées pour remplir un service, et non les avis.
   [
     /^(?:comment |je veux |on veut )(?:avoir|gagner|faire venir|amener) (?:plus|davantage) de (?:clients?|monde|gens)( .+)?$/,
