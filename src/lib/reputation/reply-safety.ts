@@ -13,7 +13,9 @@
  * - Avis dans une autre langue : réponse écrite dans cette langue et envoyée sans relecture, sauf fait grave (25/12/2026).
  */
 
-import { graveAnywhere, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
+import { praisedAbroad } from "./grave-abroad";
+import { graveAnywhere, plain, troubleApart, withoutDeniedReaction } from "./grave-anywhere";
+import { graveReproche } from "./grave-reproche";
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
 import { foreignGrave, otherGrave } from "./replies-foreign";
 import { detectReviewLanguage, isOtherLanguage, type ReplyLanguage } from "./review-language";
@@ -510,6 +512,17 @@ export function checkAutoReply(
   if (!topics.length && graveAnywhere(`${written}\n${review.translation ?? ""}`)) topics.push("fait grave");
   // C21-230 : à 4 ou 5 ★, une phrase entière sans compliment peut être un reproche, même sans « mais ».
   if (!topics.length && !low && troubleApart(whole, (s) => PRAISE.test(s))) topics.push("fait grave");
+  // C21-281 : mots graves lus dans un reproche seulement, dans toutes les langues.
+  if (
+    !topics.length &&
+    graveReproche(
+      [plain(whole), whole.toLowerCase().normalize("NFC")],
+      review.rating,
+      (s) =>
+        praisedAbroad(s, language) ?? PRAISE.test(s.replace(/\btast(?:ed|es?|ing) (?:of|like|bad|awful|off)\b/g, " ")),
+    )
+  )
+    topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
   // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
   const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;

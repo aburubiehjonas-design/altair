@@ -166,6 +166,16 @@ describe("audit 360°, lot 10 : fiche envoyée sans erreur ni écrasement", () =
     ).toEqual(["specialHours"]);
   });
 
+  it("réveillon qui déborde sur l'ouverture du lendemain : refusé avec le jour nommé (tour 115)", () => {
+    const day = (date: string, open: string, close: string) => ({ date, closed: false, open, close });
+    const eve = day("2026-12-31", "18:00", "04:00");
+    expect(() => buildFichePatch(cur, { specialHours: [eve, day("2027-01-01", "02:00", "14:00")] })).toThrow(
+      /2026-12-31.*déborde.*02:00/,
+    );
+    for (const next of [day("2027-01-01", "12:00", "14:00"), { date: "2027-01-01", closed: true, open: "", close: "" }])
+      expect(buildFichePatch(cur, { specialHours: [eve, next] })?.updateMask).toEqual(["specialHours"]);
+  });
+
   it("fermeture sur deux jours lue en entier : le second jour n'est pas perdu", () => {
     const f = mapFicheEdit({
       ...GOOGLE,

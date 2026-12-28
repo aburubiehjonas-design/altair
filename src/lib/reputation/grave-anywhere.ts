@@ -1,4 +1,5 @@
 import { alcoholToMinor } from "./alcohol-minor";
+import { gravePartout } from "./grave-partout";
 
 /**
  * Faits graves reconnus à n'importe quelle note, même sans « mais » (tour 79). À 4 ou 5 ★, « Très bon. Ma fille a fait une
@@ -104,7 +105,7 @@ const DENIED_REACTION =
 const DENIED_OTHER =
   /без аллергическ\p{L}+ реакц\p{L}+|(?:没有|沒有|无|無)(?:任何)?过敏反应|(?:沒有|無)(?:任何)?過敏反應|アレルギー(?:反応|症状)(?:は|も|が)?(?:な(?:く|し|い|かった)|(?:出|あり)[^。]{0,3}(?:ず|ない|なか|なく|ません))|알레르기 반응(?:이|도)? 없/gu;
 
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
@@ -122,7 +123,10 @@ export function graveAnywhere(text: string | null | undefined): boolean {
   if (!text) return false;
   const read = withoutDeniedReaction(plain(text)).replace(DENIED_OTHER, " ");
   const raw = withoutDeniedReaction(text.toLowerCase().normalize("NFC")).replace(DENIED_OTHER, " ");
-  return GRAVE_ANYWHERE.some((re) => re.test(read) || re.test(raw)) || alcoholToMinor(read) || alcoholToMinor(raw);
+  return (
+    GRAVE_ANYWHERE.some((re) => re.test(read) || re.test(raw)) ||
+    [read, raw].some((t) => alcoholToMinor(t) || gravePartout(t))
+  );
 }
 
 /**
