@@ -48,6 +48,8 @@ import {
   cleanTags,
   closureDates,
   commentReminder,
+  euros,
+  factLine,
   firstBlocking,
   hoursSentences,
   isKind,
@@ -1284,6 +1286,54 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   return { n, held };
 }
 
+const MENU_GONE = "Le menu annoncé n'est plus proposé.";
+const PRICE_CHANGED =
+  "Le prix ou les dates ont changé depuis la préparation : choisissez de nouveau le sujet pour refaire le texte.";
+const PLACE_CHANGED =
+  "L'adresse ou les horaires ont changé depuis la préparation : choisissez de nouveau le sujet pour refaire le texte.";
+
+/**
+ * Prix, dates du menu, adresse et horaires écrits en chinois, comparés à ceux du moment (tour 190). Personne ne voyait qu'un
+ * prix changé dans les fiches partait encore à l'ancien. Un plat introuvable ou une information absente ne retient rien.
+ */
+async function factsChanged(
+  p: { org: string; est: string; source: string; sourceKey: string | null; label: string; body: string },
+  today: string,
+  facts: () => Promise<XhsFacts>,
+  dbx: DB,
+): Promise<string | null> {
+  if (p.source === "menu") {
+    const N = schema.setMenus;
+    if (!p.sourceKey || !isUuid(p.sourceKey)) return null;
+    const [m] = await dbx
+      .select()
+      .from(N)
+      .where(and(eq(N.id, p.sourceKey), eq(N.organizationId, p.org), eq(N.establishmentId, p.est)));
+    if (!m?.active || (m.availableTo && m.availableTo < today)) return MENU_GONE;
+    const neuf = propose(menuSubject(m), await facts()).body;
+    if (["价格", "供应日期"].some((w) => factLine(p.body, w) !== factLine(neuf, w))) return PRICE_CHANGED;
+  } else {
+    const price = factLine(p.body, "价格");
+    if (price) {
+      const same = (
+        await dbx
+          .select({ name: R.name, price: R.sellingPriceTtc })
+          .from(R)
+          .where(and(eq(R.organizationId, p.org), isNull(R.archivedAt)))
+      ).filter((d) => dishKey(d.name.slice(0, 160)) === dishKey(p.label));
+      if (same.length && !same.some((d) => d.price && price === `价格：${euros(d.price, "zh")}`)) return PRICE_CHANGED;
+    }
+  }
+  const lines = [factLine(p.body, "地址"), factLine(p.body, "营业时间")];
+  if (!lines.some(Boolean)) return null;
+  const f = await facts();
+  const [address, hours] = lines;
+  return (address && f.address && address !== `地址：${f.address}`) ||
+    (hours && f.hoursZh && hours !== `营业时间：${f.hoursZh}`)
+    ? PLACE_CHANGED
+    : null;
+}
+
 const CLOSED_TODAY = "Le restaurant est fermé aujourd'hui.";
 const GONE_FROM_INSTAGRAM = "La publication d'origine a été retirée d'Instagram.";
 /** Publication toujours visible sur Instagram, d'après la dernière lecture des statistiques (`refreshSocialStats`). */
@@ -1298,10 +1348,13 @@ async function changedSince(
     sourceKey: string | null;
     approvedBy: string | null;
     mediaIds: string[];
+    label: string;
     body: string;
   },
   now: Date,
   dbx: DB,
+  /** Adresse et horaires du moment, lus une seule fois pour toute une liste. */
+  facts: () => Promise<XhsFacts> = async () => loadFacts(p.org, p.est, await loadProfile(p.org, p.est, dbx), now, dbx),
 ): Promise<string | null> {
   if (p.source === "manuel" || p.approvedBy) return null;
   if (await photoRemoved(p.org, p.mediaIds, dbx)) return PHOTO_REMOVED;
@@ -1327,7 +1380,8 @@ async function changedSince(
       .where(and(eq(S.organizationId, p.org), eq(S.id, p.sourceKey)));
     if (from && !from.kept) return GONE_FROM_INSTAGRAM;
   }
-  return closed.includes(today) ? CLOSED_TODAY : null;
+  if (closed.includes(today)) return CLOSED_TODAY;
+  return factsChanged(p, today, facts, dbx);
 }
 
 /**
@@ -1350,8 +1404,11 @@ export async function xhsWarnings(
   const when = (p: { scheduledAt: Date }) => (p.scheduledAt > now ? p.scheduledAt : now);
   const last = open.reduce((max, p) => (when(p) > max ? when(p) : max), now);
   const shut = new Set(await closedDays(ctx.organizationId, e.id, parisDay(now), parisDay(last), dbx));
+  let lus: Promise<XhsFacts> | undefined;
+  const facts = () =>
+    (lus ??= loadProfile(ctx.organizationId, e.id, dbx).then((f) => loadFacts(ctx.organizationId, e.id, f, now, dbx)));
   for (const p of open) {
-    const why = await changedSince({ ...p, org: ctx.organizationId, est: e.id }, when(p), dbx);
+    const why = await changedSince({ ...p, org: ctx.organizationId, est: e.id }, when(p), dbx, facts);
     if (why && why !== CLOSED_TODAY) out.set(p.id, why);
     else if (p.kind !== "fermeture" && shut.has(parisDay(when(p))))
       out.set(p.id, p.scheduledAt > now ? CLOSED_THAT_DAY : CLOSED_TODAY);
@@ -1426,7 +1483,9 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
                     ? "dish"
                     : why === GONE_FROM_INSTAGRAM
                       ? "instagram"
-                      : "calendar",
+                      : [MENU_GONE, PRICE_CHANGED, PLACE_CHANGED].includes(why)
+                        ? "facts"
+                        : "calendar",
             },
           });
           await notify(tx, p.org, await managers(p.org, p.est, tx), {
