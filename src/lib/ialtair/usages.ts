@@ -146,7 +146,7 @@ const USAGES: readonly RegleDite[] = [
         label: "Banque de France, Médiation du crédit",
         url: "https://www.banque-france.fr/fr/a-votre-service/entreprises/mediation-credit",
       },
-      page: { href: "/finance/tresorerie", label: "Voir la trésorerie" },
+      page: { href: "/banque", label: "Voir la trésorerie" },
       certitude: "sure",
     },
   },
