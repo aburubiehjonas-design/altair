@@ -171,7 +171,7 @@ export function BarreOutils({
   const [toolsOpen, setToolsOpen] = useState(false);
   const current = MODES.find((m) => m.mode === s.mode)!;
   return (
-    <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(4.25rem+env(safe-area-inset-top))] couche:max-lg:top-2 max-xl:z-10 max-xl:shadow-sm">
+    <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(4.25rem+var(--encoche-haut,env(safe-area-inset-top)))] couche:max-lg:top-2 max-xl:z-10 max-xl:shadow-sm">
       <ListeOutils s={s} toolsOpen={toolsOpen} setToolsOpen={setToolsOpen} choisirImage={choisirImage} />
       <input
         ref={picker}
