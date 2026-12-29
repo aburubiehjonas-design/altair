@@ -5,6 +5,7 @@
  */
 import { normaliser } from "@/lib/ialtair/texte";
 import { dangerDit } from "@/lib/ialtair/urgences";
+import { autreLangue } from "@/lib/search/autre-langue";
 import { callNumbers } from "@/lib/search/numeros";
 import { nearWord } from "@/lib/search/pages";
 
@@ -14,6 +15,8 @@ export interface Emergency {
   source: { label: string; url: string } | null;
   /** Numéros cités par la consigne, à appeler d'un geste. */
   numbers: string[];
+  /** La consigne courte dans la langue de la question (« fire in the kitchen »), au-dessus de la carte française. */
+  dite?: { langue: string; texte: string };
 }
 
 const NUMEROS = {
@@ -54,6 +57,15 @@ const A_UNE_LETTRE = [
 ];
 
 export function emergencyFor(q: string): Emergency | null {
+  const lue = autreLangue(q);
+  if (lue?.danger && lue.fr) {
+    const e = consigneFrancaise(lue.fr);
+    return e && { ...e, dite: { langue: lue.langue, texte: lue.dit } };
+  }
+  return consigneFrancaise(q);
+}
+
+function consigneFrancaise(q: string): Emergency | null {
   const typed = normaliser(q).trim();
   if (!typed) return null;
   const text = A_UNE_LETTRE.find((w) => nearWord(typed, w)) ?? typed;

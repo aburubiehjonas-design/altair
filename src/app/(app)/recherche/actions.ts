@@ -17,7 +17,8 @@ import { avecOutilsPdf } from "@/lib/search/outils-pdf";
 import { helpGroup, missingAnswer } from "@/lib/help";
 import { ruleTitle } from "@/lib/help/regle-connue";
 import { enToutesLettres } from "@/lib/help/sms";
-import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
+import { versLeFrancais } from "@/lib/search/autre-langue";
+import { motFrancais } from "@/lib/search/autres-langues";
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
@@ -53,7 +54,7 @@ export async function quickSearchAction(raw: string): Promise<{
     menuCategories(session),
     guidesOf(session),
   ]);
-  const french = enFrancais(q);
+  const french = versLeFrancais(q);
   const words = french ?? q;
   const pages = avecOutilsPdf(
     searchPages(menu, words, (permission) => hasPermission(ctx, permission as Parameters<typeof hasPermission>[1])),
@@ -79,7 +80,7 @@ export async function quickSearchAction(raw: string): Promise<{
           ),
         ).catch(logged("recherche-proposition", null));
   const answer = french ? motFrancais(french) : missingAnswer(q);
-  const emergency = emergencyFor(enToutesLettres(words));
+  const emergency = emergencyFor(q) ?? emergencyFor(enToutesLettres(words));
   return {
     groups: open,
     incomplete,

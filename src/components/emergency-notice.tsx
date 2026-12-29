@@ -7,6 +7,11 @@ export function EmergencyNotice({ e }: { e: Emergency }) {
   return (
     <div role="alert" data-search-emergency className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3">
       <p className="text-base font-semibold text-danger">{e.title}</p>
+      {e.dite && (
+        <p className="mt-1 text-base font-semibold text-fg" lang={e.dite.langue} dir="auto" data-dite>
+          {e.dite.texte}
+        </p>
+      )}
       {e.numbers.length > 0 && (
         <p className="my-2 flex flex-wrap gap-2">
           {e.numbers.map((n) => (

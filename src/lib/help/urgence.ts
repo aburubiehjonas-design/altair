@@ -4,6 +4,7 @@
  * et IA.LTAIR ; ici, seulement ce qui distingue un danger d'une question sur les papiers de la sécurité. Règles pures.
  */
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
+import { autreLangue } from "@/lib/search/autre-langue";
 import { searchKey } from "@/lib/search/pages";
 import { aLOreille } from "./oreille";
 import { isWord } from "./sense";
@@ -39,6 +40,8 @@ const AFTERWARDS: readonly string[] = [
 ];
 
 export function helpEmergency(q: string): Emergency | null {
+  // « Fire in the kitchen », « 厨房着火了 » : lu avant les raccourcis français, qui le déformeraient (tour 204).
+  if (autreLangue(q)?.danger) return emergencyFor(q);
   // « jsui coupé », « ya le feu » : une urgence s'écrit vite et mal (tour 168).
   const spelled = enToutesLettres(q);
   const said = consigne(q) ?? (spelled === q ? null : consigne(spelled));

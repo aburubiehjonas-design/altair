@@ -14,6 +14,8 @@ import {
 import { redMessage } from "@/lib/help/message-rouge";
 import { themesOf } from "@/lib/help/themes";
 import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
+import { autreLangue } from "@/lib/search/autre-langue";
+import { AutreLangue } from "@/components/help/autre-langue";
 import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
@@ -140,10 +142,13 @@ export default async function MyHelpPage({
   const danger = helpEmergency(q);
   // Une urgence : la consigne et les numéros, puis seulement ce qu'il faut faire ensuite (tour 132).
   const urgent = danger !== null;
-  const found = q ? searchHelp(q, help.guides, 4, help.answers) : null;
+  // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
+  const lue = autreLangue(q);
+  const demande = lue?.fr ?? q;
+  const found = q ? searchHelp(demande, help.guides, 4, help.answers) : null;
   const hits: HelpHits | null =
     found && urgent ? { guides: guidesAfter(found.guides), terms: [], missing: found.missing, unknown: [] } : found;
-  const red = hits && !hits.missing && !urgent ? redMessage(q) : null;
+  const red = hits && !hits.missing && !urgent ? redMessage(demande) : null;
   // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
   const here = from && !hits ? guidesForPage(from, help.guides) : [];
@@ -177,6 +182,7 @@ export default async function MyHelpPage({
           danger ? "Une consigne d'urgence, juste en dessous." : red ? "Une réponse trouvée." : hits && foundText(hits)
         }
       />
+      <AutreLangue lue={lue} />
       {danger && (
         <div className="mb-6">
           <EmergencyNotice e={danger} />
