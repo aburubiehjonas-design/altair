@@ -19,6 +19,7 @@ import {
   resultLabel,
   safetyTrainingLabel,
 } from "@/lib/admin/safety";
+import { guestStaff } from "@/lib/services/administratif/administratif-registre-accidents";
 import { retiredSafetyDevices } from "@/lib/services/administratif/administratif-registre-equipements";
 import { safetyRegister, type SafetyRegister } from "@/lib/services/administratif/administratif-registre";
 import {
@@ -475,8 +476,8 @@ function AccidentsCard({
         <div className="mb-3" data-accident-duerp>
           <Alert tone="info" title="Un accident peut révéler un risque à ajouter">
             <p>
-              La dernière version du document unique date du {fr(duerpBefore)}, avant le dernier accident du travail
-              noté ici ou dans les absences.
+              Un accident du travail a été noté ici ou dans les absences depuis la dernière version du document unique,
+              du {fr(duerpBefore)}.
             </p>
             <a href={`/rh/duerp?e=${est}`} className={linkButton("secondary", "mt-2")}>
               Relire le document unique
@@ -778,7 +779,7 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, fire, points, people, retired, gear, vigilance, trainings] = await Promise.all([
+  const [r, fire, points, people, guests, retired, gear, vigilance, trainings] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
     fireInstructions(s.ctx, est.id),
     safetyPoints(s.ctx, est.id, { rh: viewOf(s.org).packs.includes("rh"), today }),
@@ -796,6 +797,7 @@ export default async function SafetyPage({
             ),
           )
       : [],
+    manage ? guestStaff(s.ctx, est.id, today) : [],
     manage ? retiredSafetyDevices(s.ctx, est.id) : [],
     manage ? workGear(s.ctx, est.id, today) : [],
     manage ? supplierVigilance(s.ctx, est.id, today) : null,
@@ -813,6 +815,8 @@ export default async function SafetyPage({
     name: `${p.first} ${p.last}${left.has(p.id) ? " (contrat terminé)" : ""}`,
   }));
   const names = everyone.filter((p) => !left.has(p.id));
+  // Prêtés ou mutés : ils ont travaillé ici, leur accident s'y inscrit (C06-383).
+  const injured = [...everyone, ...guests.map((p) => ({ id: p.id, name: `${p.first} ${p.last} (autre restaurant)` }))];
   return (
     <AdminShell
       path="/administratif/securite"
@@ -876,7 +880,7 @@ export default async function SafetyPage({
           </div>
           <div className="min-w-0">
             {r.accidents && (
-              <PeopleProvider people={everyone}>
+              <PeopleProvider people={injured}>
                 <AccidentsCard
                   accidents={r.accidents}
                   toErase={r.accidentsToErase}

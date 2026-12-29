@@ -27,3 +27,8 @@ export async function reclasserAvisPaiement(
     .set({ baselineEstablishments: sql`array_remove(${T.baselineEstablishments}, ${establishmentId}::uuid)` })
     .where(eq(T.organizationId, organizationId));
 }
+
+/** Au-delà de ce silence de Pennylane, on ne sait plus quel jour les factures ont été payées. */
+export const LECTURE_ANCIENNE_JOURS = 7;
+export const lectureTropAncienne = (at: Date, now: Date) =>
+  now.getTime() - at.getTime() > LECTURE_ANCIENNE_JOURS * 86_400_000;
