@@ -6,7 +6,7 @@ import { equipmentSheet } from "@/lib/services/compliance/maintenance";
 import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { equipmentInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { isPremises } from "@/lib/maintenance/rules";
-import { dayWords } from "@/lib/maintenance/passage";
+import { dayWords, pastVisitText } from "@/lib/maintenance/passage";
 import { otherEquipment } from "@/lib/services/compliance/maintenance-visite";
 import { INTERVENTION_KINDS, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
@@ -169,7 +169,7 @@ export function ServiceCard({
   return (
     <Card className="min-w-0" data-equipment-sheet>
       <CardTitle>Entretien</CardTitle>
-      <ServiceLines sheet={sheet} visit={visit} partnerGone={partnerGone} today={today} costs={costs} />
+      <ServiceLines sheet={sheet} visit={visit} partnerGone={partnerGone} today={today} costs={costs} manage={manage} />
       {manage && <ServiceForms e={e} visit={visit} today={today} canRetire={canRetire} />}
     </Card>
   );
@@ -181,12 +181,14 @@ function ServiceLines({
   partnerGone,
   today,
   costs,
+  manage,
 }: {
   sheet: Sheet;
   visit: string | null;
   partnerGone: string | null;
   today: string;
   costs: boolean;
+  manage: boolean;
 }) {
   const e = sheet.equipment;
   const retired = e.archivedAt;
@@ -210,7 +212,7 @@ function ServiceLines({
         <Line label="Rendez-vous">
           <span data-planned-visit={visit}>
             {dayWords(visit)}
-            {visit < today && ", passage à noter"}
+            {visit < today && `, passage ${pastVisitText(manage)}`}
           </span>
         </Line>
       )}

@@ -47,6 +47,19 @@ const FEU_EN_CUISINE: Definition = {
   },
 };
 
+/** Le feu d'hier : ce qui reste à faire, et non les gestes d'un feu en cours (C06-449). */
+const FEU_PASSE: Definition = {
+  titre: "Après un départ de feu",
+  texte:
+    "S'il reste de la fumée ou de la chaleur, sortez et appelez le 18 ou le 112. Sinon, ne rallumez pas l'appareil touché avant le passage d'un technicien, et faites contrôler la hotte et l'électricité autour. Faites recharger ou remplacer chaque extincteur utilisé, même un peu. Prévenez votre assurance : au moins cinq jours ouvrés pour déclarer, votre contrat dit le délai exact. Gardez les objets abîmés et prenez des photos avant de ranger. Si quelqu'un a été blessé, déclarez l'accident. Notez le feu dans le registre de sécurité et relisez votre document unique.",
+  source: {
+    label: "Justice.fr, déclarer un incendie à son assurance",
+    url: "https://www.justice.fr/fiche/assurance-habitation-risque-incendie-explosion",
+  },
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+
 const FEU_DE_POUBELLE: Definition = {
   titre: "Un feu de poubelle",
   texte:
@@ -875,6 +888,32 @@ const URGENCES: readonly RegleDite[] = [
       certitude: "partielle",
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
+  },
+  // « On a eu un feu hier et ça fume encore » : il n'est pas fini, et la phrase entière compte (C06-449).
+  {
+    si: [
+      mots("(?:depart|debut) (?:de |d )(?:feu|incendie)|feu|incendie"),
+      mots("hier|semaine derniere|l autre jour|cette nuit|ce matin"),
+      mots(
+        "(?:fume(?:nt)?|chaud|brule|fumee) (?:encore|toujours)|(?:encore|toujours) (?:de la |des )?(?:fumee|flammes?|chaud|braises?)|ca fume|a repris|reprend",
+      ),
+    ],
+    sauf: mots(PAS_UN_INCENDIE),
+    dit: FEU_QUI_RESISTE,
+  },
+  // « On a eu un départ de feu hier » recevait les gestes d'un feu en cours (C06-449). Le moindre doute garde l'urgence.
+  {
+    si: [
+      mots("(?:depart|debut) (?:de |d )(?:feu|incendie)|feu|incendie"),
+      mots("a (?:\\w+ )?eu|y a eu|avons eu|ai eu|a pris feu|a brule|s est declaree?"),
+      mots(
+        "(?:avant )?hier|(?:la )?semaine derniere|(?:le )?mois dernier|l autre jour|il y a \\w+ (?:jours?|semaines?|mois)",
+      ),
+    ],
+    sauf: mots(
+      `encore|toujours|maintenant|en ce moment|fume(?:nt)?|fumee|flammes?|odeur|sent|repris|reprend|${PAS_UN_INCENDIE}`,
+    ),
+    dit: FEU_PASSE,
   },
   // « On a eu un départ de feu », puis « c'est éteint » : il peut repartir, et rien ne se rallume avant contrôle.
   {
