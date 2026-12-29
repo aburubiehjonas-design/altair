@@ -2,7 +2,6 @@
 
 v0.3353.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 v0.3357.0 : l'aide explique les étiquettes d'état (« Sans commande », « Non fiable », « En échec »), audit 360°, chantier 17, tours 213 à 215.
-v0.24100.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 v0.3332.0 : Google, tours 123 à 125 de l'audit (les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291)).
 v0.3337.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 v0.3342.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).

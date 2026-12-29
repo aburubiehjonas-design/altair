@@ -4,7 +4,6 @@
 
 - [x] v0.3353.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 - [x] v0.3357.0 : l'aide explique les étiquettes d'état (« Sans commande », « Non fiable », « En échec »), audit 360°, chantier 17, tours 213 à 215.
-- [x] v0.24100.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 - [x] v0.3337.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 - [x] v0.3342.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
 - [x] v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
@@ -1116,7 +1115,7 @@
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
 - [x] Chantier appli Planning, tours 174 à 176 (v0.3356) : fichiers du comptable complets et additionnables, « Mes heures » dit ce que la paie compte.
-- [x] Chantier appli Planning, tours 171 à 173 (v0.22900) : deux personnes sur le même shift, « Annuler » limité à son propre geste, envois répétés après une coupure, copie hors ligne relue au retour du réseau.
+- [x] Chantier appli Planning, tours 171 à 173 (v0.3355) : deux personnes sur le même shift, « Annuler » limité à son propre geste, envois répétés après une coupure, copie hors ligne relue au retour du réseau.
 - [x] Chantier appli Planning, tours 168 à 170 (v0.3346) : fériés travaillés et repos de nuit montrés au salarié, 1er mai après minuit signalé.
 - [x] Chantier appli Planning, tours 165 à 167 (v0.3335) : plusieurs contrats ou restaurants, heures complémentaires et supplémentaires dans « Mes heures ».
 - [x] Chantier appli Planning, tours 162 à 164 (v0.3321) : demande refusée puis accordée, absence saisie après coup annoncée, soldes et heures vérifiés.
