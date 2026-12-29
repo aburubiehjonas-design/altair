@@ -68,7 +68,7 @@ export function SessionWatch({ owner }: { owner: string }) {
     <div
       role="alert"
       data-session-watch={etat}
-      className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-[70] flex justify-center p-3 print:hidden"
+      className="fixed inset-x-0 top-[var(--encoche-haut,env(safe-area-inset-top))] z-[70] flex justify-center p-3 print:hidden"
     >
       <div className="flex w-full max-w-xl flex-wrap items-center gap-3 rounded-2xl border border-warning/40 bg-surface px-4 py-3 text-sm text-fg shadow-float">
         <TriangleAlert className="h-5 w-5 shrink-0 text-warning" aria-hidden />

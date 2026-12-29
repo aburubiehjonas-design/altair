@@ -77,7 +77,11 @@ const NOTED = [
   // CA06, contre-audit des tours 225 à 228 : sept constats courants restaient sans proposition (C06-433).
   new RegExp(`\\b${DEFECT} (?:toujours |encore )?non (?:encore )?${FIXED}\\b`),
   new RegExp(
-    `${NOT_SEEN}\\bn(?:e |')(?:s'|se )?(?:allume|allument|fonctionne|fonctionnent|ouvre|ouvrent|ferme|ferment|declenche|declenchent|demarre|demarrent) (?:pas|plus)\\b`,
+    `${NOT_SEEN}\\bn(?:e |')(?:s'|se )?(?:allume|allument|fonctionne|fonctionnent|ouvre|ouvrent|ferme|ferment|declenche|declenchent|demarre|demarrent) (?:pas|plus)\\b(?! (?:[a-z]+ ){0,3}intempestiv)`,
+  ),
+  // « Courroie usée à changer », « joint à remplacer » ; pas l'en-tête « Pièces à remplacer : » d'un formulaire (C06-437).
+  new RegExp(
+    `${NOT_SEEN}\\b(?!pieces?\\b)[a-z]{3,},? a (?:changer|remplacer|reparer)\\b(?! ?[:=☐□]| (?:en|avant|le|tous|toutes|chaque|pour|si)\\b)`,
   ),
   new RegExp(`${NOT_SEEN}\\b(?:n'est|ne sont) (?:pas|plus) (?:fonctionnel(?:le)?s?|operationnel(?:le)?s?|en etat)\\b`),
   new RegExp(
