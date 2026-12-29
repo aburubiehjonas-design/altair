@@ -1,6 +1,7 @@
+import { derniersPassages } from "@/lib/db/dernier-passage";
 import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { serviceDayIs } from "@/lib/db/service-day";
-import { and, eq, sql, inArray, isNull, asc, desc } from "drizzle-orm";
+import { and, eq, sql, inArray, isNull, asc } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -496,22 +497,10 @@ export async function cleaningPlan(
   const r = schema.cleaningRecords;
   const today = serviceDay(opts.now ?? new Date());
   const nowHHMM = serviceHHMM(opts.now ?? new Date());
-  const last = tasks.length
-    ? await dbx
-        .selectDistinctOn([r.taskId], { id: r.taskId, doneAt: r.doneAt, by: schema.users.displayName })
-        .from(r)
-        .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
-        .where(
-          and(
-            inArray(
-              r.taskId,
-              tasks.map((t) => t.id),
-            ),
-            isNull(r.cancelledAt),
-          ),
-        )
-        .orderBy(r.taskId, desc(r.doneAt))
-    : [];
+  const last = await derniersPassages(
+    dbx,
+    tasks.map((t) => t.id),
+  );
   const counts = tasks.length
     ? await dbx
         .select({ id: r.taskId, n: sql<number>`count(*)::int` })
@@ -546,7 +535,7 @@ export async function cleaningPlan(
       .filter((t) => t.zoneId === zone.id)
       .map((t): PlanTask => {
         const x = l.get(t.id);
-        const lastDoneAt = x ? new Date(x.doneAt) : null;
+        const lastDoneAt = x?.doneAt ?? null;
         const lastAt = lastDoneAt ? `${serviceDay(lastDoneAt)} ${serviceHHMM(lastDoneAt)}` : null;
         const due = !t.archivedAt && cleaningDueNow(t.frequency, lastAt, today, nowHHMM, evening);
         const limit = cleaningDueBy(

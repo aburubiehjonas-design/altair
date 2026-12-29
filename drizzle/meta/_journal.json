@@ -2276,6 +2276,13 @@
       "when": 1798439918819,
       "tag": "0327_produit_fini_ou_jete",
       "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1798512048914,
+      "tag": "0328_lectures_longue_duree",
+      "breakpoints": true
     }
   ]
 }

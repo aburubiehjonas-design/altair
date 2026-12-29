@@ -11,6 +11,7 @@ Restaurants fictifs (`is_demo = true`), 20 salariés chacun, un compte par rôle
    `DATABASE_URL=… npx tsx loadtest/planificateur.ts 10:05 2` mesure chaque tâche de fond (durée, nombre de requêtes), réseau coupé.
    Passer `is_demo` à false sur les copies avant : plusieurs tâches ignorent les restaurants de démonstration.
 7. Un seul très gros restaurant : `loadtest/gros-restaurant.sql` (trois ans d'historique, ~1 minute, usage en tête du fichier).
+   Le même essai pour la cuisine, l'équipe, les achats et le journal : `loadtest/annees-historique.sql` (C12-341).
 ## L'essai de capacité en une commande (C12-333, 28/12/2026)
 `loadtest/capacite.sh rythme | rupture | endurance` : démarre la version construite comme sur le serveur (3 copies, premières
 pages déjà ouvertes), charge, affiche le bilan, arrête tout. Lancé en administrateur, il enferme
