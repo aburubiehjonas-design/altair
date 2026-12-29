@@ -1,5 +1,6 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { signalApres } from "@/lib/web/demande-json";
 import { QUESTION_MS, VEILLE_MS, etatDuCompte } from "@/lib/web/compte-ferme";
 
@@ -10,20 +11,30 @@ import { QUESTION_MS, VEILLE_MS, etatDuCompte } from "@/lib/web/compte-ferme";
  * copies gardées. Une saisie en cours reste : l'envoi a son propre message (`RefusalNotice`).
  */
 export function ClosedAccount({ owner }: { owner: string }) {
+  const page = usePathname();
+  const saisie = useRef(false);
+  // Une lettre tapée dans une recherche ne coupe la surveillance que sur sa page (tour 225).
+  useEffect(() => {
+    saisie.current = false;
+  }, [page]);
   useEffect(() => {
     let vu = Date.now();
-    let saisie = false;
     const demander = async () => {
-      if (document.visibilityState !== "visible" || !navigator.onLine || saisie || Date.now() - vu < QUESTION_MS)
+      if (
+        document.visibilityState !== "visible" ||
+        !navigator.onLine ||
+        saisie.current ||
+        Date.now() - vu < QUESTION_MS
+      )
         return;
       vu = Date.now();
-      if ((await etatDuCompte(owner, signalApres(5000))) === "ferme" && !saisie) window.location.reload();
+      if ((await etatDuCompte(owner, signalApres(5000))) === "ferme" && !saisie.current) window.location.reload();
     };
     const taper = () => {
-      saisie = true;
+      saisie.current = true;
     };
     const fini = () => {
-      saisie = false;
+      saisie.current = false;
     };
     const go = () => void demander();
     const veille = setInterval(go, VEILLE_MS);
