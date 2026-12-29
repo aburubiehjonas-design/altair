@@ -169,6 +169,49 @@ export const objectif: Reponseur = async (d) => {
   });
 };
 
+type Rentabilite = Awaited<ReturnType<typeof profitability>>;
+
+/** « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert. */
+async function seuilEnCouverts(
+  d: Demande,
+  p: PeriodeLue,
+  s: Rentabilite["breakEven"],
+  result: Rentabilite["result"],
+  parJour: Money | null,
+) {
+  // « Avec un ticket à 45 € » : ce ticket TTC à la place du ticket actuel, le seuil en euros ne change pas.
+  const vise =
+    /(?<= |^)(?:tickets?|paniers?)(?: moyens?)? (?:\w+ ){0,3}?(\d{1,4}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/.exec(
+      d.texte,
+    );
+  const actuel = vise ? (await ventes(d, p.period)).ticket : null;
+  const change =
+    vise && actuel && !absent(actuel) ? toDecimal(vise[1]!.replace(",", ".")).div(toDecimal(actuel.value!)) : null;
+  const servis = result.covers.value === null ? null : toDecimal(result.covers.value);
+  const parCouvert =
+    servis?.gt(0) &&
+    !absent(result.revenueHt) &&
+    (vise || /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte))
+      ? toDecimal(result.revenueHt.value!)
+          .div(servis)
+          .times(change ?? 1)
+      : null;
+  const nombre = (ventesHt: D) =>
+    ventesHt
+      .div(parCouvert!)
+      .toDecimalPlaces(0, D.ROUND_UP)
+      .toString()
+      .replace(/\B(?=(\d{3})+$)/g, " ");
+  return parCouvert?.gt(0)
+    ? `${change ? `Avec un ticket moyen de ${formatEUR(Money.of(vise![1]!.replace(",", ".")))} TTC (${valeur(actuel!)} aujourd'hui) : ` : ""}${
+        parJour ? `environ ${nombre(parJour.amount)} couverts par jour, soit ` : "environ "
+      }${nombre(toDecimal(s.breakEvenRevenue.value!))} couverts sur la période, à ${formatEUR(Money.of(parCouvert.toFixed(2)))} HT chacun en moyenne. `.replace(
+        /^e/,
+        "E",
+      )
+    : "";
+}
+
 export const seuil: Reponseur = async (d) => {
   // Les charges se comptent au mois : le seuil d'un seul jour est celui du mois, réparti sur ses jours.
   const unJour = d.periode?.nature === "jour";
@@ -189,39 +232,7 @@ export const seuil: Reponseur = async (d) => {
     connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
-  // « Avec un ticket à 45 € » : ce ticket TTC à la place du ticket actuel, le seuil en euros ne change pas.
-  const vise =
-    /(?<= |^)(?:tickets?|paniers?)(?: moyens?)? (?:\w+ ){0,3}?(\d{1,4}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/.exec(
-      d.texte,
-    );
-  const actuel = vise && connu ? (await ventes(d, p.period)).ticket : null;
-  const change =
-    vise && actuel && !absent(actuel) ? toDecimal(vise[1]!.replace(",", ".")).div(toDecimal(actuel.value!)) : null;
-  // « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert.
-  const servis = result.covers.value === null ? null : toDecimal(result.covers.value);
-  const parCouvert =
-    connu &&
-    servis?.gt(0) &&
-    !absent(result.revenueHt) &&
-    (vise || /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte))
-      ? toDecimal(result.revenueHt.value!)
-          .div(servis)
-          .times(change ?? 1)
-      : null;
-  const nombre = (ventesHt: D) =>
-    ventesHt
-      .div(parCouvert!)
-      .toDecimalPlaces(0, D.ROUND_UP)
-      .toString()
-      .replace(/\B(?=(\d{3})+$)/g, " ");
-  const enCouverts = parCouvert?.gt(0)
-    ? `${change ? `Avec un ticket moyen de ${formatEUR(Money.of(vise![1]!.replace(",", ".")))} TTC (${valeur(actuel!)} aujourd'hui) : ` : ""}${
-        parJour ? `environ ${nombre(parJour.amount)} couverts par jour, soit ` : "environ "
-      }${nombre(toDecimal(s.breakEvenRevenue.value!))} couverts sur la période, à ${formatEUR(Money.of(parCouvert.toFixed(2)))} HT chacun en moyenne. `.replace(
-        /^e/,
-        "E",
-      )
-    : "";
+  const enCouverts = connu ? await seuilEnCouverts(d, p, s, result, parJour) : "";
   // « Seuil d'octobre par rapport à novembre » : l'autre seuil, à côté (C19-465).
   const autre =
     d.contre && connu && !unJour

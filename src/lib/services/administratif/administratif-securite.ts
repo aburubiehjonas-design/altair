@@ -100,6 +100,36 @@ const noteHref = (establishmentId: string, topic: string) =>
 /** Plusieurs points : la liste entière, en tête du registre. Le dossier de la commission n'en montrait presque aucun (C06-173). */
 const todoHref = (establishmentId: string) => `/administratif/securite?e=${establishmentId}#a-faire`;
 
+const stopReminder = (
+  stop: Awaited<ReturnType<typeof stopsToDeclare>>[number],
+  establishmentId: string,
+): SafetyReminder => ({
+  key: "declarer",
+  label: "Accident avec arrêt : à déclarer sous 48 h",
+  detail: stop.late
+    ? `délai terminé le ${fr(stop.by.date)} : déclarez-le sans attendre, puis notez-le comme déclaré`
+    : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
+  late: true,
+  date: null,
+  href: `/administratif/securite?e=${establishmentId}#a-declarer`,
+  action: "Voir",
+});
+
+const registerReminder = (
+  x: Awaited<ReturnType<typeof registerOverdue>>[number],
+  establishmentId: string,
+): SafetyReminder => ({
+  key: `registre-${x.key}`,
+  label: x.dueOn
+    ? `${x.label} : ${x.soon ? "à prévoir" : "à refaire"}`
+    : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
+  detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
+  late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
+  date: x.dueOn,
+  href: noteHref(establishmentId, x.topic),
+  action: "Noter",
+});
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -128,31 +158,10 @@ async function remindersOf(
   );
   // Seul point qui se compte en heures : toujours en premier. Ni nom ni date, comme pour le document unique (C06-151).
   const stop = stops.find((s) => !s.declared);
-  if (stop)
-    out.unshift({
-      key: "declarer",
-      label: "Accident avec arrêt : à déclarer sous 48 h",
-      detail: stop.late
-        ? `délai terminé le ${fr(stop.by.date)} : déclarez-le sans attendre, puis notez-le comme déclaré`
-        : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
-      late: true,
-      date: null,
-      href: `/administratif/securite?e=${establishmentId}#a-declarer`,
-      action: "Voir",
-    });
+  if (stop) out.unshift(stopReminder(stop, establishmentId));
   // Ce qui est à prévoir passe après ce qui est en retard ou à reprendre.
   for (const x of [...register].sort((a, b) => Number(a.soon) - Number(b.soon)))
-    out.push({
-      key: `registre-${x.key}`,
-      label: x.dueOn
-        ? `${x.label} : ${x.soon ? "à prévoir" : "à refaire"}`
-        : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
-      detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
-      late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
-      date: x.dueOn,
-      href: noteHref(establishmentId, x.topic),
-      action: "Noter",
-    });
+    out.push(registerReminder(x, establishmentId));
   // Un rapport déposé sans date ne crée pas de ligne : la pièce « Documents » le signale déjà.
   for (const x of unchecked.filter((x) => !docs.some((d) => x.checklistCode === slotOf(d.checklistCode))))
     out.push({
@@ -382,9 +391,9 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           ),
           // Plus rien à suivre, tout a été retiré : son rappel non lu est à éteindre (C16-323).
           inArray(E.id, restaurantsRappeles(waiting, "securite")),
-          // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
+          // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR, et que le blessé a pu quitter.
           has(
-            sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
+            sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.organization_id = ${E.organizationId} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
           ),
         ),
       ),

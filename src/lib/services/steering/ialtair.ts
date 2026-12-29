@@ -67,13 +67,59 @@ const nombreVendu = (texte: string) => {
   return lu ? typedNumber(lu, "") : null;
 };
 
-export async function repondre(
+/** « Je vends plus de vin que de bière ? » : les ventes de chacun, et lequel passe devant. */
+async function lequelSeVendLeMieux(
+  ctx: AccessContext,
+  [a, b, quand]: NonNullable<ReturnType<typeof deuxProduits>>,
+  vue: Vue,
+  now: Date,
+): Promise<Reponse | null> {
+  const lus = [];
+  for (const nom of [a, b]) lus.push(await repondre(ctx, `ventes de ${nom} ${quand}`.trim(), vue, null, now));
+  const [x, y] = lus.map((r) => r.blocs[0]!);
+  if (x!.sujet === "ca" && y!.sujet === "ca") {
+    const [u, v] = [x!, y!].map((k) => k.chiffres?.find((c) => c.figure.unit === "EUR")?.figure.value ?? null);
+    const ecart = u && v ? toDecimal(u).comparedTo(toDecimal(v)) : null;
+    const tete = ecart ? `Le plus vendu en euros : ${accentuer(ecart > 0 ? a : b)}. ` : "";
+    // Le plus vendu en nombre n'est pas toujours celui qui rapporte le plus : le dire quand les deux diffèrent.
+    const [m, n] = [x!, y!].map((k) => nombreVendu(k.texte));
+    const compte = m && n ? toDecimal(m).comparedTo(toDecimal(n)) : 0;
+    const autre = ecart && compte && ecart > 0 !== compte > 0 ? `En nombre : ${accentuer(compte > 0 ? a : b)}. ` : "";
+    return {
+      ...lus[0]!,
+      blocs: [{ ...x!, texte: `${tete}${autre}${m ? `${majuscule(accentuer(a))} : ` : ""}${x!.texte}` }, y!],
+    };
+  }
+  return null;
+}
+
+/** La question de sécurité relue, avec l'établissement nommé ; `null` si ce n'en est pas une. */
+async function securiteDuSite(ctx: AccessContext, texteSite: string) {
+  // « Et la sécurité, on en est où ? », « combien de risques on a ? » : les mots du registre, et l'établissement nommé (C06-365).
+  // « La sécurité à Cantine Fictive ? » : la phrase se lit aussi sans ce nom (C06-370).
+  const seule = securiteDite(texteSite);
+  if (!seule && !/(?<= |^)(?:securite|hotte)(?= |$)/.test(texteSite)) return null;
+  const lieu = (await listEstablishments(ctx))
+    .map((r) => normaliser(r.e.name))
+    .find((n) => n && ` ${texteSite} `.includes(` ${n} `) && !seule?.includes(n));
+  const sansLieu = lieu
+    ? ` ${texteSite} `
+        .replace(` ${lieu} `, " ")
+        .replace(/ (?:a|au|de|du|chez|pour) (?=(?:date|remonte) | $|$)/, " ")
+        .trim()
+    : null;
+  const dite = seule ?? (sansLieu ? securiteDite(sansLieu) : null);
+  return dite && lieu ? `${dite} a ${lieu}` : dite;
+}
+
+/** Une question dictée, une suite du même registre ou deux questions en une : elle est reposée en entier. */
+async function reposee(
   ctx: AccessContext,
   brut: string,
   vue: Vue,
-  avant: Contexte | null = null,
-  now: Date = new Date(),
-): Promise<Reponse> {
+  avant: Contexte | null,
+  now: Date,
+): Promise<Reponse | null> {
   // « Ya quoi a jeter », « dlc creme » : la question dictée est écrite en entier avant d'être lue.
   const clair = enClair(normaliser(brut), brut.includes("?"));
   if (clair) return repondre(ctx, clair, vue, avant, now);
@@ -92,23 +138,8 @@ export async function repondre(
   // « Et la hotte ? » après « quels contrôles sont en retard ? », « et s'il est allergique ? » après une piqûre (C06-357).
   const securite = suiteSecurite(normaliser(brut), avant?.derniere ?? avant?.question);
   if (securite) return repondre(ctx, securite, vue, avant, now);
-  // « Et la sécurité, on en est où ? », « combien de risques on a ? » : les mots du registre, et l'établissement nommé (C06-365).
-  // « La sécurité à Cantine Fictive ? » : la phrase se lit aussi sans ce nom (C06-370).
-  const texteSite = normaliser(brut);
-  const seule = securiteDite(texteSite);
-  if (seule || /(?<= |^)(?:securite|hotte)(?= |$)/.test(texteSite)) {
-    const lieu = (await listEstablishments(ctx))
-      .map((r) => normaliser(r.e.name))
-      .find((n) => n && ` ${texteSite} `.includes(` ${n} `) && !seule?.includes(n));
-    const sansLieu = lieu
-      ? ` ${texteSite} `
-          .replace(` ${lieu} `, " ")
-          .replace(/ (?:a|au|de|du|chez|pour) (?=(?:date|remonte) | $|$)/, " ")
-          .trim()
-      : null;
-    const dite = seule ?? (sansLieu ? securiteDite(sansLieu) : null);
-    if (dite) return repondre(ctx, lieu ? `${dite} a ${lieu}` : dite, vue, null, now);
-  }
+  const dite = await securiteDuSite(ctx, normaliser(brut));
+  if (dite) return repondre(ctx, dite, vue, null, now);
   // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
   const aExpliquer = calculNomme(normaliser(brut));
   if (aExpliquer && !definir(normaliser(brut))) {
@@ -116,27 +147,9 @@ export async function repondre(
     if (lu.contexte?.sujets.length && !lu.contexte.refus)
       return repondre(ctx, "comment tu calcules", vue, lu.contexte, now);
   }
-  // « Je vends plus de vin que de bière ? » : les ventes de chacun, et lequel passe devant.
   const paireDeProduits = deuxProduits(normaliser(brut));
-  if (paireDeProduits) {
-    const [a, b, quand] = paireDeProduits;
-    const lus = [];
-    for (const nom of [a, b]) lus.push(await repondre(ctx, `ventes de ${nom} ${quand}`.trim(), vue, null, now));
-    const [x, y] = lus.map((r) => r.blocs[0]!);
-    if (x!.sujet === "ca" && y!.sujet === "ca") {
-      const [u, v] = [x!, y!].map((k) => k.chiffres?.find((c) => c.figure.unit === "EUR")?.figure.value ?? null);
-      const ecart = u && v ? toDecimal(u).comparedTo(toDecimal(v)) : null;
-      const tete = ecart ? `Le plus vendu en euros : ${accentuer(ecart > 0 ? a : b)}. ` : "";
-      // Le plus vendu en nombre n'est pas toujours celui qui rapporte le plus : le dire quand les deux diffèrent.
-      const [m, n] = [x!, y!].map((k) => nombreVendu(k.texte));
-      const compte = m && n ? toDecimal(m).comparedTo(toDecimal(n)) : 0;
-      const autre = ecart && compte && ecart > 0 !== compte > 0 ? `En nombre : ${accentuer(compte > 0 ? a : b)}. ` : "";
-      return {
-        ...lus[0]!,
-        blocs: [{ ...x!, texte: `${tete}${autre}${m ? `${majuscule(accentuer(a))} : ` : ""}${x!.texte}` }, y!],
-      };
-    }
-  }
+  const deux = paireDeProduits ? await lequelSeVendLeMieux(ctx, paireDeProduits, vue, now) : null;
+  if (deux) return deux;
   // « Combien d'argent entre et sort cette semaine ? » : les deux sens, chacun avec sa prévision.
   const flux = entreesEtSorties(normaliser(brut));
   if (flux !== null) {
@@ -144,6 +157,18 @@ export async function repondre(
     const sorties = await repondre(ctx, `sorties d argent prevues ${flux}`.trim(), vue, null, now);
     return { ...sorties, blocs: [...entrees.blocs, ...sorties.blocs] };
   }
+  return null;
+}
+
+export async function repondre(
+  ctx: AccessContext,
+  brut: string,
+  vue: Vue,
+  avant: Contexte | null = null,
+  now: Date = new Date(),
+): Promise<Reponse> {
+  const relue = await reposee(ctx, brut, vue, avant, now);
+  if (relue) return relue;
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   // « Et Café Démo ? » après « quels écarts restent à traiter ? » : le même registre HACCP, dans l'autre établissement.

@@ -268,6 +268,25 @@ export async function postWarningsUnchecked(
   return out;
 }
 
+function momentIdea(
+  m: ReturnType<typeof seasonalMoments>[number],
+  today: string,
+  closed: boolean,
+  name: string,
+  program: (key: string) => string,
+): ContentIdea {
+  const on = m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : "";
+  return {
+    key: `moment:${m.code}`,
+    kind: "moment",
+    title: `Annoncer ${m.label}`,
+    detail: `${m.hint}${on}${closed ? " Vous êtes fermé ce jour-là d'après vos horaires." : ""}`,
+    href: program(`moment:${m.code}`),
+    caption: ideaCaption({ kind: "moment", hint: m.hint }, name),
+    mediaId: null,
+  };
+}
+
 /** Horaires conseillés et idées de contenu d'un établissement. */
 export async function socialInsights(
   ctx: AccessContext,
@@ -314,15 +333,8 @@ export async function socialInsights(
   ]);
   for (const m of seasonalMoments(today)) {
     if (recentKeys.has(repeatKey(m.label)) || recent.some((p) => momentIn(p.spoken, m.code))) continue;
-    ideas.push({
-      key: `moment:${m.code}`,
-      kind: "moment",
-      title: `Annoncer ${m.label}`,
-      detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}${(shut.includes(m.day) && !isPeriod(m.code)) || momentOnRestDay(m, usual) ? " Vous êtes fermé ce jour-là d'après vos horaires." : ""}`,
-      href: program(`moment:${m.code}`),
-      caption: ideaCaption({ kind: "moment", hint: m.hint }, e.name),
-      mediaId: null,
-    });
+    const closed = (shut.includes(m.day) && !isPeriod(m.code)) || momentOnRestDay(m, usual);
+    ideas.push(momentIdea(m, today, closed, e.name, program));
   }
 
   // Plats les plus vendus sur 30 jours, pas publiés récemment ; fiche avec photo d'abord.

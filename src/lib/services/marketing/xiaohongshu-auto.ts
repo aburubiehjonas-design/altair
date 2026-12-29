@@ -13,6 +13,8 @@ import {
   closedDays,
   dishRetired,
   DISH_RETIRED,
+  LISTING_CLOSED,
+  listingClosed,
 } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -135,7 +137,9 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     today = parisDay(now);
   const profile: XhsProfile = { ...DEFAULTS, ...f, linked: true };
   const facts = await loadFacts(org, est, profile, now, dbx);
-  const open = (d: string) => !facts.closedDays.includes(d);
+  // Fiche Google marquée fermée : aucun jour ne se prête à une invitation à venir (C21-282).
+  const shut = !!(await listingClosed(org, est, dbx));
+  const open = (d: string) => !shut && !facts.closedDays.includes(d);
   const taken = new Set(
     (
       await dbx
@@ -392,6 +396,8 @@ async function changedSince(
 ): Promise<string | null> {
   if (p.source === "manuel" || p.approvedBy) return null;
   if (await photoRemoved(p.org, p.mediaIds, dbx)) return PHOTO_REMOVED;
+  const shut = await listingClosed(p.org, p.est, dbx);
+  if (shut === "definitif" || (shut && p.source !== "fermeture")) return LISTING_CLOSED;
   const today = parisDay(now);
   const closed = await closedDays(p.org, p.est, today, addDaysIso(today, 30), dbx);
   if (p.source === "fermeture") {
@@ -517,9 +523,11 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
                     ? "dish"
                     : why === GONE_FROM_INSTAGRAM
                       ? "instagram"
-                      : [MENU_GONE, PRICE_CHANGED, PLACE_CHANGED].includes(why)
-                        ? "facts"
-                        : "calendar",
+                      : why === LISTING_CLOSED
+                        ? "listing"
+                        : [MENU_GONE, PRICE_CHANGED, PLACE_CHANGED].includes(why)
+                          ? "facts"
+                          : "calendar",
             },
           });
           await notify(tx, p.org, await managers(p.org, p.est, tx), {

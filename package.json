@@ -97,7 +97,8 @@
   "packageManager": "pnpm@10.28.0",
   "pnpm": {
     "patchedDependencies": {
-      "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch"
+      "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch",
+      "next@16.5.3": "patches/next@16.5.3.patch"
     },
     "onlyBuiltDependencies": [
       "esbuild"

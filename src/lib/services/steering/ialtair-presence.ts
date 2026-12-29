@@ -132,6 +132,30 @@ export async function personnesDites(
   return { texte: relu, lus, cites, inconnu, absents } satisfies Personnes;
 }
 
+/** La période demandée ; sinon les douze mois à venir, ou passés pour des jours déjà pris. */
+function periodeDesAbsences(d: Demande, compte: boolean, passe: boolean): PeriodeLue {
+  const venir = passe
+    ? { from: addDaysIso(d.today, -365), to: d.today }
+    : { from: d.today, to: addDaysIso(d.today, 365) };
+  return d.periode
+    ? {
+        ...d.periode,
+        period:
+          compte && d.periode.entiere.from <= d.today && d.periode.entiere.to > d.today
+            ? { from: d.periode.entiere.from, to: d.today }
+            : d.periode.entiere,
+        enCours: false,
+      }
+    : {
+        nature: "plage",
+        period: venir,
+        entiere: venir,
+        enCours: false,
+        dit: passe ? "les douze derniers mois" : "les douze mois à venir",
+        parDefaut: false,
+      };
+}
+
 /** « Quand est-ce que Lou est en congé ? » : les dates de cette personne, sur les douze mois à venir sans autre période. */
 export async function absencesDe(d: Demande): Promise<Bloc | null> {
   const equipe = await listEmployees(d.ctx, d.ids);
@@ -156,26 +180,7 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
     });
   if (!cites.length) return null;
   const passe = compte || DEJA_FAIT.test(ecrit) || DEJA_FAIT.test(d.texte);
-  const venir = passe
-    ? { from: addDaysIso(d.today, -365), to: d.today }
-    : { from: d.today, to: addDaysIso(d.today, 365) };
-  const p: PeriodeLue = d.periode
-    ? {
-        ...d.periode,
-        period:
-          compte && d.periode.entiere.from <= d.today && d.periode.entiere.to > d.today
-            ? { from: d.periode.entiere.from, to: d.today }
-            : d.periode.entiere,
-        enCours: false,
-      }
-    : {
-        nature: "plage",
-        period: venir,
-        entiere: venir,
-        enCours: false,
-        dit: passe ? "les douze derniers mois" : "les douze mois à venir",
-        parDefaut: false,
-      };
+  const p = periodeDesAbsences(d, compte, passe);
   const A = schema.planningAbsences;
   const toutes = await db
     .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
@@ -1035,6 +1040,53 @@ export const coutHoraire: Reponseur = async (d) => {
   });
 };
 
+/** Les personnes comptées : celles nommées, sinon le poste ou l'équipe de la question, sinon tout le monde. */
+function quiCompter(d: Demande, fiches: Awaited<ReturnType<typeof listEmployees>>, cites: Fiche[], nom: string | null) {
+  const tous = fiches.map((x) => x.employee);
+  // « Quel serveur a fait le plus d'heures ? », « en cuisine » : ce poste ou cette équipe seulement.
+  const posteLu = cites.length || nom ? null : posteNomme(d.texte);
+  // « Quel serveur », « quel cuisinier » : toute l'équipe, car un chef de rang sert et un chef de partie cuisine aussi.
+  const metier = posteLu?.startsWith("serveu") ? "salle" : posteLu?.startsWith("cuisini") ? "cuisine" : null;
+  const deLEquipe = metier && tous.some((e) => correspond(e.team, metier)) ? metier : null;
+  const poste = deLEquipe ? null : posteLu,
+    lieu = deLEquipe ?? (cites.length || nom ? null : lieuDemande(d.texte));
+  const duGroupe = fiches
+    .filter(
+      (x) =>
+        (!poste || estCePoste(poste, normaliser(x.contract?.position ?? ""))) &&
+        (!lieu || correspond(x.employee.team, lieu)),
+    )
+    .map((x) => x.employee);
+  const groupe = poste ?? (lieu ? `équipe ${lieu}` : null);
+  const equipe = cites.length || nom ? cites : poste || lieu ? duGroupe : tous;
+  return { groupe, equipe };
+}
+
+/** « Combien de dimanches a travaillé Lou ? » : ces jours-là, comptés un par un. */
+function joursDeLaSemaine(lu: string, equipe: { nom: string; jours: { date: string }[] }[]) {
+  const comptes = equipe
+    .map(({ nom, jours }) => ({ nom, tous: jours.length, n: jours.filter((j) => nomJour(j.date) === lu).length }))
+    .sort((a, b) => b.n - a.n);
+  const seul = comptes.length === 1 ? comptes[0]! : null;
+  return {
+    titre: `${majuscule(lu)}s travaillés`,
+    texte: seul
+      ? `${seul.nom} : ${pluriel(seul.n, lu)} sur ${pluriel(seul.tous, "jour travaillé connu", "jours travaillés connus")}.`
+      : `${pluriel(comptes.filter((c) => c.n).length, "personne")} ${comptes.filter((c) => c.n).length > 1 ? "ont" : "a"} travaillé au moins un ${lu}.`,
+    certitude: "partielle" as const,
+    ...(seul
+      ? {}
+      : {
+          tableau: {
+            colonnes: ["Personne", `${majuscule(lu)}s`],
+            nombres: [1],
+            lignes: comptes.map((c) => [c.nom, String(c.n)]),
+          },
+        }),
+    aSavoir: ["Compté d'après les heures validées, sinon pointées, sinon prévues au planning."],
+  };
+}
+
 export const heuresTravail: Reponseur = async (d) => {
   // Les pointages sont lus ici directement : même droit que la page Pointeuse (C13-025).
   assertPermission(d.ctx, "clock.view");
@@ -1053,24 +1105,11 @@ export const heuresTravail: Reponseur = async (d) => {
   const nom = heuresDUnePersonne(d.texte);
   const ids = d.ids.slice(0, SITES_MAX);
   const fiches = await listEmployees(d.ctx, ids, { status: "tous" });
-  const tous = fiches.map((x) => x.employee);
-  const cites = nommees(tous, d.ecrit);
-  // « Quel serveur a fait le plus d'heures ? », « en cuisine » : ce poste ou cette équipe seulement.
-  const posteLu = cites.length || nom ? null : posteNomme(d.texte);
-  // « Quel serveur », « quel cuisinier » : toute l'équipe, car un chef de rang sert et un chef de partie cuisine aussi.
-  const metier = posteLu?.startsWith("serveu") ? "salle" : posteLu?.startsWith("cuisini") ? "cuisine" : null;
-  const deLEquipe = metier && tous.some((e) => correspond(e.team, metier)) ? metier : null;
-  const poste = deLEquipe ? null : posteLu,
-    lieu = deLEquipe ?? (cites.length || nom ? null : lieuDemande(d.texte));
-  const duGroupe = fiches
-    .filter(
-      (x) =>
-        (!poste || estCePoste(poste, normaliser(x.contract?.position ?? ""))) &&
-        (!lieu || correspond(x.employee.team, lieu)),
-    )
-    .map((x) => x.employee);
-  const groupe = poste ?? (lieu ? `équipe ${lieu}` : null);
-  const equipe = cites.length || nom ? cites : poste || lieu ? duGroupe : tous;
+  const cites = nommees(
+    fiches.map((x) => x.employee),
+    d.ecrit,
+  );
+  const { groupe, equipe } = quiCompter(d, fiches, cites, nom);
   const base = {
     titre: `Heures de travail${groupe ? ` : ${groupe}` : ""}`,
     chiffres: [],
@@ -1115,33 +1154,14 @@ export const heuresTravail: Reponseur = async (d) => {
   const lu = /(?<= |^)combien de (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?= |$)/.exec(
     normaliser(d.ecrit),
   )?.[1];
-  if (lu && lignes.length) {
-    const comptes = equipe
-      .map((e) => {
-        const jours = joursDe(e.id);
-        return { nom: nomDe(e), tous: jours.length, n: jours.filter((j) => nomJour(j.date) === lu).length };
-      })
-      .sort((a, b) => b.n - a.n);
-    const seul = comptes.length === 1 ? comptes[0]! : null;
+  if (lu && lignes.length)
     return blocChiffres("absences", d, p, {
       ...base,
-      titre: `${majuscule(lu)}s travaillés`,
-      texte: seul
-        ? `${seul.nom} : ${pluriel(seul.n, lu)} sur ${pluriel(seul.tous, "jour travaillé connu", "jours travaillés connus")}.`
-        : `${pluriel(comptes.filter((c) => c.n).length, "personne")} ${comptes.filter((c) => c.n).length > 1 ? "ont" : "a"} travaillé au moins un ${lu}.`,
-      certitude: "partielle",
-      ...(seul
-        ? {}
-        : {
-            tableau: {
-              colonnes: ["Personne", `${majuscule(lu)}s`],
-              nombres: [1],
-              lignes: comptes.map((c) => [c.nom, String(c.n)]),
-            },
-          }),
-      aSavoir: ["Compté d'après les heures validées, sinon pointées, sinon prévues au planning."],
+      ...joursDeLaSemaine(
+        lu,
+        equipe.map((e) => ({ nom: nomDe(e), jours: joursDe(e.id) })),
+      ),
     });
-  }
   const total = lignes.reduce((n, l) => n + l.minutes, 0),
     jours = lignes.reduce((n, l) => n + l.jours, 0);
   const semaines = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) / 7;
@@ -1265,11 +1285,8 @@ async function reservationsParJour(d: Demande) {
       : {}),
   });
 }
-export const reservations: Reponseur = async (d) => {
-  // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
-  assertPermission(d.ctx, "reservations.view");
-  await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
-  if (JOUR_DES_RESERVATIONS.test(d.texte)) return reservationsParJour(d);
+/** Ce que la question cherche : un nom, les annulations, les tables non venues ou les groupes, et sur quels jours. */
+function reservationsVisees(d: Demande) {
   // « La réservation de Dupont » : son nom est cherché, sur les 90 jours à venir si aucun jour n'est dit.
   const cherche = nomReserve(d.texte);
   // « Combien de personnes ont annulé ? » : les réservations annulées, que le compte habituel laisse de côté.
@@ -1293,6 +1310,69 @@ export const reservations: Reponseur = async (d) => {
         ? { ...lirePeriode("ce mois ci", d.today)!, parDefaut: true }
         : periodeDe(d, "reservations");
   const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
+  return { cherche, annulees, absents, groupes, mini, lue, p };
+}
+
+type Visees = ReturnType<typeof reservationsVisees>;
+
+const reservationsComptees = ({ absents, annulees }: Visees, n: number) =>
+  pluriel(
+    n,
+    absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation",
+    absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations",
+  );
+
+/** La phrase quand aucune réservation ne correspond. */
+function aucuneReservation(
+  { cherche, absents, annulees, groupes, mini, lue }: Visees,
+  x: { exact?: string | null; service: string | null; sur: number; enPlus: string; repere: string },
+) {
+  return cherche
+    ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
+    : absents
+      ? "Aucune table notée « non venue » sur cette période."
+      : annulees
+        ? "Aucune réservation notée annulée sur cette période."
+        : x.exact
+          ? `Aucune réservation pour ${x.exact} sur cette période, sur ${pluriel(x.sur, "réservation")}.`
+          : groupes
+            ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(x.sur, "réservation")}.${x.enPlus}`
+            : `Aucune réservation enregistrée dans ALTAIR${x.service ? ` le ${x.service}` : ""} sur cette période.${x.enPlus}${x.repere}`;
+}
+
+/** Les groupes du Club, dits à part. */
+function groupesDuClub(club: { people: number; day: string; time: string }[], enPlus: boolean) {
+  return club.length
+    ? ` ${enPlus ? "En plus, " : "Mais "}${pluriel(club.length, "groupe")} du Club : ${pluriel(
+        club.reduce((n, g) => n + g.people, 0),
+        "personne",
+      )}${club.length === 1 ? `, le ${frDate(club[0]!.day)} à ${club[0]!.time}` : ""}.`
+    : "";
+}
+
+/** Les groupes du Club attendus sur ces jours. */
+async function clubAttendu(d: Demande, { groupes, mini, p }: Visees, service: string | null) {
+  if (p.entiere.to < d.today) return [];
+  return (
+    await expectedGroups(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p.entiere.from,
+      p.entiere.to,
+    )
+  ).filter((g) => (!service || g.time < "17:00" === (service === "midi")) && (!groupes || g.people >= mini));
+}
+
+/** Midi ou soir, quand la question le dit. */
+const serviceVoulu = (texte: string) => serviceDemande(texte) ?? (momentDemande(texte) === "soir" ? "soir" : null);
+
+export const reservations: Reponseur = async (d) => {
+  // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
+  assertPermission(d.ctx, "reservations.view");
+  await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
+  if (JOUR_DES_RESERVATIONS.test(d.texte)) return reservationsParJour(d);
+  const vise = reservationsVisees(d);
+  const { cherche, annulees, absents, groupes, mini, p } = vise;
   // « La plus grosse réservation » : les plus grandes tables d'abord.
   const grosse = /(?<= |^)(?:plus (?:gros(?:se)?s?|grande?s?)|combien .* au plus)(?= |$)/.test(d.texte);
   const R = schema.reservations;
@@ -1323,7 +1403,7 @@ export const reservations: Reponseur = async (d) => {
       ? lues.filter((r) => r.covers === parseInt(exact, 10))
       : lues;
   const toutes = cherche ? duGroupe.filter(duNom) : duGroupe;
-  const service = serviceDemande(d.texte) ?? (momentDemande(d.texte) === "soir" ? "soir" : null);
+  const service = serviceVoulu(d.texte);
   const xs = (service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : [...toutes]).sort(
     (a, b) => (grosse ? b.covers - a.covers : 0),
   );
@@ -1337,41 +1417,16 @@ export const reservations: Reponseur = async (d) => {
       ? await couvertsHabituels(d, p.entiere.to)
       : "";
   // Les groupes du Club ne sont pas des réservations : dits à part, avec leur heure s'il n'y en a qu'un (C04-322).
-  const club =
-    cherche || absents || annulees || exact || p.entiere.to < d.today
-      ? []
-      : (
-          await expectedGroups(
-            d.ctx,
-            lus(d).map((s) => s.id),
-            p.entiere.from,
-            p.entiere.to,
-          )
-        ).filter((g) => (!service || g.time < "17:00" === (service === "midi")) && (!groupes || g.people >= mini));
-  const enPlus = club.length
-    ? ` ${xs.length ? "En plus, " : "Mais "}${pluriel(club.length, "groupe")} du Club : ${pluriel(
-        club.reduce((n, g) => n + g.people, 0),
-        "personne",
-      )}${club.length === 1 ? `, le ${frDate(club[0]!.day)} à ${club[0]!.time}` : ""}.`
-    : "";
+  const club = cherche || absents || annulees || exact ? [] : await clubAttendu(d, vise, service);
+  const enPlus = groupesDuClub(club, xs.length > 0);
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
     ...(exact ? { titre: `Tables de ${pluriel(parseInt(exact, 10), "couvert")}` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
-      : cherche
-        ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
-        : absents
-          ? "Aucune table notée « non venue » sur cette période."
-          : annulees
-            ? "Aucune réservation notée annulée sur cette période."
-            : exact
-              ? `Aucune réservation pour ${exact} sur cette période, sur ${pluriel(lues.length, "réservation")}.`
-              : groupes
-                ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.${enPlus}`
-                : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${enPlus}${repere}`,
+      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
+      : aucuneReservation(vise, { exact, service, sur: lues.length, enPlus, repere }),
     chiffres: [],
     certitude: xs.length && !repere ? "sure" : "partielle",
     sources: [
