@@ -4,6 +4,7 @@
  * publication interrompue, fin d'accès, isolation des organisations, audit.
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, ne, isNull, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -1500,17 +1501,18 @@ describe("audit 360°, tour 69 : préparation en panne", () => {
       },
     });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await generateGooglePostDrafts(at(1), broken);
+    // L'échec est rendu à la passe, qui le signale à la supervision (C04-412).
+    await expect(generateGooglePostDrafts(at(1), broken)).rejects.toThrow("en échec");
     // Les restaurants des autres essais tombent en panne aussi : seul compte le nombre d'essais de plus.
     const once = tries;
     expect(once).toBeGreaterThan(0);
-    await generateGooglePostDrafts(at(2), broken);
+    await expect(generateGooglePostDrafts(at(2), broken)).rejects.toThrow("en échec");
     expect(tries).toBe(once);
-    await generateGooglePostDrafts(at(62), broken);
+    await expect(generateGooglePostDrafts(at(62), broken)).rejects.toThrow("en échec");
     expect(tries).toBe(2 * once);
     log.mockRestore();
     await saveGooglePostSettings(P.ctx, est, SETTINGS, at(63));
-    await generateGooglePostDrafts(at(64));
+    await generateGooglePostDrafts(at(64), db, chacun("essai"));
     expect(await db.select().from(G).where(eq(G.establishmentId, est))).toHaveLength(1);
   });
 });
