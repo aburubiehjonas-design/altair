@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { contractDates, myEmployee, startsOn } from "@/lib/services/team/my-employee";
+import { contractDates, isNewcomer, myEmployee, startsOn } from "@/lib/services/team/my-employee";
 import { inMyCalendar, myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
@@ -13,11 +13,12 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { myCounters, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { myQuizStatus } from "@/lib/services/administratif/administratif-qcm";
+import { myMissingFields } from "@/lib/services/account/onboarding";
 import { logged } from "@/lib/fallback";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 import { Compteurs, tuiles } from "./compteurs";
-import { ArriveeProchaine, PlanningsASigner, RappelQcm, ServiceEnCours } from "./rappels";
+import { ArriveeProchaine, FicheACompleter, PlanningsASigner, RappelQcm, ServiceEnCours } from "./rappels";
 import { ChoixSemaine, Jour } from "./semaine";
 
 /**
@@ -37,12 +38,13 @@ export default async function MyPlanningApp({
   if (!me) {
     return <NotLinked title="Mon planning" />;
   }
-  const [w, pending, counters, quiz, contracts] = await Promise.all([
+  const [w, pending, counters, quiz, contracts, missing] = await Promise.all([
     myPlanningWeek(s.ctx, date),
     myPendingSignatures(s.ctx),
     myCounters(s.ctx, { today }),
     myQuizStatus(s.ctx).catch(logged("mon-planning", null)),
     contractDates(s.ctx.organizationId, me.id),
+    myMissingFields(s.ctx).catch(logged("mon-planning", null)),
   ]);
   const arrival = startsOn(contracts, today);
   // Après minuit, le service d'hier soir encore en cours. Dans la nuit de dimanche à lundi, il est dans l'autre semaine.
@@ -82,6 +84,9 @@ export default async function MyPlanningApp({
     <>
       <h1 className="mb-3 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
       {arrival && mondayOf(date) < mondayOf(arrival) && <ArriveeProchaine day={arrival} />}
+      {!!missing?.length && !me.archivedAt && isNewcomer(contracts, today) && (
+        <FicheACompleter count={missing.length} />
+      )}
       {night && <ServiceEnCours night={night} />}
       {toSign.length > 0 && <PlanningsASigner toSign={toSign} />}
       {quiz && <RappelQcm quiz={quiz} />}

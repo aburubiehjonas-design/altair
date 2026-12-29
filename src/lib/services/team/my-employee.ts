@@ -2,6 +2,7 @@
 import { cache } from "react";
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { addDays } from "@/lib/team/planning";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 
 const read = async (organizationId: string, userId: string, scope: string | null, dbx: DB) => {
@@ -66,6 +67,13 @@ export function contractDates(organizationId: string, employeeId: string, dbx: P
     .select({ startDate: C.startDate, endDate: C.endDate, endReason: C.endReason })
     .from(C)
     .where(and(eq(C.organizationId, organizationId), eq(C.employeeId, employeeId)));
+}
+
+/** Les premières semaines : le salarié découvre l'application et sa fiche est encore à compléter (tour 183). */
+const NEWCOMER_DAYS = 30;
+export function isNewcomer(contracts: readonly { startDate: string }[], today: string) {
+  const first = contracts.map((c) => c.startDate).sort()[0];
+  return !!first && first > addDays(today, -NEWCOMER_DAYS);
 }
 
 /**

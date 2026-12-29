@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
@@ -112,25 +112,27 @@ export async function setManager(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  const e = await loadEmployee(ctx, employeeId, dbx);
-  if (managerId) {
-    if (managerId === e.id) throw new EmployeeFileError("Un salarié ne peut pas être son propre responsable.");
-    const m = await loadEmployee(ctx, managerId, dbx);
-    // Pas de cycle : on remonte la chaîne des responsables du futur responsable.
-    let cur: string | null = m.managerId;
-    for (let i = 0; cur && i < 50; i++) {
-      if (cur === e.id)
-        throw new EmployeeFileError(
-          "Ce choix créerait une boucle : la personne est déjà sous la responsabilité de ce salarié.",
-        );
-      const [n] = await dbx
-        .select({ managerId: schema.employees.managerId })
-        .from(schema.employees)
-        .where(and(eq(schema.employees.id, cur), eq(schema.employees.organizationId, ctx.organizationId)));
-      cur = n?.managerId ?? null;
-    }
-  }
   await dbx.transaction(async (tx) => {
+    // Toute la chaîne est relue sous le même verrou : deux choix croisés ne font pas une boucle (C12-363).
+    await unSeulGeste(tx, `responsables:${ctx.organizationId}`);
+    const e = await loadEmployee(ctx, employeeId, tx);
+    if (managerId) {
+      if (managerId === e.id) throw new EmployeeFileError("Un salarié ne peut pas être son propre responsable.");
+      const m = await loadEmployee(ctx, managerId, tx);
+      // Pas de cycle : on remonte la chaîne des responsables du futur responsable.
+      let cur: string | null = m.managerId;
+      for (let i = 0; cur && i < 50; i++) {
+        if (cur === e.id)
+          throw new EmployeeFileError(
+            "Ce choix créerait une boucle : la personne est déjà sous la responsabilité de ce salarié.",
+          );
+        const [n] = await tx
+          .select({ managerId: schema.employees.managerId })
+          .from(schema.employees)
+          .where(and(eq(schema.employees.id, cur), eq(schema.employees.organizationId, ctx.organizationId)));
+        cur = n?.managerId ?? null;
+      }
+    }
     await tx.update(schema.employees).set({ managerId, updatedAt: new Date() }).where(eq(schema.employees.id, e.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
