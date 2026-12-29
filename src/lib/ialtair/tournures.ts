@@ -2465,6 +2465,102 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
   ],
+  // « Le livreur n'a pas livré les tomates » : un manque à la livraison, et non la liste des livraisons.
+  [
+    /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
+    "il manque un produit a la livraison",
+  ],
+  // Tour 168.
+  [
+    /^(?:sur )?(?:quels?|quelles?) (?:produits?|plats?|desserts?|articles?) (?:est ce que )?(?:je |on |me |nous )(?:fait |font )?(?:perds|perd|perdre) (?:de l argent|le plus d argent|de la marge)(?: dessus)?$|^(?:je |on )(?:perds|perd) de l argent sur (?:quels?|quelles?) (?:produits?|plats?|desserts?|articles?)$/,
+    "quels plats me font perdre de l argent",
+  ],
+  [
+    /^(?:combien de temps |en combien de temps |combien d heures )(?:est ce que )?(?:il |me |nous |on |je )?(?:me |nous )?(?:il )?(?:faut|prend|met|mets)?(?: il)? ?(?:pour )?(?:preparer|la mise en place|faire la mise en place)(?: (?:de |pour |d )?(?:un service|\d{1,3} (?:couverts|personnes|clients|repas)))?$/,
+    "temps de mise en place d un service",
+  ],
+  [
+    /^(?:le |la |mon |ma |les |une |un )?(lait|creme|sauce|mayonnaise|jambon|yaourts?|fromage blanc|soupe|fond de veau|pate|boite|bouteille de lait|brique de creme|creme fraiche) (?:est |sont )?ouverte?s? depuis (?:\d+|un|une|deux|trois|quatre|cinq|six|sept|quelques|plusieurs|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:jours?|semaines?))?$/,
+    (m) => `combien de temps se garde ${m[1]} ouvert`,
+  ],
+  [
+    /^(?:combien de |quelles? |j ai des |mes |les )?factures? (?:de |des |de mes )?fournisseurs? (?:non payees |impayees )?(?:sont )?en retard(?: de paiement)?$/,
+    "combien de factures en retard de paiement",
+  ],
+  [
+    /^(?:mon |le |l )?(?:expert comptable|comptable|cabinet) (?:me |nous )?(?:demande|veut|reclame|a besoin de) quoi (?:pour|a) (?:le |mon )?(?:bilan|fin d annee|cloture)$|^(?:preparer|quels (?:papiers|documents) pour|(?:les )?documents pour|quoi donner (?:au comptable )?pour|qu est ce qu il faut pour) (?:le |mon )?bilan$/,
+    "pieces a donner pour cloturer les comptes",
+  ],
+  [
+    /^(?:mes |les |l |mon |un |une )(?:salariee?s?|equipe|employee?s?|serveu(?:rs?|ses?)|cuisini(?:ers?|eres?)) (?:se plaint|se plaignent|rale|ralent|n est pas content|ne sont pas contents|n aime pas|n aiment pas) (?:du |des |de leurs? |de leur |de son |de ses |le |leurs? )(?:planning|horaires|coupures)$/,
+    "les salaries se plaignent des horaires",
+  ],
+  [
+    /^(?:j ai besoin de|je veux prendre des|je dois prendre des|je prends des) (?:vacances|conges) (?:et )?(?:qui (?:me|peut me) remplace(?:r)?|comment (?:je fais|faire)|je fais comment|sans fermer)$/,
+    "je pars en vacances",
+  ],
+  // Tours 166 et 167.
+  [
+    /^(?:un |une |le |la |mon |ma )?(?:clients?|clientes?|table) (?:dit que |trouve que |trouve |pense que )?(?:le |son |mon |notre )?vin (?:est )?(?:mauvais|pas bon|imbuvable|trop acide|degoutant)$|^(?:un |une |le |la )?(?:clients?|clientes?|table) (?:renvoie|refuse|n aime pas|ne veut pas(?: de)?) (?:le |son |mon |du |la |sa )?(?:vin|bouteille(?: de vin)?)$/,
+    "un client n aime pas le vin",
+  ],
+  [
+    /^(?:mon |le |un |notre )?four (?:chauffe|cuit|regle) (?:trop(?: fort)?|mal|pas assez|plus assez|plus comme avant)(?: la temperature)?$|^(?:mon |le )?four (?:ne )?(?:chauffe|cuit) (?:pas |plus )(?:assez|bien|comme (?:avant|il faut))$/,
+    "reglage du four a verifier",
+  ],
+  [
+    /^(?:(?:on|le restaurant|nous) (?:est|sommes) (?:complets?|pleins?) |c est complet )(?:(?:ce soir|ce midi|demain|samedi|aujourd hui) )?(?:et )?(?:je|on) (?:refuse|dois refuser|doit refuser|renvoie) (?:des |les |du )(?:gens|clients|monde|tables)$|^(?:je |on )(?:refuse|renvoie) (?:du monde|des (?:gens|clients|tables))(?: (?:ce soir|ce midi|tous les soirs|le samedi|chaque semaine))?$/,
+    "refuser du monde quand on est complet",
+  ],
+  [
+    /^(?:un |le |mon |une |ma )(?:produit|plat|ingredient|viande|poisson) (?:est en rupture|manque|vient a manquer) (?:en plein|pendant le|au milieu du) service$|^(?:je suis |on est )?en rupture (?:en plein|pendant le|au milieu du) service$/,
+    "rupture d un produit en plein service",
+  ],
+  [
+    /^(?:comment |je dois |il faut |on doit )?(?:est ce que )?(?:je |on )?(?:peux |peut )?(?:faire |fais |fait )(?:pour faire )?(?:patienter|attendre) (?:mes |les |des |un |une |la |le )(?:clients?|tables?|gens)$/,
+    "faire patienter les clients",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|veux|veut|vais|va|dois|doit) )(?:ouvrir (?:plus tard|en retard)|fermer (?:plus tot|en avance))(?: (?:ce soir|ce midi|demain|aujourd hui|un jour|samedi|dimanche|le 24|le 31))?$/,
+    "raccourcir la journee du restaurant",
+  ],
+  [
+    /^(?:un |une |mon |ma )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|apprentie?) (?:me |nous )?(?:doit|doivent) (?:me |nous )?(?:de l argent|\d+ ?(?:€|euros?)|rembourser(?: .{2,30})?)$|^(?:un |mon )(?:salarie|employe) (?:ne |n )?(?:m a|a) pas rembourse$/,
+    "un salarie doit de l argent au restaurant",
+  ],
+  [
+    /^(?:mon |ma |un |une )?(?:meilleure?|bonne?|tres bonne?) (?:serveu(?:r|se)|cuisini(?:er|ere)|chef|cheffe|commis|salariee?|employee?|barman) (?:veut|va|risque de|parle de|pense a) (?:partir|demissionner|nous quitter|me quitter)(?: (?:je fais quoi|que faire|comment (?:je )?(?:faire|fais))?(?: ?pour )?(?:(?:le |la )(?:garder|retenir))?)?$|^comment (?:garder|retenir) (?:mon |ma )(?:meilleure?|bonne?) (?:serveu(?:r|se)|cuisini(?:er|ere)|chef|cheffe|salariee?)$/,
+    "retenir mes bons serveurs",
+  ],
+  [
+    /^(?:est ce qu )?(?:il )?(?:y a (?:t il )?eu|on a eu|y avait il) (?:un |des |beaucoup de )(?:problemes?|soucis?|anomalies?|incidents?) (hier|cette semaine|aujourd hui|la semaine derniere)$/,
+    (m) => `problemes ${m[1]}`,
+  ],
+  // Tour 165. « Je peux refuser un groupe de 30 ? » : une décision, et non le guide des demandes.
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|dois|doit|ai le droit de|a le droit de) )?refuser (?:un |une |des |les )(?:(?:grande?s? |gros |grosses? )(?:groupes?|tables?|reservations?)|(?:groupes?|tables?|reservations?) de \d{2,3}(?: personnes| couverts)?|groupes?)$/,
+    "refuser un grand groupe",
+  ],
+  [
+    /^(?:combien de|quel nombre de) (?:couverts|clients) (?:est ce qu )?(?:il )?(?:me |nous )?(?:faut|faudrait|faut il)(?: il)?(?: faire)?(?: (?:demain|aujourd hui|ce soir|par jour|chaque jour))? (?:pour )(?:gagner (?:de l argent|quelque chose|ma vie)|(?:ne )?pas perdre d argent|etre (?:dans le vert|benefici?aire|gagnant))$/,
+    "combien de couverts par jour pour etre rentable",
+  ],
+  [
+    /^(?:(?:je |on )(?:veux|veut|voudrais|peux|peut) )?(?:faire |vendre |mettre |proposer )?(?:un |le |mon )?menu enfants? (?:a quel prix|a combien|combien)$|^(?:quel(?: est le)? |a quel )?prix (?:pour |d |de |du )?(?:un |mon |le )?menu (?:pour )?(?:enfants?)$|^combien (?:faire payer|vendre|facturer) (?:un |le |mon )?menu enfants?$/,
+    "fixer le prix d un menu enfant",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|ai le droit de|a le droit de) )?(?:donner|laisser|offrir) (?:les |mes |nos )(?:invendus|restes|produits invendus) (?:a |aux )(?:mes |l |nos |mon )?(?:salariee?s|equipe|employee?s|personnel|serveurs|cuisiniers)$/,
+    "donner les invendus aux salaries",
+  ],
+  [
+    /^(?:mes |mon |les |le |est ce que (?:mes|mon) |j ai )?(?:stocks?) (?:est |sont |est il |sont ils )?(?:trop|tres) (?:hauts?|eleves?|gros|importants?|pleins?)$/,
+    "stock qui dort",
+  ],
+  [
+    /^combien de (?:repas|clients|couverts|tables) (?:est ce que )?(?:je |on )?(?:sers |sert |servis |fais |fait )?(?:par|pour chaque) serveu(?:r|se)s?$/,
+    "couverts par serveur",
+  ],
   // « Combien je dépense en serveurs ? » : l'équipe, et non un produit acheté.
   [
     /^combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons|ai depense|a depense) (?:en|pour) (?:les |mes |des )?(serveu(?:rs|ses)|cuisini(?:ers|eres)|plongeurs|commis|salaries|employes|barmans?)( .+)?$/,
@@ -2582,7 +2678,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "une table arrive en retard a sa reservation",
   ],
   [
-    /^(?:(?:on|la cuisine|le serveur|la serveuse|un serveur|j|nous) (?:a |ai |avons )?(?:oublie|perdu) (?:la |une |de lancer la |d envoyer la )?commande(?: (?:d une|de la|d un) (?:table(?: \d{1,3})?|client))?|(?:la |une )commande (?:d une|de la) table(?: \d{1,3})? (?:a ete )?(?:oubliee|perdue))$/,
+    /^(?:(?:on|la cuisine|le serveur|la serveuse|un serveur|j|nous) (?:a |ai |avons )?(?:oublie|perdu) (?:la |une |de lancer la |d envoyer la )?commande(?: (?:d une|de la|d un) (?:table(?: \d{1,3})?|client))?|(?:la |une )commande (?:d une|de la) table(?: \d{1,3})? (?:a ete )?(?:oubliee|perdue)|(?:on|la cuisine|le serveur|la serveuse|un serveur|j|nous) (?:a |ai |avons )oublie (?:la |une )table(?: \d{1,3})?|(?:la |une )table(?: \d{1,3})? (?:a ete |est )oubliee)$/,
     "la commande d une table a ete oubliee",
   ],
   [

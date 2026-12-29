@@ -413,7 +413,7 @@ describe("tour 132", () => {
     [["Mon expert-comptable est en vacances"], /comptable n'est pas joignable/],
     [["Le frigo à boissons est à 9 degrés", "c'est grave pour des bières ?"], /frigo à boissons/],
     [["Une table se plaint de l'attente", "j'offre quoi ?"], /attend depuis trop longtemps/],
-    [["On a trop de réservations samedi", "je refuse du monde ?"], /Refuser un client/],
+    [["On a trop de réservations samedi", "je refuse du monde ?"], /Refuser du monde un soir complet/],
     [["Quelle quantité de viande j'ai achetée ce mois-ci ?"], /viande/],
     [["Combien d'additions annulées hier ?"], /Annulations en caisse/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
