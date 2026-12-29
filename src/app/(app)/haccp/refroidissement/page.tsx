@@ -138,7 +138,7 @@ export default async function CoolingPage({
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6 lg:max-w-2xl">
             {encours.length > 0 && (
-              <Card className="min-w-0 border-warning/50">
+              <Card id="a-finir" className="min-w-0 scroll-mt-20 border-warning/50">
                 <CardTitle hint="mesurez entre deux envois">En cours ({encours.length})</CardTitle>
                 <ul className="space-y-4">{encours.map(suivi)}</ul>
               </Card>
@@ -161,7 +161,11 @@ export default async function CoolingPage({
             )}
             {/* C01-241 : sous le formulaire, sinon un oubli de la veille repousse la saisie du jour. */}
             {oublies.length > 0 && (
-              <Card className="min-w-0 border-danger/40" data-cooling-oublies>
+              <Card
+                id={encours.length ? undefined : "a-finir"}
+                className="min-w-0 scroll-mt-20 border-danger/40"
+                data-cooling-oublies
+              >
                 <CardTitle hint="commencés il y a plus d'un jour, jamais terminés">
                   À clôturer ({oublies.length})
                 </CardTitle>
