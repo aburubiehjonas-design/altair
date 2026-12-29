@@ -43,6 +43,7 @@ const bande = (p: object) =>
         corrections: 0,
         reportedOut: null,
         until: "2026-12-20",
+        previous: null,
         contractMinutes: 2100,
         weeks: [],
         ...p,
@@ -77,9 +78,16 @@ it("détail du planning : report et corrections expliquent l'écart entre semain
 });
 
 it("espace du salarié : solde expliqué, report annoncé au lieu d'une remise à 0", () => {
-  expect(bande({})).toContain("Remis à 0 au 1er janvier.");
+  expect(bande({})).toContain("Nouveau compteur, à 0, le 04/01/2027 (premier lundi de l'année).");
   const t = bande({ opening: 180, corrections: -60, reportedOut: 240 });
   expect(t).toContain("S'ajoute aux écarts des semaines : +3h reporté de 2025 et −1h de corrections.");
-  expect(t).toContain("Au 1er janvier, repart de +4h (reporté sur 2027).");
-  expect(t).not.toContain("Remis à 0");
+  expect(t).toContain("Nouveau compteur le 04/01/2027 : il repart de +4h (reporté sur 2027).");
+  expect(t).not.toContain("à 0,");
+  // Janvier : ce qui restait de l'an passé se lit encore (tour 191).
+  expect(bande({ year: 2027, previous: { balance: 720, reported: 0 } })).toContain(
+    "Fin 2026 : +12h, pas reporté sur 2027.",
+  );
+  expect(bande({ year: 2027, opening: 300, previous: { balance: 720, reported: 300 } })).toContain(
+    "Fin 2026 : +12h, dont +5h reporté sur 2027.",
+  );
 });

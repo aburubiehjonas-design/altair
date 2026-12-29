@@ -9,6 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Select } from "@/components/ui/primitives";
 import { deleteFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction } from "../signature-actions";
+import { EnvoiParEmail, envoyeLe } from "./envoi-email";
 import { EmptyRows, Menu, Section, softTable } from "./fiche-parts";
 import { pluriel } from "@/lib/format/pluriel";
 import { type DonneesDocuments, small, fr } from "./documents-donnees";
@@ -119,6 +120,7 @@ function ligneFichier(v: DonneesDocuments, f: DonneesDocuments["shown"][number])
         )}
         <span className="block text-xs text-muted">
           {Math.max(1, Math.round(f.size / 1024))} Ko
+          {envoyeLe(v, f.id)}
           {!f.visibleToEmployee && " · non visible par le salarié"}
           {f.sensitivity !== "normal" ? ` · ${f.sensitivity === "restreint" ? "accès restreint" : "confidentiel"}` : ""}
         </span>
@@ -143,6 +145,7 @@ function ligneFichier(v: DonneesDocuments, f: DonneesDocuments["shown"][number])
               Voir
             </a>
           )}
+          <EnvoiParEmail v={v} file={f} />
           {canManage && (
             <ActionForm
               action={deleteFileAction}
