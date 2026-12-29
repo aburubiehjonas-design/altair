@@ -11,5 +11,19 @@ Restaurants fictifs (`is_demo = true`), 20 salariés chacun, un compte par rôle
    `DATABASE_URL=… npx tsx loadtest/planificateur.ts 10:05 2` mesure chaque tâche de fond (durée, nombre de requêtes), réseau coupé.
    Passer `is_demo` à false sur les copies avant : plusieurs tâches ignorent les restaurants de démonstration.
 7. Un seul très gros restaurant : `loadtest/gros-restaurant.sql` (trois ans d'historique, ~1 minute, usage en tête du fichier).
+## L'essai de capacité en une commande (C12-333, 28/12/2026)
+`loadtest/capacite.sh rythme | rupture | endurance` : démarre la version construite comme sur le serveur (2 copies, premières
+pages déjà ouvertes), charge, affiche le bilan, arrête tout. Il faut `pnpm build` et une base `altair_c1000` (étapes 1 et 6 ;
+`BASE=…` pour une autre : 60 restaurants suffisent, créés par `cloner-restaurants.mjs 60`). La base neuve d'un autre poste :
+`BASE=altair_dev` après l'étape 1.
+- `rythme` : 300 personnes à la fois, rush ×2 (~34 demandes par seconde), ~4 min. `COPIES=3 COEURS=0,1,2 COEURS_ESSAI=3` pour trois copies.
+- `rupture` : 20 à 60 demandes par seconde envoyées sans attendre les réponses, ~5 min. Chaque relevé de température accepté est
+  recherché dans la base : le script sort en erreur s'il en manque un.
+- `endurance` : une heure, 300 personnes au rythme normal, travaux de nuit en boucle. `SECONDES=600` pour un essai court.
+- Comparer deux versions du serveur : `SERVEUR=/chemin/ancien-cluster-server.cjs`. Alterner les essais (ancien, nouveau, ancien…) :
+  d'une heure à l'autre, une machine partagée change de vitesse de moitié, bien plus que ce qu'on cherche à mesurer.
+- Chaque essai prend des restaurants que les précédents n'ont pas utilisés : des milliers de relevés dans la même journée alourdissent
+  leurs pages. Quand tous ont servi, repartir d'une base neuve.
+
 Anciens outils du test 18 restaurants (13/12) : `seed-18.ts`, `load.mjs`, `trace-writer.ts`.
 Rapport du 15/12 : 20 restaurants, 400 salariés (dossier du projet altair-charge/rapport-20-restaurants.md).

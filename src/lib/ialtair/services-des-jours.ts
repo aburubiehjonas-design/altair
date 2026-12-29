@@ -21,6 +21,9 @@ const FACE_A_FACE = /(?<= |^)(?:contre|ou|vs|versus|face|rapport|compar\w*)(?= |
 const DES_GENS = /(?<= |^)(?:couverts?|clients?|monde)(?= |$)/;
 const COURTE = /(?<= |^)(?:hier|aujourd|semaine|week|veille|\d+)(?= |$)/;
 const TOUS = "tous les jours";
+/** Un jour à trouver parmi les sept, et non une date. */
+const QUEL_JOUR =
+  /^(?:quel (?:est (?:le |mon )?)?|c est quoi (?:le |mon )?|le |mon )?(?:(?:meilleur|pire) )?jour(?: de la semaine)?(?: (?:est |ou |j |je |on |a |ai |fais |fait |marche |c est ){0,4}(?:le |la )?(?:plus|moins|mieux|meilleur|pire)(?: .*)?)?$|^quel jour .*(?<= )(?:plus|moins|mieux|meilleur|pire)(?= |$)/;
 
 /** « Je fais combien le midi du lundi au vendredi ? » : ces jours de chaque semaine, sauf si une seule est nommée. */
 function plageDeJours(texte: string) {
@@ -54,6 +57,9 @@ export function servicesDesJours(texte: string, longue: boolean): ServicesDesJou
   // « Plus de couverts le midi ou le soir ? » : chaque service, tous jours confondus. Un jour précis se lit ailleurs.
   if (lesDeux && DES_GENS.test(sans) && !jourNonSepare(sans) && !(COURTE.test(sans) && !longue))
     return { services, jours: [{ dit: TOUS, rangs: [0, 1, 2, 3, 4, 5, 6] }], reste: sans };
+  // « Quel jour est le plus calme le midi ? » : les sept jours, pour ce service seulement.
+  if (un && QUEL_JOUR.test(sans) && !jourNonSepare(sans) && !(COURTE.test(sans) && !longue))
+    return { services, jours: NOMS.map((n, i) => ({ dit: `le ${n}`, rangs: [i] })), reste: sans };
   const nomme = longue || (lesDeux && FACE_A_FACE.test(texte)) ? jourNonSepare(sans) : null;
   if (!nomme) return null;
   const rang = NOMS.indexOf(nomme);

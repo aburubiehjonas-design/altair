@@ -34,7 +34,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
       {
         href: "/haccp/parametres",
         label: "Paramètres HACCP",
-        hint: "Contrôles, ouverture et fermeture, huiles, traçabilité, étiquettes",
+        hint: "Nettoyage, listes d'ouverture et de fermeture, durées de conservation",
         permission: "haccp.view",
       },
       {

@@ -1257,6 +1257,27 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     pages: ["/menus/[id]"],
   },
   {
+    slug: "changer-ou-couper-le-qr-des-allergenes",
+    area: "achats",
+    title: "Changer ou couper la page des allergènes",
+    steps: [
+      "Descendez à « Page allergènes pour les clients ».",
+      "Pour la fermer un moment, touchez « Désactiver » : le client qui vise le QR ne voit plus rien.",
+      "Pour la rouvrir, touchez « Activer la page publique » : le même QR marche de nouveau.",
+      "Pour une adresse toute neuve, touchez « Changer d'adresse », puis imprimez la nouvelle affichette.",
+    ],
+    tip: "Après « Changer d'adresse », l'ancien QR posé en salle ne marche plus : remplacez-le tout de suite.",
+    href: "/menus/allergenes",
+    open: "Allergènes",
+    needs: ["recipes.view", "recipes.manage"],
+    words: [
+      "désactiver le QR des allergènes",
+      "changer l'adresse des allergènes",
+      "QR des allergènes ne marche plus",
+      "fermer la page des allergènes",
+    ],
+  },
+  {
     slug: "poser-le-qr-des-allergenes",
     area: "achats",
     title: "Poser un QR des allergènes en salle",

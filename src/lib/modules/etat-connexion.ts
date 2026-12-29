@@ -18,3 +18,11 @@ export function countState(linked: number, total: number): LineState {
  */
 export const lineState = (places: readonly { linked: boolean; error: boolean }[]): LineState =>
   places.some((p) => p.error) ? ERROR : countState(places.filter((p) => p.linked).length, places.length);
+
+/** Facebook et Instagram : accès terminé, le détail disait « terminé depuis le… » et la liste « Connecté » (C07-217). */
+export function metaLineState(places: readonly { state: string; renewal: { expired: boolean } | null }[]): LineState {
+  const line = lineState(
+    places.map((m) => ({ linked: m.state === "connected", error: m.state === "error" || !!m.renewal?.expired })),
+  );
+  return line !== ERROR && places.some((m) => m.renewal) ? { label: "À renouveler", tone: "warning" } : line;
+}

@@ -84,7 +84,7 @@ describe("les tournures (C15-497, C15-498)", () => {
     ["faut il que j ouvre le premier janvier", "je dois ouvrir le 1er janvier"],
     ["il me faut combien de personnes en salle samedi soir", "combien de personnes il me faut samedi soir"],
     ["mes clients depensent plus qu avant", "ticket moyen par rapport au mois dernier"],
-    ["est ce que je paye trop de loyer", "loyer en part du ca"],
+    ["est ce que je paye trop de loyer", "loyer trop cher en part du ca"],
     ["le comptable me demande les charges de novembre", "les charges de novembre"],
   ])("%s", (dit, lu) => {
     expect(relireTournure(dit)).toBe(lu);

@@ -1,3 +1,5 @@
+import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
+import { heure, readingSlots } from "@/lib/haccp/now";
 import { plageImpossible } from "@/lib/haccp/plage-equipement";
 import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import { FormPending } from "@/components/ui/form-pending";
@@ -37,6 +39,8 @@ export default async function EquipmentPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const all = est ? await listEquipment(s.ctx, [est.id], { includeArchived: true }) : [];
+  // Les heures appliquées à chaque équipement se lisent ici aussi : « 2 » seul ne disait pas quand (C07-204).
+  const heures = est ? (await getHaccpDaySettings(s.ctx, est.id)).readingTimes : [];
   const showArchived = sp.archives === "1";
   const archivedCount = all.filter((e) => e.archivedAt).length;
   const list = showArchived ? all : all.filter((e) => !e.archivedAt);
@@ -220,7 +224,16 @@ export default async function EquipmentPage({
                           )}
                         </td>
                         <td data-label="Relevés / jour" data-vide className="num">
-                          {e.tempTracked ? e.readingsPerDay : "—"}
+                          {e.tempTracked ? (
+                            <>
+                              {e.readingsPerDay}
+                              <span className="block text-xs text-muted" data-heures-releves>
+                                {readingSlots(heures, e.readingsPerDay).map(heure).join(" · ")}
+                              </span>
+                            </>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="text-right whitespace-nowrap">
                           {canManage && (

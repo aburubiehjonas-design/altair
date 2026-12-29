@@ -17,6 +17,8 @@ import {
   PENNYLANE_PROVIDER,
   mergeConfig,
 } from "@/lib/services/finance/pennylane-commun";
+import { biensRattaches, type TraceDeconnexion } from "@/lib/services/finance/pennylane-societe";
+import { reclasserAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { syncPennylane } from "@/lib/services/finance/pennylane";
 
 /** Réglages affichables (jamais le jeton, seulement ses 4 derniers caractères). */
@@ -102,6 +104,7 @@ async function savePennylaneTokenUneFois(
       await tx
         .insert(schema.integrationConnections)
         .values({ organizationId: ctx.organizationId, establishmentId, provider: PENNYLANE_PROVIDER, ...values });
+    if (!old?.companyId) await reclasserAvisPaiement(tx, ctx.organizationId, establishmentId);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -246,6 +249,7 @@ export async function disconnectPennylane(
             eq(schema.integrationConnections.organizationId, ctx.organizationId),
           ),
         );
+    const assets = await biensRattaches(tx, ctx.organizationId, establishmentId);
     const mine = await tx
       .delete(schema.pennylaneRecords)
       .where(
@@ -322,7 +326,11 @@ export async function disconnectPennylane(
       entityType: "integration",
       entityId: c?.id ?? null,
       after: {
-        establishmentId,
+        ...({
+          establishmentId,
+          companyId: (c?.publicConfig as Partial<PennylaneConfig> | null)?.companyId ?? null,
+          ...(assets.length ? { assets } : {}),
+        } satisfies TraceDeconnexion),
         tokenErased: !!c?.secretEnc,
         recordsDeleted,
         fromThisEstablishment: mine.length,
@@ -332,6 +340,7 @@ export async function disconnectPennylane(
         spreadsDeleted,
       },
     });
+    if (c?.secretEnc) await reclasserAvisPaiement(tx, ctx.organizationId, establishmentId);
     if (c?.secretEnc) await noticeDisconnected(tx, ctx, "pennylane", establishmentId);
     return { recordsDeleted, historyDeleted: runs.length };
   });

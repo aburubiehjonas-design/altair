@@ -209,3 +209,34 @@ export const lostNewcomer = (asked: string): boolean =>
   /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous|nou)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprend|comprends|sais|sai) (?:rien|pas)(?: du tout| a altair)?|je sais pas quoi faire|je ne sais pas quoi faire|je sai pas quoi faire|je (?:suis|sui) nul(?:le)?(?: en informatique| avec (?:les ordinateurs?|l ordinateur|internet))?|c est (?:trop |tre |tres )?complique(?: pour moi)?|(?:je dois? faire|je doi faire|on fait|je fais|je fai) quoi|(?:je )?commence(?:r)? par (?:ou|quoi)|quoi faire(?: en premier)?|comment ca marche|bonjour|salut|bonsoir|coucou) $/.test(
     asked,
   );
+
+/** Tour 190 : « mon collègue fume dans la cuisine » : une cigarette. Toute la phrase doit le dire, un mot de plus garde l'alerte. */
+export const SMOKER =
+  /^ (?:(?:il y a|y a|j ai|mon|ma|mes|un|une|des|le|la|les|l) )*(?:collegue|chef|cuisinier|cuisiniere|commis?|plongeur|serveur|serveuse|barman|patron|patronne|responsable|apprenti|salarie|client|cliente|personne|quelqu un)s? (?:qui )?(?:fume|fument)(?: (?:une|des|sa|cigarettes?|dan|dans|en|a|devant|la|le|les|l|cuisine|reserve|vestiaire|toilette|porte|salle|interieur|cour|service|pendant|souvent|toujours?))* $/;
+
+/**
+ * Contre-audit de la PR 2825 : « l'imprimante fume », « ma tablette fume », « le chef fume, l'huile fume ». La chose doit être
+ * le sujet du verbe : « la vitrine pour le saumon fumé », « à la caisse un client fume » et « vestiaire interdit de fumer » ne
+ * sont pas des alertes. Pas de lieu dans la liste : une personne y fume plus souvent qu'un appareil.
+ */
+const THING =
+  "(?:imprimante|tablette|ordinateur|ecran|tele|television|telephone|portable|chargeur|batterie|terminal|caisse|borne|machine|cafetiere|bouilloire|micro onde|grille pain|toaster|lave vaisselle|lave linge|chambre froide|radiateur|chauffage|climatisation|clim|ventilateur|lampe|ampoule|neon|spot|multiprise|rallonge|fil|cable|moteur|robot|mixeur|trancheur|congelateur|vitrine|poele|cheminee|conduit|poubelle|carton|torchon|huile|graisse|salamandre|plancha|plaque)s?";
+export const THING_SMOKES = new RegExp(
+  ` ${THING} (?:(?:a cafe|(?:de la|du|de|d|des) (?:cuisine|caisse|bar|salle|comptoir|bureau|friture|friteuse|chef|restaurant|cuisson)) )?` +
+    "(?:(?:qui|chauffe et|se met(?:tent)? a|commence(?:nt)? a|(?:est|sont) en train de|s est mise? a|encore|beaucoup) )*" +
+    "(?:(?:fume|fument|fumer|fumait|brule|brulent|crame|flambe) |(?:a|ont) (?:fume|brule|crame) |(?:fait|font|fais) des etincelle)" +
+    "|^ (?:ca|tout) fume(?: (?:partout|beaucoup|dan|dans|la|cuisine|salle|reserve))* $",
+);
+
+/**
+ * « Saumon fumé », « lardons fumés », « truite fumée » : le mot perd son accent dans la clé de recherche et devenait une fumée.
+ * Écrit sans accent, le doute garde l'alerte. « Le four a fumé » reste une fumée.
+ */
+export const withoutSmokedFood = (q: string): string =>
+  q
+    .replace(/(^|\s)(a|ont|avait|avaient)(\s+)fumé(?=[\s,.!?]|$)/gi, "$1$2$3fume")
+    .replace(/(^|\s)fumés?(?=[\s,.!?]|$)/gi, "$1")
+    .replace(
+      /(^|\s)((?:truite|saucisse|poitrine|viande|dinde|échine|mozzarella|sauce|bière|aubergine|crème|anguille|volaille|côte)s?)\s+fumées?(?=[\s,.!?]|$)/gi,
+      "$1$2",
+    );

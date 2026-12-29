@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { categoriesFor, categoryOfPath, activeEntry, reglagesEntries } from "@/lib/shell/categories";
 import { MODULE_SETTINGS, moduleSettingsFor } from "@/lib/shell/module-settings";
@@ -101,4 +102,11 @@ describe("Menu Administratif (audit 360° C07-028)", () => {
     expect(pannes(false)).toBe(false);
     expect(pannes(true)).toBe(true);
   });
+});
+
+it("« Paramètres HACCP » mène à tout ce que Réglages › Modules annonce (C07-208)", () => {
+  const page = readFileSync("src/app/(app)/haccp/parametres/page.tsx", "utf8");
+  // Le plan de nettoyage et les listes ne se voyaient pas depuis les réglages.
+  for (const href of ["/haccp/nettoyage/plan", "/haccp/checklists", "/haccp/etiquettes/conservation"])
+    expect(page.slice(page.indexOf(": [\n"))).toContain(`"${href}"`);
 });

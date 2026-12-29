@@ -117,7 +117,9 @@ export function embaucheDemandee(texte: string, nommee = false): Embauche | null
     ).exec(texte)?.[1] ?? null;
   if (augmentation && !montant && !HORAIRE.test(texte)) return null;
   const horaire = HORAIRE.exec(texte)?.[1] ?? null;
-  const h = /(?<= )(\d{1,2}) ?h(?:eures?)?(?= |$)/.exec(texte)?.[1];
+  const plein = /(?<= )(\d{1,2}) ?h(?:eures?)?(?: ?(30))?(?= |$)/.exec(texte);
+  // Un mi-temps : la moitié de la durée légale, 17 h 30.
+  const h = plein ? `${plein[1]}${plein[2] ? ".5" : ""}` : /(?<= )mi temps(?= |$)/.test(texte) ? "17.5" : undefined;
   const smic = /(?<= )smic(?= |$)/.test(texte);
   const heures = h ? Number(h) : 35;
   if (heures < 1 || heures > 48) return null;

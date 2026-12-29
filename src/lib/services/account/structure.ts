@@ -258,6 +258,17 @@ export async function updateCompany(
       .set({ ...data, hrSettings })
       .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)))
       .returning();
+    // Le compte prend le nom de la société à l'inscription : renommée, elle laissait l'ancien nom en haut du menu, dans le
+    // profil et dans les e-mails d'invitation (C07-206). Un compte nommé autrement (groupe) garde son nom.
+    const O = schema.organizations;
+    const [compte] =
+      c!.legalName === prev.legalName || ctx.establishmentIds !== null
+        ? []
+        : await tx
+            .update(O)
+            .set({ name: c!.legalName })
+            .where(and(eq(O.id, ctx.organizationId), eq(O.name, prev.legalName)))
+            .returning({ name: O.name });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -271,6 +282,7 @@ export async function updateCompany(
         vatNumber: prev.vatNumber,
         isHolding: prev.isHolding,
         hrSettings: prev.hrSettings,
+        ...(compte ? { accountName: prev.legalName } : {}),
       },
       after: {
         legalName: c!.legalName,
@@ -279,6 +291,7 @@ export async function updateCompany(
         vatNumber: c!.vatNumber,
         isHolding: c!.isHolding,
         hrSettings: c!.hrSettings,
+        ...(compte ? { accountName: compte.name } : {}),
       },
     });
     return c!;

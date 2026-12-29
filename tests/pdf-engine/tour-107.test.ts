@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderPage } from "@/lib/pdf-engine/page-raster";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool } from "@/lib/pdf-engine/run";
+import { darkPages } from "@/lib/pdf-engine/tools-marks";
 
 const owner = { organizationId: "o-tour-107", userId: "u" };
 /** En pixels entiers à 100 points par pouce : un bord à demi couvert donnerait un liseré clair. */
@@ -39,6 +40,17 @@ describe("numéro et filigrane lisibles sur tous les fonds", () => {
     expect(night.high - night.low).toBeGreaterThan(25);
     const paper = await marked("filigrane", {}, 1, SHEET);
     expect(paper.high - paper.low).toBeGreaterThan(20);
+  });
+  it("long document clair puis sombre : la fin est reconnue sombre aussi", async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < 450; i++) {
+      const page = doc.addPage([72, 72]);
+      if (i >= 300) page.drawRectangle({ x: 0, y: 0, width: 72, height: 72, color: rgb(0.1, 0.1, 0.1) });
+    }
+    const file = join(dir, "long.pdf");
+    await writeFile(file, await doc.save());
+    const all = Array.from({ length: 450 }, (_, i) => i + 1);
+    expect([...(await darkPages(dir, file, all))]).toEqual(all.slice(300));
   });
   it.each(["haut-droite", "bas-droite"])("bandeau très bas (%s) : le numéro reste dans la page", async (position) => {
     const { r, low } = await marked("numeroter", { position, format: "page" }, 1, [144, 18]);
