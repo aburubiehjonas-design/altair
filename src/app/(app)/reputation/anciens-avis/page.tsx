@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { oldReviewsPreview } from "@/lib/services/marketing/avis-auto-anciens";
+import { bulkQueued } from "@/lib/services/marketing/avis-auto-arret";
 import { replyHold } from "@/lib/services/marketing/avis-auto-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { ArretEnvoi } from "../arret-envoi";
 import { replyToOldReviewsAction } from "../google-actions";
+import { pluriel } from "@/lib/format/pluriel";
 import { oldReviewsAsk } from "@/lib/reputation/anciens-avis";
 import { Stars } from "@/components/ui/stars";
 
@@ -51,6 +54,7 @@ export default async function OldReviewsPreviewPage({
       </>
     );
   const p = await oldReviewsPreview(s.ctx, est.id);
+  const queued = await bulkQueued(s.ctx, est.id, "anciens");
   const ask = oldReviewsAsk(p);
   const hold = p.total > 0 ? await replyHold(s.ctx) : null;
   const sample = [...p.items.filter((i) => i.hold), ...p.items.filter((i) => !i.hold)].slice(0, SHOWN);
@@ -66,7 +70,14 @@ export default async function OldReviewsPreviewPage({
           </Link>
         }
       />
-      {p.total === 0 ? (
+      {queued > 0 && (
+        <Card className="mb-4" data-old-queued={queued}>
+          <p className="text-sm font-semibold">{pluriel(queued, "réponse")} en cours d&apos;envoi</p>
+          <p className="text-xs text-muted">40 par minute, de 8 h à 22 h.</p>
+          <ArretEnvoi estId={est.id} quoi="anciens" n={queued} />
+        </Card>
+      )}
+      {p.total === 0 && queued > 0 ? null : p.total === 0 ? (
         <EmptyState title={p.anyRead ? "Aucun ancien avis sans réponse" : "Aucun avis Google pour l'instant"}>
           {p.anyRead
             ? "Tous vos anciens avis ont une réponse. Vous n'avez rien à faire."
