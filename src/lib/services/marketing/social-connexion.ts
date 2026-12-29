@@ -27,7 +27,7 @@ import {
 import { metaRenewal, type MetaExpiry } from "@/lib/social/renouvellement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { markMetaRevoked } from "@/lib/services/marketing/social-acces";
+import { markMetaRevoked, markMetaUnreadable } from "@/lib/services/marketing/social-acces";
 import { retenirPourAutrePage } from "@/lib/services/marketing/social-page-changee";
 import {
   IC,
@@ -572,13 +572,7 @@ export async function activeConnection(
   } catch {
     // Clé de chiffrement changée ou accès abîmé (tour 6 Marketing) : les pages s'affichent avec « connexion en
     // erreur, reliez de nouveau » au lieu d'une erreur 500.
-    await dbx
-      .update(IC)
-      .set({
-        status: "error",
-        lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
-      })
-      .where(connexionInchangee(c));
+    await markMetaUnreadable(c, dbx);
     return null;
   }
   const conn: MetaConnection = { token, pageId: cfg.pageId, igUserId: cfg.igUserId };
@@ -626,6 +620,20 @@ export async function activeConnection(
     }
   }
   return conn;
+}
+
+/**
+ * Page reliée et accès lisible, sans rien demander à Meta ni rien écrire : pour l'accueil et les écrans qui veulent
+ * seulement savoir si c'est relié. `activeConnection`, elle, peut appeler Meta et changer l'état pendant qu'un autre le lit.
+ */
+export async function metaLinked(organizationId: string, establishmentId: string, dbx: DB): Promise<boolean> {
+  const c = await metaRow(organizationId, establishmentId, dbx);
+  if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return false;
+  try {
+    return !!open(c.secretEnc);
+  } catch {
+    return false;
+  }
 }
 
 /** Connexion vérifiée de l'établissement, sinon une erreur lisible (pages Profil et Ma page). */

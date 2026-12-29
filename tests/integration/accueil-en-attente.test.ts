@@ -332,6 +332,13 @@ describe("« À faire » : thermomètres et Marketing", () => {
       "Réponses automatiques aux avis en pause",
       "Réservable en ligne un jour de fermeture",
     ]);
+    // Ouvrir l'accueil ne change pas la connexion Meta : une lecture à côté la passait « en erreur » et la tâche
+    // disparaissait une fois sur quelques-unes (C04-405).
+    const [meta] = await db
+      .select({ status: IC.status, at: IC.lastSyncAt })
+      .from(IC)
+      .where(and(eq(IC.establishmentId, est), eq(IC.provider, "meta")));
+    expect(meta).toEqual({ status: "connected", at: null });
     // Même liste que « Aujourd'hui » du module, et rien pour qui ne peut pas agir ou pour le voisin.
     const said = (await marketingToday(A.ctx, est, "2026-12-23", now)).alerts.map((a) => a.text).join("\n");
     for (const w of [

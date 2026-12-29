@@ -125,10 +125,16 @@ export function rhTabs(path: string, opts: RhTabsOptions | null): string[] | nul
  * Trésorerie, au lieu des raccourcis Pilotage (Accueil, Alertes, Résultat, Groupe, Rapports).
  */
 const FINANCE_PREFIXES = ["/finance", "/banque"];
-export type FinanceTabsOptions = { bank: boolean };
+/** `money` : « Mon argent » lit aussi les dépenses, sans ce droit l'onglet menait à « Accès refusé » (C07-243). */
+export type FinanceTabsOptions = { bank: boolean; money?: boolean };
 export function financeTabs(path: string, opts: FinanceTabsOptions | null): string[] | null {
   if (!opts || !FINANCE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
-  return ["/finance/mon-argent", "/finance/factures", "/finance/a-payer", ...(opts.bank ? ["/banque"] : [])];
+  return [
+    ...(opts.money === false ? [] : ["/finance/mon-argent"]),
+    "/finance/factures",
+    "/finance/a-payer",
+    ...(opts.bank ? ["/banque"] : []),
+  ];
 }
 
 /**

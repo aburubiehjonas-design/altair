@@ -12,6 +12,7 @@
  * conservé, les responsables des membres sont prévenus pour le retirer eux-mêmes.
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { surveillerAppareils } from "@/lib/services/account/tablets-arret";
 import { closeInvites } from "@/lib/services/account/close-invites";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
@@ -121,7 +122,9 @@ export async function offboardEmployee(
       else {
         // Avant le retrait : une alerte ne part qu'à un membre.
         await tellAccessClosed(tx, org, { id: employee.id, userId });
+        const direAppareils = await surveillerAppareils(tx, org, userId);
         await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
+        await direAppareils();
         membership = "revoked";
         revokedRole = m.role as Role;
       }

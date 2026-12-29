@@ -9,6 +9,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { checkMetaAccess, META_REVOKED } from "@/lib/services/marketing/social-acces";
 import { beginMetaConnect, getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { getSocialAuto } from "@/lib/services/marketing/social-auto";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -160,6 +161,27 @@ describe("Fin de l'accès Instagram (90 jours, tour 83)", () => {
     expect(await config()).toMatchObject({ renewalTold: null });
     await settleSolvedAlerts(db);
     expect((await alerts()).every((n) => n.readAt)).toBe(true);
+  });
+
+  it("accès devenu illisible sur le serveur : la lecture du jour le dit, l'accueil le voit sans rien écrire", async () => {
+    await db.update(IC).set({ secretEnc: "illisible" }).where(eq(IC.establishmentId, est));
+    expect((await getSocialAuto(A.ctx, est, NOW)).linked).toBe(false);
+    expect((await connection()).status).toBe("connected");
+    await checkMetaAccess(NOW, db, meta({ reads: "ok" }));
+    expect(calls).toEqual([]);
+    expect(await connection()).toMatchObject({
+      status: "error",
+      lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
+    });
+  });
+
+  it("Instagram pas encore rattaché : lire les réglages automatiques n'interroge pas Meta", async () => {
+    await db
+      .update(IC)
+      .set({ publicConfig: { pageId: "123456", igUserId: null }, lastSyncAt: null })
+      .where(eq(IC.establishmentId, est));
+    expect((await getSocialAuto(A.ctx, est, NOW)).linked).toBe(true);
+    expect((await connection()).lastSyncAt).toBeNull();
   });
 
   it("date absente ou illisible (jeton d'une autre application) : rien n'est annoncé", async () => {

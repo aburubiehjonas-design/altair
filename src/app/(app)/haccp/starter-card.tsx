@@ -7,7 +7,18 @@ import { starterSteps, stepOpen, type StarterFacts } from "@/lib/haccp/starter";
  * « Pour démarrer » (HACCP-002) : à la place de « Tout est à jour » sur un compte neuf. Chaque étape se coche toute seule
  * quand elle est faite ; la liste disparaît dès que les frigos, le plan de nettoyage et un premier relevé existent.
  */
-export function StarterCard({ facts, query, canManage }: { facts: StarterFacts; query: string; canManage: boolean }) {
+export function StarterCard({
+  facts,
+  query,
+  canManage,
+  canRecord,
+}: {
+  facts: StarterFacts;
+  query: string;
+  canManage: boolean;
+  /** Compte en lecture seule : la page des relevés lui répondrait « Accès refusé » (C07-243). */
+  canRecord: boolean;
+}) {
   const steps = starterSteps(facts, query);
   const done = steps.filter((s) => s.done).length;
   return (
@@ -27,7 +38,7 @@ export function StarterCard({ facts, query, canManage }: { facts: StarterFacts; 
       </div>
       <ol className="mt-3 space-y-2">
         {steps.map((s) => {
-          const open = stepOpen(s, facts, canManage);
+          const open = stepOpen(s, facts, canManage, canRecord);
           const body = (
             <>
               {s.done ? (
@@ -44,7 +55,7 @@ export function StarterCard({ facts, query, canManage }: { facts: StarterFacts; 
                 <ChevronRight className="h-5 w-5 shrink-0 text-accent" aria-hidden />
               ) : (
                 <span className="shrink-0 text-xs text-muted">
-                  {s.key === "releve" ? "Après les frigos" : "Responsable"}
+                  {s.key !== "releve" ? "Responsable" : canRecord ? "Après les frigos" : "Équipe"}
                 </span>
               )}
             </>

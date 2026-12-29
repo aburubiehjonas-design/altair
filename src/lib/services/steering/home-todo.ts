@@ -7,6 +7,7 @@
  * Audit 360° (v0.891) : factures fournisseurs en retard de paiement (Finance) et échéances de documents (Administratif).
  */
 import type { AccessContext } from "@/lib/auth/permissions";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { PackCode } from "@/lib/modules/packs";
 import {
   dayMoment,
@@ -85,7 +86,9 @@ export async function homeTodo(
     covered.has(m) && (m !== "haccp" || can("haccp.record")) && (m !== "rh" || can("team.manage"));
   // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
   const moment = dayMoment(parisHourOf(now));
-  const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
+  // Droit retiré à la main (C07-243) : une ligne dont la page lui répondrait « Accès refusé » n'est pas sa tâche.
+  const lignes = (await Promise.all(jobs)).flat().filter((t) => lienOuvrable(ctx, t.href) === t.href);
+  const tasks = groupAcrossPlaces(rankTodos(lignes, moment));
   const haccpAt = busiestPlace(
     ests.map((e) => haccpPlaces.find((p) => p.id === e.id) ?? { ...e, problems: 0, activity: 0 }),
   );
