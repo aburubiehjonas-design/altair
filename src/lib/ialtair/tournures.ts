@@ -18,6 +18,11 @@ const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week 
 const JOUR_SEUL = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 /** « Le frigo est à combien ? », « ma marge est à combien ? » : ni l'un ni l'autre n'est un produit acheté. */
+/** Des charges, jamais des achats de marchandises. */
+const CHARGE_DITE =
+  "(?:telephone|internet|nettoyage|menage|essence|carburant|honoraires|comptab\\w+|livraisons?|impots?|taxes?|extras?|interim\\w*|abonnements?|logiciels?|assurances?|frais bancaires|commissions?|cotisations?)";
+/** Ce qui suit « je dépense en… » sans être un produit acheté. */
+const PAS_ACHETE = `(?:${CHARGE_DITE}|tout|total|moyenne|quoi|combien|salaires?|personnel|equipe|charges?|depenses?|frais|electricite|energie|gaz|eau|loyers?|credits?|emprunts?|publicite|pub|marketing|communication|redevances?|tva|travaux|entretien|reparations?|maintenance|location|formations?|achats?|marchandises?|matieres?|produits?|nourriture|boissons?|investissements?|banque|argent|plus|moins|trop|plein|materiel|equipements?|decoration|mobilier|vaisselle|semaine|mois|noel|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|${MOIS_DIT}|cette|une|un|mon|ma|mes|les|des|la|le)(?= |$)`;
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
@@ -806,6 +811,20 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [
     /^combien (?:est ce que )?(?:je |on |nous )?(?:depense|depensons|achete|achetons|j achete) (?:en |de |du |d |pour (?:le |la |les |l )?)(?!tout|total|moyenne|salaires?|personnel|charges|electricite|energie|gaz|eau|loyer|publicite|assurances?|quoi)(\w+(?: \w+)?) (?:par|chaque) (mois|semaine)$/,
     (m) => `combien j ai achete de ${m[1]} ${m[2] === "mois" ? "ce mois ci" : "cette semaine"}`,
+  ],
+  // « Combien je dépense en tomates ? » : les factures de ce produit, comme avec « j'ai dépensé » (C19-499).
+  [
+    new RegExp(
+      `^combien (?:est ce que )?(?:(?:je |on |nous )(?:depense|depensons)|(?:je vais|on va|nous allons) (?:depenser|acheter)) (?:en |de |d )(?!${PAS_ACHETE})(\\w{3,})( (?:en|ce|cette|la|le|du|depuis|l) .+)?$`,
+    ),
+    (m) => `combien j ai depense en ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Combien j'ai dépensé en téléphone ? » : une charge, et non un achat de marchandises jamais trouvé (C19-500).
+  [
+    new RegExp(
+      `^combien (?:est ce que )?(?:j ai|on a|nous avons|ai je) (?:depense|paye|mis) (?:en |de |d |pour (?:le |la |les |l )?)(${CHARGE_DITE})(?= |$)(.*)$`,
+    ),
+    (m) => `combien je depense en ${m[1]}${m[2]}`,
   ],
   [
     /^(?:mes |les |total des )?achats? (?:de |d |en )(?!marchandises?|matieres?|la |le |cette |ce |cet |l |mes |mon |hier|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|nourriture|boissons?|produits?|noel|tout|demain|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|septembre|semaine|fournisseurs?)([a-z]{3,})$/,
@@ -2445,6 +2464,85 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
+  ],
+  // Tour 160. « Mon chef crie sur les autres » : un problème d'équipe à régler.
+  [
+    /^(?:mon |ma |un |une |le |la )?(?:chef|cheffe|salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|second|manager|responsable|directeur) (?:crie|hurle|gueule|s enerve|insulte|humilie|parle mal|rabaisse)(?: (?:toujours|souvent|tout le temps|encore))?(?: (?:sur|a|contre|aux?|apres)?(?: ?(?:les|l|mes|ses|le|la|des))? ?(?:autres|equipe|collegues|salaries|serveurs|serveuses|commis|apprentis?|tout le monde))?$/,
+    "un salarie crie sur ses collegues",
+  ],
+  [
+    /^(?:(?:j ai|on a|nous avons) (?:cuit|cuisine|prepare|fait cuire) .{2,40} hier(?: soir| midi)? (?:est ce que )?(?:je |on )(?:peux|peut) (?:le |la |les |l )?(?:servir|resservir|vendre|utiliser|rechauffer)(?: (?:ce midi|ce soir|aujourd hui))?|(?:(?:est ce que )?(?:je |on )(?:peux|peut) )?(?:re)?servir (?:un |une |des |le |la |les |du |de la )?(?!client)[a-z]+(?: \w+)? cuite?s? (?:hier(?: soir)?|la veille)(?: (?:ce midi|aujourd hui))?)$/,
+    "servir un plat cuit la veille",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit|faut il|peux|peut) (?:garder|conserver|mettre de cote) (?:un |une |des )?(?:echantillons?|portions?|temoins?)(?: (?:de|des|du|de chaque) (?:les )?plats?)?$/,
+    "garder un plat temoin",
+  ],
+  [
+    /^(?:j ai |on a |il y a )?(?:une |cette |la )?factures? (?:que )?(?:je |on )(?:ne |n )?(?:peux|peut|arrive|sais) (?:pas|plus)(?: a)? (?:la )?(?:payer|regler)$|^(?:je |on )(?:ne )?(?:peux|peut|arrive) (?:pas|plus)(?: a)? (?:payer|regler) (?:une|cette|la|ma) facture$/,
+    "une facture que je ne peux pas payer",
+  ],
+  [
+    /^(?:(?:un |une |le |la |des |mon )?(?:clients?|clientes?|tables?|groupes?) (?:est |sont |a |arrivent? |qui arrivent? )(?:arrivee?s? )?(?:avec |en )?(?:(?:\d+ (?:minutes?|min|h|heures?) )?(?:de )?retard)(?: (?:a|pour) (?:sa|leur|la|une) (?:reservation|table))?|clients? en retard a leur reservation)$/,
+    "une table arrive en retard a sa reservation",
+  ],
+  [
+    /^(?:(?:on|la cuisine|le serveur|la serveuse|un serveur|j|nous) (?:a |ai |avons )?(?:oublie|perdu) (?:la |une |de lancer la |d envoyer la )?commande(?: (?:d une|de la|d un) (?:table|client))?|(?:la |une )commande (?:d une|de la) table (?:a ete )?(?:oubliee|perdue))$/,
+    "la commande d une table a ete oubliee",
+  ],
+  [
+    /^(?:je |on )(?:veux|veut|voudrais|voudrait|pense a|songe a) (?:vendre|ceder) (?:mon |le |notre |ma )(?:restaurant|affaire|fonds(?: de commerce)?|etablissement|brasserie)$/,
+    "par ou commencer pour vendre le restaurant",
+  ],
+  // Tour 159. « Les salaires me coûtent combien par mois ? » : la charge, et non un produit du catalogue.
+  [
+    /^((?:les |mes |le |mon |la |ma |l )[a-z]+) (?:me |nous )(?:coutent?|reviennent|revient)(?: a)? combien((?: (?:par (?:mois|an|semaine|jour)|ce mois(?: ci)?|cette annee|le mois dernier|en [a-z]+))?)$/,
+    (m: RegExpExecArray) => `combien me ${/^(?:les|mes) /.test(m[1]!) ? "coutent" : "coute"} ${m[1]}${m[2]}`,
+  ],
+  [
+    /^(?:(?:il (?:me |nous )?|me |nous )?faut quoi pour |comment |(?:est ce que )?(?:je |on )(?:peux|peut) |quels? papiers? (?:faut il )?pour )(?:embaucher|recruter|faire travailler|prendre) (?:un |une |des )?(?:salariee? |personne |serveu(?:r|se) |cuisini(?:er|ere) )?(?:etrang(?:er|ere)s?|sans papiers)$/,
+    "embaucher une personne etrangere",
+  ],
+  [
+    /^(?:est ce que )?(?:un salarie|une salariee|mon (?:chef|serveur|cuisinier|commis)|on|je|quelqu un) (?:peut|peux) (?:travailler|bosser|faire) (?:[67]|six|sept|8|huit|9|10|11|12) jours (?:de suite|d affilee|consecutifs|sans repos)$/,
+    "travailler plus de six jours de suite",
+  ],
+  [
+    /^(?:a quelle temperature |a combien (?:de degres )?)(?:est ce que )?(?:je |on )(?:garde|conserve|maintiens?|tient|tiens) (?:la |une |ma |le |un |mon )?(?:soupes?|potages?|veloutes?|sauces?|bouillons?)(?: (?:pendant|durant) le service| au chaud)?$/,
+    "garder une soupe pendant le service",
+  ],
+  [
+    /^(?:quels? |les )?(?:controles?|releves?) (?:hygiene |haccp )?(?:il )?(?:me |nous )?(?:reste(?:nt)?|manquent?)(?: t il)?(?: encore)?(?: a faire)?(?: aujourd hui| ce soir)?$/,
+    "controles a faire aujourd hui",
+  ],
+  [
+    /^(?:combien (?:me )?coute|ca coute combien|quel est le prix d) (?:un |une )?(?:mauvais )?(?:controle|inspection)(?: d hygiene| sanitaire)? (?:rate|mauvais|negatif|qui se passe mal)$/,
+    "mauvais resultat au controle d hygiene",
+  ],
+  // Tour 158. « Mon serveur m'a prévenu qu'il sera en retard » : que faire maintenant, et non les retards du mois.
+  [
+    /^(?:(?:mon|ma|un|une|le|la) )?(?:serveu(?:r|se)|cuisini(?:er|ere)|chef|commis|plongeu(?:r|se)|salariee?|employee?|barman|extra)(?: (?:vient de |me |m a |nous a |a )*(?:previent|prevenir|prevenue?|dit|dire|appele|ecrit|annonce)(?: pour (?:me )?dire)?)? qu (?:il|elle) (?:sera|serait|va etre|aura|arrive(?:ra)?)(?: \w+){0,3} (?:en |de )?retard(?: (?:d|de) .{1,25})?$/,
+    "mon serveur est en retard",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|dois) )?(?:ajouter|facturer|compter|mettre|faire payer|demander) (?:un |des |le |les )?(?:supplements?|frais|pourcentage)?(?: ?(?:pour|de|du))?(?: le)? ?service(?: (?:aux clients?|en plus|sur l addition|sur la note))*$/,
+    "ajouter un supplement pour le service",
+  ],
+  [
+    /^(?:on a|j ai|nous avons|un salarie a) (?:perdu|egare) (?:un|une|deux|trois|des|\d+) (?:cartons?|caisses?|bouteilles?|bacs?|colis|sacs?|futs?|cagettes?|kilos?)(?: (?:de |d )\w+)?(?: en stock| dans la reserve)?$/,
+    "noter une perte",
+  ],
+  [
+    /^(?:et )?(?:c est quoi |quelle est |quel est )?(?:la )?tva (?:sur|pour|du|de la|de l|des) (?:le |la |les |l )?(vins?|bieres?|alcools?|champagne|cocktails?|aperitifs?)$/,
+    "taux de tva du vin",
+  ],
+  [
+    /^(?:mon |ma |un |une )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis) (?:me |m a )?(?:demande|veut|reclame) un acompte (?:de |d )\d+(?: ?(?:€|euros?))?(?: sur (?:son |sa )?(?:salaire|paie))?$/,
+    "je dois accepter un acompte sur salaire",
+  ],
+  [
+    /^(?:(?:une table|un groupe|un client|des clients) (?:me |m a )?(?:reserve|a reserve)(?:e|ent)? pour \d+(?: personnes?)?|(?:une )?(?:table|reservation) (?:de|pour) \d+(?: personnes?)?) (?:est ce que )?(?:je |on )?(?:peux |dois |peut |doit )?(?:demande|demander) (?:des |un |les )?(?:arrhes|acompte)$/,
+    "demander des arrhes pour une reservation",
   ],
   // Tour 157. « Combien de couverts j'attends le 31 ? » : ce qui vient, et non un jour déjà passé.
   [

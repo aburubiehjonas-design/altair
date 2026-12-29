@@ -7,7 +7,7 @@ import { isShiftColor } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isoDate, time, PlanningError, isUuid, todayParis } from "@/lib/services/team/planning-commun";
-import { resolveShift, openPeriod, markChanged } from "@/lib/services/team/planning";
+import { resolveShift, openPeriod, markChanged } from "@/lib/services/team/planning-shifts-commun";
 
 /* ── Annuler / Rétablir sur la grille (audit RH du 20/12, lot 2, maquette validée par Jonas) ── */
 

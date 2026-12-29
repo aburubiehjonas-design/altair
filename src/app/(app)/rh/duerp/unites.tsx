@@ -23,7 +23,7 @@ export function Unites({ d, manage }: { d: Duerp; manage: boolean }) {
 
 function Unite({ u, d, manage }: { u: Duerp["units"][number]; d: Duerp; manage: boolean }) {
   return (
-    <Card data-unit={u.name}>
+    <Card id={`unite-${u.id}`} className="scroll-mt-24" data-unit={u.name}>
       <CardTitle
         hint={
           [u.description, u.headcount !== null ? `${pluriel(u.headcount, "personne exposée")}` : null]

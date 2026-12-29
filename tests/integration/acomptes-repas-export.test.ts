@@ -293,7 +293,11 @@ describe("acomptes et saisies sur salaire", () => {
 
 describe("signature du planning par semaine ou par mois (v0.272)", () => {
   it("envoi par le responsable, signature tracée une fois puis d'un clic, mois qui couvre la semaine, re-signature, journal de preuve", async () => {
-    const S = await import("@/lib/services/team/planning-signatures");
+    const S = {
+      ...(await import("@/lib/services/team/planning-signatures")),
+      ...(await import("@/lib/services/team/planning-signatures-salarie")),
+      ...(await import("@/lib/services/team/planning-signatures-commun")),
+    };
     const PNG = testPngDataUrl(200, 80);
     const meta = { ip: "203.0.113.7", userAgent: "Test/1.0 (iPhone)" };
     const monday = "2027-01-04";

@@ -12,7 +12,7 @@ import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard"
 import { db, pool, schema } from "@/lib/db/pool";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { readCatalogueFiles } from "@/lib/imports/supplier-file";
-import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
@@ -22,15 +22,10 @@ import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/pric
 import { createProduct, getProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import {
-  consumptionBetween,
-  createInventory,
-  getInventory,
-  lastPricesUnchecked,
-  parisToday,
-  saveInventoryCounts,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
+import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
+import { parisToday } from "@/lib/services/purchasing/stock-commun";
 import { importCatalogue } from "@/lib/services/purchasing/supplier-import";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { stockLotsUnchecked } from "@/lib/services/purchasing/valuation";

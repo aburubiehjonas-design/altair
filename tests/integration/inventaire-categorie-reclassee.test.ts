@@ -5,12 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
-import {
-  consumptionBetween,
-  createInventory,
-  saveInventoryCounts,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -43,6 +43,8 @@ import { widenColumns } from "./column-widths";
 import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
 import { searchableScans } from "./hidden-layer";
 import { scansWithText } from "./scan-slides";
+import { levelPdf } from "./aside";
+import { markFaint, restoreFaint } from "./faint";
 import { uprightText } from "./upright";
 import { framedPages, hasFills, shapeRanks, slidesText } from "./office-place";
 import { drawnAsPictures, drawnFields, onePageSize, rewrittenText } from "./slide-rewrite";
@@ -901,6 +903,7 @@ function editableRun(
   word: EditableWord,
   best: EditableTry,
   again: Set<number>,
+  straight: string[],
 ): Run {
   const over = best.checks.pages! > p.info.pages;
   const photos = word.scans - p.info.garbledPages.filter((n) => again.has(n)).length;
@@ -921,6 +924,7 @@ function editableRun(
             `${pluriel(photos, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
           ]
         : []),
+      ...straight,
       ...garbledNote(p.info, again),
       ...(word.left
         ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
@@ -996,8 +1000,11 @@ export async function pdfVersOffice(
   target: "docx" | "pptx",
   mode: "auto" | "texte" | "modifiable" = "auto",
 ): Promise<Run> {
-  const p = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(p, "copy");
+  const received = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(received, "copy");
+  // « Même mise en page » garde la page penchée telle qu'elle est.
+  const { p, notes: straight } =
+    mode === "modifiable" ? await levelPdf(dir, received) : { p: received, notes: [] as string[] };
   const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
   const refuse = () => {
     // Une page de photo, même sans un mot, fait une diapositive : elle n'est pas refusée.
@@ -1078,10 +1085,17 @@ export async function pdfVersOffice(
     }
     return { file, slices: slices.length ? slices : [file] };
   };
-  const convert = async (pdf: string, tag: string, timeoutMs?: number) => {
+  const convert = async (given: string, tag: string, timeoutMs?: number) => {
     const out = join(dir, `office-${tag}`);
+    const thin = await markFaint(dir, given).catch(logged("altair-pdf.transparence", null));
+    const pdf = thin?.path ?? given;
+    /** Vraies couleurs des textes transparents, dans le fichier que LibreOffice vient d'écrire. */
+    const restored = async (path: string) => {
+      if (thin) await writeFile(path, restoreFaint(await readFile(path), thin.faint));
+    };
     if (target === "docx") {
       const framed = await pagesInFrames(pdf, out, timeoutMs);
+      for (const path of new Set([framed.file, ...framed.slices])) await restored(path);
       const count = p.info.pages;
       const read = await reread(
         dir,
@@ -1114,12 +1128,14 @@ export async function pdfVersOffice(
     if (better) {
       const path = join(dir, `paragraphes-${tag}.pptx`);
       await writeFile(path, better.file);
+      await restored(path);
       // Relecture impossible : la version d'origine est livrée, la conversion n'échoue pas pour autant.
       const read = await reread(dir, path, p.info.pages, sourceText, target, `paragraphes-${tag}`).catch(
         logged("altair-pdf-diapositives", null),
       );
       if (read && !failed(read)) return { file: path, checks: read, tables: better.tables, left: better.left };
     }
+    await restored(made);
     const read = await reread(dir, made, p.info.pages, sourceText, target, `cadres-${tag}`);
     return { file: made, checks: read, tables: 0, left: 0 };
   };
@@ -1185,7 +1201,7 @@ export async function pdfVersOffice(
     });
     const best = await fewestPages(word, first, look, p.info);
     checks = best.checks;
-    const run = editableRun(p, word, best, again);
+    const run = editableRun(p, word, best, again, straight);
     if (!failed(checks)) return run;
     attempts.push({ checks: best.checks, run });
   }

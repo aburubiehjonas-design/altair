@@ -13,7 +13,7 @@ import { deleteEquipment, saveEquipment } from "@/lib/services/haccp/haccp-mater
 import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { todayParis } from "@/lib/web/scope";
-import { serviceDay } from "@/lib/team/clock";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 /** Élément supprimé dans les réglages : plus aucun envoi en son nom, et son historique reste lisible (tours 141 et 142). Données fictives. */

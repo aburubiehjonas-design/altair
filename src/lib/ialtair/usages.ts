@@ -135,6 +135,124 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 160.
+  {
+    si: [/^un salarie crie sur ses collegues$/],
+    dit: {
+      titre: "Un salarié qui crie sur les autres",
+      texte:
+        "Parlez-lui en tête à tête le jour même, avec un fait précis : l'heure, les mots, qui était là. Dites clairement que cela s'arrête. Écoutez aussi, à part, les personnes visées. Notez la date et ce qui a été dit. Si cela recommence, écrivez-lui et demandez conseil avant une sanction. Des humiliations répétées peuvent être du harcèlement moral : vous devez alors agir vite pour protéger l'équipe. Si quelqu'un est frappé ou menacé, appelez le 17.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^servir un plat cuit la veille$/],
+    dit: {
+      titre: "Servir un plat cuit la veille",
+      texte:
+        "Oui, si trois choses sont vraies : il a été refroidi vite, à moins de 10 °C au cœur en moins de deux heures ; il est resté au froid, à 3 °C au plus ; la date écrite dessus est encore bonne. Chaud, remontez-le à 63 °C au moins en moins d'une heure et ne le gardez pas ensuite. S'il a traîné sur le plan de travail, ou si vous ne savez pas, jetez-le.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une facture que je ne peux pas payer$/],
+    dit: {
+      titre: "Une facture que vous ne pouvez pas payer",
+      texte:
+        "Appelez le fournisseur avant la date, pas après. Proposez un calendrier simple, par exemple la moitié maintenant et le reste dans un mois, puis confirmez-le par écrit. Des pénalités de retard peuvent s'ajouter : relisez la facture. Payez d'abord les salaires et ce qui arrêterait le restaurant, comme l'énergie ou la viande. Si plusieurs factures sont dans ce cas, voyez votre comptable cette semaine et demandez-moi « Combien ai-je en banque ? ».",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une table arrive en retard a sa reservation$/],
+    dit: {
+      titre: "Un client en retard à sa réservation",
+      texte:
+        "Installez-le si la table est libre, avec le sourire, et dites tout de suite l'heure à laquelle vous devez la reprendre. Si elle est prise, proposez le bar ou la prochaine table libre, avec une heure exacte. Pour la suite, écrivez dans la confirmation combien de temps la table est gardée, par exemple quinze minutes, et appelez dès qu'elles sont passées.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^la commande d une table a ete oubliee$/],
+    dit: {
+      titre: "Une commande oubliée",
+      texte:
+        "Allez voir la table tout de suite, excusez-vous et donnez une minute exacte. La cuisine passe ces plats en premier. Apportez quelque chose à grignoter, et offrez un café ou un dessert. Après le service, cherchez où elle s'est perdue : bon pas envoyé, imprimante, oubli au passe. Faites relire chaque commande à voix haute pendant quelques jours.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^par ou commencer pour vendre le restaurant$/],
+    dit: {
+      titre: "Vendre votre restaurant",
+      texte:
+        "Commencez par votre comptable : trois ans de comptes propres, les contrats, le bail et la liste du matériel. Relisez le bail, il peut demander l'accord du propriétaire. Faites estimer le fonds par deux personnes différentes. Avant de signer, voyez un notaire ou un avocat : les salariés doivent souvent être prévenus avant la vente, et leurs contrats passent à l'acheteur. Dans ALTAIR, demandez « Chiffre d'affaires par mois » et « Combien je gagne par mois » pour préparer le dossier.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 159.
+  {
+    si: [/^travailler plus de six jours de suite$/],
+    dit: {
+      titre: "Travailler plus de six jours de suite",
+      texte:
+        "Six jours : oui. Sept ou plus : seulement si chaque semaine, du lundi au dimanche, garde son repos. La règle se compte par semaine civile : six jours de travail au plus, et au moins 35 heures de repos d'affilée. Un repos le lundi, puis le dimanche de la semaine d'après, est donc possible. Votre convention peut être plus stricte : celle des hôtels, cafés et restaurants prévoit deux jours de repos par semaine. Gardez cela pour un cas rare. Sources : Code du travail, L3132-1 ; Service-Public Entreprendre, décision de la Cour de cassation du 13 novembre 2025.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^embaucher une personne etrangere$/],
+    dit: {
+      titre: "Embaucher une personne étrangère",
+      texte:
+        "Une personne d'un pays de l'Union européenne s'embauche comme une autre, avec sa carte d'identité. Pour les autres pays, demandez le titre de séjour avant l'embauche et regardez s'il permet de travailler. Si oui, faites-le vérifier par la préfecture au moins 2 jours ouvrables avant le premier jour, sauf si la personne est inscrite à France Travail. Sinon, demandez une autorisation de travail en ligne et attendez la réponse. Gardez une copie du titre et notez sa date de fin. Source : Service-Public Entreprendre ; des règles à part existent selon le pays.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^recongeler un produit une fois cuit$/],
+    dit: {
+      titre: "Congeler un produit décongelé, une fois cuit",
+      texte:
+        "Seulement si votre plan de maîtrise sanitaire le prévoit : je n'ai pas lu de source officielle qui l'autorise en restaurant. S'il ne dit rien, ne le faites pas. S'il le prévoit : cuisson complète, refroidissement rapide, date écrite, et une seule fois. Un produit décongelé et encore cru ne se recongèle jamais.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^garder une soupe pendant le service$/],
+    dit: {
+      titre: "Garder une soupe pendant le service",
+      texte:
+        "Chaude : 63 °C au moins, du début à la fin du service. Froide : 3 °C au plus. Pour la garder après, refroidissez-la vite : moins de 10 °C au cœur en moins de deux heures. Combien de jours : c'est votre plan de maîtrise sanitaire qui le dit.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^combien coute la sacem$/],
+    dit: {
+      titre: "Le prix de la musique",
+      texte:
+        "Je ne connais pas votre montant. La Sacem le calcule avec le nombre de places, la taille de la ville et la façon de diffuser la musique ; la Spré s'ajoute. Demandez le tarif sur le site de la Sacem avant de commencer : déclarer avant d'installer le matériel fait baisser le prix. Notez ensuite cette dépense dans vos charges.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 158.
+  {
+    si: [/^ajouter un supplement pour le service$/],
+    dit: {
+      titre: "Un supplément pour le service",
+      texte:
+        "Pas en plus des prix de la carte. L'addition donne chaque prix taxes et service compris, et ces prix doivent être ceux affichés dehors et dedans. Si le service vous coûte plus, augmentez les prix de la carte et écrivez « prix service compris ». Un pourboire reste libre : le client choisit. Source : Justice.fr, réglementation des bars et restaurants.",
+      certitude: "partielle",
+    },
+  },
   // Tour 157.
   {
     si: [/^le restaurant demenage$/],
@@ -6284,8 +6402,12 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Durée d'un arrêt maladie",
       texte:
-        "C'est le médecin qui fixe la durée et écrit les dates sur l'arrêt. Il peut le prolonger. Notez les dates dans les absences dès que vous recevez le document, pour prévoir un remplaçant.",
+        "C'est le médecin qui fixe la durée et écrit les dates sur l'arrêt. Depuis septembre 2026, un premier arrêt dure 31 jours au plus, puis chaque prolongation 62 jours au plus. Notez les dates dans les absences dès que vous recevez le document, pour prévoir un remplaçant.",
       page: { href: "/rh/absences", label: "Ouvrir les absences" },
+      source: {
+        label: "Service-Public, durée des arrêts de travail",
+        url: "https://www.service-public.gouv.fr/particuliers/actualites/A18962",
+      },
     },
   },
   {

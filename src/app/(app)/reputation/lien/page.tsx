@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getSettings } from "@/lib/services/marketing/reputation";
+import { getSettings } from "@/lib/services/marketing/reputation-reglages";
 import { getReviewCard } from "@/lib/services/marketing/review-card";
 import { reviewQrChoice } from "@/lib/services/marketing/review-platforms";
 import { headers } from "next/headers";

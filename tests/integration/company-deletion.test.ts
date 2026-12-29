@@ -20,7 +20,8 @@ import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/str
 import { seal } from "@/lib/auth/secret-box";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance/compliance";
-import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { savePosting } from "@/lib/services/compliance/compliance-postings";
 import { createInspectionShare } from "@/lib/services/compliance/compliance-share";
 import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";

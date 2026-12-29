@@ -17,8 +17,8 @@ vi.mock("@/lib/services/purchasing/stock", () => ({
       establishmentName: "Un",
       lines: 1,
     })),
-  consumptionBetween: lus.conso,
 }));
+vi.mock("@/lib/services/purchasing/stock-consommation", () => ({ consumptionBetween: lus.conso }));
 vi.mock("@/lib/services/purchasing/valuation", () => ({ getValuationMethod: async () => "dernier_prix" }));
 vi.mock("@/app/(app)/stocks/forms", () => ({ NewInventoryForm: () => null, ValuationForm: () => null }));
 vi.mock("@/components/purchasing/module-header", () => ({ ModuleHeader: () => null }));

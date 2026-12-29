@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
-import { CreditRequestError } from "@/lib/services/finance/credit-requests";
+import { CreditRequestError } from "@/lib/services/finance/credit-requests-commun";
 import { asForm } from "@/lib/web/action-args";
 
 /** « Relancer » (ou « Envoyer » si la demande n'est pas encore partie) depuis le contrôle des commandes : un seul clic. */

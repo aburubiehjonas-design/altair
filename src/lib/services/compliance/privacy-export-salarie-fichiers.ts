@@ -9,7 +9,7 @@ import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvEntry, iso, type SalarieExporte } from "@/lib/services/compliance/privacy-export-commun";
 import { PrivacyExportTooLargeError } from "@/lib/services/compliance/privacy-commun";
-import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";
+import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs-export";
 import { fileCategoryLabel } from "@/lib/services/team/employee-fichiers";
 import { lirePreuve, type SortePreuve } from "@/lib/services/team/preuves-pointage";
 import { openFileData } from "@/lib/team/file-crypt";

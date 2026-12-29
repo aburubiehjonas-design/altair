@@ -5,7 +5,7 @@ import { HELP_GUIDES } from "@/lib/help";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addAccident, cancelAccident } from "@/lib/services/administratif/administratif-registre-accidents";
-import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { addDays } from "@/lib/team/planning";

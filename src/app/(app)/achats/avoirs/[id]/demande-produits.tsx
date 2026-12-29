@@ -3,7 +3,7 @@ import { LienIci } from "@/components/ui/lien-ici";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
-import { creditReasonLabel, type CreditStatus } from "@/lib/services/finance/credit-requests";
+import { creditReasonLabel, type CreditStatus } from "@/lib/services/finance/credit-requests-commun";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { type Demande } from "./demande-commun";

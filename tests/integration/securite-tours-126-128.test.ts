@@ -8,11 +8,11 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   archiveDuerpRisk,
-  copyDuerp,
   restoreDuerpRisk,
   saveDuerpRisk,
   saveDuerpUnit,
-} from "@/lib/services/compliance/compliance-duerp";
+} from "@/lib/services/compliance/compliance-duerp-saisie";
+import { copyDuerp } from "@/lib/services/compliance/compliance-duerp-modele";
 import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote } from "@/lib/services/compliance/maintenance-devis";

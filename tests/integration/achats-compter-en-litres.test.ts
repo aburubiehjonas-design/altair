@@ -5,7 +5,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { offerComparisons } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";

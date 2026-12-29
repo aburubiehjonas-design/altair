@@ -6,13 +6,15 @@ import { sql } from "drizzle-orm";
 import { db, pool, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { moveEmployee } from "@/lib/services/team/employee-move";
 import { punch } from "@/lib/services/team/clock";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { sendForSignature, signMyPeriod, weekSignatures } from "@/lib/services/team/planning-signatures";
+import { sendForSignature, weekSignatures } from "@/lib/services/team/planning-signatures";
+import { signMyPeriod } from "@/lib/services/team/planning-signatures-salarie";
 import {
   dayProof,
   presenceBounds,

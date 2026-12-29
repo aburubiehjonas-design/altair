@@ -33,12 +33,15 @@ import {
   lienSite,
   partMarchandises,
   periodeDe,
+  periodeVecue,
   portee,
   references,
   type Demande,
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
-import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as terrainAchats from "@/lib/services/steering/ialtair-terrain-achats";
+import * as terrainHaccp from "@/lib/services/steering/ialtair-terrain-haccp";
+import * as terrainAvis from "@/lib/services/steering/ialtair-terrain-avis";
 import { aPayer, tresorerie } from "@/lib/services/steering/ialtair-tresorerie";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { objectif } from "@/lib/services/steering/ialtair-previsions";
@@ -491,7 +494,8 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   // « Ma pire journée de novembre, il s'est passé quoi ? » : le compte rendu de ce jour-là, et non de tout le mois.
   const sorte = /(?<= |^)(pire|meilleure) journee(?= |$)/.exec(d.texte)?.[1];
   if (sorte) {
-    const large = d.periode ?? lirePeriode("cette annee", d.today)!;
+    const lue = d.periode ?? lirePeriode("cette annee", d.today)!;
+    const large = periodeVecue(d, lue)?.periode ?? lue;
     const jours = (await ventes(d, large.period)).parJour;
     const [jour] = [...jours].sort((a, b) => (sorte === "pire" ? a[1].compare(b[1]) : b[1].compare(a[1])))[0] ?? [];
     if (jour) {
@@ -526,6 +530,11 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   if (recu) {
     const j = { from: recu, to: recu };
     return compteRendu({ ...d, periode: { ...p, period: j, entiere: j, dit: periodeTexte(j) } });
+  }
+  const vecue = absent(r.revenueHt) ? periodeVecue(d, p) : null;
+  if (vecue) {
+    const [tete, ...suite] = await compteRendu({ ...d, periode: vecue.periode });
+    return [{ ...tete!, texte: `${vecue.phrase} ${tete!.texte}` }, ...suite];
   }
   // Le seuil choisi par la personne passe avant le repère du métier, comme dans les autres réponses (C19-111).
   const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
@@ -580,11 +589,11 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   });
   const suite: [IntentionId, Reponseur][] = [
     ["objectif", objectif],
-    ["achats", terrain.achats],
+    ["achats", terrainAchats.achats],
     ["a_payer", aPayer],
     ["tresorerie", tresorerie],
-    ["haccp", terrain.haccp],
-    ["avis", terrain.avis],
+    ["haccp", terrainHaccp.haccp],
+    ["avis", terrainAvis.avis],
   ];
   // La situation du jour (factures à payer, banque, avis, points anormaux) n'a pas sa place dans le compte rendu d'une
   // période finie depuis plus d'une semaine. L'objectif est mensuel : il n'a de sens que dans un compte rendu du mois.

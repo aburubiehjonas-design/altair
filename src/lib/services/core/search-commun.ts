@@ -44,6 +44,8 @@ const SEARCH_FAMILIES = [
   "inventaires",
   "recurrentes",
   "categories",
+  "registre",
+  "duerp",
 ] as const;
 export type SearchFamily = (typeof SEARCH_FAMILIES)[number];
 /** Famille lue dans l'adresse ; une valeur inconnue revient à la recherche complète. */

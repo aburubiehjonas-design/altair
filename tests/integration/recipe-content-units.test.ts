@@ -7,13 +7,8 @@ import {
   setProductContent,
   updateProduct,
 } from "@/lib/services/purchasing/products";
-import {
-  getRecipe,
-  listRecipes,
-  recipeItemOptions,
-  recipesUsingItem,
-  saveRecipe,
-} from "@/lib/services/purchasing/recipes";
+import { getRecipe, listRecipes, recipeItemOptions, recipesUsingItem } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

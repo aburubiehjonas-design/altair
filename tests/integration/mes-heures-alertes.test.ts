@@ -3,7 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import {
   inMyCalendar,

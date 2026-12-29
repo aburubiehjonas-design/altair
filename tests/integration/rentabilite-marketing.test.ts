@@ -5,7 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, saveRecipe, duplicateRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe, duplicateRecipe } from "@/lib/services/purchasing/recipes";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { dashboardTiles } from "@/lib/services/steering/dashboard";
 import {

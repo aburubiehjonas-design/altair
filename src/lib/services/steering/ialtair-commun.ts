@@ -3,6 +3,7 @@
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
 import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { connu } from "@/lib/format/dictionnaire";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -97,6 +98,34 @@ export const dernieresVentes = (d: Demande, p: PeriodeLue): string | null => {
   const au = dernierRecu(d);
   return au && au < p.period.from && p.period.from <= d.today ? au : null;
 };
+
+const PERIODE_D_AVANT = {
+  semaine: "la semaine derniere",
+  mois: "le mois dernier",
+  annee: "l an dernier",
+} as const;
+const nomDe = (p: PeriodeLue) => `${p.nature === "annee" ? "l'" : ""}${periodeTexte(p.entiere)}`;
+/** La semaine, le mois ou l'année d'avant une période en cours, avec la phrase qui l'annonce. */
+export function periodeDAvant(d: Demande, p: PeriodeLue, rien: string): { periode: PeriodeLue; phrase: string } | null {
+  if (!p.enCours || !connu(PERIODE_D_AVANT, p.nature)) return null;
+  const avant = lirePeriode(PERIODE_D_AVANT[p.nature], d.today);
+  const semaine = p.nature === "semaine";
+  return avant
+    ? {
+        periode: { ...avant, parDefaut: false },
+        phrase: `${rien} pour ${semaine ? "cette semaine" : nomDe(p)}. Voici ${semaine ? "la semaine d'avant" : nomDe(avant)}.`,
+      }
+    : null;
+}
+/**
+ * Le 2 janvier, « le compte rendu du mois » ou « ma meilleure journée de l'année » : rien n'est encore reçu, la période d'avant
+ * répond si elle a des ventes, et la réponse le dit (C19-497, C19-498).
+ */
+export function periodeVecue(d: Demande, p: PeriodeLue) {
+  const au = dernieresVentes(d, p);
+  const avant = au ? periodeDAvant(d, p, "Aucune vente n'est encore reçue") : null;
+  return avant && au! >= avant.periode.period.from ? avant : null;
+}
 
 /** Les établissements dont les ventes s'arrêtent avant la fin d'une période qui va jusqu'à hier (CA15-25). */
 export const ventesEnRetard = (d: Demande, p: PeriodeLue) =>

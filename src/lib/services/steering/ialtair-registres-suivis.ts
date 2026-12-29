@@ -11,7 +11,9 @@ import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
-import { listProductTemperatures, listTraces, UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
+import { listProductTemperatures } from "@/lib/services/haccp/haccp-trace-temperatures";
+import { listTraces } from "@/lib/services/haccp/haccp-trace-lecture";
+import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 import { listSorties, sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";

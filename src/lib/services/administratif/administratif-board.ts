@@ -38,12 +38,9 @@ import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
-import {
-  accidentSince,
-  duerpChangedSince,
-  getDuerpVersion,
-  type DuerpSnapshot,
-} from "@/lib/services/compliance/compliance-duerp";
+import { accidentSince, duerpChangedSince } from "@/lib/services/compliance/compliance-duerp";
+import { getDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
+import { type DuerpSnapshot } from "@/lib/services/compliance/compliance-duerp-commun";
 import { rhInspectionCheck, type PackRow } from "@/lib/services/team/rh-inspection";
 import { duerpState } from "@/lib/compliance/duerp";
 import { todayParis } from "@/lib/web/scope";

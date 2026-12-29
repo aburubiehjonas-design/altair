@@ -2,7 +2,7 @@
  * Panne, « Qui appeler » (C06-130) : le dépanneur se trouve souvent déjà ailleurs dans ALTAIR (devis validé, dernier passage,
  * annuaire de l'établissement). Rien n'est inventé : sans numéro connu, la page le dit.
  */
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { companyKey, formatPhone, tradeOf, tradesForEquipment } from "@/lib/administratif/directory";
@@ -16,6 +16,31 @@ export interface RepairContact {
   why: string;
 }
 const PREMISES_TRADES = ["plomberie", "electricite", "serrurerie"] as const;
+const keyOf = (name: string) => companyKey(name) || name.trim().toLowerCase();
+
+/**
+ * Anciens noms des sociétés renommées dans l'annuaire, avec leur nom d'aujourd'hui (C06-387). Un nom que porte encore un autre
+ * contact n'est pas un ancien nom. L'appelant a vérifié les droits.
+ */
+export async function formerCompanyNames(organizationId: string, establishmentId: string, dbx: DB) {
+  const C = schema.directoryContacts,
+    G = schema.auditLog;
+  const rows = await dbx
+    .select({ name: C.name, old: sql<string | null>`${G.before}->>'name'` })
+    .from(C)
+    .leftJoin(
+      G,
+      and(
+        eq(G.organizationId, organizationId),
+        eq(G.action, "directory_contact.update"),
+        eq(G.entityId, sql`${C.id}::text`),
+      ),
+    )
+    .where(and(eq(C.organizationId, organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)))
+    .orderBy(asc(G.chainSeq));
+  const today = new Set(rows.map((r) => keyOf(r.name)));
+  return new Map(rows.flatMap((r) => (r.old && !today.has(keyOf(r.old)) ? [[keyOf(r.old), r.name] as const] : [])));
+}
 const digits = (phone: string) => (formatPhone(phone) ?? phone).replace(/\D/g, "");
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -37,7 +62,7 @@ export async function whoToCall(
   await requireEstablishment(ctx, issue.establishmentId, dbx);
   const C = schema.directoryContacts,
     V = schema.maintenanceInterventions;
-  const [contacts, visits] = await Promise.all([
+  const [contacts, visits, former] = await Promise.all([
     dbx
       .select({ name: C.name, phone: C.phone, trade: C.trade })
       .from(C)
@@ -63,20 +88,25 @@ export async function whoToCall(
       )
       .orderBy(desc(V.performedOn), desc(V.createdAt))
       .limit(1),
+    formerCompanyNames(ctx.organizationId, issue.establishmentId, dbx),
   ]);
-  const keyOf = (name: string) => companyKey(name) || name.trim().toLowerCase();
+  // Société renommée dans l'annuaire : la fiche et les anciens passages gardent l'ancien nom, son numéro ne se trouvait plus.
+  const now = (name: string) => former.get(keyOf(name)) ?? name;
+  const was = (name: string) => (former.has(keyOf(name)) ? `, notée « ${name} »` : "");
   const out: RepairContact[] = [];
   const add = (name: string, phone: string | null, why: string) => {
     if (out.some((x) => keyOf(x.name) === keyOf(name))) return;
     const known = phone ?? contacts.find((c) => keyOf(c.name) === keyOf(name))?.phone ?? null;
     out.push({ name, phone: formatPhone(known) ?? known, why });
   };
-  const { servicePartner: partner, servicePhone: phone } = issue;
+  const { servicePartner, servicePhone: phone } = issue;
+  const partner = servicePartner && now(servicePartner);
   if (validatedRepairer) {
-    const same = partner && keyOf(partner) === keyOf(validatedRepairer);
-    add(validatedRepairer, same ? phone : null, "Devis validé");
+    const repairer = now(validatedRepairer);
+    const same = partner && keyOf(partner) === keyOf(repairer);
+    add(repairer, same ? phone : null, `Devis validé${was(validatedRepairer)}`);
   }
-  if (partner || phone) add(partner ?? "Dépanneur", phone, "Dépanneur de l'équipement");
+  if (partner || phone) add(partner ?? "Dépanneur", phone, `Dépanneur de l'équipement${was(servicePartner ?? "")}`);
   // Numéro changé dans l'annuaire, pas sur la fiche de l'équipement : la panne ne donnait que l'ancien (C06-381).
   const listed = partner && phone ? contacts.find((c) => keyOf(c.name) === keyOf(partner))?.phone : null;
   if (listed && digits(listed) !== digits(phone!))
@@ -86,7 +116,7 @@ export async function whoToCall(
   const premises = isPremises({ kind: issue.equipmentKind, name: issue.equipmentName });
   // Dépanneur noté sans numéro connu : la société venue la dernière fois, elle, se joint peut-être (C06-364).
   if (last?.name && !premises && (!partner || !out.some((x) => x.phone)))
-    add(last.name, null, `Dernier passage le ${fr(last.on)}`);
+    add(now(last.name), null, `Dernier passage le ${fr(last.on)}${was(last.name)}`);
   // Personne à joindre : les contacts de l'annuaire dont c'est le métier.
   if (premises || !out.some((x) => x.phone)) {
     const trades = premises ? PREMISES_TRADES : tradesForEquipment(issue.equipmentKind);

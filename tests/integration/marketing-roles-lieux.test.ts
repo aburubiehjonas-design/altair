@@ -27,6 +27,10 @@ import * as soPage from "@/lib/services/marketing/social-page";
 import * as soReglages from "@/lib/services/marketing/social-reglages";
 import * as en from "@/lib/services/marketing/social-engagement";
 import * as vi from "@/lib/services/marketing/social-video";
+import * as reLecture from "@/lib/services/marketing/reputation-lecture";
+import * as reReponses from "@/lib/services/marketing/reputation-reponses";
+import * as reAttribution from "@/lib/services/marketing/reputation-attribution";
+import * as reReglages from "@/lib/services/marketing/reputation-reglages";
 import * as re from "@/lib/services/marketing/reputation";
 import * as au from "@/lib/services/marketing/avis-auto-actions";
 import * as me from "@/lib/services/marketing/media";
@@ -61,7 +65,7 @@ const LECTURES: Record<string, Geste> = {
   getXhsPost: (c) => xhs.getXhsPost(c, ids.xhs),
   readXhsPhoto: (c) => xhs.readXhsPhoto(c, ids.xhs, 0),
   getPost: (c) => so.getPost(c, ids.post),
-  getReview: (c) => re.getReview(c, ids.avis),
+  getReview: (c) => reLecture.getReview(c, ids.avis),
   readMedia: (c) => me.readMedia(c, ids.photo),
   waitingGooglePosts: (c) => gp.waitingGooglePosts(c, ids.lieu, NOW),
   postHold: (c) => postHold(c, ids.post),
@@ -109,11 +113,11 @@ const ECRITURES: Record<string, Geste> = {
   startVideoUpload: (c) => vi.startVideoUpload(c, ids.lieu, { fileName: "a.mp4", mime: "video/mp4", size: 1000 }),
   putVideoPart: (c) => vi.putVideoPart(c, ids.video, 0, new Uint8Array(4)),
   finishVideoUpload: (c) => vi.finishVideoUpload(c, ids.video),
-  saveReply: (c) => re.saveReply(c, ids.avis, "Merci beaucoup"),
-  saveNote: (c) => re.saveNote(c, ids.avis, "à rappeler"),
-  deleteReview: (c) => re.deleteReview(c, ids.avis),
-  assignReview: (c) => re.assignReview(c, ids.avis, null),
-  saveSettings: (c) => re.saveSettings(c, ids.lieu, { signature: "L'équipe" }),
+  saveReply: (c) => reReponses.saveReply(c, ids.avis, "Merci beaucoup"),
+  saveNote: (c) => reReponses.saveNote(c, ids.avis, "à rappeler"),
+  deleteReview: (c) => reReponses.deleteReview(c, ids.avis),
+  assignReview: (c) => reAttribution.assignReview(c, ids.avis, null),
+  saveSettings: (c) => reReglages.saveSettings(c, ids.lieu, { signature: "L'équipe" }),
   publishReply: (c) => au.publishReply(c, ids.avis, "Merci beaucoup"),
   removePublishedReply: (c) => au.removePublishedReply(c, ids.avis, "Merci"),
   publishNow: (c) => au.publishNow(c, ids.avis),

@@ -150,7 +150,11 @@ export async function eraseOldAccidents(
 const GUEST_DAYS = 365;
 
 /**
- * Salariés d'un autre restaurant qui ont travaillé ici : prêtés au planning, ou mutés depuis (C06-383). Leur accident s'inscrit
+ * Personnes hors de l'équipe actuelle à qui un accident a pu arriver ici. D'abord celles sorties des effectifs depuis moins d'un
+ * an (`here`) : la fiche est archivée dans la nuit qui suit la fin du contrat, un accident du dernier jour noté le lendemain ne
+ * trouvait plus personne (C06-386).
+ *
+ * Ensuite les salariés d'un autre restaurant qui ont travaillé ici : prêtés au planning, ou mutés depuis (C06-383). Leur accident s'inscrit
  * au registre du lieu où il est arrivé, mais la liste et le contrôle ne connaissaient que l'équipe actuelle : il fallait écrire
  * le nom à la main, et l'accident manquait ensuite au dossier du salarié.
  */
@@ -175,14 +179,24 @@ export async function guestStaff(ctx: AccessContext, establishmentId: string, to
       ),
     );
   return dbx
-    .select({ id: E.id, first: E.firstName, last: E.lastName })
+    .select({
+      id: E.id,
+      first: E.firstName,
+      last: E.lastName,
+      here: sql<boolean>`${E.establishmentId} = ${establishmentId}::uuid`,
+    })
     .from(E)
     .where(
       and(
         eq(E.organizationId, ctx.organizationId),
-        ne(E.establishmentId, establishmentId),
-        isNull(E.archivedAt),
-        or(inArray(E.id, lent), moved.length ? inArray(E.id, moved) : undefined),
+        or(isNull(E.archivedAt), gte(E.archivedAt, new Date(`${addDays(today, -GUEST_DAYS)}T00:00:00Z`))),
+        or(
+          and(eq(E.establishmentId, establishmentId), isNotNull(E.archivedAt)),
+          and(
+            ne(E.establishmentId, establishmentId),
+            or(inArray(E.id, lent), moved.length ? inArray(E.id, moved) : undefined),
+          ),
+        ),
       ),
     )
     .orderBy(asc(E.lastName), asc(E.firstName));

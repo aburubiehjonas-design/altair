@@ -11,7 +11,8 @@ import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/se
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { monthSignatures, sendForSignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
+import { monthSignatures, sendForSignature } from "@/lib/services/team/planning-signatures";
+import { signMyPeriod } from "@/lib/services/team/planning-signatures-salarie";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

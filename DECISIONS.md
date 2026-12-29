@@ -1143,3 +1143,10 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - Écarté : relais qui choisit la copie la moins occupée (une pièce de plus à surveiller) ; dépasser le plafond du serveur.
 - Retour arrière : `ALTAIR_APP_WORKERS=2`, `ALTAIR_APP_CPUS=2.0`, `ALTAIR_APP_MEM=2g` dans `.env`, gardés par les mises en ligne suivantes.
 - Même version : `random_page_cost` à 1,1 au lieu de 4, posé par l'application à l'ouverture d'une connexion (`poolLimits`) plutôt que dans la commande de PostgreSQL : pas de redémarrage de la base, et le retour arrière se fait avec le code.
+
+## ADR-540 : code et styles compressés d'avance, police allégée (C10-152 et C10-153, 29/12/2026)
+- **Constat** : à la première ouverture en réseau faible, l'affichage attend la page, la feuille de style et la police, qui se partagent le débit. Le serveur ne savait envoyer que du gzip, refait à chaque demande.
+- **Décision** : `scripts/compresser-statique.mjs` écrit, à la fin de la construction, un jumeau Brotli de chaque fichier de code et de style ; `scripts/cluster-server.cjs` l'envoie aux navigateurs qui l'acceptent. Les autres reçoivent le gzip comme avant. Rien à changer sur Nginx ni sur le relais.
+- **Décision** : Inter est rangée dans le dépôt (`src/app/polices`), le fichier latin réduit aux graisses 400 à 800. La construction ne dépend plus de Google Fonts.
+- **Écarté** : compresser les pages en Brotli (elles sont calculées à chaque demande, le gain ne paie pas le calcul) ; retirer la police de la première visite (l'aspect changerait).
+- **Retour arrière** : retirer `compresser-statique.mjs` du script `build` suffit à revenir au gzip ; remettre `next/font/google` dans `layout.tsx` pour la police.

@@ -13,7 +13,7 @@ import { dispatchNotification, settleNotifications } from "@/lib/services/core/n
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { accountToTell } from "@/lib/services/team/alertes-salarie";
 import { describeRequest } from "@/lib/services/team/employee-commun";
-import { absenceAskedMail, absenceTitle } from "@/lib/services/team/employee-demandes";
+import { absenceAskedMail, absenceTitle } from "@/lib/services/team/absence-reponse";
 import { advanceAskedMail, advanceNotice } from "@/lib/services/team/payroll-deductions";
 import { todayParis } from "@/lib/web/scope";
 

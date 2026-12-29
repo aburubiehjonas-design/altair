@@ -7,12 +7,9 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
-import {
-  createCreditRequest,
-  creditRequestEmailText,
-  getCreditRequest,
-  listCreditPhotos,
-} from "@/lib/services/finance/credit-requests";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
+import { creditRequestEmailText, getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
+import { listCreditPhotos } from "@/lib/services/finance/credit-requests-photos";
 import { autoCreditFromReception, emailCreditRequest } from "@/lib/services/finance/credit-auto";
 import {
   DATE_ACTION,

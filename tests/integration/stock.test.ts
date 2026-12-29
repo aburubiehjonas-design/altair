@@ -4,8 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
 import {
-  consumptionBetween,
   createInventory,
   deleteDraftInventory,
   getInventory,
@@ -15,15 +15,10 @@ import {
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
-import {
-  getRecipe,
-  listRecipes,
-  recipeItemOptions,
-  saveRecipe,
-  setRecipeArchived,
-} from "@/lib/services/purchasing/recipes";
+import { getRecipe, listRecipes, recipeItemOptions } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { StockError } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

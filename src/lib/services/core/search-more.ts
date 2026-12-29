@@ -14,6 +14,7 @@ import { codeSerre } from "@/lib/search/numbers";
 import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
+import { visitedBy } from "@/lib/services/core/search-securite";
 import type { FoundItem, SearchFamily } from "@/lib/services/core/search";
 
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -323,7 +324,7 @@ function pannes({ dbx, org, ids, q }: Base, costs: boolean): MoreFamily {
             and(
               eq(I.organizationId, org),
               inArray(I.establishmentId, ids),
-              or(contientMots([I.title, I.description, E.name], q), piece),
+              or(contientMots([I.title, I.description, E.name], q), visitedBy(dbx, org, "issue", I.id, q), piece),
             ),
           )
           // Ce qui reste à réparer d'abord, puis les plus récentes.

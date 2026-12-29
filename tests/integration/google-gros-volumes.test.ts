@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { googlePostQueue, isStoppedGooglePost, QUEUE_MAX } from "@/lib/services/marketing/google-posts";
-import { listReviews } from "@/lib/services/marketing/reputation";
+import { listReviews } from "@/lib/services/marketing/reputation-lecture";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

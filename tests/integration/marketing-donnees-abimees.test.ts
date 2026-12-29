@@ -28,7 +28,10 @@ import * as soPage from "@/lib/services/marketing/social-page";
 import * as soReglages from "@/lib/services/marketing/social-reglages";
 import * as en from "@/lib/services/marketing/social-engagement";
 import * as vi from "@/lib/services/marketing/social-video";
-import * as re from "@/lib/services/marketing/reputation";
+import * as reReponses from "@/lib/services/marketing/reputation-reponses";
+import * as reLecture from "@/lib/services/marketing/reputation-lecture";
+import * as reAttribution from "@/lib/services/marketing/reputation-attribution";
+import * as reReglages from "@/lib/services/marketing/reputation-reglages";
 import * as au from "@/lib/services/marketing/avis-auto-actions";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import * as me from "@/lib/services/marketing/media";
@@ -112,11 +115,11 @@ const FICHES: Record<string, Geste> = {
   setCommentAside: (c, i) => en.setCommentAside(c, { postId: i, network: "facebook", commentId: "1234", aside: true }),
   putVideoPart: (c, i) => vi.putVideoPart(c, i, 0, new Uint8Array(4)),
   finishVideoUpload: (c, i) => vi.finishVideoUpload(c, i),
-  saveReply: (c, i) => re.saveReply(c, i, "Merci beaucoup"),
-  saveNote: (c, i) => re.saveNote(c, i, "à rappeler"),
-  deleteReview: (c, i) => re.deleteReview(c, i),
-  getReview: (c, i) => re.getReview(c, i),
-  assignReview: (c, i) => re.assignReview(c, i, null),
+  saveReply: (c, i) => reReponses.saveReply(c, i, "Merci beaucoup"),
+  saveNote: (c, i) => reReponses.saveNote(c, i, "à rappeler"),
+  deleteReview: (c, i) => reReponses.deleteReview(c, i),
+  getReview: (c, i) => reLecture.getReview(c, i),
+  assignReview: (c, i) => reAttribution.assignReview(c, i, null),
   publishReply: (c, i) => au.publishReply(c, i, "Merci beaucoup"),
   removePublishedReply: (c, i) => au.removePublishedReply(c, i, "Merci"),
   publishNow: (c, i) => au.publishNow(c, i),
@@ -153,8 +156,8 @@ const LIEUX: Record<string, Geste> = {
   commentsWaiting: (c, e) => en.commentsWaiting(c, e),
   saveCompetitors: (c, e) => en.saveCompetitors(c, e, "bistrot"),
   startVideoUpload: (c, e) => vi.startVideoUpload(c, e, { fileName: "a.mp4", mime: "video/mp4", size: 1000 }),
-  getSettings: (c, e) => re.getSettings(c, e),
-  saveSettings: (c, e) => re.saveSettings(c, e, { signature: "L'équipe" }),
+  getSettings: (c, e) => reReglages.getSettings(c, e),
+  saveSettings: (c, e) => reReglages.saveSettings(c, e, { signature: "L'équipe" }),
   getAutopublish: (c, e) => getAutopublish(c, e),
   removedPhotos: (c, e) => me.removedPhotos(c, e),
   listingPhotos: (c, e) => lp.listingPhotos(c, e),

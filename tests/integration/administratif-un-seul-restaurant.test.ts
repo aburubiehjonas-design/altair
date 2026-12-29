@@ -37,8 +37,10 @@ import {
 } from "@/lib/services/administratif/administratif-registre-equipements";
 import { controlByCode } from "@/lib/administratif/catalogue";
 import { fillPostingFields, listPostings, markPostingsPosted } from "@/lib/services/compliance/compliance-postings";
-import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
-import { readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { cancelRegisterEntry } from "@/lib/services/compliance/registers-corrections";
+import { readDocumentFile } from "@/lib/services/finance/business-docs-lecture";
+import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

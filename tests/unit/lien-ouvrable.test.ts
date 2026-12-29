@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { permissionsForModuleRoles } from "@/lib/auth/module-roles";
-import { lienOuvrable, PAGES_RESERVEES } from "@/lib/auth/lien-ouvrable";
+import { horsHeureDeParis } from "@/lib/structure/company-facts";
+import { FICHES, lienDeNotification, lienOuvrable, PAGES_RESERVEES } from "@/lib/auth/lien-ouvrable";
 import { sansPageRefusee } from "@/lib/services/steering/ialtair-echange";
 
 describe("liens vers une page réservée", () => {
@@ -105,5 +106,32 @@ describe("liens vers une page réservée", () => {
     for (const page of ["/planning", "/stocks/ratio-matiere"])
       expect(lienOuvrable(seul("finance"), page), page).toBeNull();
     expect(lienOuvrable(seul("finance"), "/finance/benefice")).toBe("/finance/benefice");
+  });
+  it("notification : la fiche ou la page refusée perd son lien, les autres le gardent (C07-228)", () => {
+    for (const { page, droit } of FICHES)
+      expect(readFileSync(join(process.cwd(), "src/app/(app)", page, "page.tsx"), "utf8"), page).toContain(
+        `requirePage("${droit}")`,
+      );
+    const sans = {
+      role: "module" as const,
+      permissions: new Set(permissionsForModuleRoles({ finance: "modification" })),
+    };
+    for (const href of [
+      "/equipe/abc?onglet=documents",
+      "/maintenance/pannes/abc",
+      "/achats/etablissements?p=semaine",
+      "/haccp/actions-correctives?e=1",
+      "/mon-planning/heures",
+    ]) {
+      expect(lienDeNotification(sans, href), href).toBeNull();
+      expect(lienDeNotification("owner", href), href).toBe(href);
+    }
+    expect(lienDeNotification(sans, "/achats/commandes/abc")).toBe("/achats/commandes/abc");
+    expect(lienDeNotification(sans, "/profil")).toBe("/profil");
+  });
+  it("outre-mer : la fiche du restaurant dit que tout est à l'heure de Paris (C07-230)", () => {
+    for (const cp of ["97400", "97110", "98800", "98714"]) expect(horsHeureDeParis(cp), cp).toBe(true);
+    for (const cp of ["75001", "20000", "98000", "9740", "", null])
+      expect(horsHeureDeParis(cp), String(cp)).toBe(false);
   });
 });

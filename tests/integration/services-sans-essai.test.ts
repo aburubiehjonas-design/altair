@@ -5,7 +5,8 @@ import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { productionPlan, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { productionPlan } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createRule, runAutomations } from "@/lib/services/steering/automations";
 import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";

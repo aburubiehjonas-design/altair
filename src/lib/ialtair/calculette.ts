@@ -954,6 +954,43 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Mon loyer est de 4 000 €, il me faut quel chiffre ? » : le repère courant, de 6 % à 10 % des ventes HT.
+  [
+    new RegExp(
+      `^(?:(?:mon |un |le |avec un |pour un )?loyer (?:est )?(?:de |a )?${N}${E}(?: par mois| mensuels?)?(?: ht)?(?: (?:il )?(?:me |nous )?faut)? (?:quel|combien de) (?:chiffre(?: d affaires)?|ca|ventes)(?: (?:il )?(?:me |nous )?faut| faire| par mois)*|(?:quel|combien de) (?:chiffre(?: d affaires)?|ca|ventes)(?: (?:il |me |nous |faut |faire )*)? ?pour (?:payer )?un loyer (?:de |a )${N}${E}(?: par mois)?)$`,
+    ),
+    (m) => {
+      const loyer = lire((m[1] ?? m[2])!);
+      if (loyer.isZero()) return null;
+      const [bas, haut] = [loyer.times(100).div(10), loyer.times(100).div(6)];
+      return {
+        titre: "Le chiffre pour ce loyer",
+        texte: `Au moins ${eur(bas)} HT de ventes par mois. Le loyer pèse souvent de 6 % à 10 % du CA HT : à 10 %, il faut ${eur(bas)} ; à 6 %, plus confortable, ${eur(haut)}.`,
+        detail: [
+          `${eur(loyer)} ÷ 10 % = ${eur(bas)}`,
+          "C'est un repère courant, pas une règle : les salaires et les marchandises comptent plus que le loyer.",
+        ],
+      };
+    },
+  ],
+  // « Je fais 50 000 € par mois, je peux payer combien de salariés ? » : le budget de l'équipe, au repère.
+  [
+    new RegExp(
+      `^(?:je |on |si je |si on )(?:fais|fait) ${N}${E}(?: de (?:ca|chiffre|ventes))?(?: ht)?(?: par mois)? (?:je |on )(?:peux|peut) (?:payer|avoir|embaucher|prendre) combien de (?:${QUI}|gens|monde)$`,
+    ),
+    (m) => {
+      const ca = lire(m[1]!);
+      const budget = ca.times(BENCHMARKS.laborPct).div(100);
+      return {
+        titre: "Le budget de l'équipe",
+        texte: `Environ ${eur(budget)} par mois pour toute l'équipe, cotisations comprises. Divisez par le coût complet d'un salarié, brut plus cotisations : demandez-moi « Combien coûte un salarié au SMIC ? ».`,
+        detail: [
+          `${eur(ca)} × ${dit(BENCHMARKS.laborPct)} % = ${eur(budget)}`,
+          `${dit(BENCHMARKS.laborPct)} % des ventes HT est un repère courant, pas une règle.`,
+        ],
+      };
+    },
+  ],
   // « J'ai 15 % de réduction sur 480 €, ça fait combien ? »
   [
     new RegExp(

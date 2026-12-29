@@ -21,7 +21,7 @@ import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { registerCsv } from "@/lib/team/register-csv";
 import { complianceOverview, ComplianceError, type OverviewRow } from "@/lib/services/compliance/compliance";
 import { dossierPeriodError, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
-import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
 import { personnelRegister } from "@/lib/services/team/team-lecture";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { writeAudit } from "@/lib/services/core/audit";
