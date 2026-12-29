@@ -3,34 +3,41 @@ import { useEffect, useState } from "react";
 import { isInstalledApp, useClientValue } from "@/lib/react/use-client-value";
 import { Share, SquarePlus } from "lucide-react";
 
-/** Étapes d'installation (aussi affichées sur la page « Mon profil »). */
+/** Étapes d'installation, par téléphone : la ligne d'Android était cachée dans la dernière étape de l'iPhone (tour 235). */
 export function InstallSteps() {
   return (
-    <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
-      <li>
-        Ouvrez ALTAIR dans <span className="text-fg">Safari</span> sur l&apos;iPhone (pas depuis une autre application).
-      </li>
-      <li>
-        Touchez{" "}
-        <span className="inline-flex items-center gap-1 text-fg">
-          <Share className="h-3.5 w-3.5" aria-hidden />
-          Partager
-        </span>{" "}
-        en bas de l&apos;écran.
-      </li>
-      <li>
-        Choisissez{" "}
-        <span className="inline-flex items-center gap-1 text-fg">
-          <SquarePlus className="h-3.5 w-3.5" aria-hidden />
-          Sur l&apos;écran d&apos;accueil
-        </span>
-        , puis « Ajouter ».
-      </li>
-      <li>
-        ALTAIR s&apos;ouvre ensuite en plein écran depuis son icône, comme une application. Sur Android : menu ⋮ de
-        Chrome, « Installer l&apos;application ».
-      </li>
-    </ol>
+    <div className="space-y-3 text-sm text-muted">
+      <p className="font-medium text-fg">iPhone et iPad</p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>
+          Ouvrez ALTAIR dans <span className="text-fg">Safari</span> (pas depuis une autre application).
+        </li>
+        <li>
+          Touchez{" "}
+          <span className="inline-flex items-center gap-1 text-fg">
+            <Share className="h-3.5 w-3.5" aria-hidden />
+            Partager
+          </span>
+          , le carré avec une flèche.
+        </li>
+        <li>
+          Choisissez{" "}
+          <span className="inline-flex items-center gap-1 text-fg">
+            <SquarePlus className="h-3.5 w-3.5" aria-hidden />
+            Sur l&apos;écran d&apos;accueil
+          </span>
+          , puis « Ajouter ».
+        </li>
+      </ol>
+      <p className="font-medium text-fg">Android</p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>
+          Ouvrez ALTAIR dans <span className="text-fg">Chrome</span>.
+        </li>
+        <li>Touchez le menu ⋮, en haut à droite, puis « Installer l&apos;application ».</li>
+      </ol>
+      <p>ALTAIR s&apos;ouvre ensuite en plein écran depuis son icône, comme une application.</p>
+    </div>
   );
 }
 

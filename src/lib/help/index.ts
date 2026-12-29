@@ -455,6 +455,27 @@ function toldToForge(asked: string): boolean {
   );
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  // Tour 236 : restes du contre-audit de la demande 2961.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:refuse\w*|obliger|oblige|impose\w*|forcer|droit) /.test(asked) &&
+      / (?:salarie|employe|serveur|serveuse|cuisinier|equipe|apprenti|plongeur) /.test(asked) &&
+      / (?:dimanche|week end|weekend) /.test(asked),
+    // Service-Public F13887 (hôtels, cafés, restaurants), relu le 29/12/2026.
+    text: "Dans un restaurant, vous pouvez demander de travailler le dimanche : la loi ne prévoit pas de refus. Sauf si son contrat dit qu'il ne travaille pas ce jour-là : il faut alors son accord. Parlez-en d'abord avec lui.",
+    guide: "faire-le-planning",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / je (?:me sen\w* |sui |suis )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau|a bout) /.test(
+        asked,
+      ) && !/ (?:client|avis|plat) /.test(asked),
+    text: "Ne restez pas seul avec ça : parlez-en à un proche ou à votre médecin. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
+    gerant: true,
+  },
   {
     words: [],
     when: (asked) =>
@@ -2229,6 +2250,15 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  // Tour 236 : la détresse passe avant tout, et ne renvoie jamais au seul responsable.
+  {
+    words: [],
+    when: (asked) =>
+      / je (?:me sen\w* |sui |suis )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau) /.test(
+        asked,
+      ) && !/ (?:client|avis|plat) /.test(asked),
+    text: "Ne restez pas seul avec ça : parlez-en à un proche, à votre médecin, ou demandez une visite à la médecine du travail (numéro dans « Affichage du restaurant »). Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
+  },
   {
     words: [],
     when: (asked) =>
@@ -4070,10 +4100,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     // C. trav. L3132-12 et R3132-5 : les restaurants peuvent donner le repos un autre jour que le dimanche.
-    when: (asked) => / (?:refuser|oblige|obligee|droit) .*dimanche /.test(asked),
+    when: (asked) => / (?:refuse\w*|oblige\w*|droit) .*dimanche /.test(asked),
     words: ["refuser le dimanche"],
     unless: ["férié"],
-    text: "Un restaurant peut ouvrir le dimanche et donner le repos un autre jour. Regardez ce que dit votre contrat. Vous n'êtes pas libre ? Notez-le dans Disponibilités et parlez-en à votre responsable.",
+    text: "Un restaurant peut ouvrir le dimanche et donner le repos un autre jour. Votre contrat dit que vous ne travaillez pas ce jour-là ? Il faut votre accord. Pas libre ? Notez-le dans Disponibilités et parlez-en à votre responsable.",
   },
   {
     // Tour 139 : durées lues dans `team/absence-rules.ts` et `team/leave-caps.ts` (Service-Public).
