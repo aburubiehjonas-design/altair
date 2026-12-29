@@ -94,7 +94,7 @@
 - [x] v0.15300.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
-- [x] v0.22400.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
+- [x] v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
