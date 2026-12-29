@@ -122,6 +122,11 @@ export async function updateEmployer(
           }
         : merged,
     );
+    // Code tronqué : la déclaration d'embauche et les jours fériés du département en dépendent (C02-302).
+    if (v.postalCode && v.postalCode !== establishment.postalCode && !/^\d{5}$/.test(v.postalCode))
+      throw new z.ZodError([
+        { code: "custom", path: ["postalCode"], message: "Code postal : 5 chiffres.", input: undefined },
+      ]);
     const invraisemblable = mentionInvraisemblable(v, { ...employer });
     if (invraisemblable) throw new HrDocumentError(invraisemblable);
     const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
