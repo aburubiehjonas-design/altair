@@ -35,6 +35,6 @@ export function nonConformLink(
     href:
       found.length === 1 && first === "temperatures"
         ? `/haccp/temperatures?${new URLSearchParams({ ...q, nc: "1" })}`
-        : `/haccp/historique?${new URLSearchParams({ ...q, m: first })}`,
+        : `/haccp/historique?${new URLSearchParams({ ...q, m: first, nc: "1" })}`,
   };
 }
