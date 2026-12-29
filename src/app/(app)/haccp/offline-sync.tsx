@@ -101,6 +101,19 @@ export function keepOffline(a: OfflineAction): boolean {
 /** Ni réseau ni place sur l'appareil : le geste n'est noté nulle part, il faut le dire. */
 export const STOCKAGE_PLEIN = "Pas de réseau et stockage de l'appareil indisponible : recommencez au retour du réseau.";
 
+/** Saisie gardée sur l'appareil : « Pas de réseau » seulement si c'est vrai, ALTAIR peut aussi ne plus répondre (tour 218). */
+export const messageGarde = (quoi: string, envoye: string) =>
+  isOffline()
+    ? `Pas de réseau : ${quoi} sur l'appareil, ${envoye} au retour du réseau.`
+    : `Envoi impossible pour le moment : ${quoi} sur l'appareil, ${envoye} dès qu'ALTAIR répond.`;
+
+/** Message d'un formulaire dont la saisie gardée vient de partir : il s'efface, le bandeau dit « envoyé » (tour 218). */
+export function useMessageGarde<S extends { message: string | null }>(s: S): string | null {
+  const [partie, setPartie] = useState<S | null>(null);
+  useOfflineSent(() => setPartie(s));
+  return partie === s && s.message?.includes("sur l'appareil") ? null : s.message;
+}
+
 /** Message d'échec technique du serveur (rien d'enregistré) : la saisie peut être gardée sur l'appareil. */
 export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 
