@@ -48,12 +48,15 @@ const SUMMARY_FROM = 5;
 export async function LegalPage({
   title,
   dated = true,
+  sheet = true,
   essentials,
   children,
 }: {
   title: string;
   /** Faux pour une page d'aide : la date de version des textes juridiques n'y dit rien d'utile. */
   dated?: boolean;
+  /** Faux quand le contenu est déjà en cartes : un cadre dans un cadre serrait le texte au téléphone (tour 235). */
+  sheet?: boolean;
   /** L'essentiel en quelques phrases, tiré du texte lui-même : une aide à la lecture, sans valeur juridique propre. */
   essentials?: readonly string[];
   children: ReactNode;
@@ -82,7 +85,7 @@ export async function LegalPage({
           Version du {LEGAL_VERSION_LABEL}
         </p>
       )}
-      <div className="rounded-xl border border-border bg-surface p-5 sm:p-8" data-legal-sheet>
+      <div className={sheet ? "rounded-xl border border-border bg-surface p-5 sm:p-8" : undefined} data-legal-sheet>
         {essentials && (
           <section className="mb-6 rounded-lg bg-surface-2 p-4" aria-labelledby="essentiel" data-legal-essentials>
             <h2 id="essentiel" className="mb-2 text-base font-semibold text-fg">
