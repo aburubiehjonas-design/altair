@@ -824,7 +824,7 @@ const COURANT_COUPE: Definition = {
 
 /** « Le disjoncteur saute » : trouver l'appareil en cause, avant de parler des produits froids (C06-232). */
 const DISJONCTE =
-  /(?<= |^)(?:(?:disjoncteurs?|compteurs?(?: electriques?)?|plombs?|fusibles?|courant(?= saute (?:tout le temps|sans arret|souvent|encore))) (?:\w+ ){0,3}(?:saut\w*|tomb\w*|declench\w*|grille\w*|remont\w*|disjonct\w*|part|partent)|(?:fait|font) (?:tout )?(?:sauter|disjoncter)|(?:ca|tout) (?:a )?disjonct\w*)(?= |$)/;
+  /(?<= |^)(?:(?:disjoncteurs?|compteurs?(?: electriques?)?|tableaux?(?: electriques?)?|plombs?|fusibles?|courant(?= saute (?:tout le temps|sans arret|souvent|encore))) (?:\w+ ){0,3}(?:saut\w*|tomb\w*|declench\w*|grille\w*|remont\w*|disjonct\w*|part|partent)|(?:fait|font) (?:tout )?(?:sauter|disjoncter)|(?:ca|tout) (?:a )?disjonct\w*)(?= |$)/;
 const DISJONCTEUR: Definition = {
   titre: "Le disjoncteur saute",
   texte:

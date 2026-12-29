@@ -13,7 +13,7 @@ export const REGLES_CUISINE: readonly RegleDite[] = [
     si: [
       mots("extincteurs?"),
       mots(
-        "(?:changer|remplacer|renouveler|jeter)|duree de vie|perimee?s?|perime(?:nt)?|trop vieux|quel age|10 ans|dix ans",
+        "(?:changer|remplacer|renouveler|jeter)|duree de vie|perimee?s?|perime(?:nt)?|trop vieux|quel age|(?:\\d+|dix|quinze|vingt) ans",
       ),
     ],
     sauf: mots("combien (?:coute\\w*|d extincteurs?|en faut)|prix|devis|factures?|budget|qui (?:peut|doit|appeler)|ou"),
@@ -130,6 +130,64 @@ export const REGLES_CUISINE: readonly RegleDite[] = [
       titre: "Le registre de sécurité en PDF",
       texte:
         "Je ne lance pas l'impression à votre place. Ouvrez le registre de sécurité et touchez « Registre en PDF » en haut de la page : il contient vos équipements, les contrôles notés et leurs dates. Imprimez-le ou envoyez-le depuis votre appareil.",
+      page: REGISTRE,
+    },
+  },
+  {
+    // « On peut stocker des cartons dans le couloir ? » restait sans réponse (C06-463).
+    si: [
+      mots("stock\\w*|rang\\w*|pos(?:er|e|ees?)|laiss\\w*|mettre|entrepos\\w*|encombr\\w*"),
+      mots("couloirs?|degagements?|escaliers?|passages?|cages? d escalier"),
+    ],
+    sauf: mots("combien|vestiaires?|congelateurs?|frigos?|tombee?s?|affich\\w*|passage (?:du|de la|en)"),
+    dit: {
+      titre: "Ranger dans un couloir ou un escalier",
+      texte:
+        "Non : gardez libres les couloirs, les escaliers et tout ce qui mène dehors. Des cartons y brûlent vite, font de la fumée et bloquent la sortie. Rangez-les dans la réserve, loin des appareils qui chauffent et du tableau électrique, et sortez les emballages vides chaque jour. Pendant une livraison, videz le passage avant d'ouvrir aux clients.",
+      page: REGISTRE,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("monte charges?|monte plats?|ascenseurs?"), mots("bloquee?s?|coincee?s?|arretee?s?")],
+    sauf: mots("quelqu un|personne|client\\w*|salarie\\w*|dedans|dans (?:le|l)|enfermee?s?|combien|factures?"),
+    dit: {
+      titre: "Un monte-charge ou un ascenseur bloqué",
+      texte:
+        "Si quelqu'un est dedans, parlez-lui et appelez le numéro d'urgence affiché dans la cabine, ou le 18. N'essayez pas de l'ouvrir. Sinon, coupez-le, mettez un mot « Ne pas utiliser » à chaque étage et appelez la société qui l'entretient. Ne passez jamais la tête ou les bras dans la gaine. Signalez la panne dans ALTAIR pour la suivre.",
+      page: { href: "/maintenance/panne", label: "Signaler une panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("extincteurs?"),
+      mots("qui (?:doit|peut|va|fait|controle|verifie|s occupe)"),
+      mots("verifi\\w*|control\\w*|entretien|occupe"),
+    ],
+    sauf: mots("combien|a (?:verifie|controle)|dernier\\w*|numero|appeler"),
+    dit: {
+      titre: "Qui vérifie les extincteurs",
+      texte:
+        "Chaque année, une personne compétente : le plus souvent une société d'entretien d'extincteurs, qui pose une étiquette datée et vous laisse un rapport. Entre deux passages, regardez-les vous-même chaque mois : à leur place, faciles à prendre, aiguille dans le vert. Notez la visite dans le registre de sécurité et rangez le rapport dans Documents.",
+      source: {
+        label: "INRS, les extincteurs d'incendie (ED 6054)",
+        url: "https://www.inrs.fr/dms/inrs/CataloguePapier/ED/TI-ED-6054/ed6054.pdf",
+      },
+      page: REGISTRE,
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ai|a|avons) (?:deja |bien )?declaree? (?:l |un |cet |mon |son )accident|accident (?:\\w+ ){0,2}(?:deja |bien )declaree?",
+      ),
+    ],
+    sauf: mots("pas|comment|combien|quand|qui|oublie\\w*|faut"),
+    dit: {
+      titre: "Un accident déjà déclaré",
+      texte:
+        "Dites-le dans ALTAIR pour arrêter le rappel : registre de sécurité, en haut de la page, « C'est déclaré ». Gardez l'accusé de réception de net-entreprises.fr avec le dossier du salarié. Pensez aussi à relire votre document unique : l'accident peut montrer un risque oublié.",
       page: REGISTRE,
     },
   },

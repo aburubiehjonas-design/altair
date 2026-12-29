@@ -53,7 +53,8 @@ export type ShareInfo =
       control: string;
       createdByName: string;
       expiresAt: string;
-      period: string;
+      /** `null` : aucune pièce du dossier ne suit une période (C06-461). */
+      period: string | null;
       pieces: { code: string; label: string; hint: string }[];
     };
 
