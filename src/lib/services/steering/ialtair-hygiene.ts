@@ -27,6 +27,7 @@ import {
   lienSite,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
+import { importees } from "@/lib/services/steering/ialtair-registres-commun";
 
 const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
 const nonLus = (d: Demande) =>
@@ -422,7 +423,7 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
             },
           }
         : {}),
-      aSavoir: nonLus(d),
+      aSavoir: [...(await importees(d, "temperatures", passee.period)), ...nonLus(d)],
     });
   }
   const tournees = (

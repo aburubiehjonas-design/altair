@@ -17,7 +17,7 @@ import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { cleaningDueOn, listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
-import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
+import { listThermometerChecks, listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 import { listProductTemperatures } from "@/lib/services/haccp/haccp-trace-temperatures";
 import { listTraces } from "@/lib/services/haccp/haccp-trace-lecture";
 import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
@@ -155,17 +155,21 @@ export async function heures(d: Demande): Promise<Bloc> {
   });
 }
 
-/** Les nettoyages dus demain, d'après la fréquence de chaque poste et son dernier passage noté. */
+const SEMAINE = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+/** Les nettoyages dus demain, ou le prochain jour nommé, d'après la fréquence de chaque poste et son dernier passage noté. */
 export async function aNettoyer(d: Demande): Promise<Bloc> {
-  const demain = addDaysIso(d.today, 1);
+  const nomme = SEMAINE.findIndex((x) => d.texte.endsWith(x));
+  const ecart = nomme < 0 ? 1 : (nomme - new Date(`${d.today}T12:00:00Z`).getUTCDay() + 7) % 7;
+  const demain = addDaysIso(d.today, ecart);
+  const dit = nomme < 0 ? "demain" : SEMAINE[nomme]!;
   const xs = (await chacun(d, (id) => cleaningDueOn(d.ctx, id, demain))).flatMap(({ s, r }) =>
     r.filter((x) => x.due).map((x) => ({ s, x })),
   );
   return blocChiffres("haccp", d, null, {
-    titre: "Nettoyages de demain",
+    titre: nomme < 0 ? "Nettoyages de demain" : `Nettoyages de ${dit}`,
     texte: xs.length
-      ? `${pluriel(xs.length, "nettoyage à faire", "nettoyages à faire")} demain, le ${jour(demain)}.`
-      : `Aucun nettoyage n'est dû demain, le ${jour(demain)}, d'après votre plan.`,
+      ? `${pluriel(xs.length, "nettoyage à faire", "nettoyages à faire")} ${dit}, le ${jour(demain)}.`
+      : `Aucun nettoyage n'est dû ${dit}, le ${jour(demain)}, d'après votre plan.`,
     chiffres: [],
     certitude: xs.length ? "sure" : "absente",
     sources: ["HACCP › plan de nettoyage"],
@@ -182,7 +186,42 @@ export async function aNettoyer(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Les vérifications de thermomètres de novembre » : le registre à ces dates, pas l'état du jour (C01-558). */
+async function verifies(d: Demande, p: { from: string; to: string }): Promise<Bloc> {
+  const xs = (
+    await listThermometerChecks(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+      { limit: LUES_MAX },
+    )
+  ).filter((x) => !x.cancelledAt);
+  const faux = xs.filter((x) => !x.conform).length;
+  const nom = (id: string) => d.sites.find((s) => s.id === id)?.name ?? "";
+  return blocChiffres("haccp", d, null, {
+    titre: "Vérifications des thermomètres",
+    texte: `${xs.length ? pluriel(xs.length, "vérification notée", "vérifications notées") : "Aucune vérification n'est notée"} : ${periodeTexte(p)}${faux ? `, dont ${faux} non conforme${faux > 1 ? "s" : ""}` : ""}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › thermomètres"],
+    ...lignesDe(
+      xs.map((x) => [
+        avecSite(d, nom(x.establishmentId), x.thermometer),
+        quand(x.checkedAt),
+        x.conform ? "Conforme" : "Non conforme",
+      ]),
+      ["Thermomètre", "Vérifié le", "Résultat"],
+      "vérifications",
+    ),
+    aSavoir: nonLus(d, xs.length),
+    liens: [lienSite(d, "/haccp/thermometres", "Voir les thermomètres")],
+  });
+}
+
 export async function thermometres(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere;
+  if (p && p.from <= d.today && !/(?<= |^)(?:quand|prochaines?|doit|dois|faut)(?= |$)/.test(d.texte))
+    return verifies(d, p);
   const xs = (await chacun(d, (id) => listThermometers(d.ctx, id, d.now))).flatMap(({ s, r }) =>
     r.map((t) => ({ s, t })),
   );
@@ -235,9 +274,10 @@ async function listesPassees(d: Demande, p: { from: string; to: string }): Promi
       .filter((x) => vise(x.template.name) && !vues.has(x.template.id) && serviceDay(x.template.createdAt) <= p.to)
       .map((x) => avecSite(d, s.name, x.template.name)),
   );
+  const non = faites.filter((x) => x.run.noCount > 0).length;
   return blocChiffres("haccp", d, null, {
     titre: "Listes de contrôle",
-    texte: `${faites.length ? pluriel(faites.length, "liste remplie", "listes remplies") : "Aucune liste remplie"} : ${periodeTexte(p)}.${sans.length ? ` Sans aucun passage noté : ${sans.slice(0, 5).join(", ")}${sans.length > 5 ? ` et ${pluriel(sans.length - 5, "autre")}` : ""}.` : ""}`,
+    texte: `${faites.length ? pluriel(faites.length, "liste remplie", "listes remplies") : "Aucune liste remplie"} : ${periodeTexte(p)}${non ? `, dont ${non} avec un point non conforme` : ""}.${sans.length ? ` Sans aucun passage noté : ${sans.slice(0, 5).join(", ")}${sans.length > 5 ? ` et ${pluriel(sans.length - 5, "autre")}` : ""}.` : ""}`,
     chiffres: [],
     certitude: faites.length || sans.length ? "sure" : "absente",
     sources: ["HACCP › listes de contrôle"],
@@ -392,6 +432,37 @@ export async function etiquettes(d: Demande): Promise<Bloc> {
     ),
     aSavoir: nonLus(d, ...lues.map(({ r }) => r.length)),
     liens: [lienSite(d, "/haccp/etiquettes", "Voir les étiquettes")],
+  });
+}
+
+/** « La traçabilité de novembre » : les étiquettes photographiées et les produits notés sur ces dates (C01-557). */
+export async function traces(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -29), to: d.today };
+  const lues = await listTraces(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    p,
+    { limit: LUES_MAX },
+  );
+  const xs = lues.filter((t) => !t.cancelledAt);
+  const inconnus = xs.filter((t) => t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
+  return blocChiffres("haccp", d, null, {
+    titre: "Traçabilité",
+    texte: `${xs.length ? pluriel(xs.length, "produit tracé", "produits tracés") : "Aucun produit tracé"} : ${periodeTexte(p)}${inconnus ? `, dont ${inconnus} à identifier` : ""}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › traçabilité"],
+    ...lignesDe(
+      xs.map((t) => [
+        avecSite(d, t.establishmentName, t.productLabel),
+        quand(t.takenAt),
+        t.lotNumber ?? "Donnée manquante",
+      ]),
+      ["Produit", "Noté le", "Lot"],
+      "produits",
+    ),
+    aSavoir: nonLus(d, lues.length),
+    liens: [lienSite(d, "/haccp/tracabilite", "Voir la traçabilité")],
   });
 }
 

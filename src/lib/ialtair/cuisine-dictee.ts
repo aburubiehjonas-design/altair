@@ -113,7 +113,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `combien de releves hors limites du ${m[1]}${m[2] ? ` ${m[2]}` : ""}`,
   ],
   [
-    /^(?:est ce que )?(?:le )?nettoyage (?:du |de la |de l |des )([a-z]+(?: [a-z]+){0,2}) a (?:t il )?(?:bien )?ete (?:bien )?fait$/,
+    /^(?:est ce que )?(?:le )?nettoyage (?:du |de la |de l |des )(?!(?:planning|comptes?|fichiers?|donnees|base|menu|stock)(?= ))([a-z]+(?: [a-z]+){0,2}) a (?:t il )?(?:bien )?ete (?:bien )?fait$/,
     (m) => `le nettoyage de la ${m[1]} est fait`,
   ],
   [
@@ -121,7 +121,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "quels refroidissements ont ete rates",
   ],
   [
-    /^combien de (?:temps|jours) (?:il |me |nous )?(?:reste|reste t il) (?:pour|a|avant de jeter) (?:le |la |l |les |ma |mon )?((?!finir|faire|terminer|vivre|payer)[a-z]+(?: [a-z]+){0,2}) *$/,
+    /^combien de (?:temps|jours) (?:il |me |nous )?(?:reste|reste t il) (?:avant de jeter (?:le |la |l |les |ma |mon )?(?=[a-z])|(?:pour|a) (?:le |la |l |les |ma |mon )?(?=(?:jambon|lait|creme|poulet|beurre|fromages?|saumon|mayonnaise|yaourts?|viande|poissons?|steaks?|oeufs?|sauces?|bouillon|puree|soupe|crevettes|boeuf|veau|agneau|porc|canard|thon|charcuterie|legumes|salade|dessert|mousse|houmous|tiramisu)(?= |$)))([a-z]+(?: [a-z]+){0,2})$/,
     (m) => `c est quand la dlc de la ${m[1]}`,
   ],
   [
@@ -145,7 +145,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "on a oublie les releves ce mois ci",
   ],
   [
-    new RegExp(`^(?!on |qui |il |elle |quel)((?:[a-z]+ ){0,2}[a-z]+) (?:nous |m |t )?a livre quoi ${QUAND}$`),
+    new RegExp(`^(?!on |qui |il |elle |quel)((?:[a-z]+ ){0,2}?[a-z]+)(?: nous| m| t)? a livre quoi ${QUAND}$`),
     (m) => `les receptions de ${m[1]} ${m[2]}`,
   ],
   // Tour 149 (C01-553)
@@ -187,8 +187,8 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   ],
   [/^(?:comment )?reimprimer (?:une |l |cette )?etiquettes?$/, () => "comment refaire une etiquette"],
   [
-    /^(?:qu est ce qu |quoi |qu )(?:on |il faut |on doit |il y a a )?(?:nettoie|nettoyer|laver?) (?:le |ce )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
-    () => "quels nettoyages restent a faire",
+    /^(?:qu est ce qu |quoi |qu )(?:on |il faut |on doit |il y a a )?(?:nettoie|nettoyer|laver?) (?:le |ce )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `les nettoyages prevus ${m[1]}`,
   ],
   [
     new RegExp(

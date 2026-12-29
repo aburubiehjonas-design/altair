@@ -15,7 +15,7 @@ describe("questions HACCP de tous les jours, tour 149", () => {
     ["les pertes de cette semaine pour dlc depassee", "combien de produits jetes cette semaine"],
     ["la date du jambon", "c est quand la dlc de la jambon"],
     ["reimprimer une etiquette", "comment refaire une etiquette"],
-    ["qu est ce qu on nettoie le lundi", "quels nettoyages restent a faire"],
+    ["qu est ce qu on nettoie le lundi", "les nettoyages prevus lundi"],
     ["moyenne du frigo cuisine cette semaine", "la moyenne des temperatures du frigo cuisine cette semaine"],
   ])("« %s »", (question, clair) => {
     expect(enClair(question, true)).toBe(clair);

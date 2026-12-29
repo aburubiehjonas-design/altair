@@ -1,4 +1,4 @@
-import { DATE_LONGUE } from "@/lib/ialtair/registres-dates";
+import { DATE_FINALE, DATE_LONGUE } from "@/lib/ialtair/registres-dates";
 /**
  * Questions posées depuis l'appli HACCP sur un registre précis (tour 132) : écarts ouverts, produits entamés à jeter,
  * refroidissements, livraisons refusées, nettoyage du jour, relevés d'une date. Un mot de plus (« bancaire », « comment »)
@@ -34,7 +34,8 @@ export type Registre =
   | "durees"
   | "huiles"
   | "heures"
-  | "a_nettoyer";
+  | "a_nettoyer"
+  | "traces";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
@@ -117,7 +118,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Le plan de nettoyage de demain » donnait les contrôles du jour (C01-547).
     id: "a_nettoyer",
-    dit: /^(?:quels? (?:sont )?|combien de |les |le |que |quoi |qu est ce qu(?: (?:il faut|on doit|on|il y a a))? )?(?:(?:plan de |plan du )?nettoyages?|(?:(?:doit on|faut il|on|on doit|a) )?(?:nettoyer|nettoie)(?: quoi)?) (?:(?:sont )?prevus? |a faire |(?:pour|de) )?demain$/,
+    dit: /^(?:quels? (?:sont )?|combien de |les |le |que |quoi |qu est ce qu(?: (?:il faut|on doit|on|il y a a))? )?(?:(?:plan de |plan du )?nettoyages?|(?:(?:doit on|faut il|on|on doit|a) )?(?:nettoyer|nettoie)(?: quoi)?) (?:(?:sont )?prevus? |a faire |(?:pour|de) )?demain$|^les nettoyages prevus (?:pour )?(?:le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
   },
   {
     // « Fais-moi le bilan HACCP du mois » donnait les ventes, « combien de contrôles aujourd'hui » aussi (C01-428).
@@ -425,7 +426,12 @@ export function registreDemande(texte: string): Registre | null {
   return null;
 }
 
+/** « La traçabilité de novembre » donnait le bilan HACCP (C01-557). */
+const TRACES =
+  /^(?:(?:combien de|les|la|le registre de(?: la)?|l historique de(?: la)?) )?(?:tracabilites?|produits? traces?|photos? d etiquettes?)(?: (?:faites?|prises?|notees?|enregistrees?))?$/;
+
 function registreNomme(texte: string): Registre | null {
+  if (DATE_FINALE.test(texte) && TRACES.test(texte.replace(DATE_FINALE, ""))) return "traces";
   const directe = DIRECTES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte));
   if (directe) return directe.id;
   if (NETTOYAGES_SUR.test(texte)) return "nettoyes";

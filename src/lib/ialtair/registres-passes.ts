@@ -3,7 +3,7 @@
  * tiramisu », « les contrôles d'huile du mois dernier » (tour 144, C01-541 à C01-544). Sans cela, le mois ou le nom était ignoré et la
  * réponse donnait l'état du jour, ou les ventes.
  */
-import { DATE_FINALE } from "@/lib/ialtair/registres-nommes";
+import { DATE_FINALE } from "@/lib/ialtair/registres-dates";
 
 export type Passe =
   | { quoi: "nettoyages" | "etiquettes" | "ecarts" | "refroidissements"; nom: string }

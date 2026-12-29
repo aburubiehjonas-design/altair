@@ -888,6 +888,39 @@ describe("registres remplis", () => {
       /^5 101 nettoyages/,
     );
   });
+  it("la traçabilité, les listes et les thermomètres d'un mois passé (C01-557, C01-558)", async () => {
+    const vide = "Les vérifications de thermomètres de mars 2024";
+    expect((await dire(vide)).texte).toBe("Aucune vérification n'est notée : mars 2024.");
+    const [modele] = await db
+      .select()
+      .from(schema.checklistTemplates)
+      .where(eq(schema.checklistTemplates.organizationId, A.ctx.organizationId));
+    const passage = (jour: string, noCount: number) => ({
+      ...org(),
+      templateId: modele!.id,
+      templateName: modele!.name,
+      answers: [{ label: "Plan propre", answer: noCount ? ("non" as const) : ("oui" as const), comment: null }],
+      yesCount: noCount ? 0 : 1,
+      noCount,
+      naCount: 0,
+      doneAt: new Date(`${jour}T09:00:00Z`),
+      recordedBy: A.userId,
+    });
+    await db.insert(schema.checklistRuns).values([passage("2024-03-04", 0), passage("2024-03-05", 1)]);
+    expect((await dire("Les listes de contrôle de mars 2024")).texte).toMatch(
+      /^2 listes remplies : mars 2024, dont 1 avec un point non conforme\./,
+    );
+    await db.insert(schema.traceLabels).values({
+      ...org(),
+      productLabel: "Saumon fictif",
+      usage: "reception",
+      takenAt: new Date("2024-03-05T09:00:00Z"),
+      recordedBy: A.userId,
+    });
+    const traces = await dire("La traçabilité de mars 2024");
+    expect(traces.texte).toBe("1 produit tracé : mars 2024.");
+    expect(traces.tableau?.lignes[0]).toContain("Donnée manquante");
+  });
   it("rien d'un autre restaurant", async () => {
     const B = await makeTenant("Voisin");
     const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });
