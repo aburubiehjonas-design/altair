@@ -3,6 +3,8 @@
  * (bibliothèque libre unpdf / pdf.js) : d'abord la facture électronique Factur-X intégrée au PDF, sinon le texte du PDF.
  * Une photo ou un PDF scanné (sans texte) n'est pas lu : les montants se saisissent alors à la main.
  */
+import { type PlacedText, visualRows } from "@/lib/files/pdf-lignes";
+import { withoutInvisible } from "@/lib/web/action-args";
 import { parseFacturX, parseInvoiceText, type ReadDocument } from "./invoice-text";
 
 /** Sous la limite des envois de formulaires (5 Mo, next.config.ts). */
@@ -29,6 +31,34 @@ export function sniffDocumentMime(b: Uint8Array): "application/pdf" | "image/jpe
   return null;
 }
 
+/** Titres d'un petit tableau d'en-tête : « Numéro | Date | Échéance ». */
+const HEAD_NUMBER = /^(?:n\s*[°º]\.?|num[ée]ro)(?:\s+(?:de\s+)?(?:la\s+)?(?:facture|devis|pi[èe]ce))?\s*:?$/iu;
+const HEAD_DATE = /^(?:date\b[^\d]*|[ée]mise?\s+le|[ée]ch[ée]ance)\s*:?$/iu;
+
+/**
+ * Texte du PDF ligne par ligne, comme on le voit. L'ordre d'écriture d'un logiciel n'est pas celui de la page : un montant écrit
+ * avant son libellé donnait la TVA pour le prix HT, et le total pour la TVA (C06-472).
+ */
+export function pageLines(pages: readonly (readonly PlacedText[])[]): string {
+  const out: string[] = [];
+  for (const rows of pages.map(visualRows)) {
+    for (let i = 0; i < rows.length; i++) {
+      const head = rows[i]!,
+        next = rows[i + 1];
+      if (next && head.some((c) => HEAD_NUMBER.test(c.s)) && head.some((c) => HEAD_DATE.test(c.s))) {
+        // Chaque valeur va sous le titre le plus proche.
+        for (const v of next) {
+          const t = head.reduce((a, b) => (Math.abs(b.x - v.x) < Math.abs(a.x - v.x) ? b : a));
+          out.push(`${HEAD_NUMBER.test(t.s) ? "N° de pièce" : t.s} ${v.s}`);
+        }
+        i++;
+      } else out.push(head.map((c) => c.s).join(" "));
+    }
+    out.push("");
+  }
+  return out.join("\n");
+}
+
 /** Montants lus dans le document ; null si rien n'est lisible (photo, PDF scanné, PDF abîmé). Ne lève jamais d'erreur. */
 export async function readRepairDocument(bytes: Uint8Array, mime: string): Promise<ReadDocument | null> {
   if (mime !== "application/pdf") return null;
@@ -44,7 +74,11 @@ export async function readRepairDocument(bytes: Uint8Array, mime: string): Promi
     let text = itemsText(pdf.items ?? []);
     if (!/[a-z]{3}/i.test(text)) text = pdf.merged || text;
     if (!/[a-z]{3}/i.test(text)) return null;
-    return parseInvoiceText(text);
+    const read = parseInvoiceText(text);
+    const placed = pdf.items?.some((p) => new Set(p.map((i) => i.y)).size > 3) ? pageLines(pdf.items) : "";
+    if (!/[a-z]{3}/i.test(placed)) return read;
+    // Le nom vient de l'ordre d'écriture : deux blocs côte à côte ne s'y mélangent pas.
+    return { ...parseInvoiceText(withoutInvisible(placed)), seller: read.seller };
   } catch {
     return null;
   }

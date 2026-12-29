@@ -90,7 +90,14 @@ function readVat(text: string): string | null {
     if (!rate || !a) continue;
     byRate.set(rate, b && toDecimal(b, "Montant").lt(toDecimal(a, "Montant")) ? b : a);
   }
-  return byRate.size ? [...byRate.values()].reduce(sum) : null;
+  if (byRate.size) return [...byRate.values()].reduce(sum);
+  // « TVA 90,00 » sans son taux ; « TVA 20,00 % » seul n'est pas un montant.
+  const alone = [
+    ...text.matchAll(
+      /^[ \t]*t\.?v\.?a\.?[ \t]*:?[ \t]*(?:EUR|€)?[ \t]*([\d .\u00a0\u202f]*\d[.,]\d{2})(?!\d|[ \t]*%)/gimu,
+    ),
+  ];
+  return alone.length === 1 ? parseFrenchAmount(alone[0]![1]!) : null;
 }
 
 const TOTAL_LABEL =
@@ -121,6 +128,34 @@ function pairColumns(text: string): string {
     i = b;
   }
   return out.join("\n");
+}
+
+/** Un libellé de total dans la ligne de titres d'un petit tableau. */
+const HEAD_LABEL =
+  /(?:(?:sous[- ]?total|total|montants?|base|prix)\s+(?:de\s+la\s+|net\s+|total\s+)?)?(?:net\s+)?(?:h\.?\s?t|t\.?\s?v\.?\s?a(?:\.?\s*\(?\d{1,2}(?:[.,]\d{1,2})?\s*%\)?)?|t\.?\s?t\.?\s?c)(?![\p{L}])\.?|(?:net|reste|montant|total|solde)\s+[àa]\s+(?:payer|r[ée]gler)|acomptes?(?:\s+vers[ée]s?)?|remises?(?![\p{L}])/giu;
+const HEAD_AMOUNT = /(?:€\s*)?(?<![\d.,])\d{1,3}(?:(?:[ .\u00a0\u202f]\d{3})+|\d*)[.,]\d{2}(?!\d)\s*(?:€|EUR\b)?/giu;
+/**
+ * « Total HT | TVA | Total TTC » sur une ligne, les montants en dessous : le dernier titre prenait le premier montant, et le prix
+ * HT devenait le TTC (C06-477). Chaque titre retrouve le sien ; si les comptes diffèrent, ces titres ne servent pas.
+ */
+function pairHeadings(text: string): string {
+  const lines = text.split("\n");
+  /** Morceaux de la ligne quand elle n'est faite que d'eux. */
+  const only = (l: string | undefined, re: RegExp): string[] => {
+    if (!l || l.length > 200) return [];
+    const parts = [...l.matchAll(re)].map((m) => m[0].trim());
+    return parts.length >= 2 && !/[\p{L}\d%]/u.test(l.replace(re, " ")) ? parts : [];
+  };
+  return lines
+    .map((l, i) => {
+      const labels = only(l, HEAD_LABEL);
+      if (!labels.length) return l;
+      const amounts = only(lines[i + 1], HEAD_AMOUNT);
+      // Une seconde ligne de montants : un récapitulatif par taux, pas les totaux.
+      const several = only(lines[i + 2], HEAD_AMOUNT).length > 0;
+      return amounts.length === labels.length && !several ? labels.map((t, k) => `${t} ${amounts[k]}`).join("\n") : "";
+    })
+    .join("\n");
 }
 
 const sum = (a: string, b: string) => toDecimal(a, "Montant").plus(toDecimal(b, "Montant")).toFixed(2);
@@ -182,10 +217,11 @@ function readDate(input: string): string | null {
   if (labelled) return labelled;
   let working: string | null = null;
   for (const m of text.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/gu)) {
-    const before = text
-      .slice(Math.max(0, m.index - 40), m.index)
-      .split("\n")
-      .at(-1)!;
+    const lines = text.slice(Math.max(0, m.index - 80), m.index).split("\n");
+    // Une date plus tôt sur la ligne a son propre mot ; seule sur sa ligne, son mot est juste au-dessus (C06-473).
+    const same = lines.pop()!.split(/\d/).at(-1)!;
+    const above = lines.findLast((l) => l.trim()) ?? "";
+    const before = /\p{L}/u.test(same) || /\d/.test(above) ? same : above;
     const day = iso(m);
     if (!day || AUTRE_JOUR.test(before)) continue;
     if (!JOUR_DE_TRAVAIL.test(before) || /devis\s*n/iu.test(before)) return day;
@@ -207,7 +243,7 @@ function readNumber(text: string): string | null {
   const N = String.raw`(?:n\s*[°ºo]\.?|num[ée]ro|no\.?|#)`;
   return (
     found(String.raw`(?:facture|devis|invoice)\s*${N}\s*:?\s*${REFERENCE}`) ??
-    found(String.raw`${N}\s*(?:de\s*(?:la\s*)?|du\s*)?(?:facture|devis)\s*:?\s*${REFERENCE}`) ??
+    found(String.raw`${N}\s*(?:de\s*(?:la\s*)?|du\s*)?(?:facture|devis|pi[èe]ce)\s*:?\s*${REFERENCE}`) ??
     // Sans « n° » : une référence se reconnaît à ses lettres, à son tiret ou à sa longueur, pas « Facture 2026 ».
     found(
       String.raw`\b(?:facture|devis)[ \t]*:?[ \t]*${REFERENCE}(?=\s|$)`,
@@ -251,11 +287,13 @@ const PAS_UN_NOM =
 export function parseInvoiceText(input: string): ReadDocument {
   // Suites de lignes vides réduites et longueur bornée : le texte vient d'un PDF ou d'une photo envoyés (C13-031).
   const text = pairColumns(
-    input
-      .slice(0, 200_000)
-      .replace(/\r/g, "")
-      .replace(/[ \t]+/g, " ")
-      .replace(/\s{4,}/g, "\n\n"),
+    pairHeadings(
+      input
+        .slice(0, 200_000)
+        .replace(/\r/g, "")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\s{4,}/g, "\n\n"),
+    ),
   );
   const totalHt = lastAmountAfter(
     text,
@@ -285,7 +323,8 @@ export function parseInvoiceText(input: string): ReadDocument {
   const firstLine =
     input
       .split(/\n/)
-      .map((l) => l.trim())
+      // « Froid Fictif     FACTURE » : deux blocs sur la même ligne, le nom est le premier.
+      .map((l) => l.trim().split(/ {2,}|\t/)[0]!)
       .find((l) => /[a-z]{3}/i.test(l) && !PAS_UN_NOM.test(l)) ?? null;
   const title = text.search(/\bavoir\s*(?:n\s*[°ºo]|num[ée]ro|#)/iu);
   const invoiceTitle = text.search(/\bfacture\s*(?:n\s*[°ºo]|num[ée]ro|#)/iu);
