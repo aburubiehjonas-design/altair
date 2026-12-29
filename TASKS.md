@@ -1089,7 +1089,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
-- [x] Chantier appli Planning, tours 159 à 161 (v0.22500) : heures de nuit, fériés travaillés et semaines de paie dans « Mes heures ».
+- [x] Chantier appli Planning, tours 159 à 161 (v0.3310) : heures de nuit, fériés travaillés et semaines de paie dans « Mes heures ».
 - [x] Chantier appli Planning, tours 156 à 158 (v0.22400) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.
 - [x] Chantier appli Planning, tours 153 à 155 (v0.3284) : pointer même si l'appli s'ouvre sans réseau, pointage en double signalé, date d'arrivée d'un nouveau salarié.
 - [x] Chantier appli Planning, tours 149 à 152 (v0.3273) : mêmes heures en paie et dans Mes heures (deux restaurants, changement d'heure), jours de congés vraiment décomptés.
