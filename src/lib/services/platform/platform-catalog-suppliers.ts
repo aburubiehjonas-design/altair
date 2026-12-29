@@ -27,6 +27,7 @@ import {
   type Tx,
   todayParis,
 } from "@/lib/services/platform/platform-catalog-common";
+import { supplierHasHistory } from "@/lib/services/purchasing/deja-servi";
 import { writeAudit } from "@/lib/services/core/audit";
 import { resolveFamily } from "@/lib/purchasing/families";
 import {
@@ -242,10 +243,7 @@ export async function deleteCatalogSupplierInTx(tx: Tx, supplier: PSupplier, use
     .from(RS)
     .where(and(eq(RS.platformSupplierId, supplier.id), isNull(RS.archivedAt)));
   for (const r of linked) {
-    const used = await tx.execute(
-      sql`SELECT EXISTS (SELECT 1 FROM purchase_orders WHERE supplier_id = ${r.id}) OR EXISTS (SELECT 1 FROM purchase_invoices WHERE supplier_id = ${r.id}) AS used`,
-    );
-    if ((used.rows[0] as { used?: boolean } | undefined)?.used) continue;
+    if (await supplierHasHistory(tx, r.id)) continue;
     const [offer] = await tx
       .select({ id: RO.id })
       .from(RO)
