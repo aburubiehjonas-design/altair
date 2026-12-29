@@ -42,11 +42,11 @@ describe("catégories du restaurant (v0.356)", () => {
       /^\/achats\/mercuriales\/categories\/image\/.+\?v=12$/,
     );
     expect(familyVisual("Boissons", set({ boissons: { icon: "baguette-bread" } }))).toBe(
-      "/produits/baguette-bread.svg",
+      "/produits/baguette-bread.webp",
     );
     expect(familyVisual("Boissons", null)).toBe("/produits/categories/boissons.webp");
     expect(familyVisual("Boissons", null, { boissons: "ice" })).toBe("/produits/categories/boissons.webp");
-    expect(familyVisual("Snacking", null, { snacking: "ice" })).toBe("/produits/ice.svg");
+    expect(familyVisual("Snacking", null, { snacking: "ice" })).toBe("/produits/ice.webp");
     expect(familyVisual("Boissons", set({ boissons: { icon: "categorie-desserts" } }))).toBe(
       "/produits/categories/desserts.webp",
     );
