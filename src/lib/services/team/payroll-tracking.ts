@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  computePayrollTracking,
+  computePayrollTrackingLong,
   D,
   assertPeriod,
   type ActualRow,
@@ -34,6 +34,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { groupBy } from "@/lib/cache/memo";
 import { empreinteDe, LectureGardee } from "@/lib/cache/empreinte";
+import { convertir, parcourir, souffleur } from "@/lib/web/souffleur";
 import { CalculsGardes } from "@/lib/cache/memes-entrees";
 
 export class PayrollTrackingError extends DomainError {}
@@ -72,17 +73,17 @@ export async function getPayrollTrackingUntil(
   const read = await readPeriod(ctx, establishmentId, period, today, dbx);
   const part = { from: period.from, to: until };
   return {
-    whole: trackingKept(read, period),
-    part: KEPT_TRACKING.lire(read, `début|${until}`, () => trackingOf(narrow(read, part), part)),
+    whole: await trackingKept(read, period),
+    part: await KEPT_TRACKING.lireLong(read, `début|${until}`, () => trackingOf(narrow(read, part), part)),
   };
 }
 
 type PeriodRead = Awaited<ReturnType<typeof periodRows>>;
 
 /** Calcul gardé avec les lignes lues : il disparaît avec elles. Résultat partagé entre les pages, donc figé. */
-const KEPT_TRACKING = new CalculsGardes<ReturnType<typeof trackingOf>>(8);
+const KEPT_TRACKING = new CalculsGardes<Awaited<ReturnType<typeof trackingOf>>>(8);
 const trackingKept = (read: PeriodRead, period: Period) =>
-  KEPT_TRACKING.lire(read, `${period.from}|${period.to}`, () => trackingOf(read, period));
+  KEPT_TRACKING.lireLong(read, `${period.from}|${period.to}`, () => trackingOf(read, period));
 
 /** Lignes d'une période, relues dès que l'une d'elles change (vitesse, tour 110). Voir l'empreinte dans `readPeriod`. */
 const KEPT_PERIODS = new LectureGardee<PeriodRead>(
@@ -397,8 +398,11 @@ async function periodRows(
   };
 }
 
-/** Calcul du suivi à partir des lignes lues : aucune lecture de la base ici. */
-function trackingOf(read: PeriodRead, period: Period) {
+/**
+ * Calcul du suivi à partir des lignes lues : aucune lecture de la base ici. Trois mois d'une grande équipe : les autres pages
+ * passent entre deux étapes (C10-175).
+ */
+async function trackingOf(read: PeriodRead, period: Period) {
   const { establishmentId, today, canSales, withDetail, withGroups, shifts, weeks, events, params, sales, orgRow } =
     read;
   const { bonuses, thresholds, contracts, people, otherShifts, otherEvents, leaveDays } = read;
@@ -412,6 +416,8 @@ function trackingOf(read: PeriodRead, period: Period) {
   };
   for (const x of otherShifts) awayDay(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
   for (const e of otherEvents) awayDay(e.establishmentId, e.employeeId, e.day).events.push(e);
+  const souffler = souffleur();
+  await souffler();
   const elsewhere = [...away.values()].flatMap((v) => {
     const h = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
     return (h.method === "validated" || h.method === "clock") && h.minutes > 0
@@ -452,7 +458,7 @@ function trackingOf(read: PeriodRead, period: Period) {
   };
 
   // Prévu : chaque shift planifié (publié ou non), à l'équipe du shift.
-  const planned: PlannedRow[] = shifts.map((x) => ({
+  const planned: PlannedRow[] = await convertir(shifts, (x) => ({
     establishmentId,
     employeeId: x.employeeId!,
     team: x.team,
@@ -482,7 +488,7 @@ function trackingOf(read: PeriodRead, period: Period) {
   const actual: ActualRow[] = [];
   const plannedOf = new Map<DayShift, PlannedRow>(shifts.map((x, i) => [x, planned[i]!]));
   let pendingClock = 0;
-  for (const v of groups.values()) {
+  await parcourir(groups.values(), (v) => {
     const chosen = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
     if (inPeriod(v.day)) pendingClock += chosen.pendingClock;
     // Coupure validée à moitié, sans pointage : le service validé est réel, l'autre reste à confirmer (C02-293).
@@ -490,7 +496,7 @@ function trackingOf(read: PeriodRead, period: Period) {
     const half = chosen.method === null && done.length > 0;
     if (half) for (const x of v.shifts) plannedOf.get(x)!.confirmed = !!x.validatedAt;
     const h = half ? chooseDayMinutes(done, [], { plannedFallback: "published", published: false }) : chosen;
-    if (h.method !== "validated" && h.method !== "clock") continue;
+    if (h.method !== "validated" && h.method !== "clock") return;
     // Équipe : celle du (premier) shift du jour, sinon l'équipe de la fiche (pointage sans shift).
     const team = v.shifts[0]?.team ?? teamOf.get(v.emp) ?? "Sans équipe";
     actual.push({
@@ -505,7 +511,7 @@ function trackingOf(read: PeriodRead, period: Period) {
       flatRate: workRegime(contractOn(v.emp, v.day)) !== "heures",
       position: contractOn(v.emp, v.day)?.position ?? null,
     });
-  }
+  });
 
   // Primes saisies et repas validés (avantage en nature, FIN-PAYROLL-014).
   const extras: ExtraItem[] = bonuses.map((x) => ({
@@ -545,26 +551,30 @@ function trackingOf(read: PeriodRead, period: Period) {
     });
   }
 
-  const tracking = computePayrollTracking({
-    period,
-    today,
-    planned,
-    actual,
-    versions: params.map((v) => ({
-      establishmentId: v.establishmentId,
-      effectiveFrom: v.effectiveFrom,
-      employerChargePct: v.employerChargePct,
-      sourceNote: v.sourceNote,
-    })),
-    salesByDay: sales ? new Map(sales.map((x) => [x.date, new D(x.ht).toFixed(2)])) : null,
-    threshold: thresholds.get(establishmentId) ?? null,
-    pendingClock,
-    extras,
-    elsewhere,
-    leaveDays,
-    unvaluedMeals,
-    isDemo: orgRow[0]?.isDemo ?? false,
-  });
+  await souffler();
+  const tracking = await computePayrollTrackingLong(
+    {
+      period,
+      today,
+      planned,
+      actual,
+      versions: params.map((v) => ({
+        establishmentId: v.establishmentId,
+        effectiveFrom: v.effectiveFrom,
+        employerChargePct: v.employerChargePct,
+        sourceNote: v.sourceNote,
+      })),
+      salesByDay: sales ? new Map(sales.map((x) => [x.date, new D(x.ht).toFixed(2)])) : null,
+      threshold: thresholds.get(establishmentId) ?? null,
+      pendingClock,
+      extras,
+      elsewhere,
+      leaveDays,
+      unvaluedMeals,
+      isDemo: orgRow[0]?.isDemo ?? false,
+    },
+    souffler,
+  );
   if (!withDetail)
     return { ...tracking, days: [], weeks: [], teams: [], positions: [], withDetail, withGroups, canSales };
   // Un poste ou une équipe ne compte souvent qu'une personne : son montant serait son salaire (C02-131).

@@ -107,6 +107,74 @@ index d940b54e243fc7cc9046c5411e47781d37a2b451..998eb491083cb728ef5f7a2a2670c7a0
  }
  export {
    entityKind,
+diff --git a/node-postgres/session.cjs b/node-postgres/session.cjs
+index 8ef1fbdb684c7b9a8fb0e832f9470659707905f9..fafe3ba2f4ff37a21dcc7dced8d801be3e03e372 100644
+--- a/node-postgres/session.cjs
++++ b/node-postgres/session.cjs
+@@ -43,6 +43,20 @@ var import_sql = require("../sql/sql.cjs");
+ var import_tracing = require("../tracing.cjs");
+ var import_utils = require("../utils.cjs");
+ const { Pool, types } = import_pg.default;
++// ALTAIR: a year of hours (tens of thousands of rows) was mapped in one go while every other page waited.
++const SLICE = 500;
++async function mapInSlices(fields, rows, joinsNotNullableMap) {
++  const mapped = new Array(rows.length);
++  let resumed = performance.now();
++  for (let i = 0; i < rows.length; i++) {
++    if (i % SLICE === 0 && performance.now() - resumed > 3) {
++      await new Promise((resolve) => setImmediate(resolve));
++      resumed = performance.now();
++    }
++    mapped[i] = (0, import_utils.mapResultRow)(fields, rows[i], joinsNotNullableMap);
++  }
++  return mapped;
++}
+ class NodePgPreparedQuery extends import_session.PgPreparedQuery {
+   constructor(client, queryString, params, logger, cache, queryMetadata, cacheConfig, fields, name, _isResponseInArrayMode, customResultMapper) {
+     super({ sql: queryString, params }, cache, queryMetadata, cacheConfig);
+@@ -160,7 +174,7 @@ class NodePgPreparedQuery extends import_session.PgPreparedQuery {
+         });
+       });
+       return import_tracing.tracer.startActiveSpan("drizzle.mapResponse", () => {
+-        return customResultMapper ? customResultMapper(result.rows) : result.rows.map((row) => (0, import_utils.mapResultRow)(fields, row, joinsNotNullableMap));
++        return customResultMapper ? customResultMapper(result.rows) : result.rows.length > SLICE ? mapInSlices(fields, result.rows, joinsNotNullableMap) : result.rows.map((row) => (0, import_utils.mapResultRow)(fields, row, joinsNotNullableMap));
+       });
+     });
+   }
+diff --git a/node-postgres/session.js b/node-postgres/session.js
+index f60d9ed16ff6e29a6b34b3600f93e2d6e2e09585..abd8a56d791b6e302c8cdc366c8b186377d208bb 100644
+--- a/node-postgres/session.js
++++ b/node-postgres/session.js
+@@ -8,6 +8,20 @@ import { fillPlaceholders, sql } from "../sql/sql.js";
+ import { tracer } from "../tracing.js";
+ import { mapResultRow } from "../utils.js";
+ const { Pool, types } = pg;
++// ALTAIR: a year of hours (tens of thousands of rows) was mapped in one go while every other page waited.
++const SLICE = 500;
++async function mapInSlices(fields, rows, joinsNotNullableMap) {
++  const mapped = new Array(rows.length);
++  let resumed = performance.now();
++  for (let i = 0; i < rows.length; i++) {
++    if (i % SLICE === 0 && performance.now() - resumed > 3) {
++      await new Promise((resolve) => setImmediate(resolve));
++      resumed = performance.now();
++    }
++    mapped[i] = mapResultRow(fields, rows[i], joinsNotNullableMap);
++  }
++  return mapped;
++}
+ class NodePgPreparedQuery extends PgPreparedQuery {
+   constructor(client, queryString, params, logger, cache, queryMetadata, cacheConfig, fields, name, _isResponseInArrayMode, customResultMapper) {
+     super({ sql: queryString, params }, cache, queryMetadata, cacheConfig);
+@@ -125,7 +139,7 @@ class NodePgPreparedQuery extends PgPreparedQuery {
+         });
+       });
+       return tracer.startActiveSpan("drizzle.mapResponse", () => {
+-        return customResultMapper ? customResultMapper(result.rows) : result.rows.map((row) => mapResultRow(fields, row, joinsNotNullableMap));
++        return customResultMapper ? customResultMapper(result.rows) : result.rows.length > SLICE ? mapInSlices(fields, result.rows, joinsNotNullableMap) : result.rows.map((row) => mapResultRow(fields, row, joinsNotNullableMap));
+       });
+     });
+   }
 diff --git a/pg-core/dialect.cjs b/pg-core/dialect.cjs
 index b2c2a77086503f751985bc6928d398c62cf79762..916767f69407ecaaca789629a5cd93a3a3b734f5 100644
 --- a/pg-core/dialect.cjs

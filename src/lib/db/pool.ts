@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream";
 import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { ExtractTablesWithRelations } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
@@ -5,6 +6,7 @@ import { Pool, type PoolClient } from "pg";
 import * as schema from "./schema";
 import { differerJournal } from "./journal-differe";
 import { poserGardeFichiers } from "./garde-fichiers";
+import { lireParMorceaux } from "./grosses-reponses";
 import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
 import { suivreEmprunt } from "./travail-demande";
 
@@ -114,7 +116,10 @@ function getPool(): Pool {
     // autre à la demande suivante ; celle qui était prise fait échouer sa requête, pas le serveur (C12-082).
     const coupee = (e: Error) => console.warn(`[base] connexion coupée : ${e.message}`);
     globalForDb.altairPool.on("error", coupee);
-    globalForDb.altairPool.on("connect", (client) => client.on("error", coupee));
+    globalForDb.altairPool.on("connect", (client) => {
+      client.on("error", coupee);
+      lireParMorceaux((client as unknown as { connection: { stream: Readable } }).connection.stream);
+    });
   }
   return globalForDb.altairPool;
 }
