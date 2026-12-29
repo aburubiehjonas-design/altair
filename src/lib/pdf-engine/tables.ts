@@ -73,7 +73,7 @@ export const columnOf = (c: Pick<Cell, "x0" | "x1">, cols: [number, number][]) =
 };
 
 /** Cases d'une même ligne qui tomberaient dans la même colonne : à éviter, l'utilisateur devrait les séparer. */
-const clashes = (rows: Row[], cols: [number, number][]) =>
+export const clashes = (rows: Row[], cols: [number, number][]) =>
   rows.reduce((n, r) => n + r.cells.length - new Set(r.cells.map((c) => columnOf(c, cols))).size, 0);
 
 /** Colonnes d'un groupe de lignes, et le nombre de cases qui y tomberaient à deux au même endroit. */
@@ -148,6 +148,76 @@ function joinAiry(groups: Row[][]): Row[][] {
   return out;
 }
 
+/** Ligne de titres : trois cases ou plus, toutes de texte. */
+const isTitle = (r: Row) => r.cells.length > 2 && r.cells.every((c) => /\p{L}/u.test(c.text) && !/\d/.test(c.text));
+
+/**
+ * Titres voisins trop serrés (« Retenue Taux patr. ») : coupés entre deux mots, là où passent deux colonnes du tableau, si
+ * leur blanc est plus large que les espaces de ces titres, ou si chaque colonne reçoit ainsi son titre. Un titre qui mord à
+ * peine sur la colonne d'avant est ramené dans la sienne.
+ */
+function splitTitle(row: Row, cols: [number, number][]): Row {
+  if (!isTitle(row) || cols.length > 200) return row;
+  const own = (c: Cell): Cell => {
+    const at = columnOf(c, cols);
+    const [here, next] = [cols[at]!, cols[at + 1]];
+    const wide = c.x1 - c.x0;
+    if (!next || here[1] - c.x0 > 0.15 * wide || Math.min(next[1], c.x1) - next[0] < 0.6 * wide) return c;
+    return { ...c, x0: Math.max(c.x0, here[1]) };
+  };
+  if (row.cells.length >= cols.length) return { ...row, cells: row.cells.map(own) };
+  const gaps = row.cells.flatMap((c) => c.words.slice(1).map((w, i) => w.x0 - c.words[i]!.x1));
+  const space = Math.min(...gaps.filter((g) => g > 0).slice(0, 500));
+  const cut = (least: number) =>
+    row.cells.flatMap((c) => {
+      const out: Cell[] = [];
+      let of = -1;
+      for (const w of c.words) {
+        const last = out.at(-1);
+        const at = columnOf(own({ ...w, words: [w] }), cols);
+        if (last && (at === of || w.x0 - last.x1 < least)) {
+          last.text += ` ${w.text}`;
+          last.x1 = Math.max(last.x1, w.x1);
+          last.words.push(w);
+        } else out.push({ x0: w.x0, x1: w.x1, text: w.text, words: [w] });
+        of = at;
+      }
+      return out;
+    });
+  const tight = cut(0);
+  const cells = tight.length === cols.length ? tight : cut(1.4 * space);
+  return { ...row, cells: (cells.length > row.cells.length ? cells : row.cells).map(own) };
+}
+
+/**
+ * Titres de colonnes un peu au-dessus de leur tableau : rangés avec lui, sinon une colonne sans aucun montant perdait sa place
+ * et le solde se lisait sous « Crédit ».
+ */
+function joinTitles(groups: Row[][]): Row[][] {
+  const out: Row[][] = [];
+  for (const g of groups) {
+    const title = out.at(-1);
+    const above = title?.length === 1 && isTitle(title[0]!) ? title[0]! : null;
+    if (
+      above &&
+      g.filter((r) => r.cells.length > 1).length > 1 &&
+      g[0]!.y0 - above.y1 < 5 * height(above) &&
+      !isTitle(g[0]!)
+    ) {
+      const own = columnsOf(g);
+      const row = splitTitle(above, own.cols);
+      const all = columnsOf([row, ...g]);
+      if (all.clash <= own.clash && all.cols.length >= Math.max(own.cols.length, row.cells.length)) {
+        out[out.length - 1] = [row, ...g];
+        continue;
+      }
+    }
+    const [first, ...rest] = g;
+    out.push(rest.length > 1 && isTitle(first!) ? [splitTitle(first!, columnsOf(rest).cols), ...rest] : g);
+  }
+  return out;
+}
+
 /**
  * Ligne d'un paragraphe justifié : ses espaces, toutes égales, sont si larges que chaque mot formait une case. Une ligne de
  * tableau a des blancs inégaux, ou des nombres. Règle pure.
@@ -179,58 +249,85 @@ export function rowGroups(words: PlacedWord[]): Row[][] {
     if (g && prev && r.y0 - prev.y1 < 1.6 * height(prev)) g.push(r);
     else groups.push([r]);
   }
-  return joinAiry(groups);
+  return joinTitles(joinAiry(groups));
 }
 
 /** Deux cases rangées dans la même colonne : « 98 » et « 300 » ne doivent jamais se lire comme 98 300. */
 const sideBySide = (a: string, b: string) => (readAmount(`${a} ${b}`) ? `${a} · ${b}` : `${a} ${b}`);
 
+/** Lignes rangées dans des colonnes données. */
+export const inColumns = (g: Row[], cols: [number, number][]): string[][] =>
+  g.map((r) => {
+    const line: string[] = [];
+    for (const c of r.cells) {
+      let i = columnOf(c, cols);
+      // Deux nombres au même endroit, le second débordant sur une colonne encore libre : c'est la sienne.
+      const next = cols[i + 1];
+      if (line[i] && next && next[0] < c.x1 && numeric(line[i]!) && numeric(c.text)) i++;
+      while (line.length <= i) line.push("");
+      line[i] = line[i] ? sideBySide(line[i]!, c.text) : c.text;
+    }
+    return line;
+  });
+
+/** Partie d'une page. `free` : lignes et colonnes d'un tableau sans traits, que `alignPages` accorde avec les autres pages. */
+export interface Block {
+  grid: string[][];
+  table: boolean;
+  free?: { rows: Row[]; cols: [number, number][] };
+}
+
 /** Lignes et colonnes de mots sans trait : chaque groupe avec ses colonnes. */
-function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] {
+function freeGrids(words: PlacedWord[]): Block[] {
   return rowGroups(words).map((g) => {
     const { cols } = columnsOf(g);
     // Trop de colonnes pour une feuille : chaque ligne garde ses mots, les uns après les autres.
     if (cols.length > MOST_COLUMNS || cols.length * g.length > MOST_CELLS)
       return { grid: g.map((r) => [r.cells.map((c) => c.text).join(" ")]), table: false };
-    const grid = g.map((r) => {
-      const line: string[] = [];
-      for (const c of r.cells) {
-        let i = columnOf(c, cols);
-        // Deux nombres au même endroit, le second débordant sur une colonne encore libre : c'est la sienne.
-        const next = cols[i + 1];
-        if (line[i] && next && next[0] < c.x1 && numeric(line[i]!) && numeric(c.text)) i++;
-        while (line.length <= i) line.push("");
-        line[i] = line[i] ? sideBySide(line[i]!, c.text) : c.text;
-      }
-      return line;
-    });
-    return { grid, table: cols.length > 1 && g.filter((r) => r.cells.length > 1).length > 1 };
+    return {
+      grid: inColumns(g, cols),
+      table: cols.length > 1 && g.filter((r) => r.cells.length > 1).length > 1,
+      ...(cols.length > 1 ? { free: { rows: g, cols } } : {}),
+    };
   });
 }
 
 /**
- * Grille d'une page. Les tableaux dont les traits sont dessinés suivent ces traits ; le reste (en-tête, lignes, totaux) est
- * rangé par groupes séparés par un grand blanc. Une ligne vide les sépare dans la feuille.
+ * Parties d'une page, de haut en bas. Les tableaux dont les traits sont dessinés suivent ces traits ; le reste (en-tête,
+ * lignes, totaux) est rangé par groupes séparés par un grand blanc.
  */
-export function pageGrid(words: PlacedWord[], rules?: Rules): { grid: string[][]; tables: number } {
+export function pageBlocks(words: PlacedWord[], rules?: Rules): Block[] {
   const ruled = rules ? ruledTables(words, rules) : [];
   const taken = new Set(ruled.flatMap((t) => [...t.words]));
   let free = words.filter((w) => !taken.has(w));
-  const blocks: { grid: string[][]; table: boolean }[] = [];
+  const blocks: Block[] = [];
   for (const t of ruled) {
     const above = free.filter((w) => (w.y0 + w.y1) / 2 < t.y0);
     free = free.filter((w) => !above.includes(w));
     blocks.push(...freeGrids(above), { grid: gridText(t), table: true });
   }
   blocks.push(...freeGrids(free));
-  return {
-    grid: blocks.flatMap((b, i) => (i ? [[], ...b.grid] : b.grid)),
-    tables: blocks.filter((b) => b.table).length,
-  };
+  return blocks;
 }
+
+/** Feuille d'une page : une ligne vide sépare ses parties. */
+export const blocksGrid = (blocks: Block[]): { grid: string[][]; tables: number } => ({
+  grid: blocks.flatMap((b, i) => (i ? [[], ...b.grid] : b.grid)),
+  tables: blocks.filter((b) => b.table).length,
+});
+
+/** Grille d'une page seule. */
+export const pageGrid = (words: PlacedWord[], rules?: Rules) => blocksGrid(pageBlocks(words, rules));
 
 /** Ce que vaut la virgule d'un document : décimales à la française, milliers à l'anglaise, ou rien qui le dise. */
 export type NumberStyle = "virgule" | "point" | "inconnu";
+
+/** « 09.03 » : jour et mois sans année. */
+export const SHORT_DATE = /^(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])$/;
+
+/** « 8.202 » dans un document qui écrit « 16.862,77 » et jamais « 8.2 » : huit mille deux cent deux. Règle pure. */
+export const bareThousands = (text: string): string =>
+  /^[-−]?[1-9]\d{0,2}\.\d{3}(?:\s?(?:€|EUR))?$/.test(text) ? text.replace(/\./g, "") : text;
 
 /** Case entière à la française : « 12,50 », « 0,250 », « 1 234,56 € ». */
 const FRENCH =
@@ -251,11 +348,17 @@ const POINT_WORDS = new Set("the of and for with to from by your this are not al
  * sans équivoque comptent, puis la langue du texte : un titre « 1.2 Poissons » ou une TVA « 5.5 % » ne prouvent rien. Au
  * moindre désaccord, `inconnu`. `unsure` : le document contient un nombre à trancher. Règle pure.
  */
-export function* numberStyle(texts: Iterable<string>): Morceaux<{ style: NumberStyle; unsure: boolean }> {
+export function* numberStyle(
+  texts: Iterable<string>,
+): Morceaux<{ style: NumberStyle; unsure: boolean; dots: boolean }> {
   const tired = compteur();
+  let [grouped, decimal] = [false, false];
   let [french, english, comma, point, unsure] = [0, 0, 0, 0, false];
   for (const text of texts) {
     if (tired(40 + 4 * text.length)) yield;
+    grouped ||= /^\D{0,4}[1-9]\d{0,2}(?:\.\d{3}){1,3},\d{1,2}(?!\d)/.test(text);
+    // « 09.03 » est aussi bien le 9 mars : il ne dit rien des nombres.
+    decimal ||= !SHORT_DATE.test(text) && /^\D{0,4}\d+\.(?:\d{1,2}|\d{4,6})(?:\s?\D{0,5})?$/.test(text);
     unsure ||= /^\D{0,4}[1-9]\d{0,2},\d{3}\D{0,8}$/.test(text);
     if (text.length < 40 && FRENCH.test(text)) french++;
     else if (text.length < 40 && ENGLISH.test(text)) english++;
@@ -269,7 +372,7 @@ export function* numberStyle(texts: Iterable<string>): Morceaux<{ style: NumberS
   const language = point >= 3 && point >= 3 * comma ? "point" : comma ? "virgule" : "inconnu";
   const numbers = french && english ? null : french ? "virgule" : english ? "point" : language;
   const agreed = numbers && (language === "inconnu" || language === numbers);
-  return { style: agreed ? numbers : "inconnu", unsure };
+  return { style: agreed ? numbers : "inconnu", unsure, dots: grouped && !decimal };
 }
 const EITHER = /^[-−]?\s?[1-9]\d{0,2},\d{3}(?=$|\s?(?:€|EUR)$)/;
 
