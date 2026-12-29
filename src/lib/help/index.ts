@@ -2,7 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
-import { GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
+import { asEmployee, GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
@@ -4588,6 +4588,11 @@ function wordsDefined(asked: string): GlossaryTerm[] {
       : [];
 }
 
+/** « Mon patron veut me payer au noir », tapé par un chef de cuisine dans l'espace du responsable (tour 247). */
+const answerTo = (asked: string, answers: readonly Answer[]) =>
+  (answers === NOT_IN_ALTAIR && asEmployee(asked) ? missingFor(asked, SALARIE_ANSWERS) : null) ??
+  missingFor(asked, answers);
+
 function search(written: string, guides: readonly HelpGuide[], limit: number, answers: readonly Answer[]): HelpHits {
   const raw = enToutesLettres(written);
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
@@ -4605,7 +4610,7 @@ function search(written: string, guides: readonly HelpGuide[], limit: number, an
   const asked = ` ${all.join(" ")} `;
   // « Le poulé sen mauvai » : sans réponse, la question mal écrite est relue à l'oreille (tour 187).
   const heardAs = missingFor(asked, answers) ? null : aLOreille(raw, isWord);
-  const missing = missingFor(heardAs ? ` ${searchKey(heardAs)} ` : asked, answers);
+  const missing = answerTo(heardAs ? ` ${searchKey(heardAs)} ` : asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing)
     return { guides: guides.filter((g) => g.slug === missing.guide), terms: [], missing: missing.text, unknown: [] };

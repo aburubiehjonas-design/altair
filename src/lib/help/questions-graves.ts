@@ -291,6 +291,22 @@ export const GRAVES: readonly Answer[] = [
   },
 ];
 
+/**
+ * Tour 247 : un chef de cuisine ou un responsable de salle a l'espace du responsable, mais il a aussi un patron. L'aide lui
+ * répondait comme à l'employeur : « jusqu'à 45 000 € d'amende » à celui qu'on paie au noir. « Mon chef boit » reste une phrase
+ * de gérant : il parle de son cuisinier. Il faut « mon patron », ou quelque chose fait à la personne qui écrit.
+ */
+export const asEmployee = (asked: string): boolean =>
+  / (?:mon|ma) (?:patron|patronne|employeur) /.test(asked) ||
+  / (?:mon|ma) (?:chef|cheffe|responsable|directeur|directrice|gerant|gerante) (?:ne |n )?(?:me |m |veu\w* (?:que je|me|pas me) |li[st]? me |garde me )/.test(
+    asked,
+  ) ||
+  / (?:j ai ete|je sui|on m a) (?:vire|viree|licencie|licenciee|renvoye|renvoyee) /.test(asked) ||
+  / je sui enceinte /.test(asked) ||
+  / je (?:veu\w*|peu\w*|voudrai) (?:aller|saisir) (?:aux?|les?) prud/.test(asked) ||
+  / mes heures? (?:sup\w* )?(?:sont|ne sont|son) (?:pas|jamais?) (?:paye|compte)\w* /.test(asked) ||
+  / je (?:veu\w*|voudrai|vai) demissionner /.test(asked);
+
 /** Du côté du salarié : jamais seulement « parlez à votre responsable » quand c'est lui le problème. */
 export const MES_GRAVES: readonly Answer[] = [
   {

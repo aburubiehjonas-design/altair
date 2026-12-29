@@ -61,3 +61,24 @@ describe("tour 246 : mots enfin reconnus, et restes de la relecture de la PR 300
     expect(helpEmergency("j'ai mis la main sur une bonne affaire")).toBeNull();
   });
 });
+
+describe("tour 247 : un responsable qui a lui aussi un patron", () => {
+  it.each([
+    ["mon patron me paye pas", /par écrit/],
+    ["mon patron veut me payer au noir", /^Refusez/],
+    ["mon patron veut que je démissionne", /Personne ne peut/],
+    ["mon patron garde les pourboires", /l'équipe qui sert/],
+    ["je suis malade mais mon patron veut que je vienne", /arrêt de travail/],
+    ["j'ai été viré par sms", /lettre/],
+    ["je veux aller aux prud'hommes", /12 mois/],
+    ["je suis enceinte et je porte lourd", /adapté/],
+    ["mon responsable me paye pas", /par écrit/],
+  ])("espace du responsable : « %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it.each([
+    ["payer un extra au noir", /45 000/],
+    ["convocation aux prud'hommes", /Ne répondez rien à chaud/],
+    ["une salariée est enceinte", /protégée/],
+  ])("le gérant garde sa réponse : « %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it("« mon chef boit au travail » reste une question de gérant", () =>
+    expect(gerant("mon chef boit au travail")).not.toMatch(/autre responsable/));
+});
