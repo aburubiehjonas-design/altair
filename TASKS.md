@@ -13,7 +13,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
-- [x] v0.22200.0 (audit 360°, chantier 20, tours 119 et 120) : AltairPDF, « Comparer » voit un chiffre changé dans un scan qui porte aussi du texte ; noms de fichiers longs, à émojis ou en double (CA20-268 à CA20-270)
+- [x] v0.3350.0 (audit 360°, chantier 20, tours 119 et 120) : AltairPDF, « Comparer » voit un chiffre changé dans un scan qui porte aussi du texte ; noms de fichiers longs, à émojis ou en double (CA20-268 à CA20-270)
 - [x] v0.3336.0 (audit 360°, chantier 20, tours 117 et 118) : AltairPDF, « Réparer » retrouve les pages d'un PDF reçu incomplet et nomme celles où du contenu manque ; « Vérifier une facture » lit tous les tableaux de TVA (CA20-263 à CA20-266)
 - [x] v0.3257 : aide, questions courtes et imprévus de la salle (tours 179 à 181, CA17-11 à CA17-13).
 - [x] v0.3264.0 : audit 360° chantier 11, tours 152 à 154 : actions puis leur contraire et v0.3241 comparée (rien), bouton touché pendant le chargement rejoué (C11-194).
