@@ -29,6 +29,8 @@ export const serveurMuet = (e: unknown): boolean =>
  */
 export const serveurEnPanne = (e: unknown): boolean =>
   /^\d+(@|$)/.test(String((e as { digest?: unknown } | null)?.digest ?? ""));
+/** Fichier (PDF, export) demandé depuis une appli des stores. */
+export const FICHIER_COUPURE = "Pas de connexion : le fichier ne s'est pas ouvert. Vérifiez le réseau, puis réessayez.";
 /** Le bon texte pour cette erreur : `texte` (« Pas de connexion… ») tel quel, ou sa version « ALTAIR n'a pas répondu ». */
 export const selonPanne = (e: unknown, texte: string) =>
   serveurMuet(e) || serveurEnPanne(e) ? versionMuette(texte) : texte;
