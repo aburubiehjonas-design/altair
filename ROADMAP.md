@@ -409,12 +409,14 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
+- v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - v0.3326.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 193 à 195. Restaurant déménagé : document unique à relire (C06-392), contrôles à refaire (C06-393), adresse dans les registres (C06-394). Équipement remis en service : ancien rendez-vous oublié (C06-395).
 - v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
 - v0.3345.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 202 à 204. Document unique à relire après des travaux (C06-402), pour une nouvelle équipe (C06-403), pour une nouvelle machine à risque (C06-404).
 - v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
-- v0.24400.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 211 à 213. Personne mutée encore citée sur l'affiche d'incendie et dans les actions (C06-411), dernier secouriste muté (C06-412), formation aux lieux après une mutation (C06-413).
+- v0.24600.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 214 à 216. Dépanneur retiré de l'annuaire signalé (C06-414), plus proposé à l'ajout (C06-415), équipements à revoir nommés au retrait (C06-416).
+- v0.3361.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 211 à 213. Personne mutée encore citée sur l'affiche d'incendie et dans les actions (C06-411), dernier secouriste muté (C06-412), formation aux lieux après une mutation (C06-413).
 - v0.3358.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 208 à 210. Formation à la sécurité des arrivées (C06-408), secouristes tous absents (C06-409), équipement de protection des arrivées (C06-410).
 - v0.3339.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 199 à 201. Personne partie encore citée dans les consignes d'incendie (C06-399) ou chargée d'une action de prévention (C06-400), départ du dernier secouriste (C06-401).
 - v0.3319.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).

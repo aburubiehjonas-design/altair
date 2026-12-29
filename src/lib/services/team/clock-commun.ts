@@ -10,7 +10,9 @@ import {
   punchDayCandidates,
   resolvePunchDay,
   allowedNext,
+  parisDate,
   parisHHMM,
+  opensEarly,
   parisCandidates,
   CLOCK_KIND_LABEL,
 } from "@/lib/team/clock";
@@ -87,6 +89,29 @@ export async function dayEvents(
     .orderBy(asc(schema.clockEvents.at));
 }
 
+/** Salarié prévu ce jour-là entre 3 h et 5 h du matin dans ce restaurant (boulangerie, petits déjeuners). */
+export async function isOpener(
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+  day: string,
+  dbx: DB,
+): Promise<boolean> {
+  const S = schema.shifts;
+  const rows = await dbx
+    .select({ startTime: S.startTime })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        eq(S.employeeId, employeeId),
+        eq(S.date, day),
+      ),
+    );
+  return rows.some((s) => opensEarly(s.startTime.slice(0, 5)));
+}
+
 /** Journée de service d'un pointage de ce salarié (RH-05) : services de nuit et ouvertures avant 5 h. */
 export async function punchDay(
   ctx: AccessContext,
@@ -96,6 +121,10 @@ export async function punchDay(
   kind: ClockKind | null,
   dbx: DB,
 ): Promise<string> {
+  // Ouverture prévue entre 3 h et 5 h (tour 17) : la journée d'aujourd'hui, même si la personne ne travaillait pas la veille.
+  const today = parisDate(at);
+  if (kind === "in" && opensEarly(parisHHMM(at)) && (await isOpener(ctx, establishmentId, employeeId, today, dbx)))
+    return today;
   const ev = await dayEvents(ctx, establishmentId, punchDayCandidates(at), dbx, employeeId);
   return resolvePunchDay(at, kind, (d) => {
     const mine = ev.filter((x) => x.day === d && x.at.getTime() <= at.getTime());

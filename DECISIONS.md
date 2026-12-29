@@ -1171,3 +1171,10 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - **Décision** : les caractères employés dans les numéros de ticket sont gardés en mémoire tant qu'aucune vente n'a changé. Un mot qui contient une autre lettre ne peut pas être un numéro de ticket : les ventes ne sont pas relues.
 - **Écarté** : un index de recherche en base (`pg_trgm`, extension à installer, et index à tenir sur chaque texte) ; une colonne sans accents (une migration par table).
 - **Retour arrière** : `triRapide` qui renvoie `null` et `ticketPossible` qui renvoie `true` rendent l'ancien comportement.
+
+## ADR-570 : les textes d'un PDF sont écrits d'un seul morceau (C10-164, 29/12/2026)
+- **Constat** : un registre HACCP de trois mois (751 pages) demandait plus de 4 s. Pour chaque texte, pdf-lib crée une vingtaine d'objets, relus un par un à l'enregistrement, puis compresse les pages sur le fil du serveur.
+- **Décision** : dans `pdf-rapide.ts`, un texte simple (une ligne, une police standard, une couleur) écrit directement les instructions que pdf-lib aurait écrites, au caractère près. Tout autre texte passe par pdf-lib. Les pages sont compressées hors du fil du serveur (`enregistrer-pdf.ts`).
+- **Contrôle** : un test dessine 400 textes tirés au sort avec ALTAIR et avec une copie intacte de pdf-lib, et compare les instructions. Une mise à jour de pdf-lib qui les changerait fait échouer ce test.
+- **Écarté** : fabriquer les PDF dans un autre processus (données à recopier, mémoire doublée) ; changer de bibliothèque.
+- **Retour arrière** : retirer le bloc « textes » de `pdf-rapide.ts` et `compresserLesPages` ; les PDF ont le même contenu.
