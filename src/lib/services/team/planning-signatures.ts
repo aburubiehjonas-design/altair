@@ -348,6 +348,7 @@ export interface SignatureCandidate {
   email: string | null;
   canSign: boolean;
   reason: string | null;
+  /** Sorti des effectifs : plus d'accès, son relevé d'heures se signe par e-mail (tour 189). */ left: boolean;
   state: SignatureState;
 }
 
@@ -400,6 +401,7 @@ export async function signatureCandidates(
       email: e.email ?? null,
       canSign: !reason,
       reason,
+      left: !!e.archivedAt,
       state: await stateFor(ctx, e.id, period, start, end, dbx, contentOf, rows),
     });
   }

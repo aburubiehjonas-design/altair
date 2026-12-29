@@ -545,6 +545,7 @@ const EXACT: Record<string, string> = {
   "file.download": "Fichier téléchargé",
   "file.generated_download": "Fichier généré téléchargé",
   "file.upload": "Fichier déposé",
+  "file.email": "Document envoyé par e-mail au salarié",
   "file.self_upload": "Fichier déposé par le salarié",
   "maintenance_quote.withdraw": "Devis de maintenance retiré avant la décision",
   "file.self_withdraw": "Fichier retiré par le salarié",
