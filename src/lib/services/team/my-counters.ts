@@ -141,6 +141,29 @@ function beyondContract(
   return r;
 }
 
+/**
+ * Durées du contrat jour par jour, au prorata des jours calendaires comme le planning : embauché le 22, un salarié à 39 h lisait
+ * « 169 h » pour décembre ; parti en octobre, il les lisait encore pour les mois suivants (tour 57).
+ */
+function contractHoursOf(from: string, to: string, contractOn: (d: string) => Parameters<typeof dueWeeklyHours>[0]) {
+  let weeklySum = 0,
+    monthDays = 0,
+    contractDays = 0;
+  const weeklyHours: string[] = [];
+  let weeklyHoursSince: string | null = null;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    monthDays++;
+    const hours = dueWeeklyHours(contractOn(d));
+    if (!hours) continue;
+    contractDays++;
+    weeklySum += Math.round(Number(hours) * 60);
+    if (weeklyHours.at(-1) === hours) continue;
+    if (weeklyHours.length) weeklyHoursSince = d;
+    weeklyHours.push(hours);
+  }
+  return { weeklySum, monthDays, contractDays, weeklyHours, weeklyHoursSince };
+}
+
 /** Semaine entière avant l'embauche ou après le départ : rien n'y est attendu, elle n'est pas listée (tour 184). */
 const underContract = (monday: string, contractOn: (d: string) => unknown) => weekDates(monday).some(contractOn);
 
@@ -314,23 +337,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   // Une semaine de congés posée en entier affichait « 7 j » quand le solde en perd 6 (tour 152) ; même texte qu'en paie.
   const paidLeave = seen.filter((a) => a.kind === "conge_paye");
   const counted = paidLeave.length ? cpCounted(paidLeave, await myLeaveUnit(ctx, me.establishmentId, dbx)) : null;
-  // Jour par jour, au prorata des jours calendaires comme le planning : embauché le 22, un salarié à 39 h lisait « 169 h »
-  // pour décembre ; parti en octobre, il les lisait encore pour les mois suivants (tour 57).
-  let weeklySum = 0,
-    monthDays = 0,
-    contractDays = 0;
-  const weeklyHours: string[] = [];
-  let weeklyHoursSince: string | null = null;
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    monthDays++;
-    const hours = dueWeeklyHours(contractOn(d));
-    if (!hours) continue;
-    contractDays++;
-    weeklySum += Math.round(Number(hours) * 60);
-    if (weeklyHours.at(-1) === hours) continue;
-    if (weeklyHours.length) weeklyHoursSince = d;
-    weeklyHours.push(hours);
-  }
+  const { weeklySum, monthDays, contractDays, weeklyHours, weeklyHoursSince } = contractHoursOf(from, to, contractOn);
 
   const weekRows: MyWeekHours[] = [];
   for (let m = firstMonday; m <= to; m = addDays(m, 7)) {
