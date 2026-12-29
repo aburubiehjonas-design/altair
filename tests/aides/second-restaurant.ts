@@ -9,9 +9,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import type pg from "pg";
 import ts from "typescript";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
-import type { DB } from "@/lib/db/pool";
+import { schema, type DB } from "@/lib/db/pool";
 import { PACK_CODES } from "@/lib/modules/packs";
 
 type Colonne = { c: string; t: string; vide: boolean; defaut: boolean; calcule: boolean };
@@ -527,20 +528,40 @@ export const nomDe = (l: Lecture) => `${l.fichier.replace("src/lib/services/", "
  * Lectures changées par la copie. Deux fiches fictives du même jour sortent dans un ordre variable : une lecture qui redonne
  * son premier résultat quand la base s'y prend autrement n'a reçu aucune ligne de l'autre restaurant.
  */
-export async function changees(dbx: DB, lieu: Lieu, lectures: Lecture[], avant: Map<string, string>) {
+export async function changees(pool: pg.Pool, lieu: Lieu, lectures: Lecture[], avant: Map<string, string>) {
   const garder = (apres: Map<string, string>, l: Lecture) => avant.get(nomDe(l)) !== apres.get(nomDe(l));
-  const premier = await toutLire(dbx, lieu, lectures);
+  const premier = await toutLire(pool, lieu, lectures);
   let reste = lectures.filter((l) => garder(premier, l));
   for (const arret of FACONS) {
-    const encore = await toutLire(dbx, lieu, reste, arret);
+    const encore = await toutLire(pool, lieu, reste, arret);
     reste = reste.filter((l) => garder(encore, l));
   }
   return reste.map(nomDe).sort();
 }
 
+/**
+ * Base réduite à une seule connexion, les requêtes l'une après l'autre : une transaction y est vraie, même autour d'un service
+ * qui lance plusieurs lectures ensemble. Avec `drizzle(pool)`, chaque requête, « begin » compris, partait sur la première
+ * connexion libre (tour 189). Les lectures gardées en mémoire par `db` sont contournées.
+ */
+export async function surUneConnexion<T>(pool: pg.Pool, geste: (dbx: DB) => Promise<T>): Promise<T> {
+  const c = await pool.connect();
+  let derniere: Promise<unknown> = Promise.resolve();
+  const query = (...a: unknown[]) => {
+    const r = derniere.then(() => Reflect.apply(c.query, c, a) as Promise<unknown>);
+    derniere = r.catch(() => {});
+    return r;
+  };
+  try {
+    return await geste(drizzle({ query } as unknown as pg.Pool, { schema }) as unknown as DB);
+  } finally {
+    c.release();
+  }
+}
+
 /** Résultat de chaque lecture ; ce qu'elle écrirait quand même est annulé. */
 export async function toutLire(
-  dbx: DB,
+  pool: pg.Pool,
   lieu: Lieu,
   lectures: Lecture[],
   arret: string[] = [],
@@ -549,8 +570,8 @@ export async function toutLire(
   for (const l of lectures) {
     const m = (await import(/* @vite-ignore */ `../../${l.fichier}`)) as Record<string, (...x: unknown[]) => unknown>;
     const annule = new Error("lecture annulée");
-    await dbx
-      .transaction(async (tx) => {
+    await surUneConnexion(pool, (dbx) =>
+      dbx.transaction(async (tx) => {
         if (arret.length) await tx.execute(facon(arret));
         const a = arguments_(l, lieu, tx as unknown as DB);
         if (a)
@@ -561,10 +582,10 @@ export async function toutLire(
               .then(comparable, (e: Error) => `refus : ${e.message}`),
           );
         throw annule;
-      })
-      .catch((e) => {
-        if (e !== annule) throw e;
-      });
+      }),
+    ).catch((e) => {
+      if (e !== annule) throw e;
+    });
   }
   return res;
 }
