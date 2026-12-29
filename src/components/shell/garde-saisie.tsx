@@ -45,6 +45,8 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
   const router = useRouter();
   const dernier = useRef<Saisie | null>(null);
   const envoye = useRef<HTMLFormElement | null>(null);
+  /** Dernier bouton d'envoi touché, même sans rien à remettre (« Fini », « Retirer »). */
+  const geste = useRef<{ path: string; at: number } | null>(null);
   const touche = useRef<{ form: HTMLFormElement; path: string; at: number } | null>(null);
   const enSuspens = useRef<Saisie | null>(null);
   const quitte = useRef<HTMLFormElement | null>(null);
@@ -56,6 +58,8 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
       const form = e.target;
       dernier.current = null;
       if (!(form instanceof HTMLFormElement)) return;
+      geste.current =
+        form.getAttribute("method")?.toLowerCase() === "get" ? null : { path: location.pathname, at: Date.now() };
       const lu = lireFormulaire(form);
       if (!lu.champs.some((c) => c.value.trim()) || trouverFormulaire(lu, document) !== form) return;
       dernier.current = {
@@ -245,10 +249,17 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
     let arreter = () => {};
     const remettre = (e: Event) => {
       const s = dernier.current;
-      if (!s || s.path !== location.pathname) return;
       const detail: unknown = (e as CustomEvent).detail;
       // Erreur du serveur : seulement l'envoi qui vient d'échouer, jamais une saisie enregistrée plus tôt sur cette page.
       const panne = typeof detail === "object" && detail ? (detail as { depuis: number }).depuis : null;
+      const g = geste.current;
+      if (!s && panne !== null && g?.path === location.pathname && panne - g.at <= DELAI_REFUS_MS) {
+        // Bouton seul (« Fini ») : la page revenait sans dire que le geste n'avait peut-être pas compté (tour 218).
+        geste.current = null;
+        showToast("ALTAIR répond de nouveau. Vérifiez que votre dernier geste a bien été pris en compte.", "erreur");
+        return;
+      }
+      if (!s || s.path !== location.pathname) return;
       if (panne !== null && panne - s.at > DELAI_REFUS_MS) return;
       e.preventDefault();
       if (detail === "discret") {
