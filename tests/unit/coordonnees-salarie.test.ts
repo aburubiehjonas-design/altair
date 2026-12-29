@@ -31,9 +31,9 @@ describe("coordonnées tapées par le salarié", () => {
     expect(contactInputError({ phone: own, emergencyPhone: own }, { phone: own, emergencyPhone: own })).toBeNull();
   });
   it("code postal : quatre chiffres seuls refusés, codes étrangers avec leur pays acceptés (C02-302)", () => {
-    for (const ok of ["75011", "97110", "B-1050", "CH-1200", "L-1009", "SW1A 1AA"])
+    for (const ok of ["75011", "97110", "B-1050", "CH-1200", "L-1009", "RO-010011", "SW1A 1AA"])
       expect(postalCodeError(ok), ok).toBeNull();
-    expect(postalCodeError("7501")).toContain("5 chiffres");
+    for (const no of ["750", "7501", "750111"]) expect(postalCodeError(no), no).toContain("5 chiffres");
     for (const no of ["abc", "7", "75011 Paris centre"]) expect(postalCodeError(no), no).toContain("vérifiez-le");
     expect(contactInputError({ postalCode: "7501" })).toContain("5 chiffres");
     expect(contactInputError({ postalCode: "1050" }, { postalCode: "1050" })).toBeNull();

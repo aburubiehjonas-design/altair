@@ -47,12 +47,12 @@ export const codePostalSerre = <T extends string | null | undefined>(v: T): T =>
 
 /**
  * Code postal d'un salarié : l'erreur, ou `null` (C02-302). Quatre chiffres seuls sont le plus souvent un code français avec un
- * chiffre oublié ; un code belge, suisse ou luxembourgeois s'écrit avec la lettre de son pays (B-1050, CH-1200, L-1009).
+ * chiffre oublié, six un chiffre en trop ; un code belge, suisse ou luxembourgeois s'écrit avec la lettre de son pays (B-1050, CH-1200, L-1009).
  */
 export function postalCodeError(v: string): string | null {
   const code = v.trim();
-  if (/^\d{4}$/.test(code))
-    return "Code postal : 5 chiffres en France. Pour un code étranger à 4 chiffres, mettez la lettre du pays devant (ex. B-1050, CH-1200).";
+  if (/^(?:\d{3,4}|\d{6,10})$/.test(code))
+    return "Code postal : 5 chiffres en France. Pour un code étranger, mettez la lettre du pays devant (ex. B-1050, CH-1200).";
   return isPostalCodePlausible(code) ? null : "Code postal : vérifiez-le (ex. 75011).";
 }
 
