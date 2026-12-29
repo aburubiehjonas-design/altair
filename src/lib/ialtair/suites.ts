@@ -201,6 +201,27 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Ça vient d'où ? », « tu trouves ça où ? » : la source du chiffre donné, et non un autre chiffre.
+  {
+    mots: seule(
+      "(?:et |mais )*(?:(?:ca|ce chiffre|il|cela) (?:vient|sort) d ou|tu (?:trouves?|prends?|sors|lis) (?:ca|ce chiffre) (?:d )?ou)",
+    ),
+    question: () => "d ou vient ce chiffre",
+  },
+  {
+    mots: seule(
+      "(?:et |mais |attends |non )*(?:t es|es tu|vous etes) (?:bien |vraiment )?sure?(?: de (?:toi|ca|ce chiffre))?",
+    ),
+    question: () => "tu es sur",
+  },
+  // « CA d'hier », puis « et sans la TVA ? » : les mêmes ventes, hors taxe.
+  {
+    mots: seule(
+      "(?:et |mais )?(?:(?:sans|hors) (?:la )?(?:tva|taxes?)|(?:en |le )?(?:hors taxes?|ht|ttc)|avec (?:la )?(?:tva|taxes?))",
+    ),
+    apres: ["ca"],
+    question: (a) => a.question,
+  },
   // « Les salaires me coûtent combien ? », puis « c'est trop ? » : le verdict, sur la même période.
   {
     mots: seule("(?:c est |ca fait )?(?:trop|trop cher|trop haut|trop eleve|beaucoup trop)"),
@@ -3714,6 +3735,46 @@ const APRES_UNE_REGLE: readonly {
     mots: seule("(?:est ce que )?(?:je |on )(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir)"),
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
+  },
+  // Tour 172.
+  {
+    mots: seule(
+      "(?:et )?(?:a |pour )?(?:quel|combien)(?: comme)? (?:salaire|paie|paye)|(?:et )?(?:je |on )(?:le |la )?paie combien",
+    ),
+    dite: /(?<= |^)(?:recruter|embaucher|trouver|chercher) (?:un |une )(?:second|seconde|chef|cheffe|manager)(?= |$)/,
+    question: "grille des salaires hcr",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:je |on )(?:le |la |les )?(?:mets?|met|vends?|vend) (?:en avant|plus|mieux)(?: comment)?|(?:et )?comment (?:le |la |les )?(?:mettre en avant|vendre (?:plus|mieux))",
+    ),
+    dite: /(?<= |^)(?:plats?|desserts?|vins?|boissons?|produits?|cocktails?)(?= |$)/,
+    question: "vendre plus de desserts",
+  },
+  // Tour 171.
+  {
+    mots: seule("(?:et )?(?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?"),
+    dite: /^ventes par jour de la semaine$/,
+    question: "ventes par jour de la semaine",
+  },
+  {
+    mots: seule("(?:et )?(?:c est |est ce )?(?:mieux|pire|moins bien|plus) (?:que |qu )(?:celle|la semaine) d avant"),
+    dite: /^(?:mon |le )?(resultat|ca|benefice|chiffre d affaires) (?:de |sur )?la semaine derniere$/,
+    question: (_, derniere) => `${derniere} par rapport a la semaine d avant`,
+  },
+  // Tours 169 et 170.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:il |le mien |la mienne |c est )?(?:est )?(?:bon|bonne|correct|normal|bien)(?: chez moi| pour moi)?|(?:le |la )mien(?:ne)?(?: est (?:bon|bonne))?|(?:je |j en )suis a combien|et chez moi)",
+    ),
+    dite: /^(?:comment )?(?:calculer|c est quoi|qu est ce que)(?= ).*(?<= )(?:cout matiere|food cost|ratio matiere)$/,
+    question: "food cost du mois",
+  },
+  {
+    mots: seule("(?:et )?(?:en |dans |il faut |ca prend )?combien de (?:jours|temps)(?: il (?:me |en )?faut)?"),
+    dite: /^(?!.*(?<= )(?:reste|manque) ).*(?<= |^)pour (?:faire|atteindre) \d[\d ]*/,
+    question: (_, derniere) =>
+      `combien de jours pour faire ${/pour (?:faire|atteindre) (\d[\d ]*)/.exec(derniere)![1]!.trim()} euros`,
   },
   // Tour 168.
   {
