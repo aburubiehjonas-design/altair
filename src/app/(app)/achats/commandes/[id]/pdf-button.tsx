@@ -1,4 +1,5 @@
 "use client";
+import { FICHIER_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 import { useState, useTransition } from "react";
 import { Download } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
@@ -26,7 +27,9 @@ export function OrderPdfButton({ orderId, fileName }: { orderId: string; fileNam
           e.preventDefault();
           setError(null);
           start(async () => {
-            const r = await orderPdfBrowserLink(orderId).catch(() => ({ error: "Réseau indisponible : réessayez." }));
+            const r = await orderPdfBrowserLink(orderId).catch((e: unknown) => ({
+              error: selonPanne(e, FICHIER_COUPURE),
+            }));
             if ("url" in r) window.location.href = r.url;
             else setError(r.error);
           });

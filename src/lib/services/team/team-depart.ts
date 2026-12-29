@@ -50,20 +50,34 @@ export async function absencesAfter(
   return left?.count && left.first ? { count: left.count, first: left.first } : null;
 }
 
-/** Même rappel sur la fiche d'un salarié sorti : le message de fin de contrat, lui, disparaît avec la fenêtre (C02-175). */
-export async function shiftsLeftAfterExit(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+/** Dernier jour d'un salarié qui part, ou parti : fin de son dernier contrat ; null si un contrat court sans fin. */
+export async function lastDayOf(tx: Pick<DB, "select">, organizationId: string, employeeId: string) {
+  const C = schema.employeeContracts;
+  const ends = await tx
+    .select({ end: C.endDate })
+    .from(C)
+    .where(and(eq(C.organizationId, organizationId), eq(C.employeeId, employeeId)));
+  return ends.map((x) => x.end).sort((a, b) => (b ?? "9999").localeCompare(a ?? "9999"))[0] ?? null;
+}
+
+/**
+ * Même rappel sur la fiche : le message de fin de contrat, lui, disparaît avec la fenêtre (C02-175). Dès que la fin est saisie, sans
+ * attendre le départ (tour 186) : c'est avant qu'il faut trouver quelqu'un d'autre.
+ */
+export async function leftAfterExit(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  const E = schema.employees,
-    C = schema.employeeContracts;
+  const E = schema.employees;
   const [e] = await dbx
-    .select({ establishmentId: E.establishmentId, archivedAt: E.archivedAt })
+    .select({ establishmentId: E.establishmentId })
     .from(E)
     .where(and(eq(E.id, employeeId), eq(E.organizationId, ctx.organizationId)));
-  if (!e?.archivedAt) return null;
+  if (!e) return null;
   await requireEstablishment(ctx, e.establishmentId, dbx);
-  const ends = await dbx.select({ end: C.endDate }).from(C).where(eq(C.employeeId, employeeId));
-  const last = ends.map((x) => x.end).sort((a, b) => (b ?? "9999").localeCompare(a ?? "9999"))[0];
-  return last ? shiftsAfter(dbx, ctx.organizationId, employeeId, last) : null;
+  const lastDay = await lastDayOf(dbx, ctx.organizationId, employeeId);
+  if (!lastDay) return null;
+  const shifts = await shiftsAfter(dbx, ctx.organizationId, employeeId, lastDay);
+  const absences = await absencesAfter(dbx, ctx.organizationId, employeeId, lastDay);
+  return shifts || absences ? { lastDay, shifts, absences } : null;
 }
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */

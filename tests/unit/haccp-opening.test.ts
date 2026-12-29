@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addClosure, addOpenDay, closureDaysBetween, openFromSettings } from "@/lib/haccp/opening";
+import { addClosure, addOpenDay, closureDaysBetween, closureTooFar, openFromSettings } from "@/lib/haccp/opening";
 import { WEEKLY_LIMITS, cleaningForgotten, freshness } from "@/lib/haccp/rules";
 
 describe("Jours d'ouverture HACCP (H-06)", () => {
@@ -63,4 +63,11 @@ describe("Jours d'ouverture HACCP (H-06)", () => {
     expect(freshness(new Date("2026-12-16T09:00:00Z"), mardi, 0, WEEKLY_LIMITS)).toBe("ok");
     expect(freshness(new Date("2026-12-10T09:00:00Z"), mardi, 0, WEEKLY_LIMITS)).toBe("late");
   });
+});
+
+it("une année mal tapée ne note pas une fermeture introuvable (C01-518)", () => {
+  expect(closureTooFar("1990-02-10", "2026-12-28")).toBe(true);
+  expect(closureTooFar("2062-02-10", "2026-12-28")).toBe(true);
+  expect(closureTooFar("2025-08-01", "2026-12-28")).toBe(false);
+  expect(closureTooFar("2027-08-01", "2026-12-28")).toBe(false);
 });

@@ -15,6 +15,8 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { surveillerAppareils } from "@/lib/services/account/tablets-arret";
 import { closeInvites } from "@/lib/services/account/close-invites";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { parisDate, parisHHMM } from "@/lib/team/clock";
+import { addDays } from "@/lib/team/planning";
 import { chacun } from "@/lib/ops/chacun";
 import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -183,6 +185,15 @@ export async function offboardEmployee(
 
 /** Fenêtre du planificateur : seules les fins de contrat des 7 derniers jours sont appliquées (pas de rattrapage massif d'anciens cas). */
 export const EXIT_WINDOW_DAYS = 7;
+
+/**
+ * Jour à passer à `runEmployeeExits` : celui de Paris, une fois midi passé, sinon la veille. Le dernier service finit souvent après
+ * minuit : sorti à minuit, le salarié ne pouvait plus pointer son départ, ni sur la borne ni sur son téléphone (tour 186).
+ */
+export function exitDay(now: Date): string {
+  const today = parisDate(now);
+  return parisHHMM(now) < "12:00" ? addDays(today, -1) : today;
+}
 
 /** Droits de la personne qui a saisi la fin du dernier contrat (dernier audit « contract.end »), si elle est encore membre. */
 async function endEnteredBy(tx: Executor, organizationId: string, employeeId: string): Promise<ExitActor["rightsOf"]> {

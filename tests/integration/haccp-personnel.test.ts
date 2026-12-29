@@ -93,12 +93,18 @@ describe("HACCP › Personnel", () => {
     expect(await setHygieneRenewal(A.ctx, est, t.id, null)).toBe(false); // C01-348 : rien à retirer
     expect((await personnelBoard(A.ctx, est, TODAY)).status.renewals).toEqual([]);
     await expect(setHygieneRenewal(A.ctx, est, t.id, "2024-01-01")).rejects.toBeInstanceOf(HaccpError);
+    await expect(setHygieneRenewal(A.ctx, est, t.id, "2062-01-01")).rejects.toThrow("vérifiez l'année");
   });
 
   it("C01-313 : « Me le rappeler à une date » envoie « date », la date choisie est gardée", async () => {
     const base = { establishmentId: est2, employeeId: other, doneOn: "2025-03-10" };
     await expect(addHygieneProof(A.ctx, { ...base, renewYears: "date", renewOn: "" }, null)).rejects.toThrow(
       "Choisissez la date du rappel",
+    );
+    // C01-523 : 1950 ou 2062 tapé pour l'année.
+    await expect(addHygieneProof(A.ctx, { ...base, doneOn: "1950-01-01" }, null)).rejects.toThrow("vérifiez l'année");
+    await expect(addHygieneProof(A.ctx, { ...base, renewYears: "date", renewOn: "2062-01-15" }, null)).rejects.toThrow(
+      "vérifiez l'année",
     );
     expect(await addHygieneProof(A.ctx, { ...base, renewYears: "date", renewOn: "2029-01-15" }, null)).toMatchObject({
       validUntil: "2029-01-15",

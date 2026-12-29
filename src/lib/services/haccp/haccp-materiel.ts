@@ -85,7 +85,8 @@ const cleEquipement = (x: string | null | undefined) => cleNom(x ?? "");
 
 /**
  * Équipement en service de même nom, au même emplacement (C07-178) : deux « Frigo » identiques ne se distinguent plus sur
- * la tablette, et un relevé peut être noté sur le mauvais. Contrôle de l'ajout à la main ; l'import garde ses noms.
+ * la tablette, et un relevé peut être noté sur le mauvais. Un ajout sans emplacement ne s'en distingue pas non plus (C01-517).
+ * Contrôle de l'ajout à la main ; l'import garde ses noms.
  */
 export async function equipementHomonyme(
   ctx: AccessContext,
@@ -93,7 +94,9 @@ export async function equipementHomonyme(
   dbx: DB = defaultDb,
 ): Promise<string | null> {
   const memes = (await listEquipment(ctx, [e.establishmentId], {}, dbx)).filter(
-    (x) => cleEquipement(x.name) === cleEquipement(e.name) && cleEquipement(x.location) === cleEquipement(e.location),
+    (x) =>
+      cleEquipement(x.name) === cleEquipement(e.name) &&
+      (!cleEquipement(e.location) || cleEquipement(x.location) === cleEquipement(e.location)),
   );
   return memes[0]?.name ?? null;
 }

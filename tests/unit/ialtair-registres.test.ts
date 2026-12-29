@@ -112,3 +112,9 @@ describe("IA.LTAIR : un numéro de lot cherché (C01-411)", () => {
       expect(registreDemande(normaliser(q)), q).toBe("a_identifier");
   });
 });
+
+describe("IA.LTAIR : les écarts d'un jour précis (tour 136, C01-520)", () => {
+  it.each(["les écarts d'avant-hier", "combien d'écarts avant-hier", "combien d'écarts le 26 décembre"])("%s", (q) =>
+    expect(registreDemande(normaliser(q))).toBe("ecarts"),
+  );
+});

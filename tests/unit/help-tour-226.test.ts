@@ -128,3 +128,38 @@ describe("tour 227 : les nouveautés récentes sont dans l'aide", () => {
     else expect(salarie(q).guides[0]?.slug).toBe("demander-une-absence");
   });
 });
+
+describe("CA17-21 : une phrase de tous les jours n'est pas une notification", () => {
+  it.each([
+    "combien de couverts on a fait la semaine dernière",
+    "quel chiffre on a fait la semaine dernière",
+    "qui a fait la semaine dernière le ménage",
+    "une visite médicale de reprise se passe où",
+    "pourquoi mon yaourt expire le jour même",
+    "j'ai pas reçu la réservation en ligne",
+    "pourquoi la livraison attendue le mardi n'arrive jamais",
+  ])("gérant : « %s »", (q) => {
+    expect(gerant(q).states).toBeUndefined();
+  });
+
+  it("« les heures que j'ai fait la semaine dernière » mène aux heures", () => {
+    const hits = salarie("les heures que j'ai fait la semaine dernière");
+    expect(hits.states).toBeUndefined();
+    expect(hits.guides[0]?.slug).toBe("voir-mes-heures");
+  });
+
+  it("le résumé HACCP recopié garde son explication", () => {
+    expect(gerant("HACCP : 82 % fait la semaine dernière").states?.label).toBe("Résumé HACCP du lundi");
+  });
+
+  it.each([
+    ["je change le shift d'hier, il reçoit une alerte ?", /sans sonnerie/],
+    ["est-ce que mon équipe voit que j'ai modifié le service de ce soir", /3 minutes/],
+  ])("gérant : « %s » a sa réponse", (q, text) => {
+    expect(gerant(q).missing).toMatch(text);
+  });
+
+  it("« alerte votre iban a été modifié » rassure ou alerte", () => {
+    expect(salarie("alerte votre iban a été modifié").missing).toMatch(/avant la prochaine paie/);
+  });
+});
