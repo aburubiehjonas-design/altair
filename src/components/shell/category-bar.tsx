@@ -110,7 +110,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
         {open && (
           <nav
             aria-label="Changer de module"
-            className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-float"
+            className="fixed inset-x-3 top-[calc(4rem+var(--encoche-haut,env(safe-area-inset-top)))] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-float"
             data-module-sheet
           >
             <Link

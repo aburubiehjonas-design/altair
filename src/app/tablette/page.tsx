@@ -44,7 +44,7 @@ export default async function TabletPage({
     return (
       <main
         data-auth
-        className="grid min-h-dvh place-items-center bg-canvas px-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)]"
+        className="grid min-h-dvh place-items-center bg-canvas px-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(var(--encoche-haut,env(safe-area-inset-top))+2.5rem)]"
       >
         <div className="w-full max-w-md">
           <div className="mb-8 flex flex-col items-center text-center">
@@ -126,7 +126,7 @@ export default async function TabletPage({
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);
   return (
     <main
-      className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]"
+      className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(var(--encoche-haut,env(safe-area-inset-top))+0.75rem)]"
       data-tablet="pointeuse"
     >
       {/* R1-01 (audit applis tour 1, v0.776) : la borne de l'appli POINTEUSE vit ici, hors de la mise en page des

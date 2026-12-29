@@ -25,6 +25,8 @@ const R = schema.registerEntries,
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 /** Au-delà, la date dépassée n'est plus rappelée : le prestataire n'intervient sans doute plus. */
 const FORGET_AFTER_DAYS = 180;
+/** Toutes les remises : à 1 000 lignes, les plus anciennes quittaient la page et la fiche à signer sans un mot (C06-435). */
+const GEAR_ROWS = 20_000;
 /** Un mois après un départ, l'équipement ne reviendra sans doute plus : la fiche et le registre le disent encore (C06-218). */
 const RETURN_DAYS = 30;
 
@@ -83,7 +85,7 @@ async function movedGear(organizationId: string, establishmentId: string, people
 /** Équipements remis, le plus récent d'abord ; les lignes annulées restent en fin de liste. */
 export async function workGear(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
-  const { entries: own } = await listRegister(ctx, establishmentId, "epi", today, dbx);
+  const { entries: own } = await listRegister(ctx, establishmentId, "epi", today, dbx, GEAR_ROWS);
   const { elsewhere, arrived } = await movedGear(
     ctx.organizationId,
     establishmentId,
