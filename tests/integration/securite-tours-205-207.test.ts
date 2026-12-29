@@ -80,7 +80,29 @@ it("C06-406 : la révision d'un extincteur de plus de dix ans est demandée, jus
 it("la révision se lit écrite de plusieurs façons, pas une date au hasard", () => {
   const old = (detail: string | null) =>
     oldExtinguisher({ kind: "extincteur", installedOn: "2010-05-01", detail }, "2026-12-29");
-  for (const d of ["révisé en 2024", "Révision atelier le 12/03/2020", "revise 2017"]) expect(old(d), d).toBe(false);
+  for (const d of [
+    "révisé en 2024",
+    "Révision atelier le 12/03/2020",
+    "revise 2017",
+    "Révision faite en 2024, prochaine en 2034",
+    "Prochaine révision en 2026, révisé en 2020",
+    "Révisé 2018 à refaire 2028",
+    "Révisé en 2024 et à revoir",
+    "Révisé 2024 sans réserve",
+  ])
+    expect(old(d), d).toBe(false);
+  // Une révision à venir n'est pas une révision faite (C06-421).
+  for (const d of [
+    "à réviser en 2026",
+    "A REVISER 2026",
+    "révision à faire en 2026",
+    "Révision 2026 à faire",
+    "révision prévue 2026",
+    "prochaine révision 2026",
+    "non révisé depuis 2024",
+    "Révisé en 2012, à réviser en 2026",
+  ])
+    expect(old(d), d).toBe(true);
   for (const d of [null, "Eau 6 L", "acheté en 2024", "révisé en 2012", "révision prévue en 2027"])
     expect(old(d), String(d)).toBe(true);
   expect(oldExtinguisher({ kind: "alarme", installedOn: "2010-05-01", detail: null }, "2026-12-29")).toBe(false);

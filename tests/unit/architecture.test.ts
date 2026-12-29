@@ -83,6 +83,8 @@ const NO_PERMISSION: Record<string, string> = {
     "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":
     "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
+  "connexion-arretee.ts":
+    "connexion mise en erreur par le planificateur quand un compte relié ne répond plus à personne ; aucune page ne l'appelle",
   "social-acces.ts":
     "accès Meta relu par le planificateur ou pendant un envoi : seul l'état donné par Meta est noté, aucune action d'une personne",
   "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",

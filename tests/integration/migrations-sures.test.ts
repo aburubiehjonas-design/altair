@@ -99,6 +99,29 @@ describe("migrations sans bloquer le site", () => {
     expect(await suivies()).toBe(1);
   });
 
+  it("la mise en ligne qui attend son tour ne retient pas l'index que crée la première (CA12-03)", async () => {
+    ecrire("CREATE TABLE zz_neuve (id int)");
+    const verrou = 120_261_229;
+    const premiere = await lecteurs.connect();
+    try {
+      await premiere.query("SELECT pg_advisory_lock($1)", [verrou]);
+      const dits: string[] = [];
+      const seconde = migrerSansBloquer(pool, dossier, { ...vite, tourMs: 50, dire: (m) => dits.push(m) });
+      await new Promise((r) => setTimeout(r, 200));
+      // Avant : « deadlock detected », chacune attendait l'autre.
+      const index = await premiere.query("CREATE INDEX CONCURRENTLY zz_essai_idx ON zz_essai (id)").then(
+        () => "créé",
+        (e: Error) => e.message,
+      );
+      await premiere.query("SELECT pg_advisory_unlock($1)", [verrou]);
+      expect(await seconde).toBe(1);
+      expect(index).toBe("créé");
+      expect(dits).toEqual(["Une autre mise en ligne applique déjà les migrations : attente de sa fin"]);
+    } finally {
+      premiere.release();
+    }
+  });
+
   it("index hors transaction : les écritures continuent ; un essai raté laisse un index invalide, refait au suivant", async () => {
     ecrire(
       '-- hors-transaction: essai sur une grande table\nCREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "zz_essai_idx" ON "zz_essai" ("id")',

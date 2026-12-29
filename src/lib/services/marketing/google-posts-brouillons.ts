@@ -387,7 +387,14 @@ export async function expireGoogleDrafts(
 }
 
 /** Préparation tombée en panne : heure du prochain essai, sinon l'IA est rappelée (et payée) à chaque passage du planificateur. */
-const retryAfter = new Map<string, number>();
+const retryAfter = new Map<string, { at: number; e: unknown }>();
+/** Toujours en panne : redit à chaque passe, sinon la supervision croirait le problème réglé avant le nouvel essai. */
+function attendNouvelEssai(attempt: string, est: string, now: Date, passe: ReturnType<typeof chacun>): boolean {
+  const panne = retryAfter.get(attempt);
+  if (!panne || now.getTime() >= panne.at) return false;
+  passe.rater(`préparation, établissement ${est}, nouvel essai plus tard`, panne.e);
+  return true;
+}
 const RETRY_MS = 3_600_000;
 
 type PostSettings = typeof S.$inferSelect;
@@ -481,7 +488,12 @@ async function imageFor(
  * `lead_hours` encore libre, choisit une source (rotation) et prépare le texte (IA ou modèle). Organisations de démonstration ou
  * suspendues exclues ; arrêt d'urgence : rien. Les droits de la personne qui a enregistré les réglages sont relus.
  */
-export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+export async function generateGooglePostDrafts(
+  now = new Date(),
+  dbx: DB = defaultDb,
+  suite?: ReturnType<typeof chacun>,
+): Promise<number> {
+  const passe = suite ?? chacun("actualités Google");
   const h = parisHourOf(now);
   if (h < 6 || h >= 22) return 0;
   const O = schema.organizations;
@@ -503,7 +515,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
     if (st.lastGeneratedAt && parisDay(st.lastGeneratedAt) === today) continue;
     // Réglages enregistrés depuis la panne : nouvel essai tout de suite.
     const attempt = `${st.establishmentId}:${st.updatedAt.getTime()}`;
-    if (now.getTime() < (retryAfter.get(attempt) ?? 0)) continue;
+    if (attendNouvelEssai(attempt, st.establishmentId, now, passe)) continue;
     if ((await automationState(st.organizationId, dbx)).paused) continue;
     const before = created;
     let toApprove = 0;
@@ -652,8 +664,8 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
       await dbx.update(S).set({ lastGeneratedAt: now }).where(eq(S.establishmentId, st.establishmentId));
       retryAfter.delete(attempt);
     } catch (e) {
-      retryAfter.set(attempt, now.getTime() + RETRY_MS);
-      console.error("[actualités Google] préparation", st.establishmentId, e);
+      retryAfter.set(attempt, { at: now.getTime() + RETRY_MS, e });
+      passe.rater(`préparation, établissement ${st.establishmentId}`, e);
     }
     if (toApprove > 0 && created > before) {
       try {
@@ -682,9 +694,10 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           });
         });
       } catch (e) {
-        console.error("[actualités Google] notification", e);
+        passe.rater(`alerte, établissement ${st.establishmentId}`, e);
       }
     }
   }
+  if (!suite) passe.conclure();
   return created;
 }

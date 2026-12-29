@@ -15,6 +15,7 @@
 import { montantsDuFichier } from "@/lib/format/milliers";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
+import { guillemetOuvert } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { FinancialInputError, Money } from "@/lib/finance";
 import { valeurDe } from "@/lib/format/dictionnaire";
@@ -233,7 +234,12 @@ export function parseCsvStatement(content: string): ParsedStatement {
   }
   const { head, roles } = header ?? { head: -1, roles: [] };
   // Lignes vides comprises : au-delà, le relevé est refusé plus bas sans avoir lu tout le fichier.
-  const table = header ? Papa.parse<string[]>(text, { delimiter, preview: 3 * MAX_STATEMENT_ROWS }).data : [];
+  const lu = header ? Papa.parse<string[]>(text, { delimiter, preview: 3 * MAX_STATEMENT_ROWS }) : null;
+  const table = lu?.data ?? [];
+  const ouvert = guillemetOuvert(lu?.errors ?? []);
+  // Relevé refusé en entier : les opérations avalées par le guillemet auraient manqué en banque.
+  if (ouvert)
+    return { format: "csv", rows: [], errors: [ouvert], fileSha256: sha256(content), periodFrom: null, periodTo: null };
   if (head < 0)
     return {
       format: "csv",

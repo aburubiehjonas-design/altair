@@ -13,6 +13,7 @@ import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { arreterConnexion } from "@/lib/services/marketing/connexion-arretee";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -39,6 +40,8 @@ import { todayParis } from "@/lib/web/scope";
 
 export const META_ADS_PROVIDER = "meta_ads";
 export const ADS_BACK = "/marketing-aujourdhui/publicite";
+/** Titre repris par `notification-settle.ts` : réglée quand la lecture remarche, pas quand le budget redevient bon. */
+const ADS_STOPPED = "Publicité Meta : lecture arrêtée";
 /** Relecture des dépenses au plus toutes les 6 heures (Meta recalcule les chiffres de la veille pendant 1 à 2 jours). */
 export const ADS_SYNC_INTERVAL_MS = 6 * 3_600_000;
 /** Jeton utilisateur Meta longue durée : environ 60 jours ; ALTAIR prévient 7 jours avant. */
@@ -312,8 +315,30 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
     if (!cfg.accountId) continue;
     if (c.lastSyncAt && now.getTime() - c.lastSyncAt.getTime() < ADS_SYNC_INTERVAL_MS) continue;
     const { since, until } = adsReadRange(today);
+    // Autre compte choisi pendant la lecture (C12-054) : l'erreur de l'ancien ne retarde pas le nouveau.
+    const memeCompte = sql`${IC.publicConfig}->>'accountId' = ${cfg.accountId}`;
+    const arreter = (lastError: string) =>
+      arreterConnexion(dbx, c, {
+        lastError,
+        lastSyncAt: now,
+        si: memeCompte,
+        kind: "publicite_budget",
+        title: ADS_STOPPED,
+        body: "ALTAIR ne lit plus les dépenses de vos publicités et ne surveille plus votre budget. Les publicités continuent chez Meta. Reliez le compte de nouveau.",
+        href: `${ADS_BACK}?e=${c.establishmentId}`,
+        action: "ads.sync_stopped",
+      });
+    let token: string;
     try {
-      const days = await readMetaAdDays(open(c.secretEnc!), cfg.accountId, since, until, fetcher);
+      token = open(c.secretEnc!);
+    } catch {
+      // Clé de chiffrement changée ou accès abîmé : relu toutes les 6 h, il échouait sans fin comme une panne passagère.
+      out.failed++;
+      await arreter("Accès Meta illisible sur le serveur : reliez de nouveau la publicité.");
+      continue;
+    }
+    try {
+      const days = await readMetaAdDays(token, cfg.accountId, since, until, fetcher);
       const kept = await dbx.transaction(async (tx) => {
         // Compte retiré ou remplacé pendant la lecture (C12-050) : les dépenses de l'ancien ne vont pas dans le nouveau.
         const live = await connexionTenue(tx, c);
@@ -373,12 +398,12 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
       out.failed++;
       if (!(err instanceof MetaError)) console.error("[publicités] lecture", err);
       const msg = err instanceof MetaError ? err.message : "Lecture impossible pour le moment.";
-      const stop = err instanceof MetaError && !err.retryable;
-      await dbx
-        .update(IC)
-        .set({ lastError: msg, lastSyncAt: now, ...(stop ? { status: "error" as const } : {}) })
-        // Autre compte choisi pendant la lecture (C12-054) : l'erreur de l'ancien ne retarde pas le nouveau.
-        .where(and(connexionInchangee(c), sql`${IC.publicConfig}->>'accountId' = ${cfg.accountId}`));
+      if (err instanceof MetaError && !err.retryable) await arreter(msg);
+      else
+        await dbx
+          .update(IC)
+          .set({ lastError: msg, lastSyncAt: now })
+          .where(and(connexionInchangee(c), memeCompte));
     }
   }
   return out;

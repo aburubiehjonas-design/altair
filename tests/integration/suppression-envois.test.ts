@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { hashToken } from "@/lib/services/core/auth";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
@@ -143,12 +144,13 @@ describe("restaurant supprimé : aucun envoi ne part plus en son nom", () => {
     expect([await status(askKept), await status(both)]).toEqual(["en_attente", "en_attente"]);
   });
 
-  it("bon de commande qui attend un nouvel essai : arrêté ; celui qu'un envoi tient déjà n'est pas touché", async () => {
+  it("bon de commande qui attend un nouvel essai : arrêté, même à une heure près (CA07-02)", async () => {
     const gone = await place("La Jetée");
     const ids = {
       now: await mail("commande_fournisseur", "g@test.local", "Bon"),
       retry: await mail("commande_fournisseur", "g@test.local", "Bon", minutes(15), 2),
       later: await mail("commande_fournisseur", "g@test.local", "Bon", minutes(240), 4),
+      soon: await mail("commande_fournisseur", "g@test.local", "Bon", minutes(40), 3),
       sending: await mail("commande_fournisseur", "g@test.local", "Bon", minutes(58)),
     };
     await db.insert(schema.purchaseOrders).values({
@@ -161,12 +163,38 @@ describe("restaurant supprimé : aucun envoi ne part plus en son nom", () => {
       createdBy: A.userId,
     });
     await remove(gone, "La Jetée");
-    expect([await status(ids.now), await status(ids.retry), await status(ids.later)]).toEqual([
-      "echec",
-      "echec",
-      "echec",
-    ]);
-    expect(await status(ids.sending)).toBe("en_attente");
+    for (const [cas, id] of Object.entries(ids)) expect(await status(id), cas).toBe("echec");
+  });
+
+  it("restaurant supprimé pendant un envoi : les suivants ne partent plus, un refus ne remet rien en file (CA07-02)", async () => {
+    const id = await mail("commande_fournisseur", "g@test.local", "Bon"),
+      refuse = await mail("commande_fournisseur", "g@refus-temporaire.invalid", "Bon"),
+      autre = await mail("commande_fournisseur", "autre@test.local", "Bon");
+    const arreter = () =>
+      db
+        .update(O)
+        .set({ status: "echec", nextAttemptAt: null, lastError: RESTAURANT_GONE })
+        .where(inArray(O.id, [id, refuse]));
+    // La suppression tombe juste après la réservation des e-mails par l'envoi.
+    let reserves = false;
+    const pendant = new Proxy(db, {
+      get(cible, cle) {
+        const v = Reflect.get(cible, cle) as unknown;
+        if (cle !== "transaction") return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(cible) : v;
+        return async (...a: Parameters<typeof db.transaction>) => {
+          const r = (await cible.transaction(...a)) as unknown;
+          const pris = Array.isArray(r) && r.some((m: { id?: string }) => m?.id === id);
+          if (pris && !reserves) {
+            reserves = true;
+            await arreter();
+          }
+          return r;
+        };
+      },
+    });
+    await deliverOutbox(A.org.id, pendant);
+    expect(reserves).toBe(true);
+    expect([await status(id), await status(refuse), await status(autre)]).toEqual(["echec", "echec", "envoye"]);
   });
 });
 

@@ -208,6 +208,7 @@ export async function tick(now = new Date()) {
     const r = await runSchedulerSteps(run, console, {
       exclusif: (name, travail) => siLibre(`planificateur:${name}`, travail),
     });
+    r.failed.push(...echecsDesBoucles());
     // Incidents du site (C14-025) : relevés à la fin de chaque passe, étapes en échec comprises.
     await recordIncidents(r.failed, now, undefined, undefined, r.dailyDone).catch((e) =>
       console.error("[planificateur] relevé des incidents", e),
@@ -229,95 +230,76 @@ export async function tick(now = new Date()) {
   }
 }
 
-/** Verrou PostgreSQL de la boucle des avis Google (une seule à la fois sur tous les processus). */
+/** Boucles rapides en échec à leur dernier passage (C04-412) : reprises par la passe suivante, qui les donne à la supervision. */
+const bouclesEnEchec = new Map<string, string>();
+const bouclesEnCours = new Set<string>();
+
+/** Échecs des boucles rapides, à ajouter à ceux de la passe. */
+export const echecsDesBoucles = (): StepFailure[] => [...bouclesEnEchec].map(([name, error]) => ({ name, error }));
+
+/**
+ * Boucle rapide, hors de la passe du quart d'heure : une seule à la fois sur tous les processus. Une erreur n'était écrite que
+ * dans le journal du serveur : les avis Google pouvaient s'arrêter sans aucun incident sur la page de suivi du site.
+ */
+export async function boucleRapide(name: string, cle: number, run: () => Promise<unknown>) {
+  if (bouclesEnCours.has(name)) return;
+  bouclesEnCours.add(name);
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  try {
+    lock = await acquireSchedulerLock(pool, cle);
+    // Pris par l'autre copie du serveur : c'est elle qui sait si la boucle marche.
+    if (lock) await run();
+    bouclesEnEchec.delete(name);
+  } catch (e) {
+    bouclesEnEchec.set(name, messageErreur(e));
+    console.error(`[planificateur] ${name}`, e);
+  } finally {
+    bouclesEnCours.delete(name);
+    if (lock) await lock.release();
+  }
+}
+
+/** Verrous PostgreSQL des boucles rapides (une seule de chaque à la fois sur tous les processus). */
 export const GOOGLE_REVIEWS_LOCK_KEY = 74_102_027;
-let googleRunning = false;
+const PENNYLANE_CHANGES_LOCK_KEY = 74_102_028;
+const XHS_LOCK_KEY = 74_102_029;
+const PLANNING_TODAY_LOCK_KEY = 74_102_031;
+
 /**
  * Avis Google (v0.132, toutes les minutes depuis la v0.303 : demande du porteur « répondre à la minute près ») : lecture des
  * nouveaux avis puis publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google. Une lecture par fiche et par
  * minute au plus (BASE_SYNC_INTERVAL_MS, sync-budget.ts), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389) ; depuis la
  * v0.638 au plus 200 lectures par minute pour tout ALTAIR, fiches les moins récemment lues d'abord (sync-budget.ts).
  */
-export async function googleReviewsTick(now = new Date()) {
-  if (googleRunning) return;
-  googleRunning = true;
-  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
-  try {
-    lock = await acquireSchedulerLock(pool, GOOGLE_REVIEWS_LOCK_KEY);
-    if (!lock) return;
+export const googleReviewsTick = (now = new Date()) =>
+  boucleRapide("avis Google", GOOGLE_REVIEWS_LOCK_KEY, async () => {
     const gr = await runGoogleReviews(now);
     if (gr.added || gr.published)
       info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
-  } catch (e) {
-    console.error("[planificateur] avis Google", e);
-  } finally {
-    googleRunning = false;
-    if (lock) await lock.release();
-  }
-}
+  });
 
-/** Verrou PostgreSQL de la boucle des changements Pennylane (lot 6 « Pennylane dans ALTAIR », v0.544). */
-const PENNYLANE_CHANGES_LOCK_KEY = 74_102_028;
-let pennylaneRunning = false;
-/** Pennylane en temps réel : changements relus toutes les 5 minutes, Pennylane relu seulement si une pièce a changé. */
-async function pennylaneChangesTick(now = new Date()) {
-  if (pennylaneRunning) return;
-  pennylaneRunning = true;
-  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
-  try {
-    lock = await acquireSchedulerLock(pool, PENNYLANE_CHANGES_LOCK_KEY);
-    if (!lock) return;
+/** Pennylane en temps réel (v0.544) : changements relus toutes les 5 minutes, Pennylane relu seulement si une pièce a changé. */
+const pennylaneChangesTick = (now = new Date()) =>
+  boucleRapide("changements Pennylane", PENNYLANE_CHANGES_LOCK_KEY, async () => {
     const r = await runPennylaneChanges(now);
     if (r.synced) info(`Pennylane : ${r.synced} connexion(s) relue(s) après un changement`);
-  } catch (e) {
-    console.error("[planificateur] changements Pennylane", e);
-  } finally {
-    pennylaneRunning = false;
-    if (lock) await lock.release();
-  }
-}
+  });
 
-/** Verrou PostgreSQL des sonneries Xiaohongshu (v0.791). */
-const XHS_LOCK_KEY = 74_102_029;
-let xhsRunning = false;
-/** Sonneries Xiaohongshu : chaque minute, pour sonner à l'heure choisie (publier, regarder les commentaires). */
+/** Sonneries Xiaohongshu (v0.791) : chaque minute, pour sonner à l'heure choisie (publier, regarder les commentaires). */
 async function xhsRemindersTick(now = new Date()) {
-  if (xhsRunning || !moduleOfferedAnywhere("xiaohongshu")) return;
-  xhsRunning = true;
-  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
-  try {
-    lock = await acquireSchedulerLock(pool, XHS_LOCK_KEY);
-    if (!lock) return;
+  if (!moduleOfferedAnywhere("xiaohongshu")) return;
+  await boucleRapide("rappels Xiaohongshu", XHS_LOCK_KEY, async () => {
     const n = await runXhsReminders(now);
     if (n) info(`xiaohongshu : ${n} rappel(s) envoyé(s)`);
-  } catch (e) {
-    console.error("[planificateur] rappels Xiaohongshu", e);
-  } finally {
-    xhsRunning = false;
-    if (lock) await lock.release();
-  }
+  });
 }
 
-/** Verrou PostgreSQL des changements de planning du jour (tour 181). */
-const PLANNING_TODAY_LOCK_KEY = 74_102_031;
-let planningRunning = false;
-/** Horaires d'aujourd'hui changés : dits dans les minutes qui suivent, sans attendre la passe du quart d'heure. */
-async function planningTodayTick(now = new Date()) {
-  if (planningRunning) return;
-  planningRunning = true;
-  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
-  try {
-    lock = await acquireSchedulerLock(pool, PLANNING_TODAY_LOCK_KEY);
-    if (!lock) return;
+/** Horaires d'aujourd'hui changés (tour 181) : dits dans les minutes qui suivent, sans attendre la passe du quart d'heure. */
+const planningTodayTick = (now = new Date()) =>
+  boucleRapide("planning du jour", PLANNING_TODAY_LOCK_KEY, async () => {
     const { notified } = await runPlanningNotices(now, undefined, { urgent: true });
     if (notified) info(`planning du jour modifié : ${notified} salarié(s) prévenu(s)`);
-  } catch (e) {
-    console.error("[planificateur] planning du jour", e);
-  } finally {
-    planningRunning = false;
-    if (lock) await lock.release();
-  }
-}
+  });
 
 /**
  * Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage) et la boucle des avis

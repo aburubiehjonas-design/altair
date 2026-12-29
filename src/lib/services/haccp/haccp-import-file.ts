@@ -4,6 +4,7 @@
  */
 import Papa from "papaparse";
 import { decodeText, guessDelimiter, readXlsxSheets } from "@/lib/imports/price-list";
+import { guillemetOuvert } from "@/lib/imports/csv-records";
 import { DomainError } from "@/lib/errors";
 import { readPdfSandboxed, PdfSandboxError } from "@/lib/files/pdf-sandbox";
 import { xlsToXlsx } from "@/lib/pdf-engine/office";
@@ -35,8 +36,14 @@ export async function openHistoryFile(fileName: string, bytes: Uint8Array): Prom
     throw new HaccpImportError("Plus de 5 Mo : exportez en Excel, ou un mois à la fois.");
   try {
     if (starts(bytes, [0x50, 0x4b, 0x03, 0x04])) return { mime: XLSX, tables: sheets(bytes), pdfText: null };
-    if (starts(bytes, [0xd0, 0xcf, 0x11, 0xe0]))
+    if (starts(bytes, [0xd0, 0xcf, 0x11, 0xe0])) {
+      // Classeur chiffré : converti, il donnait un tableau de signes illisibles (C07-247).
+      if (Buffer.from(bytes).includes(Buffer.from("EncryptedPackage", "utf16le")))
+        throw new HaccpImportError(
+          "Fichier protégé par un mot de passe : enregistrez-le sans mot de passe dans Excel.",
+        );
       return { mime: "application/vnd.ms-excel", tables: sheets(await xlsToXlsx(bytes)), pdfText: null };
+    }
     if (starts(bytes, [0x25, 0x50, 0x44, 0x46])) {
       const pdf = await readPdfSandboxed(bytes, { items: true, maxPages: MAX_PDF_PAGES });
       // Au-delà des pages lues, rien n'est importé à moitié : le PDF est gardé tel quel.
@@ -65,6 +72,8 @@ export async function openHistoryFile(fileName: string, bytes: Uint8Array): Prom
     delimiter: guessDelimiter(text),
     preview: MAX_IMPORT_ROWS + 101,
   });
+  const ouvert = guillemetOuvert(parsed.errors);
+  if (ouvert) throw new HaccpImportError(`Ligne ${ouvert.line} : ${ouvert.message}`);
   if (parsed.data.length > MAX_IMPORT_ROWS + 100)
     throw new HaccpImportError(
       `Plus de ${MAX_IMPORT_ROWS.toLocaleString("fr-FR")} lignes : exportez une période plus courte.`,
