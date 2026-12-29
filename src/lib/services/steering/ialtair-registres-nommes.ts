@@ -6,7 +6,13 @@ import { formatPhone } from "@/lib/contact";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { hygieneTrainingState } from "@/lib/haccp/personnel";
-import { cleaningFrequencyLabel, formatTemperature, type ReceptionCategory } from "@/lib/haccp/rules";
+import {
+  cleaningFrequencyLabel,
+  formatTemperature,
+  RECEPTION_GOODS,
+  receptionCategoryLabel,
+  type ReceptionCategory,
+} from "@/lib/haccp/rules";
 import { dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { ALIMENT } from "@/lib/ialtair/constats";
 import { periodeTexte } from "@/lib/ialtair/periode";
@@ -150,15 +156,31 @@ const FAMILLES: Partial<Record<string, readonly ReceptionCategory[]>> = {
   abat: ["abats"],
 };
 
-/** Une réception sans ligne de produit peut contenir ce qu'on cherche : la compter et nommer ses fournisseurs (C01-540). */
-function sansProduit(receptions: readonly { control: { supplierName: string }; lines: readonly unknown[] }[]) {
-  const muettes = receptions.filter((x) => !x.lines.length);
+type Recue = {
+  control: { id: string; supplierName: string; goods: string[] };
+  lines: readonly { label: string; category: string }[];
+};
+
+/**
+ * Le contrôle rapide note « Produits frais de la livraison », sans dire lesquels : une telle réception peut contenir ce qu'on
+ * cherche. La compter et nommer ses fournisseurs, au lieu d'un « aucune » trop sûr (C01-540).
+ */
+function sansProduit(receptions: readonly Recue[], trouvees: readonly Recue[], cherche: string | null) {
+  const vues = new Set(trouvees.map((x) => x.control.id));
+  const globale = (l: Recue["lines"][number]) =>
+    RECEPTION_GOODS.some((g) => g.category === l.category) && l.label === receptionCategoryLabel(l.category);
+  // Une livraison d'épicerie seule n'a ni viande ni surgelé ; une livraison sans surgelé non plus.
+  const possible = (goods: string[]) =>
+    !cherche || !goods.length || goods.some((g) => g === "autres" || g === (cherche === "surgele" ? cherche : "frais"));
+  const muettes = receptions.filter(
+    (x) => !vues.has(x.control.id) && (!x.lines.length || x.lines.some(globale)) && possible(x.control.goods),
+  );
   if (!muettes.length) return null;
   const noms = [...new Set(muettes.map((x) => x.control.supplierName))];
   const qui = `${noms.slice(0, 3).join(", ")}${noms.length > 3 ? "…" : ""}`;
   return muettes.length === 1
-    ? `Une réception de ces dates ne précise pas ses produits : ${qui}. Elle peut en contenir.`
-    : `${muettes.length} réceptions de ces dates ne précisent pas leurs produits : ${qui}. Elles peuvent en contenir.`;
+    ? `Une réception de ces dates ne précise pas ses produits : ${qui}.${cherche ? " Elle peut en contenir." : ""}`
+    : `${muettes.length} réceptions de ces dates ne précisent pas leurs produits : ${qui}.${cherche ? " Elles peuvent en contenir." : ""}`;
 }
 
 /** « La dernière livraison de Halles », « quelle température avait la livraison de Marée ? » (C01-415). */
@@ -170,7 +192,6 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
   const parProduit = !!nom && !duFournisseur.length;
   const famille = nom ? FAMILLES[nom.replace(/s$/, "")] : undefined;
   const detail = await receptionLinesFor(parProduit ? tous : duFournisseur);
-  const muettes = parProduit ? sansProduit(detail) : null;
   const xs = parProduit
     ? detail.flatMap((x) => {
         const lines = x.lines.filter((l) => famille?.some((c) => c === l.category) || correspond(l.label, nom));
@@ -178,6 +199,7 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
         return lines.length ? [{ ...x, lines, control: { ...x.control, truckTemperature: null } }] : [];
       })
     : detail;
+  const muettes = parProduit ? sansProduit(detail, xs, famille?.[0] ?? null) : null;
   const x = xs[0];
   // « Dernière livraison de viande » sans réception contrôlée : les commandes reçues répondent encore.
   // « Les réceptions de crème fraîche » sans aucune : le dire, et non donner toutes les réceptions (C01-540).

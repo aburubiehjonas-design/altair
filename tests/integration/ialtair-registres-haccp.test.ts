@@ -719,6 +719,34 @@ describe("registres remplis", () => {
         /^Aucune réception de volaille.*Une réception de ces dates ne précise pas ses produits : Grossiste Fictif/,
       );
       expect((await dire("Les réceptions de viande en octobre")).aSavoir?.join(" ")).toContain("Grossiste Fictif");
+      // Le contrôle rapide ne note qu'une ligne pour tout le frais ; une livraison d'épicerie n'a pas de volaille.
+      const rapide = (supplierName: string, goods: string[]) => ({
+        ...org(),
+        supplierName,
+        goods,
+        decision: "accepte",
+        conform: true,
+        receivedAt: new Date("2026-10-14T07:00:00Z"),
+        recordedBy: A.userId,
+      });
+      const [frais] = await db
+        .insert(schema.receptionControls)
+        .values([rapide("Halle Fictive", ["frais"]), rapide("Épicerie Fictive", ["sec"])])
+        .returning();
+      await db.insert(schema.receptionControlLines).values({
+        organizationId: frais!.organizationId,
+        controlId: frais!.id,
+        position: 0,
+        label: "Produits frais de la livraison",
+        category: "frais_global",
+        temperature: "3",
+        conform: true,
+      });
+      const volaille = (await dire("Les réceptions de volaille en octobre")).texte;
+      expect(volaille).toContain("2 réceptions de ces dates ne précisent pas leurs produits");
+      expect(volaille).toContain("Halle Fictive");
+      expect(volaille).not.toContain("Épicerie Fictive");
+      expect((await dire("Les réceptions de surgelés en octobre")).texte).toContain("Une réception de ces dates");
     });
     it("la fin et le contact d'un contrat (C01-416)", async () => {
       expect((await dire("Le contrat du labo se termine quand ?")).texte).toBe(
