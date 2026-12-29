@@ -2474,6 +2474,27 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 184 : les plats, leur prix et la carte.
+  [
+    /^combien de (?:portions?|assiettes?|parts?) (?:dans|avec|pour) (\d+(?:[.,]\d+)?) ?(?:kg|kilos?|kilogrammes?)(?: (?:de |d )[a-z]+)? (?:si je (?:sers|mets|fais)|a raison de|en servant|en mettant) (?:des (?:portions|assiettes) de )?(\d+) ?(?:g|gr|grammes?)(?: par (?:personne|assiette|portion|client))?$/,
+    (m) => `combien de portions dans ${m[1]} kg a ${m[2]} grammes`,
+  ],
+  [
+    /^(?:combien (?:je |on |il )?(?:dois |doit |faut |faut il )?(?:commander|acheter|prevoir|preparer|sortir) (?:de |d )|quantite (?:de |d ))(?!personnel|serveurs?|salaries?|extras?|tables?|cuisiniers?|monnaie)([a-z]+) pour (\d+) (?:couverts?|personnes?|clients?)$/,
+    (m) => `quelle quantite de ${m[1]} pour ${m[2]} personnes`,
+  ],
+  [
+    /^(?:je dois |on doit |il faut |faut il )?(?:ecrire|mettre|indiquer|afficher|marquer) quoi sur (?:ma |la |notre |une )(?:carte|menu)(?: du restaurant)?$|^(?:que |qu est ce que |quoi )(?:doit |je dois |on doit |dois je )(?:indiquer|ecrire|mettre|afficher|contenir|comporter)(?: sur)? (?:ma |la |notre |une )(?:carte|menu)$|^(?:les |quelles (?:sont les )?)?(?:mentions?|informations?) obligatoires? (?:sur |de |d )(?:ma |la |notre |une )?(?:carte|menu)$/,
+    "que doit indiquer ma carte",
+  ],
+  [
+    /^(?:est ce que )?(?:je peux |on peut |j ai le droit d |puis je )?(?:ecrire|mettre|marquer|afficher|indiquer|dire)? ?(?:que c est |la mention |le logo )?fait maison(?: sur (?:ma |la )carte)?$|^(?:c est quoi |qu est ce que |ca veut dire quoi )(?:le |un plat |la mention )?fait maison$/,
+    "la mention fait maison",
+  ],
+  [
+    /^(?:le )?prix (?:de la |de l |du |des |d )([a-z ]{3,25}?) a (augmente|monte|baisse) (?:ca |cela )?(?:change|fait) quoi (?:pour|a|sur) (?:mes plats?|ma carte|mes couts?|ma marge)$/,
+    (m) => `le prix du ${m[1]} a ${m[2]}`,
+  ],
   // Tour 183 : les imprévus du patron.
   [
     /^(?:j ai recu |on a recu |j ai )?(?:une |des |la )factures? (?:que |d une commande que |pour (?:un produit|une commande|quelque chose) que )(?:je |on )(?:n ai|n a|ai|a) (?:jamais |pas |rien )(?:commandee?s?|demandee?s?|passee?s?)$/,

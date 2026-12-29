@@ -201,6 +201,18 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // Un plat, puis « je gagne combien dessus ? », sans que son nom soit resté : les plats, et non le bénéfice du mois.
+  {
+    mots: seule("(?:et )?(?:je |on |il |ca )(?:me )?(?:gagne|rapporte|marge) combien dessus"),
+    apres: ["plats"],
+    question: (a) => (a.produit ? `marge du ${a.produit}` : "rentabilite des plats"),
+  },
+  // « Combien de plats vendus hier ? », puis « le plus vendu ? » : encore hier.
+  {
+    mots: seule("(?:et )?(?:c est quoi |quel est )?(?:le |la )(plus|moins) (?:vendue?|demandee?|commandee?)"),
+    apres: ["meilleures_ventes"],
+    question: (a, m) => (a.quand ? `produit le ${m[1]} vendu ${a.quand}` : null),
+  },
   // « Combien me rapporte un client ? », puis « et si j'en ai 10 de plus par jour ? ».
   {
     mots: seule(
@@ -3846,6 +3858,9 @@ const VENTES_DE =
 const EXTRA_PAYE =
   /(?<= |^)extra (?:(?:[a-z]+di|dimanche|demain|payee?) ){0,2}a (\d+(?:[.,]\d+)?) ?(?:euros|€) (?:[a-z]+ ){0,6}(\d+(?:[.,]\d+)?) ?h(?:eures?)?(?= |$)/;
 
+/** « Combien de portions dans 5 kg à 180 grammes ». */
+const PORTIONS = /^combien de portions dans (\d+(?:[.,]\d+)?) kg a (\d+) grammes$/;
+
 const APRES_UNE_REGLE: readonly {
   mots: RegExp;
   dite: RegExp;
@@ -3856,6 +3871,80 @@ const APRES_UNE_REGLE: readonly {
     mots: seule("(?:est ce que )?(?:je |on )(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir)"),
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
+  },
+  // Tour 184. « Mon entrecôte coûte 9 € et je la vends 24 », puis « je devrais la vendre combien ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:devrais |devrait |dois |doit )(?:le |la )?vendre (?:a )?combien|(?:et )?(?:a )?quel (?:prix|tarif)(?: alors| du coup)?",
+    ),
+    dite: /(?<= )coute (\d+(?:[.,]\d+)?) ?(?:euros?|€)(?= |$).*(?<= )(?:vends|vend|vendu|vendue)(?= |$)/,
+    question: (_, derniere) =>
+      `quel prix pour un plat qui me coute ${/(?<= )coute (\d+(?:[.,]\d+)?)/.exec(derniere)![1]} euros`,
+  },
+  // « Combien de portions dans 5 kg à 180 g ? », puis « et avec 15 % de perte ? » : le poids qui reste.
+  {
+    mots: seule(
+      "(?:et )?(?:avec |si j ai |si je perds )(\\d{1,2}) ?(?:%|pour ?cent) (?:de |d )?(?:pertes?|dechets?|parage|epluchage)?",
+    ),
+    dite: PORTIONS,
+    question: (m, derniere) => {
+      const [, kg, g] = PORTIONS.exec(derniere)!;
+      const reste = toDecimal(kg!.replace(",", "."))
+        .times(100 - Number(m[1]))
+        .div(100);
+      return `combien de portions dans ${reste.toDecimalPlaces(3).toString().replace(".", ",")} kg a ${g} grammes`;
+    },
+  },
+  {
+    mots: seule(
+      "(?:et )?combien de plats (?:il )?(?:faut|faudrait|me faut|je dois avoir|je garde|c est bien)(?: il)?|(?:et )?(?:c est quoi )?(?:le )?bon nombre(?: de plats)?",
+    ),
+    dite: /(?<= |^)(?:carte|menu)(?= |$).*(?<= )(?:longue?|courte?|grande?|remplie?)(?= |$)/,
+    question: (_, derniere) => derniere,
+  },
+  // « Je veux faire une formule midi à 16 € », puis « je mets quoi dedans ? », « c'est rentable ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:mets|met) quoi(?: dedans)?|(?:et )?(?:avec )?quoi dedans|(?:et )?(?:est ce que )?(?:c est |ce sera |ce serait )rentable",
+    ),
+    dite: /(?<= |^)(?:formules?|menus?)(?= |$).*(?<= )\d+(?:[.,]\d+)? ?(?:euros?|€)(?= |$)/,
+    question: "composer une formule du midi",
+  },
+  {
+    mots: seule(
+      "(?:et )?si (?:je |on )(?:l |le |la |les )?offr\\w+(?: a (?:un|mes|au) clients?)?|(?:et )?(?:je |on )peux l offrir",
+    ),
+    dite: /(?<= |^)cafes?(?= |$)/,
+    question: "offrir un cafe au client",
+  },
+  {
+    mots: seule(
+      "(?:et )?meme si (?:la |le |les |l )?[a-z]+(?: [a-z]+)? (?:est|sont|vient|viennent) (?:achetee?s?|surgelee?s?|industriel(?:le)?s?|toute? faite?|congelee?s?)(?: [a-z]+)?|(?:et )?(?:je |on )risque quoi",
+    ),
+    dite: /^la mention fait maison$/,
+    question: "la mention fait maison",
+  },
+  // « Quels plats n'ont pas de fiche ? », puis « comment je les ajoute ? ».
+  {
+    mots: seule(
+      "(?:et )?comment (?:je |on )?(?:les |la |le |l |en )?(?:ajoute|ajouter|cree|creer|fais|faire|remplis|remplir)(?: une)?",
+    ),
+    dite: /(?<= |^)plats?(?= |$).*(?<= )(?:pas|sans)(?= |$).*fiches?(?= |$)/,
+    question: "comment creer une fiche technique",
+  },
+  // « Combien me coûte mon burger ? », puis « je gagne combien dessus ? » : ce plat, et non le mois.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on |il |elle |ca )(?:me )?(?:gagne|rapporte|laisse|marge|fais|fait) (?:combien|quoi)(?: dessus| de marge)?|(?:et )?(?:quelle )?(?:ma |la )?marge(?: dessus)?",
+    ),
+    dite: /(?<= )(?:coute(?: a faire)?|revient(?: a)?) (?:mon|ma|mes|le|la|un|une) (?!equipe|salaries?|loyer|personnel|serveu|cuisinie|chef|extra|apprenti|commis|plongeu|banque|assurance|terrasse|livraison)([a-z]{4,})$/,
+    question: (_, derniere) => `marge du ${/([a-z]{4,})$/.exec(derniere)![1]}`,
+  },
+  // « Coefficient multiplicateur, c'est quoi ? », puis « le mien est à combien ? » : son coût matière le donne.
+  {
+    mots: seule("(?:et )?(?:le mien|chez moi|pour moi)(?: (?:est |c est |il est )?(?:a |de )?(?:combien|quoi))?"),
+    dite: /(?<= |^)coef(?:ficient)?(?= |$)/,
+    question: "mon cout matiere ce mois ci",
   },
   // Tour 183 : une coupure de courant, puis « et la chambre froide ? » : un relevé d'hier dirait à tort que tout va bien.
   {

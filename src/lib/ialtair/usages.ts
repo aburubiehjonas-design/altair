@@ -135,6 +135,42 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 184.
+  {
+    si: [/^la mention fait maison$/],
+    dit: {
+      titre: "La mention « fait maison »",
+      texte:
+        "Oui pour un plat cuisiné dans votre restaurant à partir de produits bruts, c'est-à-dire reçus sans avoir été modifiés. Certains produits achetés sont acceptés, comme le pain, les pâtes, les fromages ou la crème. Pour une pâte à tarte ou une pâte feuilletée achetée, lisez la fiche officielle avant de l'écrire. Mettez la mention en face de chaque plat concerné. L'écrire à tort est une tromperie : jusqu'à 300 000 € d'amende et 2 ans de prison.",
+      source: {
+        label: "Justice.fr, logo « fait maison »",
+        url: "https://www.justice.fr/fiche/conditions-utilisation-logo-maison-restauration",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^que doit indiquer ma carte$/],
+    dit: {
+      titre: "Ce que doit dire votre carte",
+      texte:
+        "Le prix de chaque plat et de toutes les boissons, et l'origine des viandes. Les allergènes sont écrits sur la carte ou dans un cahier que le client peut consulter. Signalez aussi que l'eau du robinet est gratuite. Affichez le menu et la carte du jour dehors pendant le service, au plus tard à 11 h 30 le midi et 18 h le soir. « Fait maison » s'écrit seulement en face des plats qui y ont droit.",
+      source: {
+        label: "Service-Public, règles d'un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F22387",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^composer une formule du midi$/],
+    dit: {
+      titre: "Composer une formule du midi",
+      texte:
+        "Deux ou trois plats qui changent, une entrée ou un dessert simple, et un café en option. Choisissez des produits déjà en réserve, préparés avant le service. Pour rester à 30 % de coût, un repère du métier, divisez le prix TTC par 1,10 puis multipliez par 0,30 : c'est ce que vos produits peuvent coûter. Elle est rentable si ce coût est tenu et si elle remplit des tables vides, pas si elle remplace des plats plus chers.",
+      certitude: "partielle",
+    },
+  },
   // Tour 183.
   {
     si: [/^ma banque refuse mon pret$/],
