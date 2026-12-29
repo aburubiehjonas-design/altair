@@ -95,6 +95,8 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
   return {
     msg,
     pending,
+    drafts,
+    canValidate,
     checked,
     selectable,
     allOn,
@@ -113,3 +115,17 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
   };
 }
 export type Emargement = ReturnType<typeof useEmargement>;
+
+/**
+ * Rien de ce qu'une ligne affiche n'a changé : elle n'est pas refaite (audit 360°, chantier 10, tour 202). Avec 100 salariés,
+ * chaque chiffre saisi, chaque case cochée et l'ouverture du détail refaisaient les 100 lignes et les 100 cartes.
+ * Une donnée d'une autre ligne lue par une cellule doit entrer ici.
+ */
+type LigneVue = { r: EmargementRow; e: Emargement; onOpen: (key: string) => void };
+export const memeLigne = (a: LigneVue, b: LigneVue) =>
+  a.r === b.r &&
+  a.onOpen === b.onOpen &&
+  a.e.canValidate === b.e.canValidate &&
+  a.e.drafts[a.r.key] === b.e.drafts[b.r.key] &&
+  a.e.checked.has(a.r.key) === b.e.checked.has(b.r.key) &&
+  a.e.doubled.has(a.r.key) === b.e.doubled.has(b.r.key);
