@@ -198,6 +198,11 @@ const QUESTIONS: Record<string, string[]> = {
   "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
   "relancer-une-publication": ["publication refusée par instagram", "publication instagram pas partie"],
   "retirer-un-equipement": ["machine remplacée", "équipement vendu"],
+  "noter-resultat-rapport": [
+    "où noter le résultat du rapport",
+    "le rapport du contrôle a des réserves",
+    "contrôle électrique non conforme",
+  ],
   "remettre-une-ligne-annulee": [
     "corriger un contrôle du registre",
     "corriger un accident",

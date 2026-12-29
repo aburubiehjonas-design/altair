@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { brokenConnections } from "@/lib/services/account/connect";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { finishMetaConnect } from "@/lib/services/marketing/social-connexion";
@@ -244,6 +245,28 @@ describe("publicité en lecture", () => {
     // Mois suivant, pas encore relu : la donnée manque.
     expect((await adsOverview(A.ctx, est, "2027-01-01", undefined, NOW)).meta.spend).toBeNull();
     // Compte de nouveau lu pour la suite.
+    await db.update(schema.integrationConnections).set({ lastSyncAt: null });
+  });
+
+  it("réponse illisible : les dépenses gardées restent, et l'accueil le dit au troisième échec (C04-413, C04-415)", async () => {
+    const t0 = NOW.getTime() + 100 * 3_600_000;
+    const lire = (i: number, f: MetaFetcher) => syncAdSpend(TODAY, new Date(t0 + i * 7 * 3_600_000), undefined, f);
+    await lire(0, fake);
+    const depense = async () => (await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta;
+    const avant = await depense();
+    expect(avant.spend?.toFixed()).toBe("760.00");
+    const publicite = async () =>
+      (await brokenConnections(A.ctx, [est], ["marketing"])).filter((c) => c.key === "meta_ads").length;
+    for (const [i, texte] of ["", "<html>", "{}"].entries()) {
+      expect(await publicite()).toBe(0);
+      expect(await lire(i + 1, async () => ({ status: 200, text: async () => texte }))).toEqual({ read: 0, failed: 1 });
+      expect(await depense()).toMatchObject({ state: "relie", lastReadAt: avant.lastReadAt });
+      expect((await depense()).spend?.toFixed()).toBe("760.00");
+      expect((await depense()).lastError).toContain("illisible");
+    }
+    expect(await publicite()).toBe(1);
+    await lire(4, fake);
+    expect(await publicite()).toBe(0);
     await db.update(schema.integrationConnections).set({ lastSyncAt: null });
   });
 

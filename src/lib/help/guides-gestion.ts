@@ -2141,6 +2141,27 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/ventes/tickets/detail"],
   },
   {
+    slug: "noter-resultat-rapport",
+    area: "administratif",
+    title: "Noter le résultat d'un rapport de contrôle",
+    steps: [
+      "Au dépôt dans la page des documents, choisissez la pièce, la date du contrôle, puis son résultat.",
+      "Si le rapport semble relever des défauts, ALTAIR le propose. Vérifiez sa conclusion avant d'enregistrer.",
+      "Le rapport est déjà rangé ? Dans le registre de sécurité, touchez « Noter le résultat » sur sa ligne.",
+      "Avec des réserves ou non conforme, le défaut est rappelé jusqu'au prochain contrôle conforme.",
+    ],
+    href: "/administratif/securite",
+    open: "Registre de sécurité",
+    needs: ["compliance.view", "compliance.manage"],
+    words: [
+      "résultat d'un contrôle",
+      "rapport avec réserves",
+      "rapport non conforme",
+      "résultat non noté",
+      "lever des réserves",
+    ],
+  },
+  {
     slug: "remettre-une-ligne-annulee",
     area: "administratif",
     title: "Corriger ou remettre une ligne du registre de sécurité",
