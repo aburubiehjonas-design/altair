@@ -90,10 +90,10 @@ describe("arrivée juste avant 5 h pour un service de 5 h", () => {
 describe("journée proposée à qui ouvre ce matin", () => {
   const lire = (l: Record<string, ClockEventLite>) => (d: string) => l[d] ?? null;
   it("reconnaît le service qui commence bientôt", () => {
-    expect(startsSoon("04:30", a("04:20"))).toBe(true);
-    expect(startsSoon("05:00", a("04:55"))).toBe(true);
-    expect(startsSoon("10:00", a("04:55"))).toBe(false);
-    expect(startsSoon("00:30", a("04:55"))).toBe(false);
+    expect(startsSoon("04:30", "04:20")).toBe(true);
+    expect(startsSoon("05:00", "04:55")).toBe(true);
+    expect(startsSoon("10:00", "04:55")).toBe(false);
+    expect(startsSoon("00:30", "04:55")).toBe(false);
   });
   it("ouvre la journée du matin, sauf service d'hier encore ouvert : les deux gestes sont alors proposés", () => {
     const fini = lire({ [VEILLE]: { kind: "out", at: a("22:00", VEILLE) } });

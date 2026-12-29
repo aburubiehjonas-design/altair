@@ -4,11 +4,14 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { emargementDay, kioskBoard } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { myPhoneClock, punchPhone, setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { applyToPlanning } from "@/lib/services/team/clock-validation";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { testPng } from "../fixtures/png";
@@ -112,5 +115,35 @@ describe("service de 5 h, arrivée à 4 h 55 après un jour de repos", () => {
     expect(await applyToPlanning(A.ctx, est, D, at("14:00"))).toEqual({ applied: 1, skipped: [] });
     const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, id));
     expect(s).toMatchObject({ actualStart: "04:55", actualEnd: "13:00" });
+  });
+
+  it("arrivée de 4 h 55 oubliée, saisie par le responsable : ce matin, pas la nuit suivante", async () => {
+    await shift(D, "05:00", "13:00");
+    const r = await addManualEvent(
+      A.ctx,
+      { establishmentId: est, employeeId: lea, kind: "in", day: D, time: "04:55", reason: "Oubli confirmé" },
+      at("14:00"),
+    );
+    expect(r.at.toISOString()).toBe(at("04:55").toISOString());
+  });
+});
+
+describe("planning d'une ouverture matinale", () => {
+  it("absent l'après-midi : l'arrivée de 4 h 28 ne fait pas compter le service du soir", async () => {
+    await shift(D, "04:30", "11:00");
+    await shift(D, "18:00", "22:00");
+    await setAbsence(A.ctx, { employeeId: lea, date: D, kind: "maladie", part: "apres_midi" });
+    await pointer("in", at("04:28"));
+    await pointer("out", at("11:00"));
+    const rows = (await emargementDay(A.ctx, est, D, at("23:30"))).rows;
+    expect(rows.map((r) => r.planned?.start)).toEqual(["04:30"]);
+    await db.delete(schema.planningAbsences);
+  });
+
+  it("4 h 30 est une ouverture du jour ; 2 h reste à saisir la veille", async () => {
+    await shift(D, "04:30", "11:00");
+    await shift("2026-11-25", "02:00", "05:00");
+    const dits = (await getWeek(A.ctx, est, D)).alerts.filter((x) => x.message.includes("nuit de la veille"));
+    expect(dits.map((x) => x.date)).toEqual(["2026-11-25"]);
   });
 });
