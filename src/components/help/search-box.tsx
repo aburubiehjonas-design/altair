@@ -59,8 +59,9 @@ export function HelpSearch({
         {label}
       </label>
       {from && <input type="hidden" name="depuis" value={from} />}
-      <div className="flex gap-2">
-        <div className="relative min-w-0 flex-1">
+      {/* Texte agrandi sur un petit téléphone : le bouton passe dessous, sinon la case ne montrait plus que trois lettres. */}
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-0 grow-[999] basis-40">
           <Search
             aria-hidden
             className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted"
@@ -78,7 +79,7 @@ export function HelpSearch({
             className="h-12 w-full rounded-2xl border border-border-strong bg-surface pl-12 pr-3 text-base text-fg shadow-xs placeholder:text-muted"
           />
         </div>
-        <button type="submit" className={`${buttonClass("primary")} min-h-12 rounded-2xl px-5`}>
+        <button type="submit" className={`${buttonClass("primary")} min-h-12 grow rounded-2xl px-5`}>
           Chercher
         </button>
       </div>

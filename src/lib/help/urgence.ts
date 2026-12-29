@@ -26,6 +26,15 @@ const PAPER =
 /** « Mal au cœur » : une nausée, ou le cœur ; la consigne générale dit quand appeler (CA17-16). */
 const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au coeur /;
 
+/**
+ * Quelqu'un va mal en ce moment : « un client s'étouffe, il faut noter où ? » reste une urgence, même avec un mot de papier
+ * (tour 222). « En cas de », « si un client … un jour » et ce qui est passé n'en sont pas.
+ */
+const RIGHT_NOW =
+  / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu(?! au telephone| a me | sur )|convulse|perd connaissance|est inconscient\w*) /;
+const NOT_NOW =
+  / (?:en cas de?|autrefoi|hier|(?:l an|la semaine|le moi) (?:dernier|derniere)|exercice|formation|affich\w*) /;
+
 /** Les seuls guides utiles à côté d'une urgence : ce qu'il faudra faire ensuite. */
 const AFTERWARDS: readonly string[] = [
   "declarer-un-accident-du-travail",
@@ -54,9 +63,10 @@ export function helpEmergency(q: string): Emergency | null {
 function consigne(written: string): Emergency | null {
   const q = withoutSmokedFood(written);
   const asked = ` ${searchKey(q)} `;
-  if (PAPER.test(asked) || stolen.test(asked) || unreachable.test(asked) || SMOKER.test(asked)) return null;
+  const now = RIGHT_NOW.test(asked) && !NOT_NOW.test(asked);
+  if ((PAPER.test(asked) && !now) || stolen.test(asked) || unreachable.test(asked) || SMOKER.test(asked)) return null;
   // « Mon commis s'est brûlé la main », « un malaise » : la consigne générale, qui dit quand appeler.
-  const hurt = MALAISE.test(asked) || someoneHurt(asked) === "oui";
+  const hurt = now || MALAISE.test(asked) || someoneHurt(asked) === "oui";
   const smoke =
     (THING_SMOKES.test(asked) || PLACE_SMOKES.test(asked)) &&
     !/ (?:cigarette electronique|fumoir|barbecue|quelle temperature|quelle huile) /.test(asked);

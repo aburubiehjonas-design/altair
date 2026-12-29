@@ -286,3 +286,26 @@ export function beforeActing(written: string, list: readonly Before[] = BEFORE_A
   if (/ (?:comment|ou trouver|ou est) /.test(asked) || !BEFORE.test(asked)) return null;
   return list.find((b) => b.asks.every((r) => r.test(asked))) ?? null;
 }
+
+/** Mots d'une question qui montre l'écran du doigt : aucun ne dit de quoi on parle. */
+const POINTING =
+  /^(?:|ca|cela|c|est|ce|cet|cette|ci|la|le|il|elle|on|que|qu|quoi|pourquoi|veu[tl]?|veulent|dire|signifie|comprend|comprendre|je|j|ai|ne|n|pas|et|mais|bonjour|svp|exactement|truc|machin|chose|mot|terme|message|notification|notif|mail|email|e|alerte|recu|rouge|affiche|ecrit)$/;
+const MEANS = / (?:(?:veu[tl]?|veulent) dire|signifie|c est quoi|comprend pas c\w*|pourquoi (?:j ai recu|je recoi)) /;
+
+/** « Ça veut dire quoi ? », « que veut dire ce message ? » : rien à chercher, l'aide demande le mot au lieu de deviner (tour 222). */
+export function emptyMeaning(written: string, mine = false): { text: string; guide?: string } | null {
+  const asked = ` ${searchKey(written)} `;
+  if (asked.length > 90 || !MEANS.test(asked) || !asked.split(" ").every((w) => POINTING.test(w))) return null;
+  if (/ (?:notification|notif|mail|email|alerte) /.test(asked))
+    return {
+      text: "Recopiez son titre ici, tel qu'il est écrit : l'aide vous dira pourquoi vous l'avez reçu et quoi faire.",
+    };
+  if (/ (?:message|rouge|affiche) /.test(asked))
+    return {
+      text: "Recopiez ici la phrase affichée, mot pour mot : l'aide vous dira ce qu'elle veut dire et quoi faire.",
+      guide: "comprendre-un-message-derreur",
+    };
+  return {
+    text: `Écrivez aussi le mot que vous voyez à l'écran. Par exemple : « que veut dire ${mine ? "en vérification" : "sans commande sur ma facture"} ».`,
+  };
+}
