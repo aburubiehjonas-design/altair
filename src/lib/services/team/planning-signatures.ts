@@ -8,6 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { onLongLeave } from "@/lib/services/team/my-employee";
 import { rangerParNom } from "@/lib/format/ordre";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { and, eq, isNotNull, not, gte, lte, inArray, asc, or, sql, desc } from "drizzle-orm";
@@ -416,6 +417,9 @@ export async function sendForSignature(
   anyDate: string,
   employeeIds: string[],
   dbx: DB = defaultDb,
+  opts: {
+    /** Envoi automatique : la demande attend dans l'appli ceux qui sont en longue absence ce jour-là (tour 188). */ quietOn?: string;
+  } = {},
 ) {
   assertPermission(ctx, "team.manage");
   const { period, start, end, label, candidates } = await signatureCandidates(
@@ -448,6 +452,14 @@ export async function sendForSignature(
         ),
       ),
     );
+  const onLeave = opts.quietOn
+    ? await onLongLeave(
+        ctx.organizationId,
+        emps.map((e) => e.id),
+        opts.quietOn,
+        dbx,
+      )
+    : new Set<string>();
   const R = schema.planningSignatureRequests;
   const href = `/mon-planning/signer?periode=${period}&debut=${start}`;
   /** Ni e-mail ni téléphone : ils ne le verront qu'en ouvrant Mon planning (C16-232). */
@@ -473,6 +485,7 @@ export async function sendForSignature(
       await settleNotifications(tx, ctx.organizationId, { kinds: ["planning"], href, userIds: [e.userId!] });
       const r = await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
         category: "planning",
+        bellOnly: onLeave.has(e.id) ? [e.userId!] : [],
         title: `Planning à signer : ${label}`,
         body: "Vérifiez vos horaires et signez en un clic dans Mon planning.",
         href,

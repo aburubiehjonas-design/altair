@@ -33,6 +33,7 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { anneeDouteuse } from "@/lib/format/date-lointaine";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -314,6 +315,8 @@ export async function addHygieneProof(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   const e = await staffMember(ctx, d.establishmentId, d.employeeId, dbx);
   if (d.doneOn > todayParis()) throw new HaccpError("La date de l'attestation est dans le futur.");
+  const douteuse = anneeDouteuse(d.doneOn, todayParis()) ?? (d.renewOn ? anneeDouteuse(d.renewOn, todayParis()) : null);
+  if (douteuse) throw new HaccpError(douteuse);
   if (input.renewYears === "date" && !d.renewOn) throw new HaccpError("Choisissez la date du rappel de recyclage.");
   const validUntil = d.renewOn ?? renewalDate(d.doneOn, d.renewYears);
   if (validUntil && validUntil <= d.doneOn)
@@ -389,6 +392,8 @@ export async function setHygieneRenewal(
   if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
   if (validUntil !== null && !isCalendarDay(validUntil))
     throw new HaccpError("Date de rappel incomplète : choisissez le jour, le mois et l'année.");
+  const douteuse = validUntil ? anneeDouteuse(validUntil, todayParis()) : null;
+  if (douteuse) throw new HaccpError(douteuse);
   const T = schema.employeeTrainings,
     E = schema.employees;
   const [t] = await dbx

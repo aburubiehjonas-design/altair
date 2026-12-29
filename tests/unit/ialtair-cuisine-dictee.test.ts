@@ -121,6 +121,11 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["la derniere analyse de l eau", "les dernieres analyses"],
     ["la prochaine analyse de l eau", "quand est la prochaine analyse"],
     ["qui doit faire les releves", "combien de releves par jour"],
+    ["j ai coupe le pain avec le couteau du poulet", "la viande crue a touche la salade"],
+    ["le tiramisu maison ca se garde", "combien de temps se garde une tiramisu maison"],
+    ["on peut garder la vinaigrette", "combien de temps se garde une vinaigrette maison"],
+    ["le riz cuit d hier", "on peut servir le riz d hier"],
+    ["qui a nettoye la plonge", "quand on a nettoye les plonge"],
     ["quelles temperatures ont ete oubliees cette semaine", "on a oublie les releves cette semaine"],
     ["la sonde affiche n importe quoi", "la sonde est fausse"],
     ["est ce que tout est fait pour ce soir", "que reste t il a faire en haccp aujourd hui"],
@@ -128,6 +133,24 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["quand nettoyer la terrasse", "a quelle frequence nettoyer les terrasse"],
     ["nettoyage des sols a quelle frequence", "a quelle frequence nettoyer les sols"],
     ["le ballon d eau chaude est perce", "le ballon d eau chaude fuit"],
+    // Tour 138 (C01-526)
+    ["les œufs au frigo ou pas ?", "ranger les oeufs"],
+    ["comment on range le frigo", "ou ranger la viande dans le frigo"],
+    ["la traçabilité de la viande bovine", "origine de la viande sur la carte"],
+    ["combien de temps après ouverture pour la crème", "combien de temps se garde creme ouvert"],
+    // Tour 136 (C01-520)
+    ["Quelle est ma note d'hygiène ?", "quel est notre niveau alim confiance"],
+    ["la note HACCP", "on est pret pour un controle"],
+    ["la dernière livraison refusée", "quelles livraisons ont ete refusees"],
+    ["le nombre d'écarts par frigo", "quel frigo a eu le plus de releves hors limites"],
+    ["quel jour on a le plus d'oublis", "quels jours on a oublie les releves"],
+    ["qui a signé le PMS", "le pms est il valide"],
+    ["qui a accès au HACCP", "qui a acces a altair"],
+    ["la crème vient de quel fournisseur", "quel fournisseur a livre la creme"],
+    ["on a perdu le carnet de nettoyage", "ou est le dossier haccp"],
+    ["le carnet de nettoyage", "les nettoyages des 7 derniers jours"],
+    ["combien de congélateurs", "on a combien de congelateurs"],
+    ["on a combien de sondes", "combien de sondes sont muettes"],
     ["le registre de nettoyage", "les nettoyages des 7 derniers jours"],
     ["plan de nettoyage", "quels nettoyages restent a faire"],
     ["combien d huile on a change ce mois ci", "combien de fois on a change l huile ce mois ci"],
@@ -137,7 +160,7 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["il manque quoi dans le dossier", "on est pret pour un controle"],
     ["combien d etiquettes aujourd hui", "les etiquettes faites aujourd hui"],
     ["on a des allergenes dans le menu", "la liste des allergenes"],
-  ])("tours 119 à 133 (C01-458 à C01-513) : %s", (q, attendu) => {
+  ])("tours 119 à 134 (C01-458 à C01-516) : %s", (q, attendu) => {
     expect(clair(q)).toBe(attendu);
     // Une question réécrite n'est jamais réécrite encore : sinon la réponse tournerait en rond.
     expect(enClair(attendu, true)).toBeNull();

@@ -143,7 +143,7 @@ export async function runPlanningSignatureAuto(
       const ids = candidates
         .filter((c) => c.canSign && (c.state.status === "non_envoye" || c.state.status === "a_resigner"))
         .map((c) => c.id);
-      if (ids.length) sent += (await sendForSignature(ctx, e.id, mode, start, ids, dbx)).sent;
+      if (ids.length) sent += (await sendForSignature(ctx, e.id, mode, start, ids, dbx, { quietOn: today })).sent;
     } catch (err) {
       if (!(err instanceof PlanningSignatureError)) throw err;
     }

@@ -141,6 +141,27 @@ const DEFINITIONS: readonly Entree[] = [
     page: { href: "/haccp/pms", label: "PMS" },
   },
   {
+    mots: mots("ccp|points? (?:de controle )?critiques?(?: haccp)?"),
+    titre: "Point critique (CCP)",
+    texte:
+      "Une étape où un danger se maîtrise par une mesure : le froid, la cuisson, le refroidissement. Vous fixez une limite, vous la contrôlez et vous notez ce que vous faites si elle est dépassée. Les vôtres sont dans votre plan de maîtrise sanitaire.",
+    page: { href: "/haccp/pms", label: "PMS" },
+  },
+  {
+    mots: /(?<= )(?:un|l|les|des) (?:ecarts?(?: (?:haccp|d hygiene))?|non conformites?|actions? correctives?)$/,
+    titre: "Écart d'hygiène",
+    texte:
+      "Un contrôle qui n'est pas bon ou pas fait : frigo trop chaud, livraison refusée, relevé oublié. ALTAIR l'inscrit dans les actions correctives. Un responsable écrit ce qui a été fait, puis le clôt.",
+    page: { href: "/haccp/actions-correctives", label: "Actions correctives" },
+  },
+  {
+    mots: /(?<= )(?:(?:un|le) )?(?:numero de )?lot$/,
+    titre: "Numéro de lot",
+    texte:
+      "Le code imprimé par le fabricant sur l'emballage, souvent après la lettre L. Il désigne les produits faits ensemble : en cas de rappel, il dit si les vôtres sont concernés.",
+    page: { href: "/haccp/tracabilite", label: "Traçabilité" },
+  },
+  {
     mots: mots("haccp"),
     titre: "HACCP",
     texte:
