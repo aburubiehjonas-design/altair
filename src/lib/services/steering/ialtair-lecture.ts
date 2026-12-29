@@ -133,6 +133,20 @@ function jourDeCetteSemaine(t: string, avant: Contexte, today: string): string |
   return jour ? `et le ${jour.split("-").reverse().join("/")}${m[3]}` : null;
 }
 
+/** « Le chiffre du café par rapport à la brasserie » : deux adresses comparées, et non les cafés vendus. */
+function deuxAdresses(t: string, sites: readonly { name: string }[]): boolean {
+  const m =
+    /^(?:compare )?(?:quel est )?(?:le |les )?(?:chiffre(?: d affaires)?|ca|ventes?) (?:du |de la |de l |de )(\w+) (?:par rapport (?:au |a la |a l |a )|compare (?:au |a la |a l |a )|contre (?:le |la |l |celui (?:du |de la |de l ))|et (?:du |de la |de l ))(\w+)$/.exec(
+      t,
+    );
+  if (!m || sites.length !== 2) return false;
+  const noms = sites.map((s) => normaliser(s.name).split(" "));
+  const ou = (mot: string) =>
+    noms.findIndex((n) => n.includes(mot) && noms.filter((x) => x.includes(mot)).length === 1);
+  const [a, b] = [ou(m[1]!), ou(m[2]!)];
+  return a >= 0 && b >= 0 && a !== b;
+}
+
 const COUTE =
   /^(?:et )?(?:combien (?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute|(?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute combien|ca coute)$/;
 
@@ -264,6 +278,7 @@ export async function completerQuestion(
   // « Yaniss » : le nom de la fiche remplace celui qui a été écrit, et la réponse le dit.
   if (personnes?.lus.length) brut = remplacer(normaliser(brut), personnes.lus);
   brut = entreLesAdresses(brut, avant, d);
+  if (deuxAdresses(normaliser(brut), tousSites)) brut = "ca par restaurant";
   if (avant) brut = jourDeCetteSemaine(normaliser(brut), avant, today) ?? brut;
   return { brut: reposer(normaliser(brut)) ?? brut, motsEcrits, personnes };
 }
