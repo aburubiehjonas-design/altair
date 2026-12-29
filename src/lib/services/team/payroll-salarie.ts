@@ -185,13 +185,13 @@ function majorerSemaine(
   },
 ) {
   const { monday, sunday, wc, contractMin, daily, parts, week } = s0;
-  const { establishmentId, monthLast, hourBank, overtimeAsRest, staff, weekLeave } = m;
+  const { establishmentId, monthLast, bankOn, overtimeAsRest, staff, weekLeave } = m;
   // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
   // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
   if (workRegime(wc) !== "heures") {
     // Forfait en jours, stage (C02-258) ou dirigeant : ni heures supplémentaires ni complémentaires (L3121-62). L'export en donnait à payer
     // au cadre passé au forfait, dont la durée hebdomadaire d'origine reste enregistrée (C02-213).
-  } else if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
+  } else if (bankOn(monday) && wc && wc.kind !== "extra" && contractMin !== null) {
     // Audit ChatGPT PEO-21 (v0.565) : les heures structurelles d'une semaine ne vont que dans UN export, celui de
     // l'établissement où le salarié a le plus travaillé cette semaine (à égalité : son établissement en fin de mois).
     const elsewhere = parts.filter((x) => x.establishmentId !== establishmentId).reduce((t, x) => t + x.minutes, 0);
