@@ -37,24 +37,30 @@ import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { levelPdf } from "./aside";
 import { uprightText } from "./upright";
 import { oneSheet } from "./one-sheet";
+import { alignPages } from "./same-columns";
 import {
+  SHORT_DATE,
+  bareThousands,
+  blocksGrid,
   dateOrder,
   frenchDate,
   numberStyle,
-  pageGrid,
+  pageBlocks,
   readAmount,
   readMeasure,
   readMoney,
   readPercent,
+  type Block,
   type DateOrder,
   type NumberStyle,
   type PlacedWord,
 } from "./tables";
 import { bareText } from "./parse";
 
-type Habits = { order: DateOrder; style: NumberStyle };
-const toCell = (text: string, { order, style }: Habits): BookCell | null => {
-  if (!text) return null;
+type Habits = { order: DateOrder; style: NumberStyle; dots: boolean };
+const toCell = (written: string, { order, style, dots }: Habits): BookCell | null => {
+  if (!written) return null;
+  const text = dots ? bareThousands(written) : written;
   const date = dateSerial(frenchDate(text, order));
   if (date !== null) return { date };
   const percent = readPercent(text);
@@ -71,12 +77,30 @@ function* eachCell(sheets: { rows: string[][] }[]): Generator<string> {
   for (const s of sheets) for (const r of s.rows) yield* r;
 }
 
+/** Colonnes de dates sans année (« 09.03 », « 10.03 ») : la seconde devenait le nombre 10,03. Règle pure. */
+export function* shortDates(rows: string[][]): Morceaux<Set<number>> {
+  const tired = compteur();
+  const seen = new Map<number, { zero: boolean; other: boolean }>();
+  for (const r of rows) {
+    for (const [i, text] of r.entries()) {
+      if (!/^\d+[.,]\d+$/.test(text)) continue;
+      const n = seen.get(i) ?? { zero: false, other: false };
+      if (!SHORT_DATE.test(text)) n.other = true;
+      else if (text.startsWith("0")) n.zero = true;
+      seen.set(i, n);
+    }
+    if (tired(40 * r.length)) yield;
+  }
+  return new Set([...seen].flatMap(([i, n]) => (n.zero && !n.other ? [i] : [])));
+}
+
 /** Lignes d'une feuille en cases de classeur, par morceaux. */
 function* toCells(rows: string[][], habits: Habits): Morceaux<(BookCell | null)[][]> {
   const tired = compteur();
   const out: (BookCell | null)[][] = [];
+  const dates = yield* shortDates(rows);
   for (const r of rows) {
-    out.push(r.map((text) => toCell(text, habits)));
+    out.push(r.map((text, i) => (dates.has(i) && SHORT_DATE.test(text) ? { text } : toCell(text, habits))));
     if (tired(40 * r.length)) yield;
   }
   return out;
@@ -180,7 +204,7 @@ async function bookChecks({
 
 /** Adresses cliquables : rattachées à la ligne elle-même, qui reste la même une fois les pages mises bout à bout. */
 async function linksByRow(
-  grids: ReturnType<typeof pageGrid>[],
+  grids: ReturnType<typeof blocksGrid>[],
   pages: PlacedWord[][],
   scanned: number[],
   linked: { links: Parameters<typeof cellLinks>[2] }[] | null,
@@ -259,7 +283,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       text: w.text,
     }));
   }
-  const grids: ReturnType<typeof pageGrid>[] = [];
+  const blocks: Block[][] = [];
   for (let from = 1; from <= pages.length; from += 20) {
     reportStep(`Recherche des tableaux, page ${from} sur ${pages.length}`);
     const part = pages.slice(from - 1, from + 19);
@@ -267,9 +291,13 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     for (const [i, words] of part.entries()) {
       // Les autres personnes sont servies entre deux pages (C13-198).
       await setImmediate();
-      grids.push(pageGrid(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))));
+      blocks.push(
+        pageBlocks(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))),
+      );
     }
   }
+  await parMorceaux(alignPages(blocks));
+  const grids = blocks.map(blocksGrid);
   reportStep("Écriture du classeur");
   if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
   const whole = o.feuilles === "une" ? oneSheet(grids.map((g) => g.grid)) : null;
@@ -277,8 +305,8 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     ? [{ name: "Document", rows: whole.rows }]
     : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
   const order = await parMorceaux(dateOrder(eachCell(sheets)));
-  const { style, unsure } = await parMorceaux(numberStyle(eachCell(sheets)));
-  const habits = { order, style };
+  const { style, unsure, dots } = await parMorceaux(numberStyle(eachCell(sheets)));
+  const habits = { order, style, dots };
   const { links, lostLinks } = await linksByRow(grids, pages, scanned, linked);
   const cells: BookSheet[] = [];
   for (const s of sheets)
