@@ -9,6 +9,7 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { SocialError, getPostRow } from "@/lib/services/marketing/social-commun";
+import { tenirVideo } from "@/lib/services/marketing/social-video";
 import { parisDay, parisTime } from "@/lib/social/rules";
 
 const P = schema.socialPosts;
@@ -66,6 +67,8 @@ export async function restorePost(ctx: AccessContext, id: string, dbx: DB = defa
     if (v?.status !== "pret") throw new SocialError("La vidéo a été effacée : envoyez-la de nouveau.");
   }
   await dbx.transaction(async (tx) => {
+    if (p.videoId && !(await tenirVideo(tx, ctx.organizationId, p.videoId)))
+      throw new SocialError("La vidéo a été effacée : envoyez-la de nouveau.");
     const done = await tx
       .update(P)
       .set({

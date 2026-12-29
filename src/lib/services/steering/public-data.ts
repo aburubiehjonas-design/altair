@@ -214,7 +214,8 @@ export async function matchProductsToCiqual(dbx: DB, limit = 2000) {
     await dbx
       .update(p)
       .set({ ciqualCode: m?.code ?? null, ciqualSource: m ? "auto" : "aucun", ciqualForName: `${MATCH_KEY}${it.name}` })
-      .where(eq(p.id, it.id));
+      // Un aliment choisi, ou un nom changé, depuis la liste l'emporte (C12-378).
+      .where(and(eq(p.id, it.id), eq(p.name, it.name), or(isNull(p.ciqualSource), ne(p.ciqualSource, "choisi"))));
   }
   return todo.length;
 }

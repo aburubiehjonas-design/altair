@@ -209,25 +209,39 @@ export async function readyVideo(ctx: AccessContext, id: string, establishmentId
 export async function purgeSocialVideos(now = new Date(), dbx: DB = defaultDb): Promise<number> {
   const twoDays = new Date(now.getTime() - 2 * 86_400_000),
     oneDay = new Date(now.getTime() - 86_400_000);
-  const rows = await dbx
-    .select({ id: V.id })
-    .from(V)
-    .where(
-      and(
-        isNull(V.purgedAt),
-        sql`(
+  const aEffacer = and(
+    isNull(V.purgedAt),
+    sql`(
           (${V.status} = 'envoi' AND ${V.createdAt} < ${oneDay})
           OR (${V.status} = 'pret' AND ${V.createdAt} < ${twoDays} AND NOT EXISTS (
             SELECT 1 FROM social_posts sp WHERE sp.video_id = ${V.id}
               AND (sp.status IN ('a_valider', 'planifie') OR sp.updated_at >= ${twoDays})
           ))
         )`,
-      ),
-    )
-    .limit(50);
-  if (!rows.length) return 0;
-  const ids = rows.map((r) => r.id);
-  await dbx.delete(VP).where(inArray(VP.videoId, ids));
-  await dbx.update(V).set({ status: "efface", purgedAt: now }).where(inArray(V.id, ids));
-  return ids.length;
+  );
+  const vues = (await dbx.select({ id: V.id }).from(V).where(aEffacer).limit(50)).map((r) => r.id);
+  if (!vues.length) return 0;
+  return dbx.transaction(async (tx) => {
+    // Tenues puis relues (C12-379) : une vidéo programmée à cet instant était effacée, et la publication partait sans elle.
+    await tx.select({ id: V.id }).from(V).where(inArray(V.id, vues)).orderBy(V.id).for("update");
+    const rows = await tx
+      .select({ id: V.id })
+      .from(V)
+      .where(and(inArray(V.id, vues), aEffacer));
+    if (!rows.length) return 0;
+    const ids = rows.map((r) => r.id);
+    await tx.delete(VP).where(inArray(VP.videoId, ids));
+    await tx.update(V).set({ status: "efface", purgedAt: now }).where(inArray(V.id, ids));
+    return ids.length;
+  });
+}
+
+/** Vidéo encore là, tenue jusqu'à la fin du geste : le ménage ne l'efface plus pendant ce temps (C12-379). */
+export async function tenirVideo(tx: Pick<DB, "select">, organizationId: string, id: string): Promise<boolean> {
+  const [v] = await tx
+    .select({ id: V.id })
+    .from(V)
+    .where(and(eq(V.id, id), eq(V.organizationId, organizationId), eq(V.status, "pret")))
+    .for("key share");
+  return !!v;
 }

@@ -20,6 +20,7 @@ import { addDays } from "@/lib/team/planning";
 import { chacun } from "@/lib/ops/chacun";
 import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { tellAccessClosed } from "@/lib/services/team/depart-annonce";
@@ -241,19 +242,15 @@ export async function runEmployeeExits(today: string, dbx: DB = defaultDb): Prom
     a = schema.auditLog;
   const lastEnd = sql`(SELECT max(coalesce(${c.endDate}, '9999-12-31')) FROM ${c} WHERE ${c.employeeId} = ${e.id})`;
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - EXIT_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const due = await dbx
-    .select({ id: e.id, organizationId: e.organizationId, userId: e.userId })
-    .from(e)
-    .where(
-      and(
-        isNull(e.archivedAt),
-        sql`${lastEnd} < ${today}`,
-        sql`${lastEnd} >= ${since}`,
-        sql`NOT EXISTS (SELECT 1 FROM ${a} WHERE ${a.organizationId} = ${e.organizationId} AND ${a.action} = 'employee.restore'
+  const aSortir = and(
+    isNull(e.archivedAt),
+    sql`${lastEnd} < ${today}`,
+    sql`${lastEnd} >= ${since}`,
+    sql`NOT EXISTS (SELECT 1 FROM ${a} WHERE ${a.organizationId} = ${e.organizationId} AND ${a.action} = 'employee.restore'
         AND ${a.entityType} = 'employee' AND ${a.entityId} = ${e.id}::text
         AND ${a.createdAt} >= (${lastEnd}::timestamp AT TIME ZONE 'Europe/Paris'))`,
-      ),
-    );
+  );
+  const due = await dbx.select({ id: e.id, organizationId: e.organizationId, userId: e.userId }).from(e).where(aSortir);
   const suite = chacun("sorties de salariés");
   let n = 0;
   for (const emp of due) {
@@ -261,11 +258,15 @@ export async function runEmployeeExits(today: string, dbx: DB = defaultDb): Prom
       `salarié ${emp.id}`,
       async () => {
         await dbx.transaction(async (tx) => {
+          // Fiche tenue comme pour un contrat, puis relue (C12-376) : un contrat enregistré à cet instant n'empêchait pas la sortie,
+          // et le salarié perdait son accès le jour où il reprenait.
+          await unSeulGeste(tx, `contrat:${emp.id}`);
+          await tx.select({ id: e.id }).from(e).where(eq(e.id, emp.id)).for("no key update");
           const [row] = await tx
             .update(e)
             .set({ archivedAt: new Date(), updatedAt: new Date() })
-            .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
-            .returning({ id: e.id });
+            .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), aSortir))
+            .returning({ id: e.id, userId: e.userId });
           if (!row) return;
           await writeAudit(tx, {
             organizationId: emp.organizationId,
@@ -279,7 +280,7 @@ export async function runEmployeeExits(today: string, dbx: DB = defaultDb): Prom
           await offboardEmployee(
             tx,
             { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
-            emp,
+            row,
           );
           n++;
         });
