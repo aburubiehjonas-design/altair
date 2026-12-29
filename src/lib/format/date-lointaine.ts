@@ -12,3 +12,10 @@ export const PUBLICATION_TROP_LOIN = "Cette date est dans plus d'un an : vérifi
 export const jourTropLoin = (day: string, now: Date) =>
   Date.parse(`${day}T12:00:00Z`) > now.getTime() + 2 * 366 * JOUR_MS;
 export const JOUR_TROP_LOIN = "Cette date est dans plus de deux ans : vérifiez l'année.";
+
+/** Attestation, contrat ou rappel : 1950 ou 2062 tapé pour l'année. Le rappel ou l'échéance ne tombait alors jamais (C01-523). */
+export function anneeDouteuse(day: string, today: string): string | null {
+  const ans = (Date.parse(`${day}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / JOUR_MS / 365.25;
+  if (ans > 10.01) return "Date à plus de 10 ans d'aujourd'hui : vérifiez l'année.";
+  return ans < -50 ? "Date de plus de 50 ans : vérifiez l'année." : null;
+}

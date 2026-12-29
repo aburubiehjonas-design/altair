@@ -111,11 +111,15 @@ it("les nettoyages d'une semaine ou d'un mois, et la température de l'huile (C0
 it.each([
   ["J'ai coupé un poulet cru sur la planche à légumes", "Du cru au contact d'un aliment prêt à manger"],
   ["J'ai utilisé le même couteau pour le poulet et la salade", "Du cru au contact d'un aliment prêt à manger"],
+  ["Mayonnaise avec des œufs crus", "Servir des œufs crus"],
+  ["Le lait cru pour les enfants", "Le lait cru et ses fromages"],
+  ["Nettoyer la machine à glaçons", "Des glaçons propres"],
+  ["Coupé court, on peut travailler samedi ?", "Je n'ai pas compris"],
   ["Quelle couleur de planche pour le poisson ?", "Une planche par type de produit"],
   ["Faut-il porter des gants en cuisine ?", "Les gants en cuisine"],
   ["Je me suis coupé, je peux cuisiner ?", "Cuisiner avec une plaie"],
   ["Comment laver la salade ?", "Laver les légumes et les salades"],
   ["Le vinaigre peut remplacer le désinfectant ?", "Nettoyer, puis désinfecter"],
-])("les gestes d'hygiène de base (C01-512) : %s", async (q, titre) => {
+])("les gestes d'hygiène de base (C01-512, C01-514, C01-515) : %s", async (q, titre) => {
   expect((await repondre(A.ctx, q, vue, null, new Date("2026-12-28T10:00:00Z"))).blocs[0]!.titre).toBe(titre);
 });

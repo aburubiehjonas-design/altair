@@ -9,7 +9,7 @@ import {
   starSplit,
   trendPct,
 } from "@/lib/reputation/fiche";
-import { fetchInsights, insightsEnd, locationId } from "@/lib/google/insights";
+import { fetchInsights, fetchSearchKeywords, insightsEnd, locationId } from "@/lib/google/insights";
 import type { GoogleFetcher } from "@/lib/google/business";
 
 describe("avis du mois", () => {
@@ -327,5 +327,70 @@ describe("retard de Google (tour 6)", () => {
     expect((await read("2026-12-08", closed(2026, 12, 8))).info!.specialDays).toEqual([
       { date: "2026-12-08", closed: true, open: "", close: "" },
     ]);
+  });
+});
+
+describe("recherches au-delà de la première page (C04-416, C04-418)", () => {
+  const reply = (body: unknown) => ({
+    status: 200,
+    headers: { get: () => null },
+    text: async () => JSON.stringify(body),
+  });
+  const LOC = "accounts/1/locations/10";
+  it("la recherche la plus fréquente est trouvée même sur la dernière page", async () => {
+    const seen: (string | null)[] = [];
+    const f: GoogleFetcher = async (url) => {
+      const page = new URL(url).searchParams.get("pageToken");
+      seen.push(page);
+      return page === "p3"
+        ? reply({ searchKeywordsCounts: [{ searchKeyword: "restaurant paris", insightsValue: { value: "900" } }] })
+        : reply({
+            searchKeywordsCounts: [{ searchKeyword: `rare ${page ?? "p1"}`, insightsValue: { threshold: "15" } }],
+            nextPageToken: page ? "p3" : "p2",
+          });
+    };
+    const k = await fetchSearchKeywords("tok", LOC, "2026-11", f);
+    expect(k[0]).toEqual({ keyword: "restaurant paris", count: 900, below: null });
+    expect(k).toHaveLength(3);
+    expect(seen).toEqual([null, "p2", "p3"]);
+  });
+  it("un jeton qui se répète n'enchaîne pas les appels sans fin", async () => {
+    let n = 0;
+    await fetchSearchKeywords("tok", LOC, "2026-11", async () => {
+      n++;
+      return reply({ nextPageToken: "meme" });
+    });
+    expect(n).toBe(2);
+  });
+  it("aucun jour ni aucune recherche rendus : les derniers chiffres restent, avec leur date", async () => {
+    const plein: GoogleFetcher = async (url) =>
+      url.includes(":fetchMulti")
+        ? reply({
+            multiDailyMetricTimeSeries: [
+              {
+                dailyMetricTimeSeries: [
+                  {
+                    dailyMetric: "CALL_CLICKS",
+                    timeSeries: { datedValues: [{ date: { year: 2026, month: 12, day: 6 }, value: "12" }] },
+                  },
+                ],
+              },
+            ],
+          })
+        : url.includes("/searchkeywords/")
+          ? reply({ searchKeywordsCounts: [{ searchKeyword: "bistrot", insightsValue: { value: "40" } }] })
+          : reply({ title: "Le Patio" });
+    const avant = await fetchInsights("tok", LOC, "2026-12-08", new Date("2026-12-08T08:00:00Z"), plein);
+    expect(avant.last28.calls).toBe(12);
+    const vide: GoogleFetcher = async (url) =>
+      reply(url.includes(":fetchMulti") || url.includes("/searchkeywords/") ? {} : { title: "Le Patio" });
+    const r = await fetchInsights("tok", LOC, "2026-12-09", new Date("2026-12-09T08:00:00Z"), vide, avant);
+    expect(r.last28.calls).toBe(12);
+    expect(r.through).toBe("2026-12-06");
+    expect(r.keywords.map((k) => k.keyword)).toEqual(["bistrot"]);
+    // Fiche neuve, jamais rien compté : de vrais zéros.
+    const neuve = await fetchInsights("tok", LOC, "2026-12-09", new Date("2026-12-09T08:00:00Z"), vide);
+    expect(neuve.last28.calls).toBe(0);
+    expect(neuve.keywords).toEqual([]);
   });
 });

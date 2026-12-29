@@ -747,6 +747,7 @@ const MANAGER: readonly Notice[] = [
     text: "Il arrive d'un autre de vos restaurants. Ajoutez-le à votre planning. La notification dit si une déclaration d'embauche est à faire avant son premier jour.",
     guide: "faire-le-planning",
     from: `${S}team/mutation-alertes.ts`,
+    courant: true,
   },
   {
     titles: ["quitte votre équipe"],
@@ -754,6 +755,7 @@ const MANAGER: readonly Notice[] = [
     text: "Il passe dans un autre de vos restaurants. La notification dit combien de services il lui restait : donnez-les à quelqu'un d'autre.",
     guide: "faire-le-planning",
     from: `${S}team/mutation-alertes.ts`,
+    courant: true,
   },
   {
     titles: ["Document signé par"],
@@ -841,6 +843,7 @@ const MANAGER: readonly Notice[] = [
     text: "Un appareil indispensable ne marche plus. Ouvrez la panne : le numéro du dépanneur est dedans s'il est noté. Ensuite, touchez « Prendre en charge » pour que l'équipe le sache.",
     guide: "appeler-le-depanneur",
     from: `${S}compliance/maintenance-signalements.ts`,
+    courant: true,
   },
   {
     titles: ["Petite panne"],
@@ -987,6 +990,7 @@ const MANAGER: readonly Notice[] = [
     text: "Un membre de l'équipe a noté un problème d'hygiène. Allez voir, puis écrivez ce qui a été fait.",
     guide: "traiter-une-action-corrective",
     from: `${S}haccp/haccp-corrective.ts`,
+    courant: true,
   },
   {
     titles: ["Action refusée"],
@@ -994,6 +998,7 @@ const MANAGER: readonly Notice[] = [
     text: "Votre responsable trouve que ce qui a été fait ne suffit pas. La notification dit pourquoi : corrigez, puis proposez de nouveau.",
     guide: "traiter-une-action-corrective",
     from: `${S}haccp/haccp-corrective.ts`,
+    courant: true,
   },
   {
     titles: ["Rappel fournisseur"],
@@ -1358,6 +1363,7 @@ const MANAGER: readonly Notice[] = [
     text: "Prenez rendez-vous avec la médecine du travail. La page RH dit pour qui : le nom n'est pas écrit dans la notification, pour rester discret.",
     guide: "suivre-les-visites-medicales",
     from: "src/lib/team/rh-deadlines.ts",
+    courant: true,
   },
   {
     titles: ["échéances RH"],
@@ -1413,7 +1419,7 @@ const MANAGER: readonly Notice[] = [
     from: "src/lib/administratif/echeances.ts",
   },
   {
-    titles: ["HACCP : tout est fait la semaine dernière", "HACCP : votre semaine", "fait la semaine dernière"],
+    titles: ["HACCP : tout est fait la semaine dernière", "HACCP : votre semaine", "HACCP … fait la semaine dernière"],
     label: "Résumé HACCP du lundi",
     text: "Il compare ce qui devait être noté la semaine passée et ce qui l'a été. Moins de 100 % ? Ouvrez-le pour voir quels jours et quels relevés manquent.",
     guide: "retrouver-danciens-releves",
@@ -1451,13 +1457,15 @@ function quotes(asked: string, title: string): boolean {
 }
 
 const RECEIVED =
-  / (?:notif\w*|alerte|e mail|email|mail|message|recu|recue|recoi\w*|cloche|sonne|veut dire|signifie|pourquoi|c est quoi) /;
+  / (?:notif\w*|alerte|e mail|email|mail|message|recu|recue|recoi\w*|cloche|sonne|veut dire|signifie|c est quoi) /;
+/** « Je n'ai pas reçu ma livraison » parle de la chose, pas d'un message. */
+const NOT_RECEIVED = / (?:pas|jamais|rien) (?:encore )?(?:recu\w*|recoi\w*) /;
 
 /** Ce que veut dire la notification recopiée, et quoi faire ; `null` si la question parle d'autre chose. */
 export function noticeAsked(written: string, notices: readonly Notice[] = NOTICES): StatesAsked | null {
   const asked = ` ${searchKey(written)} `;
   if (/^ (?:comment|je veu[tx]?|ou) /.test(asked)) return null;
-  const pasted = written.includes(":") || RECEIVED.test(asked);
+  const pasted = written.includes(":") || (RECEIVED.test(asked) && !NOT_RECEIVED.test(asked));
   // Le titre le plus long l'emporte : « Demande d'absence refusée » avant « Demande d'absence ».
   const length = (x: Notice) => Math.max(0, ...x.titles.filter((t) => quotes(asked, t)).map((t) => t.length));
   const n = notices.filter((x) => (pasted || !x.courant) && length(x) > 0).toSorted((a, b) => length(b) - length(a))[0];

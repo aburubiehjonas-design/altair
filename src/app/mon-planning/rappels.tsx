@@ -2,11 +2,18 @@
 import Link from "next/link";
 import { ChevronRight, ListChecks, PenLine } from "lucide-react";
 import type { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import type { LongLeave } from "@/lib/team/long-leave";
+import { absenceLabel } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 import { cn } from "@/components/ui/cn";
 import type { myPendingSignatures } from "@/lib/services/team/planning-signatures-salarie";
 import type { myQuizStatus } from "@/lib/services/administratif/administratif-qcm";
 import { fmtMark } from "@/lib/administratif/sales-steps";
+
+const longDay = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`)
+    .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    .replace(/ 1 /, " 1er ");
 
 /** Après minuit, le service d'hier soir encore en cours. */
 export function ServiceEnCours({ night }: { night: Awaited<ReturnType<typeof myPlanningWeek>>["shifts"][number] }) {
@@ -23,9 +30,6 @@ export function ServiceEnCours({ night }: { night: Awaited<ReturnType<typeof myP
 
 /** Invité avant son arrivée : la date de début, et le chemin vers cette semaine-là (tour 153). */
 export function ArriveeProchaine({ day }: { day: string }) {
-  const label = new Date(`${day}T12:00:00Z`)
-    .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
-    .replace(/ 1 /, " 1er ");
   return (
     <Link
       href={`/mon-planning?date=${day}`}
@@ -33,8 +37,41 @@ export function ArriveeProchaine({ day }: { day: string }) {
       data-arrivee
     >
       <span>
-        <span className="block font-semibold text-fg">Vous commencez le {label}</span>
+        <span className="block font-semibold text-fg">Vous commencez le {longDay(day)}</span>
         <span className="block text-xs text-muted">Voir cette semaine-là</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+    </Link>
+  );
+}
+
+/** Arrêt, maternité… : jusqu'à quand, et le jour de reprise, même dans des semaines pas encore publiées (tour 188). */
+export function LongueAbsence({ leave }: { leave: LongLeave }) {
+  return (
+    <div className="mb-3 rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm shadow-xs" data-longue-absence>
+      <p className="font-semibold text-fg">
+        {absenceLabel(leave.kind)} jusqu&apos;au {longDay(leave.to)}
+      </p>
+      <p className="text-xs text-muted">
+        Reprise prévue le {longDay(leave.returnOn)}. Une autre date ? Prévenez votre responsable.
+      </p>
+    </div>
+  );
+}
+
+/** Dernière semaine : l'accès se ferme le lendemain, ses fiches de paie avec (tour 186). */
+export function DernierJour({ day, today }: { day: string; today: string }) {
+  return (
+    <Link
+      href="/mon-planning/documents"
+      className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm"
+      data-dernier-jour
+    >
+      <span>
+        <span className="block font-semibold text-fg">
+          {day < today ? "Votre accès se ferme aujourd'hui" : `Votre dernier jour : ${longDay(day)}`}
+        </span>
+        <span className="block text-xs text-muted">Téléchargez vos fiches de paie et vos documents</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
     </Link>

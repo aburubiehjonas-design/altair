@@ -106,6 +106,46 @@ describe("compte du Club", () => {
     expect(s).toMatchObject({ created: 0, updated: 0, cancelled: 0, unchanged: 2 });
   });
 
+  it("mot de passe refusé : le compte qui marchait reste, un premier compte n'est pas dit relié (C04-417)", async () => {
+    const { ClubLoginError } = await import("@/lib/integrations/club-groupes");
+    const refus: ClubReader = {
+      read: async () => {
+        throw new ClubLoginError("Le Club refuse l'identifiant ou le mot de passe : reliez de nouveau le compte.");
+      },
+    };
+    const IC = schema.integrationConnections;
+    const lire = async (id: string) =>
+      (
+        await db
+          .select()
+          .from(IC)
+          .where(and(eq(IC.provider, "club_groupes"), eq(IC.establishmentId, id)))
+      )[0];
+    const avant = await lire(est);
+    const faux = { login: "resto", password: "faute-de-frappe" };
+    await expect(connectClub(A.ctx, est, faux, new Date("2026-12-15T10:22:00Z"), db, refus)).rejects.toThrow(
+      /Le compte déjà relié reste en place/,
+    );
+    const { updatedAt: _a, ...garde } = (await lire(est))! as Record<string, unknown>;
+    const { updatedAt: _b, ...voulu } = avant! as Record<string, unknown>;
+    expect(garde).toEqual(voulu);
+    const co = await createCompany(A.ctx, { legalName: "Second SAS" });
+    const autre = (await createEstablishment(A.ctx, { companyId: co.id, name: "Second" })).id;
+    await expect(connectClub(A.ctx, autre, faux, new Date("2026-12-15T10:23:00Z"), db, refus)).rejects.toThrow(
+      /Rien n'a été relié/,
+    );
+    expect(await getClubConnection(A.ctx, autre)).toMatchObject({
+      connected: false,
+      hasSecret: false,
+      lastError: null,
+    });
+    // Site du Club en panne : l'identifiant reste, il sera relu tout seul.
+    const panne: ClubReader = { read: async () => Promise.reject(new Error("panne")) };
+    await expect(connectClub(A.ctx, autre, faux, new Date("2026-12-15T10:24:00Z"), db, panne)).rejects.toThrow();
+    expect(await getClubConnection(A.ctx, autre)).toMatchObject({ connected: true, hasSecret: true });
+    await disconnectClub(A.ctx, autre);
+  });
+
   it("un groupe sans fiche dit pourquoi : motif de la dernière lecture, heure de lecture", async () => {
     const { CLUB_PDF_ABSENT } = await import("@/lib/integrations/club-groupes");
     const absent: ClubReader = {

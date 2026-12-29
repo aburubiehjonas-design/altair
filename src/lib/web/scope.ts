@@ -73,7 +73,7 @@ export function parseScope(
     if (!isCalendarDay(period.from) || !isCalendarDay(period.to)) throw new Error("Année hors limites");
     if (daysInPeriod(period) > MAX_PERIOD_DAYS) throw new Error("Période limitée à 3 ans.");
   } catch (e) {
-    error = `Période invalide : ${(e as Error).message}. Période par défaut appliquée.`;
+    error = `Période invalide : ${(e as Error).message.replace(/\.$/, "")}. Période par défaut appliquée.`;
     period = def;
   }
   const raw = one("e");

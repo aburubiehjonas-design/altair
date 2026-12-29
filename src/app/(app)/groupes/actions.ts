@@ -29,6 +29,8 @@ export async function connectClubAction(_p: FormState, f: FormData): Promise<For
   try {
     r = await connectClub(s.ctx, str(f, "establishmentId"), { login: str(f, "login"), password: str(f, "password") });
   } catch (e) {
+    // Site du Club en panne : l'identifiant est gardé, la page doit le montrer relié.
+    revalidate();
     return fail(e);
   }
   revalidate();

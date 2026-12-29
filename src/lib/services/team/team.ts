@@ -24,6 +24,7 @@ import {
   contractSchema,
   type EmployeeInput,
   type ContractInput,
+  checkFicheContact,
   employeeSchema,
   TeamError,
   NEXT_DUE_REFUSED,
@@ -77,6 +78,7 @@ export async function createEmployee(
 ) {
   assertPermission(ctx, "team.manage");
   const data = employeeSchema.parse(input);
+  checkFicheContact(data);
   const contract = input.contract ? contractSchema.parse(input.contract) : null;
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if ((data.socialSecurity || data.iban) && !hasPermission(ctx, "team.sensitive"))
@@ -191,6 +193,7 @@ export async function updateEmployee(
     const [before] = await tx.select().from(schema.employees).where(eq(schema.employees.id, id)).for("no key update");
     if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
     const data = employeeSchema.parse(fusionner(input, before as Partial<EmployeeInput>, inchanges));
+    checkFicheContact(data, before);
     await requireEstablishment(ctx, data.establishmentId, tx as unknown as DB);
     // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
     const sensitive = seesHrSensitive(ctx);
