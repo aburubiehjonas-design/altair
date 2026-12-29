@@ -3,6 +3,7 @@
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
 import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { connu } from "@/lib/format/dictionnaire";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -106,8 +107,8 @@ const PERIODE_D_AVANT = {
 const nomDe = (p: PeriodeLue) => `${p.nature === "annee" ? "l'" : ""}${periodeTexte(p.entiere)}`;
 /** La semaine, le mois ou l'année d'avant une période en cours, avec la phrase qui l'annonce. */
 export function periodeDAvant(d: Demande, p: PeriodeLue, rien: string): { periode: PeriodeLue; phrase: string } | null {
-  if (!p.enCours || !(p.nature in PERIODE_D_AVANT)) return null;
-  const avant = lirePeriode(PERIODE_D_AVANT[p.nature as keyof typeof PERIODE_D_AVANT], d.today);
+  if (!p.enCours || !connu(PERIODE_D_AVANT, p.nature)) return null;
+  const avant = lirePeriode(PERIODE_D_AVANT[p.nature], d.today);
   const semaine = p.nature === "semaine";
   return avant
     ? {
