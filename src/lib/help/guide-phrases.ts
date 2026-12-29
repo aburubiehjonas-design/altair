@@ -380,7 +380,7 @@ const PHRASES: Record<string, string> = {
   "enregistrer-des-horaires-types":
     "toujours les mêmes horaires | copier la semaine dernière | créer un modèle de semaine | coupure midi et soir | créer un modèle de shift | horaires du midi et du soir | semaine type | raccourci pour les horaires | service coupé",
   "faire-proposer-le-planning":
-    "combien de serveurs pour samedi | combien de personnes en salle ce week-end | que le planning se fasse tout seul | remplir la semaine automatiquement | planning automatique | altair fait le planning à ma place | générer les horaires | je n'ai pas le temps de faire le planning | combien de personnes il me faut samedi",
+    "j'arrive pas à finir le planning | je n'arrive pas à finir mon planning | combien de serveurs pour samedi | combien de personnes en salle ce week-end | que le planning se fasse tout seul | remplir la semaine automatiquement | planning automatique | altair fait le planning à ma place | générer les horaires | je n'ai pas le temps de faire le planning | combien de personnes il me faut samedi",
   "deposer-ses-modeles-de-contrat":
     "utiliser le contrat de mon avocat | mettre mon propre contrat type | mon avocat a fait un contrat | utiliser mon contrat word | importer un modèle | contrat type du restaurant | mon propre contrat de travail",
   "reprendre-un-ancien-salarie":
