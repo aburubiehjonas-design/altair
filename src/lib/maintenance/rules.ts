@@ -316,3 +316,18 @@ export function pdfAmounts(kept: Totals, read: unknown): "lus" | { ht: string | 
     ? "lus"
     : { ht: r.totalHt ?? null, ttc: r.totalTtc ?? null };
 }
+
+type Suivi = { status: string; retired: boolean; reportedAt: Date; resolvedAt: Date | null };
+/** Date qui classe une panne passée : sa réparation, sinon son signalement. */
+export const lastDate = (i: Suivi) => (i.status === "resolu" && i.resolvedAt ? i.resolvedAt : i.reportedAt).getTime();
+/**
+ * Où en est une panne, avec sa vraie date. « Réparée · le … » donnait la date du signalement : une panne réparée trois
+ * semaines après semblait l'avoir été le jour même (C06-438).
+ */
+export function issueLine(i: Suivi, date: (d: Date) => string, taken?: string) {
+  if (i.status === "resolu") return i.resolvedAt ? `Réparée le ${date(i.resolvedAt)}` : "Réparée";
+  const when = `signalée le ${date(i.reportedAt)}`;
+  if (i.retired) return `Équipement retiré · ${when}`;
+  if (i.status === "en_cours") return `Prise en charge${taken ? ` par ${taken}` : ""} · ${when}`;
+  return `S${when.slice(1)}`;
+}

@@ -149,6 +149,15 @@ export function phoneNext(
 }
 
 /**
+ * Suite proposée après un pointage encore gardé sur le téléphone. Gardé la veille et resté ouvert (coupure jusqu'au lendemain,
+ * départ oublié) : l'arrivée du matin est proposée en plus (tour 24). `today` : journée de service en cours.
+ */
+export function nextAfterKept(kept: { kind: ClockKind; at: string }, today: string): ClockKind[] {
+  const next = allowedNext(kept.kind);
+  return kept.kind !== "out" && serviceDay(new Date(kept.at)) < today ? [...next, "in"] : next;
+}
+
+/**
  * Pointages faits sans réseau qui répètent ce qui est déjà pointé (tour 155) : une arrivée gardée sur le téléphone alors que la
  * borne avait la sienne. Acceptés avec les autres, ils ouvraient une période sans fin et la journée perdait ses heures.
  * `events` : la journée d'un salarié dans un restaurant, sans les pointages annulés. Rien n'est annulé d'office : le

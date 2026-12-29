@@ -128,8 +128,8 @@ function Sources({ st, est }: { st: Reglages; est: Etablissement }) {
       </CardTitle>
       <div className="grid gap-2 lg:grid-cols-2">
         <label className={check}>
-          <input type="checkbox" name="srcHours" defaultChecked={st.srcHours} className="h-5 w-5" /> Fermetures et
-          horaires modifiés (Réservations)
+          <input type="checkbox" name="srcHours" defaultChecked={st.srcHours} className="h-5 w-5" /> Fermetures
+          exceptionnelles (HACCP, réservations, fiche Google)
         </label>
         <label className={check}>
           <input type="checkbox" name="srcBestSellers" defaultChecked={st.srcBestSellers} className="h-5 w-5" /> Plats
@@ -166,10 +166,10 @@ function Sources({ st, est }: { st: Reglages; est: Etablissement }) {
   );
 }
 
-function BoutonEtLangue({ st }: { st: Reglages }) {
+export function BoutonEtLangue({ st }: { st: Reglages }) {
   return (
     <Card>
-      <CardTitle>Bouton et langue</CardTitle>
+      <CardTitle>{st.state.aiReady ? "Bouton et langue" : "Bouton"}</CardTitle>
       <div className="group/bouton grid gap-3 lg:grid-cols-3">
         <div>
           <Label htmlFor="defaultCtaType">Bouton d&apos;action par défaut</Label>
@@ -197,16 +197,18 @@ function BoutonEtLangue({ st }: { st: Reglages }) {
           />
           {st.bookingUrl && <p className="mt-1 text-xs text-muted">Lien de réservation ALTAIR : {st.bookingUrl}</p>}
         </div>
-        <div>
-          <Label htmlFor="language">Langue</Label>
-          <Select id="language" name="language" defaultValue={st.language}>
-            <option value="fr">Français</option>
-            <option value="en">Anglais</option>
-          </Select>
-          {!st.state.aiReady && (
-            <p className="mt-1 text-xs text-muted">Sans clé d&apos;IA, les textes préparés sont en français.</p>
-          )}
-        </div>
+        {/* Sans écriture par IA, tout est préparé en français : le choix ne changeait rien (C07-258). La valeur enregistrée est gardée. */}
+        {st.state.aiReady ? (
+          <div>
+            <Label htmlFor="language">Langue</Label>
+            <Select id="language" name="language" defaultValue={st.language}>
+              <option value="fr">Français</option>
+              <option value="en">Anglais</option>
+            </Select>
+          </div>
+        ) : (
+          <input type="hidden" name="language" value={st.language} />
+        )}
       </div>
     </Card>
   );
@@ -237,7 +239,7 @@ export function PublicationAuto({ st, est, manage }: { st: Reglages; est: Etabli
   return (
     <div className="mt-6" data-gpost-autopublish>
       <Card>
-        <CardTitle hint="Désactivée par défaut. Une actualité avec un mot interdit n'est jamais publiée ; l'arrêt d'urgence des automatisations suspend tout.">
+        <CardTitle hint="Désactivée par défaut. Une actualité avec un mot interdit n'est jamais publiée.">
           Publication automatique sur Google
         </CardTitle>
         <div className="mb-3 flex items-center gap-2">

@@ -96,7 +96,9 @@ export function poolLimits(env: Record<string, string | undefined> = process.env
     // Base sur SSD et tenue en mémoire : aller chercher une ligne au hasard y coûte à peine plus que lire à la suite (4 par
     // défaut, prévu pour un disque à plateaux). Avec 4, PostgreSQL relisait toutes les lignes de l'entreprise pour compter
     // celles de chaque commande (C12-339, 15 % de temps de base en moins sur 11 pages).
-    options: "-c random_page_cost=1.1",
+    // Compilation à la volée (JIT) coupée, comme sur le serveur de production (PERF-18) : le règlement des alertes, une seule
+    // grosse requête, passait de 40 ms à 10 s quand PostgreSQL la compilait, et faisait échouer les essais au hasard.
+    options: "-c random_page_cost=1.1 -c jit=off",
     statement_timeout: statementTimeout,
     idle_in_transaction_session_timeout: 60_000,
     connectionTimeoutMillis: 15_000,

@@ -15,7 +15,7 @@ import { Correspondances } from "./correspondances";
 import { CarteFamilles } from "./familles";
 import { HorairesDuRestaurant } from "./horaires-service";
 
-export const metadata: Metadata = { title: "Réglages des ventes" };
+export const metadata: Metadata = { title: "Familles et services" };
 
 export default async function SalesSettingsPage({
   searchParams,
@@ -36,7 +36,7 @@ export default async function SalesSettingsPage({
     <>
       <PageHeader
         eyebrow="ALTAIR Ventes"
-        title="Réglages des ventes"
+        title="Familles et services"
         description="Vos familles de produits et vos horaires de service. Ils servent à lire toutes vos ventes, même passées : aucune vente n'est modifiée, et chaque changement est noté au journal."
       />
       {!canEdit && <Alert tone="info" title="Votre rôle permet la consultation des réglages, pas leur modification." />}

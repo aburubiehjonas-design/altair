@@ -76,7 +76,7 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
         team: "Salle",
         firstName: "Noé",
         birthName: "Exemple",
-        contract: { ...cdd, startDate: "2025-01-06", endDate: "2199-01-31" },
+        contract: { ...cdd, startDate: "2025-01-06", endDate: "2030-01-05" },
       })
     ).id;
     const archived = async () =>

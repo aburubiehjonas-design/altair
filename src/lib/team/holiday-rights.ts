@@ -205,9 +205,10 @@ export function nightYear(input: {
   contracts: readonly RightsContract[];
   absences: readonly RightsAbsence[];
   today: string;
+  /** Une autre année que celle de `today` : l'an passé, encore utile en janvier (tour 191). */ year?: number;
 }): NightYear {
   const { contracts, absences, today } = input;
-  const year = Number(today.slice(0, 4));
+  const year = input.year ?? Number(today.slice(0, 4));
   const days = input.days.filter((d) => d.date.slice(0, 4) === String(year) && d.minutes > 0);
   const nightMin = days.reduce((n, d) => n + d.nightMin, 0);
   const byHours = nightMin >= NIGHT_WORKER_YEAR_MIN;

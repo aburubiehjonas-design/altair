@@ -28,9 +28,38 @@ const ENVOIS: readonly { pack: PackCode | null; titre: string; texte: string }[]
     titre: "Fournisseurs",
     texte: "vos bons de commande, demandes de prix et demandes d'avoir.",
   },
+  {
+    pack: "marketing",
+    titre: "Clients",
+    texte: "la newsletter, les confirmations de réservation et les cartes de fidélité.",
+  },
+  {
+    pack: "finance",
+    titre: "Factures payées",
+    texte: "le fournisseur est prévenu de votre paiement, si vous l'avez activé dans À payer.",
+  },
 ];
 
 export const envoisDe = (view: ModuleView) => ENVOIS.filter((e) => e.pack === null || view.packs.includes(e.pack));
+
+const liste = (mots: readonly string[]) => new Intl.ListFormat("fr").format(mots);
+
+/** Ce que la boîte ALTAIR envoie à la place du restaurant tant qu'il n'a pas relié la sienne, selon les modules pris. */
+export const envoisDeSecours = (view: ModuleView): string =>
+  liste([
+    "invitations",
+    ...(view.packs.includes("rh") ? ["plannings", "documents et périodes à signer"] : []),
+    ...(view.packs.includes("achats") ? ["bons de commande"] : []),
+  ]);
+
+/**
+ * Ce qui ne part jamais de la boîte ALTAIR (C07-256) : l'aide disait « rien n'est bloqué », alors qu'une confirmation de
+ * réservation n'arrivait pas au client. null quand aucun module pris n'en envoie.
+ */
+export const attendentVotreBoite = (view: ModuleView): string | null =>
+  view.packs.includes("marketing")
+    ? "La newsletter, les confirmations de réservation et les cartes de fidélité, elles, ne partent que de votre boîte."
+    : null;
 
 /** Usages de la boîte, en quelques mots : ligne « Boîte Gmail d'envoi » de Réglages › Connexions. */
 export function gmailHint(view: ModuleView): string {
@@ -38,7 +67,8 @@ export function gmailHint(view: ModuleView): string {
     "invitations",
     ...(view.packs.includes("rh") ? ["plannings"] : []),
     ...(view.packs.includes("achats") ? ["commandes"] : []),
+    ...(view.packs.includes("marketing") ? ["newsletter"] : []),
   ];
-  const liste = quoi.length > 1 ? `${quoi.slice(0, -1).join(", ")} et ${quoi.at(-1)}` : quoi[0]!;
-  return `${liste[0]!.toUpperCase()}${liste.slice(1)}, depuis votre adresse`;
+  const phrase = liste(quoi);
+  return `${phrase[0]!.toUpperCase()}${phrase.slice(1)}, depuis votre adresse`;
 }

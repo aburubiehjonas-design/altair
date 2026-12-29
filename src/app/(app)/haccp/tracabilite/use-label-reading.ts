@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { afterReading } from "@/lib/haccp/lecture-etiquette";
 import { readTraceLabelAction } from "../actions";
 
-export type LabelRead = "idle" | "busy" | "found" | "none";
+export type LabelRead = "idle" | "busy" | "found" | "none" | "perdu";
 
 export function useLabelReading({
   usage,
@@ -63,7 +63,8 @@ export function useLabelReading({
       setPrintedDlc(scannedDlc.current ?? r.dlc ?? null);
       setRead(r.lot || r.dlc ? "found" : "none");
     } catch {
-      if (mine === turn.current) setRead("none");
+      // Réseau ou serveur coupé : la photo n'a pas été lue, elle n'est pas « illisible » pour autant (tour 228).
+      if (mine === turn.current) setRead("perdu");
     }
   };
   /** Code scanné sur le carton : remplit les champs vides ou remplis par la photo, jamais ce que l'équipe a tapé. */

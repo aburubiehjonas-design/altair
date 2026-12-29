@@ -83,6 +83,12 @@ const LIEUX_DITS = [
   // « Le café gagne combien par mois », « combien gagne le café » : une adresse gagne ou vend, un café se vend.
   /^(?:et )?(?:le|la|l) ([a-z]{4,}) (?=(?:gagne|perd|vend|fait|marche)(?: t (?:il|elle))? (?:combien|comment|bien|quel))/,
   /^combien (?:gagne|perd|vend|fait) (?:le|la|l) ([a-z]{4,})(?= |$)/,
+  // « Le café a progressé cette année ? », « combien le café doit faire par jour ? », « le café a combien en banque ? ».
+  /^(?:est ce que )?(?:le|la|l) ([a-z]{4,}) (?=(?:a (?:progresse|recule)|progresse|recule|est en (?:hausse|baisse)) ?(?:cette annee|ce mois ci|ce trimestre|par rapport .*|depuis .*)?$)/,
+  /^(?:est ce que )?(?:le|la|l) ([a-z]{4,}) (?=a (?:combien (?:en|a la|sur le) (?:banque|compte)|(?:de l |assez d )argent))/,
+  /^combien (?:le|la|l) ([a-z]{4,}) (?=(?:doit|devrait) (?:faire|vendre|gagner|encaisser)(?= |$))/,
+  /^(?:quel est )?(?:le |la )?(?:meilleure?|pire|plus (?:gros|mauvais|calme|fort)) (?:jour|mois|semaine|service|journee) (?:du|de la|de l) ([a-z]{4,})(?= |$)/,
+  /^(?:les |mes )?factures (?:du|de la|de l) ([a-z]{4,})(?=$| (?:ce|cette|le mois|la semaine|en|depuis|a payer|impayees?|en retard))/,
   /(?<= |^)(?:sans|hors|sauf|hormis|excepte)(?: compter)? (?:le|la|l) ([a-z]{4,})(?=$| (?:en|hier|avant|aujourd|ce|cet|cette|la|le|l|de|du|au|sur|depuis|pendant|entre|combien|c|\d+|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
   /(?<= |^)(?:masse salariale|resultats?|benefices?|personnel|couverts?|charges|restaurants?|planning) (?:\w+ ){0,3}(?:sans|hors|sauf|hormis|excepte) (?:(?:le|la|l) )?([a-z]{4,})(?= |$)/,
   /(?<= |^)(?:parts?|poids|pourcentages?|%) (?:du ca |du chiffre )?(?:du|de la|de l|fait la|fait le|represente la|represente le) ([a-z]{4,})(?= |$)/,
@@ -108,9 +114,17 @@ function nomEntier(texte: string, sites: readonly { name: string }[]): string {
   return texte;
 }
 
-/** « Le café gagne plus que la brasserie ? » : leurs résultats côte à côte, sinon leurs ventes. */
+const MOMENT_FINAL =
+  / ((?:les? (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?|ce mois ci|cette (?:semaine|annee)|hier|(?:le mois|la semaine|l annee) derniere?|en [a-z]+))$/;
+/** « Le café gagne plus que la brasserie ? » : leurs résultats côte à côte, sinon leurs ventes, au moment demandé. */
 const coteACote = (texte: string) =>
-  `${/(?<= )(?:rentable|argent|benefices?|gagne|rapporte)(?= )/.test(texte) ? "resultat" : "ca"} par restaurant`;
+  [
+    /(?<= )(?:rentable|argent|benefices?|gagne|rapporte)(?= )/.test(texte) ? "resultat" : "ca",
+    MOMENT_FINAL.exec(texte)?.[1],
+    "par restaurant",
+  ]
+    .filter(Boolean)
+    .join(" ");
 /** « CA du café contre la brasserie » : chaque adresse nommée, l'une à côté de l'autre. */
 function chacunDesDeux(texte: string, deux: { id: string; nom: string }[]) {
   if (
@@ -152,7 +166,7 @@ const lieuDit = (texte: string) =>
 /** « Le café est-il plus rentable que la brasserie ? » : les deux adresses, quand chaque mot n'en désigne qu'une. */
 function faceAFace(texte: string, portent: (dit: string) => { s: { id: string } }[]) {
   const [, un, deuxieme] =
-    /^(?:est ce que )?(?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
+    /^(?:est ce que )?(?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?)(?: (?:(?:le|les) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?|ce mois ci|cette (?:semaine|annee)|hier|(?:le mois|la semaine|l annee) derniere?|en [a-z]+))?$/.exec(
       texte,
     ) ?? [];
   const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];

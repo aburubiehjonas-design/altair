@@ -18,6 +18,7 @@ export const MAIL_KIND_LABEL: Record<string, string> = {
   devis: "Devis",
   devis_accepte: "Devis accepté",
   devis_refuse: "Devis refusé",
+  document_dossier: "Document envoyé à un salarié",
   dossier_controle_lien: "Dossier de contrôle",
   echange_shift: "Échange de shift (fonction retirée)",
   fin_acces: "Accès fermé après un départ",

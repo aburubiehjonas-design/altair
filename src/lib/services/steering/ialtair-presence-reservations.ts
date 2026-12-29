@@ -6,7 +6,7 @@ import { pluriel, accord } from "@/lib/format/pluriel";
 import { nomReserve, serviceDemande, momentDemande } from "@/lib/ialtair/precision";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomJour, lirePeriode, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
-import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
+import { COUNTED_STATUSES, sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
@@ -86,6 +86,71 @@ async function reservationsParJour(d: Demande) {
       : {}),
   });
 }
+/** Les mots qui nomment l'origine notée sur une réservation. */
+const ORIGINES: readonly (readonly [RegExp, string])[] = [
+  [/(?<= |^)(?:the ?fork|la ?fourchette)(?= |$)/, "thefork"],
+  [/(?<= |^)open ?table(?= |$)/, "opentable"],
+  [/(?<= |^)digichef(?= |$)/, "digichef"],
+  [/(?<= |^)(?:par|via|sur|depuis|avec|de) google(?= |$)/, "google"],
+  [/(?<= |^)(?:par|au) telephone(?= |$)/, "telephone"],
+  [/(?<= |^)(?:par|via|sur|depuis) (?:le |mon |notre )?site(?: internet| web)?(?= |$)/, "site"],
+];
+const origineDite = (texte: string) => ORIGINES.find(([mot]) => mot.test(texte))?.[1] ?? null;
+
+/** « D'où viennent mes réservations ? », « combien par TheFork ? » : l'origine notée sur chacune. */
+async function reservationsParOrigine(d: Demande, origine: string | null) {
+  const lue = d.periode ?? { ...lirePeriode("ce mois ci", d.today)!, parDefaut: true };
+  const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
+  const R = schema.reservations;
+  const lues = await db
+    .select({ source: R.source, covers: R.covers })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, d.ctx.organizationId),
+        inArray(
+          R.establishmentId,
+          lus(d).map((s) => s.id),
+        ),
+        between(R.day, p.entiere.from, p.entiere.to),
+        inArray(R.status, [...COUNTED_STATUSES]),
+      ),
+    );
+  const groupes = [...new Set(lues.map((r) => r.source))]
+    .map((s) => {
+      const xs = lues.filter((r) => r.source === s);
+      return { code: s, nom: sourceLabel(s), n: xs.length, couverts: xs.reduce((t, r) => t + r.covers, 0) };
+    })
+    .sort((a, b) => b.n - a.n);
+  const voulu = groupes.find((g) => g.code === origine);
+  const total = pluriel(lues.length, "réservation");
+  return blocChiffres("reservations", d, p, {
+    titre: "Origine des réservations",
+    texte: !lues.length
+      ? "Aucune réservation enregistrée dans ALTAIR sur cette période."
+      : origine
+        ? `${sourceLabel(origine)} : ${pluriel(voulu?.n ?? 0, "réservation")}${voulu ? ` pour ${pluriel(voulu.couverts, "couvert")}` : ""}, sur ${total}.`
+        : `${groupes[0]!.nom} vient en tête : ${pluriel(groupes[0]!.n, "réservation")} sur ${lues.length}.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: ["Réservations enregistrées dans ALTAIR"],
+    ...(lues.length
+      ? {
+          tableau: {
+            colonnes: ["Origine", "Réservations", "Couverts"],
+            nombres: [1, 2],
+            lignes: groupes.map((g) => [g.nom, String(g.n), String(g.couverts)]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "C'est l'origine notée sur la réservation. Sans choix à la saisie, ALTAIR note « Téléphone ».",
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/reservations-google", "Voir les réservations")],
+  });
+}
+
 /** Ce que la question cherche : un nom, les annulations, les tables non venues ou les groupes, et sur quels jours. */
 function reservationsVisees(d: Demande) {
   // « La réservation de Dupont » : son nom est cherché, sur les 90 jours à venir si aucun jour n'est dit.
@@ -167,15 +232,26 @@ async function clubAttendu(d: Demande, { groupes, mini, p }: Visees, service: st
 /** Midi ou soir, quand la question le dit. */
 const serviceVoulu = (texte: string) => serviceDemande(texte) ?? (momentDemande(texte) === "soir" ? "soir" : null);
 
+const LA_PLUS_GROSSE = /(?<= |^)(?:plus (?:gros(?:se)?s?|grande?s?)|combien .* au plus)(?= |$)/;
+/** « La première arrive à quelle heure ? », « la plus grosse table » : cette réservation d'abord. */
+const enTete = (texte: string, r: { day: string; time: string; covers: number }) => {
+  const dite = `${frDate(r.day)} à ${r.time.slice(0, 5)}`;
+  if (/(?<= |^)premiere reservation(?= |$)/.test(texte))
+    return `La première arrive le ${dite}, pour ${pluriel(r.covers, "couvert")}. `;
+  return LA_PLUS_GROSSE.test(texte) ? `La plus grosse : ${pluriel(r.covers, "couvert")}, le ${dite}. ` : "";
+};
+
 export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
   await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
   if (JOUR_DES_RESERVATIONS.test(d.texte)) return reservationsParJour(d);
+  const origine = origineDite(d.texte);
+  if (origine || /(?<= |^)provenance(?= |$)/.test(d.texte)) return reservationsParOrigine(d, origine);
   const vise = reservationsVisees(d);
   const { cherche, annulees, absents, groupes, mini, p } = vise;
   // « La plus grosse réservation » : les plus grandes tables d'abord.
-  const grosse = /(?<= |^)(?:plus (?:gros(?:se)?s?|grande?s?)|combien .* au plus)(?= |$)/.test(d.texte);
+  const grosse = LA_PLUS_GROSSE.test(d.texte);
   const R = schema.reservations;
   const lues = await db
     .select({ est: R.establishmentId, day: R.day, time: R.time, covers: R.covers, name: R.name, status: R.status })
@@ -226,7 +302,7 @@ export const reservations: Reponseur = async (d) => {
     ...(exact ? { titre: `Tables de ${pluriel(parseInt(exact, 10), "couvert")}` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
+      ? `${enTete(d.texte, xs[0]!)}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
       : aucuneReservation(vise, { exact, service, sur: lues.length, enPlus, repere }),
     chiffres: [],
     certitude: xs.length && !repere ? "sure" : "partielle",

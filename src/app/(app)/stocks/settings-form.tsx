@@ -41,7 +41,7 @@ export function SettingsForm({
               {withOverstock && (
                 <th
                   className="text-left"
-                  title="Jours de couverture au-delà desquels une alerte de surstock est émise. Vide = réglage de l'établissement (Stocks › Rotation)."
+                  title="Jours de couverture au-delà desquels une alerte de surstock est émise. Vide = réglage de l'établissement, page Rotation."
                 >
                   Surstock (jours)
                 </th>

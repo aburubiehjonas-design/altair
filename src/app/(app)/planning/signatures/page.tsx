@@ -13,7 +13,9 @@ import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { leaverSheets } from "@/lib/services/team/papiers-depart";
 import { sendForSignatureAction, setSignatureAutoAction } from "./actions";
+import { SalariesPartis } from "./salaries-partis";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Envoyer à signer" };
@@ -75,12 +77,16 @@ export default async function SendSignaturePage({
     period === "semaine"
       ? addDays(mondayOf(today), -7)
       : periodBounds("mois", addDays(`${today.slice(0, 7)}-01`, -1)).start;
-  const { start, label, candidates } = await signatureCandidates(
-    s.ctx,
-    est.id,
-    period,
-    isDate(sp.debut) ? sp.debut : fallback,
-  );
+  const {
+    start,
+    end,
+    label,
+    candidates: all,
+  } = await signatureCandidates(s.ctx, est.id, period, isDate(sp.debut) ? sp.debut : fallback);
+  // Une personne partie n'ouvre plus Mon planning : elle signe son relevé d'heures par e-mail, dans son propre bloc (tour 189).
+  const gone = all.filter((c) => c.left && c.state.status !== "signe");
+  const candidates = all.filter((c) => !gone.includes(c));
+  const sheets = await leaverSheets(s.ctx, gone, end);
   const options: { start: string; label: string }[] = [];
   if (period === "semaine")
     for (let i = -8; i <= 2; i++) {
@@ -182,9 +188,13 @@ export default async function SendSignaturePage({
             Salariés (ceux qui ont travaillé sur la période)
           </p>
           {!candidates.length ? (
-            <EmptyState title="Personne au planning sur cette période">
-              Choisissez une autre {period === "semaine" ? "semaine" : "période"}.
-            </EmptyState>
+            gone.length ? (
+              <p className="text-sm text-muted">Toutes les personnes de cette période ont quitté l&apos;équipe.</p>
+            ) : (
+              <EmptyState title="Personne au planning sur cette période">
+                Choisissez une autre {period === "semaine" ? "semaine" : "période"}.
+              </EmptyState>
+            )
           ) : (
             <ActionForm
               key={period + start}
@@ -239,6 +249,7 @@ export default async function SendSignaturePage({
               )}
             </ActionForm>
           )}
+          <SalariesPartis sheets={sheets} />
         </div>
         <div>
           <section className="mt-6 rounded-tile border border-border bg-surface p-4 xl:mt-0" data-signature-auto>

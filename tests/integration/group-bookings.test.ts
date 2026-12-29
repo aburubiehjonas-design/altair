@@ -139,6 +139,20 @@ describe("compte du Club", () => {
       hasSecret: false,
       lastError: null,
     });
+    // Compte délié par un collègue pendant la lecture : rien n'est remis, et rien n'est dit resté en place.
+    await connectClub(A.ctx, autre, faux, new Date("2026-12-15T10:23:20Z"), db, {
+      read: async () => ({ groups: [], pdfs: [] }),
+    });
+    const delie: ClubReader = {
+      read: async (c) => {
+        await disconnectClub(A.ctx, autre);
+        return refus.read(c);
+      },
+    };
+    await expect(connectClub(A.ctx, autre, faux, new Date("2026-12-15T10:23:40Z"), db, delie)).rejects.toThrow(
+      /Rien n'a été relié/,
+    );
+    expect(await getClubConnection(A.ctx, autre)).toMatchObject({ connected: false, hasSecret: false });
     // Site du Club en panne : l'identifiant reste, il sera relu tout seul.
     const panne: ClubReader = { read: async () => Promise.reject(new Error("panne")) };
     await expect(connectClub(A.ctx, autre, faux, new Date("2026-12-15T10:24:00Z"), db, panne)).rejects.toThrow();

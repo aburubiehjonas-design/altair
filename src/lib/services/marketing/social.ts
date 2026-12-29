@@ -58,6 +58,8 @@ import {
   M,
   PHOTO_MIMES,
   SANS_DOUTE,
+  SENDING,
+  doute,
   postCols,
 } from "@/lib/services/marketing/social-commun";
 import { renderPendingImages } from "@/lib/services/marketing/social-images";
@@ -595,16 +597,19 @@ export async function approvePost(ctx: AccessContext, id: string, dbx: DB = defa
 export async function cancelPost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
   const p = await getPostRow(ctx, id, dbx);
-  const online = p.networks.some((n) => p.external[n]);
+  const online = p.networks.filter((n) => p.external[n]);
+  // En train de partir, ou réponse de Meta perdue : « Publication annulée » laissait croire que rien n'était paru (C04-422).
+  const peutEtre = p.networks.filter((n) => !p.external[n] && (p.external[doute(n)] || p.external[SENDING]?.id === n));
   await setStatus(
     ctx,
     id,
     ["a_valider", "planifie", "echec"],
-    online ? "partiel" : "annule",
+    online.length ? "partiel" : "annule",
     "social.post_cancel",
     {},
     dbx,
   );
+  return { online, peutEtre };
 }
 /** Nouvel essai après un échec, même partiel : un réseau déjà publié n'est jamais republié (compteur remis à zéro). */
 export const retryPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
