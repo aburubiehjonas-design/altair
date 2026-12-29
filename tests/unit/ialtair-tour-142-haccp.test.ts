@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { enClair } from "@/lib/ialtair/cuisine-dictee";
+import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
+import { usageDemande } from "@/lib/ialtair/usages";
+
+const clair = (q: string) => enClair(q, q) ?? q;
+const froid = (q: string) => degreAnnonce(clair(q)) ?? temperatureConseillee(clair(q));
+
+/** Tour 142 : des produits laissés dehors, tièdes ou abîmés, qui donnaient un prix, les ventes ou un départ de salarié. */
+describe("questions de cuisine, tour 142", () => {
+  it.each([
+    ["le riz est a 30 depuis une demi heure", "Température d'un plat chaud"],
+    ["le riz est a 30", "Température d'un plat chaud"],
+    ["la sauce est a 50 depuis un quart d heure", "Température d'un plat chaud"],
+    ["la sauce est a 50 depuis une heure et demie", "Température d'un plat chaud"],
+    ["la viande est restee dehors", "Un plat hors du froid"],
+    ["la viande est restee dans le camion", "Un plat hors du froid"],
+    ["j ai sorti le beurre ce matin", "Un plat hors du froid"],
+    ["buffet du brunch combien de temps", "Un plat hors du froid"],
+    ["la viande hachee est a 6 a la livraison", "Température d'un produit"],
+    ["le plat est tiede", "Température à respecter"],
+  ])("%s", (question, titre) => {
+    expect(froid(question)?.titre).toBe(titre);
+  });
+
+  it("après trois heures tiède, on jette ; une viande livrée à 6 °C est refusée", () => {
+    expect(froid("la soupe est a 45 depuis 3 heures")?.texte).toContain("jetez les plats");
+    expect(froid("la sauce est a 50 depuis un quart d heure")?.texte).not.toContain("jetez les plats");
+    expect(froid("la viande hachee est a 6 a la livraison")?.texte).toContain("Refusez le produit");
+  });
+
+  it("une moisissure ne s'enlève pas au couteau", () => {
+    expect(usageDemande(clair("la confiture est moisie on enleve le dessus"))?.titre).toBe("Un produit douteux");
+  });
+
+  it("une personne restée dehors n'est pas un plat", () => {
+    for (const q of ["le client est reste dehors", "un employe est reste dehors", "la terrasse est restee dehors"]) {
+      expect(froid(q)?.titre).not.toBe("Un plat hors du froid");
+    }
+  });
+});

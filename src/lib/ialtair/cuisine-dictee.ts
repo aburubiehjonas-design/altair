@@ -7,6 +7,47 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 142 (C01-534)
+  [
+    /^(?:j ai|on a) (?:sorti|laisse) (?:le |la |les |du |de la )(beurre|creme|lait|viande|poisson|poulet|jambon|fromage|mayonnaise|steaks?|saumon)(?: dehors)? (?:ce matin|ce midi|hier|hier soir|cette nuit|il y a \d+ ?(?:h|heures?))$/,
+    (m) => `la ${m[1]} est restee dehors`,
+  ],
+  [
+    /^(?:le )?buffet(?: du (?:brunch|matin|midi|petit dejeuner))? combien de temps$|^combien de temps (?:pour |dure )?(?:un |le )buffet$/,
+    () => "combien de temps laisser un plat dehors",
+  ],
+  [
+    /^((?:le |la |les |mon |ma |mes )(?:riz|soupe|sauce|puree|gratin|pates|plats?|blanquette|ragout|legumes|frites)(?: [a-z]+)? (?:est|sont) a [23]\d)( depuis .*)?$/,
+    (m) => `${m[1]} degres${m[2] ?? ""}`,
+  ],
+  [
+    /^(?:la |le |les |du |de la )((?:viande hachee|viande|poisson|volaille|poulet|saumon|lait|creme|surgele)s?) (?:est |sont |etait |etaient )?a ((?:moins )?\d{1,2}(?:,\d)?)(?: degres?)? a (?:la livraison|la reception|l arrivee)$/,
+    (m) => `${m[1]} a ${m[2]} degres a la livraison`,
+  ],
+  [
+    /^(?:la |le |les |l )([a-z]+(?: [a-z]+)?) (?:est |sont )?(?:restee?s?|oubliee?s?|laissee?s?) dans (?:le |la )(?:camion|camionnette|voiture|coffre)$/,
+    (m) => `la ${m[1]} est restee dehors`,
+  ],
+  [
+    /^(?:le |les |mes |l )(?:plats?|assiettes?|frites|soupe) (?:est |sont |arrive |arrivent )(?:tiedes?|froides?|froids?)$/,
+    () => "a quelle temperature servir un plat chaud",
+  ],
+  [
+    /^(?:le |les )poissons? a(?:vait)? (?:des |les )?yeux (?:ternes?|enfonces?|blancs?|voiles?|creux)$/,
+    () => "le poisson sent fort",
+  ],
+  [
+    /^(?:la |le |les |il y a des betes dans (?:la |le |les ))(farine|riz|pates|semoule|sucre)(?: (?:a|ont) des (?:betes?|vers|insectes?))$|^il y a des (?:petites )?betes dans (?:la |le |les )(farine|riz|pates|semoule|sucre)$/,
+    (m) => `il y a des insectes dans la ${m[1] ?? m[2]}`,
+  ],
+  [
+    /^(?:la |le |les |l )([a-z]+) (?:est |sont )moisie?s? (?:on |je |faut il |il faut )(?:peut |peux )?(?:enleve|enlever|retire|retirer|coupe|couper|gratte|gratter) (?:le dessus|la partie|le morceau|le bord|juste le dessus)$/,
+    (m) => `la ${m[1]} est moisie`,
+  ],
+  [
+    /^(?:on peut |je peux |peut on )garder (?:la |le |les |du |une? )(bouillon|fond|mayo|mayonnaise|sauce|soupe|creme|puree|vinaigrette)(?: maison)? (?:une semaine|\d+ jours?|deux jours|trois jours|plusieurs jours)$|^(?:la |le )(mayo|mayonnaise|sauce|creme|bouillon|vinaigrette) (?:maison )?(?:du matin|du midi) (?:pour le|le) soir$/,
+    (m) => `combien de temps se garde une ${(m[1] ?? m[2]!).replace(/^mayo$/, "mayonnaise")} maison`,
+  ],
   // Tour 141 (C01-533)
   [
     /^(?:quel est (?:le )?|c est quoi le |combien de )?temps (?:de contact|de pause|d action) (?:du|pour le|d un) (?:desinfectant|produit(?: desinfectant)?)$|^comment (?:je |on |bien )?desinfect\w+ (?:la |une |les |le |un )?(?:planches?|couteaux?|plans? de travail|surfaces?)$|^nettoyer (?:puis|ou|et) desinfecter$/,
