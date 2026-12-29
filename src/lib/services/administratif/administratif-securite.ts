@@ -31,6 +31,7 @@ import { devicesNeverChecked, notedControls, registerOverdue } from "./administr
 import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { fireLinesGone, lastAiderLeft, orphanActions } from "./administratif-partis";
+import { workChangeText } from "@/lib/services/compliance/duerp-changements";
 import { worksToNote } from "./administratif-fermetures";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
@@ -206,6 +207,17 @@ function duerpPoints(duerp: Awaited<ReturnType<typeof duerpReminders>>, establis
             duerp.accident < duerp.publishedOn!
             ? `accident arrivé avant la version du ${fr(duerp.publishedOn!)}, mais noté après`
             : `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
+  // Un seul rappel de relecture : le déménagement et l'accident passent avant (C06-402 à C06-404).
+  else if (duerp.changed.length && !duerp.old && !duerp.draft)
+    out.push({
+      key: "duerp-travail",
+      label: "Document unique (DUERP) à relire, le travail a changé",
+      detail: cutText(workChangeText(duerp.changed[0]!), 110),
       late: false,
       date: null,
       href,

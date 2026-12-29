@@ -8,6 +8,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { chooseDayMinutes, dayNightMinutes } from "@/lib/team/day-hours";
 import {
   hcrHolidays,
+  holidayCatchUpEnd,
   holidayYears,
   isNightWorker,
   NIGHT_LOOKBACK_DAYS,
@@ -18,7 +19,10 @@ import {
 import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { nightChangesVisit } from "@/lib/team/medical-visit";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
+import { myEmployee } from "@/lib/services/team/my-employee";
+import { todayParis } from "@/lib/services/team/employee-commun";
+import { allFor } from "@/lib/db/concurrency";
 
 type Contract = Pick<
   typeof schema.employeeContracts.$inferSelect,
@@ -123,6 +127,16 @@ export async function holidayRights(
   dbx: DB,
 ): Promise<Map<string, { previous: HolidayYear; current: HolidayYear }>> {
   assertPermission(ctx, "team.view");
+  return holidaysOf(ctx, contracts, absences, today, dbx);
+}
+
+async function holidaysOf(
+  ctx: AccessContext,
+  contracts: readonly Contract[],
+  absences: readonly Absence[],
+  today: string,
+  dbx: DB,
+): Promise<Map<string, { previous: HolidayYear; current: HolidayYear }>> {
   const contractsOf = byEmployee(contracts),
     absencesOf = byEmployee(absences);
   const ids = [...contractsOf.keys()];
@@ -161,6 +175,17 @@ export async function nightRights(
   dbx: DB,
 ): Promise<NightYear> {
   assertPermission(ctx, "team.view");
+  return nightsOf(ctx, employeeId, contracts, absences, today, dbx);
+}
+
+async function nightsOf(
+  ctx: AccessContext,
+  employeeId: string,
+  contracts: readonly Contract[],
+  absences: readonly Absence[],
+  today: string,
+  dbx: DB,
+): Promise<NightYear> {
   const hours = await workedDays(ctx, [employeeId], today, { from: `${today.slice(0, 4)}-01-01` }, dbx);
   return nightYear({
     days: [...(hours.get(employeeId) ?? [])].map(([date, h]) => ({ date, ...h })),
@@ -168,6 +193,62 @@ export async function nightRights(
     absences,
     today,
   });
+}
+
+export interface MyHolidayRights {
+  /** Années avec un férié travaillé : l'année en cours, et la précédente tant qu'elle se récupère. */
+  holidays: { year: number; worked: number; takenHalves: number; until: string }[];
+  /** Repos gagné par un travailleur de nuit cette année ; null pour les autres. */
+  night: { restMin: number; flat: boolean; takenHalves: number } | null;
+}
+
+/**
+ * Fériés travaillés et repos de nuit du salarié connecté (tour 169), mêmes comptes que sa fiche congés chez le responsable. Des
+ * faits, jamais « il vous reste » : ALTAIR ne sait pas ce qui a déjà été payé sur un bulletin.
+ */
+export async function myHolidayRights(
+  ctx: AccessContext,
+  opts: { today?: string } = {},
+  dbx: DB = defaultDb,
+): Promise<MyHolidayRights | null> {
+  assertPermission(ctx, "self.view");
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return null;
+  const today = opts.today ?? todayParis();
+  const C = schema.employeeContracts,
+    A = schema.planningAbsences;
+  const [contracts, absences] = await allFor(dbx, [
+    () =>
+      dbx
+        .select()
+        .from(C)
+        .where(and(eq(C.organizationId, ctx.organizationId), eq(C.employeeId, me.id))),
+    () =>
+      dbx
+        .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+        .from(A)
+        .where(
+          and(
+            eq(A.organizationId, ctx.organizationId),
+            eq(A.employeeId, me.id),
+            gte(A.date, `${Number(today.slice(0, 4)) - 1}-01-01`),
+            absenceWhileEmployed(),
+          ),
+        ),
+  ]);
+  const [all, night] = await allFor(dbx, [
+    () => holidaysOf(ctx, contracts, absences, today, dbx),
+    () => nightsOf(ctx, me.id, contracts, absences, today, dbx),
+  ]);
+  const y = all.get(me.id);
+  return {
+    holidays: [y?.current, y?.previous].flatMap((h) =>
+      h && h.worked > 0 && today <= holidayCatchUpEnd(h.year)
+        ? [{ year: h.year, worked: h.worked, takenHalves: h.takenHalves, until: holidayCatchUpEnd(h.year) }]
+        : [],
+    ),
+    night: night.nightWorker ? { restMin: night.restMin, flat: night.flat, takenHalves: night.takenHalves } : null,
+  };
 }
 
 /**
