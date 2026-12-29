@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { Search } from "lucide-react";
+import { HELP_QUESTION_MAX } from "@/lib/help/question-max";
 import { buttonClass } from "@/components/ui/primitives";
 
 /** Les langues que la recherche de l'aide comprend (`src/lib/search/autre-langue.ts`) : la personne reconnaît la sienne. */
@@ -70,7 +71,7 @@ export function HelpSearch({
             type="search"
             enterKeyHint="search"
             autoComplete="off"
-            maxLength={100}
+            maxLength={HELP_QUESTION_MAX}
             defaultValue={q}
             onChange={(e) => search(e.target.value)}
             placeholder={placeholder}
