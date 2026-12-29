@@ -44,7 +44,7 @@ import { encoreVisible, socialByHand } from "@/lib/services/marketing/deja-annon
 import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
 import { stillToApprove } from "@/lib/services/marketing/social-suivi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
-import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { activeConnection, metaLinked } from "@/lib/services/marketing/social-connexion";
 import { marketingManagers } from "@/lib/services/marketing/social-envoi";
 import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
 import { automationState } from "@/lib/services/steering/automation-state";
@@ -152,8 +152,8 @@ export async function getSocialAuto(
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const row = await settingsRow(ctx.organizationId, e.id, dbx);
   const v = valuesOf(row);
-  const [conn, state, photos, elsewhere, forced] = await Promise.all([
-    activeConnection(ctx.organizationId, e.id, dbx),
+  const [linked, state, photos, elsewhere, forced] = await Promise.all([
+    metaLinked(ctx.organizationId, e.id, dbx),
     automationState(ctx.organizationId, dbx),
     socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX),
     namesAnotherPlace(ctx.organizationId, e.id, dbx),
@@ -161,12 +161,12 @@ export async function getSocialAuto(
   ]);
   return {
     ...v,
-    linked: !!conn,
+    linked,
     paused: state.paused,
     /** Au moins une photo qu'ALTAIR peut prendre seul : celles d'un autre restaurant ne comptent pas (C21-288). */
     hasPhoto: photos.some((p) => !elsewhere(p.title)),
     /** « Part sans validation » est coché, mais plus rien ne part seul : l'auteur des réglages n'a plus accès (C04-357). Compte non relié : dit à part. */
-    approvalForced: !!conn && forced,
+    approvalForced: linked && forced,
     /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */
     next: v.enabled ? (slotsFor(rhythm(v), parisDay(now), 9).find((d) => d > now) ?? null) : null,
   };
