@@ -46,7 +46,8 @@ function detailler(xs: readonly Ligne[]): string {
     ...(jamais ? [pluriel(jamais, "jamais noté", "jamais notés")] : []),
   ].join(", ");
 }
-const phrase = (l: Ligne) => {
+const RESULTAT = /(?<= |^)(?:resultats?|(?:non )?conformes?|reserves?)(?= |$)/;
+const phrase = (l: Ligne, question: string) => {
   const suite = l.last?.nextDueOn;
   // « Qui a fait le dernier contrôle des extincteurs ? », « combien de personnes à l'exercice ? » (C06-265).
   const qui = l.last?.organism
@@ -54,9 +55,17 @@ const phrase = (l: Ligne) => {
     : l.last?.participants
       ? ` avec ${pluriel(l.last.participants, "personne")}`
       : "";
+  // Rapport rangé sans son résultat : « conforme ? » n'a pas de réponse, et la date seule laissait croire que oui (C06-430).
+  const inconnu =
+    l.kind === "controle" && l.last?.source === "document" && !l.last.result && !l.rework
+      ? " Le résultat du rapport n'est pas noté."
+      : // « Les extincteurs sont-ils conformes ? » n'avait que des dates.
+        l.last?.result && !l.rework && RESULTAT.test(question)
+        ? ` Résultat noté : ${minuscule(resultLabel(l.last.result)!)}.`
+        : "";
   return `Dernière fois le ${frDate(l.last!.performedOn)}${qui}${
     l.rework ? `, ${minuscule(resultLabel(l.rework)!)}, à reprendre` : ""
-  }. ${suite ? (l.state === "expired" ? `À refaire depuis le ${frDate(suite)}.` : `Prochaine date : ${frDate(suite)}.`) : "Aucune prochaine date n'est notée."}`;
+  }. ${suite ? (l.state === "expired" ? `À refaire depuis le ${frDate(suite)}.` : `Prochaine date : ${frDate(suite)}.`) : "Aucune prochaine date n'est notée."}${inconnu}`;
 };
 
 /**
@@ -92,7 +101,7 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
         ? `Rien n'est noté dans le registre de sécurité pour ${cles.length > 1 ? "ces contrôles" : "ce contrôle"} : je ne connais pas la date.`
         : "Rien n'est encore noté dans le registre de sécurité."
       : xs.length === 1
-        ? phrase(xs[0]!.l)
+        ? phrase(xs[0]!.l, d.texte)
         : reste.length
           ? `${pluriel(reste.length, "contrôle")} à faire ou à reprendre sur ${xs.length} : ${detailler(reste.map(({ l }) => l))}.`
           : `${xs.length} contrôles suivis, aucun en retard.`,

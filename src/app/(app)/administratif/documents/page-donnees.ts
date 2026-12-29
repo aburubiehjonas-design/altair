@@ -65,6 +65,8 @@ export const familiesToDeposit = (
               code: free.code,
               label: free.label,
               many: false,
+              // Contrôle rangé en document libre (monte-charge…) : son résultat va aussi au registre (C06-431).
+              control: free.docs.some((d) => d.category === "controle"),
               docs: free.docs.filter((d) => d.fileName).map((d) => ({ id: d.id, label: d.title })),
             },
           ],

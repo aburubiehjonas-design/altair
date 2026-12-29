@@ -8,6 +8,8 @@ describe("résultat écrit dans un rapport", () => {
     "Conclusion : installation non conforme",
     "Les conduits ne sont pas conformes à la norme.",
     "Avis défavorable de la commission",
+    "Installation dangereuse, gaz coupé",
+    "Le détecteur ne s’allume pas. Installation jugée dangereuse",
     "L'installation électrique peut entraîner des risques d'incendie et d'explosion",
     "Appareil présentant un danger grave et immédiat",
     "Résultat : NON-CONFORME",
@@ -34,6 +36,13 @@ describe("résultat écrit dans un rapport", () => {
     "Anomalie : flexible de gaz périmé",
     "Réserves : remplacer la détente",
     "Certaines observations n'ont pas été levées",
+    // Contre-audit des tours 225 à 228 (C06-433).
+    "Le bloc de secours du couloir ne s'allume pas",
+    "BAES de la réserve HS",
+    "Le détecteur n'est pas fonctionnel",
+    "Réserves non levées à ce jour",
+    "Absence de plan d'évacuation",
+    "Défaut d'isolement sur le circuit cuisine",
     "Anomalies relevées qui doivent être corrigées",
     "Réserves émises, non levées à ce jour",
     "Conforme / Non conforme. Observations à lever : porte coupe-feu bloquée",
@@ -66,6 +75,14 @@ describe("résultat écrit dans un rapport", () => {
     "Anomalies relevées en mars toutes corrigées",
     "L'installation ne peut pas entraîner des risques d'incendie",
     "Facture du ramonage de la hotte, 180 euros",
+    "Si un bloc ne s'allume pas, prévenir le mainteneur",
+    "Recherche de défaut d'isolement : effectuée",
+    "Aucun défaut d'isolement",
+    "Aucun appareil HS",
+    "Aucune situation dangereuse constatée",
+    "Si l'installation est dangereuse, couper le gaz",
+    "Stockage de matières dangereuses : sans objet",
+    "HS : hors service, SO : sans objet",
   ])("rien de proposé : %s", (t) => expect(readResult(t)).toBeNull());
 });
 

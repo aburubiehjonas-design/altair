@@ -201,6 +201,23 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Combien d'heures l'équipe a faites la semaine dernière ? », puis « ça fait combien par personne ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:ca |cela )?(?:fait|donne) )?(?:combien )?(?:d heures )?par (?:personne|salarie|employe|tete)|(?:et )?en moyenne par (?:personne|salarie|employe|tete)",
+    ),
+    dite: /^(?:combien|nombre) d heures (?!sup)(?:.*)(?:equipe|on a|ont|travaill)/,
+    ecrite: true,
+    question: (a) => (a.quand ? `combien d heures par personne ${a.quand}` : null),
+  },
+  // « CA de novembre », « et en octobre ? », puis « et les deux ensemble ? » : la somme des deux.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:ca |cela )?(?:fait|donne) combien )?(?:pour )?(?:les (?:deux|2)(?: mois| semaines| jours)? (?:ensemble|reunis|cumules|additionnes)|(?:au |le |en )?(?:total|cumul) des (?:deux|2)|ensemble)",
+    ),
+    apres: ["ca"],
+    question: (a) => (a.quand && a.avantCelle ? `ca ${a.quand} par rapport a ${a.avantCelle} ensemble` : null),
+  },
   // « CA du troisième trimestre », puis « par rapport au deuxième ? » : un trimestre face à un trimestre.
   {
     mots: /^(?:et )?(?:compare a|par rapport a|contre|vs|face a) ?(?:u |l |le |au )?(premier|deuxieme|second|troisieme|quatrieme|[1-4]e)(?: trimestre)?$|^(?:et )?par rapport au (premier|deuxieme|second|troisieme|quatrieme|[1-4]e)(?: trimestre)?$/,
@@ -3796,6 +3813,49 @@ const APRES_UNE_REGLE: readonly {
     mots: seule("(?:est ce que )?(?:je |on )(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir)"),
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
+  },
+  // Tour 179.
+  {
+    mots: seule(
+      "(?:et )?(?:il|elle|ca|c) (?:etait|coutait) (?:a )?(?:combien|quel prix)(?: avant)?|(?:et )?(?:a )?combien avant|(?:et )?avant(?: c etait combien)?",
+    ),
+    dite: /^evolution du prix /,
+    question: (_m, derniere) => derniere,
+  },
+  {
+    mots: seule("(?:et )?(?:le |lequel (?:est )?(?:le )?)(plus|moins) cher"),
+    dite: /^(?:quels? |le |mon |mes )?plats? (?:qui )?(?:(?:me |nous )?(?:coute(?:nt)?|revien(?:t|nent)) )?(?:est )?le (?:plus|moins) cher (?:a |en )(?:faire|produire|preparer|matiere)/,
+    question: (m) => `quel plat coute le ${m[1]} cher a faire`,
+  },
+  // Tour 178.
+  {
+    mots: seule(
+      "(?:et )?(?:il|elle|ils|elles) (?:devait|devaient) (?:venir|arriver|commencer|etre la) (?:a quelle heure|quand)",
+    ),
+    dite: /^qui (?:n a pas pointe|a oublie de pointer) (?:hier|aujourd hui)$/,
+    question: (_m, derniere) => `qui etait prevu ${/hier/.test(derniere) ? "hier" : "aujourd hui"}`,
+  },
+  {
+    mots: seule("(?:et )?(?:de |combien de )(serveurs|serveuses|cuisiniers|commis|plongeurs|barmans|apprentis)"),
+    dite: /^combien de (?:serveurs|serveuses|cuisiniers|commis|plongeurs|barmans|apprentis) (?:j ai|on a|ai je|avons nous)$|^combien (?:j ai|on a) de (?:serveurs|serveuses|cuisiniers|commis|plongeurs|barmans|apprentis)$/,
+    question: (m) => `combien de ${m[1]} j ai`,
+  },
+  {
+    mots: seule("(?:et )?(?:est ce qu )?(?:il est|c est|est il) (?:deja |bien )?(?:publie|envoye|en ligne)"),
+    dite: /^(?:est ce que )?(?:le |mon )?planning (?:de (?:la semaine prochaine|cette semaine|la semaine) )(?:est )?(?:pret|fait|fini|termine|boucle)$/,
+    question: (_m, derniere) =>
+      `le planning de ${/cette semaine/.test(derniere) ? "cette semaine" : "la semaine prochaine"} est publie`,
+  },
+  {
+    mots: seule("(?:et )?(?:de |d |en |combien de |combien en )(cdi|cdd)s?"),
+    dite: /^combien (?:de |en |j ai de |on a de )(?:cdi|cdd)$/,
+    question: (m) => `combien de ${m[1]}`,
+  },
+  {
+    mots: seule("(?:et )?(?:c est |c etait )(?:qui|quel(?:le)? (?:personne|salarie))|(?:et )?qui (?:ca|donc)"),
+    dite: /^combien de jours? (?:d |de )(?:arrets?|absences?|maladie)/,
+    question: (_m, derniere) =>
+      `qui etait ${/maladie/.test(derniere) ? "malade" : "absent"} ${/(?:ce mois ci|cette semaine|la semaine derniere|le mois dernier|cette annee)$/.exec(derniere)?.[0] ?? "ce mois ci"}`,
   },
   // Tour 176.
   {
