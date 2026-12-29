@@ -29,8 +29,10 @@ export const CLOCK_SOURCE_LABEL: Record<string, string> = {
 
 /** Tolérance avant de signaler un retard ou un départ anticipé. */
 export const LATE_TOLERANCE_MINUTES = 5;
-/** Un pointage hors ligne de plus de 24 h n'est plus accepté. */
+/** Un pointage gardé sur un téléphone n'est plus accepté après 24 h. */
 export const OFFLINE_MAX_AGE_HOURS = 24;
+/** Sur la borne, 7 jours (tour 25) : une coupure de deux jours faisait refuser toute la première journée, avec ses signatures. */
+export const KIOSK_OFFLINE_MAX_AGE_DAYS = 7;
 const DAY = 86_400_000;
 
 /** État d'un salarié d'après son dernier pointage valable. */

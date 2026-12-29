@@ -2,7 +2,7 @@ import { sql, and, eq, gte, lte, ne, asc } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type ClockKind, OFFLINE_MAX_AGE_HOURS } from "@/lib/team/clock";
+import { type ClockKind, KIOSK_OFFLINE_MAX_AGE_DAYS, OFFLINE_MAX_AGE_HOURS } from "@/lib/team/clock";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { kindSchema, ClockError, punchDay, loadPuncher } from "@/lib/services/team/clock-commun";
@@ -22,7 +22,7 @@ const LATE_DELIVERY_MS = 5 * 60_000;
 
 /**
  * Pointage gardé hors ligne puis envoyé : heure de l'appareil (bornée : pas dans le futur, pas plus ancien que
- * OFFLINE_MAX_AGE_HOURS), période ouverte, doublon ignoré (voir plus bas), enregistré « à valider ».
+ * `maxAgeHours`), période ouverte, doublon ignoré (voir plus bas), enregistré « à valider ».
  */
 export async function recordOfflineEvent(
   ctx: AccessContext,
@@ -35,11 +35,12 @@ export async function recordOfflineEvent(
   sign: { data: Buffer; mime: string } | null,
   extra: Record<string, unknown>,
   mealTaken: boolean | null = null,
+  maxAgeHours: number = OFFLINE_MAX_AGE_HOURS,
 ) {
   if (Number.isNaN(at.getTime())) throw new ClockError("Heure incomplète : écrivez-la comme 14:30.");
   if (at.getTime() > now.getTime() + 2 * 60_000)
     throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de l'appareil.");
-  if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000)
+  if (now.getTime() - at.getTime() > maxAgeHours * 3600_000)
     throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
   const day = await punchDay(ctx, establishmentId, e.id, at, kind, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
@@ -127,5 +128,6 @@ export async function punchOffline(
     sign,
     abimee ? { signatureAbimee: true } : {},
     v.mealTaken ?? null,
+    KIOSK_OFFLINE_MAX_AGE_DAYS * 24,
   );
 }
