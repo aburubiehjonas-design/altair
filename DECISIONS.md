@@ -1150,3 +1150,11 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - **Décision** : Inter est rangée dans le dépôt (`src/app/polices`), le fichier latin réduit aux graisses 400 à 800. La construction ne dépend plus de Google Fonts.
 - **Écarté** : compresser les pages en Brotli (elles sont calculées à chaque demande, le gain ne paie pas le calcul) ; retirer la police de la première visite (l'aspect changerait).
 - **Retour arrière** : retirer `compresser-statique.mjs` du script `build` suffit à revenir au gzip ; remettre `next/font/google` dans `layout.tsx` pour la police.
+
+## ADR-550 : une photo de tarif lue en deux lectures à la fois, à basse priorité (C10-154 à C10-157, 29/12/2026)
+- **Constat** : la photo d'un tarif est lue de trois façons, l'une après l'autre, pendant que la personne attend (7 à 10 s). La préparation de l'image, faite sur le fil du serveur, arrêtait toutes les pages jusqu'à 1,4 s.
+- **Décision** : pour ce seul écran, deux lectures à la fois (`ocrBestOfAll`), sur une photo préparée une fois. Toujours un seul document à la fois par copie du serveur (PERF-23). Toutes les lectures Tesseract et Poppler des documents reçus tournent à basse priorité : les pages passent d'abord.
+- **Décision** : la préparation s'écrit par étapes et rend la main toutes les 3 ms. Le texte lu est rendu à l'écran, qui le renvoie avec un autre fournisseur ou une autre colonne au lieu de faire relire la photo.
+- **Écarté** : s'arrêter à la première lecture qui trouve des prix (une ligne oubliée ne se verrait pas) ; garder le texte sur le serveur (trois copies : une fois sur trois seulement).
+- **À savoir** : le processeur demandé est le même, sur un temps plus court. Trois personnes qui lisent un tarif à la même seconde demandent six lectures au lieu de trois.
+- **Retour arrière** : `ocrBest(…, Infinity)` à la place de `ocrBestOfAll`.
