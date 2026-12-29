@@ -453,6 +453,27 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
   );
 }
 
+/** Restaurant déménagé : ce qui a été contrôlé l'a été dans les anciens locaux (C06-393). */
+function MoveAlert({ moved }: { moved: SafetyRegister["moved"] }) {
+  if (!moved?.controls.length) return null;
+  return (
+    <div className="mb-5" data-safety-moved>
+      <Alert tone="warning" title="Contrôles notés à votre ancienne adresse">
+        <p>
+          Adresse changée le {fr(moved.on)}. Demandez les rapports des nouveaux locaux au bailleur, ou faites refaire
+          ces contrôles, puis notez-les ici :
+        </p>
+        <ul className="mt-1 list-disc pl-5">
+          {moved.controls.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        <p className="mt-1">Relisez aussi l&apos;emplacement des moyens de secours et le point de rassemblement.</p>
+      </Alert>
+    </div>
+  );
+}
+
 function AccidentsCard({
   accidents,
   toErase,
@@ -843,6 +864,7 @@ export default async function SafetyPage({
           <DeclareAlert key={stop.id} stop={stop} establishmentId={est.id} />
         ))}
       </div>
+      <MoveAlert moved={r.moved} />
       <TodoCard points={points} />
       <Ensuite telephone>
         <div className="grid items-start gap-x-5 lg:grid-cols-2">

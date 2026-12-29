@@ -130,6 +130,98 @@ const registerReminder = (
   action: "Noter",
 });
 
+/** Ce que demande le document unique : actions de prévention, version à publier ou à relire. */
+function duerpPoints(duerp: Awaited<ReturnType<typeof duerpReminders>>, establishmentId: string): SafetyReminder[] {
+  const out: SafetyReminder[] = [];
+  const href = `/rh/duerp?e=${establishmentId}`;
+  if (duerp.late.length)
+    out.push({
+      key: "duerp-actions",
+      label:
+        duerp.late.length > 1
+          ? `${duerp.late.length} actions de prévention en retard`
+          : "Action de prévention en retard",
+      // Chaque action garde sa place : longue, la première cachait la seconde et s'arrêtait au milieu d'un mot (C06-376).
+      detail: duerp.late
+        .slice(0, 2)
+        .map((x) => cutText(x.action!, 70))
+        .join(", "),
+      late: true,
+      date: duerp.late[0]!.due,
+      href: `${href}#actions`,
+      action: "Voir",
+    });
+  if (duerp.soon.length)
+    out.push({
+      key: "duerp-prevoir",
+      label:
+        duerp.soon.length > 1
+          ? `${duerp.soon.length} actions de prévention à prévoir`
+          : "Action de prévention à prévoir",
+      detail: `${cutText(duerp.soon[0]!.action!, 110)}, pour le ${fr(duerp.soon[0]!.due!)}`,
+      late: false,
+      date: duerp.soon[0]!.due,
+      href: `${href}#actions`,
+      action: "Voir",
+    });
+  if (duerp.draft)
+    out.push({
+      key: "duerp-publier",
+      label:
+        duerp.draft === "jamais"
+          ? "Document unique (DUERP) commencé, jamais publié"
+          : "Document unique (DUERP) modifié, à publier",
+      detail:
+        duerp.draft === "jamais"
+          ? "un contrôleur demande une version publiée"
+          : `dernière version du ${fr(duerp.publishedOn!)}, sans vos changements`,
+      late: false,
+      date: null,
+      href: `${href}#publier`,
+      action: "Publier",
+    });
+  // Autres locaux, autres risques : l'adresse changeait et le document restait « à jour » jusqu'à son anniversaire (C06-392).
+  if (duerp.moved && !duerp.old && !duerp.draft)
+    out.push({
+      key: "duerp-demenagement",
+      label: "Document unique (DUERP) à relire après un déménagement",
+      detail: `adresse changée le ${fr(duerp.moved)}, dernière version du ${fr(duerp.publishedOn!)}`,
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
+  // Relu de toute façon s'il a plus d'un an, ou déjà en cours de mise à jour : un seul rappel.
+  else if (duerp.accident && !duerp.old && !duerp.draft)
+    out.push({
+      key: "duerp-accident",
+      label: "Document unique (DUERP) à relire après un accident",
+      // Le même jour, « version du 25, avant l'accident » ne se comprenait pas (C06-194).
+      detail:
+        duerp.accident === duerp.publishedOn
+          ? `accident noté le ${fr(duerp.accident)}, après la version publiée le même jour`
+          : // Sans la date : celle d'un arrêt ne se lit pas ici (C13-143).
+            duerp.accident < duerp.publishedOn!
+            ? `accident arrivé avant la version du ${fr(duerp.publishedOn!)}, mais noté après`
+            : `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
+  if (duerp.old)
+    out.push({
+      key: "duerp-relire",
+      label: "Document unique (DUERP) à relire",
+      detail: `dernière version du ${duerp.publishedOn!.split("-").reverse().join("/")}`,
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
+  return out;
+}
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -207,81 +299,7 @@ async function remindersOf(
       href: `/administratif/securite?e=${establishmentId}#equipements`,
       action: "Voir",
     });
-  const href = `/rh/duerp?e=${establishmentId}`;
-  if (duerp?.late.length)
-    out.push({
-      key: "duerp-actions",
-      label:
-        duerp.late.length > 1
-          ? `${duerp.late.length} actions de prévention en retard`
-          : "Action de prévention en retard",
-      // Chaque action garde sa place : longue, la première cachait la seconde et s'arrêtait au milieu d'un mot (C06-376).
-      detail: duerp.late
-        .slice(0, 2)
-        .map((x) => cutText(x.action!, 70))
-        .join(", "),
-      late: true,
-      date: duerp.late[0]!.due,
-      href: `${href}#actions`,
-      action: "Voir",
-    });
-  if (duerp?.soon.length)
-    out.push({
-      key: "duerp-prevoir",
-      label:
-        duerp.soon.length > 1
-          ? `${duerp.soon.length} actions de prévention à prévoir`
-          : "Action de prévention à prévoir",
-      detail: `${cutText(duerp.soon[0]!.action!, 110)}, pour le ${fr(duerp.soon[0]!.due!)}`,
-      late: false,
-      date: duerp.soon[0]!.due,
-      href: `${href}#actions`,
-      action: "Voir",
-    });
-  if (duerp?.draft)
-    out.push({
-      key: "duerp-publier",
-      label:
-        duerp.draft === "jamais"
-          ? "Document unique (DUERP) commencé, jamais publié"
-          : "Document unique (DUERP) modifié, à publier",
-      detail:
-        duerp.draft === "jamais"
-          ? "un contrôleur demande une version publiée"
-          : `dernière version du ${fr(duerp.publishedOn!)}, sans vos changements`,
-      late: false,
-      date: null,
-      href: `${href}#publier`,
-      action: "Publier",
-    });
-  // Relu de toute façon s'il a plus d'un an, ou déjà en cours de mise à jour : un seul rappel.
-  if (duerp?.accident && !duerp.old && !duerp.draft)
-    out.push({
-      key: "duerp-accident",
-      label: "Document unique (DUERP) à relire après un accident",
-      // Le même jour, « version du 25, avant l'accident » ne se comprenait pas (C06-194).
-      detail:
-        duerp.accident === duerp.publishedOn
-          ? `accident noté le ${fr(duerp.accident)}, après la version publiée le même jour`
-          : // Sans la date : celle d'un arrêt ne se lit pas ici (C13-143).
-            duerp.accident < duerp.publishedOn!
-            ? `accident arrivé avant la version du ${fr(duerp.publishedOn!)}, mais noté après`
-            : `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
-      late: false,
-      date: null,
-      href,
-      action: "Relire",
-    });
-  if (duerp?.old)
-    out.push({
-      key: "duerp-relire",
-      label: "Document unique (DUERP) à relire",
-      detail: `dernière version du ${duerp.publishedOn!.split("-").reverse().join("/")}`,
-      late: false,
-      date: null,
-      href,
-      action: "Relire",
-    });
+  if (duerp) out.push(...duerpPoints(duerp, establishmentId));
   // L'accueil n'en nomme que 3 et la cloche 4 : un défaut ou un retard ne reste pas caché derrière d'anciens rapports (C06-104).
   return out.sort((a, b) => Number(b.late) - Number(a.late));
 }

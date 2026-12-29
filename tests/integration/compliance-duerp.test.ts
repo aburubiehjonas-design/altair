@@ -530,9 +530,9 @@ describe("DUERP : tours 74 et 75", () => {
     const u = await saveDuerpUnit(A.ctx, { establishmentId: est, name: "Cuisine" });
     const saisie = { unitId: u.id, hazard: "chute", situation: "Sol mouillé" };
     const r = await saveDuerpRisk(A.ctx, saisie);
-    expect(await review()).toEqual({ accident: null, changes: null });
+    expect(await review()).toEqual({ accident: null, moved: null, changes: null });
     await publishDuerp(A.ctx, est, { note: "Création", authorName: "Test" });
-    expect(await review()).toEqual({ accident: null, changes: null });
+    expect(await review()).toEqual({ accident: null, moved: null, changes: null });
 
     // Noté le jour même, après la publication : le document reste « à jour », mais il est à relire.
     await addAccident(
@@ -565,6 +565,6 @@ describe("DUERP : tours 74 et 75", () => {
     expect((await getDuerp(A.ctx, est)).state).toBe("a_jour");
     expect(await review()).toEqual({ accident: T, changes: null });
     await publishDuerp(A.ctx, est, { note: "Accident", authorName: "Test" });
-    expect(await review()).toEqual({ accident: null, changes: null });
+    expect(await review()).toEqual({ accident: null, moved: null, changes: null });
   });
 });

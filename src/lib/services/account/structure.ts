@@ -8,6 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { isValidIdcc, isValidSiren, siretHorsSiren, vatError } from "@/lib/structure/identifiers";
 import { apeField, siretField } from "@/lib/structure/identifiers-champs";
+import { moveMark } from "@/lib/services/compliance/demenagement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
@@ -469,7 +470,7 @@ export async function updateEstablishment(
         contactEmail: before.contactEmail,
         contactPhone: before.contactPhone,
       },
-      after: data,
+      after: { ...data, ...moveMark(before, data) },
     });
     return e!;
   });

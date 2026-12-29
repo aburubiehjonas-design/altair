@@ -35,6 +35,8 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
   const on = last?.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
   // L'accueil et la cloche demandaient de relire après un accident, et la page répondait « À jour » (C06-208).
   const reread = d.state === "a_jour" ? review.accident : null;
+  const moved = d.state === "a_jour" && !reread ? review.moved : null;
+  const toRead = !!reread || !!moved;
   const state = {
     jamais: {
       title: "Aucune version publiée",
@@ -57,13 +59,23 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
         title: "À relire après un accident",
         body: `La version ${last?.versionNo} a été publiée le ${on}. Un accident du travail du ${fr(reread)} a été noté depuis. Ajoutez le risque s'il manque, puis publiez une version, même sans changement : son motif garde la trace de votre relecture.`,
       }
-    : state;
+    : moved
+      ? {
+          title: "À relire après un déménagement",
+          body: `La version ${last?.versionNo} du ${on} a été publiée avant le changement d'adresse du ${fr(moved)}. Revoyez les sols, les escaliers, la cuisine et les issues, puis publiez une version.`,
+        }
+      : state;
   return (
-    <div className="mb-5" data-duerp-state={reread ? "accident" : d.state}>
-      <Alert tone={d.state === "a_jour" && !reread && !d.counts.toEvaluate ? "success" : "warning"} title={text.title}>
+    <div className="mb-5" data-duerp-state={reread ? "accident" : moved ? "demenagement" : d.state}>
+      <Alert tone={d.state === "a_jour" && !toRead && !d.counts.toEvaluate ? "success" : "warning"} title={text.title}>
         <p>{text.body}</p>
         {review.accident && !reread && (
           <p className="mt-1">Un accident du travail du {fr(review.accident)} a aussi été noté depuis cette version.</p>
+        )}
+        {review.moved && !moved && (
+          <p className="mt-1">
+            Le restaurant a aussi changé d&apos;adresse le {fr(review.moved)} : revoyez les risques liés aux locaux.
+          </p>
         )}
         <p className="mt-1 text-xs">{DUERP_UPDATE_RULE}</p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -77,7 +89,7 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
               Évaluer les risques
             </a>
           )}
-          {manage && (d.state !== "a_jour" || reread) && d.counts.risks > 0 && (
+          {manage && (d.state !== "a_jour" || toRead) && d.counts.risks > 0 && (
             <a href="#publier" className={small}>
               Publier une version
             </a>

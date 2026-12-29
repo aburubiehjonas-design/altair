@@ -151,6 +151,7 @@ export const FIELD: Record<string, string> = {
   siret: "SIRET",
   siren: "SIREN",
   apeCode: "code APE",
+  moved: "changement de locaux",
   idcc: "convention collective",
   legalName: "raison sociale",
   legalForm: "forme juridique",

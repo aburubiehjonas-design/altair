@@ -31,6 +31,7 @@ import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/ins
 import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/administratif/administratif-paie";
 import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { movedSince } from "@/lib/services/compliance/demenagement";
 import { notedControls, registerDigest, registerOverdue } from "./administratif-registre";
 import { siteAnswers } from "./administratif-site";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
@@ -506,6 +507,8 @@ export async function adminBoard(
       ? await accidentSince(ctx.organizationId, est.id, duerp.publishedAt, today, dbx)
       : null;
 
+  const duerpMoved = duerp ? await movedSince(ctx.organizationId, est.id, duerp.publishedAt, dbx) : null;
+
   const liveVerdict = (d: PieceDef): Verdict => {
     if (d.source === "affichage") {
       const wanted = d.postings!;
@@ -558,6 +561,7 @@ export async function adminBoard(
         if (duerpState(on, false, today) === "a_relire") return v("verifier", `Version du ${fr(on)}, à relire`);
         // La page demandait de relire ou de finir l'évaluation, et la pièce s'annonçait « Prête » (C06-291).
         if (duerpAccident) return v("verifier", `Accident du ${fr(duerpAccident)} depuis la version, à relire`);
+        if (duerpMoved) return v("verifier", `Version du ${fr(on)}, à relire après votre déménagement`);
         const blank = (duerp.snapshot as DuerpSnapshot).units
           .flatMap((u) => u.risks)
           .filter((r) => !r.gravity || !r.probability).length;

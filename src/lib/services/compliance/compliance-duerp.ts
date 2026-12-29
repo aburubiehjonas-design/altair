@@ -31,6 +31,7 @@ import {
 } from "@/lib/compliance/duerp";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { accidentStops } from "@/lib/services/compliance/accident-stops";
+import { movedSince } from "@/lib/services/compliance/demenagement";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDays } from "@/lib/team/planning";
@@ -215,7 +216,7 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
 }
 
 /**
- * Ce qu'il faut savoir avant de publier : le dernier accident depuis la version (C06-208) et ce qui change par rapport à elle
+ * Ce qu'il faut savoir avant de publier : le dernier accident depuis la version (C06-208), un déménagement (C06-392) et ce qui change par rapport à elle
  * (C06-209). La date de l'accident suit la même règle que son rappel et que le registre : gestion de la conformité seulement.
  */
 export async function duerpReview(
@@ -226,17 +227,18 @@ export async function duerpReview(
 ) {
   assertPermission(ctx, "compliance.view");
   const last = d.versions[0];
-  if (!last) return { accident: null, changes: null };
+  if (!last) return { accident: null, moved: null, changes: null };
   const est = await requireEstablishment(ctx, d.establishment.id, dbx);
   const accident = hasPermission(ctx, "compliance.manage")
     ? await accidentSince(ctx.organizationId, est.id, last.publishedAt, today, dbx)
     : null;
-  if (d.state !== "a_publier") return { accident, changes: null };
+  const moved = await movedSince(ctx.organizationId, est.id, last.publishedAt, dbx);
+  if (d.state !== "a_publier") return { accident, moved, changes: null };
   const [v] = await dbx
     .select({ snapshot: V.snapshot })
     .from(V)
     .where(and(eq(V.id, last.id), eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id)));
-  return { accident, changes: v ? duerpChanges((v.snapshot as DuerpSnapshot).units, d.units) : null };
+  return { accident, moved, changes: v ? duerpChanges((v.snapshot as DuerpSnapshot).units, d.units) : null };
 }
 
 /**
@@ -350,7 +352,8 @@ const DRAFT_QUIET_DAYS = 7;
 
 /**
  * Ce qu'il faut rappeler sur le DUERP (accueil, cloche) : actions dépassées, version de plus d'un an, brouillon laissé sans
- * publication (`draft` : jamais publié, ou changements oubliés), accident du travail arrivé depuis (`accident`, sa date). `within` ajoute les actions prévues dans ce nombre de jours
+ * publication (`draft` : jamais publié, ou changements oubliés), accident du travail arrivé depuis (`accident`, sa date), locaux
+ * changés depuis (`moved`). `within` ajoute les actions prévues dans ce nombre de jours
  * (`soon`). L'appelant a vérifié les droits.
  */
 export async function duerpReminders(
@@ -395,6 +398,7 @@ export async function duerpReminders(
   const publishedOn = last ? todayParis(last.at) : null;
   const old = duerpState(publishedOn, false, today) === "a_relire";
   const accident = last ? await accidentSince(organizationId, establishmentId, last.at, today, dbx) : null;
+  const moved = last ? await movedSince(organizationId, establishmentId, last.at, dbx) : null;
   const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left
@@ -408,6 +412,7 @@ export async function duerpReminders(
     publishedOn,
     old,
     accident,
+    moved,
     late: open.filter((x) => x.due! < today),
     soon: within ? open.filter((x) => x.due! >= today) : [],
     draft,
