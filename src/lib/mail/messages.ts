@@ -95,7 +95,7 @@ export function groupAccessMail(o: {
 }) {
   return {
     subject: `${o.organization} : nouvel accès Administrateur dans ALTAIR`,
-    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a donné à ${o.manager} (${o.managerEmail}) un accès « Administrateur » à ${o.establishments.length > 1 ? "ces établissements" : "cet établissement"} ${deLieu(o.organization)} :\n${o.establishments.map((e) => `- ${e}`).join("\n")}\n\nDemande enregistrée : ${o.demande}\n\nCet accès est inscrit au journal de votre compte (Administration, Qui a fait quoi). Si vous n'avez rien demandé, répondez à cet e-mail : l'accès sera retiré.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a donné à ${o.manager} (${o.managerEmail}) un accès « Administrateur » à ${o.establishments.length > 1 ? "ces établissements" : "cet établissement"} ${deLieu(o.organization)} :\n${o.establishments.map((e) => `- ${e}`).join("\n")}\n\nDemande enregistrée : ${o.demande}\n\nCet accès est inscrit au journal de votre compte (Réglages › Journal et données). Si vous n'avez rien demandé, répondez à cet e-mail : l'accès sera retiré.${sign(o.sender)}`,
   };
 }
 

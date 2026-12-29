@@ -18,7 +18,7 @@ const noms = (packs: PackCode[], permissions: readonly string[] = PERMISSIONS) =
 
 describe("comptes à relier annoncés dans Mon compte", () => {
   it("un restaurant sans Marketing ni Finance ne se voit pas promettre Google ou Pennylane", () => {
-    expect(noms(["haccp", "rh", "achats"])).toEqual(["Boîte d'envoi", "Cashpad"]);
+    expect(noms(["haccp", "rh", "achats"])).toEqual(["Boîte Gmail d'envoi", "Cashpad"]);
   });
 
   it("aucun droit : aucune ligne, le lien disparaît", () => {

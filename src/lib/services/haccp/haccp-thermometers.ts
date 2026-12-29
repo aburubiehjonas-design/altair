@@ -8,6 +8,7 @@
  *   (cloche, e-mail, téléphone selon leurs préférences), au plus une fois par semaine et par thermomètre.
  * Droits : assertPermission, filtrage organization_id, requireEstablishment, audit de chaque écriture.
  */
+import { jourParis } from "@/lib/format/date-heure";
 import { rangerParNom } from "@/lib/format/ordre";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
@@ -43,7 +44,7 @@ import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notif
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const fmtT = (v: string) => `${v.replace(".", ",").replace(/^-/, "−")} °C`;
 const H = schema.haccpThermometers,
   C = schema.thermometerChecks;

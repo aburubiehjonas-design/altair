@@ -300,7 +300,8 @@ export async function brokenConnections(
       (r.establishmentId === null || establishmentIds.includes(r.establishmentId)) &&
       (r.autoSync && !(REFUSED.has(r.provider) && r.status === "error")
         ? r.consecutiveFailures >= FAILURES_BEFORE_HOME
-        : r.status === "error"),
+        : // Publicité (C04-415) : relue toutes les 6 heures sans `autoSync`, une panne qui dure ne se voyait nulle part.
+          r.status === "error" || (r.provider === META_ADS_PROVIDER && r.consecutiveFailures >= FAILURES_BEFORE_HOME)),
   );
   if (!down.length) return [];
   const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));

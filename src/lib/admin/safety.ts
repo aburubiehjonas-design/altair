@@ -42,6 +42,18 @@ export const RESULTS = [
   { code: "reserves", label: "Avec réserves" },
   { code: "non_conforme", label: "Non conforme" },
 ] as const;
+export type ResultCode = (typeof RESULTS)[number]["code"];
+/** Résultat tel que le registre le montre. Rien de noté n'est pas « rien à signaler » : le rapport peut relever des défauts (C06-422). */
+export const resultText = (e: { result: string | null; observations: string | null; source: string }): string =>
+  [
+    resultLabel(e.result) ?? (e.source === "document" ? "Résultat non noté, voir le rapport" : "Résultat non noté"),
+    e.observations,
+  ]
+    .filter(Boolean)
+    .join(". ");
+/** Lignes de Documents dont le rapport écrit un contrôle au registre de sécurité. */
+export const isSafetyReport = (slots: readonly string[]) =>
+  SAFETY_TOPICS.some((t) => !!t.checklistCode && slots.includes(t.checklistCode));
 /** Un contrôle non conforme, ou avec des réserves, reste à reprendre jusqu'à la prochaine ligne « Conforme » du même type. */
 export const toRework = (result: string | null | undefined): result is "reserves" | "non_conforme" =>
   result === "reserves" || result === "non_conforme";

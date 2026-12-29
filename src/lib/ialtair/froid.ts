@@ -813,7 +813,7 @@ export function temperatureConseillee(texte: string): Definition | null {
   if (DISJONCTE.test(texte) && !PARLE_DU_FROID.test(texte)) return DISJONCTEUR;
   if (
     SANS_COURANT.test(texte) &&
-    !/(?<= |^)(?:combien coute|coutent?|factures?|prix|liste|historique)(?= |$)/.test(texte)
+    !/(?<= |^)(?:combien coute|coutent?|factures?|prix|liste|historique|ou (?:est|se trouve))(?= |$)/.test(texte)
   )
     return COURANT_COUPE;
   const huile = huileMesuree(texte);

@@ -166,6 +166,12 @@ export default async function AdsPage({
             </p>
           )}
           {m.state === "erreur" && <p className="mt-2 text-sm text-danger">{m.lastError ?? "Lecture en erreur."}</p>}
+          {/* Panne passagère : les chiffres affichés datent de la lecture d'avant (C04-415). */}
+          {m.state === "relie" && m.lastError && (
+            <p className="mt-2 text-sm text-muted" data-ads-retry>
+              Dernière lecture impossible : {m.lastError}
+            </p>
+          )}
           {(m.state === "relie" || m.state === "erreur") && <DepenseMeta m={m} pct={pct} />}
           {m.state !== "absent" && connect && (
             <div className="mt-3 flex flex-wrap gap-3">

@@ -37,7 +37,10 @@ const PL: Record<string, { ok: boolean; text: string }> = {
     text: "L'envoi précédent a été coupé : la commande est peut-être déjà chez Pennylane. Vérifiez là-bas avant de recommencer demain.",
   },
   tva: { ok: false, text: "Un produit de la commande n'a pas de TVA : choisissez-la dans le produit, puis réessayez." },
-  adresse: { ok: false, text: "Adresse de l'établissement incomplète : complétez-la dans Structure, puis réessayez." },
+  adresse: {
+    ok: false,
+    text: "Adresse de l'établissement incomplète : complétez-la dans Réglages › Mes restaurants, puis réessayez.",
+  },
   droit: {
     ok: false,
     text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",

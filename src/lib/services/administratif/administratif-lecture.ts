@@ -5,6 +5,7 @@
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-document";
+import { readResult } from "@/lib/administratif/report-result";
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
@@ -16,6 +17,8 @@ import { sniffMime } from "@/lib/services/team/employee-commun";
 
 export interface DepositReading extends DocumentGuess {
   duplicate: DuplicateInfo;
+  /** Défauts relevés par le rapport d'un contrôle : proposés, jamais notés sans la personne (C06-423). */
+  result: ReturnType<typeof readResult>;
   /** Le PDF ne s'ouvre qu'avec un mot de passe : un contrôleur ne pourrait pas le lire. */
   locked: boolean;
   /** Fichier abîmé (envoi coupé, photo incomplète) ou d'un format que personne n'ouvrirait ici (C05-118). */
@@ -55,7 +58,7 @@ async function readTurned(bytes: Uint8Array, mime: OcrMime, fileName: string) {
     const text = await turnedPhoto(bytes, turn)
       .then((b) => ocrDocument(b, "image/jpeg"))
       .catch(logged("lecture-tournee", ""));
-    if (!saysNothing(guessDocument(text, ""))) return { turn, guess: guessDocument(text, fileName) };
+    if (!saysNothing(guessDocument(text, ""))) return { turn, guess: guessDocument(text, fileName), text };
   }
   return null;
 }
@@ -79,17 +82,21 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
   // Photo, scan, ou PDF dont le texte n'a rien donné. Une lecture en échec laisse la personne choisir.
   if (mime && !locked && !guess.issuedOn && !guess.expiresOn) {
     const read = await ocrDocument(file.bytes, mime as OcrMime).catch(logged("lecture-document", ""));
-    if (read.trim()) guess = guessDocument(read, file.fileName);
+    if (read.trim()) {
+      guess = guessDocument(read, file.fileName);
+      text = read;
+    }
     if (!problem && !dup && saysNothing(guessDocument(read, ""))) {
       // Scan de plusieurs pages : la première, qui porte le titre, donne le sens (C05-158).
       const pdf = mime === "application/pdf";
       const photo = pdf ? await firstPagePhoto(file.bytes).catch(logged("lecture-page", null)) : file.bytes;
       const turned = photo && (await readTurned(photo, pdf ? "image/jpeg" : (mime as OcrMime), file.fileName));
-      if (turned) ({ turn, guess } = turned);
+      if (turned) ({ turn, guess, text } = turned);
     }
   }
   return {
     ...guess,
+    result: readResult(text),
     duplicate: dup?.info ?? null,
     locked,
     unreadable: problem === "mot_de_passe" ? null : problem,

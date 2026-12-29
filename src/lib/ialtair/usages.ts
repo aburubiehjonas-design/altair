@@ -135,6 +135,35 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 177.
+  {
+    si: [/^les jours meilleurs que l an dernier$/],
+    dit: {
+      titre: "Vos jours meilleurs que l'an dernier",
+      texte:
+        "Je ne compte pas encore ces jours un par un. Je peux comparer le total : demandez-moi « CA de ce mois par rapport à l'an dernier ? », ou un jour précis, comme « Hier par rapport à l'an dernier ? ».",
+      certitude: "partielle",
+    },
+  },
+  // Tour 176.
+  {
+    si: [/^un vetement de client a disparu$/],
+    dit: {
+      titre: "Un manteau qui a disparu",
+      texte:
+        "Cherchez d'abord avec lui : un autre client a pu se tromper de manteau. Notez son nom, son numéro, l'heure et une description, et regardez les images s'il y en a. Ne promettez pas de rembourser : cela dépend de l'endroit où il l'a posé et de qui le gardait. S'il vous l'avait confié au vestiaire, prévenez votre assurance. S'il pense à un vol, il porte plainte.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un oiseau est entre dans la salle$/],
+    dit: {
+      titre: "Un oiseau dans la salle",
+      texte:
+        "Ouvrez grand les portes et les fenêtres, éteignez les lumières à l'intérieur et laissez-lui un passage calme : il sort souvent seul. Éloignez les clients et fermez la cuisine. Jetez les aliments restés à découvert, puis nettoyez et désinfectez tables et plans touchés. Ne ramassez pas les fientes à main nue.",
+      certitude: "partielle",
+    },
+  },
   // Tour 175 : les grandes décisions du patron.
   {
     si: [/^le restaurant est il bien assure$/],
@@ -4629,8 +4658,8 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Qui a accès à vos chiffres",
       texte:
-        "La page Membres montre chaque personne invitée et ce qu'elle peut voir, module par module. Vous pouvez y changer un droit ou couper un accès. Je ne donne pas cette liste ici.",
-      page: { href: "/administration/membres", label: "Ouvrir les membres" },
+        "La page « Équipe et accès » des Réglages montre chaque personne invitée et ce qu'elle peut voir, module par module. Vous pouvez y changer un droit ou couper un accès. Je ne donne pas cette liste ici.",
+      page: { href: "/administration/membres", label: "Ouvrir Équipe et accès" },
     },
   },
   {
@@ -9384,7 +9413,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Un client blessé : qui paie ?",
       texte:
-        "Prévenez vite votre assurance : c'est la responsabilité civile professionnelle qui prend en charge ce genre d'accident, si votre responsabilité est retenue. Ne promettez rien et ne signez rien avant sa réponse. Notez l'heure, le lieu, l'état du sol ou de l'escalier, prenez des photos et gardez les noms des témoins. Le délai pour déclarer est écrit dans votre contrat, souvent cinq jours ouvrés.",
+        "S'il a encore mal, appelez d'abord le 15 ou le 112. Prévenez vite votre assurance : c'est la responsabilité civile professionnelle qui prend en charge ce genre d'accident, si votre responsabilité est retenue. Ne promettez rien et ne signez rien avant sa réponse. Notez l'heure, le lieu, l'état du sol ou de l'escalier, prenez des photos et gardez les noms des témoins. Le délai pour déclarer est écrit dans votre contrat, souvent cinq jours ouvrés.",
       page: { href: "/administratif/documents", label: "Voir vos documents" },
       certitude: "partielle",
     },
@@ -10559,7 +10588,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Clôture des comptes",
       texte:
-        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Administration, « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
+        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Réglages › Mes restaurants, sur la société : « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
       certitude: "partielle",
     },
   },
