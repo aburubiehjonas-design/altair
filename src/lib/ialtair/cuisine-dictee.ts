@@ -23,7 +23,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [/^(?:une )?etiquettes? pour (?:la |le |les |l )[a-z]+(?: [a-z]+){0,2}$/, () => "comment imprimer une etiquette"],
   [
     /^(?:la |l )(?:date|etiquette|dlc) (?:de |du |des )?(?:la |le |les |l )?(?:[a-z]+ ){0,3}(?:est |s est )?(?:effacee?|illisible|decollee?|partie|mouillee)$/,
-    () => "un produit sans etiquette",
+    () => "la date de l etiquette est effacee",
   ],
   [
     /^(?:on |je )?(?:stocke|range|met|mets) (?:les )?(?:cartons?|bouteilles?(?: d eau)?|packs?(?: d eau)?) (?:ou|par terre|au sol)$|^les (?:bouteilles?|packs?|sacs?|caisses?)(?: d eau| de boissons?| de farine)? (?:par terre|au sol)$/,

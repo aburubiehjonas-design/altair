@@ -27,7 +27,7 @@ describe("questions de cuisine, tour 139", () => {
     ["temps de contact du desinfectant", "comment utiliser un desinfectant"],
     ["est ce que je peux valider le pms", "comment valider le pms"],
     ["on a eu un controle ce matin", "que faire apres un controle d hygiene"],
-    ["la date de la vinaigrette est effacee", "un produit sans etiquette"],
+    ["la date de la vinaigrette est effacee", "la date de l etiquette est effacee"],
     ["j ai du saumon rappele", "que faire d un lot rappele"],
     ["verifie les rappels", "les produits rappeles"],
     ["on a eu quelle note au controle", "quel est notre niveau alim confiance"],
