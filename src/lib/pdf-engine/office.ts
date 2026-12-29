@@ -610,18 +610,23 @@ async function shownSlides(
   return slides - left;
 }
 
-/** Le document tel qu'il a été enregistré : résultats des formules (Excel) et des champs (Word), jamais recalculés. */
+/** Le document tel qu'il a été enregistré : résultats des formules (Excel) et des champs (Word), jamais changés sans le dire. */
 async function asSaved(ext: string, bytes: Uint8Array, name: string, notes: string[]): Promise<Uint8Array> {
-  const saved = /^xls[xm]$/.test(ext)
-    ? await withSavedValues(bytes)
-    : /^(doc|ppt)[xm]$/.test(ext)
-      ? await withSavedFields(bytes)
-      : null;
-  if (saved?.today)
+  const book = /^xls[xm]$/.test(ext) ? await withSavedValues(bytes) : null;
+  const text = /^(doc|ppt)[xm]$/.test(ext) ? await withSavedFields(bytes) : null;
+  if (book?.today || text?.today)
     notes.push(
       `${name} contient une date automatique : le PDF montre celle du dernier enregistrement du fichier, pas celle du jour.`,
     );
-  return saved?.bytes ?? bytes;
+  if (book?.old)
+    notes.push(
+      `${name} demande un nouveau calcul, et certaines de ses formules ne peuvent pas être recalculées ici : le PDF montre leur ancien résultat. Ouvrez le fichier dans Excel, enregistrez-le, puis recommencez.`,
+    );
+  if (text?.paged)
+    notes.push(
+      `${name} contient un calcul fait avec le numéro de page : le PDF montre la même valeur sur toutes les pages, vérifiez-la.`,
+    );
+  return book?.bytes ?? text?.bytes ?? bytes;
 }
 
 async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
