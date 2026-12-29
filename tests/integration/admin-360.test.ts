@@ -52,7 +52,8 @@ const audits = (action: string) =>
   db
     .select({ org: schema.auditLog.organizationId, before: schema.auditLog.before, after: schema.auditLog.after })
     .from(schema.auditLog)
-    .where(eq(schema.auditLog.action, action));
+    .where(eq(schema.auditLog.action, action))
+    .orderBy(schema.auditLog.createdAt);
 
 beforeAll(async () => {
   await resetTestDatabase();

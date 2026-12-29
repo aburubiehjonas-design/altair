@@ -45,7 +45,7 @@ describe("journal des synchronisations et nouvel essai espacé", () => {
     await connectPartner(A.ctx, est, "google", NOW);
     const before = (await db.select().from(RUNS).where(eq(RUNS.organizationId, A.org.id))).length;
     await runPartnerBookingSyncs(new Date(NOW.getTime() + 60_000));
-    const runs = await db.select().from(RUNS).where(eq(RUNS.organizationId, A.org.id));
+    const runs = await db.select().from(RUNS).where(eq(RUNS.organizationId, A.org.id)).orderBy(RUNS.startedAt);
     expect(runs.length).toBe(before + 1);
     expect(runs.at(-1)).toMatchObject({ trigger: "auto", outcome: "success", establishmentId: est });
   });

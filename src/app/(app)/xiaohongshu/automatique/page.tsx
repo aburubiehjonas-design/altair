@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             tone="warning"
             title={
               empty === "aucune"
-                ? "Aucune photo dans Mes photos : ALTAIR ne prépare rien, il en faut au moins une."
+                ? "Aucune photo de ce restaurant dans Mes photos : ALTAIR ne prépare rien, il en faut au moins une."
                 : "Toutes vos photos ont servi : plus rien ne se prépare les jours choisis."
             }
           >

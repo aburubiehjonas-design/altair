@@ -3,6 +3,7 @@
  * résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles.
  * Un passage n'est jamais effacé : il s'annule avec un motif ; seul le résultat se complète quand le rapport arrive.
  */
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -202,7 +203,7 @@ async function openForResultTx(tx: Tx, ctx: AccessContext, v: typeof V.$inferSel
       sourceId: v.id,
       dedupKey: known.length ? `labo:${v.id}#${known.length + 1}` : `labo:${v.id}`,
       title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
-      detail: `${v.resultNote ?? "Voir le rapport du laboratoire."} Prélevé : ${v.samples ?? "—"}. Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
+      detail: `${phraseTapee(v.resultNote ?? "Voir le rapport du laboratoire.")} Prélevé : ${phraseTapee(v.samples ?? "—")} Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
       createdBy: ctx.userId,
     });
   const who = [

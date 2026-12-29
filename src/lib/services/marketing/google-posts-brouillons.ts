@@ -63,6 +63,7 @@ import {
   liveSlot,
   slotsToPrepare,
 } from "@/lib/services/marketing/google-posts-commun";
+import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { photoQueue, photoImage, renderImage, photoUsable } from "@/lib/services/marketing/google-posts-visuels";
 
 /** Nouvelle proposition (IA, sinon modèle) pour un brouillon préparé par ALTAIR. */
@@ -180,9 +181,10 @@ async function gatherFacts(
   if (st.srcPhotos && !(await noVisitOn(org, est, slotDay, dbx))) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
     const elsewhere = await namesAnotherPlace(org, est, dbx);
-    const queue = (await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 })).filter(
-      (x) => !elsewhere(x.title),
-    );
+    // Tri puis limite : 200 photos d'un autre restaurant en tête de file ne cachent plus les nôtres (C21-288).
+    const queue = (await photoQueue(org, est, dbx, { unusedOnly: true, limit: PHOTO_LIBRARY_MAX }))
+      .filter((x) => !elsewhere(x.title))
+      .slice(0, 200);
     const again = (ph: { title: string | null }) => tellsPhoto(lately, photoSubject(ph.title));
     for (const ph of [...queue.filter((x) => !again(x)), ...queue.filter(again)]) {
       // Proposition écartée par une personne : la photo suivante est proposée.
@@ -451,9 +453,14 @@ async function imageFor(
     const queue =
       facts.source === "photo"
         ? [{ id: facts.mediaId }]
-        : (await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })).filter(
-            (ph) => !mentionsAlcohol(ph.title, drinks) && !elsewhere(ph.title),
-          );
+        : (
+            await photoQueue(st.organizationId, st.establishmentId, dbx, {
+              unusedOnly: false,
+              limit: PHOTO_LIBRARY_MAX,
+            })
+          )
+            .filter((ph) => !mentionsAlcohol(ph.title, drinks) && !elsewhere(ph.title))
+            .slice(0, 60);
     for (const ph of queue) {
       // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
       if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;

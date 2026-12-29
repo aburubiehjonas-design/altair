@@ -26,7 +26,8 @@ describe("nouveautés vues, mémorisées par compte", () => {
     const audit = await db
       .select()
       .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "user.release_seen")));
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "user.release_seen")))
+      .orderBy(schema.auditLog.createdAt);
     expect(audit.map((a) => (a.after as { version: string }).version)).toEqual(["0.69.0", "0.70.0"]);
   });
 });

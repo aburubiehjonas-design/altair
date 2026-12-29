@@ -15,7 +15,7 @@ import { photoSubject } from "@/lib/google-posts/rules";
 import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "@/lib/services/core/audit";
 import { publicPhoto } from "@/lib/images/public-photo";
-import { dishStillServed } from "@/lib/services/marketing/post-facts";
+import { dishStillServed, namesAnotherPlace } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import {
@@ -315,14 +315,17 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX);
-  const photos = rows.map((r, i) => ({
+  const elsewhere = await namesAnotherPlace(ctx.organizationId, e.id, dbx);
+  let turn = 0;
+  const photos = rows.map((r) => ({
     id: r.id,
     title: r.title,
     subject: photoSubject(r.title),
     url: `/media/${r.id}`,
     lastUse: r.lastUse ? new Date(r.lastUse) : null,
     createdAt: r.createdAt,
-    rank: i + 1,
+    /** Ordre où ALTAIR les prendra ; null : le titre nomme un autre restaurant du compte, elle ne part jamais seule (C21-288). */
+    rank: elsewhere(r.title) ? null : ++turn,
   }));
   return { photos, unused: photos.filter((p) => !p.lastUse).length };
 }

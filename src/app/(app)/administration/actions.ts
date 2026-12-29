@@ -15,6 +15,8 @@ import {
   sameSiretName,
   siretOtherCompany,
 } from "@/lib/services/account/structure";
+import { reprendreReglages, sourcesReprise } from "@/lib/services/account/reprise-reglages";
+import { viewOf } from "@/lib/modules/packs";
 import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { parseIdccChoice, vatHorsSiren } from "@/lib/structure/identifiers";
 import { SharedSettingError } from "@/lib/services/core/scope";
@@ -151,12 +153,43 @@ export async function createEstablishmentAction(_p: AdminState, f: FormData): Pr
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
-      async () =>
-        siretNote(
-          s.ctx,
-          await createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
-        ),
+      async () => {
+        const e = await createEstablishment(s.ctx, {
+          companyId: String(f.get("companyId") ?? ""),
+          ...establishmentFields(f),
+        });
+        const reprise = await sourcesReprise(s.ctx, e.id, viewOf(s.org).packs).catch(
+          logged("administration/reprise", []),
+        );
+        return `${await siretNote(s.ctx, e)}${reprise.length ? " Sa fiche permet de reprendre les réglages d'un autre restaurant." : ""}`;
+      },
       (note) => `Établissement créé.${note}`,
+    ),
+  );
+}
+
+/** Réglages d'un autre restaurant du compte, là où celui-ci n'a encore rien (C07-227). */
+export async function reprendreReglagesAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
+  const s = await requirePage("structure.manage");
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () =>
+        reprendreReglages(
+          s.ctx,
+          {
+            from: String(f.get("from") ?? ""),
+            to: String(f.get("establishmentId") ?? ""),
+            parties: f.getAll("parties").map(String),
+          },
+          viewOf(s.org).packs,
+        ),
+      (r) =>
+        `Repris de « ${r.from} » : ${r.reprises.join(", ")}. Vérifiez-les, puis ajustez.${
+          r.haccp
+            ? " Pas encore ouvert ? Notez une fermeture dans HACCP, page Heures et jours, sinon les rappels partent dès demain."
+            : ""
+        }`,
     ),
   );
 }

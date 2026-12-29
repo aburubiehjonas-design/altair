@@ -157,6 +157,11 @@ export function departmentOf(brut: string | null): string | null {
   if (postalCode.startsWith("20")) return Number(postalCode) < 20200 ? "2A" : "2B";
   return postalCode.slice(0, 2);
 }
+/** Restaurant d'outre-mer (97x, 98x sauf Monaco) : ALTAIR compte pourtant à l'heure de Paris, sa fiche le dit (C07-230). */
+export function horsHeureDeParis(brut: string | null): boolean {
+  const cp = codePostalSerre(brut) ?? "";
+  return /^(97|98)\d{3}$/.test(cp) && !cp.startsWith("980");
+}
 /** Noms d'URSSAF régionales qu'ALTAIR déduit d'une adresse. */
 export const URSSAF_REGIONALES: ReadonlySet<string> = new Set(URSSAF_INDEX.values());
 export const urssafForDepartment = (dept: string | null) => (dept ? (URSSAF_INDEX.get(dept) ?? null) : null);

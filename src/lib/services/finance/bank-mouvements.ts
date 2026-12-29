@@ -147,8 +147,18 @@ export async function setCategory(
         categorySource: category ? "manual" : null,
         ...(note !== undefined ? { note: note?.trim().slice(0, 300) || null } : {}),
       })
-      .where(eq(schema.bankTransactions.id, id))
+      .where(
+        and(
+          eq(schema.bankTransactions.id, id),
+          // Rapprochée d'une facture par quelqu'un d'autre entre-temps : elle reste un paiement de fournisseur (C19-509).
+          category === "fournisseurs" ? undefined : isNull(schema.bankTransactions.purchaseInvoiceId),
+        ),
+      )
       .returning();
+    if (!row)
+      throw new BankError("Opération rapprochée d'une facture : retirez d'abord le rapprochement.", {
+        code: "conflit",
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
