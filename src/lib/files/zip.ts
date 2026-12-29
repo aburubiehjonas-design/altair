@@ -94,6 +94,8 @@ export function safeZipPart(raw: string, keepExtension = false): string {
     const m = keepExtension ? s.match(/\.[a-z0-9]{1,5}$/i) : null;
     s = m ? `${s.slice(0, MAX_PART - m[0].length).trimEnd()}${m[0]}` : s.slice(0, MAX_PART).trimEnd();
   }
+  // Émoji coupé en deux : sa moitié ne s'écrit dans aucun nom de fichier.
+  s = s.replace(/\p{Cs}/gu, "");
   return s || "_";
 }
 

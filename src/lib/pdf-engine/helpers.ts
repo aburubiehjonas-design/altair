@@ -4,7 +4,7 @@
 import { pushTo } from "@/lib/cache/memo";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFObject, type PDFRef } from "pdf-lib";
 import { openFile } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
@@ -58,10 +58,7 @@ export interface ToolRun {
 
 export type Opts = Record<string, string>;
 export const PDF_MIME = "application/pdf";
-export const stem = (name: string) =>
-  basename(name)
-    .replace(/\.[^.]+$/, "")
-    .slice(0, 80) || "document";
+export { stem } from "./names";
 
 export async function qpdfOk(dir: string, args: string[], what: string) {
   const r = await runEngine("qpdf", args, { cwd: dir });
