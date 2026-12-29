@@ -35,7 +35,9 @@ export function Emarge({ r }: Ligne) {
           {r.clocked.out ? <PunchTime p={r.clocked.out} /> : <span className="text-info">en cours</span>}
         </p>
       ) : (
-        <p className={r.status === "a_venir" ? "text-muted" : "font-medium text-danger"}>Aucun</p>
+        <p className={r.status === "a_venir" || r.status === "annule" ? "text-muted" : "font-medium text-danger"}>
+          Aucun
+        </p>
       )}
       <p className="text-xs text-muted">
         Pause :{" "}

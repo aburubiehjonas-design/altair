@@ -228,6 +228,7 @@ const PLACES: readonly Place[] = [
         "accepter-les-pointages-hors-ligne",
       ],
       ["Absence validée", "Un responsable a confirmé que la personne n'est pas venue."],
+      ["Pointage annulé", "Pointage fait par erreur, annulé par un responsable. Il n'y a plus rien à faire."],
       ["En retard", "Le service a commencé depuis plus de cinq minutes et la personne n'a pas pointé."],
     ],
   },

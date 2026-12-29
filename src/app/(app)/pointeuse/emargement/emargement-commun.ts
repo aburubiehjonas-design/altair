@@ -21,6 +21,7 @@ export const STATUS_CLASS: Record<EmargementStatus, string> = {
   en_retard: "bg-danger/12 text-danger",
   a_venir: "bg-surface-3 text-muted",
   sans_shift: "bg-danger/12 text-danger",
+  annule: "bg-surface-3 text-muted",
 };
 export const hm = (t: string) => t.replace(":", "h");
 export const dur = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
