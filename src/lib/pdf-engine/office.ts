@@ -34,6 +34,7 @@ import { garbledNote, refuseTooManyWords } from "./helpers";
 import { putInput } from "./inspect";
 import { oneWordPerLine } from "./parse";
 import { hasWords, missingAmounts, signsMissing, wordRetention } from "./retention";
+import { stem } from "./names";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
@@ -339,11 +340,6 @@ async function pageCount(dir: string, file: string): Promise<number> {
   const r = await runEngine("qpdf", ["--show-npages", file], { cwd: dir });
   return r.code === 0 ? Number(r.stdout.toString().trim()) || 0 : 0;
 }
-
-const stem = (name: string) =>
-  basename(name)
-    .replace(/\.[^.]+$/, "")
-    .slice(0, 80) || "document";
 
 type Out = { name: string; path: string; mime: string; checks: QcCheck[] };
 type Run = { outputs: Out[]; notes: string[]; engines: string[]; data?: unknown };
