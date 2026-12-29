@@ -9,8 +9,8 @@ services:
 
   app:
     # Aucun port publié (PERF-05, v0.641) : le relais « edge » ci-dessous reçoit le trafic de Nginx.
-    # 2 copies du serveur (test de charge 18 restaurants, 2026-12-13) : 2 vCPU et 2 Go (1,5 Go avant la panne du 13/12, ADR-283) ; avec la base (1 vCPU, 2 Go),
-    # ALTAIR reste dans son plafond de 3 vCPU et 6 Go (deploy/KLENCIO-COHABITATION.md).
+    # Sans rien dans .env : 2 copies, 2 vCPU et 2 Go. deploy.sh écrit 3 copies, 2,5 vCPU et 3 Go (C12-337, essai de charge du 28/12/2026). Application et base (1 vCPU, 2 Go) se partagent
+    # le plafond de 3 vCPU et 6 Go d'ALTAIR, inchangé et tenu par le serveur lui-même (deploy/KLENCIO-COHABITATION.md).
     mem_limit: ${ALTAIR_APP_MEM:-2g}
     cpus: ${ALTAIR_APP_CPUS:-2.0}
 

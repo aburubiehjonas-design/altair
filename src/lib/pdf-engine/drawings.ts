@@ -34,6 +34,18 @@ const union = (a: Box, b: Box): Box => ({
   y1: Math.max(a.y1, b.y1),
 });
 
+/** Un trait suit-il un bord du dessin ? C'est l'axe d'un graphique. */
+function hasAxis(rules: Rules | undefined, b: Box): boolean {
+  return (
+    !!rules?.across.some(
+      (r) => r.at > b.y0 - 2 && r.at < b.y1 + 2 && Math.min(r.to, b.x1) - Math.max(r.from, b.x0) > 0.6 * (b.x1 - b.x0),
+    ) ||
+    !!rules?.down.some(
+      (r) => r.at > b.x0 - 2 && r.at < b.x1 + 2 && Math.min(r.to, b.y1) - Math.max(r.from, b.y0) > 0.6 * (b.y1 - b.y0),
+    )
+  );
+}
+
 /**
  * Dessins d'une page, en points. `skip` : zones déjà reprises (images, tableaux). `tolerance` : écart de couleur avec le
  * papier, plus large pour un scan dont le papier n'est jamais uni.
@@ -200,16 +212,7 @@ export function findDrawings(
   const drawings = joined
     .map((b) => {
       // Un axe : les graduations écrites juste à côté font partie du graphique.
-      const axis =
-        rules?.across.some(
-          (r) =>
-            r.at > b.y0 - 2 && r.at < b.y1 + 2 && Math.min(r.to, b.x1) - Math.max(r.from, b.x0) > 0.6 * (b.x1 - b.x0),
-        ) ||
-        rules?.down.some(
-          (r) =>
-            r.at > b.x0 - 2 && r.at < b.x1 + 2 && Math.min(r.to, b.y1) - Math.max(r.from, b.y0) > 0.6 * (b.y1 - b.y0),
-        );
-      if (!axis) return b;
+      if (!hasAxis(rules, b)) return b;
       let wide = b;
       const near: PlacedWord[][] = [];
       for (const l of lines)

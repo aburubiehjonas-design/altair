@@ -66,63 +66,74 @@ export interface TiffPage {
   little: boolean;
 }
 
+type Tags = ReturnType<typeof tiffDirs>[number]["tags"];
+
+/** Réglages que ce lecteur connaît ? Moins d'un octet par couche : seulement une couche par point, sans transparence. */
+function knownCoding(tags: Tags, bits: number, samples: number, compression: number, predictor: number): boolean {
+  if ((tags.get(TAG.bits) ?? [1]).some((x) => x !== bits) || ![1, 2, 4, 8, 16].includes(bits)) return false;
+  if (bits < 8 && (samples > 1 || predictor === 2)) return false;
+  if (![1, 5, 32773, ...DEFLATE].includes(compression) || ![1, 2].includes(predictor)) return false;
+  return !(tags.get(TAG.format) ?? [1]).some((x) => x !== 1 && x !== 4);
+}
+
+/** Une page, ou `null` si elle sort de ce que ce lecteur connaît. */
+function tiffPage(tags: Tags, b: Uint8Array): TiffPage | null {
+  const one = (tag: number, or: number) => tags.get(tag)?.[0] ?? or;
+  const [width, height] = [one(TAG.width, 0), one(TAG.height, 0)];
+  const samples = one(TAG.samples, 1);
+  const bits = (tags.get(TAG.bits) ?? [1])[0]!;
+  const photometric = one(TAG.photometric, -1);
+  const compression = one(TAG.compression, 1);
+  const predictor = one(TAG.predictor, 1);
+  const layers = LAYERS[photometric];
+  const tiled = tags.has(TAG.tileOffsets);
+  const offsets = tags.get(tiled ? TAG.tileOffsets : TAG.stripOffsets);
+  const sizes = tags.get(tiled ? TAG.tileBytes : TAG.stripBytes);
+  const palette = photometric === 3 ? tags.get(TAG.palette) : null;
+  if (!width || !height || !offsets || !sizes || !layers || samples < layers || samples > 8) return null;
+  if (!knownCoding(tags, bits, samples, compression, predictor)) return null;
+  if (palette === undefined || (palette && (bits > 8 || palette.length < 3 << bits))) return null;
+  const planar = one(TAG.planar, 1) === 2 && samples > 1;
+  const chunk = tiled
+    ? { w: one(TAG.tileWidth, 0), h: one(TAG.tileHeight, 0) }
+    : { w: width, h: Math.min(height, one(TAG.rows, height) || height) };
+  if (!chunk.w || !chunk.h || chunk.w > width + 4096 || chunk.h > height + 4096) return null;
+  if (width * height > PAGE_MAX_PIXELS) return null;
+  if (Math.ceil((chunk.w * samples * bits) / 8) * chunk.h > CHUNK_MAX_BYTES) return null;
+  const wanted = Math.ceil(width / chunk.w) * Math.ceil(height / chunk.h) * (planar ? samples : 1);
+  if (offsets.length < wanted || sizes.length < wanted) return null;
+  // Des morceaux qui se recouvrent feraient relire le même fichier sans fin.
+  if (sizes.slice(0, wanted).reduce((a, x) => a + x, 0) > b.length) return null;
+  return {
+    width,
+    height,
+    orientation: one(TAG.orientation, 1),
+    bits,
+    samples,
+    compression,
+    photometric,
+    // Quatrième couche sans explication, dans une image en couleurs : la transparence, comme la lisent les autres logiciels.
+    alpha: samples > layers ? one(TAG.extra, photometric === 2 ? 2 : 0) : 0,
+    predictor: predictor === 2,
+    mirrored: one(TAG.fillOrder, 1) === 2,
+    planar,
+    palette,
+    chunk,
+    offsets,
+    sizes,
+    little: b[0] === 0x49,
+  };
+}
+
 /** Pages à lire, ou `null` si l'une d'elles sort de ce que ce lecteur connaît. Les vignettes sont laissées de côté. */
 export function tiffPlan(b: Uint8Array): TiffPage[] | null {
   const pages: TiffPage[] = [];
   const dirs = tiffDirs(b);
   const full = dirs.filter((d) => !((d.tags.get(TAG.subfile)?.[0] ?? 0) & 1));
   for (const { tags } of full.length ? full : dirs) {
-    const one = (tag: number, or: number) => tags.get(tag)?.[0] ?? or;
-    const [width, height] = [one(TAG.width, 0), one(TAG.height, 0)];
-    const samples = one(TAG.samples, 1);
-    const bitsAll = tags.get(TAG.bits) ?? [1];
-    const bits = bitsAll[0]!;
-    const photometric = one(TAG.photometric, -1);
-    const compression = one(TAG.compression, 1);
-    const predictor = one(TAG.predictor, 1);
-    const layers = LAYERS[photometric];
-    const tiled = tags.has(TAG.tileOffsets);
-    const offsets = tags.get(tiled ? TAG.tileOffsets : TAG.stripOffsets);
-    const sizes = tags.get(tiled ? TAG.tileBytes : TAG.stripBytes);
-    const palette = photometric === 3 ? tags.get(TAG.palette) : null;
-    if (!width || !height || !offsets || !sizes || !layers || samples < layers || samples > 8) return null;
-    if (bitsAll.some((x) => x !== bits) || ![1, 2, 4, 8, 16].includes(bits)) return null;
-    // Moins d'un octet par couche : seulement une couche par point, sans transparence.
-    if (bits < 8 && samples > 1) return null;
-    if (![1, 5, 32773, ...DEFLATE].includes(compression) || ![1, 2].includes(predictor)) return null;
-    if (predictor === 2 && bits < 8) return null;
-    if ((tags.get(TAG.format) ?? [1]).some((x) => x !== 1 && x !== 4)) return null;
-    if (palette === undefined || (palette && (bits > 8 || palette.length < 3 << bits))) return null;
-    const planar = one(TAG.planar, 1) === 2 && samples > 1;
-    const chunk = tiled
-      ? { w: one(TAG.tileWidth, 0), h: one(TAG.tileHeight, 0) }
-      : { w: width, h: Math.min(height, one(TAG.rows, height) || height) };
-    if (!chunk.w || !chunk.h || chunk.w > width + 4096 || chunk.h > height + 4096) return null;
-    if (width * height > PAGE_MAX_PIXELS) return null;
-    if (Math.ceil((chunk.w * samples * bits) / 8) * chunk.h > CHUNK_MAX_BYTES) return null;
-    const wanted = Math.ceil(width / chunk.w) * Math.ceil(height / chunk.h) * (planar ? samples : 1);
-    if (offsets.length < wanted || sizes.length < wanted) return null;
-    // Des morceaux qui se recouvrent feraient relire le même fichier sans fin.
-    if (sizes.slice(0, wanted).reduce((a, x) => a + x, 0) > b.length) return null;
-    pages.push({
-      width,
-      height,
-      orientation: one(TAG.orientation, 1),
-      bits,
-      samples,
-      compression,
-      photometric,
-      // Quatrième couche sans explication, dans une image en couleurs : la transparence, comme la lisent les autres logiciels.
-      alpha: samples > layers ? one(TAG.extra, photometric === 2 ? 2 : 0) : 0,
-      predictor: predictor === 2,
-      mirrored: one(TAG.fillOrder, 1) === 2,
-      planar,
-      palette,
-      chunk,
-      offsets,
-      sizes,
-      little: b[0] === 0x49,
-    });
+    const page = tiffPage(tags, b);
+    if (!page) return null;
+    pages.push(page);
   }
   return pages.length ? pages : null;
 }

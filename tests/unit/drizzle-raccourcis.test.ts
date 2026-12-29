@@ -6,20 +6,36 @@ import {
   count,
   desc,
   eq,
+  exists,
+  getTableName,
+  getViewName,
   gte,
   inArray,
   is,
+  Name,
+  notInArray,
   Param,
   Placeholder,
   SQL,
   sql,
+  StringChunk,
   Subquery,
   Table,
   View,
 } from "drizzle-orm";
 import { entityKind } from "drizzle-orm/entity";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { alias, getTableConfig, PgColumn, PgDialect, PgTable, PgTimestamp, QueryBuilder } from "drizzle-orm/pg-core";
+import {
+  alias,
+  getTableConfig,
+  PgColumn,
+  PgDialect,
+  PgTable,
+  PgTimestamp,
+  pgView,
+  QueryBuilder,
+  text,
+} from "drizzle-orm/pg-core";
 import type { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
@@ -31,6 +47,52 @@ function reference(value: unknown, type: unknown): boolean {
   for (let c = Object.getPrototypeOf(value)?.constructor; c; c = Object.getPrototypeOf(c))
     if (entityKind in c && c[entityKind] === kind) return true;
   return false;
+}
+
+type Config = Parameters<SQL["toQuery"]>[0];
+/** Texte et valeurs d'une requête, morceau par morceau comme Drizzle l'écrit sans raccourci : la référence. */
+function texteDeReference(
+  chunks: unknown[],
+  c: Config,
+  enClair: boolean,
+  params: unknown[],
+  typings: string[],
+): string {
+  const param = (v: unknown, typage = "none") => {
+    params.push(v);
+    typings.push(typage);
+    return c.escapeParam(params.length - 1, v);
+  };
+  const clair = (v: unknown) =>
+    (sql.empty() as unknown as { mapInlineParam(v: unknown, c: Config): string }).mapInlineParam(v, c);
+  const suite = (l: unknown[], ec = enClair) => texteDeReference(l, c, ec, params, typings);
+  const estSql = (x: unknown): x is { getSQL(): SQL; shouldOmitSQLParens?(): boolean } =>
+    typeof (x as { getSQL?: unknown } | null)?.getSQL === "function";
+  return chunks
+    .map((x): string => {
+      if (is(x, StringChunk)) return x.value.join("");
+      if (is(x, Name)) return c.escapeName(x.value);
+      if (x === undefined) return "";
+      if (Array.isArray(x)) return `(${x.map((v, i) => (i ? ", " : "") + suite([v])).join("")})`;
+      if (is(x, SQL))
+        return suite(x.queryChunks, enClair || (x as unknown as { shouldInlineParams: boolean }).shouldInlineParams);
+      if (is(x, Table)) return c.escapeName(getTableName(x));
+      if (is(x, Column)) return `${c.escapeName(getTableName(x.table))}.${c.escapeName(x.name)}`;
+      if (is(x, View)) return c.escapeName(getViewName(x));
+      if (is(x, Param)) {
+        if (is(x.value, Placeholder)) return param(x);
+        const v = x.value === null ? null : x.encoder.mapToDriverValue(x.value);
+        if (is(v, SQL)) return suite([v]);
+        return enClair ? clair(v) : param(v, c.prepareTyping?.(x.encoder));
+      }
+      if (is(x, Placeholder)) return param(x);
+      if (is(x, SQL.Aliased) && x.fieldAlias !== undefined) return c.escapeName(x.fieldAlias);
+      if (is(x, Subquery))
+        return x._.isWith ? c.escapeName(x._.alias) : `(${suite([x._.sql])}) ${c.escapeName(x._.alias)}`;
+      if (estSql(x)) return x.shouldOmitSQLParens?.() ? suite([x.getSQL()]) : `(${suite([x.getSQL()])})`;
+      return enClair ? clair(x) : param(x);
+    })
+    .join("");
 }
 
 const { salesEntries, establishments } = schema;
@@ -102,6 +164,67 @@ describe("Raccourcis de drizzle-orm (patches/)", () => {
     expect(qb.select({ id: e.id, nom: e.name }).from(e).toSQL().sql).toBe(
       'select "id", "name" from "establishments" "e"',
     );
+  });
+
+  it("chaque forme de requête donne le texte, les valeurs et les types de Drizzle sans raccourci", () => {
+    const dialecte = new PgDialect();
+    const tables = Object.values(schema).filter((t) => reference(t, PgTable)) as PgTable[];
+    const e = alias(establishments, "e");
+    const sous = qb
+      .select({ id: salesEntries.id, nom: sql`${1} + 1`.as("nom") })
+      .from(salesEntries)
+      .where(eq(salesEntries.id, "s"))
+      .as("sous");
+    const avec = qb.$with("avec").as(qb.select().from(establishments).where(eq(establishments.name, "a")));
+    const vue = pgView("vue", { id: text("id") }).as(sql`select 1`);
+    const requetes: SQL[] = [
+      ...tables.map((t) =>
+        qb
+          .select()
+          .from(t)
+          .where(eq(getTableConfig(t).columns[0]!, sql.param("x")))
+          .getSQL(),
+      ),
+      qb.select().from(sous).leftJoin(e, eq(e.id, sous.id)).where(gte(sous.nom, "b")).getSQL(),
+      qb
+        .with(avec)
+        .select()
+        .from(avec)
+        .where(
+          exists(
+            qb
+              .select()
+              .from(e)
+              .where(notInArray(e.id, ["a", "b"])),
+          ),
+        )
+        .getSQL(),
+      qb
+        .select({ id: e.id })
+        .from(e)
+        .union(qb.select({ id: salesEntries.id }).from(salesEntries))
+        .limit(3)
+        .getSQL(),
+      sql`select ${vue}, ${vue.id}, ${[1, [2, null], sql`x`]}, ${sql.placeholder("p")}, ${sql.param(sql.placeholder("q"))}, ${undefined}, ${[]}`,
+      sql`select ${"l'eau"}, ${3}, ${true}, ${null}, ${{ a: 1 }}, ${sql.param(new Date(0), salesEntries.createdAt)}`.inlineParams(),
+      sql`select ${sql`${1}, ${sql`${"deux"}`.inlineParams()}, ${3}`}, ${sql.identifier('gui"llemet')}, ${sql.raw("brut")}`,
+      sql`${eq(salesEntries.createdAt, new Date(0))} or ${sql.join([sql`${1}`, sql`${2}`], sql`, `)} or ${{ b: 2 }}`,
+      sql.empty(),
+    ];
+    expect(requetes.length).toBeGreaterThan(300);
+    for (const q of requetes) {
+      const params: unknown[] = [];
+      const typings: string[] = [];
+      let config: Config | undefined;
+      const espion = Object.create(q) as SQL;
+      espion.toQuery = (c) => ((config = c), { sql: "", params: [] });
+      dialecte.sqlToQuery(espion);
+      const texte = texteDeReference([q], config!, false, params, typings);
+      const vrai = dialecte.sqlToQuery(q);
+      expect(vrai.sql).toBe(texte);
+      expect(vrai.params).toEqual(params);
+      expect(vrai.typings ?? []).toEqual(typings);
+    }
   });
 
   it("les lignes sont rangées pareil : jointure vide, date, objet imbriqué", async () => {

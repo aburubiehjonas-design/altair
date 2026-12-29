@@ -88,11 +88,10 @@ const manque = (champ: string, v: string | null | undefined) =>
     ? `${champ} du salarié à écrire en lettres latines, comme sur la pièce d'identité ou le titre de séjour.`
     : `${champ} du salarié absent.`;
 
-/** Contrôles de norme de l'URSSAF appliqués avant l'envoi, avec le code d'erreur que renverrait l'URSSAF. */
-export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
-  const a: DpaeAnomaly[] = [];
-  const add = (code: string, field: string, message: string) => a.push({ code, field, message });
-  const { employer: em, employee: p, contract: c } = x;
+type Noter = (code: string, field: string, message: string) => void;
+
+/** L'établissement : SIRET, codes de l'URSSAF, raison sociale et adresse. */
+function employeurCheck(em: DpaeXmlInput["employer"], add: Noter): void {
   const postal = codePostalSerre(em.postalCode);
   if (!em.siret || !/^\d{14}$/.test(em.siret))
     add("01", "siret", "SIRET de l'établissement absent ou invalide (14 chiffres).");
@@ -109,33 +108,27 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   if (!postal || !/^\d{5}$/.test(postal) || postal === "00000")
     add("07", "postalCode", "Code postal de l'établissement invalide (5 chiffres).");
   if (!urssafText(em.city, ORG_CHARS)) add("08", "city", "Commune de l'établissement absente.");
-  if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", manque("Nom de naissance", p.birthName));
-  if (!urssafText(p.firstName, NAME_CHARS)) add("32", "firstName", manque("Prénom", p.firstName));
-  if (!isDate(p.birthDate) || p.birthDate! >= today)
-    add(
-      "33",
-      "birthDate",
-      "Date de naissance du salarié absente ou incomplète : choisissez le jour, le mois et l'année.",
-    );
-  if (!urssafText(p.birthPlace, PLACE_CHARS)) add("34", "birthPlace", "Commune de naissance du salarié absente.");
-  if (p.gender !== "F" && p.gender !== "M") add("43", "gender", "Sexe du salarié absent (femme ou homme).");
-  if (p.nir) {
-    const n = splitNir(p.nir);
-    if (!n) add("38", "nir", "Numéro de sécurité sociale invalide (13 ou 15 caractères).");
-    else {
-      if (n.key && !nirKeyValid(n.id, n.key)) add("38", "nir", "Clé du numéro de sécurité sociale invalide.");
-      if ((p.gender === "M" && n.id[0] !== "1") || (p.gender === "F" && n.id[0] !== "2"))
-        add("38", "nir", "Le numéro de sécurité sociale ne correspond pas au sexe.");
-      if (
-        isDate(p.birthDate) &&
-        n.id.slice(1, 5) !== `${p.birthDate!.slice(2, 4)}${p.birthDate!.slice(5, 7)}` &&
-        !/^\d\d(2\d|3\d|4[0-2]|99)$/.test(n.id.slice(1, 5))
-      )
-        add("38", "nir", "Le numéro de sécurité sociale ne correspond pas à la date de naissance.");
-    }
+}
+
+/** Le numéro de sécurité sociale : sa clé, le sexe et la date de naissance qu'il porte. */
+function nirCheck(p: DpaeXmlInput["employee"], nir: string, add: Noter): void {
+  const n = splitNir(nir);
+  if (!n) add("38", "nir", "Numéro de sécurité sociale invalide (13 ou 15 caractères).");
+  else {
+    if (n.key && !nirKeyValid(n.id, n.key)) add("38", "nir", "Clé du numéro de sécurité sociale invalide.");
+    if ((p.gender === "M" && n.id[0] !== "1") || (p.gender === "F" && n.id[0] !== "2"))
+      add("38", "nir", "Le numéro de sécurité sociale ne correspond pas au sexe.");
+    if (
+      isDate(p.birthDate) &&
+      n.id.slice(1, 5) !== `${p.birthDate!.slice(2, 4)}${p.birthDate!.slice(5, 7)}` &&
+      !/^\d\d(2\d|3\d|4[0-2]|99)$/.test(n.id.slice(1, 5))
+    )
+      add("38", "nir", "Le numéro de sécurité sociale ne correspond pas à la date de naissance.");
   }
-  if (!p.birthDepartment || !/^(0[1-9]|[1-8]\d|9[0-5]|2[AB]|97\d?|98\d?|99)$/.test(p.birthDepartment))
-    add("47", "birthDepartment", "Département de naissance absent (99 si né à l'étranger).");
+}
+
+/** L'embauche : dates, heure, service de santé au travail et période d'essai. */
+function contratCheck(c: DpaeXmlInput["contract"], today: string, add: Noter): void {
   if (!isDate(c.startDate) || c.startDate < addYears(today, -1) || c.startDate > addYears(today, 1))
     add("35", "startDate", "Date d'embauche invalide (ni plus d'un an dans le passé, ni plus d'un an dans le futur).");
   if (!c.hireTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.hireTime))
@@ -150,6 +143,28 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
     );
   if (c.trialDays !== null && (c.trialDays < 0 || c.trialDays > 999))
     add("99", "trialDays", "Période d'essai hors limites (999 jours au plus).");
+}
+
+/** Contrôles de norme de l'URSSAF appliqués avant l'envoi, avec le code d'erreur que renverrait l'URSSAF. */
+export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
+  const a: DpaeAnomaly[] = [];
+  const add: Noter = (code, field, message) => a.push({ code, field, message });
+  const { employer: em, employee: p, contract: c } = x;
+  employeurCheck(em, add);
+  if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", manque("Nom de naissance", p.birthName));
+  if (!urssafText(p.firstName, NAME_CHARS)) add("32", "firstName", manque("Prénom", p.firstName));
+  if (!isDate(p.birthDate) || p.birthDate! >= today)
+    add(
+      "33",
+      "birthDate",
+      "Date de naissance du salarié absente ou incomplète : choisissez le jour, le mois et l'année.",
+    );
+  if (!urssafText(p.birthPlace, PLACE_CHARS)) add("34", "birthPlace", "Commune de naissance du salarié absente.");
+  if (p.gender !== "F" && p.gender !== "M") add("43", "gender", "Sexe du salarié absent (femme ou homme).");
+  if (p.nir) nirCheck(p, p.nir, add);
+  if (!p.birthDepartment || !/^(0[1-9]|[1-8]\d|9[0-5]|2[AB]|97\d?|98\d?|99)$/.test(p.birthDepartment))
+    add("47", "birthDepartment", "Département de naissance absent (99 si né à l'étranger).");
+  contratCheck(c, today, add);
   return a;
 }
 

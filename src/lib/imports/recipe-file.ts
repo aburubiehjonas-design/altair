@@ -241,18 +241,14 @@ function headUnit(head: string): string {
   return units.size === 0 && /\bgrammages?\b/.test(head) ? "g" : "";
 }
 
-/** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
-export function extractRecipes(table: string[][]): {
-  recipes: RecipeFileCandidate[];
-  headerLine: number;
-  columns: Partial<Record<RecipeColumn, string>>;
-} {
-  if (table.length > MAX_RECIPE_FILE_ROWS)
-    throw new RecipeFileError(`Fichier trop long (${MAX_RECIPE_FILE_ROWS} lignes au maximum).`);
+type Colonnes = Partial<Record<RecipeColumn, number>>;
+
+/** La ligne d'en-tête et la place de chaque colonne. */
+function trouverEnTete(table: string[][]) {
   let headerLine = -1;
-  let map: Partial<Record<RecipeColumn, number>> = {};
+  let map: Colonnes = {};
   for (let i = 0; i < Math.min(table.length, 30) && headerLine < 0; i++) {
-    const m: Partial<Record<RecipeColumn, number>> = {};
+    const m: Colonnes = {};
     table[i]!.forEach((c, j) => {
       const k = classify(c);
       if (k && m[k] === undefined) m[k] = j;
@@ -276,6 +272,103 @@ export function extractRecipes(table: string[][]): {
     throw new RecipeFileError(
       "En-tête introuvable : il faut au moins une colonne « Fiche » et une colonne « Ingrédient » (téléchargez le modèle).",
     );
+  return { headerLine, map };
+}
+
+/** Ce que la fiche produit en tout : « 2 L » dans une case, ou un nombre et son unité dans deux. */
+function lireRendement(cur: RecipeFileCandidate, yieldText: string, yieldUnit: string): void {
+  const made = numberAndWord(yieldText),
+    madeMeasure = made && readMeasure(made.number, made.word);
+  if (madeMeasure?.unit && cur.yieldQuantity === null) {
+    cur.yieldQuantity = madeMeasure.quantity;
+    cur.yieldUnit = madeMeasure.unit;
+  }
+  if (cur.yieldQuantity === null) {
+    const read = readMeasure(parseNumberCell(yieldText), yieldUnit);
+    cur.yieldQuantity = read.quantity;
+    cur.yieldUnit ??= read.unit;
+  } else cur.yieldUnit ??= normalizeUnit(yieldUnit);
+}
+
+/** Une ligne d'ingrédient : quantité, unité, perte et ce qui empêche de la lire. */
+function lireIngredient(
+  row: number,
+  ingredient: string,
+  c: { rawQ: string; rawU: string; rawW: string; amount: string },
+): RecipeFileCandidate["lines"][number] {
+  const { rawQ, rawU, rawW, amount } = c;
+  // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
+  const mixed = numberAndWord(amount),
+    mixedRead = mixed && readMeasure(mixed.number, mixed.word);
+  const { quantity, unit } = mixedRead?.unit
+    ? mixedRead
+    : mixed && !rawU && namesItself(mixed.word, ingredient)
+      ? { quantity: mixed.number, unit: "pièce" }
+      : readMeasure(parseNumberCell(amount), rawU);
+  const waste = rawW ? parseNumberCell(rawW) : null;
+  const problem =
+    mixed && !unit && !rawU
+      ? `unité « ${mixed.word} » inconnue (L, cl, ml, kg, g, pièce…)`
+      : !quantity || new D(quantity).isZero()
+        ? `quantité « ${rawQ || "vide"} » illisible`
+        : !rawU && !unit
+          ? "unité manquante"
+          : !unit
+            ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
+            : rawW && (waste === null || Number(waste) >= 100)
+              ? `perte « ${rawW} » invalide`
+              : null;
+  return {
+    row,
+    ingredient: ingredient.slice(0, 120),
+    quantity,
+    unit,
+    wastePct: waste && !new D(waste).isZero() ? waste : null,
+    problem,
+  };
+}
+
+/** La fiche de ce nom, ouverte si elle n'existe pas encore. */
+function ficheNommee(recipes: RecipeFileCandidate[], name: string): RecipeFileCandidate {
+  const existing = recipes.find((x) => cleNom(x.name) === cleNom(name));
+  if (existing) return existing;
+  const neuve: RecipeFileCandidate = {
+    name: name.slice(0, 120),
+    portions: null,
+    sellingPriceTtc: null,
+    category: null,
+    yieldQuantity: null,
+    yieldUnit: null,
+    lines: [],
+  };
+  recipes.push(neuve);
+  return neuve;
+}
+
+/** Rendement en cl, et quantités écrites pour une ou plusieurs portions ramenées à la fiche entière. */
+function ramenerALaFiche(recipes: RecipeFileCandidate[], headPortions: string | null, perPortion: boolean): void {
+  // Rendement en ml : la base garde kg, g, L, cl ou pièce ; la fiche entière était refusée.
+  for (const r of recipes)
+    if (r.yieldUnit === "ml") {
+      r.yieldUnit = "cl";
+      if (r.yieldQuantity) r.yieldQuantity = new D(r.yieldQuantity).div(10).toString();
+    }
+  for (const r of recipes) {
+    if (headPortions) scaleLines(r, r.portions && new D(r.portions).gt(0) ? new D(r.portions).div(headPortions) : null);
+    if (headPortions) r.portions ??= headPortions;
+    if (perPortion) scaleLines(r, r.portions && new D(r.portions).gt(0) ? new D(r.portions) : null);
+  }
+}
+
+/** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
+export function extractRecipes(table: string[][]): {
+  recipes: RecipeFileCandidate[];
+  headerLine: number;
+  columns: Partial<Record<RecipeColumn, string>>;
+} {
+  if (table.length > MAX_RECIPE_FILE_ROWS)
+    throw new RecipeFileError(`Fichier trop long (${MAX_RECIPE_FILE_ROWS} lignes au maximum).`);
+  const { headerLine, map } = trouverEnTete(table);
   const cell = (r: string[], k: RecipeColumn) => (map[k] === undefined ? "" : String(r[map[k]!] ?? "").trim());
   const recipes: RecipeFileCandidate[] = [];
   let cur: RecipeFileCandidate | null = null;
@@ -294,19 +387,7 @@ export function extractRecipes(table: string[][]): {
     const ingredient = cell(r, "ingredient");
     if (!name && !ingredient) continue;
     if (isTotalLine(ingredient || name)) continue;
-    if (name && (!cur || cleNom(name) !== cleNom(cur.name))) {
-      const existing = recipes.find((x) => cleNom(x.name) === cleNom(name));
-      cur = existing ?? {
-        name: name.slice(0, 120),
-        portions: null,
-        sellingPriceTtc: null,
-        category: null,
-        yieldQuantity: null,
-        yieldUnit: null,
-        lines: [],
-      };
-      if (!existing) recipes.push(cur);
-    }
+    if (name && (!cur || cleNom(name) !== cleNom(cur.name))) cur = ficheNommee(recipes, name);
     if (!cur) continue;
     const portions = readPortions(cell(r, "portions"));
     cur.portions ??= portions.value;
@@ -318,51 +399,13 @@ export function extractRecipes(table: string[][]): {
     cur.category ??= cell(r, "category") || null;
     const kept = yieldIsPercent || cell(r, "yield").includes("%") ? cell(r, "yield") : "";
     const yieldText = kept ? "" : withFraction(cell(r, "yield"));
-    const made = numberAndWord(yieldText),
-      madeMeasure = made && readMeasure(made.number, made.word);
-    if (madeMeasure?.unit && cur.yieldQuantity === null) {
-      cur.yieldQuantity = madeMeasure.quantity;
-      cur.yieldUnit = madeMeasure.unit;
-    }
-    if (cur.yieldQuantity === null) {
-      const read = readMeasure(parseNumberCell(yieldText), cell(r, "yieldUnit"));
-      cur.yieldQuantity = read.quantity;
-      cur.yieldUnit ??= read.unit;
-    } else cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit"));
+    lireRendement(cur, yieldText, cell(r, "yieldUnit"));
     if (!ingredient) continue;
     const rawQ = cell(r, "quantity"),
       rawU = cell(r, "unit") || (/[a-zà-ÿ]/i.test(cell(r, "quantity")) ? "" : unitOfHead),
       amount = withFraction(plainAmount(thousands(rawQ, rawU))),
       rawW = cell(r, "waste") || lossOf(kept);
-    // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
-    const mixed = numberAndWord(amount),
-      mixedRead = mixed && readMeasure(mixed.number, mixed.word);
-    const { quantity, unit } = mixedRead?.unit
-      ? mixedRead
-      : mixed && !rawU && namesItself(mixed.word, ingredient)
-        ? { quantity: mixed.number, unit: "pièce" }
-        : readMeasure(parseNumberCell(amount), rawU);
-    const waste = rawW ? parseNumberCell(rawW) : null;
-    const problem =
-      mixed && !unit && !rawU
-        ? `unité « ${mixed.word} » inconnue (L, cl, ml, kg, g, pièce…)`
-        : !quantity || new D(quantity).isZero()
-          ? `quantité « ${rawQ || "vide"} » illisible`
-          : !rawU && !unit
-            ? "unité manquante"
-            : !unit
-              ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
-              : rawW && (waste === null || Number(waste) >= 100)
-                ? `perte « ${rawW} » invalide`
-                : null;
-    cur.lines.push({
-      row: i + 1,
-      ingredient: ingredient.slice(0, 120),
-      quantity,
-      unit,
-      wastePct: waste && !new D(waste).isZero() ? waste : null,
-      problem,
-    });
+    cur.lines.push(lireIngredient(i + 1, ingredient, { rawQ, rawU, rawW, amount }));
   }
   if (!recipes.length) throw new RecipeFileError("Aucune fiche trouvée sous l'en-tête.");
   // Une colonne « Prix » qui change d'un ingrédient à l'autre est leur prix d'achat, pas celui de la carte (C03-300).
@@ -370,17 +413,7 @@ export function extractRecipes(table: string[][]): {
     for (const r of recipes) r.sellingPriceTtc = null;
     delete map.price;
   }
-  // Rendement en ml : la base garde kg, g, L, cl ou pièce ; la fiche entière était refusée.
-  for (const r of recipes)
-    if (r.yieldUnit === "ml") {
-      r.yieldUnit = "cl";
-      if (r.yieldQuantity) r.yieldQuantity = new D(r.yieldQuantity).div(10).toString();
-    }
-  for (const r of recipes) {
-    if (headPortions) scaleLines(r, r.portions && new D(r.portions).gt(0) ? new D(r.portions).div(headPortions) : null);
-    if (headPortions) r.portions ??= headPortions;
-    if (perPortion) scaleLines(r, r.portions && new D(r.portions).gt(0) ? new D(r.portions) : null);
-  }
+  ramenerALaFiche(recipes, headPortions, perPortion);
   const columns = Object.fromEntries(
     Object.entries(map).map(([k, j]) => [k, table[headerLine]![j as number] ?? ""]),
   ) as Partial<Record<RecipeColumn, string>>;

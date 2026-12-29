@@ -9,6 +9,61 @@ import { formatPhone, telHref } from "@/lib/contact";
 import { day, GENDER, Row } from "./fiche-format";
 import type { EmployeeView } from "./view-data";
 
+/** Sécurité sociale, IBAN et titre de séjour, masqués par défaut. */
+function AdministratifCard({
+  data,
+  sp,
+  e,
+}: {
+  data: EmployeeView["data"];
+  sp: EmployeeView["sp"];
+  e: EmployeeView["e"];
+}) {
+  return (
+    <Card>
+      <CardTitle
+        hint="Chiffrées sur le serveur"
+        action={
+          (data.canSeeSensitive && (data.socialSecurity || data.iban)) || data.assistanceMasked ? (
+            sp.voir === "1" ? (
+              <Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">
+                Masquer
+              </Link>
+            ) : (
+              <Link href={`/equipe/${e.id}?voir=1`} className="text-xs text-accent hover:underline">
+                Afficher en clair
+              </Link>
+            )
+          ) : undefined
+        }
+      >
+        Sécurité sociale et banque
+      </CardTitle>
+      {data.assistanceMasked && (
+        <p className="mb-2 text-xs text-muted" data-assistance-masque>
+          Assistance ALTAIR : NIR, IBAN, titre de séjour et santé sont masqués. « Afficher en clair » est inscrit au
+          journal du restaurant.
+        </p>
+      )}
+      <dl>
+        <Row label="N° de sécurité sociale">
+          {data.socialSecurity && <span className="num">{data.socialSecurity}</span>}
+        </Row>
+        <Row label="IBAN">
+          {data.iban && (
+            <span className="num">{sp.voir === "1" && data.canSeeSensitive ? formatIban(data.iban) : data.iban}</span>
+          )}
+        </Row>
+        <Row label="BIC">{e.bic}</Row>
+        <Row label="Titulaire du compte">{e.accountHolder}</Row>
+      </dl>
+      {sp.voir === "1" && data.canSeeSensitive && (
+        <p className="mt-2 text-xs text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>
+      )}
+    </Card>
+  );
+}
+
 /** Onglet Informations personnelles (lecture ou modification). */
 export function InformationsSection({ v }: { v: EmployeeView }) {
   const { sp, tab, data, canManage, e, ests, teams, nightWorker } = v;
@@ -123,51 +178,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 )}
               </dl>
             </Card>
-            {data.canSeeCivil && (
-              <Card>
-                <CardTitle
-                  hint="Chiffrées sur le serveur"
-                  action={
-                    (data.canSeeSensitive && (data.socialSecurity || data.iban)) || data.assistanceMasked ? (
-                      sp.voir === "1" ? (
-                        <Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">
-                          Masquer
-                        </Link>
-                      ) : (
-                        <Link href={`/equipe/${e.id}?voir=1`} className="text-xs text-accent hover:underline">
-                          Afficher en clair
-                        </Link>
-                      )
-                    ) : undefined
-                  }
-                >
-                  Sécurité sociale et banque
-                </CardTitle>
-                {data.assistanceMasked && (
-                  <p className="mb-2 text-xs text-muted" data-assistance-masque>
-                    Assistance ALTAIR : NIR, IBAN, titre de séjour et santé sont masqués. « Afficher en clair » est
-                    inscrit au journal du restaurant.
-                  </p>
-                )}
-                <dl>
-                  <Row label="N° de sécurité sociale">
-                    {data.socialSecurity && <span className="num">{data.socialSecurity}</span>}
-                  </Row>
-                  <Row label="IBAN">
-                    {data.iban && (
-                      <span className="num">
-                        {sp.voir === "1" && data.canSeeSensitive ? formatIban(data.iban) : data.iban}
-                      </span>
-                    )}
-                  </Row>
-                  <Row label="BIC">{e.bic}</Row>
-                  <Row label="Titulaire du compte">{e.accountHolder}</Row>
-                </dl>
-                {sp.voir === "1" && data.canSeeSensitive && (
-                  <p className="mt-2 text-xs text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>
-                )}
-              </Card>
-            )}
+            {data.canSeeCivil && <AdministratifCard data={data} sp={sp} e={e} />}
             <Card id="sante" className="scroll-mt-24">
               <CardTitle>Santé et urgence</CardTitle>
               <dl>

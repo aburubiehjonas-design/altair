@@ -23,6 +23,7 @@ import { UnknownWords } from "@/components/help/unknown-words";
 import { GuideSteps } from "@/components/help/steps";
 import { buttonClass } from "@/components/ui/primitives";
 import { BackLink } from "@/components/team/my-space/back-link";
+import type { ReactNode } from "react";
 
 /** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
 export async function generateMetadata({
@@ -32,6 +33,94 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { q } = await searchParams;
   return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
+
+/** Guides de la question posée. */
+function CommentFaire({
+  hits,
+  red,
+  box,
+  list,
+  guides,
+  also,
+}: {
+  hits: HelpHits | null;
+  red: Awaited<ReturnType<typeof redMessage>> | null;
+  box: "divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs";
+  list: (items: readonly HelpGuide[], opens?: boolean) => ReactNode[];
+  guides: HelpGuide[];
+  also: HelpGuide[];
+}) {
+  return (
+    <section aria-label="Guides">
+      {hits && !red && <UnknownWords words={hits.unknown} />}
+      {hits && <h2 className="mb-2 text-body font-bold text-fg">Comment faire</h2>}
+      {/* Tour 94 : sans recherche, un titre par thème, que le lecteur d'écran annonce et saute. */}
+      <div className={hits ? box : "space-y-5"} data-my-help>
+        {hits
+          ? list(guides)
+          : themesOf("salarie", guides).map((t) => (
+              <div key={t.title}>
+                <h2 className="mb-2 text-body font-bold text-fg">{t.title ?? "Tous les autres guides"}</h2>
+                <div className={box}>{list(t.guides)}</div>
+              </div>
+            ))}
+      </div>
+      {also.length > 0 && (
+        <>
+          <h2 className="mb-2 mt-4 text-body font-bold text-fg">Peut-être aussi</h2>
+          <div className={box} data-help-also>
+            {list(also, false)}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** La question n'est pas dans l'aide : à qui demander. */
+function SansReponse({
+  hits,
+  urgent,
+  red,
+  guides,
+  maybe,
+  q,
+  ask,
+}: {
+  hits: HelpHits | null;
+  urgent: boolean;
+  red: Awaited<ReturnType<typeof redMessage>> | null;
+  guides: HelpGuide[];
+  maybe: HelpGuide[];
+  q: string;
+  ask: string;
+}) {
+  return (
+    <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
+      <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
+      <p className="leading-relaxed text-muted">
+        {hits &&
+          !urgent &&
+          !red &&
+          !guides.length &&
+          !maybe.length &&
+          !hits.terms.length &&
+          !hits.missing &&
+          `Rien trouvé pour « ${q} ». `}
+        Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
+        l&apos;application, écrivez à ALTAIR.
+      </p>
+      <Link href={ask} className={`${buttonClass("secondary")} mt-3 w-full sm:w-auto`}>
+        Écrire à ALTAIR
+      </Link>
+      {q && (
+        <Link href="/mon-planning/aide" className={`${buttonClass("ghost")} mt-3 w-full sm:w-auto`}>
+          Voir toute l&apos;aide
+        </Link>
+      )}
+    </section>
+  );
 }
 
 /**
@@ -138,31 +227,7 @@ export default async function MyHelpPage({
           </div>
         </section>
       )}
-      {guides.length > 0 && (
-        <section aria-label="Guides">
-          {hits && !red && <UnknownWords words={hits.unknown} />}
-          {hits && <h2 className="mb-2 text-body font-bold text-fg">Comment faire</h2>}
-          {/* Tour 94 : sans recherche, un titre par thème, que le lecteur d'écran annonce et saute. */}
-          <div className={hits ? box : "space-y-5"} data-my-help>
-            {hits
-              ? list(guides)
-              : themesOf("salarie", guides).map((t) => (
-                  <div key={t.title}>
-                    <h2 className="mb-2 text-body font-bold text-fg">{t.title ?? "Tous les autres guides"}</h2>
-                    <div className={box}>{list(t.guides)}</div>
-                  </div>
-                ))}
-          </div>
-          {also.length > 0 && (
-            <>
-              <h2 className="mb-2 mt-4 text-body font-bold text-fg">Peut-être aussi</h2>
-              <div className={box} data-help-also>
-                {list(also, false)}
-              </div>
-            </>
-          )}
-        </section>
-      )}
+      {guides.length > 0 && <CommentFaire hits={hits} red={red} box={box} list={list} guides={guides} also={also} />}
       {maybe.length > 0 && (
         <section aria-labelledby="aide-peut-etre" data-help-maybe>
           <h2 id="aide-peut-etre" className="mb-2 text-body font-bold text-fg">
@@ -172,29 +237,7 @@ export default async function MyHelpPage({
           <div className={box}>{list(maybe)}</div>
         </section>
       )}
-      <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
-        <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
-        <p className="leading-relaxed text-muted">
-          {hits &&
-            !urgent &&
-            !red &&
-            !guides.length &&
-            !maybe.length &&
-            !hits.terms.length &&
-            !hits.missing &&
-            `Rien trouvé pour « ${q} ». `}
-          Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
-          l&apos;application, écrivez à ALTAIR.
-        </p>
-        <Link href={ask} className={`${buttonClass("secondary")} mt-3 w-full sm:w-auto`}>
-          Écrire à ALTAIR
-        </Link>
-        {q && (
-          <Link href="/mon-planning/aide" className={`${buttonClass("ghost")} mt-3 w-full sm:w-auto`}>
-            Voir toute l&apos;aide
-          </Link>
-        )}
-      </section>
+      <SansReponse hits={hits} urgent={urgent} red={red} guides={guides} maybe={maybe} q={q} ask={ask} />
     </div>
   );
 }

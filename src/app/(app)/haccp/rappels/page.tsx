@@ -204,6 +204,118 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
   );
 }
 
+/** Rappels qui touchent vos produits. */
+function RappelsPourVous({
+  neverRead,
+  open,
+  data,
+  todo,
+  canRecord,
+  canManage,
+  listHref,
+  closed,
+  sp,
+  done,
+  pageRows,
+  page,
+  pages,
+  pageHref,
+}: {
+  neverRead: boolean;
+  open: Awaited<ReturnType<typeof recallOverview>>["mine"];
+  data: NonNullable<Awaited<ReturnType<typeof recallOverview>> | null>;
+  todo: Awaited<ReturnType<typeof pageDemandee>>;
+  canRecord: boolean;
+  canManage: boolean;
+  listHref: (key: "page" | "pt" | "pc", anchor: string) => (n: number) => string;
+  closed: Awaited<ReturnType<typeof recallOverview>>["mine"];
+  sp: Record<string, string | string[] | undefined>;
+  done: Awaited<ReturnType<typeof pageDemandee>>;
+  pageRows: RecallRow[];
+  page: number;
+  pages: number;
+  pageHref: (n: number) => string;
+}) {
+  return (
+    <div className="space-y-4">
+      <h2 id="rappels-pour-vous" className="scroll-mt-20 text-lead font-semibold text-fg">
+        Pour vous{neverRead ? "" : ` (${open.length} à traiter)`}
+      </h2>
+      {!data.mine.length ? (
+        <EmptyState title={neverRead ? "Pas encore vérifié" : "Aucun rappel pour vous"}>
+          {data.state?.lastSuccessAt
+            ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.`
+            : "Vos achats seront comparés aux rappels officiels dès la première lecture de RappelConso."}
+        </EmptyState>
+      ) : (
+        <>
+          {/* C01-240 : la même consigne était recopiée sur chaque rappel ; une fois, au-dessus de la liste. */}
+          {open.length > 0 && (
+            <ol
+              className="grid list-decimal gap-x-6 gap-y-1 rounded-xl bg-danger/7 py-3 pl-8 pr-3 text-sm font-medium text-fg sm:grid-cols-3"
+              aria-label="À faire pour chaque rappel"
+              data-recall-steps
+            >
+              <li>Chercher le produit et le lot.</li>
+              <li>Trouvé&nbsp;: à part, ne pas servir.</li>
+              <li>Toucher ce que vous avez fait.</li>
+            </ol>
+          )}
+          <ul className="space-y-4">
+            {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
+              <li key={r.action?.id ?? r.id}>
+                <RecallCard r={r} canRecord={canRecord} canManage={canManage} />
+              </li>
+            ))}
+          </ul>
+          <Pager
+            page={todo.page}
+            pages={todo.pages}
+            href={listHref("pt", "rappels-pour-vous")}
+            label="Pages des rappels à traiter"
+          />
+          {closed.length > 0 && (
+            <details id="rappels-traites" className="scroll-mt-20 space-y-4" data-recalls-closed open={!!sp.pc}>
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
+              </summary>
+              {closed.slice(done.debut, done.debut + MINE_PER_PAGE).map((r) => (
+                <RecallCard key={r.action?.id ?? r.id} r={r} canRecord={canRecord} canManage={canManage} />
+              ))}
+              <Pager
+                page={done.page}
+                pages={done.pages}
+                href={listHref("pc", "rappels-traites")}
+                label="Pages des rappels traités"
+              />
+            </details>
+          )}
+        </>
+      )}
+      <h2 id="rappels-recents" className="scroll-mt-20 pt-2 text-body font-semibold text-fg">
+        {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"}
+        {neverRead ? "" : ` (${data.recent.length})`}
+      </h2>
+      {!data.recent.length ? (
+        <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>
+          {data.search
+            ? "Aucune fiche lue par ALTAIR depuis un an ne correspond à cette recherche."
+            : data.state?.lastError
+              ? "RappelConso n'a pas encore répondu : ALTAIR réessaie tout seul toutes les 3 heures."
+              : "La première lecture a lieu au premier passage du matin."}
+        </EmptyState>
+      ) : (
+        <>
+          {pageRows.map((r) => (
+            <RecallCard key={r.id} r={r} canRecord={false} canManage={false} />
+          ))}
+          <Pager page={page} pages={pages} href={pageHref} label="Pages des rappels alimentaires" />
+        </>
+      )}
+    </div>
+  );
+}
+
 export default async function RecallsPage({
   searchParams,
 }: {
@@ -266,82 +378,22 @@ export default async function RecallsPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
-          <div className="space-y-4">
-            <h2 id="rappels-pour-vous" className="scroll-mt-20 text-lead font-semibold text-fg">
-              Pour vous{neverRead ? "" : ` (${open.length} à traiter)`}
-            </h2>
-            {!data.mine.length ? (
-              <EmptyState title={neverRead ? "Pas encore vérifié" : "Aucun rappel pour vous"}>
-                {data.state?.lastSuccessAt
-                  ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.`
-                  : "Vos achats seront comparés aux rappels officiels dès la première lecture de RappelConso."}
-              </EmptyState>
-            ) : (
-              <>
-                {/* C01-240 : la même consigne était recopiée sur chaque rappel ; une fois, au-dessus de la liste. */}
-                {open.length > 0 && (
-                  <ol
-                    className="grid list-decimal gap-x-6 gap-y-1 rounded-xl bg-danger/7 py-3 pl-8 pr-3 text-sm font-medium text-fg sm:grid-cols-3"
-                    aria-label="À faire pour chaque rappel"
-                    data-recall-steps
-                  >
-                    <li>Chercher le produit et le lot.</li>
-                    <li>Trouvé&nbsp;: à part, ne pas servir.</li>
-                    <li>Toucher ce que vous avez fait.</li>
-                  </ol>
-                )}
-                <ul className="space-y-4">
-                  {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
-                    <li key={r.action?.id ?? r.id}>
-                      <RecallCard r={r} canRecord={canRecord} canManage={canManage} />
-                    </li>
-                  ))}
-                </ul>
-                <Pager
-                  page={todo.page}
-                  pages={todo.pages}
-                  href={listHref("pt", "rappels-pour-vous")}
-                  label="Pages des rappels à traiter"
-                />
-                {closed.length > 0 && (
-                  <details id="rappels-traites" className="scroll-mt-20 space-y-4" data-recalls-closed open={!!sp.pc}>
-                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
-                      Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
-                    </summary>
-                    {closed.slice(done.debut, done.debut + MINE_PER_PAGE).map((r) => (
-                      <RecallCard key={r.action?.id ?? r.id} r={r} canRecord={canRecord} canManage={canManage} />
-                    ))}
-                    <Pager
-                      page={done.page}
-                      pages={done.pages}
-                      href={listHref("pc", "rappels-traites")}
-                      label="Pages des rappels traités"
-                    />
-                  </details>
-                )}
-              </>
-            )}
-            <h2 id="rappels-recents" className="scroll-mt-20 pt-2 text-body font-semibold text-fg">
-              {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"}
-              {neverRead ? "" : ` (${data.recent.length})`}
-            </h2>
-            {!data.recent.length ? (
-              <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>
-                {data.search
-                  ? "Aucune fiche lue par ALTAIR depuis un an ne correspond à cette recherche."
-                  : data.state?.lastError
-                    ? "RappelConso n'a pas encore répondu : ALTAIR réessaie tout seul toutes les 3 heures."
-                    : "La première lecture a lieu au premier passage du matin."}
-              </EmptyState>
-            ) : (
-              <>
-                {pageRows.map((r) => (
-                  <RecallCard key={r.id} r={r} canRecord={false} canManage={false} />
-                ))}
-                <Pager page={page} pages={pages} href={pageHref} label="Pages des rappels alimentaires" />
-              </>
-            )}
-          </div>
+          <RappelsPourVous
+            neverRead={neverRead}
+            open={open}
+            data={data}
+            todo={todo}
+            canRecord={canRecord}
+            canManage={canManage}
+            listHref={listHref}
+            closed={closed}
+            sp={sp}
+            done={done}
+            pageRows={pageRows}
+            page={page}
+            pages={pages}
+            pageHref={pageHref}
+          />
           <div className="space-y-4 xl:self-start">
             <Card>
               <CardTitle>Veille</CardTitle>

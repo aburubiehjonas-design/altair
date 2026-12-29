@@ -9,6 +9,85 @@ import { PhoneFold } from "@/components/ui/phone-fold";
 import { btn, area } from "./referencement-commun";
 import type { SeoPageData } from "./referencement-donnees";
 
+/** Catégories de la fiche Google. */
+function CategoriesGoogle({ gf, i }: { gf: NonNullable<SeoPageData["gf"]>; i: SeoPageData["i"] }) {
+  return (
+    <div className="mb-3 text-sm" data-google-fiche>
+      <p>
+        <b>{gf.title ?? i.name}</b> · {gf.address ?? "adresse non renseignée sur Google"}
+      </p>
+      {gf.categories.length > 0 && (
+        <p className="mt-1 text-xs text-muted">Catégories Google : {gf.categories.join(", ")}</p>
+      )}
+      {gf.pendingEdits && (
+        <p className="mt-1 text-xs text-warning">
+          Google contrôle encore une modification : elle apparaîtra sur la fiche après son contrôle.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Cuisines, services et moyens de paiement. */
+function CuisineEtServices({ p, gf }: { p: SeoPageData["p"]; gf: SeoPageData["gf"] }) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label>
+        <Input
+          id="s-cui"
+          name="cuisines"
+          defaultValue={p?.cuisines.join(", ") ?? ""}
+          placeholder="Ex. française, bistronomique"
+        />
+      </div>
+      <div>
+        <Label htmlFor="s-price">Gamme de prix</Label>
+        <Select id="s-price" name="priceRange" defaultValue={p?.priceRange ?? ""}>
+          <option value="">—</option>
+          {PRICE_RANGES.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {!gf && (
+        <div>
+          <Label htmlFor="s-phone">Téléphone public</Label>
+          <Input id="s-phone" name="phone" type="tel" autoComplete="off" defaultValue={formatPhone(p?.phone)} />
+        </div>
+      )}
+      <div>
+        <Label htmlFor="s-email">E-mail public</Label>
+        <Input id="s-email" name="email" type="email" autoComplete="off" defaultValue={p?.email ?? ""} />
+      </div>
+      {!gf && (
+        <div>
+          <Label htmlFor="s-web">Site internet</Label>
+          <Input id="s-web" name="website" type="url" defaultValue={p?.website ?? ""} placeholder="https://" />
+        </div>
+      )}
+      <div>
+        <Label htmlFor="s-menu">Lien de la carte</Label>
+        <Input id="s-menu" name="menuUrl" type="url" defaultValue={p?.menuUrl ?? ""} placeholder="https://" />
+      </div>
+      {LINK_KEYS.map((l) => (
+        <div key={l.code}>
+          <Label htmlFor={`s-l-${l.code}`}>{l.label}</Label>
+          <Input
+            id={`s-l-${l.code}`}
+            name={`link_${l.code}`}
+            type="url"
+            defaultValue={p?.links[l.code] ?? ""}
+            placeholder="https://"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** La fiche publique, reliée ou non à Google. */
 export function PublicSheet({
   est,
@@ -55,19 +134,7 @@ export function PublicSheet({
               </div>
             )}
             {gf ? (
-              <div className="mb-3 text-sm" data-google-fiche>
-                <p>
-                  <b>{gf.title ?? i.name}</b> · {gf.address ?? "adresse non renseignée sur Google"}
-                </p>
-                {gf.categories.length > 0 && (
-                  <p className="mt-1 text-xs text-muted">Catégories Google : {gf.categories.join(", ")}</p>
-                )}
-                {gf.pendingEdits && (
-                  <p className="mt-1 text-xs text-warning">
-                    Google contrôle encore une modification : elle apparaîtra sur la fiche après son contrôle.
-                  </p>
-                )}
-              </div>
+              <CategoriesGoogle gf={gf} i={i} />
             ) : (
               <p className="mb-3 text-sm">
                 <b>{i.name}</b> ·{" "}
@@ -145,78 +212,7 @@ export function PublicSheet({
                     )}
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label>
-                    <Input
-                      id="s-cui"
-                      name="cuisines"
-                      defaultValue={p?.cuisines.join(", ") ?? ""}
-                      placeholder="Ex. française, bistronomique"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="s-price">Gamme de prix</Label>
-                    <Select id="s-price" name="priceRange" defaultValue={p?.priceRange ?? ""}>
-                      <option value="">—</option>
-                      {PRICE_RANGES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  {!gf && (
-                    <div>
-                      <Label htmlFor="s-phone">Téléphone public</Label>
-                      <Input
-                        id="s-phone"
-                        name="phone"
-                        type="tel"
-                        autoComplete="off"
-                        defaultValue={formatPhone(p?.phone)}
-                      />
-                    </div>
-                  )}
-                  <div>
-                    <Label htmlFor="s-email">E-mail public</Label>
-                    <Input id="s-email" name="email" type="email" autoComplete="off" defaultValue={p?.email ?? ""} />
-                  </div>
-                  {!gf && (
-                    <div>
-                      <Label htmlFor="s-web">Site internet</Label>
-                      <Input
-                        id="s-web"
-                        name="website"
-                        type="url"
-                        defaultValue={p?.website ?? ""}
-                        placeholder="https://"
-                      />
-                    </div>
-                  )}
-                  <div>
-                    <Label htmlFor="s-menu">Lien de la carte</Label>
-                    <Input
-                      id="s-menu"
-                      name="menuUrl"
-                      type="url"
-                      defaultValue={p?.menuUrl ?? ""}
-                      placeholder="https://"
-                    />
-                  </div>
-                  {LINK_KEYS.map((l) => (
-                    <div key={l.code}>
-                      <Label htmlFor={`s-l-${l.code}`}>{l.label}</Label>
-                      <Input
-                        id={`s-l-${l.code}`}
-                        name={`link_${l.code}`}
-                        type="url"
-                        defaultValue={p?.links[l.code] ?? ""}
-                        placeholder="https://"
-                      />
-                    </div>
-                  ))}
-                </div>
+                <CuisineEtServices p={p} gf={gf} />
                 <div>
                   <Label htmlFor="s-kw">Mots-clés visés</Label>
                   <textarea

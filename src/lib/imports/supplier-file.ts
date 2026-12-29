@@ -148,6 +148,54 @@ const postal = (raw: string) => {
 };
 const phoneOf = (v: string) => (/^[1-9](?:[ .-]?\d){8}$/.test(v) ? `0${v}` : v.slice(0, 30)) || null;
 
+type Onglet = { h: ReturnType<typeof headerIndex>; rows: string[][] };
+const onglet = (s: Sheet | undefined): Onglet | null =>
+  s ? { h: headerIndex(s.rows[0] ?? []), rows: s.rows.slice(1) } : null;
+
+/** Adresse et conditions du profil ; vides sans profil. */
+function profilLu(profile: string[] | undefined, P: Onglet | null) {
+  if (!profile || !P)
+    return {
+      addressLine: null,
+      postalCode: null,
+      city: null,
+      minOrderHt: null,
+      deliveryFeeHt: null,
+      feeWaivedAtMinimum: false,
+    };
+  const lue = (titre: string) => cell(profile, P.h(titre));
+  const fee = amount(lue("Frais de livraison H.T"));
+  return {
+    addressLine: [lue("Adresse"), lue("Complément d'adresse")].filter(Boolean).join(", ") || null,
+    postalCode: lue("Code postal") || null,
+    city: lue("Ville") || null,
+    minOrderHt: amount(lue("Montant minimum de commande H.T")),
+    deliveryFeeHt: fee && new D(fee).gt(0) ? fee : null,
+    feeWaivedAtMinimum: yes(lue("Annuler les frais de livraison si la commande est supérieure au minimum de commande")),
+  };
+}
+
+/** Adresses de commande, puis le contact : celui qui reçoit les bons de commande, sinon le premier. */
+function contactsLus(people: string[][], C: Onglet | null) {
+  if (!C) return { orderEmails: [], email: null, contactName: null, phone: null };
+  const receivesOrders = (c: string[]) => yes(cell(c, C.h("Reçoit les bons de commande")));
+  const mails = (list: string[][]) => [
+    ...new Set(list.map((c) => cell(c, C.h("Adresse mail")).toLowerCase()).filter((m) => estMail(m))),
+  ];
+  const orderEmails = mails(people.filter(receivesOrders)).slice(0, 5);
+  const first = people.find(receivesOrders) ?? people[0];
+  return {
+    orderEmails,
+    email: orderEmails[0] ?? mails(people)[0] ?? null,
+    contactName: first ? cell(first, C.h("Nom")) || null : null,
+    phone:
+      people
+        .map((c) => cell(c, C.h("Téléphone")))
+        .find(Boolean)
+        ?.slice(0, 30) ?? null,
+  };
+}
+
 /** Export en onglets (Fournisseurs / Profils / Sites / Contacts). Le profil rattaché à un site l'emporte, sinon le premier. */
 export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | null {
   const main = sheetOf(sheets, "Fournisseurs");
@@ -157,12 +205,9 @@ export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | nu
   const cId = mi("Identifiant Fournisseur"),
     cName = mi("Nom du fournisseur");
   if (cName < 0) return null;
-  const profiles = sheetOf(sheets, "Profils"),
-    sites = sheetOf(sheets, "Sites"),
-    contacts = sheetOf(sheets, "Contacts");
-  const P = profiles ? { h: headerIndex(profiles.rows[0] ?? []), rows: profiles.rows.slice(1) } : null;
-  const S = sites ? { h: headerIndex(sites.rows[0] ?? []), rows: sites.rows.slice(1) } : null;
-  const C = contacts ? { h: headerIndex(contacts.rows[0] ?? []), rows: contacts.rows.slice(1) } : null;
+  const P = onglet(sheetOf(sheets, "Profils")),
+    S = onglet(sheetOf(sheets, "Sites")),
+    C = onglet(sheetOf(sheets, "Contacts"));
   const siteProfiles = new Map<string, string>();
   if (S)
     for (const r of S.rows) {
@@ -183,45 +228,17 @@ export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | nu
     );
     const profile = own.find((p) => siteProfiles.has(cell(p, P!.h("Identifiant du profil")))) ?? own[0];
     const pid = profile ? cell(profile, P!.h("Identifiant du profil")) : "";
-    const ph = P?.h;
     const people = (C?.rows ?? []).filter((c) =>
       pid ? cell(c, C!.h("Identifiant du profil")) === pid : cell(c, C!.h("Identifiant Fournisseur")) === key,
     );
-    const receivesOrders = (c: string[]) => yes(cell(c, C!.h("Reçoit les bons de commande")));
-    const mails = (list: string[][]) => [
-      ...new Set(list.map((c) => cell(c, C!.h("Adresse mail")).toLowerCase()).filter((m) => estMail(m))),
-    ];
-    const orderEmails = mails(people.filter(receivesOrders)).slice(0, 5);
-    const first = people.find(receivesOrders) ?? people[0];
-    const fee = profile && ph ? amount(cell(profile, ph("Frais de livraison H.T"))) : null;
     out.push({
       key,
       name,
       family,
       defaultCategory: categoryOfFamily(family),
-      orderEmails,
-      email: orderEmails[0] ?? mails(people)[0] ?? null,
-      contactName: first ? cell(first, C!.h("Nom")) || null : null,
-      phone:
-        people
-          .map((c) => cell(c, C!.h("Téléphone")))
-          .find(Boolean)
-          ?.slice(0, 30) ?? null,
+      ...contactsLus(people, C),
       siret: null,
-      addressLine:
-        profile && ph
-          ? [cell(profile, ph("Adresse")), cell(profile, ph("Complément d'adresse"))].filter(Boolean).join(", ") || null
-          : null,
-      postalCode: profile && ph ? cell(profile, ph("Code postal")) || null : null,
-      city: profile && ph ? cell(profile, ph("Ville")) || null : null,
-      minOrderHt: profile && ph ? amount(cell(profile, ph("Montant minimum de commande H.T"))) : null,
-      deliveryFeeHt: fee && new D(fee).gt(0) ? fee : null,
-      feeWaivedAtMinimum:
-        profile && ph
-          ? yes(
-              cell(profile, ph("Annuler les frais de livraison si la commande est supérieure au minimum de commande")),
-            )
-          : false,
+      ...profilLu(profile, P),
       customerRef: pid ? siteProfiles.get(pid) || null : null,
     });
   }
@@ -434,6 +451,61 @@ const countFirst = (label: string) =>
     (_, before: string, size: string, unit: string, count: string) => `${before}${count} x ${size}${unit}`,
   );
 
+/** « Colis de », « Sac x » : le mot seul. */
+const word = (raw: string) =>
+  raw
+    .trim()
+    .replace(/(^|\s)(x|de|d')$/i, "")
+    .trim()
+    .slice(0, 40);
+
+/** Quantité et unité de stock du contenu : « 70 cl » → 0,7 L, « 800 g » → 0,8 kg. */
+function contenuLu(nombre: string, mot: string): { qty: D; unit: string | null } {
+  let qty = new D(nombre.replace(",", "."));
+  const raw = normalizeLabel(mot);
+  let unit =
+    unitFromText(raw) ??
+    (/^(sac|sacs|sachet|sachets|piece|pieces|unite|unites|portion|portions|tranche|tranches|oeufs?|canettes?|bottes?|pots?|boites?|btes?|barquettes?|flacons?|rouleaux|dosettes?|capsules?)$/.test(
+      raw,
+    ) || !raw
+      ? "pièce"
+      : null);
+  if (raw === "dl") {
+    unit = "L";
+    qty = qty.div(10);
+  }
+  if (raw === "ml") {
+    unit = "L";
+    qty = qty.div(1000);
+  }
+  if (unit === "g") {
+    unit = "kg";
+    qty = qty.div(1000);
+  }
+  if (unit === "cl") {
+    unit = "L";
+    qty = qty.div(100);
+  }
+  return { qty, unit };
+}
+
+/** Contenu écrit dans le libellé : « Sac x5kg », « Sac 5kg », « 1 kg », « Boite X 40 sacs », « Colis x6l ». */
+function contenuDuLibelle(l: string): { unit: string; packLabel: string | null; packSize: string | null } | null {
+  const m = /^(.*?)\s*(?:x\s*)?(\d+(?:[.,]\d+)?)\s*([a-zA-Zéèè]+)?\s*$/i.exec(l);
+  if (!m) return null;
+  const box = word(m[1] ?? "");
+  const { qty, unit: lue } = contenuLu(m[2]!, m[3] ?? "");
+  if (!lue || !qty.gt(0)) return null;
+  const unit = lue === "colis" || lue === "carton" ? "pièce" : lue;
+  const wordUnit = unitFromText(box);
+  // « Bouteille 70cl » : on compte des bouteilles ; « 1 kg », « Piece x1 » : l'unité seule.
+  if (wordUnit === "bouteille") return { unit: "bouteille", packLabel: null, packSize: null };
+  if (qty.eq(1) && (!box || wordUnit === unit || (wordUnit === "pièce" && unit === "pièce")))
+    return { unit, packLabel: null, packSize: null };
+  if (qty.eq(1) && !wordUnit) return { unit, packLabel: null, packSize: null };
+  return { unit, packLabel: box || "Colis", packSize: qty.toDecimalPlaces(4).toFixed(4) };
+}
+
 /**
  * Conditionnement facturé → unité de stock et contenu. « Kg », « 1 kg » → kg à l'unité ; « Bouteille 70cl » → bouteille ;
  * « Bocal x1,7kg » → bocal de 1,7 kg ; « Boite 800g » → boîte de 0,8 kg ; « Colis x6l » → colis de 6 L ; « Boite » avec une
@@ -459,13 +531,6 @@ export function readPackaging(
   if (direct && !["colis", "carton", "lot"].includes(direct)) return { unit: direct, packLabel: null, packSize: null };
   // « Boite 4/4 », « Bac 1/2 » : un format, pas une contenance.
   if (/\d\s*\/\s*\d/.test(l)) return { unit: "pièce", packLabel: null, packSize: null };
-  /** « Colis de », « Sac x » : le mot seul. */
-  const word = (raw: string) =>
-    raw
-      .trim()
-      .replace(/(^|\s)(x|de|d')$/i, "")
-      .trim()
-      .slice(0, 40);
   // « Pack de 24 canettes 33cl » se lit « 24 x 33cl » : 7,92 L, pas 0,33 (C03-230).
   const packed = countFirst(l).replace(
     /(\d{1,4}) ?(?:canettes?|bouteilles?|btl?s?|boites?|boîtes?|pots?|briques?|sachets?|poches?|barquettes?|flacons?) (?:de |x ?)?(?=\d{1,5}(?:[.,]\d{1,4})? ?(?:kg|g|gr|l|cl|ml)$)/i,
@@ -482,46 +547,8 @@ export function readPackaging(
       packLabel: word(many[1]!) || "Colis",
       packSize: each.qty.times(many[2]!).toDecimalPlaces(4).toFixed(4),
     };
-  // Contenu écrit dans le libellé : « Sac x5kg », « Sac 5kg », « 1 kg », « Boite X 40 sacs », « Colis x6l ».
-  const m = /^(.*?)\s*(?:x\s*)?(\d+(?:[.,]\d+)?)\s*([a-zA-Zéèè]+)?\s*$/i.exec(l);
-  if (m) {
-    const box = word(m[1] ?? "");
-    let qty = new D(m[2]!.replace(",", "."));
-    const raw = normalizeLabel(m[3] ?? "");
-    let unit =
-      unitFromText(raw) ??
-      (/^(sac|sacs|sachet|sachets|piece|pieces|unite|unites|portion|portions|tranche|tranches|oeufs?|canettes?|bottes?|pots?|boites?|btes?|barquettes?|flacons?|rouleaux|dosettes?|capsules?)$/.test(
-        raw,
-      ) || !raw
-        ? "pièce"
-        : null);
-    if (raw === "dl") {
-      unit = "L";
-      qty = qty.div(10);
-    }
-    if (raw === "ml") {
-      unit = "L";
-      qty = qty.div(1000);
-    }
-    if (unit === "g") {
-      unit = "kg";
-      qty = qty.div(1000);
-    }
-    if (unit === "cl") {
-      unit = "L";
-      qty = qty.div(100);
-    }
-    if (unit && qty.gt(0)) {
-      if (unit === "colis" || unit === "carton") unit = "pièce";
-      const wordUnit = unitFromText(box);
-      // « Bouteille 70cl » : on compte des bouteilles ; « 1 kg », « Piece x1 » : l'unité seule.
-      if (wordUnit === "bouteille") return { unit: "bouteille", packLabel: null, packSize: null };
-      if (qty.eq(1) && (!box || wordUnit === unit || (wordUnit === "pièce" && unit === "pièce")))
-        return { unit, packLabel: null, packSize: null };
-      if (qty.eq(1) && !wordUnit) return { unit, packLabel: null, packSize: null };
-      return { unit, packLabel: box || "Colis", packSize: qty.toDecimalPlaces(4).toFixed(4) };
-    }
-  }
+  const contenu = contenuDuLibelle(l);
+  if (contenu) return contenu;
   // Seule l'équivalence est connue : un nombre entier (> 1) de pièces par conditionnement.
   const eq = equivalence ? parseAmountCell(equivalence) : null;
   if (eq && new D(eq).gt(1) && new D(eq).isInteger()) {
