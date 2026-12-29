@@ -9,6 +9,7 @@ import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-version
 import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { extractText, getDocumentProxy } from "unpdf";
 import { addDocument } from "@/lib/services/finance/business-docs";
+import { importEmployeesFile } from "@/lib/services/account/setup-autofill";
 import { createEmployee } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { collectStream, zipStream } from "@/lib/files/zip";
@@ -138,6 +139,70 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
       true,
     );
     for (const n of names) expect(strFromU8(files[n]!)).not.toContain("ALTAIR-CHIFFRE-1:");
+  });
+
+  it("les vidéos des réseaux sociaux sortent entières, morceaux remis bout à bout (C07-246)", async () => {
+    const video = async (status: string) => {
+      const [v] = await db
+        .insert(schema.socialVideos)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: estA,
+          fileName: "terrasse.mp4",
+          mime: "video/mp4",
+          size: 9,
+          parts: 3,
+          status,
+          publicToken: `jeton-video-${status}`,
+          createdBy: A.userId,
+        })
+        .returning();
+      for (const [idx, morceau] of ["ftyp-a", "-b", "-c"].entries())
+        await db
+          .insert(schema.socialVideoParts)
+          .values({ videoId: v!.id, organizationId: A.org.id, idx, data: Buffer.from(morceau) });
+      return v!.id;
+    };
+    const prete = await video("pret"),
+      enCours = await video("envoi");
+    const { files } = await unzip(A);
+    expect(strFromU8(files[`Fichiers/vidéos/${prete}.mp4`]!)).toBe("ftyp-a-b-c");
+    expect(Object.keys(files).some((n) => n.includes(enCours))).toBe(false);
+    for (const n of Object.keys(files)) expect(strFromU8(files[n]!)).not.toContain("fichier non exporté");
+  });
+
+  it("les salariés de l'archive se reprennent dans un nouveau compte, sans les fiches archivées (C07-244)", async () => {
+    const parti = await createEmployee(A.ctx, {
+      establishmentId: estA,
+      team: "Cuisine",
+      firstName: "Zoé",
+      birthName: "Partie",
+      phone: "+33612345678",
+    });
+    const actif = await createEmployee(A.ctx, {
+      establishmentId: estA,
+      team: "Cuisine",
+      firstName: "Maël",
+      birthName: "Élan",
+      phone: "+33612345679",
+    });
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, parti.id));
+    const { files } = await unzip(A);
+    const bytes = files["Équipe et paie/salariés.csv"]!;
+    expect(strFromU8(bytes)).toContain("Partie");
+    const C = await makeTenant("Reprise");
+    const r = await importEmployeesFile(C.ctx, {
+      establishmentId: await setup(C, "Reprise"),
+      fileName: "salariés.csv",
+      bytes,
+      dryRun: false,
+    });
+    expect(r.created).toBe(2);
+    const repris = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, C.org.id));
+    expect(repris.map((e) => e.birthName).sort()).toEqual(["Exemple", "Élan"].sort());
+    const mael = repris.find((e) => e.firstName === "Maël")!;
+    const [source] = await db.select().from(schema.employees).where(eq(schema.employees.id, actif.id));
+    expect([mael.phone, mael.team]).toEqual([source!.phone, "Cuisine"]);
   });
 
   it("registre des accidents bénins et allergies : chiffrés dans la base, lisibles dans l'archive (C06-133)", async () => {

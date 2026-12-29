@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { and, eq, isNull } from "drizzle-orm";
@@ -32,6 +33,7 @@ const decimalStr = (label: string, scale: number) =>
     .optional()
     .nullable()
     .transform((v) => (v ? typedNumber(v) : null))
+    .refine(pasTropGrand, tropGrand(label))
     .refine((v) => v === null || new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
 
 export const LOSS_REASONS = [

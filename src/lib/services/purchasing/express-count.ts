@@ -6,6 +6,7 @@
  * validé : rien ne change dans le stock, la valorisation ou le coût matière.
  * Compté le dimanche après minuit, il reste celui de la semaine qui finit (C11-173).
  */
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -30,6 +31,7 @@ const qty = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
+  .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5).");
 
 export function candidateOf(r: StockRow): ExpressCandidate {

@@ -20,7 +20,7 @@
 import { extensionSure } from "@/lib/files/nom-fichier";
 import { lirePreuve, preuveDeTable } from "@/lib/services/team/preuves-pointage";
 import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-crypt";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
@@ -37,8 +37,17 @@ import { tableLabel } from "@/lib/services/account/establishment-deletion";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
 
-/** Tables jamais exportées : connexions, invitations, abonnements et témoins techniques (aucune donnée du restaurant). */
-const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions", "change_marks"]);
+/**
+ * Tables jamais exportées : connexions, invitations, abonnements et témoins techniques (aucune donnée du restaurant).
+ * Les morceaux de vidéo sortent recollés, un fichier par vidéo (`videos`).
+ */
+const SKIP_TABLES = new Set([
+  "sessions",
+  "account_invites",
+  "push_subscriptions",
+  "change_marks",
+  "social_video_parts",
+]);
 /** Colonnes de secret, jamais exportées (mot de passe, jeton, code, clé chiffrée). */
 const SECRET_COLUMN = /(password|secret|totp|token)|_enc$|(pin|code)_hash$/;
 /** Colonnes chiffrées rendues en clair : données des salariés utiles au restaurant (paie, déclarations). */
@@ -202,6 +211,34 @@ async function tableEntries(
   return { csv: { name: safeZipName(csvPath(t.name), used), parts: parts(), compress: true }, files };
 }
 
+/** Vidéos des réseaux sociaux, morceaux remis bout à bout, un seul en mémoire à la fois (C07-246 : elles manquaient). */
+async function* videos(dbx: DB, orgId: string, used: Set<string>): AsyncGenerator<ZipEntry> {
+  const V = schema.socialVideos,
+    P = schema.socialVideoParts;
+  const list = await dbx
+    .select({ id: V.id, fileName: V.fileName, mime: V.mime })
+    .from(V)
+    .where(and(eq(V.organizationId, orgId), eq(V.status, "pret")))
+    .orderBy(asc(V.createdAt));
+  for (const v of list) {
+    async function* parts(): AsyncGenerator<Uint8Array> {
+      for (let idx = -1; ;) {
+        const [p] = await dbx
+          .select({ idx: P.idx, data: P.data })
+          .from(P)
+          .where(and(eq(P.organizationId, orgId), eq(P.videoId, v.id), gt(P.idx, idx)))
+          .orderBy(asc(P.idx))
+          .limit(1);
+        if (!p) return;
+        idx = p.idx;
+        yield new Uint8Array(p.data.buffer, p.data.byteOffset, p.data.byteLength);
+      }
+    }
+    const ext = extensionSure(v.fileName, v.mime).slice(1) || "mp4";
+    yield { name: safeZipName(["Fichiers", "vidéos", `${v.id}.${ext}`], used), parts: parts() };
+  }
+}
+
 async function* entries(
   dbx: DB,
   ctx: AccessContext,
@@ -244,6 +281,7 @@ async function* entries(
       yield { name: f.path, bytes: new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength) };
     }
   }
+  yield* videos(dbx, orgId, used);
   // Droit vérifié plus haut (assertCanDeleteStructure) : l'archive est celle du propriétaire, tous établissements.
   for (const f of await safetyArchiveFiles({ ...fullScope(ctx), role: "owner" }, dbx)) {
     const name = safeZipName(f.path, used);
@@ -274,6 +312,9 @@ const README = (org: string, date: string) => `Export complet ALTAIR, compte « 
 - Les titres de colonnes courants sont en français, suivis du nom d'origine entre parenthèses (utile pour reprendre les
   données ailleurs). Les colonnes plus techniques gardent seulement leur nom d'origine.
 - Les dates sont en temps universel (UTC). Les montants gardent tous leurs chiffres, avec une virgule.
+- Pour reprendre ces données dans ALTAIR : « Équipe et paie/salariés.csv » se dépose dans Équipe › Importer son équipe,
+  « Achats et factures/fournisseurs.csv » dans Fournisseurs › Importer. Les fiches archivées ne sont pas recréées. Pour les
+  produits, les prix et les logos, prenez « Exporter mes fournisseurs » ; pour l'hygiène, l'historique HACCP.
 - Mots de passe, jetons et codes de connexion ne sont jamais exportés.
 
 Gardez cette archive : registre du personnel, paie, HACCP, document unique et registre des accidents ont des durées de

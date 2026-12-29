@@ -41,6 +41,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { dayMonth } from "@/lib/home/todo";
 import { closedAmong } from "@/lib/services/reservations/reservations-fermetures";
+import { arreterConnexion, pageConnexions } from "@/lib/services/marketing/connexion-arretee";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { notify } from "@/lib/services/core/feedback";
 import { logged } from "@/lib/fallback";
@@ -939,14 +940,15 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
       allowed = !!scoped;
     }
     if (!allowed) {
-      await dbx
-        .update(IC)
-        .set({
-          status: "error",
-          lastError:
-            "La personne qui a relié le compte du Club n'a plus accès aux réservations de cet établissement : reliez-le de nouveau.",
-        })
-        .where(connexionInchangee(c));
+      await arreterConnexion(dbx, c, {
+        lastError:
+          "La personne qui a relié le compte du Club n'a plus accès aux réservations de cet établissement : reliez-le de nouveau.",
+        kind: "groupe_club",
+        title: "Club : les groupes ne sont plus lus",
+        body: "la personne qui a relié le compte du Club n'a plus accès aux réservations. Les nouveaux groupes et les annulations n'arrivent plus. Reliez le compte de nouveau.",
+        href: pageConnexions(c.establishmentId),
+        action: "integration.club_groupes.sync_stopped",
+      });
       continue;
     }
     const ctx: AccessContext = {

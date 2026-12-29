@@ -10,6 +10,11 @@ const NUMEROS_D_APPEL = ["15", "17", "18", "112", "114", "115", "119", "3114", "
 const PAS_UN_NUMERO =
   "(?!\\s*(?:[%€/]|[.,]\\d|(?:janv|févr|mars|avril|mai\\b|juin|juil|août|sept|octo|nove|déce)|(?:du|de|de chaque) mois|heures?\\b|h\\b))";
 
+/** Le centre antipoison : un produit avalé se règle au téléphone, et le numéro était seulement écrit (tour 225). */
+const ANTIPOISON = "01 40 05 48 48";
+
 /** « Appelez le 15 », « au 3114 » : les numéros à proposer d'un toucher. */
-export const callNumbers = (text: string): string[] =>
-  NUMEROS_D_APPEL.filter((n) => new RegExp(`\\b(?:le|au) ${n}\\b${PAS_UN_NUMERO}`, "i").test(text));
+export const callNumbers = (text: string): string[] => [
+  ...NUMEROS_D_APPEL.filter((n) => new RegExp(`\\b(?:le|au) ${n}\\b${PAS_UN_NUMERO}`, "i").test(text)),
+  ...(text.includes(ANTIPOISON) ? [ANTIPOISON] : []),
+];

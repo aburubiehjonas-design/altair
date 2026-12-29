@@ -49,8 +49,9 @@ const CHUNK = 1000;
 /**
  * Version de la lecture d'un fichier, notée au journal avec chaque import. À augmenter quand une correction change la conformité
  * lue : les fichiers importés avant sont alors relus une fois (haccp-import-relecture.ts). 2 : sens des titres (C01-298, C01-318).
+ * 3 : une ligne annulée dans l'autre logiciel ne compte plus comme un écart (C07-248).
  */
-export const LECTURE = 2;
+export const LECTURE = 3;
 const hash = (s: string | Uint8Array) => createHash("sha256").update(s).digest("hex");
 
 type BatchKind = ImportKind | typeof MIXED;

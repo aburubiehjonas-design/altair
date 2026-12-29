@@ -4,6 +4,8 @@
  * un en-tête contenant une colonne de prix et une colonne désignation ou référence.
  * Les .xls (Excel 97-2003) ne sont pas lus : il faut les réenregistrer en .xlsx ou .csv.
  */
+import { depuisArchiveAltair } from "./archive-altair";
+import { guillemetOuvert } from "./csv-records";
 import { balises, balisesSeules } from "@/lib/files/balises";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
@@ -76,7 +78,11 @@ export function decodeText(bytes: Uint8Array): string {
  * Caractères invisibles retirés, comme dans un formulaire (C13-239) : copiés d'une page web dans le fichier, ils rendaient un prix
  * illisible, une adresse de commande inutilisable, « Viande hachée » méconnaissable pour l'hygiène, ou un nom écrit à l'envers.
  */
-const sansInvisibles = (rows: string[][]): string[][] => rows.map((r) => r.map((c) => (c ? withoutInvisible(c) : c)));
+const sansInvisibles = (rows: string[][]): string[][] =>
+  depuisArchiveAltair(rows.map((r) => r.map((c) => (c ? withoutInvisible(c).replace(APOSTROPHE_EXPORT, "") : c))));
+
+/** Apostrophe mise par nos exports devant « +33… » ou « -10 % » (csvCell) : revenue dans un import, elle faussait la valeur (C07-245). */
+const APOSTROPHE_EXPORT = /^'(?=[=+\-@])/;
 
 /** Feuilles d'un classeur envoyé par un fournisseur ou un autre logiciel. */
 export const readSheets = (bytes: Uint8Array): XlsxSheet[] =>
@@ -95,6 +101,8 @@ export function readTable(fileName: string, bytes: Uint8Array, opts: XlsxReadOpt
     const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), preview: MAX_CSV_ROWS + 1 });
     if (parsed.data.length > MAX_CSV_ROWS)
       throw new PriceListError(`Trop de lignes (${MAX_CSV_ROWS} au plus) : découpez le fichier.`);
+    const ouvert = guillemetOuvert(parsed.errors);
+    if (ouvert) throw new PriceListError(`Ligne ${ouvert.line} : ${ouvert.message}`);
     return sansInvisibles(parsed.data.map((r) => r.slice(0, MAX_COLUMNS).map((c) => String(c ?? ""))));
   }
   throw new PriceListError("Format attendu : .xlsx (Excel) ou .csv.");
@@ -208,6 +216,11 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): X
       },
     });
   } catch (e) {
+    // Classeur protégé, ou ancien .xls renommé : même début de fichier (C07-247).
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf)
+      throw new PriceListError(
+        "Fichier protégé par un mot de passe, ou ancien format .xls : ouvrez-le dans Excel et enregistrez-le en .xlsx sans mot de passe.",
+      );
     if (e instanceof XlsxTooBigError)
       throw new PriceListError("Fichier Excel trop volumineux une fois ouvert : enregistrez-le en CSV ou découpez-le.");
     throw new PriceListError("Fichier Excel illisible (archive .xlsx invalide).");

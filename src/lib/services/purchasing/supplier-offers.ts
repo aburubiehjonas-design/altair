@@ -3,6 +3,7 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -37,6 +38,7 @@ const dec = (label: string, scale: number) =>
     .string()
     .trim()
     .transform((v) => typedNumber(v))
+    .refine(pasTropGrand, tropGrand(label))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 
 export const offerSchema = z.object({

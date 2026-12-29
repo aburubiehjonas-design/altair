@@ -9,7 +9,7 @@
  */
 import { valeurDe } from "@/lib/format/dictionnaire";
 import Papa from "papaparse";
-import { MAX_IMPORT_COLUMNS, TOO_WIDE, parseCsvRecords } from "@/lib/imports/csv-records";
+import { MAX_IMPORT_COLUMNS, TOO_WIDE, erreursDeStructure, parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
@@ -169,9 +169,7 @@ export function sniffCsv(content: string): SniffResult {
     return { headers: [], delimiter: ";", rowCount: 0, sample: [], errors: [{ line: 1, message: TOO_WIDE }] };
   const [head, ...rows] = parsed.data;
   const headers = (head ?? []).map((h) => String(h).trim());
-  const errors: ImportIssue[] = parsed.errors
-    .slice(0, 5)
-    .map((e) => ({ line: (e.row ?? 0) + 1, message: `Structure CSV : ${e.message}` }));
+  const errors: ImportIssue[] = erreursDeStructure(parsed.errors.slice(0, 5));
   if (!headers.length || headers.every((h) => !h))
     errors.push({ line: 1, message: "Aucune ligne d'en-tête : la première ligne doit nommer les colonnes." });
   const dup = headers.find((h, i) => h && headers.indexOf(h) !== i);

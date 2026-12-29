@@ -1,5 +1,6 @@
 /** Registre de sécurité (audit 360°, chantier 06) : règles pures, sans base de données. */
 import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { sansAccent } from "@/lib/format/sans-accent";
 import { TOPICS, WORKS_TOPIC, isNamedTopic, topicKey } from "./registers";
 
 export const DEVICE_KINDS = [
@@ -82,7 +83,7 @@ export const retiredTopics = (devices: readonly { kind: string; active: boolean 
   );
 /**
  * Extincteur installé il y a plus de dix ans : sa révision en atelier se fait au plus tous les dix ans (INRS, ED 6054, relu le
- * 29/12/2026). « Révisé en 2026 » écrit dans la précision suffit à l'éteindre pour dix ans (C06-406).
+ * 29/12/2026). « Révisé en 2026 » écrit dans la précision suffit à l'éteindre pour dix ans (C06-406), pas « à réviser en 2026 » (C06-421).
  */
 export const EXTINGUISHER_YEARS = 10;
 export function oldExtinguisher(
@@ -92,8 +93,23 @@ export function oldExtinguisher(
   if (d.kind !== "extincteur" || !d.installedOn) return false;
   const limit = addMonthsClamped(today, -12 * EXTINGUISHER_YEARS);
   if (d.installedOn >= limit) return false;
-  const revised = /r[ée]vis[^\d]{0,30}(?:\d{1,2}\/){0,2}(20\d{2})/i.exec(d.detail ?? "")?.[1];
-  return !(revised && revised >= limit.slice(0, 4) && revised <= today.slice(0, 4));
+  return !revisedYears(d.detail).some((y) => y >= limit.slice(0, 4) && y <= today.slice(0, 4));
+}
+/** Ce qui annonce une révision, ou la nie, au lieu de la noter. */
+const NOT_DONE =
+  /\breviser|\ba (?:re)?(?:faire|voir|prevoir|programmer|planifier|demander)\b|\bprev(?:u|oir|ision)|\bprochain|\bprogramme|\bplanifi|\bdemand|\bavant\b|\bd'ici\b|\bdoit\b|\bdevr|\bsera\b|\bnon\b|\bpas\b|\bjamais\b|\bsans revis|\battente\b|\becheance/;
+/** Années des révisions faites, écrites dans la précision d'un extincteur. */
+function revisedYears(detail: string | null): string[] {
+  return sansAccent(detail ?? "")
+    .split(/[,;()\n]|\.\s|\bet\b|\bpuis\b/)
+    .flatMap((part) => {
+      const m = /revis[^\d]{0,30}(?:\d{1,2}\/){0,2}(20\d{2})/.exec(part);
+      if (!m) return [];
+      const rest = part.slice(m.index + m[0].length);
+      // « Révisé 2016 à refaire 2026 » : la suite parle d'une autre date.
+      const about = part.slice(0, m.index + m[0].length) + (/20\d{2}/.test(rest) ? "" : rest);
+      return NOT_DONE.test(about) ? [] : [m[1]!];
+    });
 }
 export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === c)?.label ?? null;
 

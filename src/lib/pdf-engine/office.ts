@@ -39,6 +39,8 @@ import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
 import { OCR_MAX_PAGES_PER_JOB, PDF_MAX_FILE_BYTES, frBytes } from "./limits";
 import { printedOnly } from "./printed-cells";
+import { hasToday, withSavedFields } from "./saved-fields";
+import { withSavedValues } from "./saved-values";
 import { widenColumns } from "./column-widths";
 import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
 import { searchableScans } from "./hidden-layer";
@@ -517,6 +519,8 @@ async function sourceTextOf(
     const t = join(dir, `texte-${i}`);
     const word = await asWord(dir, i, src, fmt.ext, bytes);
     if (word) notes.push(...wordNotes(name, word));
+    if (word && word !== bytes && (await hasToday(word)))
+      notes.push(`${name} contient une date automatique : le PDF montre celle du jour, vérifiez-la.`);
     const shown = word ? await withoutHiddenText(word) : null;
     if (shown)
       notes.push(`${name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
@@ -606,6 +610,20 @@ async function shownSlides(
   return slides - left;
 }
 
+/** Le document tel qu'il a été enregistré : résultats des formules (Excel) et des champs (Word), jamais recalculés. */
+async function asSaved(ext: string, bytes: Uint8Array, name: string, notes: string[]): Promise<Uint8Array> {
+  const saved = /^xls[xm]$/.test(ext)
+    ? await withSavedValues(bytes)
+    : /^(doc|ppt)[xm]$/.test(ext)
+      ? await withSavedFields(bytes)
+      : null;
+  if (saved?.today)
+    notes.push(
+      `${name} contient une date automatique : le PDF montre celle du dernier enregistrement du fichier, pas celle du jour.`,
+    );
+  return saved?.bytes ?? bytes;
+}
+
 async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
@@ -639,6 +657,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
         `${f.name} : ${pluriel(visible.removed, "objet masqué non repris", "objets masqués non repris")}, comme à l'impression dans ${fmt.label}.`,
       );
     if (/^doc[xm]$/.test(fmt.ext)) alone.bytes = (await withoutDeadReferences(alone.bytes)) ?? alone.bytes;
+    alone.bytes = await asSaved(fmt.ext, alone.bytes, f.name, notes);
     const src = await putInput(inside, `${label}.${fmt.ext}`, alone.bytes);
     const out = join(dir, `pdf-${i}`);
     const infilter =

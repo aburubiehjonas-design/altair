@@ -10,7 +10,7 @@ import type { ReplyLanguage } from "./review-language";
 import { memoize } from "@/lib/cache/memo";
 import { aLieu, deLieu, displayName, placerNom, unSeulPoint } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
-import { parseCsvRecords } from "@/lib/imports/csv-records";
+import { guillemetOuvert, parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
 import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
@@ -887,6 +887,8 @@ export function parseReviewsCsv(content: string, defaultSource: ReviewSource, to
   for (const req of ["reviewedOn", "rating"])
     if (!fields.includes(req))
       errors.push({ line: 1, message: `Colonne obligatoire absente : ${req === "reviewedOn" ? "date" : "note"}` });
+  const ouvert = guillemetOuvert(parsed.errors);
+  if (ouvert) errors.push(ouvert);
   if (errors.length) return { rows: [], errors };
   if (parsed.data.length > 2000)
     return { rows: [], errors: [{ line: 0, message: "Trop de lignes (2 000 au plus par import)." }] };
