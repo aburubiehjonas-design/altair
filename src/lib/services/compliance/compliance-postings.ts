@@ -231,6 +231,7 @@ export async function fireInstructions(
   // Une affiche citait encore la personne partie pour diriger l'évacuation, sans un mot (C06-399).
   const gone = await goneIn(
     ctx.organizationId,
+    establishmentId,
     lines.map((l) => (l.key === "rassemblement" ? null : l.value)),
     today,
     dbx,

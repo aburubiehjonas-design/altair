@@ -43,6 +43,11 @@ describe("enregistrement d'un PDF (C13-237)", () => {
     expect(relu.context.enumerateIndirectObjects().length).toBeGreaterThanOrEqual(20_003);
   });
 
+  it("n'emporte pas pdf-lib avec lui dans le navigateur : l'écran de dépôt le charge à la demande", () => {
+    const s = readFileSync("src/lib/documents/enregistrer-pdf.ts", "utf8");
+    expect(s.match(/^import .*$/gm)).toEqual(['import type { PDFDocument, SaveOptions } from "pdf-lib";']);
+  });
+
   it("aucun autre fichier n'enregistre un PDF directement", () => {
     const ailleurs = readdirSync("src", { recursive: true, encoding: "utf8" })
       .filter((f) => /\.tsx?$/.test(f) && !f.endsWith("enregistrer-pdf.ts"))

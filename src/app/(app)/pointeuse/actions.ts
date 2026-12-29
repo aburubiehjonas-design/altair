@@ -6,7 +6,7 @@ import { applyToPlanning, approveDay } from "@/lib/services/team/clock-validatio
 import { setPhotoMode } from "@/lib/services/team/clock-preuves";
 import { setQrEnabled } from "@/lib/services/team/clock-qr";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
-import { CLOCK_KIND_LABEL, parisHHMM, type ClockKind } from "@/lib/team/clock";
+import { CLOCK_KIND_LABEL, parisDate, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -23,6 +23,8 @@ import {
 } from "./borne/requetes";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+/** Départ de 6 h ajouté à une soirée : le responsable doit voir qu'il compte pour le lendemain matin (tour 17). */
+const nextMorning = (r: { at: Date; day: string }) => (parisDate(r.at) > r.day ? " le lendemain matin" : "");
 type Perm = "clock.kiosk" | "clock.manage";
 
 async function run(
@@ -54,7 +56,7 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
       reason: str(f, "reason"),
       dst: str(f, "dst") === "ete" || str(f, "dst") === "hiver" ? (str(f, "dst") as "ete" | "hiver") : undefined,
     });
-    return `Pointage ajouté : ${CLOCK_KIND_LABEL[r.kind as ClockKind].toLowerCase()} à ${parisHHMM(r.at)}.${await validatedHoursNotice(ctx, r)}`;
+    return `Pointage ajouté : ${CLOCK_KIND_LABEL[r.kind as ClockKind].toLowerCase()} à ${parisHHMM(r.at)}${nextMorning(r)}.${await validatedHoursNotice(ctx, r)}`;
   });
 }
 export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {

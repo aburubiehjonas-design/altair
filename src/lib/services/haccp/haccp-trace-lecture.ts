@@ -19,6 +19,7 @@ import { type LabelRead, parseLabelText } from "@/lib/haccp/label-text";
 import { normalizeBarcode, BarcodeError } from "@/lib/stock/barcode";
 import { uniteDuCarton } from "@/lib/stock/gs1";
 import { scopeAll, isUuid, loadTrace, parisDay } from "@/lib/services/haccp/haccp-trace-commun";
+import { encoreEnCuisine } from "@/lib/services/haccp/haccp-opened";
 import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 
 /** Photos visibles d'une étiquette, dans l'ordre d'ajout. */
@@ -101,13 +102,23 @@ export async function tracePage(
   ctx: AccessContext,
   establishmentId: string,
   period: Period,
-  opts: { search?: string | null; page?: string | string[]; size: number; completeId?: string | null },
+  opts: {
+    search?: string | null;
+    page?: string | string[];
+    size: number;
+    completeId?: string | null;
+    /** Seulement les étiquettes encore en cuisine avec cette date limite (AAAA-MM-JJ). */
+    enCuisineDlc?: string | null;
+  },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.traceLabels;
-  const where = tracesWhere(ctx, [establishmentId], period, opts.search);
+  const where = and(
+    tracesWhere(ctx, [establishmentId], period, opts.search),
+    opts.enCuisineDlc ? encoreEnCuisine(dbx, opts.enCuisineDlc) : undefined,
+  );
   const aIdentifier = and(isNull(t.cancelledAt), eq(t.productLabel, UNIDENTIFIED_TRACE_LABEL));
   const [count] = await dbx
     .select({ total: sql<number>`count(*)::int`, pending: sql<number>`(count(*) FILTER (WHERE ${aIdentifier}))::int` })

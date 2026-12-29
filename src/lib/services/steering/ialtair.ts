@@ -7,6 +7,8 @@
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
 
+import { demandesDatees, questionsEntieres, sansHesitations, sansRecit } from "@/lib/ialtair/phrases-parlees";
+import { Money, formatEUR } from "@/lib/finance";
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
@@ -113,6 +115,42 @@ async function securiteDuSite(ctx: AccessContext, texteSite: string) {
   return dite && lieu ? `${dite} a ${lieu}` : dite;
 }
 
+/** Une phrase dite à voix haute : la question sans son récit, ou plusieurs demandes à la fois. */
+async function parlee(
+  ctx: AccessContext,
+  brut: string,
+  vue: Vue,
+  avant: Contexte | null,
+  now: Date,
+): Promise<Reponse | null> {
+  // « Mon cuisinier dit qu'il manque du beurre », « hier on a fait 8 000 €, c'est bien ? » : la question sans son récit.
+  const recit = sansRecit(normaliser(brut));
+  if (recit) {
+    const r = await repondre(ctx, recit.question, vue, avant, now);
+    const [b, ...reste] = r.blocs;
+    if (!recit.montant || !b || b.certitude === "absente") return r;
+    const ecrit = formatEUR(Money.of(recit.montant.replace(",", ".")));
+    return { ...r, blocs: [{ ...b, texte: `Vous écrivez ${ecrit}. Dans vos données : ${b.texte}` }, ...reste] };
+  }
+  // « Le CA d'hier et qui travaille demain ? » : chaque demande garde sa date (C15-2577).
+  const demandes = demandesDatees(brut, todayParis(now), !!avant?.sujets.length);
+  if (demandes) {
+    const lues: Reponse[] = [];
+    for (const [i, d] of demandes.entries()) lues.push(await repondre(ctx, d, vue, i ? null : avant, now));
+    // Un morceau mal lu : la phrase entière est relue, sans rien couper.
+    if (lues.every((r) => r.blocs.every((x) => !["incompris", "page"].includes(x.sujet))))
+      return { ...lues.at(-1)!, blocs: lues.flatMap((r) => r.blocs) };
+  }
+  const questions = questionsEntieres(brut);
+  if (questions) {
+    const lues: Reponse[] = [];
+    for (const q of questions) lues.push(await repondre(ctx, q, vue, lues.at(-1)?.contexte ?? avant, now));
+    const chiffree = (r: Reponse) => r.blocs.every((x) => !["incompris", "page", "definition"].includes(x.sujet));
+    if (lues.every(chiffree)) return { ...lues.at(-1)!, blocs: lues.flatMap((r) => r.blocs) };
+  }
+  return null;
+}
+
 /** Une question dictée, une suite du même registre ou deux questions en une : elle est reposée en entier. */
 async function reposee(
   ctx: AccessContext,
@@ -121,6 +159,9 @@ async function reposee(
   avant: Contexte | null,
   now: Date,
 ): Promise<Reponse | null> {
+  // « Euh combien euh on a fait hier » : une question dictée à voix haute, sans ses hésitations.
+  const net = sansHesitations(brut);
+  if (net) return repondre(ctx, net, vue, avant, now);
   // « Fire in the kitchen », « 厨房着火了 » : la consigne, d'abord dans la langue de la personne (chantier 17, tour 204).
   const etranger = autreLangue(brut);
   if (etranger?.danger && etranger.fr) {
@@ -154,6 +195,8 @@ async function reposee(
     if (lu.contexte?.sujets.length && !lu.contexte.refus)
       return repondre(ctx, "comment tu calcules", vue, lu.contexte, now);
   }
+  const enUneFois = await parlee(ctx, brut, vue, avant, now);
+  if (enUneFois) return enUneFois;
   const paireDeProduits = deuxProduits(normaliser(brut));
   const deux = paireDeProduits ? await lequelSeVendLeMieux(ctx, paireDeProduits, vue, now) : null;
   if (deux) return deux;
