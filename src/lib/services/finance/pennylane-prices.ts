@@ -7,6 +7,7 @@
  * Pennylane reste la comptabilité officielle (lecture seule). Fonctions publiques : permission, filtrage organization_id,
  * contrôle d'établissement, audit pour toute écriture.
  */
+import { logged } from "@/lib/fallback";
 import { setImmediate } from "node:timers/promises";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -386,8 +387,9 @@ export async function createItemFromInvoiceLabel(
     );
     return item.id;
   });
+  // Produit déjà créé : ses prix se relisent aussi à chaque lecture de Pennylane, une panne ici n'est pas un refus (C12-355).
   const res = await refreshPennylanePricesUnchecked(ctx.organizationId, d.establishmentId, dbx, {
     userId: ctx.userId,
-  });
+  }).catch(logged("prix-pennylane", null));
   return { itemId, ...res };
 }

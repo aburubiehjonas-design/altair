@@ -30,12 +30,11 @@ import {
   HR_SENSITIVE_REFUSED,
   sealSensitive,
   withWorkPermits,
-  today,
   loadEmployee,
   seesHrSensitive,
   withoutHrSensitive,
 } from "@/lib/services/team/team-commun";
-import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
+import { suivreEquipe } from "@/lib/services/team/team-contrats";
 
 /** La fiche déjà créée porte-t-elle exactement ce qui vient d'être envoyé (fiche, contrat, données chiffrées) ? */
 async function memeEmbauche(
@@ -153,11 +152,7 @@ export async function createEmployee(
       return row!;
     })
     .then(async (r) => {
-      await syncTeamsFromContracts(
-        today(),
-        { organizationId: ctx.organizationId, employeeId: r.id, userId: ctx.userId },
-        dbx,
-      );
+      await suivreEquipe({ organizationId: ctx.organizationId, employeeId: r.id, userId: ctx.userId }, dbx);
       return r;
     });
 }
