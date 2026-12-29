@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { PHOTO_MODES, PHOTO_MODE_LABEL, getPhotoMode } from "@/lib/services/team/clock-preuves";
 import { getQrEnabled } from "@/lib/services/team/clock-qr";
+import { getAutoReport } from "@/lib/services/team/report-pointages";
+import { hasPermission } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { setPhotoModeAction, setQrAction } from "../actions";
+import { setAutoReportAction, setPhotoModeAction, setQrAction } from "../actions";
 
 export const metadata: Metadata = { title: "Réglages de la borne" };
 
@@ -24,6 +26,8 @@ export default async function KioskSettingsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const qrOn = est ? await getQrEnabled(s.ctx, est.id) : false;
   const photoMode = est ? await getPhotoMode(s.ctx, est.id) : "hasard";
+  const report = est ? await getAutoReport(s.ctx, est.id) : null;
+  const canReport = hasPermission(s.ctx, "team.manage");
   return (
     <>
       <PageHeader
@@ -42,6 +46,55 @@ export default async function KioskSettingsPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="max-w-3xl space-y-4">
+          {report && (canReport || report.enabled) && (
+            <Card data-auto-report>
+              <p className="text-body font-semibold text-fg">Heures pointées au planning chaque matin</p>
+              <p className="mt-1 text-sm text-muted">
+                À partir de 6 h, les shifts de la veille sont validés avec les heures pointées, pour la paie. Une
+                journée incomplète ou un pointage à valider restent à faire à la main.
+              </p>
+              {report.stopped ? (
+                <div className="mt-3">
+                  <Alert tone="warning" title="Le report est arrêté">
+                    {report.byName ? `${report.byName}, qui l'avait activé,` : "La personne qui l'avait activé"}{" "}
+                    n&apos;a plus les droits de gérer le planning.{" "}
+                    {canReport
+                      ? "Reprenez-le à votre nom : les journées manquantes seront reportées."
+                      : "Demandez à une personne qui gère le planning de le reprendre."}
+                  </Alert>
+                </div>
+              ) : (
+                report.byName && <p className="mt-1 text-sm text-muted">Activé par {report.byName}.</p>
+              )}
+              {canReport && report.stopped && (
+                <ActionForm
+                  action={setAutoReportAction}
+                  hidden={{ establishmentId: est.id, enabled: "1" }}
+                  submit="Reprendre à mon nom"
+                  className="mt-3"
+                />
+              )}
+              {!report.stopped && (canReport || report.enabled) && (
+                <ActionForm
+                  action={setAutoReportAction}
+                  hidden={{ establishmentId: est.id }}
+                  submit="Enregistrer"
+                  className="mt-3 flex flex-wrap items-center gap-3 space-y-0"
+                >
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      name="enabled"
+                      value="1"
+                      defaultChecked={report.enabled}
+                      className="h-5 w-5"
+                    />
+                    Reporter les heures pointées automatiquement
+                  </label>
+                </ActionForm>
+              )}
+            </Card>
+          )}
           <Card data-photo-mode>
             <p className="text-body font-semibold text-fg">Photo à la borne</p>
             <p className="mt-1 text-sm text-muted">

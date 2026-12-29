@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { addManualEvent, approveEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
 import { applyLate, applyToPlanning, approveDay } from "@/lib/services/team/clock-validation";
 import { setPhotoMode } from "@/lib/services/team/clock-preuves";
+import { setAutoReport } from "@/lib/services/team/report-pointages";
 import { setQrEnabled } from "@/lib/services/team/clock-qr";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
 import { CLOCK_KIND_LABEL, parisDate, parisHHMM, type ClockKind } from "@/lib/team/clock";
@@ -171,6 +172,18 @@ export async function setQrAction(_p: FormState, f: FormData): Promise<FormState
     return enabled
       ? "Pointage par QR code activé : le code s'affiche sur la borne."
       : "Pointage par QR code désactivé.";
+  });
+}
+
+export async function setAutoReportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const enabled = str(f, "enabled") === "1";
+  return run("clock.manage", "auto_report", async (ctx) => {
+    const r = await setAutoReport(ctx, str(f, "establishmentId"), enabled);
+    if (!enabled) return "Report automatique coupé : reportez les heures vous-même dans Pointeuse.";
+    return r.takenOver
+      ? "Report repris à votre nom : les journées manquantes partent au planning d'ici un quart d'heure."
+      : "Report automatique activé : les heures pointées de la veille iront au planning chaque matin à partir de 6 h.";
   });
 }
 
