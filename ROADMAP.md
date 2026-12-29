@@ -1,5 +1,7 @@
 # Feuille de route
 
+**29/12/2026 (v0.28700.0)** : HACCP, tours 144 à 150 : registres relus sur une année entière et à toute date dans IA.LTAIR, plus de compte arrêté à 5 000 lignes, consigne après une analyse positive, une cinquantaine de questions de cuisine remises sur le bon registre (C01-541 à C01-555).
+
 **29/12/2026 (v0.3450.0)** : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).
 
 **29/12/2026 (v0.3441.0)** : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).

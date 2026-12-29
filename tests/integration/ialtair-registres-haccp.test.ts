@@ -799,6 +799,95 @@ describe("registres remplis", () => {
     );
     expect((await dire("Je peux servir la crème liquide ?")).texte).toContain("à utiliser avant le 24/12/2026");
   });
+  it("un registre relu sur un mois ou pour un seul nom (C01-541 à C01-544)", async () => {
+    const [poste] = await db
+      .select()
+      .from(schema.cleaningTasks)
+      .where(eq(schema.cleaningTasks.organizationId, A.ctx.organizationId));
+    // Dates d'août : aucune autre question de ce fichier ne porte sur ce mois.
+    await db.insert(schema.cleaningRecords).values({
+      ...org(),
+      taskId: poste!.id,
+      doneAt: new Date("2026-08-12T09:00:00Z"),
+      recordedBy: A.userId,
+    });
+    await db
+      .insert(schema.pestControlVisits)
+      .values({ ...org(), visitOn: "2026-08-05", kind: "curatif", recordedBy: A.userId });
+    expect((await dire("Les nettoyages du plan de travail en août")).texte).toMatch(/^1 nettoyage noté/);
+    expect((await dire("Les nettoyages du plan de travail en septembre")).texte).toMatch(/^Aucun nettoyage/);
+    const absent = await dire("Les nettoyages du four à pizza");
+    expect(absent.texte).toContain("Aucun nettoyage n'est noté pour « four a pizza »");
+    expect(absent.aSavoir?.[0]).toContain("Un nom écrit autrement");
+    const visites = await dire("Les passages nuisibles d'août");
+    expect(visites.texte).toMatch(/^1 passage noté/);
+    expect(visites.tableau!.lignes[0]![1]).toBe("Intervention ponctuelle");
+    expect((await dire("Les contrôles d'huile en août")).texte).toMatch(/^Aucun contrôle d'huile n'est noté/);
+    expect((await dire("Les décongélations de crevettes")).texte).toMatch(/^1 décongélation étiquetée/);
+    expect((await dire("Les décongélations d'août")).texte).toMatch(/^Aucune décongélation/);
+    expect((await dire("Les étiquettes de tiramisu en août")).texte).toContain("pour « tiramisu »");
+    // Le refroidissement de ce fichier est daté du jour réel : la question est donc posée ce jour-là.
+    const froid = await repondre(A.ctx, "Les refroidissements de blanquette", vue, null, new Date());
+    expect(froid.blocs[0]!.texte).toMatch(/^1 refroidissement noté/);
+    expect((await dire("Les écarts du frigo cuisine")).texte).toMatch(/^Aucun écart n'est noté/);
+  });
+  it("les œufs ne sont pas du bœuf : l'étiquette d'un autre produit n'est jamais donnée (C01-545)", async () => {
+    await db.insert(schema.traceLabels).values({
+      ...org(),
+      productLabel: "Bœuf bourguignon",
+      usage: "reception",
+      dlc: "2026-12-21",
+      takenAt: new Date("2026-12-19T09:00:00Z"),
+      recordedBy: A.userId,
+    });
+    for (const q of ["Les œufs sont périmés", "C'est quoi la DLC des œufs ?"])
+      expect(JSON.stringify(await dire(q)), q).not.toContain("bourguignon");
+    expect((await dire("La DLC du bœuf ?")).texte).toContain("Bœuf bourguignon");
+  });
+  it("les heures de relevé réglées et les nettoyages de demain (C01-547)", async () => {
+    expect((await dire("À quelle heure on relève les températures ?")).texte).toContain("Aucune heure de relevé");
+    await db.insert(schema.haccpDaySettings).values({ ...org(), readingTimes: ["09:00", "17:30"] });
+    const h = await dire("À quelle heure on relève les températures ?");
+    expect(h.texte).toBe("Relevés de température prévus à : 09 h 00, 17 h 30.");
+    expect(h.liens![0]!.href).toContain("/haccp/heures");
+    // Le poste est créé le jour réel de l'essai : la question est posée ce jour-là.
+    const demain = (await repondre(A.ctx, "Le plan de nettoyage de demain", vue, null, new Date())).blocs[0]!;
+    expect(demain.texte).toMatch(/^\d nettoyages? à faire demain, le /);
+    expect(demain.tableau!.lignes.map((l) => l[0])).toContain("Plan de travail");
+    expect((await dire("Exporter les températures")).liens![0]!.href).toContain("/haccp/historique");
+  });
+  it("une année entière est comptée en entier, au-delà de 5 000 lignes (C01-549)", async () => {
+    const [poste] = await db
+      .select()
+      .from(schema.cleaningTasks)
+      .where(eq(schema.cleaningTasks.organizationId, A.ctx.organizationId));
+    // Le plus ancien nettoyage de 2024 porte sur l'autre poste : il tombait hors des 5 000 lignes lues.
+    const [ancien] = await db
+      .insert(schema.cleaningTasks)
+      .values({ ...poste!, id: undefined, name: "Trancheuse" })
+      .returning();
+    const ligne = (taskId: string, at: number) => ({
+      ...org(),
+      taskId,
+      doneAt: new Date(at),
+      recordedBy: A.userId,
+    });
+    const debut = Date.parse("2024-02-01T10:00:00Z");
+    await db.insert(schema.cleaningRecords).values(ligne(ancien!.id, debut - 3_600_000));
+    for (let lot = 0; lot < 3; lot++)
+      await db
+        .insert(schema.cleaningRecords)
+        .values(Array.from({ length: 1700 }, (_, i) => ligne(poste!.id, debut + (lot * 1700 + i) * 60_000)));
+    expect((await dire("Combien de nettoyages en 2024 ?")).texte.replace(/\s/g, " ")).toMatch(
+      /^5 101 nettoyages notés/,
+    );
+    expect((await dire("Les nettoyages de la trancheuse en 2024")).texte).toMatch(/^1 nettoyage noté/);
+    // Une date en plusieurs mots n'est pas le nom d'un poste (C01-554).
+    expect((await dire("Les nettoyages du 1er février 2024")).texte).toMatch(/^1\s021 nettoyages notés/);
+    expect((await dire("Les nettoyages de janvier 2024 à mars 2024")).texte.replace(/\s/g, " ")).toMatch(
+      /^5 101 nettoyages/,
+    );
+  });
   it("rien d'un autre restaurant", async () => {
     const B = await makeTenant("Voisin");
     const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });

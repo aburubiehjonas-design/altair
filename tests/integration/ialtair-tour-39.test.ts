@@ -77,7 +77,8 @@ describe("IA.LTAIR, tour 39 : les gestes et les événements", () => {
   });
 
   it("une question mal comprise donne un guide sans le dire sûr", async () => {
-    const b = await dire("Le contrôleur est là");
+    // « Le contrôleur est là » reçoit la bonne consigne depuis le tour 145 HACCP : une autre question mal comprise.
+    const b = await dire("Le piège est plein");
     expect(b.certitude).toBe("partielle");
     expect(b.texte).toMatch(/^Je ne suis pas certain/);
   });

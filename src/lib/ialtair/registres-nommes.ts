@@ -1,3 +1,4 @@
+import { DATE_LONGUE } from "@/lib/ialtair/registres-dates";
 /**
  * Questions sur un registre HACCP qui nomment quelque chose : un produit, un fournisseur, un poste, une personne ou un contrat
  * (audit 360°, chantier 01, tour 110). Le nom est seulement lu ici : s'il n'est dans aucun registre, la question suit son chemin
@@ -12,8 +13,9 @@ export type Nomme =
   | { quoi: "formation" | "signature" };
 
 const ARTICLE = "(?:le |la |l |les |du |de la |de l |des |ce |cette |ces |mon |ma |mes |notre |nos )?";
-const DATE_FINALE =
-  / (?:hier|avant hier|aujourd hui|ce matin|ce midi|ce soir|cette semaine|cette annee|la semaine derniere|(?:le mois|l annee) derniere?|depuis (?:hier|un mois|une semaine)|(?:en |au mois de |au mois d |depuis )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \d{4})?|(?:depuis )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?|ce mois(?: ci)?|en dernier|la derniere fois)$/;
+const DATE_COURTE =
+  / (?:de |du |d |sur )?(?:hier|avant hier|aujourd hui|ce matin|ce midi|ce soir|cette semaine|cette annee|(?:la )?semaine derniere|(?:le mois|mois|l annee) derniere?|(?<=de )l annee|(?<=du )mois|(?<=de )la semaine|(?:en )?20\d\d|depuis (?:hier|un mois|une semaine)|(?:en |au mois de |au mois d |depuis )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \d{4})?|(?:depuis )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?|ce mois(?: ci)?|en dernier|la derniere fois)$/;
+export const DATE_FINALE = new RegExp(`${DATE_LONGUE.source}|${DATE_COURTE.source}`);
 const CONSEIL = mot(
   "comment|pourquoi|que faire|obligatoires?|oblige\\w*|faut|doit|dois|doivent|peut|combien de temps|prix|coute|cout|resilier",
 );

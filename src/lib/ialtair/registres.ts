@@ -1,3 +1,4 @@
+import { DATE_LONGUE } from "@/lib/ialtair/registres-dates";
 /**
  * Questions posées depuis l'appli HACCP sur un registre précis (tour 132) : écarts ouverts, produits entamés à jeter,
  * refroidissements, livraisons refusées, nettoyage du jour, relevés d'une date. Un mot de plus (« bancaire », « comment »)
@@ -31,7 +32,9 @@ export type Registre =
   | "sortis"
   | "a_identifier"
   | "durees"
-  | "huiles";
+  | "huiles"
+  | "heures"
+  | "a_nettoyer";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
@@ -97,7 +100,7 @@ const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
  * liste. Elles passent avant les autres.
  */
 const DATE =
-  "(?: (?:aujourd hui|hier|cette semaine|ce mois(?: ci)?|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))?";
+  "(?: (?:aujourd hui|hier|(?:de )?cette annee|(?:de )?l annee(?: derniere| passee)?|en 20\\d\\d|cette semaine|ce mois(?: ci)?|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))?";
 /** L'appareil froid nommé, puis ce qui lui est arrivé (C01-484). */
 const FROID =
   "(?:frigos?|congelateurs?|chambres? froides?|chambres? negatives?|vitrines?|armoires?|appareils?)(?: \\w+){0,3}?";
@@ -107,9 +110,19 @@ export const DUREE_FROID = new RegExp(
 );
 const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
+    // « À quelle heure on relève les températures ? » donnait le dernier relevé (C01-547).
+    id: "heures",
+    dit: /^(?:a )?quelles? heures? (?:(?:faut il|on doit|je dois|doit on|on|je) )?(?:releve?r?|prendre|prend|faire|fait|sont|pour) (?:les |des |le |la )?(?:releves?(?: de)? ?)?(?:temperatures?|frigos?|releves?)$|^(?:les |mes |nos )?(?:heures?|horaires?) (?:des |de |du |de mes )(?:releves?(?: de)? ?)(?:temperatures?)?$/,
+  },
+  {
+    // « Le plan de nettoyage de demain » donnait les contrôles du jour (C01-547).
+    id: "a_nettoyer",
+    dit: /^(?:quels? (?:sont )?|combien de |les |le |que |quoi |qu est ce qu(?: (?:il faut|on doit|on|il y a a))? )?(?:(?:plan de |plan du )?nettoyages?|(?:(?:doit on|faut il|on|on doit|a) )?(?:nettoyer|nettoie)(?: quoi)?) (?:(?:sont )?prevus? |a faire |(?:pour|de) )?demain$/,
+  },
+  {
     // « Fais-moi le bilan HACCP du mois » donnait les ventes, « combien de contrôles aujourd'hui » aussi (C01-428).
     id: "bilan",
-    dit: /(?<= |^)(?:bilan|resume|point|recap\w*|synthese|compte rendu) (?:de l |du |de |d |sur l )?(?:haccp|hygiene)(?= |$)|^(?:on a (?:fait|note) )?combien de controles(?: haccp| d hygiene)?(?: (?:a t on|on a|avons nous|ont ete))?(?: (?:faits?|notes?))?(?: haccp| en hygiene)? (?:aujourd hui|hier|ce matin|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier)$/,
+    dit: /(?<= |^)(?:bilan|resume|point|recap\w*|synthese|compte rendu) (?:de l |du |de |d |sur l )?(?:haccp|hygiene)(?= |$)|^(?:on a (?:fait|note) )?combien de controles(?: haccp| d hygiene)?(?: (?:a t on|on a|avons nous|ont ete))?(?: (?:faits?|notes?))?(?: haccp| en hygiene)? (?:aujourd hui|hier|ce matin|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier|(?:cette|l) annee(?: derniere)?)$/,
     sauf: mot(
       "comment|exemple|modele|imprimer|envoyer|urssaf|caisse|du lundi|recoi\\w*|recevoir|mails?|notifications?|(?:des|re)?activer|arreter|supprimer",
     ),
@@ -184,13 +197,13 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
   {
     id: "refusees",
-    dit: /^(?:quels? |les )ecarts? (?:\w+ ){0,4}(?:livraisons?|receptions?|fournisseurs?)$|^(?:quels? fournisseurs?|qui) (?:\w+ ){0,4}(?:refus|non conformites?)(?: (?:hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier))?$/,
+    dit: /^(?:quels? |les )ecarts? (?:\w+ ){0,4}(?:livraisons?|receptions?|fournisseurs?)$|^(?:quels? fournisseurs?|qui) (?:\w+ ){0,4}(?:refus|non conformites?)(?: (?:hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier|cette annee|l annee derniere))?$/,
     sauf: mot("prix|factures?|commandes?|stocks?"),
   },
   {
     // « Les plats témoins d'hier » donnait la règle de la restauration collective, jamais le registre (C01-433).
     id: "temoins",
-    dit: /^(?:quels? |les |mes |combien de )plats? temoins? (?:\w+ )*(?:aujourd hui|hier|ce matin|ce midi|semaine|mois|derniere?s?|gardes?|etiquetes?|notes?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    dit: /^(?:quels? |les |mes |combien de )plats? temoins? (?:\w+ )*(?:aujourd hui|hier|ce matin|ce midi|semaine|mois|derniere?s?|gardes?|etiquetes?|notes?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
     sauf: mot("comment|faut|dois|doit|jeter|obligatoires?|combien de temps|pourquoi"),
   },
   {
@@ -250,7 +263,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « L'écart le plus ancien ? » donnait l'ancienneté des salariés, « les écarts du mois » les anomalies de ventes (C01-412).
     id: "ecarts",
-    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:(?:d |de )?avant hier|(?:le |du )?\d{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|hier|aujourd hui|ce mois(?: ci)?|cette semaine|du mois|de la semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
+    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:(?:d |de )?avant hier|(?:le |du )?\d{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|hier|aujourd hui|(?:de )?(?:cette|l) annee(?: derniere)?|ce mois(?: ci)?|cette semaine|du mois|de la semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
   },
   {
     id: "clos",
@@ -339,7 +352,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
   {
     id: "etiquettes",
-    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$|^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:ce mois(?: ci)?|(?:du |le )mois(?: dernier)?|la semaine derniere)$|^les etiquettes faites .+$/,
+    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$|^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:ce mois(?: ci)?|(?:du |le )mois(?: dernier)?|la semaine derniere|(?:cette|l) annee(?: derniere)?)$|^les etiquettes faites .+$/,
   },
   {
     id: "receptions",
@@ -397,10 +410,22 @@ const NETTOYE_LE = mot(
 
 /** « Les nettoyages de ce mois-ci » : ils donnaient le bilan de tous les contrôles, ou les tâches du jour (C01-509). */
 const NETTOYAGES_SUR =
-  /^(?:(?:combien de|combien il y a eu de|quels?|les|tous les|la liste des|le tableau (?:de|des)|le registre (?:de|des)|l historique (?:du|des)|le) )?(?:taches? de )?nettoyages?(?: (?:(?:ont ete|on a|a t on) )?(?:faite?s?|notee?s?|realisee?s?))?(?: (?:de|du|d|des|sur|pour|en))? (?:la |cette |ce |le |les )?(?:semaine(?: derniere)?|mois(?: ci| dernier)?|(?:7 |15 |30 )?derniers jours|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/;
+  /^(?:(?:combien de|combien il y a eu de|quels?|les|tous les|la liste des|le tableau (?:de|des)|le registre (?:de|des)|l historique (?:du|des)|le) )?(?:taches? de )?nettoyages?(?: (?:(?:ont ete|on a|a t on) )?(?:faite?s?|notee?s?|realisee?s?))?(?: (?:de|du|d|des|sur|pour|en))? (?:la |l |cette |ce |le |les )?(?:semaine(?: derniere)?|annee(?: derniere)?|20\d\d|mois(?: ci| dernier)?|(?:7 |15 |30 )?derniers jours|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/;
 
 /** Le registre demandé, ou `null` : la question suit alors son chemin habituel. */
 export function registreDemande(texte: string): Registre | null {
+  const lu = registreNomme(texte);
+  // « Nettoyage non enregistré le 22/12 » est le titre d'un écart recopié : on l'explique, on ne liste pas.
+  if (lu || !DATE_LONGUE.test(texte) || / non (?:enregistre|fait)/.test(texte)) return lu;
+  // « Les écarts entre le 1er et le 10 décembre » se demandent comme « les écarts du mois dernier » (C01-554).
+  for (const date of [" du mois dernier", " le mois dernier", " hier"]) {
+    const court = registreNomme(texte.replace(DATE_LONGUE, date));
+    if (court) return court;
+  }
+  return null;
+}
+
+function registreNomme(texte: string): Registre | null {
   const directe = DIRECTES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte));
   if (directe) return directe.id;
   if (NETTOYAGES_SUR.test(texte)) return "nettoyes";
