@@ -1,6 +1,6 @@
 # Feuille de route
 
-**29/12/2026 (v0.25300.0)** : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
+**29/12/2026 (v0.3389.0)** : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
 
 **29/12/2026 (v0.3380.0)** : Marketing, tours 148 à 150 : l'envoi Instagram et Facebook ne dépend plus des statistiques, chiffres datés de leur vraie lecture (C04-406 à C04-408).
 v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
