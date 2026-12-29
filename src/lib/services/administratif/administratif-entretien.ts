@@ -24,6 +24,8 @@ import {
   mustReach,
   reachedSomeone,
 } from "@/lib/services/core/notification-commun";
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
+import { closureOn } from "./administratif-fermetures";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { todayParis } from "@/lib/web/scope";
 
@@ -42,6 +44,8 @@ const PLAN_DAYS_BELL = 14;
 const INVOICE_DAYS = 14;
 /** « Prise en charge » puis oubliée : une panne gênante ou petite est rappelée après un mois (C06-093). */
 const LONG_DAYS = 30;
+/** Avant une fermeture, le temps de trouver quelqu'un pour ouvrir au dépanneur (C06-397). */
+const CLOSURE_DAYS = 7;
 
 export interface MaintenanceReminder {
   key:
@@ -54,6 +58,7 @@ export interface MaintenanceReminder {
     | "a-prevoir"
     | "garanties"
     | "passages"
+    | "fermes"
     | "a-noter";
   title: string;
   detail: string;
@@ -248,6 +253,19 @@ async function remindersOf(
         : [];
     }),
   ].sort((a, b) => a.on.localeCompare(b.on));
+  // Pendant les congés, « dépanneur attendu demain » se lisait trop tard : il se dit une semaine avant la fermeture (C06-397).
+  const st = visits.length ? await reglagesJour(dbx, establishmentId) : null;
+  const shut = visits.filter((v) => {
+    const c = v.on >= today ? closureOn(st, v.on) : null;
+    return c && c.from <= addDays(today, CLOSURE_DAYS) && (o.before || visitMoment(v.on, today) === "prevu");
+  });
+  add(
+    "fermes",
+    shut.map((v) => ({ ...v, detail: `${dayWords(v.on)}, ${v.what} : prévoyez quelqu'un pour ouvrir` })),
+    "Dépanneur attendu pendant votre fermeture",
+    "passages de dépanneur pendant votre fermeture",
+    { late: false, date: shut[0]?.on ?? null, action: "Voir" },
+  );
   for (const moment of o.before ? (["passe"] as const) : (["proche", "passe"] as const)) {
     const mine = visits.filter((v) => visitMoment(v.on, today) === moment);
     const near = moment === "proche";
@@ -256,7 +274,7 @@ async function remindersOf(
       mine.map((v) => ({
         ...v,
         detail: near
-          ? `${v.on === today ? "aujourd'hui" : "demain"}, ${v.what}`
+          ? `${v.on === today ? "aujourd'hui" : "demain"}, ${v.what}${closureOn(st, v.on) ? ", restaurant fermé" : ""}`
           : `${v.what}, prévu ${dayWords(v.on)} : notez ce qui a été fait, ou la nouvelle date`,
       })),
       near ? "Dépanneur attendu" : "Passage à noter",
