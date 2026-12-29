@@ -53,7 +53,19 @@ const step = async (name, fn) => {
     results.push([current, "✗", name, Date.now() - t0, e.message.split("\n")[0]]);
     // Détail pour la CI : sélecteur attendu (journal d'appel de Playwright) et adresse de chaque page ouverte.
     console.error(`✗ [${current}] ${name}\n${e.message.split("\n").slice(0, 12).join("\n")}`);
-    for (const c of browser.contexts()) for (const pg of c.pages()) console.error(`  page ouverte : ${pg.url()}`);
+    for (const c of browser.contexts())
+      for (const pg of c.pages()) {
+        // Avec le refus affiché et le bouton d'envoi : l'adresse seule ne disait pas si le geste était parti ou refusé.
+        const vu = await pg
+          .locator('[role="alert"]:visible, form button[type="submit"]:visible')
+          .evaluateAll((es) =>
+            es
+              .slice(0, 6)
+              .map((x) => `${x.disabled ? "(bloqué) " : ""}${x.textContent.trim().replace(/\s+/g, " ").slice(0, 120)}`),
+          )
+          .catch(() => []);
+        console.error(`  page ouverte : ${pg.url()}${vu.length ? `\n    à l'écran : ${vu.join(" | ")}` : ""}`);
+      }
     if (SHOTS)
       for (const c of browser.contexts())
         for (const pg of c.pages())
