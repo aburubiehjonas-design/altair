@@ -3608,7 +3608,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("factures?|notes?"),
       mots(
-        "a (?:un |une |mes |chaque |tous les |l )?(?:clients?|cliente|particuliers?|table)|clients? (?:me |nous )?(?:demande|veut|reclame|exige)\\w*",
+        "(?:a|au|aux) (?:un |une |mes |chaque |tous les |l )?(?:clients?|cliente|particuliers?|table)|clients? (?:me |nous )?(?:demande|veut|reclame|exige)\\w*",
       ),
       mots("dois|doit|doivent|faut|oblige\\w*|obligatoire|demande|veut|reclame|exige"),
     ],
@@ -4295,6 +4295,23 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("service"),
+      mots("compris|inclus|en plus|supplement|facturer|15|pourcent"),
+      mots("obligatoire|oblige|droit|prix|note|faut|dois|doit|peut|peux|facturer|ajouter|compter|ecrire|afficher"),
+    ],
+    sauf: mots("planning|heures?|equipe|horaires?|salaire|coupure|menage|livraison|charges?|midi|soir"),
+    dit: {
+      titre: "Le service est toujours compris",
+      texte:
+        "Oui. Vos prix affichés comprennent la TVA et le service : vous ne pouvez rien ajouter pour le service au moment de payer. Écrivez « prix service compris » sur la carte, suivi du taux du service entre parenthèses. Le pourboire reste libre : le client en laisse un s'il le veut.",
+      source: {
+        label: "CCI Paris Île-de-France, affichages d'un restaurant",
+        url: "https://www.entreprises.cci-paris-idf.fr/fiches-pratiques/les-affichages-obligatoires-dun-restaurant",
+      },
+    },
+  },
+  {
+    si: [
       mots("affich\\w*"),
       mots("prix|tarifs?|carte|cartes|menus?|ardoise"),
       mots("dehors|exterieur|devant|vitrine|facade|entree|porte|rue|obligatoires?|obliges?|obligation|faut|dois|doit"),
@@ -4564,6 +4581,47 @@ const USAGES: readonly RegleDite[] = [
       source: {
         label: "Service-Public, paiement en espèces",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+      },
+    },
+  },
+  {
+    si: [
+      mots("boites?|contenants?|gourdes?|tasses?|mugs?|gamelles?|tupperwares?|recipients?"),
+      mots("clients?|clientes?|apportent?|apportes?|apporter|viennent|vient"),
+      mots(
+        "a emporter|pour l emporter|(?:sa|son|leur|ses|leurs) (?:propres? )?(?:boites?|contenants?|gourdes?|tasses?|mugs?|gamelles?|tupperwares?|recipients?)",
+      ),
+    ],
+    sauf: mots(
+      "restes|doggy ?bags?|gourmet bags?|finir|reste de|repas|assiettes?|plats?|casse\\w*|oublie\\w*|perdu\\w*|vole\\w*|conserve\\w*|allerg\\w*",
+    ),
+    dit: {
+      titre: "Le client apporte sa boîte pour la vente à emporter",
+      texte:
+        "Acceptez-la : au plus tard le 12 février 2027, un restaurant qui vend à emporter doit servir dans le contenant du client. Vous ne pouvez pas le faire payer plus cher qu'avec un emballage jetable. Prévenez vos clients par une affichette bien visible, avec les contenants acceptés et vos règles d'hygiène. Le client répond de la propreté de sa boîte. Une boisson servie dans sa tasse doit déjà coûter moins cher qu'en gobelet jetable. Source : règlement européen 2025/40, article 32.",
+      source: {
+        label: "Règlement européen 2025/40 sur les emballages",
+        url: "https://eur-lex.europa.eu/eli/reg/2025/40/oj?locale=fr",
+      },
+    },
+  },
+  {
+    si: [
+      mots("plastiques?|polystyrene|jetables?|pailles?|touillettes?"),
+      mots(
+        "interdits?|interdites?|interdiction|droit|autorise\\w*|legal\\w*|encore|obligatoires?|obligation|loi|remplacer|a emporter|sur place",
+      ),
+    ],
+    sauf: mots(
+      "gants?|charlottes?|tri|trier|poubelles?|bacs?|commander|stock|film|fondu\\w*|morceaux?|trouve|etiquettes?",
+    ),
+    dit: {
+      titre: "La vaisselle et les emballages en plastique",
+      texte:
+        "Interdits en plastique jetable : pailles, touillettes, couverts, assiettes, couvercles de gobelets et boîtes en polystyrène expansé, même à emporter. Pour un gobelet jetable, demandez au fournisseur la preuve qu'il respecte la limite de plastique. Sur place, si vous pouvez servir au moins 20 personnes en même temps, toute la vaisselle doit être réutilisable depuis le 1er janvier 2023, même le carton. Source : ministère de l'Économie.",
+      source: {
+        label: "Ministère de l'Économie, les plastiques interdits",
+        url: "https://www.economie.gouv.fr/entreprises/gerer-son-entreprise-au-quotidien/gerer-un-commerce/entreprises-quels-produits-en-plastique-usage-unique-vous-sont-interdits",
       },
     },
   },
@@ -5496,11 +5554,25 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [mots("regimes? simplifies?|ca ?12|ca ?3"), mots("tva|ca ?12|ca ?3|regimes?")],
+    sauf: mots("combien|montant|estim\\w*"),
+    dit: {
+      titre: "La fin du régime simplifié de TVA",
+      texte:
+        "Il s'arrête le 1er janvier 2027, sans démarche de votre part. Jusqu'à 1 million d'euros de ventes hors taxes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. Les acomptes de juillet et de décembre disparaissent. La dernière déclaration annuelle, pour 2026, part au plus tard le 4 mai 2027.",
+      page: { href: "/banque", label: "Prévoir la TVA" },
+      source: {
+        label: "impots.gouv.fr, fin du régime simplifié de TVA",
+        url: "https://www.impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027",
+      },
+    },
+  },
+  {
     si: [mots("pourboires?"), mots("impos\\w*|impots?|declar\\w*|cotis\\w*|taxe\\w*|charges?|exoner\\w*")],
     dit: {
       titre: "Impôt sur les pourboires",
       texte:
-        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC : 2 916,85 € brut par mois en 2026. Au-dessus, ils sont imposables. Source : Service-Public Entreprendre, loi de finances pour 2026.",
+        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC, soit environ 3 036 € brut par mois depuis la hausse de décembre 2026. Au-dessus, ils sont imposables. Source : loi de finances pour 2026.",
       source: {
         label: "Service-Public Entreprendre, pourboires",
         url: "https://entreprendre.service-public.gouv.fr/actualites/A18726",
@@ -6437,7 +6509,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Accepter les titres-restaurant",
       texte:
-        "Vous n'êtes pas obligé de les accepter. Si vous les prenez : 25 € par jour au plus, pas de monnaie rendue sur un titre papier, et pas le dimanche ni les jours fériés, sauf si le salarié travaille ces jours-là. Affichez ce que vous acceptez. Source : Service-Public.",
+        "Vous n'êtes pas obligé de les accepter. Si vous les prenez : 25 € par jour au plus, pas de monnaie rendue sur un titre papier, et pas le dimanche ni les jours fériés, sauf si le salarié travaille ces jours-là. Affichez ce que vous acceptez. À partir du 1er janvier 2028, ils serviront tous les jours, le papier disparaîtra et un nouveau plafond sera fixé pour les restaurants (loi du 23 décembre 2026).",
       source: {
         label: "Service-Public, titres-restaurant",
         url: "https://www.service-public.gouv.fr/particuliers/actualites/A15911",

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.23400.0 : aide, tours 201 à 203 (règles de janvier et février 2027, plastique, service compris).
 - [x] v0.23200.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
 - [x] v0.22900.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
 - [x] v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
