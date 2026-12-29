@@ -450,46 +450,8 @@ export function priorities(r: MonthReview, next: ObjectiveMonth): Insight[] {
   return out;
 }
 
-/** Bilan du mois, 7 pages. Version équipe : la page de l'équipe garde les avis et le QCM, sans salaires. */
-export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: boolean): Promise<Uint8Array> {
-  const title = `Bilan ${ofMonth(r.month)} ${r.month.slice(0, 4)}`;
-  const d = await Deck.open(
-    `${title} · ${r.establishment}`,
-    `${r.establishment} · ${title}, montants TTC${untilNote(r)}${demo(r.source.isDemo)}`,
-    [r, next],
-  );
-  const reached = r.pctGap !== null && !isNegative(r.pctGap);
-  d.cover({
-    place: r.establishment,
-    kicker: `${team ? "Réunion d'équipe" : "Réunion managers"} · Bilan du mois · Montants TTC`,
-    title,
-    big: r.pctGap === null ? euros(r.totals.sales) : signedPercent(r.pctGap),
-    sub:
-      r.totals.goal === null
-        ? "Aucun objectif n'était fixé pour ce mois."
-        : `${reached ? "au-dessus de" : "sous"} l'objectif : ${euros(r.totals.sales)} réalisés pour ${euros(r.totals.goal)} visés`,
-    last:
-      r.yearGrowth === null
-        ? `Ventes ${ofMonth(shiftMonth(r.month, -12))} ${shiftMonth(r.month, -12).slice(0, 4)} : donnée manquante`
-        : `${signedPercent(r.yearGrowth)} par rapport ${r.partial ? "aux mêmes jours de semaine, un an avant" : `à ${monthTitle(shiftMonth(r.month, -12))}`}`,
-    quote: "« Le succès, c'est la somme de petits efforts, répétés jour après jour. »",
-    by: "Robert Collier",
-  });
-  const none: Insight[] = [
-    { title: "Donnée manquante", text: "Pas assez de chiffres importés pour expliquer ce mois." },
-  ];
-  const why = r.insights.length ? r.insights : none;
-  d.slide(
-    1,
-    r.totals.gap === null
-      ? "Le résultat du mois"
-      : `Objectif ${reached ? "atteint" : "manqué"} : ${signed(r.totals.gap)}`,
-  );
-  kpiRow(d, periodKpis(r, team), 90, 124);
-  d.box(M, 232, W - 2 * M, 256, MOD_SOFT);
-  d.text("Ce qu'il faut retenir", M + 22, 262, { size: 17, font: d.bold });
-  d.points(why, M + 22, 280, W - 2 * M - 44, 200);
-
+/** Page 2 : l'écart à l'objectif de chaque semaine. */
+function slideWeeks(d: Deck, r: MonthReview, none: Insight[]): void {
   d.slide(2, "Semaine par semaine");
   d.text("Écart à l'objectif de chaque semaine", M, 104, { size: 14, color: MUTED });
   d.gaps(
@@ -531,7 +493,10 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     W - M - 590,
     290,
   );
+}
 
+/** Page 3 : ce qui se vend. */
+function slideCategories(d: Deck, r: MonthReview): void {
   d.slide(3, "Ce qui se vend");
   if (r.categories.length) {
     d.bars(
@@ -566,7 +531,10 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     );
   } else
     d.para("Donnée manquante : la caisse ne donne pas les catégories de vente de ce mois.", M, 120, 700, { size: 16 });
+}
 
+/** Page 4 : l'équipe, sans salaires quand le bilan lui est montré. */
+function slideTeam(d: Deck, r: MonthReview, team: boolean): void {
   d.slide(4, team ? "L'équipe : avis et QCM" : "L'équipe : heures, signatures, avis et QCM");
   const pay = payrollGap(r.payroll?.pct ?? null, r.maxPct);
   const third = (W - 2 * M - 28) / 3;
@@ -616,7 +584,10 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
   ];
   top3.forEach((k, i) => d.kpi(M + i * (third + 14), 100, third, 150, k));
   facts.forEach((k, i) => d.kpi(M + i * (third + 14), team ? 100 : 268, third, 150, k));
+}
 
+/** Page 5 : les mois d'avant et le mois d'après. */
+function slideHistory(d: Deck, r: MonthReview): void {
   d.slide(5, "Mois après mois");
   d.text("Ventes TTC, en milliers d'euros", M, 104, { size: 14, color: MUTED });
   d.legend(420, 104);
@@ -683,6 +654,55 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     W - M - 630,
     310,
   );
+}
+
+/** Bilan du mois, 7 pages. Version équipe : la page de l'équipe garde les avis et le QCM, sans salaires. */
+export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: boolean): Promise<Uint8Array> {
+  const title = `Bilan ${ofMonth(r.month)} ${r.month.slice(0, 4)}`;
+  const d = await Deck.open(
+    `${title} · ${r.establishment}`,
+    `${r.establishment} · ${title}, montants TTC${untilNote(r)}${demo(r.source.isDemo)}`,
+    [r, next],
+  );
+  const reached = r.pctGap !== null && !isNegative(r.pctGap);
+  d.cover({
+    place: r.establishment,
+    kicker: `${team ? "Réunion d'équipe" : "Réunion managers"} · Bilan du mois · Montants TTC`,
+    title,
+    big: r.pctGap === null ? euros(r.totals.sales) : signedPercent(r.pctGap),
+    sub:
+      r.totals.goal === null
+        ? "Aucun objectif n'était fixé pour ce mois."
+        : `${reached ? "au-dessus de" : "sous"} l'objectif : ${euros(r.totals.sales)} réalisés pour ${euros(r.totals.goal)} visés`,
+    last:
+      r.yearGrowth === null
+        ? `Ventes ${ofMonth(shiftMonth(r.month, -12))} ${shiftMonth(r.month, -12).slice(0, 4)} : donnée manquante`
+        : `${signedPercent(r.yearGrowth)} par rapport ${r.partial ? "aux mêmes jours de semaine, un an avant" : `à ${monthTitle(shiftMonth(r.month, -12))}`}`,
+    quote: "« Le succès, c'est la somme de petits efforts, répétés jour après jour. »",
+    by: "Robert Collier",
+  });
+  const none: Insight[] = [
+    { title: "Donnée manquante", text: "Pas assez de chiffres importés pour expliquer ce mois." },
+  ];
+  const why = r.insights.length ? r.insights : none;
+  d.slide(
+    1,
+    r.totals.gap === null
+      ? "Le résultat du mois"
+      : `Objectif ${reached ? "atteint" : "manqué"} : ${signed(r.totals.gap)}`,
+  );
+  kpiRow(d, periodKpis(r, team), 90, 124);
+  d.box(M, 232, W - 2 * M, 256, MOD_SOFT);
+  d.text("Ce qu'il faut retenir", M + 22, 262, { size: 17, font: d.bold });
+  d.points(why, M + 22, 280, W - 2 * M - 44, 200);
+
+  slideWeeks(d, r, none);
+
+  slideCategories(d, r);
+
+  slideTeam(d, r, team);
+
+  slideHistory(d, r);
 
   const todo = priorities(r, team ? { ...next, monthHours: null } : next);
   d.slide(6, `Nos priorités ${ofMonth(next.month)}`);

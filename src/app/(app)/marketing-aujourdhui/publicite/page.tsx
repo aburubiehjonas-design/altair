@@ -17,6 +17,45 @@ export const metadata: Metadata = { title: "Publicité" };
 const missing = <span className="text-sm font-normal text-muted">Donnée manquante</span>;
 const eur = (v: string | null) => (v === null ? null : formatEUR(Money.of(v)));
 
+/** Dépense du mois lue chez Meta. */
+function DepenseMeta({ m, pct }: { m: Awaited<ReturnType<typeof adsOverview>>["meta"]; pct: string | null }) {
+  return (
+    <>
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <dt className="text-muted">Dépensé ce mois</dt>
+          <dd className="text-lg font-semibold" data-ads-spend>
+            {m.spend ? (m.currency === "EUR" ? formatEUR(m.spend) : `${m.spend.toFixed()} ${m.currency}`) : missing}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted">Budget prévu</dt>
+          <dd className="text-lg font-semibold">
+            {eur(m.budget) ?? <span className="text-sm font-normal text-muted">Non prévu</span>}
+            {pct && <span className="ml-1 text-sm font-normal text-muted">({pct} % dépensés)</span>}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted">Affichages</dt>
+          <dd className="font-semibold tabular-nums">{m.spend ? m.impressions.toLocaleString("fr-FR") : missing}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Clics</dt>
+          <dd className="font-semibold tabular-nums">{m.spend ? m.clicks.toLocaleString("fr-FR") : missing}</dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-muted">
+        Compte {m.accountName ?? "?"} ·{" "}
+        {m.lastReadAt
+          ? `lu le ${m.lastReadAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`
+          : "pas encore lu"}
+        {m.currency && m.currency !== "EUR" ? " · devise autre que l'euro : pas de comparaison au budget" : ""}.
+        Chiffres de Meta, la veille peut encore changer.
+      </p>
+    </>
+  );
+}
+
 /**
  * Marketing › Aujourd'hui › Publicité (v0.639, audit Marketing lot 6) : dépenses LUES chez Meta (ads_read), budget
  * mensuel prévu, alertes à 80 % et 100 %. ALTAIR ne crée, ne modifie ni ne paie aucune publicité.
@@ -127,47 +166,7 @@ export default async function AdsPage({
             </p>
           )}
           {m.state === "erreur" && <p className="mt-2 text-sm text-danger">{m.lastError ?? "Lecture en erreur."}</p>}
-          {(m.state === "relie" || m.state === "erreur") && (
-            <>
-              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <dt className="text-muted">Dépensé ce mois</dt>
-                  <dd className="text-lg font-semibold" data-ads-spend>
-                    {m.spend
-                      ? m.currency === "EUR"
-                        ? formatEUR(m.spend)
-                        : `${m.spend.toFixed()} ${m.currency}`
-                      : missing}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted">Budget prévu</dt>
-                  <dd className="text-lg font-semibold">
-                    {eur(m.budget) ?? <span className="text-sm font-normal text-muted">Non prévu</span>}
-                    {pct && <span className="ml-1 text-sm font-normal text-muted">({pct} % dépensés)</span>}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted">Affichages</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {m.spend ? m.impressions.toLocaleString("fr-FR") : missing}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted">Clics</dt>
-                  <dd className="font-semibold tabular-nums">{m.spend ? m.clicks.toLocaleString("fr-FR") : missing}</dd>
-                </div>
-              </dl>
-              <p className="mt-3 text-xs text-muted">
-                Compte {m.accountName ?? "?"} ·{" "}
-                {m.lastReadAt
-                  ? `lu le ${m.lastReadAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`
-                  : "pas encore lu"}
-                {m.currency && m.currency !== "EUR" ? " · devise autre que l'euro : pas de comparaison au budget" : ""}.
-                Chiffres de Meta, la veille peut encore changer.
-              </p>
-            </>
-          )}
+          {(m.state === "relie" || m.state === "erreur") && <DepenseMeta m={m} pct={pct} />}
           {m.state !== "absent" && connect && (
             <div className="mt-3 flex flex-wrap gap-3">
               <a

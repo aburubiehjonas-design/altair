@@ -476,6 +476,32 @@ const ABSENT_STAFF =
 
 const LAUGHING = /\b(?:malades?|morte?s?|pliée?s?|écroulée?s?) de rire\b|\b(?:died|dying|sick) (?:of|with) laugh\w*/gi;
 
+/** Un fait grave que les sujets connus n'ont pas vu : autre langue, reproche isolé, mot grave dans un reproche. */
+function faitGrave(
+  review: { rating: number; translation?: string | null },
+  lu: { whole: string; written: string; language: ReplyLanguage | null; other: boolean },
+): boolean {
+  const { whole, written, language, other } = lu;
+  const traduit = review.translation ?? "";
+  if (language !== "fr") {
+    if ((language || other) && alarmingEmoji(written)) return true;
+    if (language === "en" ? englishGrave(norm(written), review.rating) : foreignGrave(written, review.rating, language))
+      return true;
+    if (other && (otherGrave(written) || englishGrave(norm(traduit), review.rating))) return true;
+  }
+  // C21-229 : ces faits attendent une personne à toute note, dans toute langue, même sans « mais ».
+  if (graveAnywhere(`${written}\n${traduit}`)) return true;
+  // C21-230 : à 4 ou 5 ★, une phrase entière sans compliment peut être un reproche, même sans « mais ».
+  if (review.rating > 3 && troubleApart(whole, (s) => PRAISE.test(s))) return true;
+  // C21-281 : mots graves lus dans un reproche seulement, dans toutes les langues.
+  return graveReproche(
+    readings(whole),
+    review.rating,
+    (s) =>
+      praisedAbroad(s, language) ?? PRAISE.test(s.replace(/\btast(?:ed|es?|ing) (?:of|like|bad|awful|off)\b/g, " ")),
+  );
+}
+
 interface ReviewToCheck {
   rating: number;
   text: string | null;
@@ -504,30 +530,7 @@ function readReview(review: ReviewToCheck) {
   const written = originalOf(own);
   // Suédois, grec, turc… : la réponse part en anglais ; les faits graves sont lus dans le texte et dans sa traduction.
   const other = isOtherLanguage(written);
-  if (!topics.length && language !== "fr")
-    if (
-      ((language || other) && alarmingEmoji(written)) ||
-      (language === "en"
-        ? englishGrave(norm(written), review.rating)
-        : foreignGrave(written, review.rating, language)) ||
-      (other && (otherGrave(written) || englishGrave(norm(review.translation ?? ""), review.rating)))
-    )
-      topics.push("fait grave");
-  // C21-229 : ces faits attendent une personne à toute note, dans toute langue, même sans « mais ».
-  if (!topics.length && graveAnywhere(`${written}\n${review.translation ?? ""}`)) topics.push("fait grave");
-  // C21-230 : à 4 ou 5 ★, une phrase entière sans compliment peut être un reproche, même sans « mais ».
-  if (!topics.length && !low && troubleApart(whole, (s) => PRAISE.test(s))) topics.push("fait grave");
-  // C21-281 : mots graves lus dans un reproche seulement, dans toutes les langues.
-  if (
-    !topics.length &&
-    graveReproche(
-      readings(whole),
-      review.rating,
-      (s) =>
-        praisedAbroad(s, language) ?? PRAISE.test(s.replace(/\btast(?:ed|es?|ing) (?:of|like|bad|awful|off)\b/g, " ")),
-    )
-  )
-    topics.push("fait grave");
+  if (!topics.length && faitGrave(review, { whole, written, language, other })) topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
   // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
   const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;

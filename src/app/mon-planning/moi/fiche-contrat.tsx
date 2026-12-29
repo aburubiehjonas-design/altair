@@ -23,12 +23,19 @@ export function MonContrat({ p }: { p: Profil }) {
               ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""} · ${categoryLabel(c.category)}`
               : categoryLabel(c.category)}
           </Row>
+          <Row label="Durée">{contractDuration(c)}</Row>
           <Row label="Depuis le">{day(p.hiredOn ?? c.startDate)}</Row>
           {p.hiredOn && p.hiredOn !== c.startDate && <Row label="Dernier avenant le">{day(c.startDate)}</Row>}
           {p.currentEnd && <Row label="Jusqu'au">{day(p.currentEnd)}</Row>}
-          {p.nextAmendment && <Row label="Avenant à partir du">{day(p.nextAmendment.startDate)}</Row>}
+          {p.nextAmendment && (
+            <Row label="Avenant à partir du">
+              {day(p.nextAmendment.startDate)}
+              {![null, contractDuration(c)].includes(contractDuration(p.nextAmendment)) && (
+                <span data-avenant-duree> · {contractDuration(p.nextAmendment)}</span>
+              )}
+            </Row>
+          )}
           {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
-          <Row label="Durée">{contractDuration(c)}</Row>
         </dl>
       ) : (
         <p className="text-sm text-muted">{noCurrentContractText(p.contracts[0] ?? null, todayParis())}</p>

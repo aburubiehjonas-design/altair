@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 - [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.3291.0).
 - [x] Aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
 - [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.21750.0).
@@ -96,7 +97,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
 - [x] v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - [x] v0.23000.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).
-- [x] v0.22700.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
+- [x] v0.3311.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
 - [x] v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
@@ -1093,6 +1094,8 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 159 à 161 (v0.3310) : heures de nuit, fériés travaillés et semaines de paie dans « Mes heures ».
+- [x] Chantier appli Planning, tours 156 à 158 (v0.22400) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.
 - [x] Chantier appli Planning, tours 153 à 155 (v0.3284) : pointer même si l'appli s'ouvre sans réseau, pointage en double signalé, date d'arrivée d'un nouveau salarié.
 - [x] Chantier appli Planning, tours 149 à 152 (v0.3273) : mêmes heures en paie et dans Mes heures (deux restaurants, changement d'heure), jours de congés vraiment décomptés.
 - [x] Chantier appli Planning, tours 145 à 148 (v0.3262) : boutons du responsable nommés au lecteur d'écran.

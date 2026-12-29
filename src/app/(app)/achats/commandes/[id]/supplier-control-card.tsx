@@ -150,6 +150,99 @@ const statusBadge = (m: DocumentMatch) => (
   </Badge>
 );
 
+/** Bon de livraison : lecture, écarts et lignes à vérifier. */
+function BonDeLivraison({
+  bl,
+  notePages,
+  orderId,
+  canScan,
+  pages,
+}: {
+  bl: Awaited<ReturnType<typeof deliveryNoteControl>>;
+  notePages: { id: string; pdf: boolean }[];
+  orderId: string;
+  canScan: boolean;
+  pages: string[];
+}) {
+  return (
+    <div className="space-y-3">
+      <CardTitle
+        hint="Lu automatiquement, comparé à la commande au détail près"
+        action={bl.match ? statusBadge(bl.match) : undefined}
+      >
+        Bon de livraison
+      </CardTitle>
+      {bl.scan && (
+        <p className="text-xs text-muted">
+          Lu le{" "}
+          {bl.scan.createdAt.toLocaleString("fr-FR", {
+            timeZone: "Europe/Paris",
+            dateStyle: "short",
+            timeStyle: "short",
+          })}
+          {bl.scan.extracted?.number ? ` · BL n° ${bl.scan.extracted.number}` : ""}
+          {bl.scan.extracted?.date ? ` du ${day(bl.scan.extracted.date)}` : ""}
+          {bl.scan.extracted?.engine === "ia" ? " · lu par l'IA" : " · lu sur le serveur ALTAIR (gratuit)"}
+        </p>
+      )}
+      {notePages.length > 0 && (
+        <div data-note-photos>
+          <p className="mb-2 text-meta font-medium">
+            {notePages.length > 1 ? "Touchez une page pour la voir en grand" : "Touchez le bon pour le voir en grand"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <PhotoViewer
+              docs={notePages.map((x, i) => ({
+                src: `/achats/commandes/${orderId}/bon-de-livraison?scan=${x.id}`,
+                label: notePages.length > 1 ? `Bon de livraison, page ${i + 1}` : "Bon de livraison",
+                pdf: x.pdf,
+              }))}
+              thumbClass="h-32 w-24"
+            />
+          </div>
+        </div>
+      )}
+      {bl.scan?.extracted?.learned?.length ? (
+        <p className="text-xs text-muted" data-learned-refs>
+          Appris pour les prochains bons :{" "}
+          {bl.scan.extracted.learned
+            .map((l) => `${l.kind === "barcode" ? "code-barres" : "référence"} ${l.code} pour ${l.name}`)
+            .join(" ; ")}
+          .
+        </p>
+      ) : null}
+      {bl.scan?.status === "echec" && <p className="text-sm text-danger">Lecture impossible : {bl.scan.error}</p>}
+      {bl.match && (
+        <>
+          <p className="text-sm">{gapSummary(bl.match)}</p>
+          <MatchTable m={bl.match} expectedLabel="Commandé" docLabel="Livré" />
+        </>
+      )}
+      {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}
+      {canScan && bl.scan?.status === "lu" && <DeliveryNoteForm orderId={orderId} hasScan nextPage />}
+      {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
+      {canScan && bl.scan && (
+        <AskForm
+          action={removeDeliveryNoteScanAction}
+          data-remove-note
+          confirmLabel="Retirer"
+          message={
+            pages.length > 1
+              ? `Retirer la page ${pages.length} de ce bon ? Sa photo et ses lignes sont effacées, les pages précédentes restent.`
+              : "Retirer ce bon de livraison ? Sa photo et les quantités lues sont effacées de la commande."
+          }
+        >
+          <input type="hidden" name="id" value={orderId} />
+          <input type="hidden" name="scan" value={bl.scan.id} />
+          <Button type="submit" variant="ghost" size="sm" className="text-danger">
+            {pages.length > 1 ? `Retirer la page ${pages.length}` : "Retirer ce bon de livraison"}
+          </Button>
+        </AskForm>
+      )}
+    </div>
+  );
+}
+
 export function SupplierControlCard({
   orderId,
   canManage,
@@ -183,81 +276,7 @@ export function SupplierControlCard({
   const pages = bl.scan ? [...(bl.scan.extracted?.pages ?? []), bl.scan.id] : [];
   return (
     <section id="bon-de-livraison" className="scroll-mt-24 space-y-6" data-supplier-control>
-      <div className="space-y-3">
-        <CardTitle
-          hint="Lu automatiquement, comparé à la commande au détail près"
-          action={bl.match ? statusBadge(bl.match) : undefined}
-        >
-          Bon de livraison
-        </CardTitle>
-        {bl.scan && (
-          <p className="text-xs text-muted">
-            Lu le{" "}
-            {bl.scan.createdAt.toLocaleString("fr-FR", {
-              timeZone: "Europe/Paris",
-              dateStyle: "short",
-              timeStyle: "short",
-            })}
-            {bl.scan.extracted?.number ? ` · BL n° ${bl.scan.extracted.number}` : ""}
-            {bl.scan.extracted?.date ? ` du ${day(bl.scan.extracted.date)}` : ""}
-            {bl.scan.extracted?.engine === "ia" ? " · lu par l'IA" : " · lu sur le serveur ALTAIR (gratuit)"}
-          </p>
-        )}
-        {notePages.length > 0 && (
-          <div data-note-photos>
-            <p className="mb-2 text-meta font-medium">
-              {notePages.length > 1 ? "Touchez une page pour la voir en grand" : "Touchez le bon pour le voir en grand"}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <PhotoViewer
-                docs={notePages.map((x, i) => ({
-                  src: `/achats/commandes/${orderId}/bon-de-livraison?scan=${x.id}`,
-                  label: notePages.length > 1 ? `Bon de livraison, page ${i + 1}` : "Bon de livraison",
-                  pdf: x.pdf,
-                }))}
-                thumbClass="h-32 w-24"
-              />
-            </div>
-          </div>
-        )}
-        {bl.scan?.extracted?.learned?.length ? (
-          <p className="text-xs text-muted" data-learned-refs>
-            Appris pour les prochains bons :{" "}
-            {bl.scan.extracted.learned
-              .map((l) => `${l.kind === "barcode" ? "code-barres" : "référence"} ${l.code} pour ${l.name}`)
-              .join(" ; ")}
-            .
-          </p>
-        ) : null}
-        {bl.scan?.status === "echec" && <p className="text-sm text-danger">Lecture impossible : {bl.scan.error}</p>}
-        {bl.match && (
-          <>
-            <p className="text-sm">{gapSummary(bl.match)}</p>
-            <MatchTable m={bl.match} expectedLabel="Commandé" docLabel="Livré" />
-          </>
-        )}
-        {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}
-        {canScan && bl.scan?.status === "lu" && <DeliveryNoteForm orderId={orderId} hasScan nextPage />}
-        {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
-        {canScan && bl.scan && (
-          <AskForm
-            action={removeDeliveryNoteScanAction}
-            data-remove-note
-            confirmLabel="Retirer"
-            message={
-              pages.length > 1
-                ? `Retirer la page ${pages.length} de ce bon ? Sa photo et ses lignes sont effacées, les pages précédentes restent.`
-                : "Retirer ce bon de livraison ? Sa photo et les quantités lues sont effacées de la commande."
-            }
-          >
-            <input type="hidden" name="id" value={orderId} />
-            <input type="hidden" name="scan" value={bl.scan.id} />
-            <Button type="submit" variant="ghost" size="sm" className="text-danger">
-              {pages.length > 1 ? `Retirer la page ${pages.length}` : "Retirer ce bon de livraison"}
-            </Button>
-          </AskForm>
-        )}
-      </div>
+      <BonDeLivraison bl={bl} notePages={notePages} orderId={orderId} canScan={canScan} pages={pages} />
       {pl && (
         <div className="space-y-3 border-t border-border pt-4">
           <CardTitle

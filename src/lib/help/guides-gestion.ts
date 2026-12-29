@@ -1220,7 +1220,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Regardez les montants par mois, par équipement et par réparateur.",
       "Touchez un équipement pour ouvrir sa fiche et ses factures.",
     ],
-    tip: "Une facture sans montant hors taxes est signalée à part. L'équipe ne voit pas cette page.",
+    tip: "Réparation gratuite, sous garantie ? Notez 0 € sur la facture : elle compte pour zéro. Sans montant hors taxes, une facture est signalée à part.",
     href: "/administratif/pannes/couts",
     open: "Coûts de réparation",
     needs: ["maintenance.view", "maintenance.manage"],

@@ -12,41 +12,11 @@ import { OrderMailNotice } from "@/components/purchasing/order-mail-notice";
 import { day } from "./order-format";
 import type { OrderView } from "./view-data";
 
-/** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
-export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedOn?: string; skipped?: string }) {
-  const {
-    s,
-    id,
-    ok,
-    mailResult,
-    haccpResult,
-    data,
-    status,
-    canManage,
-    mailto,
-    mailState,
-    links,
-    manager,
-    o,
-    supplier,
-    groupOpen,
-  } = v;
-  // Produit archivé depuis que le brouillon existe : l'éditeur ne le propose plus, on dit lequel et pourquoi (C03-306).
-  // Livré, il entrerait dans un stock que personne ne voit : on le dit avant la réception (C03-308).
-  const waited = status === "sent" || status === "confirmed";
-  const archived = status === "draft" || waited ? v.lines.filter((l) => l.archivedAt).map((l) => l.name) : [];
-  const fate =
-    archived.length > 1
-      ? waited
-        ? "n'apparaîtront pas dans les stocks"
-        : "ne seront pas commandés"
-      : waited
-        ? "une fois livré, il n'apparaîtra pas dans les stocks"
-        : "il ne sera pas commandé";
+/** Brouillon : validation demandée, refus, produits archivés, reprise d'un bon précédent. */
+function Brouillon({ v, skipped }: { v: OrderView; skipped?: string }) {
+  const { s, id, ok, status, o } = v;
   return (
     <>
-      <AnswerOnTop answer={ok} />
-      <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
       {status === "draft" && o.approvalRequestedAt && (
         <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
           <p className="font-semibold">
@@ -72,25 +42,7 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </Alert>
         </div>
       )}
-      {archived.length > 0 && (
-        <div className="mb-4" data-order-archived>
-          <Alert
-            tone="warning"
-            title={
-              archived.length === 1
-                ? `« ${archived[0]} » est archivé : ${fate}.`
-                : `${archived.length} produits archivés ${fate}.`
-            }
-          >
-            {archived.length > 1 && `${archived.join(", ")}. `}
-            {waited
-              ? "S'il sert encore, réactivez-le sur sa fiche produit."
-              : v.canManage
-                ? "Vérifiez la commande puis enregistrez-la, ou réactivez le produit sur sa fiche."
-                : "Un responsable des achats doit vérifier la commande."}
-          </Alert>
-        </div>
-      )}
+      <ProduitsArchives v={v} />
       {ok === "recommande" && status === "draft" && (
         <div className="mb-4">
           <Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">
@@ -112,43 +64,88 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </Alert>
         </div>
       )}
-      {ok === "envoyee" &&
-        o.number &&
-        status !== "draft" &&
-        (mailResult === "ok" && o.emailedTo ? (
-          <div className="mb-4" data-order-emailed>
-            <Alert tone="success" title={`Commande ${o.number} validée, e-mail en route vers ${o.emailedTo}.`}>
-              Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.
-            </Alert>
-          </div>
-        ) : mailResult ? (
-          <div className="mb-4">
-            <Alert tone="warning" title={`Commande ${o.number} validée, mais pas envoyée.`}>
-              {mailResult === "sans_boite"
-                ? "Aucune boîte d'envoi n'est reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi."
-                : mailResult === "limite_envoi"
-                  ? "Limite d'envoi d'e-mails du jour atteinte."
-                  : mailResult === "sans_adresse" || mailResult === "adresse_invalide"
-                    ? "L'adresse du fournisseur manque ou est invalide sur sa fiche."
-                    : "L'e-mail n'a pas pu être préparé."}
-            </Alert>
-          </div>
-        ) : (
-          // Envoi sans e-mail demandé : validée ; l'encadré « À transmettre » dessous dit quoi faire.
-          <div className="mb-4">
-            <Alert tone="success" title={`Commande ${o.number} validée.`} />
-          </div>
-        ))}
-      {mailState &&
-        (status === "sent" || status === "confirmed") &&
-        !(ok === "envoyee" && mailState.kind === "parti") && (
-          <OrderMailNotice
-            state={mailState}
-            phone={supplier.phone?.trim() || null}
-            mailto={mailto}
-            canManage={canManage}
-          />
-        )}
+    </>
+  );
+}
+
+/** Produits du bon archivés depuis sa création. */
+function ProduitsArchives({ v }: { v: OrderView }) {
+  const { status } = v;
+  // Produit archivé depuis que le brouillon existe : l'éditeur ne le propose plus, on dit lequel et pourquoi (C03-306).
+  // Livré, il entrerait dans un stock que personne ne voit : on le dit avant la réception (C03-308).
+  const waited = status === "sent" || status === "confirmed";
+  const archived = status === "draft" || waited ? v.lines.filter((l) => l.archivedAt).map((l) => l.name) : [];
+  const fate =
+    archived.length > 1
+      ? waited
+        ? "n'apparaîtront pas dans les stocks"
+        : "ne seront pas commandés"
+      : waited
+        ? "une fois livré, il n'apparaîtra pas dans les stocks"
+        : "il ne sera pas commandé";
+  if (!archived.length) return null;
+  return (
+    <div className="mb-4" data-order-archived>
+      <Alert
+        tone="warning"
+        title={
+          archived.length === 1
+            ? `« ${archived[0]} » est archivé : ${fate}.`
+            : `${archived.length} produits archivés ${fate}.`
+        }
+      >
+        {archived.length > 1 && `${archived.join(", ")}. `}
+        {waited
+          ? "S'il sert encore, réactivez-le sur sa fiche produit."
+          : v.canManage
+            ? "Vérifiez la commande puis enregistrez-la, ou réactivez le produit sur sa fiche."
+            : "Un responsable des achats doit vérifier la commande."}
+      </Alert>
+    </div>
+  );
+}
+
+/** Pourquoi le bon validé n'est pas parti par e-mail. */
+const ENVOI_REFUSE: Record<string, string | undefined> = {
+  sans_boite: "Aucune boîte d'envoi n'est reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi.",
+  limite_envoi: "Limite d'envoi d'e-mails du jour atteinte.",
+  sans_adresse: "L'adresse du fournisseur manque ou est invalide sur sa fiche.",
+  adresse_invalide: "L'adresse du fournisseur manque ou est invalide sur sa fiche.",
+};
+
+/** Réponse au bouton « Valider la commande » : partie par e-mail, pas partie, ou à transmettre soi-même. */
+function CommandeValidee({ v }: { v: OrderView }) {
+  const { ok, o, status, mailResult } = v;
+  if (ok !== "envoyee" || !o.number || status === "draft") return null;
+  if (mailResult === "ok" && o.emailedTo)
+    return (
+      <div className="mb-4" data-order-emailed>
+        <Alert tone="success" title={`Commande ${o.number} validée, e-mail en route vers ${o.emailedTo}.`}>
+          Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.
+        </Alert>
+      </div>
+    );
+  if (mailResult)
+    return (
+      <div className="mb-4">
+        <Alert tone="warning" title={`Commande ${o.number} validée, mais pas envoyée.`}>
+          {ENVOI_REFUSE[mailResult] ?? "L'e-mail n'a pas pu être préparé."}
+        </Alert>
+      </div>
+    );
+  // Envoi sans e-mail demandé : validée ; l'encadré « À transmettre » dessous dit quoi faire.
+  return (
+    <div className="mb-4">
+      <Alert tone="success" title={`Commande ${o.number} validée.`} />
+    </div>
+  );
+}
+
+/** Bon reçu : alertes d'hygiène, montant livré, stock. */
+function Reception({ v, countedOn }: { v: OrderView; countedOn?: string }) {
+  const { s, id, ok, status, haccpResult, o } = v;
+  return (
+    <>
       {status === "received" && <RecalledReceptionAlert ctx={s.ctx} orderId={id} />}
       {haccpResult === "erreur" && <HaccpReceptionAlert />}
       {ok === "recue" && status === "received" && o.receivedHt && (
@@ -160,6 +157,15 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
         </div>
       )}
       {ok === "recue" && status === "received" && <AlreadyCounted on={countedOn} />}
+    </>
+  );
+}
+
+/** Commande groupée, commande d'origine et reliquats. */
+function BonsLies({ v }: { v: OrderView }) {
+  const { o, status, canManage, links, groupOpen } = v;
+  return (
+    <>
       {o.groupId && (
         <div className="mb-4">
           <Alert tone="info" title="Ce bon fait partie d'une commande groupée.">
@@ -200,21 +206,15 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </Alert>
         </div>
       )}
-      {data.late && (
-        <div className="mb-4">
-          <Alert tone="danger" title="Livraison en retard">
-            La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.
-            {canManage && (
-              <>
-                {" "}
-                <a href="#jour-de-livraison" className="underline">
-                  Le fournisseur livre un autre jour ?
-                </a>
-              </>
-            )}
-          </Alert>
-        </div>
-      )}
+    </>
+  );
+}
+
+/** Numéro client chez ce fournisseur : manquant, ou changé depuis l'envoi. */
+function NumeroClient({ v }: { v: OrderView }) {
+  const { status, canManage, manager, data, supplier } = v;
+  return (
+    <>
       {status === "draft" && canManage && (manager || data.customerRefRequired) && !data.customerRef && (
         <div className="mb-4" data-order-no-customer-ref>
           <Alert
@@ -241,6 +241,47 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </Alert>
         </div>
       )}
+    </>
+  );
+}
+
+/** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
+export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedOn?: string; skipped?: string }) {
+  const { s, id, ok, data, status, canManage, mailto, mailState, o, supplier } = v;
+  return (
+    <>
+      <AnswerOnTop answer={ok} />
+      <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
+      <Brouillon v={v} skipped={skipped} />
+      <CommandeValidee v={v} />
+      {mailState &&
+        (status === "sent" || status === "confirmed") &&
+        !(ok === "envoyee" && mailState.kind === "parti") && (
+          <OrderMailNotice
+            state={mailState}
+            phone={supplier.phone?.trim() || null}
+            mailto={mailto}
+            canManage={canManage}
+          />
+        )}
+      <Reception v={v} countedOn={countedOn} />
+      <BonsLies v={v} />
+      {data.late && (
+        <div className="mb-4">
+          <Alert tone="danger" title="Livraison en retard">
+            La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.
+            {canManage && (
+              <>
+                {" "}
+                <a href="#jour-de-livraison" className="underline">
+                  Le fournisseur livre un autre jour ?
+                </a>
+              </>
+            )}
+          </Alert>
+        </div>
+      )}
+      <NumeroClient v={v} />
     </>
   );
 }

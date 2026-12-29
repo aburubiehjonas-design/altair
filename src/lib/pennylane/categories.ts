@@ -490,6 +490,65 @@ export interface MatchDecision {
   coveredInvoiceIds?: readonly string[] | null;
 }
 
+/** Décisions « même pièce » : la jumelle est imposée (facture ALTAIR encore présente, même établissement). */
+function decisionsImposees(
+  input: Pick<Parameters<typeof pennylaneChargeLines>[0], "invoices" | "altairPurchases" | "decisions">,
+) {
+  const docById = new Map(input.altairPurchases.map((d) => [d.invoiceId, d]));
+  const forced = new Map<string, AltairPurchaseDoc>();
+  // Relevé tranché « même pièce » : toutes les livraisons couvertes sont consommées, pas seulement la première.
+  const forcedStatements = new Map<string, AltairPurchaseDoc[]>();
+  // Relevé tranché dont une livraison couverte a disparu : décision caduque, la pièce redevient « à confirmer » face aux
+  // livraisons restantes (jamais comptée en entier d'office, jamais retirée sur une décision qui ne tient plus).
+  const staleStatements = new Map<string, AltairPurchaseDoc[]>();
+  const forcedDocs = new Set<string>();
+  for (const inv of input.invoices) {
+    const dec = input.decisions?.get(inv.id);
+    if (dec?.decision !== "same") continue;
+    const ids = dec.coveredInvoiceIds?.length
+      ? [...new Set(dec.coveredInvoiceIds.map((x) => x.toLowerCase()))]
+      : [dec.purchaseInvoiceId.toLowerCase()];
+    const usable = (d: AltairPurchaseDoc | undefined): d is AltairPurchaseDoc =>
+      !!d && d.establishmentId === inv.establishmentId && !forcedDocs.has(d.invoiceId);
+    const docs = ids.map((id) => docById.get(id));
+    if (docs.every(usable)) {
+      for (const d of docs) forcedDocs.add(d.invoiceId);
+      if (ids.length > 1) forcedStatements.set(inv.id, docs);
+      else forced.set(inv.id, docs[0]!);
+      continue;
+    }
+    // Une pièce simple dont la facture ALTAIR a disparu reprend le chemin normal (plus rien à compter deux fois).
+    const remaining = docs.filter(usable);
+    if (ids.length > 1 && remaining.length) {
+      for (const d of remaining) forcedDocs.add(d.invoiceId);
+      staleStatements.set(inv.id, remaining);
+    }
+  }
+  return { forced, forcedStatements, staleStatements, forcedDocs };
+}
+
+/** Relevé mensuel déjà tranché : retiré du calcul, ou « à confirmer » si une livraison couverte a disparu. */
+function releveTranche(
+  inv: PennylaneInvoiceInput,
+  amountHt: string,
+  until: string,
+  statement: AltairPurchaseDoc[] | undefined,
+  stale: AltairPurchaseDoc[] | undefined,
+) {
+  const docs = statement ?? stale;
+  if (!docs) return null;
+  return {
+    amountHt,
+    label: `Relevé ${inv.number ?? ""}`.trim(),
+    reason: statement ? ("altair_purchases" as const) : ("to_confirm" as const),
+    until,
+    supplier: inv.thirdParty,
+    matchedInvoiceId: docs[0]!.invoiceId,
+    statementOf: docs.map((d) => d.invoiceId),
+    ...(statement ? {} : { staleDecision: true }),
+  };
+}
+
 /**
  * Factures fournisseurs Pennylane catégorisées → charges HT par poste ALTAIR.
  * - « ignorer » : rien ; « Non catégorisé », sans correspondance, sans catégorie lue ou sans HT : signalé, non compté.
@@ -521,37 +580,7 @@ export function pennylaneChargeLines(input: {
       return [inv.id, ht ? signedSupplierHt(inv.raw, ht) : null] as const;
     }),
   );
-  // Décisions « même pièce » : la jumelle est imposée (facture ALTAIR encore présente, même établissement).
-  const docById = new Map(input.altairPurchases.map((d) => [d.invoiceId, d]));
-  const forced = new Map<string, AltairPurchaseDoc>();
-  // Relevé tranché « même pièce » : toutes les livraisons couvertes sont consommées, pas seulement la première.
-  const forcedStatements = new Map<string, AltairPurchaseDoc[]>();
-  // Relevé tranché dont une livraison couverte a disparu : décision caduque, la pièce redevient « à confirmer » face aux
-  // livraisons restantes (jamais comptée en entier d'office, jamais retirée sur une décision qui ne tient plus).
-  const staleStatements = new Map<string, AltairPurchaseDoc[]>();
-  const forcedDocs = new Set<string>();
-  for (const inv of input.invoices) {
-    const dec = input.decisions?.get(inv.id);
-    if (dec?.decision !== "same") continue;
-    const ids = dec.coveredInvoiceIds?.length
-      ? [...new Set(dec.coveredInvoiceIds.map((x) => x.toLowerCase()))]
-      : [dec.purchaseInvoiceId.toLowerCase()];
-    const usable = (d: AltairPurchaseDoc | undefined): d is AltairPurchaseDoc =>
-      !!d && d.establishmentId === inv.establishmentId && !forcedDocs.has(d.invoiceId);
-    const docs = ids.map((id) => docById.get(id));
-    if (docs.every(usable)) {
-      for (const d of docs) forcedDocs.add(d.invoiceId);
-      if (ids.length > 1) forcedStatements.set(inv.id, docs);
-      else forced.set(inv.id, docs[0]!);
-      continue;
-    }
-    // Une pièce simple dont la facture ALTAIR a disparu reprend le chemin normal (plus rien à compter deux fois).
-    const remaining = docs.filter(usable);
-    if (ids.length > 1 && remaining.length) {
-      for (const d of remaining) forcedDocs.add(d.invoiceId);
-      staleStatements.set(inv.id, remaining);
-    }
-  }
+  const { forced, forcedStatements, staleStatements, forcedDocs } = decisionsImposees(input);
   const distinctOf = (id: string) =>
     input.decisions?.get(id)?.decision === "distinct" ? input.decisions.get(id)!.purchaseInvoiceId : null;
   const twins = new Map(forced);
@@ -604,35 +633,10 @@ export function pennylaneChargeLines(input: {
     // signalée dans chacun de ces mois, pas seulement celui de la facture (NEW-003).
     const months = Math.max(1, ...inv.categories.map((c) => input.spreads?.get(categoryKey(c.label)) ?? 1));
     const until = monthOf(addMonths(monthStart(inv.date), months - 1)).periodEnd;
-    const statement = forcedStatements.get(inv.id);
-    if (statement) {
+    const tranche = releveTranche(inv, amount, until, forcedStatements.get(inv.id), staleStatements.get(inv.id));
+    if (tranche) {
       pushBound(statements, inv);
-      skipped.push({
-        ...base,
-        amountHt: amount,
-        label: `Relevé ${inv.number ?? ""}`.trim(),
-        reason: "altair_purchases",
-        until,
-        supplier: inv.thirdParty,
-        matchedInvoiceId: statement[0]!.invoiceId,
-        statementOf: statement.map((d) => d.invoiceId),
-      });
-      continue;
-    }
-    const stale = staleStatements.get(inv.id);
-    if (stale) {
-      pushBound(statements, inv);
-      skipped.push({
-        ...base,
-        amountHt: amount,
-        label: `Relevé ${inv.number ?? ""}`.trim(),
-        reason: "to_confirm",
-        until,
-        supplier: inv.thirdParty,
-        matchedInvoiceId: stale[0]!.invoiceId,
-        statementOf: stale.map((d) => d.invoiceId),
-        staleDecision: true,
-      });
+      skipped.push({ ...base, ...tranche });
       continue;
     }
     const twin = twins.get(inv.id);

@@ -44,6 +44,93 @@ const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
   </div>
 );
 
+/** Tarif du groupe, menu et fiche du Club. */
+function TarifCard({
+  g,
+  vat,
+  mismatch,
+  d,
+}: {
+  g: Awaited<ReturnType<typeof getGroupBooking>>["group"];
+  vat: Awaited<ReturnType<typeof vatSummary>> | null;
+  mismatch: boolean | null;
+  d: Awaited<ReturnType<typeof getGroupBooking>>;
+}) {
+  return (
+    <Card data-group-prices>
+      <h2 className="mb-1 text-lead font-bold">
+        Tarif{" "}
+        <span className="text-xs font-normal text-muted">
+          (confidentiel, à ne jamais montrer aux clients ni aux guides)
+        </span>
+      </h2>
+      <Row k="Prix par personne TTC" v={eur(g.pricePerPax)} />
+      {g.vat10PerPax !== null && <Row k="dont TTC à TVA 10 %" v={eur(g.vat10PerPax)} />}
+      {g.vat20PerPax !== null && <Row k="dont TTC à TVA 20 %" v={eur(g.vat20PerPax)} />}
+      <Row k="Personnes facturées" v={paidPax(g)} />
+      {g.childPrice !== null && <Row k="Prix enfant" v={eur(g.childPrice)} />}
+      {(g.divers10 !== null || g.divers20 !== null) && (
+        <Row
+          k="Divers"
+          v={[g.divers10 !== null && `${eur(g.divers10)} (10 %)`, g.divers20 !== null && `${eur(g.divers20)} (20 %)`]
+            .filter(Boolean)
+            .join(" · ")}
+        />
+      )}
+      <div className="mt-2 border-t border-border pt-2">
+        <Row k="Total TTC annoncé par le Club" v={<b>{eur(g.totalTtc)}</b>} />
+      </div>
+      {vat && (
+        <div className="mt-2 border-t border-border pt-2" data-group-vat>
+          <Row k="TTC à 10 %" v={formatEUR(vat.ttc10)} />
+          <Row k="TTC à 20 %" v={formatEUR(vat.ttc20)} />
+          <Row k="Montant HT" v={formatEUR(vat.ht)} />
+          <Row k="Total TVA" v={formatEUR(vat.vat)} />
+          <p className="text-xs text-muted">Synthèse recalculée par ALTAIR depuis la fiche du Club.</p>
+        </div>
+      )}
+      {mismatch && (
+        <p className="mt-2 text-xs text-warning">
+          Le total annoncé ne correspond pas au calcul personnes facturées × prix : vérifiez avec le Club.
+        </p>
+      )}
+      {g.billing && (
+        <p className="mt-2 text-xs text-muted">
+          Facturation : <span className="lowercase first-letter:uppercase">{g.billing}</span>
+        </p>
+      )}
+      {!d.hasPdf && g.state !== "annulee" && (
+        <div className="mt-3 text-xs text-muted" data-group-no-pdf>
+          <p>Fiche PDF du Club pas encore reçue : menu, infos et TVA s&apos;afficheront dès qu&apos;elle arrive.</p>
+          {d.clubRead?.pdfReason && (
+            <p className="mt-1 font-medium text-fg" data-group-pdf-reason>
+              {d.clubRead.pdfReason}
+            </p>
+          )}
+          {d.clubRead?.lastError && <p className="mt-1 text-warning">{d.clubRead.lastError}</p>}
+          <p className="mt-1">
+            {d.clubRead?.reading
+              ? `ALTAIR la redemande à chaque lecture du compte du Club (toutes les 15 minutes)${
+                  d.clubRead.lastSyncAt ? `, dernière lecture le ${stamp(d.clubRead.lastSyncAt)}` : ""
+                }.`
+              : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Réglages › Connexions."}
+          </p>
+        </div>
+      )}
+      {d.hasPdf && (
+        <a
+          href={`/groupes/${d.id}/pdf`}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-block text-sm text-accent underline"
+        >
+          Voir la fiche PDF du Club
+        </a>
+      )}
+    </Card>
+  );
+}
+
 export default async function GroupePage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("reservations.view");
   let d;
@@ -171,82 +258,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
         </div>
         <div className="min-w-0 space-y-4">
           {d.prices ? (
-            <Card data-group-prices>
-              <h2 className="mb-1 text-lead font-bold">
-                Tarif{" "}
-                <span className="text-xs font-normal text-muted">
-                  (confidentiel, à ne jamais montrer aux clients ni aux guides)
-                </span>
-              </h2>
-              <Row k="Prix par personne TTC" v={eur(g.pricePerPax)} />
-              {g.vat10PerPax !== null && <Row k="dont TTC à TVA 10 %" v={eur(g.vat10PerPax)} />}
-              {g.vat20PerPax !== null && <Row k="dont TTC à TVA 20 %" v={eur(g.vat20PerPax)} />}
-              <Row k="Personnes facturées" v={paidPax(g)} />
-              {g.childPrice !== null && <Row k="Prix enfant" v={eur(g.childPrice)} />}
-              {(g.divers10 !== null || g.divers20 !== null) && (
-                <Row
-                  k="Divers"
-                  v={[
-                    g.divers10 !== null && `${eur(g.divers10)} (10 %)`,
-                    g.divers20 !== null && `${eur(g.divers20)} (20 %)`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
-              )}
-              <div className="mt-2 border-t border-border pt-2">
-                <Row k="Total TTC annoncé par le Club" v={<b>{eur(g.totalTtc)}</b>} />
-              </div>
-              {vat && (
-                <div className="mt-2 border-t border-border pt-2" data-group-vat>
-                  <Row k="TTC à 10 %" v={formatEUR(vat.ttc10)} />
-                  <Row k="TTC à 20 %" v={formatEUR(vat.ttc20)} />
-                  <Row k="Montant HT" v={formatEUR(vat.ht)} />
-                  <Row k="Total TVA" v={formatEUR(vat.vat)} />
-                  <p className="text-xs text-muted">Synthèse recalculée par ALTAIR depuis la fiche du Club.</p>
-                </div>
-              )}
-              {mismatch && (
-                <p className="mt-2 text-xs text-warning">
-                  Le total annoncé ne correspond pas au calcul personnes facturées × prix : vérifiez avec le Club.
-                </p>
-              )}
-              {g.billing && (
-                <p className="mt-2 text-xs text-muted">
-                  Facturation : <span className="lowercase first-letter:uppercase">{g.billing}</span>
-                </p>
-              )}
-              {!d.hasPdf && g.state !== "annulee" && (
-                <div className="mt-3 text-xs text-muted" data-group-no-pdf>
-                  <p>
-                    Fiche PDF du Club pas encore reçue : menu, infos et TVA s&apos;afficheront dès qu&apos;elle arrive.
-                  </p>
-                  {d.clubRead?.pdfReason && (
-                    <p className="mt-1 font-medium text-fg" data-group-pdf-reason>
-                      {d.clubRead.pdfReason}
-                    </p>
-                  )}
-                  {d.clubRead?.lastError && <p className="mt-1 text-warning">{d.clubRead.lastError}</p>}
-                  <p className="mt-1">
-                    {d.clubRead?.reading
-                      ? `ALTAIR la redemande à chaque lecture du compte du Club (toutes les 15 minutes)${
-                          d.clubRead.lastSyncAt ? `, dernière lecture le ${stamp(d.clubRead.lastSyncAt)}` : ""
-                        }.`
-                      : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Réglages › Connexions."}
-                  </p>
-                </div>
-              )}
-              {d.hasPdf && (
-                <a
-                  href={`/groupes/${d.id}/pdf`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-3 inline-block text-sm text-accent underline"
-                >
-                  Voir la fiche PDF du Club
-                </a>
-              )}
-            </Card>
+            <TarifCard g={g} vat={vat} mismatch={mismatch} d={d} />
           ) : (
             <Card>
               <p className="text-sm text-muted">Tarifs réservés à la direction.</p>

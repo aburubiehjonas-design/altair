@@ -21,8 +21,79 @@ import { DevisPanne } from "./panne-devis";
 import { Stages } from "./panne-etapes";
 import { FacturePanne } from "./panne-facture";
 import { DejaRepare, InterventionsPanne, QuiAppeler, SignalementPanne } from "./panne-fiche";
+import type { IssueNote } from "@/lib/services/compliance/maintenance-suivi";
+import type { RepairContact } from "@/lib/services/compliance/maintenance-contacts";
 
 export const metadata: Metadata = { title: "Panne" };
+
+/** La panne, ses interventions et sa facture. */
+function PanneColumn({
+  issue,
+  taken,
+  notes,
+  visit,
+  today,
+  canManage,
+  canCorrect,
+  s,
+  others,
+  callable,
+  past,
+  data,
+  interventions,
+  active,
+}: {
+  issue: Awaited<ReturnType<typeof issueRepairs>>["issue"];
+  taken: { by: string; at: Date; gone: boolean } | undefined;
+  notes: IssueNote[];
+  visit: string | null;
+  today: string;
+  canManage: boolean;
+  canCorrect: boolean;
+  s: Awaited<ReturnType<typeof requirePage>>;
+  others: never[] | { id: string; name: string }[];
+  callable: never[] | RepairContact[];
+  past: never[] | { id: string; title: string; resolution: string | null; resolvedAt: Date | null }[];
+  data: Awaited<ReturnType<typeof issueRepairs>>;
+  interventions: Awaited<ReturnType<typeof listInterventions>>;
+  active: Awaited<ReturnType<typeof issueRepairs>>["invoices"][number] | null;
+}) {
+  return (
+    <div className="min-w-0 space-y-6">
+      <SignalementPanne
+        issue={issue}
+        taken={taken}
+        notes={notes}
+        visit={visit}
+        today={today}
+        canManage={canManage}
+        canCorrect={canCorrect}
+        precision={
+          canManage || issue.retired || !hasPermission(s.ctx, "maintenance.report")
+            ? null
+            : issue.status !== "resolu"
+              ? "precision"
+              : canSayStillBroken(issue)
+                ? "revenue"
+                : null
+        }
+        others={others}
+      />
+
+      {issue.status !== "resolu" && !issue.retired && (
+        <QuiAppeler issue={issue} callable={callable} canManage={canManage} today={today} />
+      )}
+      {past.length > 0 && <DejaRepare name={issue.equipmentName} past={past} />}
+      <InterventionsPanne
+        data={data}
+        interventions={interventions}
+        facturee={!!active}
+        canManage={canManage}
+        today={today}
+      />
+    </div>
+  );
+}
 
 export default async function IssuePage({
   params,
@@ -133,39 +204,22 @@ export default async function IssuePage({
         </div>
       )}
       <div className={costs ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-2" : "max-w-3xl"}>
-        <div className="min-w-0 space-y-6">
-          <SignalementPanne
-            issue={issue}
-            taken={taken}
-            notes={notes}
-            visit={visit}
-            today={today}
-            canManage={canManage}
-            canCorrect={canCorrect}
-            precision={
-              canManage || issue.retired || !hasPermission(s.ctx, "maintenance.report")
-                ? null
-                : issue.status !== "resolu"
-                  ? "precision"
-                  : canSayStillBroken(issue)
-                    ? "revenue"
-                    : null
-            }
-            others={others}
-          />
-
-          {issue.status !== "resolu" && !issue.retired && (
-            <QuiAppeler issue={issue} callable={callable} canManage={canManage} today={today} />
-          )}
-          {past.length > 0 && <DejaRepare name={issue.equipmentName} past={past} />}
-          <InterventionsPanne
-            data={data}
-            interventions={interventions}
-            facturee={!!active}
-            canManage={canManage}
-            today={today}
-          />
-        </div>
+        <PanneColumn
+          issue={issue}
+          taken={taken}
+          notes={notes}
+          visit={visit}
+          today={today}
+          canManage={canManage}
+          canCorrect={canCorrect}
+          s={s}
+          others={others}
+          callable={callable}
+          past={past}
+          data={data}
+          interventions={interventions}
+          active={active}
+        />
         {costs && (
           <div className="min-w-0 space-y-6">
             <DevisPanne

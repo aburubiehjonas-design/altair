@@ -373,21 +373,22 @@ export async function listReadings(
   // L'identifiant départage deux relevés de la même seconde : sinon une ligne pouvait paraître sur deux pages.
   const ordre = [desc(r.readAt), asc(schema.equipment.position), asc(r.id)] as const;
   // Une page de la liste : ses lignes d'abord, leurs noms ensuite. Le nom de l'auteur était cherché, et son accès contrôlé,
-  // pour chaque relevé du mois, afin d'en montrer 100 (C10-146).
-  const page =
-    opts.limit === undefined
-      ? readingsWhere(ctx, establishmentIds, period, opts)
-      : inArray(
-          r.id,
-          dbx
-            .select({ id: r.id })
-            .from(r)
-            .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
-            .where(readingsWhere(ctx, establishmentIds, period, opts))
-            .orderBy(...ordre)
-            .limit(opts.limit)
-            .offset(opts.offset ?? 0),
-        );
+  // pour chaque relevé du mois, afin d'en montrer 100 (C10-146). Deux requêtes à part (C12-338) : en une seule, la base
+  // pouvait relire tout l'historique du restaurant et refaire la page pour chacun de ses relevés (89 ms au lieu de 2).
+  let page = readingsWhere(ctx, establishmentIds, period, opts);
+  if (opts.limit !== undefined) {
+    const ids = await dbx
+      .select({ id: r.id })
+      .from(r)
+      .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
+      .where(page)
+      .orderBy(...ordre)
+      .limit(opts.limit)
+      .offset(opts.offset ?? 0);
+    if (!ids.length) return [];
+    const montrees = ids.map((x) => x.id);
+    page = and(eq(r.organizationId, ctx.organizationId), inArray(r.id, montrees));
+  }
   return dbx
     .select({
       reading: r,

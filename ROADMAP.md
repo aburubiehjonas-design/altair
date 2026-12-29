@@ -1,5 +1,6 @@
 # Feuille de route
 
+v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 **28/12/2026 (v0.3291)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
 **28/12/2026 (v0.3294.0)** : HACCP, tours 132 et 133 : les gestes d'hygiène de base dans IA.LTAIR, les nettoyages d'une période, et les relevés oubliés justes un lundi (C01-508 à C01-513).
 **28/12/2026 (v0.3298)** : aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
@@ -401,7 +402,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 - v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - v0.23000.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).
-- v0.22700.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
+- v0.3311.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
 - v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
 - v0.3047.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 123 à 125. Une seule fiche pour les locaux (C06-296, C06-297), alerte de panne juste après une correction (C06-298), quantité vide sur la feuille signée (C06-299), doublon signalé à la correction (C06-301).
 - v0.3068.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 126 à 128. HT mal lu écarté quand le TTC est corrigé (C06-302), changements du document unique tous dits (C06-303, C06-304), risque jamais remis en double (C06-305), réponses d'IA.LTAIR sur les réparations et les risques (C06-306 à C06-310).

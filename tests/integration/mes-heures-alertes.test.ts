@@ -277,7 +277,7 @@ describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
     const mine = eq(C.employeeId, ids.eva!);
     const month = async (ym: string) => {
       const m = (await myMonthHours(eva, ym))!;
-      return [m.contractMonth, m.contractPartial, m.weeklyHours && Number(m.weeklyHours)];
+      return [m.contractMonth, m.contractPartial, m.weeklyHours.length ? Number(m.weeklyHours.at(-1)) : null];
     };
     const plein = (h: number) => (h * 60 * 52) / 12;
     // Juin : 30 jours. Embauche le 21, 10 jours sous contrat.

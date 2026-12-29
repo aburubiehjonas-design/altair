@@ -118,57 +118,61 @@ const MIN_FOR_PERCENT = 10;
 const MISSING = "Donnée manquante";
 const plural = (n: number, one: string, many: string) => `${nombre(n)} ${n > 1 ? many : one}`;
 
-export function reportLines(r: MonthlyReport): { title: string; lines: string[] }[] {
-  const out: { title: string; lines: string[] }[] = [];
-  if (r.reviews) {
-    const v = r.reviews;
-    // Sur quelques avis, un pourcentage affole pour rien (1 avis puis 8 : « +700 % ») : le nombre du mois d'avant suffit.
-    const diff =
-      v.previous >= MIN_FOR_PERCENT && !r.ongoing ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
-    const before = r.ongoing
-      ? ` (mois d'avant, en entier : ${nombre(v.previous)})`
-      : diff === null
-        ? v.previous || v.count
-          ? ` (mois d'avant : ${nombre(v.previous)})`
-          : ""
-        : diff === 0
-          ? ` (comme le mois d'avant : ${nombre(v.previous)})`
-          : ` (${diff > 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${nombre(v.previous)})`;
-    out.push({
-      title: "Avis",
-      lines: [
-        `${plural(v.count, "avis reçu", "avis reçus")}${before}`,
-        ...(v.count
-          ? [
-              `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
-              `Réponses : ${nombre(v.replied)} sur ${nombre(v.count)}`,
-              `Avis 1 ou 2 étoiles : ${nombre(v.low)}`,
-            ]
-          : []),
-        ...(v.themes?.length
-          ? [
-              `Thèmes du mois : ${v.themes
-                .map(
-                  (t) =>
-                    `${t.label} (${plural(t.positive, "positif", "positifs")}, ${plural(t.negative, "négatif", "négatifs")})`,
-                )
-                .join(" · ")}`,
-            ]
-          : []),
-        ...(v.sensitive
-          ? [`${plural(v.sensitive, "avis sensible", "avis sensibles")} (hygiène, allergie, facturation…) à lire`]
-          : []),
-        v.complete === null
-          ? r.googleLost
-            ? "Connexion Google coupée : avis peut-être incomplets."
-            : "Fiche Google non reliée : avis peut-être incomplets."
-          : v.complete
-            ? "Tous les avis annoncés par Google sont lus."
-            : "Lecture des avis Google pas encore complète : chiffres à confirmer.",
-      ],
-    });
-  }
-  out.push({
+/** Une carte du rapport : un titre et ses lignes. */
+type Carte = { title: string; lines: string[] };
+
+/** Avis reçus, note, réponses et thèmes. */
+function avisDuMois(r: MonthlyReport, v: NonNullable<MonthlyReport["reviews"]>): Carte {
+  // Sur quelques avis, un pourcentage affole pour rien (1 avis puis 8 : « +700 % ») : le nombre du mois d'avant suffit.
+  const diff =
+    v.previous >= MIN_FOR_PERCENT && !r.ongoing ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
+  const before = r.ongoing
+    ? ` (mois d'avant, en entier : ${nombre(v.previous)})`
+    : diff === null
+      ? v.previous || v.count
+        ? ` (mois d'avant : ${nombre(v.previous)})`
+        : ""
+      : diff === 0
+        ? ` (comme le mois d'avant : ${nombre(v.previous)})`
+        : ` (${diff > 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${nombre(v.previous)})`;
+  return {
+    title: "Avis",
+    lines: [
+      `${plural(v.count, "avis reçu", "avis reçus")}${before}`,
+      ...(v.count
+        ? [
+            `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
+            `Réponses : ${nombre(v.replied)} sur ${nombre(v.count)}`,
+            `Avis 1 ou 2 étoiles : ${nombre(v.low)}`,
+          ]
+        : []),
+      ...(v.themes?.length
+        ? [
+            `Thèmes du mois : ${v.themes
+              .map(
+                (t) =>
+                  `${t.label} (${plural(t.positive, "positif", "positifs")}, ${plural(t.negative, "négatif", "négatifs")})`,
+              )
+              .join(" · ")}`,
+          ]
+        : []),
+      ...(v.sensitive
+        ? [`${plural(v.sensitive, "avis sensible", "avis sensibles")} (hygiène, allergie, facturation…) à lire`]
+        : []),
+      v.complete === null
+        ? r.googleLost
+          ? "Connexion Google coupée : avis peut-être incomplets."
+          : "Fiche Google non reliée : avis peut-être incomplets."
+        : v.complete
+          ? "Tous les avis annoncés par Google sont lus."
+          : "Lecture des avis Google pas encore complète : chiffres à confirmer.",
+    ],
+  };
+}
+
+/** Vues, appels et actualités de la fiche Google. */
+function ficheGoogle(r: MonthlyReport): Carte {
+  const carte: Carte = {
     title: "Fiche Google",
     lines: r.fiche
       ? [
@@ -187,29 +191,58 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
               ? `Vues de la fiche : ${MISSING} (connexion Google coupée : reliez à nouveau le compte)`
               : "Fiche Google non reliée.",
         ],
-  });
+  };
   // Fiche reliée : zéro actualité se dit aussi, c'est ce qui reste à faire.
   if (typeof r.googlePosts === "number" && (r.googlePosts > 0 || r.fiche || r.ficheMissing))
-    out
-      .at(-1)!
-      .lines.push(
-        r.googlePosts
-          ? plural(r.googlePosts, "actualité parue", "actualités parues")
-          : `Aucune actualité parue ${r.ongoing ? "pour l'instant" : "ce mois-là"}.`,
-      );
-  if (r.social)
-    out.push({
-      title: r.social.xiaohongshu ? "Instagram, Facebook et Xiaohongshu" : "Instagram et Facebook",
-      lines: [
-        `${plural(r.social.published, "publication parue", "publications parues")}${
-          r.social.partial ? `, dont ${nombre(r.social.partial)} sur un seul des réseaux demandés` : ""
-        }`,
-        ...(r.social.xiaohongshu
-          ? [`Xiaohongshu : ${plural(r.social.xiaohongshu, "publication parue", "publications parues")}`]
-          : []),
-        ...(r.social.failed ? [`${plural(r.social.failed, "publication en échec", "publications en échec")}`] : []),
-      ],
-    });
+    carte.lines.push(
+      r.googlePosts
+        ? plural(r.googlePosts, "actualité parue", "actualités parues")
+        : `Aucune actualité parue ${r.ongoing ? "pour l'instant" : "ce mois-là"}.`,
+    );
+  return carte;
+}
+
+/** Publications parues et en échec. */
+function reseaux(s: NonNullable<MonthlyReport["social"]>): Carte {
+  return {
+    title: s.xiaohongshu ? "Instagram, Facebook et Xiaohongshu" : "Instagram et Facebook",
+    lines: [
+      `${plural(s.published, "publication parue", "publications parues")}${
+        s.partial ? `, dont ${nombre(s.partial)} sur un seul des réseaux demandés` : ""
+      }`,
+      ...(s.xiaohongshu ? [`Xiaohongshu : ${plural(s.xiaohongshu, "publication parue", "publications parues")}`] : []),
+      ...(s.failed ? [`${plural(s.failed, "publication en échec", "publications en échec")}`] : []),
+    ],
+  };
+}
+
+/** Groupes du Club et demandes de groupe ; `null` sans groupe. */
+function groupesRecus(g: NonNullable<MonthlyReport["groups"]>): Carte | null {
+  const club = g.club ?? 0,
+    asked = g.requests?.received ?? 0;
+  // Un restaurant sans groupe n'a pas à lire une carte vide.
+  if (!club && !asked) return null;
+  return {
+    title: "Groupes",
+    lines: [
+      ...(club
+        ? [`${plural(club, "groupe du Club", "groupes du Club")}, ${plural(g.people, "personne", "personnes")}`]
+        : []),
+      ...(asked
+        ? [
+            `${plural(asked, "demande de groupe reçue", "demandes de groupe reçues")}, ${g.requests!.accepted ? `dont ${plural(g.requests!.accepted, "acceptée", "acceptées")}` : "aucune acceptée pour l'instant"}`,
+          ]
+        : []),
+      "Comptés à part des réservations.",
+    ],
+  };
+}
+
+export function reportLines(r: MonthlyReport): Carte[] {
+  const out: Carte[] = [];
+  if (r.reviews) out.push(avisDuMois(r, r.reviews));
+  out.push(ficheGoogle(r));
+  if (r.social) out.push(reseaux(r.social));
   if (r.newsletter)
     out.push({
       title: "E-mails aux clients",
@@ -228,25 +261,8 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
       lines: [`Dépense lue chez Meta : ${r.ads.spend.map(spent).join(" · ")}`, plural(r.ads.clicks, "clic", "clics")],
     });
   if (r.bookings) out.push({ title: "Réservations (estimation)", lines: attributionLines(r.bookings) });
-  const g = r.groups,
-    club = g?.club ?? 0,
-    asked = g?.requests?.received ?? 0;
-  // Un restaurant sans groupe n'a pas à lire une carte vide.
-  if (g && (club || asked))
-    out.push({
-      title: "Groupes",
-      lines: [
-        ...(club
-          ? [`${plural(club, "groupe du Club", "groupes du Club")}, ${plural(g.people, "personne", "personnes")}`]
-          : []),
-        ...(asked
-          ? [
-              `${plural(asked, "demande de groupe reçue", "demandes de groupe reçues")}, ${g.requests!.accepted ? `dont ${plural(g.requests!.accepted, "acceptée", "acceptées")}` : "aucune acceptée pour l'instant"}`,
-            ]
-          : []),
-        "Comptés à part des réservations.",
-      ],
-    });
+  const groupes = r.groups && groupesRecus(r.groups);
+  if (groupes) out.push(groupes);
   const f = r.loyalty;
   if (f && (f.cards || f.stamps || f.rewards))
     out.push({

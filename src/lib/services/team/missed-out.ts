@@ -13,7 +13,7 @@ import { organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, mustReach } from "@/lib/services/core/notification-commun";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { parisHHMM } from "@/lib/team/clock";
 import { missedOutShift } from "@/lib/team/missed-out";
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
@@ -59,8 +59,7 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
         eq(W.establishmentId, S.establishmentId),
         inArray(W.weekStart, [...new Set([mondayOf(yesterday), mondayOf(today)])]),
         sql`${S.date} between ${W.weekStart} and ${W.weekStart} + 6`,
-        isNotNull(W.publishedAt),
-        sql`(${W.publishedTeams} is null or ${S.team} = any(${W.publishedTeams}))`,
+        publishedToEmployee(),
       ),
     )
     .leftJoin(Q, eq(Q.establishmentId, S.establishmentId))

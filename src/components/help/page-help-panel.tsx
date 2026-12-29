@@ -47,6 +47,117 @@ function GestureList({ guides, onPick }: { guides: PageHelpContent["guides"]; on
   );
 }
 
+/** Guides de la page ouverte. */
+function AideDeLaPage({
+  moved,
+  state,
+  content,
+  show,
+  locked,
+  tablet,
+  empty,
+}: {
+  moved: boolean;
+  state: State;
+  content: NonNullable<State["content"]>;
+  show: (next: string | null) => void;
+  locked: { titles: string[]; who: string } | null;
+  tablet: boolean;
+  empty: boolean;
+}) {
+  return (
+    <>
+      {moved && (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent(HELP_OPEN))}
+          className="mb-3 min-h-11 text-sm font-medium text-accent hover:underline"
+        >
+          Voir l&apos;aide de la nouvelle page
+        </button>
+      )}
+      {state.intro && !moved && (
+        <p className="mb-3 text-sm leading-relaxed text-fg" data-page-intro>
+          {state.intro}
+        </p>
+      )}
+      {state.missing && !moved && (
+        <div className="mb-3 rounded-xl bg-surface-2 p-3 text-sm leading-relaxed" data-page-missing>
+          <p className="font-semibold">Un chiffre manque sur cette page</p>
+          {state.missing.length > 0 ? (
+            <ul className="mt-1 list-disc pl-4">
+              {state.missing.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1">
+              « Donnée manquante » veut dire qu&apos;ALTAIR n&apos;a pas encore reçu l&apos;information. Il
+              n&apos;invente jamais un chiffre.
+            </p>
+          )}
+        </div>
+      )}
+      {content.guides.length > 0 && (
+        <div data-page-guides>
+          <GestureList guides={content.guides} onPick={show} />
+        </div>
+      )}
+      {content.more.length > 0 && (
+        <details className="group" data-page-more>
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
+            {pluriel(content.more.length, "autre geste", "autres gestes")} sur cette page
+            <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+          </summary>
+          <GestureList guides={content.more} onPick={show} />
+        </details>
+      )}
+      {locked && (
+        <div className="text-sm leading-relaxed" data-page-locked>
+          <p>
+            {tablet
+              ? "Ces gestes existent, mais pas depuis cette tablette :"
+              : "Vous pouvez lire cette page. Ces gestes existent, mais votre accès ne les permet pas :"}
+          </p>
+          <ul className="my-2 list-disc pl-5 font-medium">
+            {locked.titles.map((title) => (
+              <li key={title}>{title}</li>
+            ))}
+          </ul>
+          {!tablet && <p className="text-muted">Pour obtenir ce droit, demandez à {locked.who}.</p>}
+        </div>
+      )}
+      {content.terms.length > 0 && (
+        <section className="mt-4" data-page-terms>
+          <h3 className="mb-1 text-meta font-semibold text-muted">Les mots de cette page</h3>
+          <div className="divide-y divide-border">
+            {content.terms.map((t) => (
+              <details key={t.slug} className="group py-1">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-fg [&::-webkit-details-marker]:hidden">
+                  {t.term}
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90"
+                    aria-hidden
+                  />
+                </summary>
+                <div className="pb-3">
+                  <TermText term={t} />
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+      {empty && (
+        <p className="py-2 text-sm leading-relaxed text-muted">
+          Il n&apos;y a pas encore de guide pour cette page.
+          {!tablet && " Cherchez dans toute l'aide, ou posez votre question : ALTAIR vous répond."}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * Volet d'aide de la page ouverte (audit 360° du 23/12/2026) : les gestes de cette page, étape par étape, et ses mots
  * expliqués. À l'ordinateur il reste ouvert à droite pendant qu'on suit les étapes, même en changeant de page ; au
@@ -167,95 +278,15 @@ export function PageHelpPanel({ tablet = false, all }: { tablet?: boolean; all?:
           </>
         ) : (
           state?.content && (
-            <>
-              {moved && (
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent(HELP_OPEN))}
-                  className="mb-3 min-h-11 text-sm font-medium text-accent hover:underline"
-                >
-                  Voir l&apos;aide de la nouvelle page
-                </button>
-              )}
-              {state.intro && !moved && (
-                <p className="mb-3 text-sm leading-relaxed text-fg" data-page-intro>
-                  {state.intro}
-                </p>
-              )}
-              {state.missing && !moved && (
-                <div className="mb-3 rounded-xl bg-surface-2 p-3 text-sm leading-relaxed" data-page-missing>
-                  <p className="font-semibold">Un chiffre manque sur cette page</p>
-                  {state.missing.length > 0 ? (
-                    <ul className="mt-1 list-disc pl-4">
-                      {state.missing.map((m) => (
-                        <li key={m}>{m}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-1">
-                      « Donnée manquante » veut dire qu&apos;ALTAIR n&apos;a pas encore reçu l&apos;information. Il
-                      n&apos;invente jamais un chiffre.
-                    </p>
-                  )}
-                </div>
-              )}
-              {state.content.guides.length > 0 && (
-                <div data-page-guides>
-                  <GestureList guides={state.content.guides} onPick={show} />
-                </div>
-              )}
-              {state.content.more.length > 0 && (
-                <details className="group" data-page-more>
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
-                    {pluriel(state.content.more.length, "autre geste", "autres gestes")} sur cette page
-                    <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
-                  </summary>
-                  <GestureList guides={state.content.more} onPick={show} />
-                </details>
-              )}
-              {locked && (
-                <div className="text-sm leading-relaxed" data-page-locked>
-                  <p>
-                    {tablet
-                      ? "Ces gestes existent, mais pas depuis cette tablette :"
-                      : "Vous pouvez lire cette page. Ces gestes existent, mais votre accès ne les permet pas :"}
-                  </p>
-                  <ul className="my-2 list-disc pl-5 font-medium">
-                    {locked.titles.map((title) => (
-                      <li key={title}>{title}</li>
-                    ))}
-                  </ul>
-                  {!tablet && <p className="text-muted">Pour obtenir ce droit, demandez à {locked.who}.</p>}
-                </div>
-              )}
-              {state.content.terms.length > 0 && (
-                <section className="mt-4" data-page-terms>
-                  <h3 className="mb-1 text-meta font-semibold text-muted">Les mots de cette page</h3>
-                  <div className="divide-y divide-border">
-                    {state.content.terms.map((t) => (
-                      <details key={t.slug} className="group py-1">
-                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-fg [&::-webkit-details-marker]:hidden">
-                          {t.term}
-                          <ChevronRight
-                            className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90"
-                            aria-hidden
-                          />
-                        </summary>
-                        <div className="pb-3">
-                          <TermText term={t} />
-                        </div>
-                      </details>
-                    ))}
-                  </div>
-                </section>
-              )}
-              {empty && (
-                <p className="py-2 text-sm leading-relaxed text-muted">
-                  Il n&apos;y a pas encore de guide pour cette page.
-                  {!tablet && " Cherchez dans toute l'aide, ou posez votre question : ALTAIR vous répond."}
-                </p>
-              )}
-            </>
+            <AideDeLaPage
+              moved={moved}
+              state={state}
+              content={state.content}
+              show={show}
+              locked={locked}
+              tablet={tablet}
+              empty={empty}
+            />
           )
         )}
       </div>
