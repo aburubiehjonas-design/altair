@@ -6,7 +6,16 @@ import { Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { segmentLabel } from "@/lib/marketing/rules";
-import { Apercu, AutresGestes, Envoi, Fermetures, OuverturesEtClics, Remise, Resultats } from "./campagne-parties";
+import {
+  Apercu,
+  AutresGestes,
+  Envoi,
+  Fermetures,
+  OuverturesEtClics,
+  Remise,
+  Resultats,
+  Suite,
+} from "./campagne-parties";
 import { FigureCard } from "@/components/finance/figure";
 import { CampaignError, campaignReturn, getCampaign } from "@/lib/services/marketing/marketing";
 import { activeMailConfig } from "@/lib/services/core/mail";
@@ -76,6 +85,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           manage={manage}
         />
       )}
+      {c.restants > 0 && <Suite c={c} />}
       {manage && <Fermetures c={c} />}
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Apercu c={c} manage={manage} />

@@ -111,7 +111,7 @@ describe("audit Marketing lot 3 (v0.583)", () => {
     await db.execute(
       sql`DELETE FROM email_outbox WHERE organization_id = ${A.ctx.organizationId} AND kind = 'reservation_confirmee' AND to_email IN ('x1@example.com', 'x2@example.com')`,
     );
-    expect(await sendCampaign(A.ctx, c.id, TODAY)).toEqual({ recipients: 3, heldUntil: null });
+    expect(await sendCampaign(A.ctx, c.id, TODAY)).toEqual({ recipients: 3, heldUntil: null, left: 0 });
   });
 
   it("MK-17 : page fermée tant qu'un service actif n'a pas de capacité", async () => {

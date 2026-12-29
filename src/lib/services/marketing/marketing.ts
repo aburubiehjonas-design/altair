@@ -23,6 +23,8 @@ import {
   isSegment,
   mergeContacts,
   personalize,
+  suiteDe,
+  suiteSegment,
 } from "@/lib/marketing/rules";
 import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { Money, type Figure } from "@/lib/finance";
@@ -48,6 +50,7 @@ import {
 import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
 import { STAMP_LABEL, STAMP_VISIT_HOURS, stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
+import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
 
@@ -178,12 +181,53 @@ async function audience(
   ).filter((x) => inSegment(segment, x, today));
 }
 
+type Campagne = Pick<typeof schema.marketingCampaigns.$inferSelect, "id" | "establishmentId" | "segment">;
+
+/** Clients et adresses qui ont déjà reçu cette newsletter ou l'une de ses suites (C04-435). */
+async function dejaRecue(ctx: AccessContext, c: Campagne, dbx: Pick<DB, "select">) {
+  const cr = schema.campaignRecipients,
+    mc = schema.marketingCampaigns;
+  const racine = suiteDe(c.segment)?.racine ?? c.id;
+  const rows = await dbx
+    .select({ email: sql<string>`lower(${cr.email})`, customerId: cr.customerId })
+    .from(cr)
+    .innerJoin(mc, eq(mc.id, cr.campaignId))
+    .where(
+      and(
+        eq(cr.organizationId, ctx.organizationId),
+        eq(mc.organizationId, ctx.organizationId),
+        or(eq(mc.id, racine), sql`starts_with(${mc.segment}, ${suiteSegment(racine, "")})`),
+      ),
+    );
+  const vus = new Set(rows.flatMap((r) => [r.email, r.customerId]));
+  return (x: { id: string; email: string }) => vus.has(x.email) || vus.has(x.id);
+}
+
+/** Clients à qui cette newsletter peut encore être écrite : son segment, moins ceux qui l'ont déjà reçue. */
+async function destinataires(
+  ctx: AccessContext,
+  c: Campagne,
+  today: string,
+  dbx: DB,
+  channel: "email" | "sms" = "email",
+  refused = false,
+) {
+  const base = suiteDe(c.segment)?.base ?? c.segment;
+  const [list, recue] = await Promise.all([
+    audience(ctx, c.establishmentId, base, today, dbx, channel, refused),
+    dejaRecue(ctx, c, dbx),
+  ]);
+  return list.filter((x) => !recue(x));
+}
+
 /** Adresses déjà écrites pour un motif (anniversaire, relance…) dans la fenêtre de ce motif, avec les segments concernés. */
 async function alreadySolicited(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
   const cr = schema.campaignRecipients,
     mc = schema.marketingCampaigns;
+  // La suite d'une newsletter garde son motif : « suite:<id>: » fait 43 caractères.
+  const motif = sql<string>`case when starts_with(${mc.segment}, 'suite:') then substr(${mc.segment}, 44) else ${mc.segment} end`;
   const rows = await dbx
-    .selectDistinct({ email: sql<string>`lower(${cr.email})`, segment: mc.segment })
+    .selectDistinct({ email: sql<string>`lower(${cr.email})`, segment: motif })
     .from(cr)
     .innerJoin(mc, eq(mc.id, cr.campaignId))
     .where(
@@ -194,7 +238,7 @@ async function alreadySolicited(ctx: AccessContext, establishmentId: string, tod
         or(
           ...Object.entries(REPEAT_DAYS).map(([segment, days]) =>
             and(
-              eq(mc.segment, segment),
+              sql`${motif} = ${segment}`,
               sql`(${mc.sentAt} at time zone 'Europe/Paris')::date > ${today}::date - ${days}::int`,
             ),
           ),
@@ -320,6 +364,40 @@ export async function duplicateCampaign(ctx: AccessContext, id: string, dbx: DB 
       body: c.body,
       smsText: c.smsText,
     },
+    dbx,
+  );
+}
+
+/**
+ * Prépare la suite d'une newsletter envoyée : même texte, pour les clients du même groupe qui ne l'ont pas reçue. Déjà
+ * préparée : le même brouillon. Sans la version SMS : son export a déjà donné tous les numéros.
+ */
+export async function suiteCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const c = await load(ctx, id, dbx);
+  if (c.status !== "envoyee") throw new CampaignError("Cette newsletter n'est pas encore envoyée.");
+  if (!(await destinataires(ctx, c, today, dbx)).length)
+    throw new CampaignError("Tous les clients de ce groupe ont déjà reçu cette newsletter.");
+  const s = suiteDe(c.segment);
+  const segment = suiteSegment(s?.racine ?? c.id, s?.base ?? c.segment);
+  const mc = schema.marketingCampaigns;
+  const [prete] = await dbx
+    .select()
+    .from(mc)
+    .where(
+      and(
+        eq(mc.organizationId, ctx.organizationId),
+        eq(mc.establishmentId, c.establishmentId),
+        eq(mc.segment, segment),
+        eq(mc.status, "brouillon"),
+      ),
+    )
+    .limit(1);
+  if (prete) return prete;
+  const title = `${c.title.replace(/ \(suite\)$/, "").slice(0, 112)} (suite)`;
+  return createCampaign(
+    ctx,
+    { establishmentId: c.establishmentId, title, segment, subject: c.subject, body: c.body },
     dbx,
   );
 }
@@ -545,11 +623,10 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, c.establishmentId));
-  const pending =
-    c.status === "brouillon" ? (await audience(ctx, c.establishmentId, c.segment, today, dbx)).length : null;
-  const smsAudienceCount = c.smsText
-    ? (await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms")).length
-    : null;
+  const pending = c.status === "brouillon" ? (await destinataires(ctx, c, today, dbx)).length : null;
+  const smsAudienceCount = c.smsText ? (await clientsSms(ctx, c, today, dbx)).length : null;
+  // Au-delà, le message a vieilli : une suite ne se propose plus (C04-435).
+  const recente = c.status === "envoyee" && !!c.sentAt && Date.now() - c.sentAt.getTime() < RESULT_DAYS * 86_400_000;
   // Brouillon gardé ou dupliqué : relu avec le lien « Réserver » du moment, celui qui partira (C04-345).
   const live = (text: string) => liveBookingText(text, ctx.organizationId, c.establishmentId, dbx);
   const body = c.status === "brouillon" ? await live(c.body) : { text: c.body, closed: false };
@@ -558,10 +635,20 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     ...c,
     establishment: est?.name ?? "",
     audienceCount: pending,
-    refusedCount:
+    /** Brouillon : e-mails que Gmail laisse encore partir aujourd'hui pour une newsletter. */
+    possibles:
       c.status === "brouillon"
-        ? (await audience(ctx, c.establishmentId, c.segment, today, dbx, "email", true)).length
+        ? Math.max(
+            0,
+            Math.min(
+              MAX_PER_CAMPAIGN,
+              MAX_MARKETING_PER_DAY - (await envoisDuJour(dbx, ctx.organizationId, new Date())),
+            ),
+          )
         : null,
+    /** Envoyée : clients du même groupe qui ne l'ont pas reçue. */
+    restants: recente && hasPermission(ctx, "marketing.manage") ? (await destinataires(ctx, c, today, dbx)).length : 0,
+    refusedCount: c.status === "brouillon" ? (await destinataires(ctx, c, today, dbx, "email", true)).length : null,
     /** Brouillon : fermeture proche, les clients liraient l'invitation pendant les congés (C04-301). */
     away: c.status === "brouillon" ? await closingSoon(ctx.organizationId, c.establishmentId, today, dbx) : null,
     /** Brouillon : le lien « Réserver » du message mène à une page fermée (C04-346). */
@@ -631,7 +718,9 @@ export async function sendCampaign(
   dbx: DB = defaultDb,
   vue?: string,
   now: Date = new Date(),
-): Promise<{ recipients: number; heldUntil: Date | null }> {
+  /** « Envoyer aux N premiers » : les autres la reçoivent par une suite. Sans lui, un groupe trop grand est refusé. */
+  premiers?: number,
+): Promise<{ recipients: number; heldUntil: Date | null; left: number }> {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée.");
@@ -644,7 +733,8 @@ export async function sendCampaign(
   const cfg = await activeMailConfig(ctx.organizationId, dbx);
   if (!cfg)
     throw new CampaignError("Boîte d'envoi non configurée (Réglages › Connexions) : aucun e-mail ne peut partir.");
-  const list = await audience(ctx, c.establishmentId, c.segment, today, dbx);
+  const tous = await destinataires(ctx, c, today, dbx);
+  const list = premiers && premiers > 0 && premiers <= MAX_PER_CAMPAIGN ? tous.slice(0, premiers) : tous;
   if (!list.length) throw new CampaignError("Aucun client d'accord dans ce segment.");
   if (list.length > MAX_PER_CAMPAIGN)
     throw new CampaignError(
@@ -680,6 +770,9 @@ export async function sendCampaign(
           ? CHANGE_AVANT_ENVOI
           : "Campagne déjà envoyée.",
       );
+    // Une suite partie à l'instant depuis une autre page : personne ne reçoit deux fois la même newsletter.
+    const recue = await dejaRecue(ctx, c, tx);
+    if (list.some(recue)) throw new CampaignError(CHANGE_AVANT_ENVOI);
     // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
     // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
     const sentToday = await envoisDuJour(tx, ctx.organizationId, now);
@@ -727,7 +820,10 @@ export async function sendCampaign(
       after: { recipients: list.length, segment: c.segment, measured: list.filter((p) => p.tracking).length },
     });
   });
-  return { recipients: list.length, heldUntil: notBefore };
+  const left = tous.length - list.length;
+  // La suite attend déjà dans la liste des newsletters : personne n'a à se rappeler demain qui ne l'a pas reçue.
+  if (left) await suiteCampaign(ctx, id, today, dbx).catch(logged("suite d'une newsletter", null));
+  return { recipients: list.length, heldUntil: notBefore, left };
 }
 
 /** Page publique de désabonnement : qui se désabonne (nom de l'établissement seulement, aucune donnée personnelle). */
@@ -893,6 +989,12 @@ export async function recordClick(
   return (await liveBookingText(url, row.organizationId, row.establishmentId, dbx)).text;
 }
 
+/** Les SMS ne partent pas d'ici : l'export donne tout le groupe, sauf pour une suite. */
+const clientsSms = (ctx: AccessContext, c: Campagne, today: string, dbx: DB) =>
+  suiteDe(c.segment)
+    ? destinataires(ctx, c, today, dbx, "sms")
+    : audience(ctx, c.establishmentId, c.segment, today, dbx, "sms");
+
 /**
  * Version SMS : ALTAIR n'envoie aucun SMS (aucun prestataire relié). Export des numéros des clients d'accord SMS du segment,
  * avec le message personnalisé, pour un outil d'envoi choisi par le restaurant. Export tracé (données personnelles).
@@ -901,7 +1003,7 @@ export async function smsExport(ctx: AccessContext, id: string, today: string, d
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (!c.smsText) throw new CampaignError("Cette campagne n'a pas de version SMS.");
-  const list = await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms");
+  const list = await clientsSms(ctx, c, today, dbx);
   const sms = (await liveBookingText(c.smsText, ctx.organizationId, c.establishmentId, dbx)).text;
   const [est] = await dbx
     .select({ name: schema.establishments.name })
