@@ -3,7 +3,7 @@
  * l'enlève pas des publications déjà préparées : l'écran le dit avant, sinon la photo qu'on voulait faire disparaître paraît
  * quand même sur Instagram, Facebook, Google ou Xiaohongshu.
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -41,7 +41,8 @@ export async function photosAwaited(ctx: AccessContext, mediaIds: string[], dbx:
         and(
           eq(G.organizationId, ctx.organizationId),
           inArray(G.establishmentId, ests),
-          inArray(G.status, ["brouillon", "planifie"]),
+          // En échec avec un nouvel essai prévu : elle repart seule, avec la photo.
+          or(inArray(G.status, ["brouillon", "planifie"]), and(eq(G.status, "echec"), isNotNull(G.nextAttemptAt))),
           inArray(G.photoMediaId, mediaIds),
         ),
       ),

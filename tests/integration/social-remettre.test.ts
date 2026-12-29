@@ -7,6 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { approvePost, cancelPost, getPost } from "@/lib/services/marketing/social";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { cancelledPosts, restorePost } from "@/lib/services/marketing/social-remettre";
+import { messageAnnulation } from "@/lib/social/en-ligne";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement ; aucune requête vers Meta.
@@ -66,6 +67,31 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await pool.end();
+});
+
+describe("ce que dit l'annulation (C04-422)", () => {
+  const paru = { id: "1", permalink: null };
+  const dit = async (over: Parameters<typeof post>[0]) => {
+    const id = await post(over);
+    return { texte: messageAnnulation(await cancelPost(A.ctx, id)), status: (await getPost(A.ctx, id)).status };
+  };
+  it("rien n'est parti : annulée, sans plus", async () => {
+    expect(await dit({})).toEqual({ texte: "Publication annulée.", status: "annule" });
+  });
+  it("déjà parue sur Instagram : elle y reste, et c'est dit", async () => {
+    expect(await dit({ status: "echec", external: { instagram: paru } })).toEqual({
+      texte: "Le reste est abandonné. Elle reste en ligne sur Instagram.",
+      status: "partiel",
+    });
+  });
+  it("en train de partir, ou réponse de Meta perdue : à vérifier sur le réseau", async () => {
+    const envoi = { envoi_en_cours: { id: "facebook", at: new Date().toISOString() } };
+    expect((await dit({ external: envoi })).texte).toMatch(
+      /^Publication annulée\. .*peut-être déjà partie sur Facebook :/,
+    );
+    const perdue = { incertain_instagram: { id: "instagram", at: new Date().toISOString() } };
+    expect((await dit({ status: "echec", external: perdue })).texte).toMatch(/peut-être déjà partie sur Instagram :/);
+  });
 });
 
 describe("« Remettre » une publication Instagram ou Facebook annulée (tour 65)", () => {
