@@ -2474,6 +2474,15 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 181 : plusieurs restaurants.
+  [
+    /^quel(?:le)? (restaurant|etablissement|adresse) (?:me )?coute le plus (?:cher )?en (?:personnel|salaires?|equipe)(?: (.+))?$/,
+    (m) => `masse salariale par ${m[1]} ${m[2] ?? ""}`.trim(),
+  ],
+  [
+    /^(?:est ce que )?(?:je peux |on peut )?(?:preter|envoyer|faire travailler|deplacer) (?!de l |une |un |mes )(?:[a-z]+) (?:a|au|dans|chez) (?:la |le |l |mon |mes |un |une )?(?:autre |deuxieme |second )?(?!banque|medecin|hopital|formation|cuisine|salle|bar|plonge|cfa|comptable)[a-z]+(?: (?:demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|cette semaine|la semaine prochaine|ce soir))?$|^[a-z]+ peut (?:il |elle )?(?:travailler|aller|bosser) dans (?:mon |l |un )autre (?:restaurant|etablissement)$/,
+    "preter un salarie a mon autre restaurant",
+  ],
   // Tour 180 : les réservations et les clients.
   [
     /^(?:un |une |mon |ma |le |la )(?:client|cliente|table) (?:a change d avis|change d avis|(?:veut |voudrait )?chang(?:e|er) (?:de |sa |son )(?:plat|commande|menu))(?: (?:apres avoir commande|au dernier moment))?$/,

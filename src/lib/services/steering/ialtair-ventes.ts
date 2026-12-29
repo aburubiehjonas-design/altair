@@ -272,6 +272,9 @@ function restaurantEnTete(d: Demande, v: Ventes) {
   const moindre = /(?<= |^)(?:moins|pire|dernier|plus (?:faible|petit|mauvais|calme))(?= |$)/.test(d.texte);
   const [grand, second] = sites,
     petit = sites.at(-1);
+  // Une adresse fermée ce jour-là : le dire, plutôt que de donner un total sans nom.
+  if (grand && !second && d.sites.length > 1)
+    return `Seul ${grand.nom} a des ventes reçues sur cette période. En tout : `;
   if (!grand || !second || !petit) return "";
   return moindre
     ? `${petit.nom} vend le moins : ${formatEUR(petit.ht)} HT, soit ${partDe(petit.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(grand.ht)} HT pour ${grand.nom}, soit ${formatEUR(grand.ht.sub(petit.ht))} de moins. En tout : `

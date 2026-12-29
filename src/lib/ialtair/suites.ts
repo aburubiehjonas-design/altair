@@ -201,6 +201,14 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Mes deux restaurants ont fait combien en novembre ? », puis « chacun ? ».
+  {
+    mots: seule("(?:pour )?(?:chacun|chacune)(?: d eux| des deux)?|(?:l )?un par un|separement"),
+    apres: ["ca"],
+    dite: /(?<= |^)(?:restaurants?|etablissements?|adresses?)(?= |$)/,
+    ecrite: true,
+    question: (a) => `ca par restaurant ${a.quand}`.trim(),
+  },
   // « Combien d'heures l'équipe a faites la semaine dernière ? », puis « ça fait combien par personne ? ».
   {
     mots: seule(

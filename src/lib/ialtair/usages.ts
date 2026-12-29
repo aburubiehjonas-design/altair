@@ -135,6 +135,17 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 181.
+  {
+    si: [/^preter un salarie a mon autre restaurant$/],
+    dit: {
+      titre: "Un salarié dans votre autre restaurant",
+      texte:
+        "Si les deux restaurants sont à la même société, regardez d'abord le lieu de travail écrit dans son contrat, puis posez son horaire dans le planning de l'autre adresse. Ses heures s'ajoutent : vérifiez son total et ses repos. Si ce sont deux sociétés, il faut son accord et une convention écrite entre elles, sans bénéfice. Demandez-la à votre cabinet de paie avant.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 180.
   {
     si: [/^un client change de plat$/],

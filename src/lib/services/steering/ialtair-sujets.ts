@@ -312,6 +312,7 @@ export const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
 };
 /** Sujets chiffrés sans tableau par adresse : « par restaurant » demande alors une réponse pour chacune. */
 export const UN_PAR_SITE = new Set<IntentionId>([
+  "retards",
   "charges",
   "personnel",
   "matiere",
