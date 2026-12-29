@@ -1,8 +1,8 @@
 # Feuille de route
 
+v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
 v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 v0.3314.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
-v0.22600.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 **29/12/2026 (v0.3316.0)** : Google, tours 121 et 122 de l'audit : une photo ou un avis qui nomme un autre restaurant du compte n'est plus publié seul ; essais à date fixe (C21-286, C21-287).
 **28/12/2026 (v0.3291)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
 **28/12/2026 (v0.3294.0)** : HACCP, tours 132 et 133 : les gestes d'hygiène de base dans IA.LTAIR, les nettoyages d'une période, et les relevés oubliés justes un lundi (C01-508 à C01-513).

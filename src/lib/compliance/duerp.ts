@@ -17,9 +17,12 @@ export const DUERP_DISCLAIMER =
 /** Rythme de mise à jour et conservation (service-public, fiche F35360, vérifiée le 22/07/2026). */
 export const DUERP_UPDATE_RULE =
   "À mettre à jour à chaque changement important des conditions de travail et, à partir de 11 salariés, au moins une fois par an. Chaque version se garde 40 ans.";
-/** Envoi au service de santé au travail (même fiche, relue le 25/12/2026) : ALTAIR n'envoie rien, il garde la date. */
+/**
+ * Envoi au service de santé au travail : ALTAIR n'envoie rien, il garde la date. Le code du travail (art. L4121-3-1, VI, lu le
+ * 29/12/2026) le demande à tout employeur, sans seuil ; la fiche F35360 n'en parle que dans ses parties « 11 salariés et plus ».
+ */
 export const DUERP_SEND_RULE =
-  "À partir de 11 salariés, chaque mise à jour s'envoie aussi à votre service de santé au travail.";
+  "Chaque mise à jour s'envoie aussi à votre service de santé au travail, même pour une petite équipe.";
 export const DUERP_REVIEW_DAYS = 366;
 
 export type DuerpState = "jamais" | "a_publier" | "a_relire" | "a_jour";
