@@ -143,6 +143,9 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
         .select()
         .from(schema.purchaseItems)
         .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))
+        // Tenus jusqu'à la fin du transfert : aucun ne change d'unité pendant l'enregistrement (C12-364).
+        .orderBy(asc(schema.purchaseItems.id))
+        .for("share")
     ).map((i) => [i.id, i]),
   );
   if (items.size !== ids.length) throw new StockTransferError("Produit introuvable.", { code: "introuvable" });

@@ -2,6 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
+import { applyInventoryImport } from "@/lib/services/purchasing/inventory-import";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
+import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
+import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { duplicateRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
@@ -12,7 +18,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));
 
-// Audit 360° C12-362 et C12-363 : deux personnes relient deux fiches l'une à l'autre au même moment. Chacune, seule, est juste ;
+// Audit 360° C12-362 à C12-364 : deux personnes relient deux fiches l'une à l'autre au même moment. Chacune, seule, est juste ;
 // les deux ensemble feraient une boucle, ou une dose dans une unité qui n'existe plus. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
@@ -123,6 +129,87 @@ describe("fiches recettes reliées à deux", () => {
     const base = await fiche("Base commune");
     const ids = await Promise.all(Array.from({ length: 10 }, (_, i) => fiche(`Ensemble ${i}`, [portion(base)])));
     for (const id of ids) expect((await getRecipe(A.ctx, id))!.recipe.id).toBe(id);
+  });
+});
+
+describe("produit passé en litres pendant une saisie en fûts", () => {
+  const jour = "2026-01-15";
+  let n = 0;
+  const fut = async () =>
+    (
+      await createProduct(A.ctx, {
+        name: `Fût fictif ${++n}`,
+        unit: "fût",
+        category: "beverage",
+        netQuantity: "30",
+        netUnit: "L",
+      } as never)
+    ).id;
+  const lot = (itemId: string, unit?: string) =>
+    addExpiryLot(A.ctx, {
+      establishmentId: est,
+      itemId,
+      kind: "dlc",
+      expiresOn: "2026-03-01",
+      receivedOn: jour,
+      quantity: "4",
+      unit,
+    });
+  const importer = (itemId: string, unit?: string) =>
+    applyInventoryImport(A.ctx, {
+      establishmentId: est,
+      countDate: jour,
+      fileName: "comptage.csv",
+      lines: [{ itemId, quantity: "4", unit }],
+    });
+
+  it("fichier d'inventaire relu avant le passage en litres : refusé, aucun inventaire créé", async () => {
+    const id = await fut();
+    await convertItemToContentUnit(A.ctx, id);
+    await expect(importer(id, "fût")).rejects.toThrow("se compte maintenant en L");
+    expect(await db.select().from(schema.inventories)).toHaveLength(0);
+    await expect(importer(id, "L")).resolves.toMatchObject({ lines: 1 });
+  });
+
+  it("lot saisi sur une page ouverte avant le passage en litres : refusé", async () => {
+    const id = await fut();
+    await convertItemToContentUnit(A.ctx, id);
+    await expect(lot(id, "fût")).rejects.toThrow("se compte maintenant en L");
+    expect((await lot(id, "L")).quantity).toBe("4.0000");
+  });
+
+  it("au même instant : comptage, seuil, perte, lot et import sont refusés, rien n'est écrit", async () => {
+    const inv = await createInventory(A.ctx, { establishmentId: est, countDate: jour });
+    const gestes: ((id: string) => Promise<unknown>)[] = [
+      (id) =>
+        saveInventoryCounts(A.ctx, inv.id, [{ itemId: id, quantity: "4", unit: "fût" }], undefined, { merge: true }),
+      (id) => saveStockSettings(A.ctx, est, [{ itemId: id, minStock: "2", targetStock: "4", unit: "fût" }]),
+      (id) =>
+        recordLoss(A.ctx, {
+          establishmentId: est,
+          itemId: id,
+          lossDate: jour,
+          quantity: "1",
+          unit: "fût",
+          reason: LOSS_REASONS[0]!.code,
+        }),
+      (id) => lot(id, "fût"),
+      (id) => importer(id, "fût"),
+    ];
+    const vus: string[] = [];
+    for (const geste of gestes) {
+      const id = await fut();
+      vus.push(
+        refus(
+          await pendant(
+            (tx) => convertItemToContentUnit(A.ctx, id, tx),
+            () => geste(id),
+          ),
+        ),
+      );
+    }
+    for (const v of vus) expect(v).toContain("se compte maintenant en L");
+    expect(await db.select().from(schema.stockLosses)).toHaveLength(0);
   });
 });
 
