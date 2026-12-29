@@ -1,6 +1,6 @@
 /**
  * ALTAÏR PDF (v0.681) : nettoyage automatique toutes les 5 minutes, dans le conteneur web lui-même (les fichiers sont dans
- * son /tmp en mémoire, que le conteneur « worker » ne voit pas). Efface les fichiers produits de plus de 30 minutes et
+ * son dossier de passage, voir files/dossier-partage.ts). Efface les fichiers produits de plus de 30 minutes et
  * les dépôts et dossiers de travail abandonnés de plus d'une heure, même si personne n'utilise l'outil entre-temps. Serveur seulement.
  */
 import { sweepUploads } from "@/lib/fichiers/upload-staging";

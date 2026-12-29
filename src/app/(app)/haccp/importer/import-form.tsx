@@ -123,7 +123,8 @@ export function HaccpImportForm({
         ref={input}
         type="file"
         multiple
-        accept=".xls,.xlsx,.csv,.txt,.pdf"
+        // Android trie par type et non par extension : un CSV y porte l'un ou l'autre de ces types selon qui l'a créé.
+        accept=".xls,.xlsx,.csv,.txt,.pdf,text/csv,text/comma-separated-values,application/csv"
         className="sr-only"
         aria-label="Fichiers de l'ancien logiciel"
         tabIndex={-1}

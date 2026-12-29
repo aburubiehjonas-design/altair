@@ -8,6 +8,7 @@
  */
 
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
+import { autreLangue } from "@/lib/search/autre-langue";
 import { suiteDuRegistre, suiteDuSite } from "@/lib/ialtair/registres-suite";
 import { securiteDite } from "@/lib/ialtair/securite-dites";
 import { suiteSecurite } from "@/lib/ialtair/suite-securite";
@@ -120,6 +121,12 @@ async function reposee(
   avant: Contexte | null,
   now: Date,
 ): Promise<Reponse | null> {
+  // « Fire in the kitchen », « 厨房着火了 » : la consigne, d'abord dans la langue de la personne (chantier 17, tour 204).
+  const etranger = autreLangue(brut);
+  if (etranger?.danger && etranger.fr) {
+    const r = await repondre(ctx, etranger.fr, vue, null, now);
+    return { ...r, blocs: r.blocs.map((b, i) => (i ? b : { ...b, texte: `${etranger.dit} ${b.texte}` })) };
+  }
   // « Ya quoi a jeter », « dlc creme » : la question dictée est écrite en entier avant d'être lue.
   const clair = enClair(normaliser(brut), brut.includes("?"));
   if (clair) return repondre(ctx, clair, vue, avant, now);

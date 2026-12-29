@@ -98,7 +98,9 @@ export async function profitPageData(
           ...data.rows.flatMap((r) => (r.compare ? [r.compare.period] : [])),
         ])
       : null,
-    data ? salesArrivals(s.ctx, scope.establishmentIds, data.period, todayParis()) : { late: [], holes: [] },
+    data
+      ? salesArrivals(s.ctx, scope.establishmentIds, data.period, todayParis())
+      : { late: [], holes: [], silent: [] },
     salesStarts(s.ctx, scope.establishmentIds, p1),
     // « Période précédente » choisie : elle aussi peut contenir l'ouverture (C19-299).
     compare === "previous" ? salesStarts(s.ctx, scope.establishmentIds, data?.comparePeriod) : [],

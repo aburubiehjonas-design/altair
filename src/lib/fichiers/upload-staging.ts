@@ -55,17 +55,54 @@ async function metaOf(owner: Owner, id: string): Promise<Meta> {
   return meta;
 }
 
+/** Fichiers en attente gardés pour une personne ; au-delà, ses plus anciens partent (C12-348). */
+export const PENDING_OWNER_BYTES = 600 * 1024 * 1024;
+/** Et pour tout le monde : le disque est aussi celui de la base de données. */
+export const PENDING_ALL_BYTES = 6 * 1024 * 1024 * 1024;
+
+/** Fait la place d'un nouveau dépôt, aux dépens des seuls anciens dépôts de la même personne. */
+async function makeRoom(owner: Owner, size: number, most: { owner: number; all: number }): Promise<void> {
+  const names = await readdir(root()).catch(() => [] as string[]);
+  const metas = await Promise.all(
+    names
+      .filter((n) => ID_RE.test(n))
+      .map((id) =>
+        readFile(join(dirOf(id), "meta.json"), "utf8").then(
+          (t) => ({ id, ...(JSON.parse(t) as Meta) }),
+          () => null,
+        ),
+      ),
+  );
+  const waiting = metas.filter((m) => m !== null);
+  const mine = waiting
+    .filter((m) => m.organizationId === owner.organizationId && m.userId === owner.userId)
+    .sort((a, b) => a.createdAt - b.createdAt);
+  let own = mine.reduce((n, m) => n + m.size, 0);
+  let all = waiting.reduce((n, m) => n + m.size, 0);
+  for (const m of mine) {
+    if (own + size <= most.owner && all + size <= most.all) return;
+    await rm(dirOf(m.id), { recursive: true, force: true });
+    own -= m.size;
+    all -= m.size;
+  }
+  if (all + size > most.all)
+    throw new FileUploadError("Beaucoup de fichiers sont en cours d'envoi : réessayez dans quelques minutes.");
+}
+
 /** Ouvre un dépôt : vérifie la taille annoncée et renvoie son identifiant et le nombre de morceaux attendus. */
 export async function startUpload(
   owner: Owner,
   input: { size: number; fileName: string },
   /** Taille maximale acceptée (25 Mo par défaut ; ALTAÏR PDF accepte 100 Mo). */
   maxBytes: number = MAX_FILE_BYTES,
+  /** Place laissée aux fichiers en attente, réglable pour les essais. */
+  most = { owner: PENDING_OWNER_BYTES, all: PENDING_ALL_BYTES },
 ): Promise<{ uploadId: string; chunks: number; chunkBytes: number }> {
   const size = Math.floor(Number(input.size));
   if (!Number.isFinite(size) || size <= 0) throw new FileUploadError("Choisissez un fichier.");
   if (size > maxBytes) throw new FileUploadError(`Le fichier fait ${frSize(size)} : ${frSize(maxBytes)} au plus.`);
   await sweepUploads();
+  await makeRoom(owner, size, most);
   const uploadId = randomUUID();
   const chunks = chunkCount(size);
   await mkdir(dirOf(uploadId), { recursive: true });
@@ -118,6 +155,24 @@ export async function takeUpload(
     throw new FileUploadError(REFUS_VIRUS);
   }
   return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), fileName: meta.fileName };
+}
+
+/**
+ * Plusieurs dépôts pour un même traitement. Le total annoncé est vérifié AVANT de lire : un fichier de 100 Mo cité cinquante
+ * fois remplissait la mémoire du serveur avant d'être refusé (C12-347).
+ */
+export async function takeUploads(
+  owner: Owner,
+  uploadIds: string[],
+  maxTotal: number,
+  opts: { keep?: boolean } = {},
+): Promise<{ bytes: Uint8Array; fileName: string }[]> {
+  let total = 0;
+  for (const id of uploadIds) total += (await metaOf(owner, id)).size;
+  if (total > maxTotal) throw new FileUploadError(`${frSize(total)} au total, ${frSize(maxTotal)} au plus.`);
+  const out = [];
+  for (const id of uploadIds) out.push(await takeUpload(owner, id, opts));
+  return out;
 }
 
 /** « Effacer maintenant » : supprime tous les dépôts en attente de cet utilisateur dans cette organisation. */
