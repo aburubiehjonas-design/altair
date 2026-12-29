@@ -43,8 +43,8 @@ export async function movedAway(organizationId: string, establishmentId: string,
         ),
       ),
   ]);
-  for (const x of [...homes, ...planned]) out.delete(x.id!);
-  return out;
+  const still = new Set([...homes, ...planned].map((x) => x.id));
+  return new Map([...out].filter(([id]) => !still.has(id)));
 }
 
 /** Pour chaque texte, la personne partie qu'il cite. Un homonyme encore dans l'équipe suffit à ne rien dire. */
