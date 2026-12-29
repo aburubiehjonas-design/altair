@@ -44,7 +44,7 @@ function PanneColumn({
   active,
 }: {
   issue: Awaited<ReturnType<typeof issueRepairs>>["issue"];
-  taken: { by: string; at: Date } | undefined;
+  taken: { by: string; at: Date; gone: boolean } | undefined;
   notes: IssueNote[];
   visit: string | null;
   today: string;
