@@ -14,7 +14,7 @@ import {
   updateCampaign,
   type CampaignInput,
 } from "@/lib/services/marketing/marketing";
-import { ResendError, resendCampaign } from "@/lib/services/marketing/newsletter-renvoi";
+import { ResendError, resendCampaign, stopCampaign } from "@/lib/services/marketing/newsletter-renvoi";
 import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -124,6 +124,25 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
     message: r.heldUntil
       ? `Campagne prête pour ${pluriel(r.recipients, "client")}. Elle part à 9 h, pour ne réveiller personne.`
       : `Campagne envoyée à ${pluriel(r.recipients, "client")}. Les e-mails partent par lots de 50.`,
+  };
+}
+
+/** Arrête une campagne encore en file (C04-428). */
+export async function stopCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  let r: Awaited<ReturnType<typeof stopCampaign>>;
+  try {
+    r = await stopCampaign(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/marketing", "layout");
+  return {
+    status: "success",
+    message: r.draft
+      ? "Envoi arrêté : aucun client n'a reçu cette newsletter. Elle est de nouveau en brouillon."
+      : `Envoi arrêté : ${pluriel(r.stopped, "client")} ne ${r.stopped > 1 ? "recevront" : "recevra"} pas cette newsletter.${r.leaving ? ` ${pluriel(r.leaving, "e-mail")} ${r.leaving > 1 ? "partaient" : "partait"} déjà.` : ""}`,
   };
 }
 
