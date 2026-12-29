@@ -15,6 +15,7 @@ import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { riskPriority, actionLate, duerpState, duerpChanges } from "@/lib/compliance/duerp";
 import { accidentStops } from "@/lib/services/compliance/accident-stops";
+import { workChangesSince } from "@/lib/services/compliance/duerp-changements";
 import { movedSince } from "@/lib/services/compliance/demenagement";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { addDays } from "@/lib/team/planning";
@@ -147,18 +148,19 @@ export async function duerpReview(
 ) {
   assertPermission(ctx, "compliance.view");
   const last = d.versions[0];
-  if (!last) return { accident: null, moved: null, changes: null };
+  if (!last) return { accident: null, moved: null, work: [], changes: null };
   const est = await requireEstablishment(ctx, d.establishment.id, dbx);
   const accident = hasPermission(ctx, "compliance.manage")
     ? await accidentSince(ctx.organizationId, est.id, last.publishedAt, today, dbx)
     : null;
   const moved = await movedSince(ctx.organizationId, est.id, last.publishedAt, dbx);
-  if (d.state !== "a_publier") return { accident, moved, changes: null };
+  const work = await workChangesSince(ctx.organizationId, est.id, last.publishedAt, today, dbx);
+  if (d.state !== "a_publier") return { accident, moved, work, changes: null };
   const [v] = await dbx
     .select({ snapshot: V.snapshot })
     .from(V)
     .where(and(eq(V.id, last.id), eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id)));
-  return { accident, moved, changes: v ? duerpChanges((v.snapshot as DuerpSnapshot).units, d.units) : null };
+  return { accident, moved, work, changes: v ? duerpChanges((v.snapshot as DuerpSnapshot).units, d.units) : null };
 }
 
 /**
@@ -319,6 +321,7 @@ export async function duerpReminders(
   const old = duerpState(publishedOn, false, today) === "a_relire";
   const accident = last ? await accidentSince(organizationId, establishmentId, last.at, today, dbx) : null;
   const moved = last ? await movedSince(organizationId, establishmentId, last.at, dbx) : null;
+  const changed = last ? await workChangesSince(organizationId, establishmentId, last.at, today, dbx) : [];
   const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left
@@ -333,6 +336,8 @@ export async function duerpReminders(
     old,
     accident,
     moved,
+    /** Travaux, nouvelle équipe ou machine depuis la version (C06-402 à C06-404). */
+    changed,
     late: open.filter((x) => x.due! < today),
     soon: within ? open.filter((x) => x.due! >= today) : [],
     draft,
