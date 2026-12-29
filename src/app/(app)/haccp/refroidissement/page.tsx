@@ -9,6 +9,7 @@ import { productTempChoices } from "@/lib/services/haccp/haccp-trace";
 import {
   COOLING_METHODS,
   COOLING_RULE_SCOPE,
+  COOLING_LIMIT,
   coolingMethodLabel,
   formatMinutes,
   suivisOublies,
@@ -57,6 +58,7 @@ export default async function CoolingPage({
         id: m.id,
         name: m.name,
         method: m.method,
+        targetTemp: m.targetTemp,
         maxQuantityKg: m.maxQuantityKg,
         container: m.container,
         hint: [
@@ -72,6 +74,7 @@ export default async function CoolingPage({
         name: m.label,
         method: m.code,
         hint: m.hint,
+        targetTemp: COOLING_LIMIT.targetTemp,
         maxQuantityKg: null,
         container: null,
       }));

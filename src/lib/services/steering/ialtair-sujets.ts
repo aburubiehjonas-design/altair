@@ -159,20 +159,12 @@ function endroitDit(id: IntentionId, texte: string, b: Bloc): Bloc {
   );
   return tus.length ? sansPrecision(b, tus) : b;
 }
-async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
-  const mois = moisAClasser(d.texte);
-  if (mois?.sujet === id) {
-    const b = await moisClasses(d, mois);
-    // « … en moyenne par semaine en terrasse » : le tableau compte tout, et le dit (C19-435).
-    const ignores = nonIsoles(d.texte, id);
-    return [ignores.length ? sansPrecision(b, ignores) : b];
-  }
-  const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
-  if (bougent) return [await produitsQuiBougent(d, bougent)];
-  const prise = id === "meilleures_ventes" ? priseDemandee(d.texte) : null;
-  if (prise) return [await tauxDePrise(d, prise)];
-  const compte = compteDe(d.texte, d.today, d.periode);
-  // « Le vendredi soir en novembre », « le midi en semaine » : ce service, ces jours-là seulement.
+/** « Le vendredi soir en novembre », « le midi en semaine » : ce service, ces jours-là seulement ; null si ce n'est pas la question. */
+async function servicesDits(
+  id: IntentionId,
+  d: DemandeVue,
+  compte: ReturnType<typeof compteDe>,
+): Promise<Bloc[] | null> {
   const sujetDuService = id === "ventes_detail" ? "ca" : id;
   if ((sujetDuService === "ca" || sujetDuService === "couverts") && !lieuDemande(d.texte)) {
     const q =
@@ -189,57 +181,60 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
       return [inconnus.length ? motsInconnus(b, inconnus) : b];
     }
   }
-  if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
-  const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
-  if (simulation?.genre === "prix_plat") return [await prixChange(d, simulation)];
-  if (simulation && (id !== "resultat" || simulation.genre === "ventes" || simulation.genre === "prix"))
-    return [await projets.simulation(d, simulation)];
-  // « CA du midi le samedi contre le dimanche » : les deux jours, sans le service, et la réponse le dit.
-  const unService = VENTES_FILTRABLES.has(id) || id === "couverts" ? serviceDemande(d.texte) : null;
-  if (unService && !produitsVendus(d.texte).length && deuxSortesDeJours(d.texte))
-    return [await REPONSEURS[id === "couverts" ? id : "ca"]!(d)].flat().map((b) => sansPrecision(b, [unService]));
-  const moyen = id === "ca" || id === "prix_produit" || id === "plats" ? prixMoyenDemande(d.texte) : null;
-  if (moyen && sujetOuvert(d, "ca"))
-    return ["produit" in moyen ? await prixDeVente(d, moyen.produit) : await prixMoyen(d, moyen.famille)];
-  if (VENTES_FILTRABLES.has(id)) {
-    const produits = produitsVendus(d.texte),
-      lieu = lieuDemande(d.texte),
-      service =
-        id === "ca" || (id === "ventes_detail" && !/quel|heure|jour|meilleur|pire|mieux/.test(d.texte))
-          ? serviceDemande(d.texte)
-          : null;
-    if (produits.length) {
-      // « Combien de cafés en semaine ? », « le vin du vendredi soir en novembre » : ces jours-là seulement.
-      const longue = !!d.periode && nbJours(d.periode.entiere) > 7;
-      // « Plus de café le midi ou le soir ? », « plus de formules le mardi ou le jeudi ? » : les deux, comparés.
-      const cas = lieu ? [] : casDuProduit(d.texte, longue, !d.periode);
-      const compares = cas.length > 1 ? await Promise.all(produits.map((x) => produitCompare(d, x, cas))) : null;
-      if (compares?.every((b) => b !== null)) return compares.filter((b) => b !== null);
-      // « Combien de vins hier soir ? » : ce soir-là, et non la journée.
-      const ceService = /quel|meilleur|pire|(?:le|les) (?:plus|moins)/.test(d.texte) ? null : serviceDemande(d.texte);
-      const seul = ceService && !cas.length && (!d.periode || nbJours(d.periode.entiere) === 1);
-      const q = lieu ? null : (joursDuProduit(d.texte, longue) ?? (seul ? { service: ceService, jours: null } : null));
-      const cesJours = q && (await Promise.all(produits.map((x) => produitCesJours(d, x, q))));
-      if (cesJours?.every((b) => b !== null)) return cesJours.filter((b) => b !== null);
-      const blocs = await Promise.all(produits.map((x) => ventesDe(d, x, x === lieu ? "endroit" : "article")));
-      return service ? blocs.map((b) => sansPrecision(b, [service])) : blocs;
-    }
-    if (lieu) return [await ventesDe(d, lieu, "endroit")];
-    if (service) {
-      const b = await ventesDuService(d, service),
-        borne = limiteIgnoree(d.texte, "ca");
-      return [borne ? motsInconnus(b, [borne]) : b];
-    }
+  return null;
+}
+
+async function ventesDesProduits(
+  d: DemandeVue,
+  produits: string[],
+  lieu: string | null,
+  service: ReturnType<typeof serviceDemande>,
+): Promise<Bloc[]> {
+  // « Combien de cafés en semaine ? », « le vin du vendredi soir en novembre » : ces jours-là seulement.
+  const longue = !!d.periode && nbJours(d.periode.entiere) > 7;
+  // « Plus de café le midi ou le soir ? », « plus de formules le mardi ou le jeudi ? » : les deux, comparés.
+  const cas = lieu ? [] : casDuProduit(d.texte, longue, !d.periode);
+  const compares = cas.length > 1 ? await Promise.all(produits.map((x) => produitCompare(d, x, cas))) : null;
+  if (compares?.every((b) => b !== null)) return compares.filter((b) => b !== null);
+  // « Combien de vins hier soir ? » : ce soir-là, et non la journée.
+  const ceService = /quel|meilleur|pire|(?:le|les) (?:plus|moins)/.test(d.texte) ? null : serviceDemande(d.texte);
+  const seul = ceService && !cas.length && (!d.periode || nbJours(d.periode.entiere) === 1);
+  const q = lieu ? null : (joursDuProduit(d.texte, longue) ?? (seul ? { service: ceService, jours: null } : null));
+  const cesJours = q && (await Promise.all(produits.map((x) => produitCesJours(d, x, q))));
+  if (cesJours?.every((b) => b !== null)) return cesJours.filter((b) => b !== null);
+  const blocs = await Promise.all(produits.map((x) => ventesDe(d, x, x === lieu ? "endroit" : "article")));
+  return service ? blocs.map((b) => sansPrecision(b, [service])) : blocs;
+}
+
+/** Ventes d'un produit, d'un endroit ou d'un service ; null quand la question porte sur le total. */
+async function ventesFiltrees(id: IntentionId, d: DemandeVue): Promise<Bloc[] | null> {
+  const produits = produitsVendus(d.texte),
+    lieu = lieuDemande(d.texte),
+    service =
+      id === "ca" || (id === "ventes_detail" && !/quel|heure|jour|meilleur|pire|mieux/.test(d.texte))
+        ? serviceDemande(d.texte)
+        : null;
+  if (produits.length) return ventesDesProduits(d, produits, lieu, service);
+  if (lieu) return [await ventesDe(d, lieu, "endroit")];
+  if (service) {
+    const b = await ventesDuService(d, service),
+      borne = limiteIgnoree(d.texte, "ca");
+    return [borne ? motsInconnus(b, [borne]) : b];
   }
-  if (id === "prix_produit") {
-    const vente = prixDeVenteDemande(d.texte);
-    if (vente && sujetOuvert(d, "ca")) return [await prixDeVente(d, vente)];
-    const revient = prixDeRevientDemande(d.texte);
-    if (revient && sujetOuvert(d, "plats")) return [await terrain.plats({ ...d, texte: `marge sur le ${revient}` })];
-    if (/(?<= |^)prix de revient$/.test(d.texte) && sujetOuvert(d, "plats")) return [await achats.coutRecette(d)];
-  }
-  const mots = id === "documents" ? documentDemande(d.texte) : null;
-  if (mots) return [await documentsQuiParlent(d, mots)];
+  return null;
+}
+
+async function prixDuProduit(d: DemandeVue): Promise<Bloc[] | null> {
+  const vente = prixDeVenteDemande(d.texte);
+  if (vente && sujetOuvert(d, "ca")) return [await prixDeVente(d, vente)];
+  const revient = prixDeRevientDemande(d.texte);
+  if (revient && sujetOuvert(d, "plats")) return [await terrain.plats({ ...d, texte: `marge sur le ${revient}` })];
+  if (/(?<= |^)prix de revient$/.test(d.texte) && sujetOuvert(d, "plats")) return [await achats.coutRecette(d)];
+  return null;
+}
+
+/** Réponse du sujet, qui dit ce qu'elle n'a pas su isoler ou comprendre. */
+async function reponseEntiere(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const r = await REPONSEURS[id]!(d);
   const blocs = Array.isArray(r) ? r : [r];
   // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
@@ -252,6 +247,41 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   if (limite) return blocs.map((b, i) => (i ? b : motsInconnus(b, [limite])));
   const inconnus = nonCompris(d.texte, dit && connu(INTENTION, dit) ? dit : id, !!d.periode);
   return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
+}
+async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  const mois = moisAClasser(d.texte);
+  if (mois?.sujet === id) {
+    const b = await moisClasses(d, mois);
+    // « … en moyenne par semaine en terrasse » : le tableau compte tout, et le dit (C19-435).
+    const ignores = nonIsoles(d.texte, id);
+    return [ignores.length ? sansPrecision(b, ignores) : b];
+  }
+  const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
+  if (bougent) return [await produitsQuiBougent(d, bougent)];
+  const prise = id === "meilleures_ventes" ? priseDemandee(d.texte) : null;
+  if (prise) return [await tauxDePrise(d, prise)];
+  const compte = compteDe(d.texte, d.today, d.periode);
+  const services = await servicesDits(id, d, compte);
+  if (services) return services;
+  if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
+  const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
+  if (simulation?.genre === "prix_plat") return [await prixChange(d, simulation)];
+  if (simulation && (id !== "resultat" || simulation.genre === "ventes" || simulation.genre === "prix"))
+    return [await projets.simulation(d, simulation)];
+  // « CA du midi le samedi contre le dimanche » : les deux jours, sans le service, et la réponse le dit.
+  const unService = VENTES_FILTRABLES.has(id) || id === "couverts" ? serviceDemande(d.texte) : null;
+  if (unService && !produitsVendus(d.texte).length && deuxSortesDeJours(d.texte))
+    return [await REPONSEURS[id === "couverts" ? id : "ca"]!(d)].flat().map((b) => sansPrecision(b, [unService]));
+  const moyen = id === "ca" || id === "prix_produit" || id === "plats" ? prixMoyenDemande(d.texte) : null;
+  if (moyen && sujetOuvert(d, "ca"))
+    return ["produit" in moyen ? await prixDeVente(d, moyen.produit) : await prixMoyen(d, moyen.famille)];
+  const filtrees = VENTES_FILTRABLES.has(id) ? await ventesFiltrees(id, d) : null;
+  if (filtrees) return filtrees;
+  const prix = id === "prix_produit" ? await prixDuProduit(d) : null;
+  if (prix) return prix;
+  const mots = id === "documents" ? documentDemande(d.texte) : null;
+  if (mots) return [await documentsQuiParlent(d, mots)];
+  return reponseEntiere(id, d);
 }
 const DU_MONDE =
   /(?<= |^)(?:combien|prevoir|attendre|attend|attends) (?:\w+ ){0,5}(?:monde|clients?|couverts?|personnes?)(?= |$)|(?<= |^)(?:couverts?|clients?|monde) (?:\w+ ){0,3}(?:prevoir|prevus?|attendus?)(?= |$)/;

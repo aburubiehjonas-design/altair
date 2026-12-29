@@ -59,6 +59,199 @@ const connState = (rows: Conn[]): { state: AccountState | null; row: Conn | null
   return { state: null, row: null };
 };
 
+function compteEntreprise(ests: number, incomplets: { name: string; missing: string[] }[]): AccountItem {
+  return {
+    key: "entreprise",
+    provider: "sirene_public",
+    name: "Votre entreprise (SIRET)",
+    how: "Tapez seulement le SIRET : adresse, code APE, convention collective, raison sociale et dirigeant sont repris de l'annuaire public des entreprises.",
+    fills: ["Fiche de l'établissement", "Contrats et documents d'employeur", "Devis"],
+    state: ests && !incomplets.length ? "connected" : "ready",
+    detail:
+      ests && !incomplets.length
+        ? "Fiches complètes."
+        : incomplets.map((x) => `${x.name} : ${x.missing.join(", ")}`).join(" · ") || "Aucun établissement.",
+    action: null,
+    fallback: null,
+  };
+}
+
+function comptePennylane(conns: Conn[]): AccountItem {
+  const pl = connState(conns);
+  return {
+    key: "pennylane",
+    provider: PENNYLANE_PROVIDER,
+    name: "Comptabilité : Pennylane",
+    how: "Collez une seule fois un jeton « Lecture seule » créé dans Pennylane : ALTAIR lit, n'écrit jamais.",
+    fills: [
+      "Factures fournisseurs et clients",
+      "Fournisseurs",
+      "Trésorerie et règlements",
+      "Contrôle des prix d'achat",
+    ],
+    state: pl.state ?? "ready",
+    detail:
+      pl.state === "failing"
+        ? (pl.row?.lastError ?? "Dernier test en échec.")
+        : pl.state === "connected"
+          ? "Lecture automatique possible depuis le centre des connexions."
+          : null,
+    action: {
+      label: pl.state === "connected" ? "Voir la connexion" : "Relier Pennylane",
+      href: pl.state === "connected" ? `/connect/${PENNYLANE_PROVIDER}` : "/banque/pennylane",
+    },
+    fallback: null,
+  };
+}
+
+function compteCaisse(recues: boolean): AccountItem {
+  return {
+    key: "caisse",
+    provider: "cashpad",
+    name: "Caisse : Cashpad ou autre",
+    how: "Connexion directe dès que l'éditeur de la caisse ouvre son accès. En attendant, déposez l'export de la caisse : les colonnes sont reconnues et mémorisées.",
+    fills: [
+      "Ventes et tableau de bord",
+      "Rentabilité de la carte",
+      "Stock théorique",
+      "Masse salariale rapportée au CA",
+    ],
+    state: recues ? "fallback" : "waiting",
+    detail: recues
+      ? "Ventes déjà reçues par fichier exporté de la caisse."
+      : "Accès à l'API de Cashpad pas encore obtenu (aucune connexion simulée).",
+    action: null,
+    fallback: { label: "Importer un export de caisse", href: "/ventes" },
+  };
+}
+
+function compteBanque(recus: boolean): AccountItem {
+  return {
+    key: "banque",
+    provider: "bank_aggregator",
+    name: "Banque",
+    how: "Connexion directe par un agrégateur bancaire agréé, pas encore choisi. En attendant, déposez le relevé : les doublons sont écartés et les opérations classées.",
+    fills: ["Trésorerie", "Rapprochement des factures", "Flux prévus"],
+    state: recus ? "fallback" : "waiting",
+    detail: recus ? "Relevés déjà importés." : "Aucun agrégateur bancaire retenu pour l'instant.",
+    action: null,
+    fallback: { label: "Importer un relevé", href: "/banque/import" },
+  };
+}
+
+function compteGoogle(conns: Conn[], gcfg: ReturnType<typeof googleOAuthConfig>): AccountItem {
+  const g = connState(conns);
+  const gAccount = (g.row?.publicConfig as { account?: string } | undefined)?.account ?? null;
+  return {
+    key: "google",
+    provider: GOOGLE_ACCOUNT_PROVIDER,
+    name: "Google (fiche d'établissement et avis)",
+    how: "Un clic sur « Se connecter avec Google », puis « Autoriser » sur la page de Google. Aucun mot de passe saisi dans ALTAIR.",
+    fills: ["Avis Google", "Note et fiche d'établissement", "Bouton « Réserver » de la fiche"],
+    state: g.state ?? (gcfg.ok ? "ready" : "waiting"),
+    detail:
+      g.state === "connected"
+        ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Réglages › Connexions : ses avis et ses chiffres arrivent ensuite tout seuls.`
+        : g.state === "failing"
+          ? (g.row?.lastError ?? "Dernier test en échec.")
+          : gcfg.ok
+            ? null
+            : gcfg.reason,
+    action:
+      g.state === "connected"
+        ? { label: "Voir la connexion", href: `/connect/${GOOGLE_ACCOUNT_PROVIDER}` }
+        : gcfg.ok
+          ? { label: "Se connecter avec Google", href: "/connect/oauth/google" }
+          : null,
+    fallback:
+      g.state === "connected"
+        ? { label: "Choisir les fiches (Réglages › Connexions)", href: "/administration/connexions" }
+        : { label: "Avis importés en attendant", href: "/reputation" },
+  };
+}
+
+function compteEmail(conns: Conn[]): AccountItem {
+  const mail = connState(conns);
+  return {
+    key: "email",
+    provider: MAIL_PROVIDER,
+    name: "E-mail d'envoi (Gmail)",
+    how: "Adresse Gmail et mot de passe d'application, saisis une fois : ALTAIR envoie invitations, plannings et rapports en votre nom.",
+    fills: ["Invitations des salariés", "Plannings publiés", "Rapports programmés", "Signatures"],
+    state: mail.state ?? "ready",
+    detail: mail.state === "failing" ? (mail.row?.lastError ?? "Dernier test en échec.") : null,
+    action: {
+      label: mail.state === "connected" ? "Voir la connexion" : "Relier Gmail",
+      href: mail.state === "connected" ? `/connect/${MAIL_PROVIDER}` : "/equipe/emails",
+    },
+    fallback: null,
+  };
+}
+
+function compteBoites(
+  boxes: { status: string; lastError: string | null }[],
+  ouvertes: boolean,
+  gcfg: ReturnType<typeof googleOAuthConfig>,
+): AccountItem {
+  const boxOk = boxes.filter((b) => b.status === "connected"),
+    boxBad = boxes.filter((b) => b.status !== "connected");
+  return {
+    key: "boite_mail",
+    provider: "gmail_inbox",
+    name: "Boîte mail (factures reçues)",
+    how: "Un clic sur « Se connecter avec Google » pour chaque boîte Gmail : ALTAIR lit les e-mails reçus, en lecture seule.",
+    fills: [
+      "Boîte de réception commune",
+      "Factures et attestations reçues",
+      "Factures retrouvées dans Pennylane",
+      "Factures des pannes",
+    ],
+    state: boxOk.length && !boxBad.length ? "connected" : boxes.length ? "failing" : gcfg.ok ? "ready" : "waiting",
+    detail: boxes.length
+      ? `${pluriel(boxOk.length, "boîte reliée")}${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.`
+      : gcfg.ok
+        ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement."
+        : gcfg.reason,
+    action: ouvertes
+      ? { label: boxes.length ? "Voir les boîtes" : "Relier une boîte Gmail", href: "/boite-mail/boites" }
+      : null,
+    fallback: { label: "Déposer une facture en PDF", href: "/administratif/documents" },
+  };
+}
+
+function compteReseaux(conns: Conn[]): AccountItem {
+  const meta = connState(conns);
+  return {
+    key: "reseaux",
+    provider: "meta",
+    name: "Instagram et Facebook",
+    how: "Connexion en un clic avec Facebook dès que l'application Meta d'ALTAIR est validée par Meta.",
+    fills: ["Publications planifiées", "Statistiques des réseaux", "Bouton « Réserver » d'Instagram"],
+    state: meta.state ?? "waiting",
+    detail: meta.state
+      ? null
+      : "Application Meta d'ALTAIR en attente de validation : rien n'est lu ni publié pour l'instant.",
+    action: meta.state === "connected" ? { label: "Voir la connexion", href: "/connect/meta" } : null,
+    fallback: null,
+  };
+}
+
+function compteReservations(lien: boolean): AccountItem {
+  return {
+    key: "reservations",
+    provider: "thefork",
+    name: "Réservations : TheFork, OpenTable, Zenchef",
+    how: "Accès partenaire à obtenir auprès de chaque plateforme. En attendant, notez vos réservations dans Marketing › Réservations.",
+    fills: ["Bouton « Réserver »", "Statistiques de clics par origine"],
+    state: lien ? "fallback" : "waiting",
+    detail: lien
+      ? "Lien de votre page de plateforme enregistré."
+      : "Accès partenaire non obtenu : aucune réservation n'est lue chez les plateformes.",
+    action: null,
+    fallback: { label: "Noter mes réservations", href: "/reservations-google" },
+  };
+}
+
 export async function accountsToConnect(
   ctx: AccessContext,
   dbx: DB = defaultDb,
@@ -116,124 +309,18 @@ export async function accountsToConnect(
     .filter((x) => x.missing.length > 0);
 
   const items: AccountItem[] = [];
-  items.push({
-    key: "entreprise",
-    provider: "sirene_public",
-    name: "Votre entreprise (SIRET)",
-    how: "Tapez seulement le SIRET : adresse, code APE, convention collective, raison sociale et dirigeant sont repris de l'annuaire public des entreprises.",
-    fills: ["Fiche de l'établissement", "Contrats et documents d'employeur", "Devis"],
-    state: ests.length && !incompleteEstablishments.length ? "connected" : "ready",
-    detail:
-      ests.length && !incompleteEstablishments.length
-        ? "Fiches complètes."
-        : incompleteEstablishments.map((x) => `${x.name} : ${x.missing.join(", ")}`).join(" · ") ||
-          "Aucun établissement.",
-    action: null,
-    fallback: null,
-  });
+  items.push(compteEntreprise(ests.length, incompleteEstablishments));
 
-  const pl = connState(by(PENNYLANE_PROVIDER));
-  items.push({
-    key: "pennylane",
-    provider: PENNYLANE_PROVIDER,
-    name: "Comptabilité : Pennylane",
-    how: "Collez une seule fois un jeton « Lecture seule » créé dans Pennylane : ALTAIR lit, n'écrit jamais.",
-    fills: [
-      "Factures fournisseurs et clients",
-      "Fournisseurs",
-      "Trésorerie et règlements",
-      "Contrôle des prix d'achat",
-    ],
-    state: pl.state ?? "ready",
-    detail:
-      pl.state === "failing"
-        ? (pl.row?.lastError ?? "Dernier test en échec.")
-        : pl.state === "connected"
-          ? "Lecture automatique possible depuis le centre des connexions."
-          : null,
-    action: {
-      label: pl.state === "connected" ? "Voir la connexion" : "Relier Pennylane",
-      href: pl.state === "connected" ? `/connect/${PENNYLANE_PROVIDER}` : "/banque/pennylane",
-    },
-    fallback: null,
-  });
+  items.push(comptePennylane(by(PENNYLANE_PROVIDER)));
 
-  items.push({
-    key: "caisse",
-    provider: "cashpad",
-    name: "Caisse : Cashpad ou autre",
-    how: "Connexion directe dès que l'éditeur de la caisse ouvre son accès. En attendant, déposez l'export de la caisse : les colonnes sont reconnues et mémorisées.",
-    fills: [
-      "Ventes et tableau de bord",
-      "Rentabilité de la carte",
-      "Stock théorique",
-      "Masse salariale rapportée au CA",
-    ],
-    state: sales.length ? "fallback" : "waiting",
-    detail: sales.length
-      ? "Ventes déjà reçues par fichier exporté de la caisse."
-      : "Accès à l'API de Cashpad pas encore obtenu (aucune connexion simulée).",
-    action: null,
-    fallback: { label: "Importer un export de caisse", href: "/ventes" },
-  });
+  items.push(compteCaisse(sales.length > 0));
 
-  items.push({
-    key: "banque",
-    provider: "bank_aggregator",
-    name: "Banque",
-    how: "Connexion directe par un agrégateur bancaire agréé, pas encore choisi. En attendant, déposez le relevé : les doublons sont écartés et les opérations classées.",
-    fills: ["Trésorerie", "Rapprochement des factures", "Flux prévus"],
-    state: bank.length ? "fallback" : "waiting",
-    detail: bank.length ? "Relevés déjà importés." : "Aucun agrégateur bancaire retenu pour l'instant.",
-    action: null,
-    fallback: { label: "Importer un relevé", href: "/banque/import" },
-  });
+  items.push(compteBanque(bank.length > 0));
 
-  const g = connState(by(GOOGLE_ACCOUNT_PROVIDER));
   const gcfg = googleOAuthConfig(env);
-  const gAccount = (g.row?.publicConfig as { account?: string } | undefined)?.account ?? null;
-  items.push({
-    key: "google",
-    provider: GOOGLE_ACCOUNT_PROVIDER,
-    name: "Google (fiche d'établissement et avis)",
-    how: "Un clic sur « Se connecter avec Google », puis « Autoriser » sur la page de Google. Aucun mot de passe saisi dans ALTAIR.",
-    fills: ["Avis Google", "Note et fiche d'établissement", "Bouton « Réserver » de la fiche"],
-    state: g.state ?? (gcfg.ok ? "ready" : "waiting"),
-    detail:
-      g.state === "connected"
-        ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Réglages › Connexions : ses avis et ses chiffres arrivent ensuite tout seuls.`
-        : g.state === "failing"
-          ? (g.row?.lastError ?? "Dernier test en échec.")
-          : gcfg.ok
-            ? null
-            : gcfg.reason,
-    action:
-      g.state === "connected"
-        ? { label: "Voir la connexion", href: `/connect/${GOOGLE_ACCOUNT_PROVIDER}` }
-        : gcfg.ok
-          ? { label: "Se connecter avec Google", href: "/connect/oauth/google" }
-          : null,
-    fallback:
-      g.state === "connected"
-        ? { label: "Choisir les fiches (Réglages › Connexions)", href: "/administration/connexions" }
-        : { label: "Avis importés en attendant", href: "/reputation" },
-  });
+  items.push(compteGoogle(by(GOOGLE_ACCOUNT_PROVIDER), gcfg));
 
-  const mail = connState(by(MAIL_PROVIDER));
-  items.push({
-    key: "email",
-    provider: MAIL_PROVIDER,
-    name: "E-mail d'envoi (Gmail)",
-    how: "Adresse Gmail et mot de passe d'application, saisis une fois : ALTAIR envoie invitations, plannings et rapports en votre nom.",
-    fills: ["Invitations des salariés", "Plannings publiés", "Rapports programmés", "Signatures"],
-    state: mail.state ?? "ready",
-    detail: mail.state === "failing" ? (mail.row?.lastError ?? "Dernier test en échec.") : null,
-    action: {
-      label: mail.state === "connected" ? "Voir la connexion" : "Relier Gmail",
-      href: mail.state === "connected" ? `/connect/${MAIL_PROVIDER}` : "/equipe/emails",
-    },
-    fallback: null,
-  });
+  items.push(compteEmail(by(MAIL_PROVIDER)));
 
   // ALTAIR Mail (v0.160) : boîtes Gmail reliées en lecture (une ou plusieurs), factures reçues repérées automatiquement.
   const boxes = (
@@ -251,62 +338,13 @@ export async function accountsToConnect(
       ? ctx.establishmentIds === null
       : ctx.establishmentIds === null || ctx.establishmentIds.includes(b.establishmentId),
   );
-  const boxOk = boxes.filter((b) => b.status === "connected"),
-    boxBad = boxes.filter((b) => b.status !== "connected");
   // Module Boîte mail retiré (v0.747) : on ne propose plus d'en relier une, « Relier » ouvrait l'accueil (C07-054).
   const boitesOuvertes = !pathRemoved("/boite-mail/boites");
-  if (boitesOuvertes || boxes.length)
-    items.push({
-      key: "boite_mail",
-      provider: "gmail_inbox",
-      name: "Boîte mail (factures reçues)",
-      how: "Un clic sur « Se connecter avec Google » pour chaque boîte Gmail : ALTAIR lit les e-mails reçus, en lecture seule.",
-      fills: [
-        "Boîte de réception commune",
-        "Factures et attestations reçues",
-        "Factures retrouvées dans Pennylane",
-        "Factures des pannes",
-      ],
-      state: boxOk.length && !boxBad.length ? "connected" : boxes.length ? "failing" : gcfg.ok ? "ready" : "waiting",
-      detail: boxes.length
-        ? `${pluriel(boxOk.length, "boîte reliée")}${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.`
-        : gcfg.ok
-          ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement."
-          : gcfg.reason,
-      action: boitesOuvertes
-        ? { label: boxes.length ? "Voir les boîtes" : "Relier une boîte Gmail", href: "/boite-mail/boites" }
-        : null,
-      fallback: { label: "Déposer une facture en PDF", href: "/administratif/documents" },
-    });
+  if (boitesOuvertes || boxes.length) items.push(compteBoites(boxes, boitesOuvertes, gcfg));
 
-  const meta = connState(by("meta"));
-  items.push({
-    key: "reseaux",
-    provider: "meta",
-    name: "Instagram et Facebook",
-    how: "Connexion en un clic avec Facebook dès que l'application Meta d'ALTAIR est validée par Meta.",
-    fills: ["Publications planifiées", "Statistiques des réseaux", "Bouton « Réserver » d'Instagram"],
-    state: meta.state ?? "waiting",
-    detail: meta.state
-      ? null
-      : "Application Meta d'ALTAIR en attente de validation : rien n'est lu ni publié pour l'instant.",
-    action: meta.state === "connected" ? { label: "Voir la connexion", href: "/connect/meta" } : null,
-    fallback: null,
-  });
+  items.push(compteReseaux(by("meta")));
 
-  items.push({
-    key: "reservations",
-    provider: "thefork",
-    name: "Réservations : TheFork, OpenTable, Zenchef",
-    how: "Accès partenaire à obtenir auprès de chaque plateforme. En attendant, notez vos réservations dans Marketing › Réservations.",
-    fills: ["Bouton « Réserver »", "Statistiques de clics par origine"],
-    state: booking.length ? "fallback" : "waiting",
-    detail: booking.length
-      ? "Lien de votre page de plateforme enregistré."
-      : "Accès partenaire non obtenu : aucune réservation n'est lue chez les plateformes.",
-    action: null,
-    fallback: { label: "Noter mes réservations", href: "/reservations-google" },
-  });
+  items.push(compteReservations(booking.length > 0));
 
   const linked = items.filter((i) => i.state === "connected" || i.state === "fallback").length;
   return { items, linked, total: items.length, incompleteEstablishments };

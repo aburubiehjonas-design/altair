@@ -31,9 +31,9 @@ describe("catégories des fiches techniques (v0.221)", () => {
   it("chaque icône proposée existe dans public/produits", () => {
     for (const i of [...RECIPE_CATEGORY_ICONS, ...DEFAULT_RECIPE_CATEGORIES.map((c) => c.icon)]) {
       expect(RECIPE_CATEGORY_ICONS).toContain(i);
-      expect(existsSync(`public/produits/${i}.svg`), i).toBe(true);
+      expect(existsSync(`public/produits/${i}.webp`), i).toBe(true);
     }
-    expect(recipeCategoryIconUrl("inconnue")).toBe("/produits/fork-and-knife-with-plate.svg");
+    expect(recipeCategoryIconUrl("inconnue")).toBe("/produits/fork-and-knife-with-plate.webp");
   });
 
   it.each([

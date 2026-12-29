@@ -81,6 +81,9 @@ export default defineConfig([
       ],
     },
   },
+  // Fonctions trop ramifiées (C12-334) : aucune au-dessus de 40 chemins dans les services. Au-delà, sortir un morceau dans
+  // une fonction nommée du même fichier.
+  { files: ["src/lib/services/**/*.ts"], rules: { complexity: ["error", 40] } },
   // Scripts Node en CommonJS (serveur en grappe, contrôle de rendu après mise en ligne).
   { files: ["**/*.cjs", "deploy/**/*.js"], rules: { "@typescript-eslint/no-require-imports": "off" } },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "mobile/build/**", "public/**", "coverage/**"]),

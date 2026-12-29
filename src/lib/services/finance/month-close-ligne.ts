@@ -100,19 +100,70 @@ function counted(posed: number, days: readonly { date: string; part: string }[],
   return ` dont ${n.toString().replace(".", ",")} décompté${n.gte(2) ? "s" : ""}`;
 }
 
+type Heures = NonNullable<EmployeeMonth["r"]>;
+
+const absencesText = (r: Heures, unit: LeaveUnit) =>
+  Object.entries(r.absences)
+    .filter(([k]) => k !== "repos_hebdo")
+    .map(
+      ([k, n]) =>
+        `${absenceShort(k)} ${String(n).replace(".", ",")} j${k === "conge_paye" ? counted(n, r.absenceDates[k] ?? [], unit) : ""} (${absenceDays(r.absenceDates[k] ?? [])})`,
+    )
+    .join(" · ");
+
+function contractText(c: EmployeeMonth["own"][number]) {
+  const temps =
+    c.timeMeasure === "jours"
+      ? " forfait jours"
+      : c.weeklyHours
+        ? ` ${c.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h`
+        : "";
+  return `${contractKindLabel(c.kind)}${temps}`;
+}
+
+/** RH-05 : en cours de mois, la part encore à venir (planning) est dite à côté du total. */
+function hoursText(r: Heures) {
+  if (r.upcomingMin <= 0) return hh(r.workedMin);
+  if (r.upcomingMin < r.workedMin) return `${hh(r.workedMin)} (dont ${hh(r.upcomingMin)} à venir)`;
+  return `${hh(r.workedMin)} (à venir)`;
+}
+
+/** RH-02 : jours fériés travaillés (compensation HCR, 1er mai payé double) pour le cabinet. */
+const holidaysText = (r: Heures | undefined) =>
+  (r?.holidays ?? [])
+    .map((x) => {
+      const base = `${fr(x.date)} ${x.label} ${hh(x.minutes)}`;
+      if (x.eve) return `${base} (après minuit, service du ${fr(x.eve)})`;
+      return x.afterMidnight ? `${base} (dont ${hh(x.afterMidnight)} après minuit)` : base;
+    })
+    .join(" · ");
+
+/** Heures majorées : prévues au contrat (déjà dans le salaire mensuel) et au-delà, chacune dans sa colonne. */
+function extraHours(r: Heures | undefined) {
+  if (!r) return { comp10: "", comp25: "", contratMaj: "", sup10: "", sup20: "", sup50: "" };
+  return {
+    comp10: hh(r.split.comp10),
+    comp25: hh(r.split.comp25),
+    // RHP-01 (v0.596) : colonnes Sup. = au-delà de la durée du contrat ; la part prévue au contrat (déjà dans le salaire
+    // mensuel) va dans sa propre colonne, pour que la comptable ne la paie pas deux fois.
+    contratMaj: hh(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50),
+    sup10: hh(r.split.ot10 - r.contractOt.ot10),
+    sup20: hh(r.split.ot20 - r.contractOt.ot20),
+    sup50: hh(r.split.ot50 - r.contractOt.ot50),
+  };
+}
+
+function healthText({ atHome, current, myHealth }: EmployeeMonth) {
+  if (!atHome || !current || current.kind === "extra" || !isEmployment(current.kind)) return "";
+  if (!myHealth) return "Non renseignée";
+  if (myHealth.kind === "dispense") return `Dispense${myHealth.dispenseReason ? ` (${myHealth.dispenseReason})` : ""}`;
+  return `Adhésion${myHealth.employeeShare ? `, part salarié ${fmtAmount(myHealth.employeeShare)}` : ""}`;
+}
+
 /** Colonnes de la ligne. */
 export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boolean): Record<VariableKey, string> {
   const { first, last } = data;
-  const { r, own, mv, current, d, myBonuses, atHome, myTransport, myHealth, myPass, underContract } = m;
-  const absences = r
-    ? Object.entries(r.absences)
-        .filter(([k]) => k !== "repos_hebdo")
-        .map(
-          ([k, n]) =>
-            `${absenceShort(k)} ${String(n).replace(".", ",")} j${k === "conge_paye" ? counted(n, r.absenceDates[k] ?? [], data.p.cpUnit) : ""} (${absenceDays(r.absenceDates[k] ?? [])})`,
-        )
-        .join(" · ")
-    : "";
+  const { r, own, mv, current, d, myBonuses, myTransport, myPass, underContract } = m;
   // Semaines entières : embauché le 1er janvier, un vendredi, ses heures sont dans la semaine du 28 décembre. Sans mention,
   // la comptable lisait une ligne de décembre sans contrat ni date d'entrée (C02-119).
   const later = r && !current ? own.find((c) => c.startDate > last) : undefined;
@@ -126,43 +177,19 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
     .filter(Boolean)
     .join(" · ");
   return {
-    contrat: shown
-      ? `${contractKindLabel(shown.kind)}${shown.timeMeasure === "jours" ? " forfait jours" : shown.weeklyHours ? ` ${shown.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
-      : "",
+    contrat: shown ? contractText(shown) : "",
     mouvement,
-    // RH-05 : en cours de mois, la part encore à venir (planning) est dite à côté du total.
-    heures: r
-      ? r.upcomingMin > 0 && r.upcomingMin < r.workedMin
-        ? `${hh(r.workedMin)} (dont ${hh(r.upcomingMin)} à venir)`
-        : r.upcomingMin > 0
-          ? `${hh(r.workedMin)} (à venir)`
-          : hh(r.workedMin)
-      : underContract
-        ? "0"
-        : "",
+    heures: r ? hoursText(r) : underContract ? "0" : "",
     joursForfait: r?.dayRate
       ? `${daysOf(r.dayRate.halves)}${r.dayRate.upcoming ? ` (dont ${daysOf(r.dayRate.upcoming)} à venir)` : ""}`
       : "",
-    comp10: r ? hh(r.split.comp10) : "",
-    comp25: r ? hh(r.split.comp25) : "",
-    // RHP-01 (v0.596) : colonnes Sup. = au-delà de la durée du contrat ; la part prévue au contrat (déjà dans le salaire
-    // mensuel) va dans sa propre colonne, pour que la comptable ne la paie pas deux fois.
-    contratMaj: r ? hh(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50) : "",
-    sup10: r ? hh(r.split.ot10 - r.contractOt.ot10) : "",
-    sup20: r ? hh(r.split.ot20 - r.contractOt.ot20) : "",
-    sup50: r ? hh(r.split.ot50 - r.contractOt.ot50) : "",
+    ...extraHours(r),
     repos: r?.restMin ? hh(r.restMin) : "",
     // RH-02 : heures de 22 h à 7 h et jours fériés travaillés (compensation HCR, 1er mai payé double) pour le cabinet.
     nuit: r?.nightMin ? hh(r.nightMin) : "",
-    feries: (r?.holidays ?? [])
-      .map((x) => {
-        const base = `${fr(x.date)} ${x.label} ${hh(x.minutes)}`;
-        if (x.eve) return `${base} (après minuit, service du ${fr(x.eve)})`;
-        return x.afterMidnight ? `${base} (dont ${hh(x.afterMidnight)} après minuit)` : base;
-      })
-      .join(" · "),
+    feries: holidaysText(r),
     repas: r?.meals ? String(r.meals) : "",
-    absences,
+    absences: r ? absencesText(r, data.p.cpUnit) : "",
     injustifiees: r?.noShows ? String(r.noShows) : "",
     acompte: d?.acompte ? fmtCents(d.acompte) : "",
     saisie: d?.saisie ? fmtCents(d.saisie) : "",
@@ -177,13 +204,6 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
     ]
       .filter(Boolean)
       .join(" · "),
-    mutuelle:
-      !sensitive || !atHome || !current || current.kind === "extra" || !isEmployment(current.kind)
-        ? ""
-        : !myHealth
-          ? "Non renseignée"
-          : myHealth.kind === "dispense"
-            ? `Dispense${myHealth.dispenseReason ? ` (${myHealth.dispenseReason})` : ""}`
-            : `Adhésion${myHealth.employeeShare ? `, part salarié ${fmtAmount(myHealth.employeeShare)}` : ""}`,
+    mutuelle: sensitive ? healthText(m) : "",
   };
 }

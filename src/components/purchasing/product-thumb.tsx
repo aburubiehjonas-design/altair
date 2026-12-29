@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Package } from "lucide-react";
 
 /** Illustration de secours quand une photo ne s'affiche pas (fichier livré avec ALTAIR, jamais cassé). */
-const FALLBACK = "/produits/takeout-box.svg";
+const FALLBACK = "/produits/takeout-box.webp";
 
 export function ProductThumb({
   src: wanted,

@@ -110,6 +110,28 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
 const notCounted = (raw: string) =>
   /^(donnee manquante|non compte)?$/.test(normalizeLabel(raw)) && !/[^\s\-–—.a-zà-ÿ]/i.test(raw);
 
+/** Produit inconnu : créé si le fichier dit son nom et son unité, sinon à choisir par la personne. */
+function unknownProduct(r: InventoryFileRow, quantity: NonNullable<InventoryFileRow["quantity"]>) {
+  const unit = stockUnitOf(r.unit);
+  const made = unit && r.name && r.name.length >= 2 ? newProductFromCount(quantity, unit, r.price) : null;
+  const create = made && {
+    unit: made.unit,
+    category: guessCategory(r.category, r.name!),
+    priceHt: made.price,
+  };
+  return {
+    itemId: null,
+    itemName: null,
+    itemUnit: null,
+    quantity: made?.quantity ?? quantity,
+    status: create ? ("a_creer" as const) : ("non_reconnu" as const),
+    create,
+    note: made
+      ? made.note
+      : "Choisissez le produit, ou indiquez une unité (kg, L, pièce…) dans le fichier pour le créer.",
+  };
+}
+
 /** Produits préparés une fois, puis une ligne à la fois et dans l'ordre du fichier (les doublons en dépendent). */
 function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPreviewRow {
   const byRef = new Map<string, Item[]>(),
@@ -186,27 +208,7 @@ function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPrev
         quantity: null,
         status: notCounted(r.rawQuantity) ? ("non_compte" as const) : ("quantite_illisible" as const),
       };
-    if (!it) {
-      const unit = stockUnitOf(r.unit);
-      const made = unit && r.name && r.name.length >= 2 ? newProductFromCount(r.quantity, unit, r.price) : null;
-      const create = made && {
-        unit: made.unit,
-        category: guessCategory(r.category, r.name!),
-        priceHt: made.price,
-      };
-      return {
-        ...base,
-        itemId: null,
-        itemName: null,
-        itemUnit: null,
-        quantity: made?.quantity ?? r.quantity,
-        status: create ? ("a_creer" as const) : ("non_reconnu" as const),
-        create,
-        note: made
-          ? made.note
-          : "Choisissez le produit, ou indiquez une unité (kg, L, pièce…) dans le fichier pour le créer.",
-      };
-    }
+    if (!it) return { ...base, ...unknownProduct(r, r.quantity) };
     const conv = importedStock(it, r.quantity, r.unit);
     if (conv.quantity === null)
       return {

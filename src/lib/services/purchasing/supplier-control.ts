@@ -52,25 +52,8 @@ const tooManyPages = (note: { pages?: string[] }) => (note.pages?.length ?? 0) +
 
 /* ───────── Bon de livraison photographié ───────── */
 
-/**
- * Enregistre la photo (ou le PDF) du bon de livraison d'une commande et la fait lire automatiquement : lecture locale et
- * gratuite (OCR + règles) par défaut ; modèle Claude seulement si une clé Anthropic est active et sous son plafond mensuel
- * (option facultative). Une lecture qui échoue est conservée (statut « echec ») avec son motif.
- */
-export async function scanDeliveryNote(
-  ctx: AccessContext,
-  orderId: string,
-  bytes: Uint8Array,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-  /** Photo déjà redressée par l'écran : lue et enregistrée telle quelle. */
-  turned = false,
-  /** Page suivante du bon déjà lu : ses lignes s'ajoutent. Avant, elle le remplaçait et la 1re page passait en manquants. */
-  nextPage = false,
-) {
-  assertPermission(ctx, "purchases.manage");
-  const o = await loadOrder(ctx, orderId, dbx);
-  if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
+/** Commande en cours et fichier lisible, sinon refus expliqué ; rend le type du fichier. */
+function acceptedNote(o: Order, bytes: Uint8Array): DeliveryNoteMime {
   if (o.status === "draft" || o.status === "cancelled")
     throw new SupplierControlError("Le bon de livraison se lit sur une commande envoyée, confirmée ou reçue.");
   if (!bytes.length) throw new SupplierControlError("Fichier vide.");
@@ -80,10 +63,26 @@ export async function scanDeliveryNote(
     );
   const mime = sniffMime(bytes) as DeliveryNoteMime | null;
   if (!mime) throw new SupplierControlError("Photo au format JPEG, PNG ou WebP, ou PDF, seulement.");
-  const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
-  if (nextPage && (previous?.status !== "lu" || !previous.extracted))
-    throw new SupplierControlError("Photographiez d'abord la première page du bon.");
-  if (previous?.extracted && tooManyPages(previous.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
+  return mime;
+}
+
+type NoteReading = {
+  status: "lu" | "echec";
+  error: string | null;
+  extracted: (DeliveryNoteRead & { engine?: "ocr" | "ia"; pages?: string[] }) | null;
+  cost: string;
+  engine: "ocr" | "ia";
+};
+
+/** Lecture du bon : ne lève jamais d'erreur, un échec porte son motif. */
+async function readNote(
+  ctx: AccessContext,
+  o: Order,
+  bytes: Uint8Array,
+  mime: DeliveryNoteMime,
+  now: Date,
+  dbx: DB,
+): Promise<NoteReading> {
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -96,9 +95,9 @@ export async function scanDeliveryNote(
     !!c?.secretEnc && c.status === "connected" && new D(await aiMonthSpend(ctx.organizationId, now, dbx)).lt(cap);
   let engine: "ocr" | "ia" = useAi ? "ia" : "ocr";
 
-  let status: "lu" | "echec" = "lu",
+  let status: NoteReading["status"] = "lu",
     error: string | null = null,
-    extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia"; pages?: string[] }) | null,
+    extracted: NoteReading["extracted"] = null,
     cost = "0";
   const readLocally = async () => {
     const expected = await expectedLines(ctx, o, "commande", dbx);
@@ -140,6 +139,36 @@ export async function scanDeliveryNote(
     error = e instanceof AiProviderError || e instanceof OcrError ? e.message : "Erreur technique pendant la lecture.";
     if (!(e instanceof AiProviderError) && !(e instanceof OcrError)) console.error("[bon de livraison]", e);
   }
+  return { status, error, extracted, cost, engine };
+}
+
+/**
+ * Enregistre la photo (ou le PDF) du bon de livraison d'une commande et la fait lire automatiquement : lecture locale et
+ * gratuite (OCR + règles) par défaut ; modèle Claude seulement si une clé Anthropic est active et sous son plafond mensuel
+ * (option facultative). Une lecture qui échoue est conservée (statut « echec ») avec son motif.
+ */
+export async function scanDeliveryNote(
+  ctx: AccessContext,
+  orderId: string,
+  bytes: Uint8Array,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  /** Photo déjà redressée par l'écran : lue et enregistrée telle quelle. */
+  turned = false,
+  /** Page suivante du bon déjà lu : ses lignes s'ajoutent. Avant, elle le remplaçait et la 1re page passait en manquants. */
+  nextPage = false,
+) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
+  const mime = acceptedNote(o, bytes);
+  const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
+  if (nextPage && (previous?.status !== "lu" || !previous.extracted))
+    throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+  if (previous?.extracted && tooManyPages(previous.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
+  const read = await readNote(ctx, o, bytes, mime, now, dbx);
+  const { status, error, engine, cost } = read;
+  let extracted = read.extracted;
   // Photo prise de travers ou à l'envers : rien n'est enregistré, l'écran la redresse et la renvoie une seule fois.
   if (extracted && !extracted.lines.length && engine === "ocr" && !turned) {
     const turn = await photoTurn(bytes, mime);
