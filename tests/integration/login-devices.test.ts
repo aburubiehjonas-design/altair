@@ -46,9 +46,14 @@ const alerts = () =>
   db
     .select()
     .from(schema.notifications)
-    .where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "connexion_nouvel_appareil")));
+    .where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "connexion_nouvel_appareil")))
+    .orderBy(schema.notifications.createdAt);
 const mails = () =>
-  db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "connexion_nouvel_appareil"));
+  db
+    .select()
+    .from(schema.emailOutbox)
+    .where(eq(schema.emailOutbox.kind, "connexion_nouvel_appareil"))
+    .orderBy(schema.emailOutbox.createdAt);
 
 describe("alerte de connexion depuis un nouvel appareil", () => {
   it("nom lisible de l'appareil", () => {

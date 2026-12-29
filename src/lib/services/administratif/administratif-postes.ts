@@ -724,7 +724,7 @@ export async function sheetChoices(ctx: AccessContext, establishmentId: string, 
       ),
   ]);
   return {
-    teams: [...new Set([...teams.map((t) => t.team), ...DEFAULT_TEAMS])],
+    teams: [...new Set([...teams.map((t) => t.team).sort((a, b) => a.localeCompare(b, "fr")), ...DEFAULT_TEAMS])],
     positions: [...new Map(staff.map((x) => [positionKey(x.position), x.position])).values()],
   };
 }
