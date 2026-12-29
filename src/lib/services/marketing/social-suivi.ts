@@ -68,6 +68,7 @@ export function failedByPage(failed: readonly Pick<FailedPost, "id" | "networks"
     .filter((g) => g.posts.length > 0)
     .map(({ page, network, posts }) => ({
       count: posts.length,
+      ids: posts.map((p) => p.id),
       network: both ? network : null,
       href: posts.length === 1 ? `/reseaux-sociaux/${posts[0]!.id}` : `${page}?e=${establishmentId}#en-echec`,
     }));
