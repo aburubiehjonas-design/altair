@@ -10,6 +10,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { lotDuCode } from "@/lib/stock/gs1";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -128,7 +129,9 @@ export async function startSupplierRecall(
       const s = perSite(e.id);
       const preps = listeCourte(s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`));
       const lines = [
-        `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
+        phraseTapee(
+          `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}`,
+        ),
         // « Trouvé ici : 0 livraison, 0 étiquette… » se lisait comme une bonne nouvelle : le lot peut être là sans avoir été noté.
         s.receptions + s.labels + s.lots.length + s.preparations.length + s.imported === 0
           ? "Aucune trace de ce lot dans ALTAIR ici : vérifiez les réserves, les frigos et les congélateurs."
@@ -231,8 +234,8 @@ export async function startTiacSuspicion(
   const productions = labels.filter((l) => l.kind === "production");
   const sick = data.sickCount === null ? null : pluriel(data.sickCount, "malade signalé");
   const lines = [
-    `Repas du ${frDay(data.mealDate)} : ${data.dishes}.`,
-    `${sick ?? "Nombre de malades non renseigné"}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
+    `Repas du ${frDay(data.mealDate)} : ${phraseTapee(data.dishes)}`,
+    phraseTapee(`${sick ?? "Nombre de malades non renseigné"}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}`),
     witnesses.length
       ? `${pluriel(witnesses.length, "plat témoin", "plats témoins")} : ${listeCourte(witnesses.map((w) => `${w.productLabel} (${w.lotNumber})`))}.`
       : "Aucun plat témoin étiqueté dans ALTAIR pour ces jours.",

@@ -10,10 +10,19 @@ import { and, eq, isNull, asc, sql, inArray, lte, desc, isNotNull } from "drizzl
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { topicOf, WORKS_TOPIC, latestByTopic, proposedNextDue } from "@/lib/admin/registers";
-import { isSafetyTopic, openReworks, topicsOfDevices, SAFETY_TOPICS, retiredTopics } from "@/lib/admin/safety";
+import {
+  isSafetyTopic,
+  openReworks,
+  PREMISES_TOPICS,
+  topicsOfDevices,
+  SAFETY_TOPICS,
+  retiredTopics,
+} from "@/lib/admin/safety";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { addDays } from "@/lib/team/planning";
 import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { listRegister } from "@/lib/services/compliance/registers-lecture";
+import { movedSince } from "@/lib/services/compliance/demenagement";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { stopsToDeclare, stopsAfterAccidents } from "./administratif-declaration";
 import { siteTopicsOff, siteAnswers } from "./administratif-site";
@@ -87,6 +96,7 @@ export async function safetyRegister(
   });
   return {
     entries: shown,
+    moved: await controlsBeforeMove(ctx.organizationId, establishmentId, entries, today, dbx),
     due,
     // « Zone 2 » avant « Zone 10 », comme on les compte en faisant le tour du restaurant (C06-122).
     devices: devices.sort(
@@ -98,6 +108,32 @@ export async function safetyRegister(
     toDeclare: accidents && (await hasRh(ctx, dbx)) ? await declareReminders(ctx, establishmentId, today, dbx) : [],
     duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
   };
+}
+
+/** Un an après, chaque contrôle annuel a été refait dans les nouveaux locaux, ou bien il est rappelé. */
+const MOVE_DAYS = 365;
+/** Les nouveaux locaux se contrôlent avant l'ouverture, et la fiche se corrige souvent après. */
+const BEFORE_OPENING_DAYS = 30;
+
+/**
+ * Restaurant déménagé : contrôles des locaux (électricité, gaz, hotte…) dont la dernière ligne date de l'ancienne adresse. Ils
+ * s'affichaient « à jour » pour des installations que personne n'avait vues (C06-393). Trousse et défibrillateur ont suivi.
+ */
+async function controlsBeforeMove(
+  organizationId: string,
+  establishmentId: string,
+  entries: readonly { kind: string; topic: string; performedOn: string; cancelledAt: Date | null }[],
+  today: string,
+  dbx: DB,
+) {
+  const move = await movedSince(organizationId, establishmentId, null, dbx);
+  if (!move || move < addDays(today, -MOVE_DAYS)) return null;
+  const mine = entries.filter((e) => e.kind === "controle" && !e.cancelledAt);
+  const since = addDays(move, -BEFORE_OPENING_DAYS);
+  const topics = PREMISES_TOPICS.filter(
+    (t) => mine.some((e) => e.topic === t) && !mine.some((e) => e.topic === t && e.performedOn >= since),
+  );
+  return { on: move, controls: topics.map((t) => labelOf("controle", t)) };
 }
 
 /**

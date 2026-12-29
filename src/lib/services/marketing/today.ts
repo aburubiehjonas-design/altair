@@ -5,6 +5,7 @@
  * Chaque chiffre vient d'une donnée lue (avis Google enregistrés, relevé Performance de Google) ; absent = null
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
+import { googleNotes } from "@/lib/services/marketing/google-fiche";
 import { adsOverview } from "@/lib/services/marketing/ads";
 import { and, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -105,7 +106,7 @@ async function socialAutoAlerts(
     {
       tone: "warning",
       text: a.photos
-        ? "Instagram / Facebook : aucune photo, les publications automatiques ne se préparent plus."
+        ? "Instagram / Facebook : aucune photo de ce restaurant, les publications automatiques ne se préparent plus."
         : "Instagram / Facebook : les publications automatiques ne partent plus seules. Réglages à enregistrer de nouveau.",
       href: a.href,
     },
@@ -165,7 +166,7 @@ async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date,
   if (noPhoto)
     out.push({
       tone: "warning",
-      text: `Xiaohongshu : ${noPhoto === "aucune" ? "aucune photo dans Mes photos, rien ne se prépare" : "toutes vos photos ont servi, plus rien ne se prépare"}. Ajoutez-en.`,
+      text: `Xiaohongshu : ${noPhoto === "aucune" ? "aucune photo de ce restaurant dans Mes photos, rien ne se prépare" : "toutes vos photos ont servi, plus rien ne se prépare"}. Ajoutez-en.`,
       href: `/instagram/photos?e=${establishmentId}`,
     });
   return out;
@@ -240,7 +241,7 @@ async function reviewPart(ctx: AccessContext, establishmentId: string, today: st
   );
 
   const [all] = await dbx
-    .select({ n: sql<number>`count(*)::int`, avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text` })
+    .select({ n: sql<number>`count(*)::int` })
     .from(V)
     .where(scope);
   const [last90] = await dbx
@@ -639,9 +640,14 @@ async function todayAlerts(
 }
 
 /** Chiffres des avis affichés en haut de la page. */
-function reviewFigures(rv: Awaited<ReturnType<typeof reviewPart>> | null, googleOk: boolean) {
+function reviewFigures(
+  rv: Awaited<ReturnType<typeof reviewPart>> | null,
+  googleOk: boolean,
+  note: Awaited<ReturnType<typeof googleNotes>>[number] | undefined,
+) {
   return {
-    rating: rv?.all?.n ? { average: rv.all.avg, count: rv.all.n } : null,
+    /** Note de la fiche Google, pas la moyenne des seuls avis déjà lus (C21-290). */
+    rating: note ? { average: note.average, count: note.total, read: note.read } : null,
     rating90: rv?.last90?.n ? { average: rv.last90.avg, count: rv.last90.n } : null,
     // Sans fiche Google lue, « 0 avis » serait inventé (C12-301).
     newThisWeek: rv && (googleOk || rv.week?.n) ? (rv.week?.n ?? 0) : null,
@@ -704,7 +710,7 @@ export async function marketingToday(
   return {
     establishment: { id: est.id, name: est.name },
     reviews: reviewsOk,
-    ...reviewFigures(rv, googleOk),
+    ...reviewFigures(rv, googleOk, reviewsOk ? (await googleNotes(ctx, [est.id], dbx))[0] : undefined),
     trend,
     bookings,
     views,

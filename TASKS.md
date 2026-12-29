@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
+- [x] v0.3327.0 : aide, tours 201 à 203 (règles de janvier et février 2027, plastique, service compris).
 - [x] v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 - [x] v0.3314.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
 - [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.3291.0).
@@ -99,6 +100,7 @@
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
 - [x] v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
+- [x] v0.3326.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 193 à 195. Restaurant déménagé : document unique à relire (C06-392), contrôles à refaire (C06-393), adresse dans les registres (C06-394). Équipement remis en service : ancien rendez-vous oublié (C06-395).
 - [x] v0.3319.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).
 - [x] v0.3311.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
 - [x] v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
@@ -605,8 +607,9 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 137 et 138 (v0.3299) : comptes débranchés, expirés ou rebranchés sur un autre : publications, avis de paiement, biens, coefficient de charges, caisse, états affichés (C07-209 à C07-217).
 - [x] Audit 360°, chantier 07, Réglages, tours 139 et 140 (v0.3305) : aucun envoi ancien ou en masse après un réglage rallumé, un import ou une reconnexion : avis Google, avis de paiement, newsletter (C07-218 à C07-222).
 - [x] Audit 360°, chantier 07, Réglages, tours 141 et 142 (v0.3318) : un restaurant supprimé n'envoie plus rien (newsletter, bons en attente d'un nouvel essai, demandes de prix), rappel HACCP réglé quand tout est retiré (C07-223 à C07-226).
-- [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.23200) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
-- [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.23200) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
+- [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.3329) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
+- [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.3329) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
+- [x] Audit 360°, chantier 07, Réglages, tours 147 et 148 (v0.23700) : groupe de plusieurs restaurants : ceux sans aucune vente sont nommés dans les totaux (C07-231), changer de restaurant depuis une fiche ne mène plus à « page introuvable » (C07-232).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -1166,6 +1169,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 123 à 125 (v0.3332.0) : les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291).
 - [x] Audit 360°, chantier 21 Google, lots 121 et 122 (v0.3316.0) : une photo ou un avis qui nomme un autre restaurant du compte n'est plus publié seul ; essais à date fixe (C21-286, C21-287).
 - [x] Audit 360°, chantier 21 Google, lots 119 et 120 (v0.3302.0) : fiche marquée fermée sur Google, plus d'invitation à venir envoyée seule ; avis cités mieux choisis (C21-282 à C21-284).
 - [x] Audit 360°, chantier 21 Google, lot 118 (v0.3287.0) : moins d'alertes pour rien sur les compliments (CA21-12, CA21-14).

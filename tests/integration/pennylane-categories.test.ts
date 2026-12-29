@@ -172,7 +172,8 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     const audit = await db
       .select()
       .from(schema.auditLog)
-      .where(eq(schema.auditLog.action, "pennylane.category.spread"));
+      .where(eq(schema.auditLog.action, "pennylane.category.spread"))
+      .orderBy(schema.auditLog.createdAt);
     expect(audit.map((a) => [(a.before as { months: number }).months, (a.after as { months: number }).months])).toEqual(
       [
         [1, 3],

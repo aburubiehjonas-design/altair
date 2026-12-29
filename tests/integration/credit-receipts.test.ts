@@ -66,13 +66,14 @@ afterAll(async () => {
   await pool.end();
 });
 
-const newRequest = async (orderId: string | null = po) =>
+const newRequest = async (orderId: string | null = po, comment: string | null = null) =>
   (
     await createCreditRequest(A.ctx, {
       establishmentId: est,
       supplierId: sup,
       requestDate: "2026-11-22",
       purchaseOrderId: orderId,
+      comment,
       lines: [
         {
           itemId: saumon,
@@ -246,7 +247,7 @@ describe("Avoirs reçus (AV-01 à AV-04)", () => {
 
   it("même numéro d'avoir sur deux demandes du même fournisseur : signalé comme doublon possible", async () => {
     const a = await newRequest(),
-      b = await newRequest();
+      b = await newRequest(po, "Deuxième carton");
     await recordCreditReceipt(A.ctx, a, { creditNoteNumber: "AV-500", creditNoteDate: "2026-11-29", amountHt: "5" });
     await recordCreditReceipt(A.ctx, b, { creditNoteNumber: "AV 500", creditNoteDate: "2026-11-29", amountHt: "5" });
     const d = (await getCreditRequest(A.ctx, b))!;

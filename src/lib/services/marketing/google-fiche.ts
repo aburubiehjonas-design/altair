@@ -23,6 +23,7 @@ import {
   trendPct,
   type FicheTodo,
 } from "@/lib/reputation/fiche";
+import { ratingFromApi } from "@/lib/reputation/platforms";
 import {
   establishmentConnection,
   establishmentConnections,
@@ -78,6 +79,32 @@ function shownRating(g: GoogleEstConfig["rating"] | null, readCount: number, rea
     : readCount
       ? { average: readSum / readCount, total: readCount, source: "altair" as const, at: null }
       : null;
+}
+
+/**
+ * Note Google de chaque restaurant, la même sur tous les écrans (C21-290) : celle de Google tant qu'ALTAIR n'a pas lu tous
+ * les avis, sinon la moyenne exacte des avis lus. Un restaurant sans note ni avis Google n'est pas dans la liste.
+ */
+export async function googleNotes(ctx: AccessContext, ids: readonly string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  if (!ids.length) return [];
+  const linked = new Map(
+    (await establishmentConnections(ctx.organizationId, dbx)).filter(locationOf).map((c) => [c.establishmentId, c]),
+  );
+  const rows = await dbx
+    .select({ id: V.establishmentId, n: sql<number>`count(*)::int`, sum: sql<number>`sum(${V.rating})::int` })
+    .from(V)
+    .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, [...ids]), eq(V.source, "google")))
+    .groupBy(V.establishmentId);
+  const read = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const c = linked.get(id),
+      r = read.get(id);
+    const g = c ? (((c.publicConfig ?? {}) as GoogleEstConfig).rating ?? null) : null;
+    const x = shownRating(g, r?.n ?? 0, r?.sum ?? 0);
+    const average = x ? ratingFromApi(x.average) : null;
+    return x && average ? [{ id, average, total: x.total, read: r?.n ?? 0 }] : [];
+  });
 }
 
 export async function getGoogleFiche(

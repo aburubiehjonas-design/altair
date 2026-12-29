@@ -30,6 +30,7 @@ import {
   lateStarts,
   missingSales,
   salesHoles,
+  silentRestaurants,
   type LateSales,
   type SalesHole,
   type SalesStart,
@@ -37,6 +38,7 @@ import {
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getOperatingResult, goodsAndRevenue } from "@/lib/services/steering/reporting";
+import { booksOf } from "@/lib/services/steering/reporting-entrees";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
@@ -202,30 +204,36 @@ export async function salesToImport(
   });
 }
 
-/** Ventes en retard et trous au milieu des ventes (C19-128), lus ensemble. */
+/** Ventes en retard, trous au milieu des ventes (C19-128) et restaurants du groupe sans aucune vente (C07-231), lus ensemble. */
 export async function salesArrivals(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   today: string,
   dbx: DB = defaultDb,
-): Promise<{ late: LateSales[]; holes: SalesHole[] }> {
+): Promise<{ late: LateSales[]; holes: SalesHole[]; silent: string[] }> {
   const yesterday = addDays(today, -1);
   const to = period.to < yesterday ? period.to : yesterday;
-  if (to < period.from || !establishmentIds.length) return { late: [], holes: [] };
+  if (to < period.from || !establishmentIds.length) return { late: [], holes: [], silent: [] };
   // Au moins six semaines avant la période : jours de fermeture habituels et trou à cheval sur son premier jour.
   const window = {
     from: [addDays(to, -LATE_SALES_DAYS), addDays(period.from, -HABIT_DAYS)].sort()[0]!,
     to: yesterday,
   };
-  const [rows, noted] = await allFor(dbx, [
+  const [rows, noted, books] = await allFor(dbx, [
     () => dailyActuals(ctx, establishmentIds, window, dbx),
     () => enteredClosures(ctx, establishmentIds, { from: period.from, to }, dbx, true),
+    () => (establishmentIds.length > 1 ? booksOf(ctx, establishmentIds, dbx) : null),
   ]);
   const closed = { from: period.from, to };
+  // Chiffre d'affaires du comptable sur un mois de la période : ce restaurant a bien des ventes, sans fichier de caisse.
+  const booked = (books?.revenue ?? [])
+    .filter((b) => b.month >= period.from.slice(0, 7) && b.month <= to.slice(0, 7))
+    .flatMap((b) => [b.establishmentId, ...(b.sharedWith ?? [])]);
   return {
     late: missingSales(rows, establishmentIds, closed, noted),
     holes: salesHoles(rows, establishmentIds, closed, noted),
+    silent: silentRestaurants(rows, establishmentIds, new Set(booked)),
   };
 }
 
@@ -265,6 +273,59 @@ export async function firstSalesUnchecked(org: string, ids: readonly string[], d
     }),
   );
   return new Map(found.flatMap(([id, from]) => (from ? [[id, String(from)] as const] : [])));
+}
+
+/** Sans vente depuis plus longtemps, un restaurant qui vendait à cette saison l'an dernier est tenu pour arrêté. */
+const STOPPED_DAYS = 60;
+/** Au-delà, il n'a plus un seul jour de référence dans l'année passée. */
+const FORGOTTEN_DAYS = 400;
+/**
+ * Restaurants qui ne vendent plus (vendu, fermé, caisse plus reliée) avec leur dernière vente (C19-512). Fermé aussi à cette
+ * saison l'an dernier (un restaurant de plage) : il rouvrira, il garde sa prévision ; des couverts réservés sur la période
+ * disent la même chose. Interne : l'appelant a vérifié son droit et chaque établissement.
+ */
+export async function stoppedSalesUnchecked(
+  org: string,
+  ids: readonly string[],
+  day: string,
+  period: Period,
+  dbx: DB,
+): Promise<Map<string, string>> {
+  const e = schema.salesEntries,
+    r = schema.reservations;
+  const lastBefore = async (id: string, to: string) => {
+    const [x] = await dbx
+      .select({ d: max(e.businessDate) })
+      .from(e)
+      .where(and(eq(e.organizationId, org), eq(e.establishmentId, id), lte(e.businessDate, to)));
+    return x?.d ? String(x.d) : null;
+  };
+  const found = await allFor(
+    dbx,
+    ids.map((id) => async () => {
+      const last = await lastBefore(id, day);
+      if (!last || last >= addDays(day, -STOPPED_DAYS)) return [];
+      if (last >= addDays(day, -FORGOTTEN_DAYS)) {
+        const yearAgo = await lastBefore(id, addDays(day, -364));
+        if (!yearAgo || yearAgo < addDays(day, -364 - STOPPED_DAYS)) return [];
+      }
+      const [booked] = await dbx
+        .select({ id: r.id })
+        .from(r)
+        .where(
+          and(
+            eq(r.organizationId, org),
+            eq(r.establishmentId, id),
+            gte(r.day, period.from),
+            lte(r.day, period.to),
+            inArray(r.status, [...FORECAST_RESERVATION_STATUSES]),
+          ),
+        )
+        .limit(1);
+      return booked ? [] : [[id, last] as const];
+    }),
+  );
+  return new Map(found.flat());
 }
 
 /**
@@ -433,7 +494,7 @@ export async function profitability(
     getOrganization(ctx, dbx),
     getOperatingResult(ctx, establishmentIds, period, dbx),
     goodsAndRevenue(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
-    today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [] },
+    today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [], silent: [] },
   ]);
   const isDemo = org?.isDemo ?? false;
   return {

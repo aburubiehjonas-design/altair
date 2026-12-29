@@ -60,6 +60,7 @@ export async function bookingAttribution(
       )
       .groupBy(CL.placement),
   ]);
+  rows.sort((a, b) => b.n - a.n || a.source.localeCompare(b.source));
   const bySource = Object.fromEntries(rows.map((r) => [r.source, r.n]));
   return {
     from,

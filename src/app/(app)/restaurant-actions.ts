@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { backWithView, switchBack } from "@/lib/web/switch-back";
+import { backWithView, ficheDuRestaurant, switchBack } from "@/lib/web/switch-back";
 import { ESTABLISHMENT_COOKIE } from "@/lib/web/establishment-choice";
 import { switchOrganizationAction } from "./actions";
 import { asForm } from "@/lib/web/action-args";
@@ -36,5 +36,6 @@ export async function switchRestaurantAction(form: FormData) {
     maxAge: 60 * 60 * 24 * 365,
   });
   // L'adresse n'impose plus l'ancien établissement ; la période, l'onglet et le filtre affichés sont gardés.
-  redirect(backWithView(back, form.get("vue")));
+  const vue = form.get("vue");
+  redirect(ficheDuRestaurant(form.get("back"), vue, id) ?? backWithView(back, vue));
 }

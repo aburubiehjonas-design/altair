@@ -137,7 +137,8 @@ export async function saveOnlineSettings(
             eq(rs.establishmentId, d.establishmentId),
             eq(rs.active, true),
           ),
-        );
+        )
+        .orderBy(rs.firstTime);
       if (!active.length) throw new ReservationError("Réglez au moins un service avant d'ouvrir la page.");
       const open = active.filter((x) => x.slot === null && x.service === null).map((x) => x.name);
       if (open.length)

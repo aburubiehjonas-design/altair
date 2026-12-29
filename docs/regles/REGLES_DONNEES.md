@@ -295,6 +295,10 @@ lignes) n'en a pas besoin.
   personne vérifie chez l'éditeur avant de recommencer.
 - La liste des valeurs présentes dans une très grande table se lit de saut en saut dans un index (`db-cube.ts`), jamais par
   `SELECT DISTINCT` (C12-110).
+- Table de lignes qui grossit (lignes de commande, de facture) : l'isolation ajoute `organization_id` à chaque lecture. Un index sur
+  la société seule fait alors relire toutes les lignes du restaurant ; le mettre sur `(organization_id, <parent>)` (C12-343).
+- « Le dernier de chaque » (dernier passage, dernier relevé) : une ligne par élément avec `innerJoinLateral` et `limit 1`, jamais un
+  `DISTINCT ON` sur tout l'historique (`src/lib/db/dernier-passage.ts`, C12-342).
 
 ## 27. Une liste plafonnée (C12-111 à C12-113)
 
@@ -358,3 +362,14 @@ personne qui l'a demandé.
   `catch(() => null)`.
 - `sealSignedPdf` reçoit la preuve réelle (`proof`). Une nouvelle façon de signer ajoute sa phrase au certificat.
 - Une liste coupée faute de place garde les lignes les plus récentes et dit combien manquent.
+
+## 35. Aucun ordre promis sans ORDER BY (C12-346)
+
+PostgreSQL rend les lignes dans l'ordre qui l'arrange : un index ajouté, une ligne réécrite ou un nettoyage de table le change.
+
+- Une lecture dont la suite dépend de l'ordre (« la première », « la dernière », liste affichée, liste coupée, égalité de montant)
+  précise un ordre complet, jusqu'à une colonne qui départage (`created_at`, puis `id`).
+- Une liste coupée (« et 4 autres ») se trie avant la coupe : du plus grave au moins grave, sinon par nom.
+- Un `GROUP BY` ou un `SELECT DISTINCT` ne trie pas.
+- Après une migration qui ajoute ou retire un index : `scripts/essais-ordre-inverse.sh` rejoue les essais d'intégration avec ces
+  lectures rendues à l'envers. Pour un seul écran : `aLEnvers` (`tests/aides/ordre-inverse.ts`).

@@ -255,7 +255,10 @@ export async function invoiceBoard(
     .sort(
       (a, b) =>
         INVOICE_STATE_ORDER.indexOf(a.state) - INVOICE_STATE_ORDER.indexOf(b.state) ||
-        (b.date ?? "").localeCompare(a.date ?? ""),
+        (b.date ?? "").localeCompare(a.date ?? "") ||
+        (a.supplier ?? "").localeCompare(b.supplier ?? "", "fr") ||
+        (a.number ?? "").localeCompare(b.number ?? "", "fr", { numeric: true }) ||
+        a.id.localeCompare(b.id),
     );
   return { rows, truncated: board.truncated };
 }

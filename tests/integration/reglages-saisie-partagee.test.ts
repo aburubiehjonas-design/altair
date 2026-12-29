@@ -56,7 +56,8 @@ describe("C07-087 : durée de conservation réglée par deux personnes", () => {
     db
       .select()
       .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.entityId, plat), eq(schema.auditLog.action, "kitchen_label.shelf_life")));
+      .where(and(eq(schema.auditLog.entityId, plat), eq(schema.auditLog.action, "kitchen_label.shelf_life")))
+      .orderBy(schema.auditLog.createdAt);
 
   it("changer la consigne sur une page ancienne ne rallonge pas la durée raccourcie entre-temps", async () => {
     await saveShelfLife(A.ctx, { target: "recipe", id: plat, days: "5", storageNote: "" });

@@ -36,7 +36,7 @@ describe("changer de restaurant sans perdre ce qu'on regardait", () => {
   });
   it("sélecteur de l'en-tête : on reste sur la sous-page où l'on est", () => {
     expect(switchBack("/administratif/controles/caisse")).toBe("/administratif/controles/caisse");
-    expect(switchBack(`/maintenance/pannes/${ID}`)).toBe("/maintenance/pannes");
+    expect(switchBack(`/maintenance/pannes/${ID}`)).toBe("/administratif/pannes");
   });
   it("les pastilles de restaurant passent par RestaurantLink", () => {
     for (const f of ["app/(app)/rh/rh-shell.tsx", "components/ui/choix-restaurant.tsx"])

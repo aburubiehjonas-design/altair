@@ -168,6 +168,8 @@ export async function listReviews(
     selection: string | "all";
     filter?: ReviewFilter;
     source?: string;
+    /** Un seul site pour tout, chiffres compris (« ma note Google ») ; `source` ne trie que la liste. */
+    only?: string;
     theme?: string;
     /** Mots cherchés dans le nom du client, son avis et la réponse, accents et majuscules ignorés. */
     q?: string;
@@ -187,7 +189,11 @@ export async function listReviews(
   const isDemo = await orgIsDemo(ctx.organizationId, dbx);
   if (!ests.length)
     return { rows: [], total: 0, stats: reviewStats([], today), themes: themeStats([]), themeTrend: [], isDemo };
-  const scope = and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests));
+  const scope = and(
+    eq(V.organizationId, ctx.organizationId),
+    inArray(V.establishmentId, ests),
+    opts.only ? eq(V.source, opts.only) : undefined,
+  );
   const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
   const [light, yearTexts] =
     opts.statistics === false
