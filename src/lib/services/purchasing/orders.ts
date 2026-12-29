@@ -16,6 +16,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, Money, deliveryFee, allocate, formatEUR } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
@@ -81,6 +82,8 @@ export async function createOrder(
     );
   if (!sup) throw new OrderError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
+    if (!(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.supplierId)))
+      throw new OrderError("Fournisseur introuvable.", { code: "introuvable" });
     const [row] = await tx
       .insert(schema.purchaseOrders)
       .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })

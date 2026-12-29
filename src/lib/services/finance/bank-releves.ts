@@ -85,8 +85,12 @@ export async function importStatement(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "bank.manage");
-  const account = await loadAccount(ctx, input.accountId, dbx);
-  if (account.archivedAt) throw new BankError("Compte archivé : réactivez-le pour importer.");
+  const importable = async (lu: DB) => {
+    const a = await loadAccount(ctx, input.accountId, lu);
+    if (a.archivedAt) throw new BankError("Compte archivé : réactivez-le pour importer.");
+    return a;
+  };
+  const { id: accountId } = await importable(dbx);
   const parsed = parseStatement(input.fileName, input.content);
   if (!parsed.rows.length)
     return {
@@ -98,7 +102,9 @@ export async function importStatement(
   const rules = await listRules(ctx, dbx);
   return dbx.transaction(async (tx) => {
     // Un relevé à la fois par compte : le CSV et l'OFX du même mois, envoyés ensemble, ne se voyaient pas (C19-508).
-    await unSeulGeste(tx, `releve:${account.id}`);
+    await unSeulGeste(tx, `releve:${accountId}`);
+    // Relu : supprimé pendant ce temps, le compte donnait « Erreur technique » (C12-372).
+    const account = await importable(tx);
     const [imp] = await tx
       .insert(schema.bankImports)
       .values({
@@ -364,8 +370,11 @@ export async function deleteImport(ctx: AccessContext, importId: string, dbx: DB
 /** Supprime un compte bancaire, ses relevés et toutes ses opérations (confirmation demandée dans l'écran). */
 export async function deleteAccount(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
-  const a = await loadAccount(ctx, id, dbx);
+  await loadAccount(ctx, id, dbx);
   return dbx.transaction(async (tx) => {
+    // Un relevé en cours d'import se termine d'abord : ses opérations partent aussi, au lieu de bloquer la suppression (C12-372).
+    await unSeulGeste(tx, `releve:${id}`);
+    const a = await loadAccount(ctx, id, tx);
     const r = await dropTransactions(tx, ctx, eq(schema.bankTransactions.accountId, id));
     const imports = await tx
       .delete(schema.bankImports)

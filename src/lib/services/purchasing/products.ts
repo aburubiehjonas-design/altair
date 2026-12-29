@@ -1,6 +1,7 @@
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { moveRecipeDosesUnchecked } from "./recipe-doses";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { familyKey } from "@/lib/purchasing/product-images";
@@ -48,6 +49,8 @@ export async function createProduct(ctx: AccessContext, input: ProductInput, dbx
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
   try {
     return await dbx.transaction(async (tx) => {
+      if (data.defaultSupplierId && !(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.defaultSupplierId)))
+        throw new ProductError("Fournisseur introuvable.", { code: "introuvable" });
       const [row] = await tx
         .insert(schema.purchaseItems)
         .values({
@@ -199,6 +202,8 @@ export async function updateProduct(
     (before.catalogPriceHt === null || !new D(before.catalogPriceHt).eq(data.catalogPriceHt!));
   try {
     return await dbx.transaction(async (tx) => {
+      if (data.defaultSupplierId && !(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.defaultSupplierId)))
+        throw new ProductError("Fournisseur introuvable.", { code: "introuvable" });
       const [tenu] = await tx
         .select({ unit: schema.purchaseItems.unit })
         .from(schema.purchaseItems)
