@@ -1496,6 +1496,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Vous pouvez refuser une monnaie étrangère : proposez la carte. ALTAIR compte seulement en euros.",
   },
   {
+    // Service-Public, démission du salarié : préavis non fait. Tour 208.
+    words: [],
+    gerant: true,
+    when: (asked) => / (?:parti|partie|quitte|demissionne|s en va) .*\bsan .*\bpreavi /.test(asked),
+    text: "Vous ne payez pas les jours de préavis non faits, et vous pouvez demander au conseil de prud'hommes une somme égale à ces jours. Remettez-lui quand même son certificat de travail, son solde et son attestation. Des clés gardées ? Réclamez-les par lettre recommandée. Notez son départ dans sa fiche.",
+    guide: "enregistrer-un-depart",
+  },
+  {
     words: ["perdu la clé", "perdu les clés", "clés du restaurant", "clé de la réserve", "double des clés"],
     text: "ALTAIR ne suit pas les clés. Clé perdue ? Prévenez votre responsable, changez la serrure s'il y a un risque, et vérifiez ce que demande votre assurance.",
   },
@@ -1541,7 +1549,18 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["sms", "texto"],
-    unless: ["ne veut plus", "veut plus", "ne plus recevoir", "désinscrire", "réparateur", "dépanneur", "fournisseur"],
+    unless: [
+      "arrêt de travail",
+      "malade",
+      "m'a envoyé",
+      "ne veut plus",
+      "veut plus",
+      "ne plus recevoir",
+      "désinscrire",
+      "réparateur",
+      "dépanneur",
+      "fournisseur",
+    ],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
@@ -4134,7 +4153,7 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
-  let hits = search(written, guides, limit, answers);
+  let hits = twoQuestions(written, guides, limit, answers) ?? search(written, guides, limit, answers);
   // Rien trouvé, et des mots mal écrits : les guides se cherchent aussi avec la question relue.
   if (hits.offTopic && !hits.missing) {
     const heard = heardQuestion(written);
@@ -4149,6 +4168,35 @@ export function searchHelp(
     guides: list,
     sure: Math.min(list.length, known.length + (hits.sure ?? hits.guides.length)),
     terms: hits.terms,
+    missing: null,
+    unknown: [],
+  };
+}
+
+/**
+ * « Comment ajouter un frigo et comment imprimer une étiquette » : deux questions en une. Le premier guide de chacune, puis
+ * leurs voisins (tour 207). Rien si l'une des deux a sa propre réponse, n'est pas sûre ou mène au même guide.
+ */
+const ET_AUSSI =
+  /[,.?!;]? +(?:et|puis) +(?:aussi +|en plus +|apr[eè]s +)?(?=(?:comment|o[uù]|combien) |(?:envoyer|imprimer|faire|ajouter|changer|voir|commander|supprimer|modifier|poser|demander) )|[.?!;] +(?=(?:et +)?(?:comment|o[uù]|combien) )/i;
+function twoQuestions(
+  written: string,
+  guides: readonly HelpGuide[],
+  limit: number,
+  answers: readonly Answer[],
+): HelpHits | null {
+  const parts = written.split(ET_AUSSI).map((p) => p.trim());
+  if (parts.length !== 2 || parts.some((p) => p.split(/\s+/).length < 3)) return null;
+  if (missingFor(` ${searchKey(enToutesLettres(written))} `, answers)) return null;
+  const [a, b] = parts.map((p) => search(p, guides, limit, answers));
+  if ([a!, b!].some((h) => h.missing || h.defined || !h.guides.length)) return null;
+  const first = [a!.guides[0]!, b!.guides[0]!];
+  if (first[0] === first[1]) return null;
+  const rest = [...a!.guides.slice(1, 3), ...b!.guides.slice(1, 3)].filter((g) => !first.includes(g));
+  return {
+    guides: [...new Set([...first, ...rest])].slice(0, limit),
+    sure: 2,
+    terms: [],
     missing: null,
     unknown: [],
   };

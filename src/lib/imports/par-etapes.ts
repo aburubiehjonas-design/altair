@@ -16,8 +16,8 @@ export function dUnTrait<T>(lecture: Etapes<T>): T {
   }
 }
 
-export async function parEtapes<T>(lecture: Etapes<T>): Promise<T> {
-  const souffle = souffleur();
+export async function parEtapes<T>(lecture: Etapes<T>, pause?: number): Promise<T> {
+  const souffle = souffleur(pause);
   for (;;) {
     const pas = lecture.next();
     if (pas.done) return pas.value;

@@ -21,7 +21,7 @@ import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/p
 import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
-import { OcrError, ocrBest, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
+import { OcrError, ocrBestOfAll, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { asForm } from "@/lib/web/action-args";
@@ -67,9 +67,11 @@ export type PreviewRow = {
 export type PriceImportState =
   | { status: "idle" }
   /** `turn` : photo prise de travers, à redresser d'autant de degrés avant de la relire. */
-  | { status: "error"; message: string; turn?: 90 | 180 | 270 }
+  | { status: "error"; message: string; turn?: 90 | 180 | 270; readText?: string }
   | {
       status: "preview";
+      /** Photo ou PDF : texte déjà lu. L'écran le renvoie avec le même fichier, qui n'est pas relu (C10-157). */
+      readText?: string;
       supplierId: string;
       supplierName: string | null;
       fileName: string;
@@ -97,6 +99,15 @@ const accountsOf = (f: FormData) => [
       .filter((x) => /^[0-9a-f-]{36}$/i.test(x)),
   ),
 ];
+
+/** Texte rendu à l'écran puis repris au plus : un tarif de trois pages en compte quelques dizaines de milliers de signes. */
+const MAX_READ_TEXT = 200_000;
+/** Texte d'une photo ou d'un PDF : celui de la lecture précédente du même fichier, sinon une lecture complète (plusieurs secondes). */
+async function scanText(f: FormData, file: File, mime: OcrMime): Promise<string> {
+  // Un formulaire envoie ses retours à la ligne en CR LF.
+  const known = String(f.get("readText") ?? "").replace(/\r\n/g, "\n");
+  return known && known.length <= MAX_READ_TEXT ? known : ocrBestOfAll(await octetsRecus(file), mime, priceCount);
+}
 
 const fail = (e: unknown, scope: string): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
@@ -129,9 +140,9 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   if (!isCalendarDay(effectiveDate))
     return { status: "error", message: "Date d'application incomplète : choisissez le jour, le mois et l'année." };
   try {
-    const bytes = await octetsRecus(file);
-    const text = mime ? await ocrBest(bytes, mime, priceCount, Infinity) : null;
-    const table = mime ? null : readPriceFile(file.name, bytes);
+    const text = mime ? await scanText(f, file, mime) : null;
+    const readText = text && text.length <= MAX_READ_TEXT ? { readText: text } : {};
+    const table = mime ? null : readPriceFile(file.name, await octetsRecus(file));
     const col = Number(f.get("priceColumn") ?? 0);
     let list: PriceList;
     try {
@@ -141,7 +152,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
           : table!.list();
     } catch (e) {
       // Rien de lisible sur une photo : elle est peut-être couchée ou à l'envers. L'écran la redresse et la relit une fois.
-      const turn = e instanceof PriceListError && mime ? await photoTurn(bytes, mime) : null;
+      const turn = e instanceof PriceListError && mime ? await photoTurn(await octetsRecus(file), mime) : null;
       if (turn) return { status: "error", message: fail(e, "tarifs"), turn };
       throw e;
     }
@@ -152,7 +163,8 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
         file.name,
         text ?? table!.text,
       );
-      if (!found) return { status: "error", message: "Fournisseur non reconnu : choisissez-le dans la liste." };
+      if (!found)
+        return { status: "error", message: "Fournisseur non reconnu : choisissez-le dans la liste.", ...readText };
       supplierId = found.id;
       supplierName = found.name;
     }
@@ -174,6 +186,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
     const places = new Map(list.rows.map((r) => [r.line, r.place]));
     return {
       status: "preview",
+      ...readText,
       supplierId,
       supplierName,
       fileName: file.name,
