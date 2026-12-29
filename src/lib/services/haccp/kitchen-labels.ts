@@ -28,15 +28,13 @@ import {
   THAWED_MAX_DAYS,
   THAW_STORAGE,
   allergensToCheck,
-  buildComposition,
   formatLotNumber,
   labelDlc,
   lotPrefix,
-  type CompositionItem,
-  type CompositionRecipe,
   type KitchenLabelKind,
   type LabelFormat,
 } from "@/lib/haccp/kitchen-labels";
+import { buildComposition, type CompositionItem, type CompositionRecipe } from "@/lib/haccp/composition";
 import type { LabelPrint } from "@/lib/haccp/label-pdf";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "@/lib/services/core/audit";

@@ -18,10 +18,13 @@ function phone(today = "2026-12-23T17:00:00Z") {
   }
   const store = new Map<string, Response>();
   const abs = (k: unknown) => new URL(typeof k === "string" ? k : (k as { url: string }).url, ORIGIN).href;
-  const fetchFake = async (r: unknown) => {
+  const fetchFake = async (r: unknown, opts?: { signal?: AbortSignal }) => {
     const url = abs(r);
     if (net.state === "coupé") throw new TypeError("Failed to fetch");
-    if (net.state === "muet") return new Promise<Response>(() => {});
+    if (net.state === "muet")
+      return new Promise<Response>((_, ko) =>
+        opts?.signal?.addEventListener("abort", () => ko(new DOMException("coupé", "AbortError"))),
+      );
     const punchOff = net.noPhone && new URL(url).pathname === "/mon-planning/pointer";
     const landed = net.loggedOut ? `${ORIGIN}/login` : punchOff ? `${ORIGIN}/mon-planning` : url;
     const u = new URL(url);
@@ -75,12 +78,30 @@ function phone(today = "2026-12-23T17:00:00Z") {
     const res = await out!;
     return { status: res.status, text: await res.text() };
   };
+  /** Lien touché dans l'appli ; `null` : la demande attend toujours. */
+  const link = async (path: string, from: string) => {
+    let out: Promise<Response> | undefined;
+    on.fetch![0]!({
+      request: {
+        method: "GET",
+        mode: "cors",
+        url: `${ORIGIN}${path}${path.includes("?") ? "&" : "?"}_rsc=1a2b`,
+        headers: new Headers({ RSC: "1" }),
+        referrer: ORIGIN + from,
+      },
+      respondWith: (r: Promise<Response>) => (out = r),
+      waitUntil: () => {},
+    });
+    if (!out) return "réseau";
+    const res = await Promise.race([out, new Promise<null>((ok) => setTimeout(() => ok(null), 60))]);
+    return res && (res.type === "error" ? "échec" : "réponse");
+  };
   const fromCopy = async (id: string) => {
     let answer: unknown;
     await send("copie-gardee", { source: { id }, ports: [{ postMessage: (v: unknown) => (answer = v) }] });
     return answer;
   };
-  return { net, clock, store, open, fromCopy, keep: () => send("garder-planning") };
+  return { net, clock, store, open, link, fromCopy, keep: () => send("garder-planning") };
 }
 
 describe("service worker : planning du salarié sans réseau", () => {
@@ -120,6 +141,20 @@ describe("service worker : planning du salarié sans réseau", () => {
     expect((await p.open("/planning", "copie")).text).toContain("Lou /mon-planning");
     expect(await p.fromCopy("copie")).toBe(true);
     expect(await p.fromCopy("directe")).toBe(false);
+  });
+
+  it("Wi-Fi sans internet, lien vers un écran gardé : l'attente s'arrête et la copie s'ouvre (tour 198)", async () => {
+    const p = phone();
+    await p.keep();
+    expect(await p.link("/mon-planning?date=2026-12-28", "/mon-planning")).toBe("réponse");
+    p.net.state = "muet";
+    expect(await p.link("/mon-planning?date=2026-12-28", "/mon-planning")).toBe("échec");
+    expect(await p.link("/mon-planning", "/mon-planning/heures")).toBe("échec");
+    expect(await p.link("/mon-planning/pointer", "/mon-planning")).toBe("échec");
+    // Semaine non gardée, ou même écran relu en arrière-plan : la page affichée reste en place.
+    expect(await p.link("/mon-planning?date=2027-02-01", "/mon-planning")).toBeNull();
+    expect(await p.link("/mon-planning/pointer", "/mon-planning/pointer")).toBeNull();
+    expect(await p.link("/mon-planning/heures", "/mon-planning")).toBe("réseau");
   });
 
   it("une page qui a besoin de réseau propose le planning gardé, seulement s'il existe", async () => {

@@ -350,6 +350,64 @@ async function annuaire(e: Echange, sites: Site[], metier: ReturnType<typeof met
   };
 }
 
+const NETTOYAGE_DE_HOTTE =
+  "Le nettoyage de la hotte et de ses conduits se fait au moins une fois par an, par un professionnel.";
+
+/** Le dernier nettoyage écrit au registre, restaurant par restaurant ; null quand la personne ne peut pas l'ouvrir. */
+async function hottesDuRegistre(e: Echange, sites: Site[]): Promise<{ name: string; on: string | null }[] | null> {
+  if (!hasPermission(e.ctx, "compliance.view")) return null;
+  return Promise.all(
+    sites.map(async (s) => ({
+      name: s.name,
+      on: (await safetyRegister(e.ctx, s.id, e.today)).due.find((d) => d.topic === "hotte")?.last?.performedOn ?? null,
+    })),
+  );
+}
+
+/** Aucun entretien sur la fiche : la date du registre, ou le dire. « La hotte est aux normes ? » restait incompris (C06-464). */
+async function hotteAuRegistre(e: Echange, sites: Site[]): Promise<Lu> {
+  const titre = "Entretien de la hotte";
+  const lus = await hottesDuRegistre(e, sites);
+  // Le registre fermé à cette personne : on le dit, sans affirmer que rien n'est noté (C06-466).
+  if (!lus)
+    return {
+      titre,
+      texte:
+        "Je ne peux pas le dire : la fiche de la hotte ne porte aucun entretien, et votre compte n'ouvre pas le registre de sécurité. Demandez à la direction.",
+      certitude: "absente",
+      aSavoir: [NETTOYAGE_DE_HOTTE],
+    };
+  const liens = [{ href: "/administratif/securite", label: "Ouvrir le registre de sécurité" }];
+  const dates = lus.filter((x) => x.on);
+  if (!dates.length)
+    return {
+      titre,
+      texte: "Aucun entretien de hotte n'est noté : je ne peux pas dire si elle est à jour.",
+      certitude: "absente",
+      aSavoir: [NETTOYAGE_DE_HOTTE],
+      liens,
+    };
+  const lignes = lus.map(
+    (x) =>
+      `${lus.length > 1 ? `${x.name} : ` : ""}${x.on ? `dernier nettoyage le ${fr(x.on)}` : "aucun nettoyage noté"}`,
+  );
+  return {
+    titre,
+    texte: `Au registre de sécurité, ${lignes.join(" ; ")}. Seul le rapport du professionnel dit si elle est conforme.`,
+    ...(dates.length < lus.length ? { certitude: "partielle" as const } : {}),
+    liens,
+  };
+}
+
+/** Les restaurants sans entretien sur une fiche : leur date au registre, ou rien de noté (C06-466). */
+async function autresHottes(e: Echange, sites: Site[]): Promise<string[]> {
+  if (!sites.length) return [];
+  const lus = await hottesDuRegistre(e, sites);
+  return lus
+    ? lus.map((x) => `${x.name} : ${x.on ? `nettoyage au registre le ${fr(x.on)}` : "aucun entretien de hotte noté"}.`)
+    : [`Rien sur la fiche de la hotte pour ${sites.map((s) => s.name).join(", ")}.`];
+}
+
 /** Le dégraissage noté sur la fiche de chaque hotte, quand il est plus récent que la ligne du registre de sécurité. */
 async function hotte(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
   const lues = await db
@@ -375,7 +433,7 @@ async function hotte(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
       ),
     )
     .orderBy(V.equipmentId, desc(V.performedOn), desc(V.createdAt));
-  if (!lues.length) return null;
+  if (!lues.length) return /(?<= |^)a jour(?= |$)/.test(t) ? await hotteAuRegistre(e, sites) : null;
   // Le registre sait répondre et il est au moins aussi récent : sa réponse dit aussi l'état du contrôle.
   if (hasPermission(e.ctx, "compliance.view") && controlesDemandes(t)) {
     const registres = await Promise.all(
@@ -412,7 +470,13 @@ async function hotte(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
           },
         }
       : { liens: [FICHE(x.id)] }),
-    aSavoir: ["Je lis les passages notés sur la fiche de la hotte."],
+    aSavoir: [
+      "Je lis les passages notés sur la fiche de la hotte.",
+      ...(await autresHottes(
+        e,
+        sites.filter((s) => !lues.some((y) => y.site === s.id)),
+      )),
+    ],
   };
 }
 

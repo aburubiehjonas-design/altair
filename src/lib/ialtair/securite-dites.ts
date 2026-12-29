@@ -153,6 +153,20 @@ const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: stri
     mots("va|doit|prochaine?|demain"),
     "dernier controle electrique",
   ],
+  // « Le médecin du travail doit passer quand ? » restait sans réponse (C06-452).
+  [
+    mots(
+      "medecin du travail (?:\\w+ ){0,4}(?:quand|bientot)|(?:quand|qui) (?:\\w+ ){0,5}(?:medecin du travail|visites? chez le medecin)|prochaine?s? (?:\\w+ ){0,3}medecin du travail",
+    ),
+    mots("declar\\w*|refus\\w*|inapt\\w*|appel\\w*|telephone|numero|paie|paye|arret|duerp|document unique"),
+    "visites medicales a prevoir",
+  ],
+  // « La hotte est aux normes ? » : ses dates notées, seule réponse que le registre peut donner (C06-456).
+  [
+    mots("hottes? (?:\\w+ ){0,3}(?:aux? normes?|conformes?|en regle)"),
+    mots("faut|doit|combien|c est quoi|quelles?|comment"),
+    "la hotte est a jour",
+  ],
 ];
 
 /** La question entière que ces mots veulent dire, ou `null` si elle se lit déjà seule. */

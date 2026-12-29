@@ -347,6 +347,8 @@ export interface SignatureCandidate {
   name: string;
   email: string | null;
   canSign: boolean;
+  /** Le blocage se règle dans l'onglet « Accès » de sa fiche. */
+  accessToFix: boolean;
   reason: string | null;
   /** Sorti des effectifs : plus d'accès, son relevé d'heures se signe par e-mail (tour 189). */ left: boolean;
   state: SignatureState;
@@ -391,7 +393,7 @@ export async function signatureCandidates(
     const reason = e.archivedAt
       ? "salarié sorti"
       : !e.userId
-        ? "accès à Mon espace pas encore ouvert"
+        ? "accès pas encore ouvert"
         : !reachable.has(e.id)
           ? "son accès n'ouvre pas Mon planning"
           : null;
@@ -400,6 +402,7 @@ export async function signatureCandidates(
       name: `${e.firstName} ${e.lastName}`.trim(),
       email: e.email ?? null,
       canSign: !reason,
+      accessToFix: !!reason && !e.archivedAt,
       reason,
       left: !!e.archivedAt,
       state: await stateFor(ctx, e.id, period, start, end, dbx, contentOf, rows),

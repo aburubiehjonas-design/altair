@@ -21,6 +21,14 @@ export type Refused = Queued & { name: string; reason: string };
 export const sameQueued = (a: Queued, b: Queued) =>
   a.establishmentId === b.establishmentId && a.employeeId === b.employeeId && a.kind === b.kind && a.at === b.at;
 
+/** Une longue coupure peut faire refuser des dizaines de pointages d'un coup : la borne n'en oublie aucun (50 au plus avant le tour 25). */
+export const REFUSED_KEPT = 1000;
+/** Refus déjà notés et nouveaux, sans doublon, dans l'ordre des heures : le responsable les saisit jour par jour. */
+export function addRefused(before: readonly Refused[], added: readonly Refused[]): Refused[] {
+  const fresh = added.filter((a) => !before.some((b) => sameQueued(a, b)));
+  return [...before, ...fresh].sort((a, b) => a.at.localeCompare(b.at)).slice(-REFUSED_KEPT);
+}
+
 /** « arrivée gardée », « départ gardé »… : le genre suit le mot. */
 export const KEPT_TEXT: Record<ClockKind, string> = {
   in: "arrivée gardée sur la tablette. Elle partira",

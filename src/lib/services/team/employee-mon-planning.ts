@@ -1,6 +1,6 @@
 import { ordreNom } from "@/lib/db/contient";
 import { trouveMots } from "@/lib/format/sans-accent";
-import { changedDays, weekLines } from "@/lib/team/planning-notices";
+import { changedDays, keptAbsences, weekLines } from "@/lib/team/planning-notices";
 import { and, eq, gte, lte, ne, or, inArray, isNotNull, asc, desc, sql, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -292,6 +292,95 @@ async function weekHolidays(establishmentId: string, days: string[], dbx: DB): P
   );
 }
 
+type MyWeek = Awaited<ReturnType<typeof publishedWeek>>;
+type AwayShift = Awaited<ReturnType<typeof myAwayShifts>>[number];
+
+/**
+ * SES jours changés (v0.395) : dernière alerte reçue, et changements pas encore signalés (l'alerte part 10 min après). Chaque
+ * restaurant où il travaille envoie la sienne : l'horaire changé d'un service en prêt sonnait sans se voir ici (tour 192).
+ */
+async function myChangedDays(
+  ctx: AccessContext,
+  w: MyWeek,
+  o: {
+    others: AwayShift[];
+    absences: { date: string; kind: string; part: string }[];
+    homes: ReadonlyMap<string, string>;
+  },
+  dbx: DB,
+): Promise<{ at: Date; days: string[] } | null> {
+  const N = schema.planningNotices,
+    W = schema.planningWeeks;
+  const notices = await dbx
+    .select({
+      est: N.establishmentId,
+      lines: N.lines,
+      changedDays: N.changedDays,
+      notifiedAt: N.notifiedAt,
+      changedAt: W.changedAt,
+    })
+    .from(N)
+    .innerJoin(W, and(eq(W.establishmentId, N.establishmentId), eq(W.weekStart, N.weekStart), isNotNull(W.publishedAt)))
+    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.employeeId, w.me.id), eq(N.weekStart, w.monday)));
+  const own = w.people.find((p) => p.isMe)?.shifts ?? [];
+  let at: Date | null = null;
+  const days = new Set<string>();
+  for (const n of notices) {
+    const here = n.est === w.me.establishmentId;
+    if (here && !w.published) continue;
+    const now = here
+      ? weekLines(w.monday, own, o.absences)
+      : weekLines(
+          w.monday,
+          o.others.filter((s) => s.establishmentId === n.est),
+          keptAbsences(o.absences, n.lines, (d) => o.homes.get(d) === n.est),
+        );
+    const live = changedDays(n.lines, now);
+    const mine = [...n.changedDays, ...live];
+    if (!mine.length) continue;
+    for (const d of mine) days.add(d);
+    const when = live.length && n.changedAt ? n.changedAt : n.notifiedAt;
+    if (!at || when > at) at = when;
+  }
+  return at ? { at, days: [...days].sort() } : null;
+}
+
+/**
+ * Notes du jour (tour 192) : celle du restaurant où il travaille ce jour-là. En prêt, il lisait la note de son restaurant
+ * habituel, jamais celle de l'endroit où il allait. Un jour sans service garde la note de son restaurant.
+ */
+async function myNotes(
+  ctx: AccessContext,
+  w: MyWeek,
+  o: { mine: { date: string }[]; others: AwayShift[]; homes: ReadonlyMap<string, string> },
+  dbx: DB,
+): Promise<Record<string, string>> {
+  const awayDays = new Set(o.others.map((s) => s.date));
+  const here = (d: string) =>
+    o.mine.some((s) => s.date === d) || (!awayDays.has(d) && o.homes.get(d) === w.me.establishmentId);
+  const notes = Object.fromEntries(Object.entries(w.notes).filter(([d]) => here(d)));
+  if (!o.others.length) return notes;
+  const D = schema.planningDayNotes;
+  const rows = await dbx
+    .select({ est: D.establishmentId, date: D.date, text: D.text })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, ctx.organizationId),
+        inArray(D.establishmentId, [...new Set(o.others.map((s) => s.establishmentId))]),
+        inArray(D.date, [...awayDays]),
+      ),
+    );
+  for (const r of rows) {
+    const s = o.others.find((x) => x.establishmentId === r.est && x.date === r.date);
+    if (!s) continue;
+    const before = notes[r.date];
+    // Deux restaurants le même jour : chaque note dit d'où elle vient.
+    notes[r.date] = before ? `${before} · ${s.place} : ${r.text}` : r.text;
+  }
+  return notes;
+}
+
 /**
  * Application « Mon planning » (v0.235) : seulement les shifts, absences et notes du jour du salarié lui-même,
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
@@ -315,24 +404,6 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
   const moved = [...homes.values()].some((est) => est !== w.me.establishmentId);
   const before = moved ? await myWeekBeforeTransfer(ctx, w.me, w.monday, homes, dbx) : null;
   const absences = moved ? (before?.absences ?? []) : (mine?.absences ?? []);
-  // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
-  let myChange: { at: Date; days: string[] } | null = null;
-  if (w.published) {
-    const [n] = await dbx
-      .select()
-      .from(schema.planningNotices)
-      .where(
-        and(
-          eq(schema.planningNotices.organizationId, ctx.organizationId),
-          eq(schema.planningNotices.employeeId, w.me.id),
-          eq(schema.planningNotices.establishmentId, w.me.establishmentId),
-          eq(schema.planningNotices.weekStart, w.monday),
-        ),
-      );
-    const live = n ? changedDays(n.lines, weekLines(w.monday, mine?.shifts ?? [], absences)) : [];
-    const days = [...new Set([...(n?.changedDays ?? []), ...live])].sort();
-    if (days.length) myChange = { at: live.length && w.changedAt ? w.changedAt : n!.notifiedAt, days };
-  }
   return {
     firstName: w.me.firstName,
     monday: w.monday,
@@ -342,8 +413,8 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
     ownPublished: moved ? !!before?.complete : w.published,
     changedAt: w.changedAt,
-    myChange,
-    notes: w.notes,
+    myChange: await myChangedDays(ctx, w, { others, absences, homes }, dbx),
+    notes: await myNotes(ctx, w, { mine: mine?.shifts ?? [], others, homes }, dbx),
     shifts,
     absences,
     minutes: shifts.reduce((n, s) => n + s.minutes, 0),

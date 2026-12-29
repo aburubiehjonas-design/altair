@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { DAY_LABELS, absenceLabel, fmtHours, replacementCandidates, shiftColor } from "@/lib/team/planning";
+import { nomsCourts } from "@/lib/team/noms-courts";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import { hm } from "./format";
@@ -11,6 +12,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
   const { monday, jour, Groups, Weather, Events, w, canManage, shownTeams, base, allShifts, dayMinutes } = v;
   const dayShifts = allShifts.filter((x) => x.date === jour);
   const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
+  const noms = nomsCourts(w.rows.map((r) => r.employee));
   const tap = "flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold";
   return (
     <div data-phone-day>
@@ -69,8 +71,8 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       data-phone-row={r.employee.id}
                     >
                       {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
-                      <span className="min-w-16 flex-1 truncate text-sm">
-                        {r.employee.firstName} {r.employee.lastName.slice(0, 1)}.
+                      <span className="min-w-16 flex-1 text-sm [overflow-wrap:anywhere]">
+                        {noms.get(r.employee.id)}
                         {alert && (
                           <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />
                         )}
@@ -98,14 +100,14 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                         </span>
                       )}
                       {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
-                      {canManage && !mine.length && abs && <Replacements v={v} team={team} />}
+                      {canManage && !mine.length && abs && <Replacements v={v} team={team} noms={noms} />}
                       {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
                       {canManage && (
                         <Link
                           prefetch={false}
                           href={`${here}&ajout=${r.employee.id}&date=${jour}`}
                           scroll={false}
-                          aria-label={`Ajouter un shift à ${r.employee.firstName}`}
+                          aria-label={`Ajouter un shift à ${noms.get(r.employee.id)}`}
                           className={cn(tap, "w-11 justify-center border-border text-lg text-accent")}
                         >
                           +
@@ -117,7 +119,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                 {open.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <span className="flex-1 text-sm text-warning">À pourvoir</span>
-                    {canManage && <Replacements v={v} team={team} />}
+                    {canManage && <Replacements v={v} team={team} noms={noms} />}
                     {canManage ? (
                       <Link
                         prefetch={false}
@@ -144,7 +146,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
 }
 
 /** B2 (audit UX 19/12) : qui peut remplacer ce jour-là, d'un geste vers l'ajout de son shift. */
-function Replacements({ v, team }: { v: PlanningView; team: string }) {
+function Replacements({ v, team, noms }: { v: PlanningView; team: string; noms: Map<string, string> }) {
   const { w, allShifts, jour, base, monday } = v;
   const free = replacementCandidates(w.rows, allShifts, jour, team);
   if (!free.length) return null;
@@ -159,7 +161,7 @@ function Replacements({ v, team }: { v: PlanningView; team: string }) {
           scroll={false}
           className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-3 font-semibold text-accent"
         >
-          {f.name}
+          {noms.get(f.id) ?? f.name}
         </Link>
       ))}
     </span>

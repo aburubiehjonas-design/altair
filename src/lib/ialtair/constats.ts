@@ -1190,7 +1190,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "appel\\w*|contact\\w*|numero|signaler|noter|declarer|erreur|code|gaz|cout\\w*|facture|frigos?|clients?|mois|annee|fuit|pannes|derniere?",
+      "cellule|appel\\w*|contact\\w*|numero|signaler|noter|declarer|erreur|code|gaz|cout\\w*|facture|frigos?|clients?|mois|annee|fuit|pannes|derniere?",
     ),
     dit: {
       titre: "Un appareil de cuisine en panne",
@@ -1227,7 +1227,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*|livreurs?|livreuses?|livraison|fournisseurs?",
+      "combien|etiquettes?|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*|livreurs?|livreuses?|livraison|fournisseurs?",
     ),
     dit: {
       titre: "La caisse ou son imprimante est en panne",

@@ -6,12 +6,13 @@ const etat = vi.hoisted(() => ({
   entretiens: new Map<string, string>(),
   pannes: new Map<string, string>(),
   nouvelles: new Map<string, unknown[]>(),
+  gere: true,
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: { organizationId: "o1" } }) }));
 vi.mock("@/lib/auth/permissions", async (original) => ({
   ...(await original<object>()),
-  hasPermission: () => false,
+  hasPermission: (_: unknown, droit: string) => etat.gere && droit === "maintenance.manage",
 }));
 vi.mock("@/app/(app)/scope-data", () => ({
   loadScope: async () => ({ establishments: [{ id: "e1", name: "Bistrot" }], selection: "e1" }),
@@ -63,6 +64,7 @@ vi.mock("@/app/(app)/administratif/pannes/actions", () => ({
   addEquipmentAction: async () => ({}),
 }));
 
+import { withReplaced } from "@/lib/maintenance/passage";
 import IssuesPage from "@/app/(app)/administratif/pannes/page";
 
 const page = async () => renderToStaticMarkup(await IssuesPage({ searchParams: Promise.resolve({}) }));
@@ -74,6 +76,7 @@ beforeEach(() => {
   etat.entretiens = new Map();
   etat.pannes = new Map();
   etat.nouvelles = new Map();
+  etat.gere = true;
 });
 
 it("un entretien avec rendez-vous n'est pas « Non prévu », et passe devant une échéance plus lointaine", async () => {
@@ -98,4 +101,20 @@ it("une panne dont le passage est dépassé le dit, que la dernière nouvelle en
   expect(await page()).toContain("Passage prévu lundi 21/12/2026 : Pièce reçue · passage à noter");
   etat.pannes.set("p1", "2026-12-27");
   expect(await page()).not.toContain("à noter");
+});
+
+it("l'équipe, qui ne peut pas noter le passage, lit « à confirmer » (C06-457)", async () => {
+  etat.gere = false;
+  etat.pannes.set("p1", "2026-12-21");
+  etat.entretiens.set("c", "2026-12-21");
+  const html = await page();
+  expect(html).toContain("Passage prévu lundi 21/12/2026 · passage à confirmer");
+  expect(ligne(html, "c")).toContain("passage prévu lundi 21/12/2026, à confirmer");
+  expect(html).not.toContain("à noter");
+});
+
+it("un jour de passage donné avant un autre, ou avant son annulation, est remplacé (C06-458)", () => {
+  const suite = [{ text: "Pièce commandée" }, { visitOn: "2026-12-29" }, { visitOn: "2026-12-28" }, { text: "Bruit" }];
+  expect(withReplaced(suite).map((n) => n.replaced)).toEqual([false, false, true, false]);
+  expect(withReplaced([{ visitOn: null }, { visitOn: "2026-12-28" }]).map((n) => n.replaced)).toEqual([false, true]);
 });

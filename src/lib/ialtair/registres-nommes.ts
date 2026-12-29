@@ -13,7 +13,7 @@ export type Nomme =
 
 const ARTICLE = "(?:le |la |l |les |du |de la |de l |des |ce |cette |ces |mon |ma |mes |notre |nos )?";
 const DATE_FINALE =
-  / (?:hier|avant hier|aujourd hui|ce matin|ce midi|ce soir|cette semaine|ce mois(?: ci)?|en dernier|la derniere fois)$/;
+  / (?:hier|avant hier|aujourd hui|ce matin|ce midi|ce soir|cette semaine|cette annee|la semaine derniere|(?:le mois|l annee) derniere?|depuis (?:hier|un mois|une semaine)|(?:en |au mois de |au mois d |depuis )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \d{4})?|(?:depuis )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?|ce mois(?: ci)?|en dernier|la derniere fois)$/;
 const CONSEIL = mot(
   "comment|pourquoi|que faire|obligatoires?|oblige\\w*|faut|doit|dois|doivent|peut|combien de temps|prix|coute|cout|resilier",
 );

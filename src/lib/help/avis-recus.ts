@@ -8,6 +8,7 @@ import type { StatesAsked } from "./etats";
  */
 export type Notice = {
   /** Morceaux fixes du titre, « … » à la place d'un nom ou d'une date. */ titles: readonly string[];
+  /** Titres d'avant un changement de nom : les notifications déjà reçues les portent encore. */ anciens?: readonly string[];
   label: string;
   text: string;
   guide?: string;
@@ -398,6 +399,20 @@ const MANAGER: readonly Notice[] = [
     text: "Une information de sa fiche est fausse et il ne peut pas la changer lui-même. Corrigez-la sur sa fiche.",
     guide: "changer-les-infos-dun-salarie",
     from: `${S}team/employee-demandes.ts`,
+    courant: true,
+  },
+  {
+    titles: ["À remplacer"],
+    label: "Salarié prêté absent",
+    text: "Ce salarié d'un autre restaurant devait travailler chez vous. Son responsable a posé une absence. Confiez ses services à quelqu'un d'autre au planning.",
+    from: `${S}team/absence-ailleurs.ts`,
+    courant: true,
+  },
+  {
+    titles: ["De nouveau disponible"],
+    label: "Salarié prêté de nouveau disponible",
+    text: "Son responsable a retiré l'absence. Ses services chez vous comptent à nouveau. Si vous avez trouvé quelqu'un d'autre, retirez l'un des deux au planning.",
+    from: `${S}team/absence-ailleurs.ts`,
     courant: true,
   },
   {
@@ -1077,6 +1092,7 @@ const MANAGER: readonly Notice[] = [
   },
   {
     titles: ["Boîte Gmail d'envoi coupée"],
+    anciens: ["Boîte d'envoi Gmail coupée"],
     label: "Boîte Gmail d'envoi coupée",
     text: "Gmail refuse l'accès : vos commandes, plannings et réponses ne partent plus de votre adresse. Reliez la boîte à nouveau.",
     guide: "reparer-une-connexion",
@@ -1467,7 +1483,8 @@ export function noticeAsked(written: string, notices: readonly Notice[] = NOTICE
   if (/^ (?:comment|je veu[tx]?|ou) /.test(asked)) return null;
   const pasted = written.includes(":") || (RECEIVED.test(asked) && !NOT_RECEIVED.test(asked));
   // Le titre le plus long l'emporte : « Demande d'absence refusée » avant « Demande d'absence ».
-  const length = (x: Notice) => Math.max(0, ...x.titles.filter((t) => quotes(asked, t)).map((t) => t.length));
+  const length = (x: Notice) =>
+    Math.max(0, ...[...x.titles, ...(x.anciens ?? [])].filter((t) => quotes(asked, t)).map((t) => t.length));
   const n = notices.filter((x) => (pasted || !x.courant) && length(x) > 0).toSorted((a, b) => length(b) - length(a))[0];
   if (!n) return null;
   return {

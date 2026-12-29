@@ -9,7 +9,7 @@ import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { avisDepartRefroidissement, kgText } from "@/lib/haccp/cooling-text";
+import { avisDepartRefroidissement, kgText } from "@/lib/haccp/cooling-avis";
 import {
   HACCP_WAIT_MS,
   TECHNICAL_FAILURE,

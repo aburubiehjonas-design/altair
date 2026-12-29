@@ -3,7 +3,7 @@
 
 import { useClientValue } from "@/lib/react/use-client-value";
 import { Info, Maximize, RefreshCw, Wifi, WifiOff } from "lucide-react";
-import { CLOCK_KIND_LABEL, SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
+import { CLOCK_KIND_LABEL, KIOSK_OFFLINE_MAX_AGE_DAYS, SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
 import { kioskEveLabel, kioskNobodyMissing } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
 import { agoText } from "@/lib/team/borne";
@@ -65,8 +65,8 @@ function Consignes({ b, stale }: { b: SynchroBorne; stale: boolean }) {
           </p>
           <p className="mt-1 text-muted">
             {device
-              ? "Un responsable la relie à nouveau avec un code. Les pointages faits en attendant sont gardés ici 24 heures."
-              : "Reconnectez-vous. Les pointages faits en attendant sont gardés ici 24 heures."}
+              ? `Un responsable la relie à nouveau avec un code. Les pointages faits en attendant sont gardés ici ${KIOSK_OFFLINE_MAX_AGE_DAYS} jours.`
+              : `Reconnectez-vous. Les pointages faits en attendant sont gardés ici ${KIOSK_OFFLINE_MAX_AGE_DAYS} jours.`}
           </p>
           <button
             type="button"

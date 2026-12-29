@@ -115,6 +115,7 @@ it("dernière nuit du mois et semaine à cheval : le total suit le calendrier, l
   await shift("2027-12-01", "18:00", "23:00");
   const m = (await myMonthHours(me, "2027-11"))!;
   expect(m.pay).toEqual({
+    places: [est],
     from: "2027-11-01",
     to: "2027-12-05",
     minutes: m.total + 300,
@@ -125,7 +126,15 @@ it("dernière nuit du mois et semaine à cheval : le total suit le calendrier, l
   expect(m.pay.minutes).toBe((await paid("2027-11")).minutes);
   const next = (await myMonthHours(me, "2027-12"))!;
   expect(next.total).toBe(300);
-  expect(next.pay).toEqual({ from: "2027-12-06", to: "2028-01-02", minutes: 0, night: 0, meals: 0, holidays: [] });
+  expect(next.pay).toEqual({
+    places: [],
+    from: "2027-12-06",
+    to: "2028-01-02",
+    minutes: 0,
+    night: 0,
+    meals: 0,
+    holidays: [],
+  });
 });
 
 it("nuit du Nouvel An pointée : décembre en entier, quatre heures dites le jour férié, comme en paie (tour 168)", async () => {

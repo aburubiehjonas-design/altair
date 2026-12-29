@@ -24,12 +24,12 @@ import {
   THERMO_REMIND_EVERY_DAYS,
   THERMO_TOLERANCE,
   thermoActionLabel,
-  thermoCheck,
   thermoStatus,
   type ThermoAction,
   type ThermoStatus,
   type ThermometerKind,
 } from "@/lib/haccp/thermometers";
+import { thermoCheck } from "@/lib/haccp/thermometer-check";
 import { serviceDay } from "@/lib/haccp/service-time";
 import type { Period } from "@/lib/finance";
 import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";

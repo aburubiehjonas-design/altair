@@ -1,5 +1,5 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { D } from "@/lib/finance";
+import { D } from "@/lib/finance/decimal";
 
 /**
  * Saisie de quantités et de prix dans les formulaires (virgule française, espaces, symbole €).
