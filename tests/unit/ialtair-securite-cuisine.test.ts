@@ -81,6 +81,17 @@ describe("suite des questions dites en cuisine (C06-462 à C06-465)", () => {
       expect(urgence(`On a eu un feu hier ${reste}`), reste).toBe("Un feu qui ne s'éteint pas");
   });
 
+  it("un tirage ou un rush devant le four n'est pas une menace ; un mur brûlant et un bidon goûté sont compris (C06-466)", () => {
+    for (const q of ["On a un coup de feu devant le four", "La cheminée ça tire", "La hotte, ça tire"])
+      expect(urgence(q), q).not.toBe("Une menace grave");
+    for (const q of ["Un coup de feu devant le restaurant", "Un coup de feu devant", "Dehors ça tire"])
+      expect(urgence(q), q).toBe("Une menace grave");
+    expect(urgence("Le mur est brûlant derrière le four")).toBe("Un mur brûlant");
+    expect(urgence("La cloison derrière le piano est très chaude")).toBe("Un mur brûlant");
+    expect(urgence("Le mur est brûlant au soleil")).toBeNull();
+    expect(urgence("Un client a goûté le liquide du bidon")).toBe("Un produit chimique avalé, respiré ou reçu");
+  });
+
   it("une personne bloquée dans le monte-charge passe avant la panne", () => {
     expect(urgence("Un salarié est bloqué dans le monte-charge")).toBe("Une personne enfermée");
   });

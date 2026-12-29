@@ -1,5 +1,6 @@
 /** Audit 360°, chantier 06, tours 76 et 77 : passage prévu d'un dépanneur (C06-211, C06-212). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";
 import { dayWords, newsText, visitMoment } from "@/lib/maintenance/passage";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -185,5 +186,19 @@ describe("IA.LTAIR dit quand passe le dépanneur (C06-214)", () => {
     expect(JSON.stringify(await bloc("La hotte est aux normes ?", B.ctx))).toContain(
       day(-3).split("-").reverse().join("/"),
     );
+    // Deux restaurants : celui qui n'a rien de noté est nommé, et non passé sous silence (C06-466).
+    await createEstablishment(B.ctx, { companyId: co.id, name: "Comptoir Fictif" });
+    const deux = await bloc("La hotte est aux normes ?", B.ctx);
+    expect(deux.texte).toContain("Cantine Fictive : dernier nettoyage");
+    expect(deux.texte).toContain("Comptoir Fictif : aucun nettoyage noté");
+    // Sans le droit d'ouvrir le registre : on le dit, sans affirmer que rien n'est noté.
+    const ferme = {
+      ...B.ctx,
+      role: "manager",
+      permissions: new Set(PERMISSIONS.filter((p) => p !== "compliance.view")),
+    };
+    const muet = JSON.stringify(await bloc("La hotte est aux normes ?", ferme as typeof B.ctx));
+    expect(muet).toContain("votre compte n'ouvre pas le registre");
+    expect(muet).not.toContain("Aucun entretien de hotte n'est noté");
   });
 });
