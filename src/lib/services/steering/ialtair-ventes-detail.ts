@@ -159,6 +159,7 @@ async function record(d: Demande): Promise<Bloc> {
   const jour = (j: string) => `${nomJour(j)} ${frDate(j)}`;
   return blocChiffres("ventes_detail", d, p, {
     titre: pire ? "Journées les plus faibles" : "Meilleures journées",
+    ...(vecue ? { repond: vecue.repond } : {}),
     texte: jours[0]
       ? `${vecue ? `${vecue.phrase} ` : ""}Votre ${pire ? "journée la plus faible" : "meilleure journée"} : ${jour(jours[0][0])}, ${formatEUR(jours[0][1])} HT.`
       : "Aucune vente sur cette période.",

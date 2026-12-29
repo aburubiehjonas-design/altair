@@ -146,7 +146,10 @@ export function conclure(
   const reposee = gardes[0] === "hausses" && e.suiteLue && e.suiteLue === avant?.derniere ? e.suiteLue : motsEcrits;
   return fin(signalerOublis(reposee, direAncienPrevu(motsEcrits, lus), noms), suites, {
     sujets: gardes,
-    periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
+    // Le 2 janvier, « compte rendu du mois » montre décembre : « et l'équipe ? » parle de décembre (C19-501).
+    periode:
+      lus[0]?.repond ??
+      (textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode),
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.
     // « Planning de Yanis », puis « et la semaine prochaine ? » : la personne aussi.
     precision: compte
