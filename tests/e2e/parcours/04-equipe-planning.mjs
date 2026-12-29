@@ -273,6 +273,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.goto(BASE + "/planning?semaine=2026-11-23");
       await p.waitForLoadState("networkidle");
       await p.getByRole("button", { name: "Dépublier", exact: true }).click();
+      await p.locator("[data-confirm-ok]").click();
       await p.getByText(/Planning dépublié/).waitFor();
       await p.getByRole("button", { name: "Publier la semaine" }).click();
       await p.getByText("Planning publié.").first().waitFor();
@@ -387,6 +388,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // La semaine est publiée : on retire la cuisine seule, puis on la republie.
     const cuisine = p.locator("[data-team-publish='Cuisine']");
     await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();
+    await p.locator("[data-confirm-ok]").click();
     await p.getByText(/Planning Cuisine dépublié/).waitFor();
     await p.reload();
     await p.locator("[data-team-status='Cuisine']", { hasText: "Non publié" }).waitFor();

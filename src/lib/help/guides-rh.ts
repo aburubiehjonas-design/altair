@@ -1461,7 +1461,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Retirer un planning publié trop tôt",
     steps: [
       "Choisissez la semaine avec les flèches en haut.",
-      "Touchez « Dépublier », en haut du planning.",
+      "Touchez « Dépublier », en haut du planning, puis confirmez.",
       "Corrigez ce qui n'allait pas.",
       "Touchez « Publier » quand tout est prêt.",
     ],
