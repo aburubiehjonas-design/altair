@@ -150,6 +150,7 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
         </p>
       )}
       <SemaineParSemaine weeks={m.weeks} today={today} />
+      <AuDelaDuContrat m={m} />
       {m.pay.minutes > 0 && m.pay.minutes !== m.total && (
         <p className="mt-2 text-xs text-muted" data-my-pay-weeks>
           La paie compte des semaines entières : pour {m.label.split(" ")[0]}, du {shortDate(m.pay.from)} au{" "}
@@ -157,6 +158,34 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * Heures complémentaires (temps partiel) et supplémentaires des semaines finies : ce que le salarié cherche sur son bulletin. Avec
+ * deux restaurants, chacun n'en exporte que sa part (tour 166).
+ */
+function AuDelaDuContrat({ m }: { m: Mois }) {
+  const b = m.beyond;
+  if (!b || (!b.complementary && !b.overtime)) return null;
+  return (
+    <div className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-my-beyond>
+      <p className="font-semibold">Au-delà de votre contrat, semaines de paie finies</p>
+      <dl className="mt-1 space-y-1">
+        {b.complementary > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt>Heures complémentaires</dt>
+            <dd className="num whitespace-nowrap font-semibold">{fmtHours(b.complementary)}</dd>
+          </div>
+        )}
+        {b.overtime > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt>Heures supplémentaires{b.asRest && " (rendues en repos)"}</dt>
+            <dd className="num whitespace-nowrap font-semibold">{fmtHours(b.overtime)}</dd>
+          </div>
+        )}
+      </dl>
+    </div>
   );
 }
 
