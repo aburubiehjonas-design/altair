@@ -17,6 +17,7 @@ import {
   sendWithdrawnNotice,
   saveNotice,
   sendWeekNotice,
+  stillToTell,
 } from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
 import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
@@ -180,7 +181,11 @@ export async function setWeekPublished(
     // Deux appuis sur « Publier » : le second attend, puis ne trouve rien de nouveau à annoncer à l'équipe.
     await unSeulGeste(tx, `publication:${establishmentId}:${monday}`);
     const [prior] = await tx
-      .select({ publishedAt: schema.planningWeeks.publishedAt, publishedTeams: schema.planningWeeks.publishedTeams })
+      .select({
+        publishedAt: schema.planningWeeks.publishedAt,
+        publishedTeams: schema.planningWeeks.publishedTeams,
+        changedAt: schema.planningWeeks.changedAt,
+      })
       .from(schema.planningWeeks)
       .where(
         and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
@@ -208,10 +213,10 @@ export async function setWeekPublished(
       .values({ organizationId: ctx.organizationId, establishmentId, weekStart: monday, ...set })
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
-    if (published)
-      ({ emailed, missed } = await notifyWeek(tx, ctx, establishmentId, monday, wasPublishedForTeam, team, teams));
+    const had = (t: string) => wasAll || wasTeams.includes(t);
+    if (published) ({ emailed, missed } = await notifyWeek(tx, ctx, establishmentId, monday, had, team, teams));
     else if (wasPublishedForTeam) {
-      ({ emailed, missed } = await notifyWithdrawn(tx, ctx, establishmentId, monday, team, teams));
+      ({ emailed, missed } = await notifyWithdrawn(tx, ctx, establishmentId, monday, had, team, teams));
       const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
       const out = week
         ? [
@@ -222,6 +227,20 @@ export async function setWeekPublished(
         : undefined;
       await clearNotices(tx, ctx.organizationId, establishmentId, monday, out);
     }
+    // Une seule équipe publiée ou retirée : un changement pas encore dit aux autres équipes garde son alerte (tour 180).
+    if (
+      team &&
+      nowPublished &&
+      prior?.publishedAt &&
+      prior.changedAt &&
+      (await stillToTell(tx, ctx.organizationId, establishmentId, monday, teams))
+    )
+      await tx
+        .update(schema.planningWeeks)
+        .set({ changedAt: prior.changedAt })
+        .where(
+          and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
+        );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -360,23 +379,34 @@ async function notifyWithdrawn(
   { organizationId, userId: author }: AccessContext,
   establishmentId: string,
   monday: string,
+  had: (team: string) => boolean,
   team: string | null = null,
   left: string[] | null = null,
 ) {
   const cfg = await teamMailConfig(organizationId, tx);
   const week = await loadWeek(tx, organizationId, establishmentId, monday);
-  const { shifts, absences, emps, guests, place } = week;
+  const { shifts, absences, emps, guests, place, notices } = week;
+  // Reçue : sa version est gardée, avec des horaires. Une équipe jamais publiée n'a rien reçu (tour 180) ; un salarié dont les
+  // services viennent d'être retirés garde, lui, les anciens. Semaine d'avant la v0.395 : aucune version, le planning du moment.
+  const received = (id: string, now: { empty: boolean }) =>
+    notices.length ? notices.some((n) => n.employeeId === id && n.lines.length > 0) : !now.empty;
   const concerned = [
     ...emps
       .filter(
         (e) =>
           !e.archivedAt &&
           (!team || e.team === team || orphaned(week, e, left)) &&
-          !employeeWeek(monday, e, shifts, absences).empty,
+          (notices.length > 0 || had(e.team)) &&
+          received(e.id, employeeWeek(monday, e, shifts, absences)),
       )
       .map((e) => ({ e, place: null })),
     // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
-    ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
+    ...guests
+      .filter((e) => {
+        const here = guestWeek(monday, e, shifts, team ? [team] : null);
+        return received(e.id, here) && (!team || !here.empty);
+      })
+      .map((e) => ({ e, place })),
   ];
   return countMails(concerned, async ({ e, place: at }) => {
     // Celui qui retire son planning le sait déjà (C16-312) : « publié » non lu se règle, rien d'autre ne part.
@@ -393,7 +423,8 @@ async function notifyWeek(
   { organizationId, userId: author }: AccessContext,
   establishmentId: string,
   monday: string,
-  already: boolean,
+  /** L'équipe avait déjà cette semaine. « Tout publier » après la cuisine seule est une première pour la salle (tour 180). */
+  had: (team: string) => boolean,
   team: string | null = null,
   publishedTeams: string[] | null = null,
 ) {
@@ -408,7 +439,7 @@ async function notifyWeek(
       .map((e) => ({
         e,
         place: null,
-        changed: already || !!versionOf(e.id),
+        changed: had(e.team) || !!versionOf(e.id),
         cur: employeeWeek(monday, e, shifts, absences),
       })),
     // Salariés prêtés par un autre restaurant : leurs shifts ici, dans les équipes publiées ; déjà prévenus = « modifié ».
