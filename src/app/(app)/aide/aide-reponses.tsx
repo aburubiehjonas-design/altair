@@ -33,6 +33,48 @@ type Trouve = {
   rule: KnownRule | null;
 };
 
+/** Guides proches de la question. */
+function PeutEtreAussi({ near, other, hits }: { near: boolean; other: Trouve["other"]; hits: Trouve["hits"] }) {
+  return (
+    <Card>
+      <CardTitle>{near ? "Peut-être aussi" : "Comment faire"}</CardTitle>
+      {!other && !near && <UnknownWords words={hits.unknown} />}
+      <GuideList guides={hits.guides.slice(0, near ? 3 : hits.sure)} />
+      {!near && hits.sure !== undefined && hits.sure < hits.guides.length && (
+        <div className="mt-4 border-t border-border pt-4" data-help-also>
+          <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
+          <GuideList guides={hits.guides.slice(hits.sure)} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Aucune réponse : ce que l'aide sait faire, et où demander. */
+function RienTrouve({ none, q, hits, ask }: { none: boolean; q: string; hits: Trouve["hits"]; ask: string }) {
+  return (
+    <Card data-help-none={none ? "" : undefined}>
+      <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">
+        {none ? `Rien trouvé pour «\u00a0${q}\u00a0»` : "Ce n'est pas ce que vous cherchez ?"}
+      </CardTitle>
+      {none && hits.offTopic && (
+        <p className="mb-3 text-body text-fg" data-help-off-topic>
+          L&apos;aide répond aux questions sur ALTAIR et votre restaurant : planning, achats, hygiène, factures, avis…
+          Essayez avec d&apos;autres mots.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Link href={ask} className={buttonClass(none ? "primary" : "secondary")} data-help-ask>
+          Poser cette question
+        </Link>
+        <Link href="/aide" className={buttonClass("ghost")}>
+          Voir toute l&apos;aide
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
 /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
 export async function reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule }: Trouve) {
   // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
@@ -67,19 +109,7 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
       {rule && !rule.after && <RegleConnue rule={rule} />}
       {!away && hits.defined && <MotsTrouves terms={hits.terms} />}
       {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
-      {!away && !hurt && hits.guides.length > 0 && (
-        <Card>
-          <CardTitle>{near ? "Peut-être aussi" : "Comment faire"}</CardTitle>
-          {!other && !near && <UnknownWords words={hits.unknown} />}
-          <GuideList guides={hits.guides.slice(0, near ? 3 : hits.sure)} />
-          {!near && hits.sure !== undefined && hits.sure < hits.guides.length && (
-            <div className="mt-4 border-t border-border pt-4" data-help-also>
-              <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
-              <GuideList guides={hits.guides.slice(hits.sure)} />
-            </div>
-          )}
-        </Card>
-      )}
+      {!away && !hurt && hits.guides.length > 0 && <PeutEtreAussi near={near} other={other} hits={hits} />}
       {rule?.after && <RegleConnue rule={rule} />}
       {maybe.length > 0 && (
         <Card data-help-maybe>
@@ -90,25 +120,7 @@ export async function reponsesAide({ s, q, ask, search, categories, hits, other,
       )}
       {!away && !hits.defined && hits.terms.length > 0 && <MotsTrouves terms={hits.terms} />}
       {pages.length > 0 && <PagesTrouvees pages={pages} />}
-      <Card data-help-none={none ? "" : undefined}>
-        <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">
-          {none ? `Rien trouvé pour «\u00a0${q}\u00a0»` : "Ce n'est pas ce que vous cherchez ?"}
-        </CardTitle>
-        {none && hits.offTopic && (
-          <p className="mb-3 text-body text-fg" data-help-off-topic>
-            L&apos;aide répond aux questions sur ALTAIR et votre restaurant : planning, achats, hygiène, factures, avis…
-            Essayez avec d&apos;autres mots.
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Link href={ask} className={buttonClass(none ? "primary" : "secondary")} data-help-ask>
-            Poser cette question
-          </Link>
-          <Link href="/aide" className={buttonClass("ghost")}>
-            Voir toute l&apos;aide
-          </Link>
-        </div>
-      </Card>
+      <RienTrouve none={none} q={q} hits={hits} ask={ask} />
     </div>
   );
 }

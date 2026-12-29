@@ -346,13 +346,11 @@ const addDay = (iso: string) => {
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clean = (xs: readonly string[]) => xs.map((x) => x.trim()).filter(Boolean);
 
-/** Corps et masque du PATCH : seulement les champs réellement modifiés (rien à envoyer → null). */
-export function buildFichePatch(
-  current: FicheEdit,
-  next: FicheChanges,
-): { body: Record<string, unknown>; updateMask: string[] } | null {
-  const body: Record<string, unknown> = {},
-    updateMask: string[] = [];
+/** Ce que le PATCH enverra à Google : une fonction par champ y ajoute sa valeur, seulement si elle a changé. */
+type Patch = { body: Record<string, unknown>; updateMask: string[] };
+
+/** La description, sans lien (règle de Google). */
+function poserDescription(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   // Le navigateur envoie les retours à la ligne en \r\n : ce n'est pas une modification.
   const description = next.description?.replace(/\r\n?/g, "\n").trim();
   if (description !== undefined && description !== current.description) {
@@ -364,6 +362,10 @@ export function buildFichePatch(
     body.profile = { description };
     updateMask.push("profile.description");
   }
+}
+
+/** Le nom de l'établissement. */
+function poserNom(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.title !== undefined && next.title !== null && next.title.trim() !== (current.title ?? "")) {
     const t = next.title.trim();
     if (!t) throw new GoogleError("Nom de l'établissement : obligatoire sur Google.");
@@ -371,6 +373,10 @@ export function buildFichePatch(
     body.title = t;
     updateMask.push("title");
   }
+}
+
+/** Téléphones principal et secondaires. */
+function poserTelephones(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   // Google exige principal + secondaires ensemble (ils ne se modifient pas séparément).
   const phone = next.phone !== undefined ? next.phone.trim() : current.phone;
   const extra = next.additionalPhones !== undefined ? clean(next.additionalPhones) : current.additionalPhones;
@@ -388,6 +394,10 @@ export function buildFichePatch(
     body.phoneNumbers = { primaryPhone: phone, ...(extra.length ? { additionalPhones: extra } : {}) };
     updateMask.push("phoneNumbers");
   }
+}
+
+/** L'adresse postale. */
+function poserAdresse(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.address !== undefined) {
     const a = {
       lines: clean(next.address.lines),
@@ -409,6 +419,10 @@ export function buildFichePatch(
       updateMask.push("storefrontAddress");
     }
   }
+}
+
+/** Catégories principale et secondaires. */
+function poserCategories(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.categories !== undefined) {
     const primary = next.categories.primary.trim();
     const additional = [...new Set(clean(next.categories.additional))].filter((c) => c !== primary);
@@ -434,6 +448,10 @@ export function buildFichePatch(
       updateMask.push("categories");
     }
   }
+}
+
+/** Ouvert, fermé pour un temps, et date d'ouverture. */
+function poserOuverture(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.openInfo !== undefined) {
     const st = next.openInfo.status,
       od = next.openInfo.openingDate.trim();
@@ -443,6 +461,10 @@ export function buildFichePatch(
       updateMask.push("openInfo");
     }
   }
+}
+
+/** Horaires exceptionnels : jours fériés, fermetures, nuits qui débordent sur le lendemain. */
+function poserExceptionnels(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.specialHours !== undefined) {
     const days = next.specialHours
       .filter((d) => d.date.trim())
@@ -489,6 +511,10 @@ export function buildFichePatch(
       updateMask.push("specialHours");
     }
   }
+}
+
+/** Libellés internes. */
+function poserLibelles(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.labels !== undefined) {
     const labels = [...new Set(clean(next.labels))];
     if (!sameJson(labels, current.labels)) {
@@ -498,19 +524,46 @@ export function buildFichePatch(
       updateMask.push("labels");
     }
   }
+}
+
+/** Le site internet. */
+function poserSite(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.website !== undefined && next.website.trim() !== current.website) {
     if (next.website.trim() && !/^https?:\/\/\S+$/.test(next.website.trim()))
       throw new GoogleError("Site internet : adresse commençant par https://.");
     body.websiteUri = next.website.trim();
     updateMask.push("websiteUri");
   }
+}
+
+/** Les horaires habituels. */
+function poserHoraires(current: FicheEdit, next: FicheChanges, { body, updateMask }: Patch) {
   if (next.hours !== undefined && !sameHours(next.hours, current.hours)) {
     const bad = overlappingDay(next.hours);
     if (bad) throw new GoogleError(`${DAY_LABELS[bad]} : deux plages se chevauchent, corrigez les heures.`);
     body.regularHours = toGoogleHours(next.hours);
     updateMask.push("regularHours");
   }
-  return updateMask.length ? { body, updateMask } : null;
+}
+
+/** Corps et masque du PATCH : seulement les champs réellement modifiés (rien à envoyer → null). */
+export function buildFichePatch(current: FicheEdit, next: FicheChanges): Patch | null {
+  const patch: Patch = { body: {}, updateMask: [] };
+  // L'ordre compte : la première erreur trouvée est celle qui est dite.
+  for (const poser of [
+    poserDescription,
+    poserNom,
+    poserTelephones,
+    poserAdresse,
+    poserCategories,
+    poserOuverture,
+    poserExceptionnels,
+    poserLibelles,
+    poserSite,
+    poserHoraires,
+  ])
+    poser(current, next, patch);
+  return patch.updateMask.length ? patch : null;
 }
 
 const READ_MASK =

@@ -12,11 +12,14 @@ Restaurants fictifs (`is_demo = true`), 20 salariés chacun, un compte par rôle
    Passer `is_demo` à false sur les copies avant : plusieurs tâches ignorent les restaurants de démonstration.
 7. Un seul très gros restaurant : `loadtest/gros-restaurant.sql` (trois ans d'historique, ~1 minute, usage en tête du fichier).
 ## L'essai de capacité en une commande (C12-333, 28/12/2026)
-`loadtest/capacite.sh rythme | rupture | endurance` : démarre la version construite comme sur le serveur (2 copies, premières
-pages déjà ouvertes), charge, affiche le bilan, arrête tout. Il faut `pnpm build` et une base `altair_c1000` (étapes 1 et 6 ;
+`loadtest/capacite.sh rythme | rupture | endurance` : démarre la version construite comme sur le serveur (3 copies, premières
+pages déjà ouvertes), charge, affiche le bilan, arrête tout. Lancé en administrateur, il enferme
+l'application (2,5 cœurs), la base (1) et l'ensemble (3) dans les plafonds du serveur (`plafonds.sh`). Il faut `pnpm build` et une base `altair_c1000` (étapes 1 et 6 ;
 `BASE=…` pour une autre : 60 restaurants suffisent, créés par `cloner-restaurants.mjs 60`). La base neuve d'un autre poste :
-`BASE=altair_dev` après l'étape 1.
-- `rythme` : 300 personnes à la fois, rush ×2 (~34 demandes par seconde), ~4 min. `COPIES=3 COEURS=0,1,2 COEURS_ESSAI=3` pour trois copies.
+`BASE=altair_dev` après l'étape 1. L'application s'y connecte avec le compte `altair_app`, comme en ligne : le créer une fois par
+`ALTAIR_APP_DB_USER=altair_app ALTAIR_APP_DB_PASSWORD=apppw_loadtest_0123456789abcdef DATABASE_URL=… pnpm db:migrate`, sinon toutes
+les pages répondent 500.
+- `rythme` : 300 personnes à la fois, rush ×2 (~34 demandes par seconde), ~4 min. `COPIES=2 PLAFONDS="2.0 1.0 3.0"` pour l'ancien réglage.
 - `rupture` : 20 à 60 demandes par seconde envoyées sans attendre les réponses, ~5 min. Chaque relevé de température accepté est
   recherché dans la base : le script sort en erreur s'il en manque un.
 - `endurance` : une heure, 300 personnes au rythme normal, travaux de nuit en boucle. `SECONDES=600` pour un essai court.

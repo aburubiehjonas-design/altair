@@ -200,6 +200,60 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
   }
 }
 
+/** Enregistre une saisie gardée hors connexion : conforme ou non ; `null` : elle est illisible. */
+async function enregistrerHorsLigne(
+  ctx: Awaited<ReturnType<typeof offlineSignerContext>>,
+  item: OfflineAction,
+  offline: { at: string; clientRef: string },
+): Promise<boolean | null> {
+  const p = item?.payload;
+  let conform = true;
+  if (p?.kind === "nettoyage") {
+    await recordCleaning(ctx, {
+      establishmentId: String(item.establishmentId ?? ""),
+      taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
+      comment: String(p.comment ?? ""),
+      offline,
+    });
+  } else if (p?.kind === "liste") {
+    await submitChecklist(ctx, {
+      templateId: String(p.templateId ?? ""),
+      answers: Array.isArray(p.answers) ? p.answers : [],
+      labels: Array.isArray(p.labels) ? p.labels.map(String) : undefined,
+      comment: String(p.comment ?? ""),
+      offline,
+    });
+  } else if (p?.kind === "refroidissement") {
+    const input = {
+      id: String(p.coolingId ?? ""),
+      temperature: String(p.temperature ?? ""),
+      offline,
+    };
+    if (p.finish) {
+      // Une fin déjà reçue (renvoi après une coupure) est reconnue par le service ; une autre mesure est dite, jamais tue.
+      const fin = await finishCooling(ctx, {
+        ...input,
+        correctiveAction: String(p.correctiveAction ?? ""),
+        comment: String(p.note ?? ""),
+      });
+      conform = fin.conform !== false;
+    } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
+  } else if (p?.kind === "huile") {
+    const huile = await recordOilCheck(ctx, {
+      establishmentId: String(item.establishmentId ?? ""),
+      equipmentId: String(p.equipmentId ?? ""),
+      kind: String(p.checkKind ?? "") as "controle",
+      temperature: String(p.temperature ?? ""),
+      polarPct: String(p.polarPct ?? ""),
+      correctiveAction: String(p.correctiveAction ?? ""),
+      comment: String(p.comment ?? ""),
+      offline,
+    });
+    conform = huile.conform !== false;
+  } else return null;
+  return conform;
+}
+
 /**
  * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
@@ -214,51 +268,8 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
       at: correctedDeviceTime(String(item?.at ?? ""), sentAt, new Date()),
       clientRef: String(item?.id ?? ""),
     };
-    const p = item?.payload;
-    let conform = true;
-    if (p?.kind === "nettoyage") {
-      await recordCleaning(ctx, {
-        establishmentId: String(item.establishmentId ?? ""),
-        taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
-        comment: String(p.comment ?? ""),
-        offline,
-      });
-    } else if (p?.kind === "liste") {
-      await submitChecklist(ctx, {
-        templateId: String(p.templateId ?? ""),
-        answers: Array.isArray(p.answers) ? p.answers : [],
-        labels: Array.isArray(p.labels) ? p.labels.map(String) : undefined,
-        comment: String(p.comment ?? ""),
-        offline,
-      });
-    } else if (p?.kind === "refroidissement") {
-      const input = {
-        id: String(p.coolingId ?? ""),
-        temperature: String(p.temperature ?? ""),
-        offline,
-      };
-      if (p.finish) {
-        // Une fin déjà reçue (renvoi après une coupure) est reconnue par le service ; une autre mesure est dite, jamais tue.
-        const fin = await finishCooling(ctx, {
-          ...input,
-          correctiveAction: String(p.correctiveAction ?? ""),
-          comment: String(p.note ?? ""),
-        });
-        conform = fin.conform !== false;
-      } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
-    } else if (p?.kind === "huile") {
-      const huile = await recordOilCheck(ctx, {
-        establishmentId: String(item.establishmentId ?? ""),
-        equipmentId: String(p.equipmentId ?? ""),
-        kind: String(p.checkKind ?? "") as "controle",
-        temperature: String(p.temperature ?? ""),
-        polarPct: String(p.polarPct ?? ""),
-        correctiveAction: String(p.correctiveAction ?? ""),
-        comment: String(p.comment ?? ""),
-        offline,
-      });
-      conform = huile.conform !== false;
-    } else
+    const conform = await enregistrerHorsLigne(ctx, item, offline);
+    if (conform === null)
       return {
         ok: false,
         retry: false,

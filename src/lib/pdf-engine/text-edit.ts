@@ -889,6 +889,33 @@ export function fontName(f: PDFDict): string {
   return base instanceof PDFName ? base.decodeText() : "";
 }
 
+/** Lettres d'une police et leur code. `simple` : un octet par lettre. */
+function codesOf(f: PDFDict, simple: boolean, reads: Reads): FontCodes | null {
+  let codes: FontCodes | null = null;
+  const tu = f.lookup(PDFName.of("ToUnicode"));
+  if (tu instanceof PDFRawStream) {
+    try {
+      codes = parseToUnicode(Buffer.from(streamBytes(tu)).toString("latin1"), reads);
+    } catch {
+      codes = null;
+    }
+  }
+  if (!codes && simple) codes = simpleCodes(f, reads);
+  // Police simple : un octet par lettre, même quand sa table Unicode en annonce deux (documents faits avec InDesign).
+  if (codes && simple && codes.bytes !== 1)
+    codes = {
+      bytes: 1,
+      map: new Map([...codes.map].map(([ch, code]) => [ch, code.slice(-2)])),
+      ...(codes.twins ? { twins: new Map([...codes.twins].map(([code, ch]) => [code.slice(-2), ch])) } : {}),
+    };
+  if (codes && simple && tu instanceof PDFRawStream) {
+    const said = new Set([...codes.map.values(), ...(codes.twins?.keys() ?? [])]);
+    for (const [ch, code] of simpleCodes(f, reads, true).map)
+      if (!said.has(code) && !codes.map.has(ch)) codes.map.set(ch, code);
+  }
+  return codes;
+}
+
 function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
   if (reads.left <= 0) return null;
   let desc = f.lookup(PDFName.of("FontDescriptor"));
@@ -911,29 +938,7 @@ function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
       desc = kid.lookup(PDFName.of("FontDescriptor"));
     }
   }
-  let codes: FontCodes | null = null;
-  const tu = f.lookup(PDFName.of("ToUnicode"));
-  if (tu instanceof PDFRawStream) {
-    try {
-      codes = parseToUnicode(Buffer.from(streamBytes(tu)).toString("latin1"), reads);
-    } catch {
-      codes = null;
-    }
-  }
-  const simple = !(sub instanceof PDFName && sub.asString() === "/Type0");
-  if (!codes && simple) codes = simpleCodes(f, reads);
-  // Police simple : un octet par lettre, même quand sa table Unicode en annonce deux (documents faits avec InDesign).
-  if (codes && simple && codes.bytes !== 1)
-    codes = {
-      bytes: 1,
-      map: new Map([...codes.map].map(([ch, code]) => [ch, code.slice(-2)])),
-      ...(codes.twins ? { twins: new Map([...codes.twins].map(([code, ch]) => [code.slice(-2), ch])) } : {}),
-    };
-  if (codes && simple && tu instanceof PDFRawStream) {
-    const said = new Set([...codes.map.values(), ...(codes.twins?.keys() ?? [])]);
-    for (const [ch, code] of simpleCodes(f, reads, true).map)
-      if (!said.has(code) && !codes.map.has(ch)) codes.map.set(ch, code);
-  }
+  const codes = codesOf(f, !(sub instanceof PDFName && sub.asString() === "/Type0"), reads);
   if (!codes || !codes.map.size) return null;
   const d = desc instanceof PDFDict ? desc : null;
   const flags = numOf(d?.lookup(PDFName.of("Flags"))) ?? 0;

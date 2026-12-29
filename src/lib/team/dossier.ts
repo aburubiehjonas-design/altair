@@ -55,10 +55,17 @@ const addDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
-export function dossierItems(i: DossierInput): DossierItem[] {
-  const has = (c: string) => i.fileCategories.includes(c);
-  const signed = (k: string) => i.signedKinds.includes(k);
-  const pending = (k: string) => i.pendingKinds.includes(k);
+interface Dossier {
+  i: DossierInput;
+  /** Une pièce de cette catégorie est rangée. */
+  has: (c: string) => boolean;
+  signed: (k: string) => boolean;
+  pending: (k: string) => boolean;
+  employed: boolean;
+}
+
+/** Contrat signé dans ALTAIR, ou papier fait ailleurs (stage, apprentissage). */
+function contratsSignes({ i, has, signed, pending }: Dossier): DossierItem[] {
   const out: DossierItem[] = [];
   if (i.hasContract) {
     out.push(
@@ -93,27 +100,12 @@ export function dossierItems(i: DossierInput): DossierItem[] {
             action: "fichier",
           },
     );
-  const employed = !i.contractKind || isEmployment(i.contractKind);
-  if (employed)
-    out.push(
-      has("dpae")
-        ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Rangé dans les fichiers" }
-        : has("dpae_preparee")
-          ? {
-              code: "dpae",
-              label: "Accusé de réception de la DPAE",
-              status: "alerte",
-              detail: "DPAE préparée : à déposer en ligne, puis ranger l'accusé (onglet Contrats)",
-              action: "fichier",
-            }
-          : {
-              code: "dpae",
-              label: "Accusé de réception de la DPAE",
-              status: "manquant",
-              detail: "« Déclarer la DPAE » dans l'onglet Contrats, ou déposer l'accusé reçu",
-              action: "fichier",
-            },
-    );
+  return out;
+}
+
+/** Pièce d'identité et titre de travail. */
+function titreEtIdentite({ i, has }: Dossier): DossierItem[] {
+  const out: DossierItem[] = [];
   out.push(
     has("identite")
       ? { code: "identite", label: "Pièce d'identité", status: "ok", detail: "Déposée" }
@@ -155,6 +147,12 @@ export function dossierItems(i: DossierInput): DossierItem[] {
             : { code: "titre", label: "Titre de travail", status: "ok", detail: `Valable jusqu'au ${fr(exp)}` },
     );
   }
+  return out;
+}
+
+/** Numéro de sécurité sociale, banque, e-mail et contact d'urgence. */
+function renseignements({ i }: Dossier): DossierItem[] {
+  const out: DossierItem[] = [];
   out.push({
     code: "nir",
     label: "Numéro de sécurité sociale",
@@ -183,6 +181,12 @@ export function dossierItems(i: DossierInput): DossierItem[] {
     detail: i.hasEmergency ? "Renseigné" : "À renseigner sur la fiche",
     ...(i.hasEmergency ? {} : { action: "fiche" as const }),
   });
+  return out;
+}
+
+/** Visite médicale. */
+function visiteMedicale({ i, has, employed }: Dossier): DossierItem[] {
+  const out: DossierItem[] = [];
   // Même règle que RH › À faire : pas de visite demandée à un stagiaire ou à un dirigeant ; une visite notée reste montrée.
   const firstVisit =
     i.hiredOn && i.contractKind
@@ -223,6 +227,39 @@ export function dossierItems(i: DossierInput): DossierItem[] {
                 action: "fiche",
               },
     );
+  return out;
+}
+
+export function dossierItems(i: DossierInput): DossierItem[] {
+  const has = (c: string) => i.fileCategories.includes(c);
+  const signed = (k: string) => i.signedKinds.includes(k);
+  const pending = (k: string) => i.pendingKinds.includes(k);
+  const employed = !i.contractKind || isEmployment(i.contractKind);
+  const dossier: Dossier = { i, has, signed, pending, employed };
+  const out = contratsSignes(dossier);
+  if (employed)
+    out.push(
+      has("dpae")
+        ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Rangé dans les fichiers" }
+        : has("dpae_preparee")
+          ? {
+              code: "dpae",
+              label: "Accusé de réception de la DPAE",
+              status: "alerte",
+              detail: "DPAE préparée : à déposer en ligne, puis ranger l'accusé (onglet Contrats)",
+              action: "fichier",
+            }
+          : {
+              code: "dpae",
+              label: "Accusé de réception de la DPAE",
+              status: "manquant",
+              detail: "« Déclarer la DPAE » dans l'onglet Contrats, ou déposer l'accusé reçu",
+              action: "fichier",
+            },
+    );
+  out.push(...titreEtIdentite(dossier));
+  out.push(...renseignements(dossier));
+  out.push(...visiteMedicale(dossier));
   const over = !!i.contractEnd && i.contractEnd <= i.today;
   if (over && i.contractKind === "stage")
     out.push(

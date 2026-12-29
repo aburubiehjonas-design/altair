@@ -1,7 +1,7 @@
 import { MOIS, quand, jours, JOUR_DIT } from "./mots";
 
-/** Les horaires d'ouverture, les simulations, les contrôles et les règles du travail. La première règle reconnue répond. */
-export function lecture3(texte: string): string | null {
+/** Les horaires d'ouverture, l'équipe prévue et les simulations. */
+function horairesEtSimulations(texte: string): string | null {
   // « Combien d'heures on ouvre par semaine » : vos horaires, et non la durée légale du travail.
   if (
     /^combien d heures? (?:est ce qu )?(?:on|je|nous) (?:est |sommes |suis )?(?:ouvre|ouvert|ouvrons|ouverts?)(?: par (?:jour|semaine|mois))?$/.test(
@@ -71,7 +71,11 @@ export function lecture3(texte: string): string | null {
   )
     // « En moyenne » demande la moyenne de plusieurs semaines ou mois, et non la période en cours (C19-428).
     return `charges ${/par (?:jour|(?:mois|semaine)(?: en moyenne)?)/.exec(texte)![0]}`;
+  return null;
+}
 
+/** Ce qui est payé à une enseigne, les contrôles et les règles du travail. */
+function controlesEtRegles(texte: string): string | null {
   // « Combien j'ai payé Boucherie Martin cette année ? » : le nom vient juste après le verbe.
   const payeA =
     /^combien (?:j ai|on a|nous avons) (?:paye|regle|verse) (?:a )?(?:la |le |l )?(?=[a-z]{4,})(?!(?:en|de|d|pour|mes|mon|ma|les|le|la|un|une|chaque|cette|ce|hier|sur|charges?|salaires?|loyer|factures?|impots?|tva|electricite|gaz|assurances?|fournisseurs?)(?= |$))(.+)$/.exec(
@@ -168,4 +172,9 @@ export function lecture3(texte: string): string | null {
     return "combien payer un extra un jour ferie";
 
   return null;
+}
+
+/** Les horaires d'ouverture, les simulations, les contrôles et les règles du travail. La première règle reconnue répond. */
+export function lecture3(texte: string): string | null {
+  return horairesEtSimulations(texte) ?? controlesEtRegles(texte);
 }

@@ -137,21 +137,9 @@ export function structureDetail(state: "saine" | "avertissements" | "abimee", me
     : "Le fichier s'ouvre, avec de petits défauts d'écriture : vérifiez son affichage.";
 }
 
-export async function checkPdf(dir: string, file: string, expect: PdfExpectations = {}): Promise<QcCheck[]> {
+/** Le fichier est-il protégé, ou ouvert, comme demandé ? */
+async function protectionChecks(dir: string, file: string, expect: PdfExpectations, pw: string[]): Promise<QcCheck[]> {
   const checks: QcCheck[] = [];
-  let size = 0;
-  try {
-    size = (await stat(file)).size;
-  } catch {
-    return [{ label: "Fichier produit", status: "echec", detail: "Le fichier n'a pas été créé." }];
-  }
-  if (!size) return [{ label: "Fichier produit", status: "echec", detail: "Le fichier est vide." }];
-  const head = new Uint8Array(await readFile(file)).subarray(0, 1024);
-  if (sniffFormat(head) !== "pdf")
-    return [{ label: "Format réel", status: "echec", detail: "Le fichier produit n'est pas un PDF." }];
-  checks.push({ label: "Format réel", status: "ok", detail: "PDF" });
-
-  const pw = expect.openPassword ? [await qpdfArgFile(dir, [`--password=${expect.openPassword}`])] : [];
   const req =
     expect.mustBeEncrypted || expect.mustBeDecrypted
       ? await runEngine("qpdf", ["--requires-password", file], { cwd: dir })
@@ -178,6 +166,122 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
       detail: req?.code === 2 ? undefined : "Le fichier est encore chiffré.",
     });
   }
+  return checks;
+}
+
+/** Les pages s'affichent-elles, sans page devenue blanche ? */
+async function displayChecks(
+  dir: string,
+  readable: string,
+  pages: number,
+  expect: PdfExpectations,
+): Promise<QcCheck[]> {
+  const checks: QcCheck[] = [];
+  // Rendu réel des pages (échantillon) : illisibles et pages blanches involontaires.
+  const sample = samplePages(pages);
+  const ink = await pageInk(dir, readable, sample);
+  const unreadable = sample.filter((_, i) => ink[i] === null);
+  checks.push({
+    label: "Affichage des pages",
+    status: unreadable.length ? "echec" : "ok",
+    detail: unreadable.length
+      ? `Page${unreadable.length > 1 ? "s" : ""} illisible${unreadable.length > 1 ? "s" : ""} : ${unreadable.slice(0, 10).join(", ")}`
+      : `${sample.length} page${sample.length > 1 ? "s" : ""} affichée${sample.length > 1 ? "s" : ""} et vérifiée${sample.length > 1 ? "s" : ""}`,
+  });
+  if (expect.sourceInk) {
+    const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
+    // Seules les pages sorties blanches sont comparées à leur source : le plus souvent aucune.
+    const white = sample.filter((p, i) => map[p - 1] && ink[i] != null && ink[i]! < 0.0005);
+    const before = white.length ? await expect.sourceInk(white.map((p) => map[p - 1]!)) : [];
+    const blanks = white.filter((_, i) => before[i] != null && before[i]! > 0.002);
+    checks.push({
+      label: "Pages blanches involontaires",
+      status: blanks.length ? "echec" : "ok",
+      detail: blanks.length
+        ? `Page${blanks.length > 1 ? "s" : ""} devenue${blanks.length > 1 ? "s" : ""} blanche${blanks.length > 1 ? "s" : ""} : ${blanks.join(", ")}`
+        : "Aucune",
+    });
+  }
+  return checks;
+}
+
+/** Mots, montants et signes retrouvés dans le fichier produit. */
+async function textChecks(
+  dir: string,
+  readable: string,
+  pages: number,
+  expect: PdfExpectations,
+  sourceTextPages: string[],
+): Promise<QcCheck[]> {
+  const checks: QcCheck[] = [];
+  const srcAll = [...sourceTextPages];
+  for (const l of expect.removedLines ?? []) srcAll[l.p - 1] = withoutLine(srcAll[l.p - 1] ?? "", l.text);
+  const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
+  const before = map.map((p) => srcAll[p - 1] ?? "").join("\n");
+  if (before.replace(/\s+/g, "").length < 20) return [];
+  const t = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", expect.readBack ?? readable, "-"], {
+    cwd: dir,
+    maxOutputBytes: 128 * 1024 * 1024,
+  });
+  let after = splitPages(t.stdout.toString("utf8"), pages).join("\n");
+  let ret = await wordRetention(before, after);
+  const min = expect.minRetention ?? 0.98;
+  let lost = await missingAmounts(before, after);
+  // Un ajout posé sur du texte se lit mêlé à lui : on relit alors dans l'ordre d'écriture, où l'ajout vient après.
+  if (expect.addedOver && (ret < min || lost.length)) {
+    const args = ["-q", "-raw", "-enc", "UTF-8", readable, "-"];
+    const raw = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 128 * 1024 * 1024 });
+    const again = splitPages(raw.stdout.toString("utf8"), pages).join("\n");
+    const rawRet = await wordRetention(before, again);
+    if (rawRet > ret) [ret, after] = [rawRet, again];
+    if (lost.length) {
+      // Mot par mot : une référence voisine (« 313000001 179.48 ») ne passe pas pour le début du montant.
+      const still = new Set(await missingAmounts(oneWordPerLine(before), oneWordPerLine(again)));
+      // « 1 234,50 » n'y garde que son dernier groupe.
+      lost = lost.filter((m) => still.has(m) || still.has(m.slice(-6)));
+    }
+  }
+  checks.push({
+    label: "Texte conservé",
+    status: ret >= min ? "ok" : ret >= min - 0.1 ? "attention" : "echec",
+    detail: `${(Math.floor(ret * 1000) / 10).toString().replace(".", ",")} % des mots retrouvés`,
+  });
+  checks.push({
+    label: "Montants conservés",
+    status: lost.length ? "echec" : "ok",
+    detail: lost.length ? `Absents : ${lost.slice(0, 6).join(" · ")}` : undefined,
+  });
+  const specials = (s: string) => (s.match(/[€éèêàçùôîœ«»°]/gi) ?? []).length;
+  const sb = specials(before),
+    sa = specials(after);
+  if (sb > 0)
+    checks.push({
+      label: "Caractères spéciaux (€, accents)",
+      status: sa >= sb * 0.98 ? "ok" : "attention",
+      detail:
+        sa >= sb * 0.98
+          ? undefined
+          : `${pluriel(sb - sa, "caractère spécial non retrouvé", "caractères spéciaux non retrouvés")}`,
+    });
+  return checks;
+}
+
+export async function checkPdf(dir: string, file: string, expect: PdfExpectations = {}): Promise<QcCheck[]> {
+  const checks: QcCheck[] = [];
+  let size = 0;
+  try {
+    size = (await stat(file)).size;
+  } catch {
+    return [{ label: "Fichier produit", status: "echec", detail: "Le fichier n'a pas été créé." }];
+  }
+  if (!size) return [{ label: "Fichier produit", status: "echec", detail: "Le fichier est vide." }];
+  const head = new Uint8Array(await readFile(file)).subarray(0, 1024);
+  if (sniffFormat(head) !== "pdf")
+    return [{ label: "Format réel", status: "echec", detail: "Le fichier produit n'est pas un PDF." }];
+  checks.push({ label: "Format réel", status: "ok", detail: "PDF" });
+
+  const pw = expect.openPassword ? [await qpdfArgFile(dir, [`--password=${expect.openPassword}`])] : [];
+  checks.push(...(await protectionChecks(dir, file, expect, pw)));
 
   const st = await checkStructure(dir, file, pw);
   checks.push({
@@ -206,84 +310,9 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
     readable = join(dir, `qc-clair-${Date.now()}.pdf`);
     await runEngine("qpdf", [...pw, "--decrypt", file, readable], { cwd: dir });
   }
-  // Rendu réel des pages (échantillon) : illisibles et pages blanches involontaires.
-  const sample = samplePages(pages);
-  const ink = await pageInk(dir, readable, sample);
-  const unreadable = sample.filter((_, i) => ink[i] === null);
-  checks.push({
-    label: "Affichage des pages",
-    status: unreadable.length ? "echec" : "ok",
-    detail: unreadable.length
-      ? `Page${unreadable.length > 1 ? "s" : ""} illisible${unreadable.length > 1 ? "s" : ""} : ${unreadable.slice(0, 10).join(", ")}`
-      : `${sample.length} page${sample.length > 1 ? "s" : ""} affichée${sample.length > 1 ? "s" : ""} et vérifiée${sample.length > 1 ? "s" : ""}`,
-  });
-  if (expect.sourceInk) {
-    const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
-    // Seules les pages sorties blanches sont comparées à leur source : le plus souvent aucune.
-    const white = sample.filter((p, i) => map[p - 1] && ink[i] != null && ink[i]! < 0.0005);
-    const before = white.length ? await expect.sourceInk(white.map((p) => map[p - 1]!)) : [];
-    const blanks = white.filter((_, i) => before[i] != null && before[i]! > 0.002);
-    checks.push({
-      label: "Pages blanches involontaires",
-      status: blanks.length ? "echec" : "ok",
-      detail: blanks.length
-        ? `Page${blanks.length > 1 ? "s" : ""} devenue${blanks.length > 1 ? "s" : ""} blanche${blanks.length > 1 ? "s" : ""} : ${blanks.join(", ")}`
-        : "Aucune",
-    });
-  }
-
-  if (expect.sourceTextPages && !expect.textMayChange) {
-    const srcAll = [...expect.sourceTextPages];
-    for (const l of expect.removedLines ?? []) srcAll[l.p - 1] = withoutLine(srcAll[l.p - 1] ?? "", l.text);
-    const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
-    const before = map.map((p) => srcAll[p - 1] ?? "").join("\n");
-    if (before.replace(/\s+/g, "").length >= 20) {
-      const t = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", expect.readBack ?? readable, "-"], {
-        cwd: dir,
-        maxOutputBytes: 128 * 1024 * 1024,
-      });
-      let after = splitPages(t.stdout.toString("utf8"), pages).join("\n");
-      let ret = await wordRetention(before, after);
-      const min = expect.minRetention ?? 0.98;
-      let lost = await missingAmounts(before, after);
-      // Un ajout posé sur du texte se lit mêlé à lui : on relit alors dans l'ordre d'écriture, où l'ajout vient après.
-      if (expect.addedOver && (ret < min || lost.length)) {
-        const args = ["-q", "-raw", "-enc", "UTF-8", readable, "-"];
-        const raw = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 128 * 1024 * 1024 });
-        const again = splitPages(raw.stdout.toString("utf8"), pages).join("\n");
-        const rawRet = await wordRetention(before, again);
-        if (rawRet > ret) [ret, after] = [rawRet, again];
-        if (lost.length) {
-          // Mot par mot : une référence voisine (« 313000001 179.48 ») ne passe pas pour le début du montant.
-          const still = new Set(await missingAmounts(oneWordPerLine(before), oneWordPerLine(again)));
-          // « 1 234,50 » n'y garde que son dernier groupe.
-          lost = lost.filter((m) => still.has(m) || still.has(m.slice(-6)));
-        }
-      }
-      checks.push({
-        label: "Texte conservé",
-        status: ret >= min ? "ok" : ret >= min - 0.1 ? "attention" : "echec",
-        detail: `${(Math.floor(ret * 1000) / 10).toString().replace(".", ",")} % des mots retrouvés`,
-      });
-      checks.push({
-        label: "Montants conservés",
-        status: lost.length ? "echec" : "ok",
-        detail: lost.length ? `Absents : ${lost.slice(0, 6).join(" · ")}` : undefined,
-      });
-      const specials = (s: string) => (s.match(/[€éèêàçùôîœ«»°]/gi) ?? []).length;
-      const sb = specials(before),
-        sa = specials(after);
-      if (sb > 0)
-        checks.push({
-          label: "Caractères spéciaux (€, accents)",
-          status: sa >= sb * 0.98 ? "ok" : "attention",
-          detail:
-            sa >= sb * 0.98
-              ? undefined
-              : `${pluriel(sb - sa, "caractère spécial non retrouvé", "caractères spéciaux non retrouvés")}`,
-        });
-    }
-  }
+  checks.push(...(await displayChecks(dir, readable, pages, expect)));
+  if (expect.sourceTextPages && !expect.textMayChange)
+    checks.push(...(await textChecks(dir, readable, pages, expect, expect.sourceTextPages)));
   return checks;
 }
 

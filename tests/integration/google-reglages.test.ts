@@ -168,8 +168,22 @@ describe("page Connexions", () => {
     const found: Record<string, string> = {};
     const walk = (n: unknown): void => {
       if (Array.isArray(n)) return n.forEach(walk);
-      const props = (n as { props?: { title?: string; state?: { label: string }; children?: unknown } } | null)?.props;
+      const el = n as {
+        type?: unknown;
+        props?: { title?: string; state?: { label: string }; children?: unknown };
+      } | null;
+      const props = el?.props;
       if (!props) return;
+      // Un morceau de la page sorti dans sa propre fonction : son contenu est lu aussi.
+      if (typeof el.type === "function" && !props.children && !props.state) {
+        let rendu: unknown = null;
+        try {
+          rendu = (el.type as (p: unknown) => unknown)(props);
+        } catch {
+          // Composant à état, sans rendu hors du navigateur : rien à lire dedans.
+        }
+        return walk(rendu);
+      }
       if (props.title && props.state) found[props.title] = props.state.label;
       walk(props.children);
     };

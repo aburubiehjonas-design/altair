@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { noteSchedulerTick, receiveSchedulerTick } from "@/lib/services/platform/supervision";
 
 // Test de charge 18 restaurants (13/12/2026) : 2 copies de l'application ; la passe du planificateur faite par une copie
@@ -26,6 +29,28 @@ describe("plusieurs copies de l'application", () => {
     expect(readFileSync("deploy/docker-compose.prod.yml", "utf8")).toContain(
       "ALTAIR_APP_WORKERS: ${ALTAIR_APP_WORKERS:-2}",
     );
+  });
+  it("la mise en ligne passe à 3 copies une seule fois, et garde un choix fait à la main", () => {
+    const deploy = readFileSync("deploy/deploy.sh", "utf8");
+    const bloc = deploy.slice(deploy.indexOf("set_var() {"), deploy.indexOf("# Application Google d'ALTAIR"));
+    const apres = (env: string) => {
+      const dossier = mkdtempSync(path.join(tmpdir(), "copies-"));
+      writeFileSync(path.join(dossier, ".env"), env);
+      execFileSync("bash", ["-euo", "pipefail", "-c", bloc], { cwd: dossier });
+      return readFileSync(path.join(dossier, ".env"), "utf8");
+    };
+    const partage = "ALTAIR_MODE=shared\n";
+    const trois = `${partage}ALTAIR_APP_MEM=3g\nALTAIR_APP_CPUS=2.5\nAUTRE=1\nALTAIR_APP_WORKERS=3\n`;
+    expect(apres(`${partage}ALTAIR_APP_MEM=2g\nALTAIR_APP_CPUS=2.0\nAUTRE=1\n`)).toBe(trois);
+    expect(apres(`${partage}ALTAIR_APP_MEM=1536m\nALTAIR_APP_CPUS=1.0\nAUTRE=1\n`)).toBe(trois);
+    expect(apres(partage)).toContain("ALTAIR_APP_WORKERS=3");
+    for (const garde of [
+      trois,
+      `${partage}ALTAIR_APP_MEM=2g\nALTAIR_APP_CPUS=2.0\nALTAIR_APP_WORKERS=2\n`,
+      `${partage}ALTAIR_APP_MEM=4g\nALTAIR_APP_CPUS=2.0\n`,
+      "ALTAIR_APP_MEM=2g\nALTAIR_APP_CPUS=2.0\n",
+    ])
+      expect(apres(garde)).toBe(garde);
   });
   it("sauvegardes : 3 dernières d'avant mise en ligne, 7 jours de quotidiennes", () => {
     const b = readFileSync("deploy/backup.sh", "utf8");

@@ -24,6 +24,22 @@ const idle: FormState = { status: "idle", message: null };
 export type EntreeReception = Props & { draft: ReceptionDraft | null; draftKey: string | null };
 export type Reception = ReturnType<typeof useReception>;
 
+/** Le formulaire à l'ouverture : le brouillon de l'appareil, sinon la réception à corriger, sinon vide. */
+function saisieDeDepart(draft: ReceptionDraft | null, initial: Props["initial"]) {
+  return {
+    newSupplier: draft?.newSupplier ?? "",
+    deliveryNote: draft?.deliveryNote ?? initial?.deliveryNote ?? "",
+    goods: draft?.goods ?? initial?.goods ?? [],
+    declared: draft?.declared ?? initial?.declaredConform ?? null,
+    problem: draft?.problem ?? initial?.problem ?? "",
+    correctiveAction: draft?.correctiveAction ?? initial?.correctiveAction ?? "",
+    decision: draft?.decision ?? (initial && initial.decision !== "accepte" ? initial.decision : ""),
+    comment: draft?.comment ?? initial?.comment ?? "",
+    temps: draft?.temps ?? temperaturesDeDepart(initial),
+    extras: draft?.extras ?? controlesDeDepart(initial),
+  };
+}
+
 /** Tout ce que les deux étapes lisent et modifient. */
 export function useReception({
   establishmentId,
@@ -45,24 +61,21 @@ export function useReception({
   const actionSubmit = useKeptSubmit(s, action);
   const [step, setStep] = useState<1 | 2>(1);
   const [stepError, setStepError] = useState<string | null>(null);
+  const depart = saisieDeDepart(draft, initial);
   // Fournisseur retiré de la liste depuis : à choisir de nouveau.
   const knownSupplier = (v: string) =>
     v === "__nouveau" || v.startsWith("nom:") || suppliers.some((x) => x.id === v) ? v : "";
   const [supplier, setSupplier] = useState(draft ? knownSupplier(draft.supplier) : fournisseurDeDepart(initial));
-  const [newSupplier, setNewSupplier] = useState(draft?.newSupplier ?? "");
-  const [deliveryNote, setDeliveryNote] = useState(draft?.deliveryNote ?? initial?.deliveryNote ?? "");
-  const [goods, setGoods] = useState<Goods[]>(draft?.goods ?? initial?.goods ?? []);
-  const [declared, setDeclared] = useState<boolean | null>(draft?.declared ?? initial?.declaredConform ?? null);
-  const [problem, setProblem] = useState(draft?.problem ?? initial?.problem ?? "");
-  const [correctiveAction, setCorrectiveAction] = useState(draft?.correctiveAction ?? initial?.correctiveAction ?? "");
-  const [decision, setDecision] = useState(
-    draft?.decision ?? (initial && initial.decision !== "accepte" ? initial.decision : ""),
-  );
-  const [comment, setComment] = useState(draft?.comment ?? initial?.comment ?? "");
-  const [temps, setTemps] = useState<Record<"frais" | "surgele" | "autres", Temp>>(
-    draft?.temps ?? temperaturesDeDepart(initial),
-  );
-  const [extras, setExtras] = useState<Extra[]>(draft?.extras ?? controlesDeDepart(initial));
+  const [newSupplier, setNewSupplier] = useState(depart.newSupplier);
+  const [deliveryNote, setDeliveryNote] = useState(depart.deliveryNote);
+  const [goods, setGoods] = useState<Goods[]>(depart.goods);
+  const [declared, setDeclared] = useState<boolean | null>(depart.declared);
+  const [problem, setProblem] = useState(depart.problem);
+  const [correctiveAction, setCorrectiveAction] = useState(depart.correctiveAction);
+  const [decision, setDecision] = useState(depart.decision);
+  const [comment, setComment] = useState(depart.comment);
+  const [temps, setTemps] = useState<Record<"frais" | "surgele" | "autres", Temp>>(depart.temps);
+  const [extras, setExtras] = useState<Extra[]>(depart.extras);
   const [nextKey, setNextKey] = useState(() => Math.max(100, ...(draft?.extras ?? []).map((e) => e.key + 1)));
   const [done, setDone] = useState(false);
   const [correctionReason, setCorrectionReason] = useState("");

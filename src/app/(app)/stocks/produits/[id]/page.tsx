@@ -33,8 +33,105 @@ import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory"
 import { Avis, CompterEn } from "./avis";
 import { FicheProduit } from "./fiche";
 import { Mouvements, StockEnContinu } from "./stock";
+import type { StockRow } from "@/lib/services/purchasing/stocks-niveaux";
 
 export const metadata: Metadata = { title: "Produit" };
+
+/** Historique des prix, impression et archivage. */
+function ActionsProduit({
+  canPurchases,
+  id,
+  s,
+  est,
+}: {
+  canPurchases: boolean;
+  id: string;
+  s: Awaited<ReturnType<typeof requirePage>>;
+  est: string | undefined;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      {/* Barman, « stock en lecture » : ces deux pages lui sont refusées, les boutons menaient à un refus (CMD-375). */}
+      {canPurchases && (
+        <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
+          Historique des prix
+        </Link>
+      )}
+      {(canPurchases || isCentralPurchasing(s.user)) && (
+        <Link
+          href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
+          className="text-sm text-muted hover:text-fg max-sm:hidden"
+        >
+          ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** Photo du produit. */
+function PhotoProduit({
+  id,
+  item,
+  ownPhoto,
+  restaurantPhoto,
+  canManage,
+  s,
+  vocab,
+  p,
+  suppliers,
+  canDelete,
+  archiveQuestion,
+  r,
+  sp,
+}: {
+  id: string;
+  item: NonNullable<Awaited<ReturnType<typeof getProduct>>>["item"];
+  ownPhoto: string | null;
+  restaurantPhoto: boolean;
+  canManage: boolean;
+  s: Awaited<ReturnType<typeof requirePage>>;
+  vocab: { families: string[]; zones: string[] } | { families: never[]; zones: never[] };
+  p: NonNullable<Awaited<ReturnType<typeof getProduct>>>;
+  suppliers: Awaited<ReturnType<typeof listSuppliers>>;
+  canDelete: boolean;
+  archiveQuestion: string | null;
+  r: StockRow | undefined;
+  sp: Record<string, string | string[] | undefined>;
+}) {
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
+      <Card>
+        <CardTitle hint="Affichée dans Commander, le panier, les mercuriales et le stock">Photo du produit</CardTitle>
+        <ProductPhoto
+          itemId={id}
+          name={item.name}
+          src={productImage(item.name, item.family, item.category, ownPhoto)}
+          own={restaurantPhoto}
+          canManage={canManage || hasPermission(s.ctx, "purchases.manage")}
+        />
+        {canManage && (
+          <div className="mt-4 max-w-xs sm:hidden">
+            {/* Au téléphone la fiche est repliée : la famille se change ici. À l'ordinateur, elle est déjà dans la fiche. */}
+            <FamilyPicker itemId={id} family={item.family} families={vocab.families} />
+          </div>
+        )}
+      </Card>
+      {canManage && (
+        <FicheProduit
+          item={item}
+          used={p.used}
+          suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}
+          vocab={vocab}
+          canDelete={canDelete}
+          archiveQuestion={archiveQuestion}
+          priced={!!r?.price}
+          openAllergens={sp.allergenes === "1"}
+        />
+      )}
+    </div>
+  );
+}
 
 export default async function ProductPage({
   params,
@@ -115,58 +212,26 @@ export default async function ProductPage({
         ]
           .filter(Boolean)
           .join(" · ")}
-        actions={
-          <div className="flex items-center gap-3">
-            {/* Barman, « stock en lecture » : ces deux pages lui sont refusées, les boutons menaient à un refus (CMD-375). */}
-            {canPurchases && (
-              <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
-                Historique des prix
-              </Link>
-            )}
-            {(canPurchases || isCentralPurchasing(s.user)) && (
-              <Link
-                href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
-                className="text-sm text-muted hover:text-fg max-sm:hidden"
-              >
-                ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
-              </Link>
-            )}
-          </div>
-        }
+        actions={<ActionsProduit canPurchases={canPurchases} id={id} s={s} est={est} />}
       />
       <Avis item={item} cree={sp.cree === "1"} contenance={sp.contenance} />
       {canManage && <CompterEn item={item} />}
       {/* v0.357 : fiche complète, ouverte depuis Mercuriales (Produits et Références fournisseurs) ; tout se modifie ici. */}
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
-        <Card>
-          <CardTitle hint="Affichée dans Commander, le panier, les mercuriales et le stock">Photo du produit</CardTitle>
-          <ProductPhoto
-            itemId={id}
-            name={item.name}
-            src={productImage(item.name, item.family, item.category, ownPhoto)}
-            own={restaurantPhoto}
-            canManage={canManage || hasPermission(s.ctx, "purchases.manage")}
-          />
-          {canManage && (
-            <div className="mt-4 max-w-xs sm:hidden">
-              {/* Au téléphone la fiche est repliée : la famille se change ici. À l'ordinateur, elle est déjà dans la fiche. */}
-              <FamilyPicker itemId={id} family={item.family} families={vocab.families} />
-            </div>
-          )}
-        </Card>
-        {canManage && (
-          <FicheProduit
-            item={item}
-            used={p.used}
-            suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}
-            vocab={vocab}
-            canDelete={canDelete}
-            archiveQuestion={archiveQuestion}
-            priced={!!r?.price}
-            openAllergens={sp.allergenes === "1"}
-          />
-        )}
-      </div>
+      <PhotoProduit
+        id={id}
+        item={item}
+        ownPhoto={ownPhoto}
+        restaurantPhoto={restaurantPhoto}
+        canManage={canManage}
+        s={s}
+        vocab={vocab}
+        p={p}
+        suppliers={suppliers}
+        canDelete={canDelete}
+        archiveQuestion={archiveQuestion}
+        r={r}
+        sp={sp}
+      />
       {canPurchases && (
         <div className="mt-6">
           <ProductOffers

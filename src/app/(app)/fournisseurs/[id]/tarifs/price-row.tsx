@@ -20,6 +20,49 @@ const eur = (v: string | null) => {
 /** D'où vient la TVA d'une ligne, dit sous le choix. */
 const VAT_FROM = { fichier: "du fichier", fiche: "de la fiche", famille: "selon la famille" } as const;
 
+/** Produit du catalogue lié à cette ligne. */
+function ProduitLie({
+  x,
+  vat,
+  lue,
+  onVat,
+  vatOptions,
+}: {
+  x: PreviewRow;
+  vat: string | undefined;
+  lue: NonNullable<PreviewRow["vat"]>;
+  onVat: (row: PreviewRow, rate: string) => void;
+  vatOptions: { value: string; label: string }[];
+}) {
+  return (
+    <span className="inline-block">
+      <select
+        aria-label={`TVA ${deNom(x.itemName ?? x.proposal?.name ?? "ce produit")}`}
+        value={vat ?? lue.rate}
+        onChange={(e) => onVat(x, e.target.value)}
+        className={cn(
+          "h-11 rounded-lg border bg-surface px-2 text-sm lg:h-9",
+          (vat ?? lue.rate) ? "border-border" : "border-warning",
+        )}
+        data-price-vat
+      >
+        <option value="">À choisir</option>
+        {vatOptions.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <span className="block text-xs text-muted">
+        {vat !== undefined && vat !== lue.rate ? "choisie ici" : lue.from ? VAT_FROM[lue.from] : "inconnue"}
+        {lue.before &&
+          lue.before !== (vat ?? lue.rate) &&
+          `, avant : ${vatOptions.find((o) => o.value === lue.before)?.label ?? lue.before}`}
+      </span>
+    </span>
+  );
+}
+
 /** Une ligne du fichier, redessinée seulement quand sa case change (une mercuriale compte des centaines de lignes). */
 export const PriceRow = memo(function PriceRow({
   row: x,
@@ -99,31 +142,7 @@ export const PriceRow = memo(function PriceRow({
       </td>
       <td data-label="TVA">
         {x.vat && (ok || x.proposal) ? (
-          <span className="inline-block">
-            <select
-              aria-label={`TVA ${deNom(x.itemName ?? x.proposal?.name ?? "ce produit")}`}
-              value={vat ?? x.vat.rate}
-              onChange={(e) => onVat(x, e.target.value)}
-              className={cn(
-                "h-11 rounded-lg border bg-surface px-2 text-sm lg:h-9",
-                (vat ?? x.vat.rate) ? "border-border" : "border-warning",
-              )}
-              data-price-vat
-            >
-              <option value="">À choisir</option>
-              {vatOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <span className="block text-xs text-muted">
-              {vat !== undefined && vat !== x.vat.rate ? "choisie ici" : x.vat.from ? VAT_FROM[x.vat.from] : "inconnue"}
-              {x.vat.before &&
-                x.vat.before !== (vat ?? x.vat.rate) &&
-                `, avant : ${vatOptions.find((o) => o.value === x.vat!.before)?.label ?? x.vat.before}`}
-            </span>
-          </span>
+          <ProduitLie x={x} vat={vat} lue={x.vat} onVat={onVat} vatOptions={vatOptions} />
         ) : (
           "—"
         )}

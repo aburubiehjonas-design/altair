@@ -39,6 +39,7 @@ import { KeptPunches } from "@/components/team/my-space/kept-punches";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
+import type { AccessContext } from "@/lib/auth/permissions";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -49,6 +50,65 @@ export const metadata = {
   ...moduleAppMetadata("mon-planning"),
   title: { default: "Mon espace", template: "%s · Mon espace" },
 };
+
+/** La page ouverte, sous les rappels de mot de passe et de signature. */
+async function EspacePrincipal({
+  self,
+  ctx,
+  s,
+  savedAt,
+  storeApp,
+  ownPassword,
+  children,
+}: {
+  self: boolean;
+  ctx: AccessContext | null;
+  s: Awaited<ReturnType<typeof currentSession>>;
+  savedAt: string;
+  storeApp: Awaited<ReturnType<typeof storeAppFromUserAgent>>;
+  ownPassword: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
+      <Suspense fallback={null}>
+        <NavProgress />
+        {/* Les veilleurs du logiciel, absents d'ici : « Retour » d'Android quittait la page avec une fenêtre ouverte,
+            et une réponse ou un champ pouvait rester sous la barre du bas (C11-187). */}
+        <BackCloses />
+        <ShowReply />
+        <FocusOnScreen />
+        <KeepFolds />
+        <KeepScroll />
+        <DayWatch />
+        {self && <FreshSpace />}
+      </Suspense>
+      {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
+      <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />
+      {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
+      <OfflinePlanning savedAt={savedAt} />
+      {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
+      {ctx && self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
+      {storeApp && <StoreAppUpdate />}
+      {storeApp && <PullToRefresh />}
+      {ctx && s && storeApp && !s.assistance && <AppPushBridge />}
+      {ctx && s && !storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={ctx.organizationId} />}
+      <StoreAppFiles />
+      {ownPassword ? (
+        <Link
+          href="/mon-planning/moi#mot-de-passe"
+          data-own-password
+          className="mb-4 block rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg"
+        >
+          <strong>Choisissez votre propre mot de passe.</strong> Celui donné par votre responsable ne permet pas de
+          signer vos plannings et documents. Moi › Mot de passe.
+        </Link>
+      ) : null}
+      {/* Une page par société : l'écran de refus de l'une restait affiché après le passage à l'autre (tour 42). */}
+      <Fragment key={`page-${ctx?.organizationId ?? ""}`}>{children}</Fragment>
+    </main>
+  );
+}
 
 export default async function MyPlanningAppLayout({ children }: { children: ReactNode }) {
   const s = await currentSession();
@@ -161,43 +221,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             {logout}
           </div>
         </header>
-        <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
-          <Suspense fallback={null}>
-            <NavProgress />
-            {/* Les veilleurs du logiciel, absents d'ici : « Retour » d'Android quittait la page avec une fenêtre ouverte,
-                et une réponse ou un champ pouvait rester sous la barre du bas (C11-187). */}
-            <BackCloses />
-            <ShowReply />
-            <FocusOnScreen />
-            <KeepFolds />
-            <KeepScroll />
-            <DayWatch />
-            {self && <FreshSpace />}
-          </Suspense>
-          {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
-          <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />
-          {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
-          <OfflinePlanning savedAt={savedAt} />
-          {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
-          {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
-          {storeApp && <StoreAppUpdate />}
-          {storeApp && <PullToRefresh />}
-          {ctx && s && storeApp && !s.assistance && <AppPushBridge />}
-          {ctx && s && !storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={ctx.organizationId} />}
-          <StoreAppFiles />
-          {ownPassword ? (
-            <Link
-              href="/mon-planning/moi#mot-de-passe"
-              data-own-password
-              className="mb-4 block rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg"
-            >
-              <strong>Choisissez votre propre mot de passe.</strong> Celui donné par votre responsable ne permet pas de
-              signer vos plannings et documents. Moi › Mot de passe.
-            </Link>
-          ) : null}
-          {/* Une page par société : l'écran de refus de l'une restait affiché après le passage à l'autre (tour 42). */}
-          <Fragment key={`page-${ctx?.organizationId ?? ""}`}>{children}</Fragment>
-        </main>
+        {await EspacePrincipal({ self, ctx, s, savedAt, storeApp, ownPassword, children })}
       </div>
       <MyAppTabs variant="bar" toSign={toSign} otherTools={other} showPointer={showPointer} />
     </div>

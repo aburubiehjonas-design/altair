@@ -209,21 +209,8 @@ const POSTES = [
 /** Une période d'au moins un mois et demi : la seule qu'on puisse découper en mois. */
 const longue = (p: PeriodeLue | null): boolean => !!p && addDaysIso(p.period.from, 45) <= p.period.to;
 
-/** `periode` : celle de la réponse d'avant, quand la question n'en dit pas (« et la marge ? » après six mois de salaires). */
-export function calculDemande(
-  texte: string,
-  today: string,
-  periode: PeriodeLue | null = lirePeriode(texte, today),
-): Calcul | null {
-  const juge = JOUR_NORMAL.exec(texte);
-  if (juge) {
-    const mots = juge.slice(1).filter(Boolean) as string[];
-    const service = mots.find((x) => x === "midi" || x === "soir") as "midi" | "soir" | undefined;
-    return { genre: "jour_habituel", jour: mots.find((x) => x !== service)!, service: service ?? null };
-  }
-  const autre = AUTRE_SUJET.test(texte);
-  const limite = mesureDemande(texte) ?? seuilDemande(texte) ?? ticketsDemandes(texte) ?? limiteDemandee(texte);
-  if (limite) return limite;
+/** Ce qu'il faut vendre pour payer une charge, un rythme, un produit retiré, le meilleur ou le pire jour. */
+function ventesCiblees(texte: string, autre: boolean): Calcul | null {
   const couvrir =
     ici("combien|quel(?:le)?s?").test(texte) && ici("vendre|ca|chiffre|ventes?|clients?|couverts?").test(texte)
       ? COUVRIR.exec(texte)?.[1]
@@ -237,6 +224,11 @@ export function calculDemande(
   if (hors && !SAUF.test(texte) && !/(?<= |^)(?:sans|non) alcool/.test(texte)) return { genre: "hors", quoi: hors };
   const palmares = palmaresDemande(texte);
   if (palmares) return palmares;
+  return null;
+}
+
+/** Combien de couverts, ou quel ticket moyen, pour atteindre une somme. */
+function pourAtteindre(texte: string): Calcul | null {
   const a = ici(
     `combien de (?:couverts?|clients?|personnes?) a ${NOMBRE} pour (?:faire|atteindre|avoir) (?:les )?${NOMBRE}`,
   ).exec(texte);
@@ -247,6 +239,11 @@ export function calculDemande(
   ).exec(texte);
   if (ticket && !/par (?:mois|semaine|an)(?= |$)/.test(texte))
     return { genre: "ticket_pour", cible: montant(ticket[1]!, ticket[2]) };
+  return null;
+}
+
+/** Les ventes qui laissent un bénéfice donné. */
+function pourGagner(texte: string): Calcul | null {
   const benefice =
     ici(
       `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
@@ -278,6 +275,11 @@ export function calculDemande(
     !/(?<= |^)par (?:an|jour|semaine|service)(?= |$)/.test(texte)
   )
     return { genre: "financer", montant: vise, salaire: false };
+  return null;
+}
+
+/** Les ventes qui paient une dépense ou un salaire. */
+function pourFinancer(texte: string): Calcul | null {
   const financer =
     ici(
       `(?:combien de|quel) (?:ca|chiffres?|ventes?) (?:\\w+ ){0,5}(?:financer|payer|couvrir|amortir|rembourser) (?:\\w+ ){0,5}${NOMBRE}`,
@@ -296,6 +298,11 @@ export function calculDemande(
       salaire: /(?<= |^)(?:salaires?|salariee?s?|embauche\w*|recrute\w*|employee?s?|net|brut)(?= |$)/.test(texte),
       ...(/ financer une economie de /.test(texte) ? { economie: true as const } : {}),
     };
+  return null;
+}
+
+/** Une part à tenir : « quel CA pour 30 % de masse salariale », « achats pour rester à 28 % ». */
+function partATenir(texte: string): Calcul | null {
   const caPourPart = ici(
     "(?:quel|combien de) (?:ca|chiffre(?: d affaires)?|ventes) (?:\\w+ ){0,4}?(?:pour|afin) (?:\\w+ ){0,3}?(\\d{1,2}(?:,\\d+)?) ?(?:%|pour cent|pourcents?) (?:de |d )?(masse salariale|personnel|salaires?|marchandises|food cost|cout matieres?)",
   ).exec(texte);
@@ -314,6 +321,11 @@ export function calculDemande(
       sujet: /masse|personnel|salaire/.test(plafond[1]!) ? "personnel" : "matiere",
       pct: plafond[2]!.replace(",", "."),
     };
+  return null;
+}
+
+/** Par trimestre, par an, un jour de la semaine à part, la médiane, le temps qu'il faut, un poste mois par mois. */
+function decoupe(texte: string, autre: boolean, periode: PeriodeLue | null): Calcul | null {
   if (
     ici("(?:quel|meilleur|pire|par|chaque|combien de) (?:tri|se)mestres?|(trimestre|semestre) (?:par|apres) \\1").test(
       texte,
@@ -347,6 +359,11 @@ export function calculDemande(
     const poste = POSTES.find(([, re]) => re.test(texte));
     if (poste && !/nettes?|par (?:couvert|plat|produit|heure)/.test(texte)) return { genre: "postes", sujet: poste[0] };
   }
+  return null;
+}
+
+/** « Si je vends 10 cafés de plus », « sur 1 000 € il me reste combien », « combien il manque pour 50 000 € ». */
+function siJeVends(texte: string, autre: boolean): Calcul | null {
   // « Si je vends 10 cafés de plus par jour » : une quantité, et non 10 € (CA15-27).
   const unites =
     /(?<= |^)si (?:je |on |nous )?(?:vends?|vendais|vendait|fais|faisais) (\d{1,5}) (?!euros?(?= |$)|(?:de|en) (?:plus|moins)|%|pour ?cent|couverts?|clients?|personnes?|balles?|tickets?|heures?|jours?)([a-z]{3,}(?: (?!de plus|de moins|en plus|en moins|par )[a-z]+){0,3}?) (?:(?:de |en )(plus|moins)|supplementaires?)(?: (?:par|chaque|tous les|toutes les) (jour|semaine|mois)s?)?(?= |$)/.exec(
@@ -385,6 +402,11 @@ export function calculDemande(
     montant(cible[1]!, cible[2]).split(".")[0]!.length >= 4
   )
     return { genre: "manque", cible: montant(cible[1]!, cible[2]) };
+  return null;
+}
+
+/** Boissons, alcool et nourriture. */
+function parFamille(texte: string, autre: boolean, periode: PeriodeLue | null): Calcul | null {
   if (/(?<= |^)achats?(?= |$)/.test(texte) && /(?<= |^)moyen\w*(?= |$)/.test(texte) && /par mois/.test(texte))
     return { genre: "achats_par_mois" };
   if (
@@ -402,6 +424,11 @@ export function calculDemande(
       (FAMILLE_SEULE.test(texte) && (VENTES.test(texte) || (!/nourriture/.test(texte) && !!periode))))
   )
     return { genre: "familles", parClient: false, alcool };
+  return null;
+}
+
+/** Semaine par semaine, mois par mois. */
+function parSemaineOuMois(texte: string, autre: boolean, periode: PeriodeLue | null): Calcul | null {
   if (/^(?:meilleures|pires) fins de semaine(?= |$)/.test(texte))
     return { genre: "semaines", mesure: "ca", weekEnds: true };
   // « Quelle sera ma plus mauvaise semaine ? » : l'avenir, que ce compte des semaines passées ne donne pas.
@@ -422,6 +449,34 @@ export function calculDemande(
     if (longue(periode) && (periode!.nature !== "annee" || /evolu/.test(texte))) return { genre: "mois" };
   }
   return null;
+}
+
+/** `periode` : celle de la réponse d'avant, quand la question n'en dit pas (« et la marge ? » après six mois de salaires). */
+export function calculDemande(
+  texte: string,
+  today: string,
+  periode: PeriodeLue | null = lirePeriode(texte, today),
+): Calcul | null {
+  const juge = JOUR_NORMAL.exec(texte);
+  if (juge) {
+    const mots = juge.slice(1).filter(Boolean) as string[];
+    const service = mots.find((x) => x === "midi" || x === "soir") as "midi" | "soir" | undefined;
+    return { genre: "jour_habituel", jour: mots.find((x) => x !== service)!, service: service ?? null };
+  }
+  const autre = AUTRE_SUJET.test(texte);
+  const limite = mesureDemande(texte) ?? seuilDemande(texte) ?? ticketsDemandes(texte) ?? limiteDemandee(texte);
+  if (limite) return limite;
+  return (
+    ventesCiblees(texte, autre) ??
+    pourAtteindre(texte) ??
+    pourGagner(texte) ??
+    pourFinancer(texte) ??
+    partATenir(texte) ??
+    decoupe(texte, autre, periode) ??
+    siJeVends(texte, autre) ??
+    parFamille(texte, autre, periode) ??
+    parSemaineOuMois(texte, autre, periode)
+  );
 }
 
 /** « Mon CA par an », « évolution sur 3 ans », « comparer 2024, 2025 et 2026 » : une ligne par année (C19-388). */
@@ -499,34 +554,53 @@ export const sansMotsDuCalcul = (texte: string, c: Calcul): string =>
 
 const jourDe = (rangs: readonly number[]) => (rangs.length > 1 ? "week end" : SEMAINE[rangs[0]!]!);
 const ecrit = (n: string) => `${n.replace(".", ",")} euros`;
-/** La question courte d'un calcul, relue telle quelle par `calculDemande` : elle suit la conversation (« et en octobre ? »). */
-export function phraseDuCalcul(c: Calcul): string {
+/** Les calculs qui visent une somme ou une part. */
+type But = Extract<
+  Calcul,
+  {
+    genre:
+      | "duree"
+      | "financer"
+      | "gagner"
+      | "ticket_pour"
+      | "couverts_a"
+      | "ca_pour_part"
+      | "plafond"
+      | "manque"
+      | "unites"
+      | "gain"
+      | "reste_sur";
+  }
+>;
+function phraseDuBut(c: But): string {
   switch (c.genre) {
-    case "mois_a":
-    case "achats_a":
-    case "service_a":
-    case "service_palmares":
-    case "prix_carte":
-    case "sans_fiche":
-    case "points":
-    case "ticket_service":
-    case "cout_planning":
-    case "ventes_du_jour":
-    case "ventes_du_service":
-      return phraseDuSeuil(c);
-    case "heures":
-    case "serie":
-    case "par_couvert":
-    case "prix_achat":
-    case "autonomie":
-    case "tenir_baisse":
-    case "produits_achetes":
-    case "fermer":
-    case "feries":
-    case "battre":
-    case "rythme_vise":
-    case "charge_passe":
-      return phraseDeLaMesure(c);
+    case "duree":
+      return `combien de temps pour faire ${ecrit(c.cible)}`;
+    case "financer":
+      return `combien de ca pour financer ${c.salaire ? "un salaire de " : c.economie ? "une economie de " : ""}${ecrit(c.montant)}`;
+    case "gagner":
+      return `combien de ${c.couverts ? "couverts" : "ca"} pour gagner ${ecrit(c.cible)}`;
+    case "ticket_pour":
+      return `ticket moyen pour faire ${ecrit(c.cible)}`;
+    case "couverts_a":
+      return `combien de couverts a ${ecrit(c.ticket)} pour faire ${ecrit(c.cible)}`;
+    case "ca_pour_part":
+      return `quel ca pour ${c.pct.replace(".", ",")} % de ${c.sujet === "personnel" ? "masse salariale" : "marchandises"}`;
+    case "plafond":
+      return `${c.sujet === "personnel" ? "masse salariale" : "achats"} pour rester a ${c.pct.replace(".", ",")} %`;
+    case "manque":
+      return `combien il manque pour ${ecrit(c.cible)}`;
+    case "unites":
+      return `si je vends ${c.nombre} ${c.produit} de ${c.sens > 0 ? "plus" : "moins"}${c.par ? ` par ${c.par}` : ""}`;
+    case "gain":
+      return `si je fais ${ecrit(c.montant)} de ${c.sens > 0 ? "plus" : "moins"}`;
+    case "reste_sur":
+      return `sur ${ecrit(c.montant)} de ventes il me reste combien`;
+  }
+}
+/** Les calculs sur les ventes, les achats et leur découpage. */
+function phraseDesVentes(c: Exclude<Calcul, But | Mesure | Seuil>): string {
+  switch (c.genre) {
     case "hors":
       return `ventes hors ${c.quoi}`;
     case "rythme":
@@ -556,36 +630,58 @@ export function phraseDuCalcul(c: Calcul): string {
       return "mediane des ventes";
     case "jour_habituel":
       return `ventes de ${c.jour} par rapport a d habitude`;
-    case "duree":
-      return `combien de temps pour faire ${ecrit(c.cible)}`;
     case "trimestres":
       return c.semestre ? "ventes par semestre" : "ventes par trimestre";
     case "annees":
       return "ventes par an";
-    case "financer":
-      return `combien de ca pour financer ${c.salaire ? "un salaire de " : c.economie ? "une economie de " : ""}${ecrit(c.montant)}`;
-    case "gagner":
-      return `combien de ${c.couverts ? "couverts" : "ca"} pour gagner ${ecrit(c.cible)}`;
-    case "ticket_pour":
-      return `ticket moyen pour faire ${ecrit(c.cible)}`;
-    case "couverts_a":
-      return `combien de couverts a ${ecrit(c.ticket)} pour faire ${ecrit(c.cible)}`;
-    case "ca_pour_part":
-      return `quel ca pour ${c.pct.replace(".", ",")} % de ${c.sujet === "personnel" ? "masse salariale" : "marchandises"}`;
-    case "plafond":
-      return `${c.sujet === "personnel" ? "masse salariale" : "achats"} pour rester a ${c.pct.replace(".", ",")} %`;
     case "familles":
       return c.parClient ? "boissons par client" : c.alcool ? "part de l alcool" : "boissons contre nourriture";
-    case "manque":
-      return `combien il manque pour ${ecrit(c.cible)}`;
-    case "unites":
-      return `si je vends ${c.nombre} ${c.produit} de ${c.sens > 0 ? "plus" : "moins"}${c.par ? ` par ${c.par}` : ""}`;
-    case "gain":
-      return `si je fais ${ecrit(c.montant)} de ${c.sens > 0 ? "plus" : "moins"}`;
-    case "reste_sur":
-      return `sur ${ecrit(c.montant)} de ventes il me reste combien`;
     case "achats_par_mois":
       return "achats moyens par mois";
+  }
+}
+/** La question courte d'un calcul, relue telle quelle par `calculDemande` : elle suit la conversation (« et en octobre ? »). */
+export function phraseDuCalcul(c: Calcul): string {
+  switch (c.genre) {
+    case "mois_a":
+    case "achats_a":
+    case "service_a":
+    case "service_palmares":
+    case "prix_carte":
+    case "sans_fiche":
+    case "points":
+    case "ticket_service":
+    case "cout_planning":
+    case "ventes_du_jour":
+    case "ventes_du_service":
+      return phraseDuSeuil(c);
+    case "heures":
+    case "serie":
+    case "par_couvert":
+    case "prix_achat":
+    case "autonomie":
+    case "tenir_baisse":
+    case "produits_achetes":
+    case "fermer":
+    case "feries":
+    case "battre":
+    case "rythme_vise":
+    case "charge_passe":
+      return phraseDeLaMesure(c);
+    case "duree":
+    case "financer":
+    case "gagner":
+    case "ticket_pour":
+    case "couverts_a":
+    case "ca_pour_part":
+    case "plafond":
+    case "manque":
+    case "unites":
+    case "gain":
+    case "reste_sur":
+      return phraseDuBut(c);
+    default:
+      return phraseDesVentes(c);
   }
 }
 
@@ -600,77 +696,71 @@ const UNITE_SEULE = new RegExp(
 const PAR_DUREE = /^(?:et )?par (?:an|annee|trimestre|semestre|mois)$/;
 const JOUR_SEUL =
   /^(?:et )?(?:sans |hors |sauf )?(?:le |les |du |des |de |la part du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?$/;
-/** « Et pour 220 000 ? », « et en dessous de 5 000 ? », « et du dimanche ? » : le calcul d'avant, avec ce seul changement. */
-export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
-  const seuil = suiteDeLaMesure(texte, c) ?? suiteDuSeuil(texte, c);
-  if (seuil) return seuil;
-  const jour = JOUR_SEUL.exec(texte)?.[1];
-  if (jour && c.genre === "jour_habituel") return { ...c, jour };
-  if (jour && (c.genre === "sauf" || c.genre === "part_jours"))
-    return calculDemande(`${c.genre === "sauf" ? "ventes sans les" : "part du"} ${jour}`, "2026-01-01", null);
-  if (c.genre === "hors") {
-    const quoi = /^(?:et )?(?:hors|sans|sauf) /.test(texte) ? HORS.exec(texte)?.[1] : null;
-    return quoi ? { genre: "hors", quoi } : null;
-  }
-  if (c.genre === "rythme") {
-    const quoi = /^(?:et )?(?:combien )?(?:de|d|des|les|le|la) ([a-z]{3,}(?: [a-z]{2,}){0,3})$/.exec(texte)?.[1];
-    if (/^(?:et )?par (?:semaine|mois)$/.test(texte)) return { ...c, par: texte.endsWith("mois") ? "mois" : "semaine" };
-    return quoi &&
-      !quoi.split(" ").some((w) => MOTS_DE_PERIODE.has(w) && !/^(?:midi|soir|jour|du|de|la|le|au)$/.test(w)) &&
-      !AUTRE_SUJET.test(quoi) &&
-      !VENTES.test(quoi)
-      ? { ...c, quoi }
-      : null;
-  }
-  if (c.genre === "palmares") {
-    if (jour && SEMAINE.includes(jour)) return { ...c, rang: SEMAINE.indexOf(jour) };
-    const sens = new RegExp(`^(?:et )?(?:le |les |quel est le )?(?:(${FORT})|(${FAIBLE}))$`).exec(texte);
-    return sens ? { ...c, sens: sens[1] ? "haut" : "bas" } : null;
-  }
+/** « Et de bières ? », « et par mois ? », après « combien de cafés par semaine ». */
+function suiteDuRythme(texte: string, c: Extract<Calcul, { genre: "rythme" }>): Calcul | null {
+  const quoi = /^(?:et )?(?:combien )?(?:de|d|des|les|le|la) ([a-z]{3,}(?: [a-z]{2,}){0,3})$/.exec(texte)?.[1];
+  if (/^(?:et )?par (?:semaine|mois)$/.test(texte)) return { ...c, par: texte.endsWith("mois") ? "mois" : "semaine" };
+  return quoi &&
+    !quoi.split(" ").some((w) => MOTS_DE_PERIODE.has(w) && !/^(?:midi|soir|jour|du|de|la|le|au)$/.test(w)) &&
+    !AUTRE_SUJET.test(quoi) &&
+    !VENTES.test(quoi)
+    ? { ...c, quoi }
+    : null;
+}
+/** « Et le pire ? », « et le lundi ? », après le meilleur samedi. */
+function suiteDuPalmares(
+  texte: string,
+  c: Extract<Calcul, { genre: "palmares" }>,
+  jour: string | undefined,
+): Calcul | null {
+  if (jour && SEMAINE.includes(jour)) return { ...c, rang: SEMAINE.indexOf(jour) };
+  const sens = new RegExp(`^(?:et )?(?:le |les |quel est le )?(?:(${FORT})|(${FAIBLE}))$`).exec(texte);
+  return sens ? { ...c, sens: sens[1] ? "haut" : "bas" } : null;
+}
+/** « Et les samedis ? », « et en dessous de 5 000 ? », après une limite. */
+function suiteDeLaLimite(texte: string, c: Extract<Calcul, { genre: "limite" | "tickets" }>): Calcul | null {
   const unite = c.genre === "limite" ? UNITE_SEULE.exec(texte)?.[1] : null;
   if (unite && c.genre === "limite")
     return limiteDemandee(`${c.derniere ? "derniers" : "combien de"} ${unite} ${phraseDeLaLimite(c)}`);
-  if (c.genre === "limite" || c.genre === "tickets") {
-    const borne = borneEcrite(texte);
-    const autour =
-      borne && texte.replace(borne.dit, "").replace(/(?<= |^)(?:et|avec|les|jours|tickets|de)(?= |$)/g, "");
-    if (borne && !/[a-z]{2,}/.test(autour!)) {
-      const { de: _de, a: _a, compris: _compris, ...reste } = c;
-      return {
-        ...reste,
-        ...(borne.personnes ? { mesure: "couverts" as const } : {}),
-        ...(borne.de ? { de: borne.de } : {}),
-        ...(borne.a ? { a: borne.a } : {}),
-        ...(borne.compris ? { compris: true as const } : {}),
-      } as Calcul;
-    }
+  const borne = borneEcrite(texte);
+  const autour = borne && texte.replace(borne.dit, "").replace(/(?<= |^)(?:et|avec|les|jours|tickets|de)(?= |$)/g, "");
+  if (borne && !/[a-z]{2,}/.test(autour!)) {
+    const { de: _de, a: _a, compris: _compris, ...reste } = c;
+    return {
+      ...reste,
+      ...(borne.personnes ? { mesure: "couverts" as const } : {}),
+      ...(borne.de ? { de: borne.de } : {}),
+      ...(borne.a ? { a: borne.a } : {}),
+      ...(borne.compris ? { compris: true as const } : {}),
+    } as Calcul;
   }
-  const m = SEUL.exec(texte);
-  // « Et 2025 ? » demande une année.
-  if (m && !/^20[1-4]\d$/.test(m[1]!)) {
-    const n = montant(m[1]!, m[2]);
-    switch (c.genre) {
-      case "tickets":
-      case "limite":
-        return c.de && c.a ? null : c.de ? { ...c, de: n } : { ...c, a: n };
-      case "manque":
-      case "duree":
-      case "ticket_pour":
-      case "gagner":
-      case "couverts_a":
-        return { ...c, cible: n };
-      case "financer":
-      case "charge_passe":
-      case "reste_sur":
-      case "rythme_vise":
-        return { ...c, montant: n };
-      case "gain":
-        return { ...c, montant: n, sens: m[3] ? (m[3] === "plus" ? 1 : -1) : c.sens };
-      default:
-        return null;
-    }
+  return null;
+}
+/** Le même calcul avec une autre somme ; `sens` : « de plus » ou « de moins », s'il est dit. */
+function avecLaSomme(c: Calcul, n: string, sens: string | undefined): Calcul | null {
+  switch (c.genre) {
+    case "tickets":
+    case "limite":
+      return c.de && c.a ? null : c.de ? { ...c, de: n } : { ...c, a: n };
+    case "manque":
+    case "duree":
+    case "ticket_pour":
+    case "gagner":
+    case "couverts_a":
+      return { ...c, cible: n };
+    case "financer":
+    case "charge_passe":
+    case "reste_sur":
+    case "rythme_vise":
+      return { ...c, montant: n };
+    case "gain":
+      return { ...c, montant: n, sens: sens ? (sens === "plus" ? 1 : -1) : c.sens };
+    default:
+      return null;
   }
-  if (c.genre === "manque" && /^(?:et )?(?:ca fait combien )?par jour$/.test(texte)) return c;
+}
+/** Une autre mesure, une autre durée ou un autre poste, dans le même découpage. */
+function suiteDuDecoupage(texte: string, c: Calcul): Calcul | null {
   if (c.genre === "semaines" && !c.parMois) {
     const mesure = /^(?:et )?(?:les? |mes |mon )?(ca|ventes|couverts|clients|ticket(?: moyen)?|achats)$/.exec(
       texte,
@@ -702,4 +792,26 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
     if (/^marge(?: brute)?$/.test(reste)) return { genre: "postes", sujet: "marge" };
   }
   return null;
+}
+/** « Et pour 220 000 ? », « et en dessous de 5 000 ? », « et du dimanche ? » : le calcul d'avant, avec ce seul changement. */
+export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
+  const seuil = suiteDeLaMesure(texte, c) ?? suiteDuSeuil(texte, c);
+  if (seuil) return seuil;
+  const jour = JOUR_SEUL.exec(texte)?.[1];
+  if (jour && c.genre === "jour_habituel") return { ...c, jour };
+  if (jour && (c.genre === "sauf" || c.genre === "part_jours"))
+    return calculDemande(`${c.genre === "sauf" ? "ventes sans les" : "part du"} ${jour}`, "2026-01-01", null);
+  if (c.genre === "hors") {
+    const quoi = /^(?:et )?(?:hors|sans|sauf) /.test(texte) ? HORS.exec(texte)?.[1] : null;
+    return quoi ? { genre: "hors", quoi } : null;
+  }
+  if (c.genre === "rythme") return suiteDuRythme(texte, c);
+  if (c.genre === "palmares") return suiteDuPalmares(texte, c, jour);
+  const limite = c.genre === "limite" || c.genre === "tickets" ? suiteDeLaLimite(texte, c) : null;
+  if (limite) return limite;
+  const m = SEUL.exec(texte);
+  // « Et 2025 ? » demande une année.
+  if (m && !/^20[1-4]\d$/.test(m[1]!)) return avecLaSomme(c, montant(m[1]!, m[2]), m[3]);
+  if (c.genre === "manque" && /^(?:et )?(?:ca fait combien )?par jour$/.test(texte)) return c;
+  return suiteDuDecoupage(texte, c);
 }

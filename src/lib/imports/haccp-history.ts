@@ -314,6 +314,100 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` 
 
 /* ───────────── Lecture ───────────── */
 
+/** Ce qu'une ligne dit de l'élément contrôlé ; `conform` seulement quand le registre le précise lui-même. */
+type Lecture = { item: string; value: string; detail: string[]; conform?: boolean | null };
+interface LigneLue {
+  one: (f: Field) => string;
+  all: (f: Field) => string[];
+  /** Champs utilisés par le registre : ils ne reviennent pas dans le détail. */
+  take: (...f: Field[]) => void;
+  lot: string;
+  dlc: string;
+  temps: string[];
+  status: () => string;
+  etats: () => (boolean | null)[];
+  conform: boolean | null;
+}
+const verdictDe = (oks: readonly (boolean | null)[]) =>
+  oks.includes(false) ? false : oks.includes(true) ? true : null;
+
+/** Chaque registre range ses colonnes à sa façon ; un texte rendu = la ligne est écartée, et pourquoi. */
+const LECTURES: Record<ImportKind, (l: LigneLue) => Lecture | string> = {
+  temperatures: ({ one, all, take }) => {
+    take("item", "type", "temperature");
+    const detail: string[] = [];
+    const item = one("item") || one("type");
+    if (one("item")) detail.push(equipmentType(one("type")));
+    const value = all("temperature").map(temperatureText).join(" · ");
+    if (!value) return "température absente";
+    return { item, value, detail };
+  },
+  nettoyage: ({ one, take }) => {
+    take("item", "zone", "frequency", "status");
+    const detail: string[] = [];
+    const item = [one("zone"), one("item")].filter(Boolean).join(" › ");
+    detail.push(one("frequency"));
+    const value = one("status") || "Fait";
+    return { item, value, detail };
+  },
+  receptions: ({ one, all, take, lot, dlc, temps, status, conform, etats }) => {
+    take("supplier", "product", "note", "lot", "dlc", "temperature", "temperature2", "status", "type");
+    const detail: string[] = [];
+    const item = one("supplier") || one("product");
+    if (one("supplier")) detail.push(all("product").join(", "));
+    detail.push(one("note") ? `BL ${one("note")}` : "", lot, dlc, one("type"), temps.length ? status() : "");
+    const value = temps.join(" · ") || status();
+    return { item, value, detail, conform: conform ?? verdictDe(etats()) };
+  },
+  tracabilite: ({ one, take, lot, dlc }) => {
+    take("product", "item", "production", "usage", "lot", "brand", "supplier", "weight", "dlc");
+    const detail: string[] = [];
+    let item = one("product") || one("item") || one("production") || lot;
+    if (one("production") && item !== one("production")) item = `${item} → ${one("production")}`;
+    detail.push(one("usage"), item === lot ? "" : lot, one("brand"), one("supplier"), one("weight"));
+    const value = dlc;
+    return { item, value, detail };
+  },
+  huiles: ({ one, all, take }) => {
+    take("item", "type", "temperature", "polar", "status");
+    const detail: string[] = [];
+    const item = one("item") || "Friteuse";
+    detail.push(one("type"), one("status"));
+    const value = [
+      ...all("temperature").map(temperatureText),
+      one("polar") ? `${one("polar").replace(/\s*%$/, "").replace(".", ",")} % composés polaires` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return { item, value, detail };
+  },
+  checklists: ({ one, take, conform }) => {
+    take("checklist", "item", "status", "yes", "no", "skipped");
+    const item = one("checklist") || one("item");
+    // Réponses dans une phrase (« 2 Oui 0 Non 0 Non évalué ») ou dans trois colonnes : même texte dans les deux cas.
+    const value =
+      one("status") ||
+      [
+        [one("yes"), "Oui"],
+        [one("no"), "Non"],
+        [one("skipped"), "Non évalué"],
+      ]
+        .filter(([n]) => n)
+        .map((x) => x.join(" "))
+        .join(" ");
+    return { item, value, detail: [], conform: conform ?? checklistConform(value) };
+  },
+  produit: ({ one, take, lot, temps }) => {
+    take("product", "item", "production", "type", "temperature", "temperature2", "lot");
+    const detail: string[] = [];
+    const item = one("product") || one("production") || one("item");
+    detail.push(one("type"), lot);
+    const value = temps.join(" → ");
+    if (!value) return "température absente";
+    return { item, value, detail };
+  },
+};
+
 function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, "kind" | "day" | "time"> | string {
   const at = (i: number) => (cells[i] ?? "").replace(/[\s ]+/g, " ").trim();
   const all = (f: Field) => (c.byField[f] ?? []).map(at).filter(Boolean);
@@ -324,9 +418,6 @@ function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, 
   // Champs utilisés par le registre ; tout autre contenu reconnu ou non est ajouté au détail, avec son libellé.
   const used = new Set<Field>(["at", "time", "ignore", "conform", "action", "comment", "by"]);
   const take = (...f: Field[]) => f.forEach((x) => used.add(x));
-  let item = "",
-    value = "";
-  const detail: string[] = [];
   // Chaque case de conformité avec son titre : « Oui » sous « Non conforme » est un écart.
   const verdicts = (f: Field) => {
     const cols = c.byField[f] ?? [];
@@ -335,80 +426,26 @@ function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, 
       .filter((i) => at(i))
       .map((i) => ({ label: c.labels[i]!, raw: at(i), ok: conformeSelonTitre(c.labels[i]!, at(i), paire) }));
   };
-  const conforms = verdicts("conform").map((x) => x.ok);
   const status = () => {
     const i = (c.byField.status ?? []).find((k) => at(k));
     if (i === undefined) return "";
     return titreInverse(c.labels[i]!) ? `${c.labels[i]} : ${at(i)}` : at(i);
   };
-  let conform = conforms.includes(false) ? false : conforms.includes(true) ? true : null;
-  switch (kind) {
-    case "temperatures":
-      take("item", "type", "temperature");
-      item = one("item") || one("type");
-      if (one("item")) detail.push(equipmentType(one("type")));
-      value = all("temperature").map(temperatureText).join(" · ");
-      if (!value) return "température absente";
-      break;
-    case "nettoyage":
-      take("item", "zone", "frequency", "status");
-      item = [one("zone"), one("item")].filter(Boolean).join(" › ");
-      detail.push(one("frequency"));
-      value = one("status") || "Fait";
-      break;
-    case "receptions":
-      take("supplier", "product", "note", "lot", "dlc", "temperature", "temperature2", "status", "type");
-      item = one("supplier") || one("product");
-      if (one("supplier")) detail.push(all("product").join(", "));
-      detail.push(one("note") ? `BL ${one("note")}` : "", lot, dlc, one("type"), temps.length ? status() : "");
-      value = temps.join(" · ") || status();
-      if (conform === null) {
-        const etats = verdicts("status").map((x) => x.ok);
-        conform = etats.includes(false) ? false : etats.includes(true) ? true : null;
-      }
-      break;
-    case "tracabilite":
-      take("product", "item", "production", "usage", "lot", "brand", "supplier", "weight", "dlc");
-      item = one("product") || one("item") || one("production") || lot;
-      if (one("production") && item !== one("production")) item = `${item} → ${one("production")}`;
-      detail.push(one("usage"), item === lot ? "" : lot, one("brand"), one("supplier"), one("weight"));
-      value = dlc;
-      break;
-    case "huiles":
-      take("item", "type", "temperature", "polar", "status");
-      item = one("item") || "Friteuse";
-      detail.push(one("type"), one("status"));
-      value = [
-        ...all("temperature").map(temperatureText),
-        one("polar") ? `${one("polar").replace(/\s*%$/, "").replace(".", ",")} % composés polaires` : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      break;
-    case "checklists":
-      take("checklist", "item", "status", "yes", "no", "skipped");
-      item = one("checklist") || one("item");
-      // Réponses dans une phrase (« 2 Oui 0 Non 0 Non évalué ») ou dans trois colonnes : même texte dans les deux cas.
-      value =
-        one("status") ||
-        [
-          [one("yes"), "Oui"],
-          [one("no"), "Non"],
-          [one("skipped"), "Non évalué"],
-        ]
-          .filter(([n]) => n)
-          .map((x) => x.join(" "))
-          .join(" ");
-      conform ??= checklistConform(value);
-      break;
-    case "produit":
-      take("product", "item", "production", "type", "temperature", "temperature2", "lot");
-      item = one("product") || one("production") || one("item");
-      detail.push(one("type"), lot);
-      value = temps.join(" → ");
-      if (!value) return "température absente";
-      break;
-  }
+  const dit = verdictDe(verdicts("conform").map((x) => x.ok));
+  const lue = LECTURES[kind]({
+    one,
+    all,
+    take,
+    lot,
+    dlc,
+    temps,
+    status,
+    etats: () => verdicts("status").map((x) => x.ok),
+    conform: dit,
+  });
+  if (typeof lue === "string") return lue;
+  const { item, value, detail } = lue;
+  const conform = lue.conform === undefined ? dit : lue.conform;
   // Conformité écrite mais pas comprise : gardée telle quelle, sans décider à la place du fichier.
   for (const x of verdicts("conform"))
     if (x.ok === null) detail.push(`${titreInverse(x.label) ? x.label : "Conformité"} : ${x.raw}`);

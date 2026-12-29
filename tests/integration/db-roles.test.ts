@@ -40,6 +40,16 @@ const fails = (q: string) =>
   );
 
 describe("compte de base de l'application", () => {
+  it("ses connexions gardent leurs réglages : lecture au hasard bon marché (SSD), délai maximal d'une requête", async () => {
+    const { rows } = await pool.query<{ name: string; setting: string }>(
+      "SELECT name, setting FROM pg_settings WHERE name IN ('random_page_cost', 'statement_timeout') ORDER BY name",
+    );
+    expect(rows).toEqual([
+      { name: "random_page_cost", setting: "1.1" },
+      { name: "statement_timeout", setting: "30000" },
+    ]);
+  });
+
   it("lit le registre des migrations (contrôle de /api/health)", async () => {
     const { rows } = await app.query<{ n: number }>("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations");
     expect(rows[0]!.n).toBeGreaterThan(100);

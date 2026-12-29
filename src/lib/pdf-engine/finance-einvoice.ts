@@ -58,28 +58,15 @@ const cents = (d: D) => d.toDecimalPlaces(2, D.ROUND_HALF_UP);
 /** Taux ou quantité pour un message : « 5,5 », « 1,25 ». */
 const plain = (d: D) => d.toString().replace(".", ",");
 
-/** Rapport d'une facture électronique, ou `null` si le fichier n'en est pas une. `printed` : texte lu sur les pages. */
-export function* checkEInvoice(xml: string, printed: string): Morceaux<FinanceReport | null> {
-  if (!/<(?:\w+:)?CrossIndustryInvoice\b/.test(xml.slice(0, 20_000))) return null;
+type Say = (kind: FinanceFinding["kind"], status: FinanceStatus, message: string) => void;
+type Same = (kind: FinanceFinding["kind"], what: string, found: D, written: D) => void;
+
+/** Lignes d'article, chacune recalculée ; `whole` : toutes ont pu être lues. */
+function* readLines(
+  xml: string,
+  say: Say,
+): Morceaux<{ lines: FinanceReport["lines"]; sum: D; count: number; whole: boolean }> {
   const tired = compteur();
-  const settlement = inside(xml, "ApplicableHeaderTradeSettlement");
-  const sums = inside(settlement, "SpecifiedTradeSettlementHeaderMonetarySummation");
-  const ttc = number(sums, "GrandTotalAmount");
-  if (!ttc) return null;
-  yield;
-
-  const findings: FinanceFinding[] = [];
-  let hidden = 0;
-  const say = (kind: FinanceFinding["kind"], status: FinanceStatus, message: string) => {
-    if (status === "ok" || findings.length < MOST_FINDINGS)
-      findings.push({ kind, status, line: null, source: "", message });
-    else hidden++;
-  };
-  const same = (kind: FinanceFinding["kind"], what: string, found: D, written: D) =>
-    close(cents(found), written)
-      ? say(kind, "ok", `${what} : juste (${fr(written)})`)
-      : say(kind, "incoherent", `${what} : ${fr(found)} par le calcul, ${fr(written)} dans la facture électronique`);
-
   // Lignes d'article. Un titre de groupe ou une ligne d'information n'entre pas dans la somme.
   const lines: FinanceReport["lines"] = [];
   let sum = toDecimal(0);
@@ -124,22 +111,11 @@ export function* checkEInvoice(xml: string, printed: string): Morceaux<FinanceRe
       `Ligne ${count}${name ? ` (${name})` : ""} : ${plain(quantity)} × ${plain(price)} donne ${fr(found)}, la facture électronique écrit ${fr(total)}`,
     );
   }
+  return { lines, sum, count, whole };
+}
 
-  const lineTotal = number(sums, "LineTotalAmount");
-  const ht = number(sums, "TaxBasisTotalAmount");
-  if (count && whole && lineTotal) same("total_ht", "Somme des lignes", sum, lineTotal);
-  if (lineTotal && ht) {
-    const less = number(sums, "AllowanceTotalAmount") ?? toDecimal(0);
-    const more = number(sums, "ChargeTotalAmount") ?? toDecimal(0);
-    if (!less.isZero() || !more.isZero() || !lineTotal.eq(ht))
-      same("total_ht", "Lignes, remises et frais = total HT", lineTotal.minus(less).plus(more), ht);
-  }
-
-  // TVA : une ligne par taux, puis le total. Il peut être écrit une seconde fois dans une autre monnaie.
-  const currency = text(settlement, "InvoiceCurrencyCode").slice(0, 3);
-  const taxes = [...balises(sums, "TaxTotalAmount", true)].slice(0, 10);
-  const tax = taxes.find((t) => currency && t.attributs.includes(`"${currency}"`)) ?? taxes[0];
-  const vat = tax ? amount(tax.contenu ?? "") : null;
+/** TVA de chaque taux, recalculée sur sa base. */
+function readVat(settlement: string, same: Same) {
   const vatByRate: { rate: string; amount: string }[] = [];
   let vatSum = toDecimal(0);
   let bases = toDecimal(0);
@@ -154,11 +130,13 @@ export function* checkEInvoice(xml: string, printed: string): Morceaux<FinanceRe
     if (!rate.isZero() || !calculated.isZero())
       same("tva", `TVA à ${plain(rate)} % sur ${fr(base)}`, base.times(rate).div(100), calculated);
   }
-  if (vatByRate.length && vat && (vatByRate.length > 1 || !vatSum.eq(vat))) same("tva", "Total de la TVA", vatSum, vat);
-  if (vatByRate.length && ht && !close(bases, ht))
-    say("tva", "incoherent", `Les bases de TVA font ${fr(bases)}, le total HT est de ${fr(ht)}`);
-  if (ht && (vat || vatByRate.length)) same("ttc", "HT + TVA = TTC", ht.plus(vat ?? vatSum), ttc);
+  return { vatByRate, vatSum, bases };
+}
 
+/** Reste à payer, échéance, et montants bien écrits sur la page. */
+function* checkPayment(xml: string, printed: string, ttc: D, say: Say, same: Same): Morceaux<void> {
+  const settlement = inside(xml, "ApplicableHeaderTradeSettlement");
+  const sums = inside(settlement, "SpecifiedTradeSettlementHeaderMonetarySummation");
   const due = number(sums, "DuePayableAmount");
   const paid = number(sums, "TotalPrepaidAmount") ?? toDecimal(0);
   const rounding = number(sums, "RoundingAmount") ?? toDecimal(0);
@@ -183,6 +161,53 @@ export function* checkEInvoice(xml: string, printed: string): Morceaux<FinanceRe
         "a_verifier",
         `${what} de la facture électronique (${fr(v)}) n'est pas lu sur la page : comparez avant de payer`,
       );
+}
+
+/** Rapport d'une facture électronique, ou `null` si le fichier n'en est pas une. `printed` : texte lu sur les pages. */
+export function* checkEInvoice(xml: string, printed: string): Morceaux<FinanceReport | null> {
+  if (!/<(?:\w+:)?CrossIndustryInvoice\b/.test(xml.slice(0, 20_000))) return null;
+  const settlement = inside(xml, "ApplicableHeaderTradeSettlement");
+  const sums = inside(settlement, "SpecifiedTradeSettlementHeaderMonetarySummation");
+  const ttc = number(sums, "GrandTotalAmount");
+  if (!ttc) return null;
+  yield;
+
+  const findings: FinanceFinding[] = [];
+  let hidden = 0;
+  const say: Say = (kind, status, message) => {
+    if (status === "ok" || findings.length < MOST_FINDINGS)
+      findings.push({ kind, status, line: null, source: "", message });
+    else hidden++;
+  };
+  const same: Same = (kind, what, found, written) =>
+    close(cents(found), written)
+      ? say(kind, "ok", `${what} : juste (${fr(written)})`)
+      : say(kind, "incoherent", `${what} : ${fr(found)} par le calcul, ${fr(written)} dans la facture électronique`);
+
+  const { lines, sum, count, whole } = yield* readLines(xml, say);
+
+  const lineTotal = number(sums, "LineTotalAmount");
+  const ht = number(sums, "TaxBasisTotalAmount");
+  if (count && whole && lineTotal) same("total_ht", "Somme des lignes", sum, lineTotal);
+  if (lineTotal && ht) {
+    const less = number(sums, "AllowanceTotalAmount") ?? toDecimal(0);
+    const more = number(sums, "ChargeTotalAmount") ?? toDecimal(0);
+    if (!less.isZero() || !more.isZero() || !lineTotal.eq(ht))
+      same("total_ht", "Lignes, remises et frais = total HT", lineTotal.minus(less).plus(more), ht);
+  }
+
+  // TVA : une ligne par taux, puis le total. Il peut être écrit une seconde fois dans une autre monnaie.
+  const currency = text(settlement, "InvoiceCurrencyCode").slice(0, 3);
+  const taxes = [...balises(sums, "TaxTotalAmount", true)].slice(0, 10);
+  const tax = taxes.find((t) => currency && t.attributs.includes(`"${currency}"`)) ?? taxes[0];
+  const vat = tax ? amount(tax.contenu ?? "") : null;
+  const { vatByRate, vatSum, bases } = readVat(settlement, same);
+  if (vatByRate.length && vat && (vatByRate.length > 1 || !vatSum.eq(vat))) same("tva", "Total de la TVA", vatSum, vat);
+  if (vatByRate.length && ht && !close(bases, ht))
+    say("tva", "incoherent", `Les bases de TVA font ${fr(bases)}, le total HT est de ${fr(ht)}`);
+  if (ht && (vat || vatByRate.length)) same("ttc", "HT + TVA = TTC", ht.plus(vat ?? vatSum), ttc);
+
+  yield* checkPayment(xml, printed, ttc, say, same);
 
   if (!findings.some((f) => f.status === "ok" || f.kind === "ligne"))
     say("ttc", "a_verifier", "Le total TTC est seul dans la facture électronique : aucun calcul n'a pu être vérifié");
