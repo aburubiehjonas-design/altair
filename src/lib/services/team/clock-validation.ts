@@ -2,7 +2,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { sql, and, eq, asc, gt, gte, isNotNull, inArray, lt, notInArray, or, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { farFromPlan, repeatedPending, sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
+import { farFromPlan, repeatedPending, serviceMinutes, sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning-validation";
@@ -11,6 +11,7 @@ import { loadAccessContext, organisationOuverte } from "@/lib/services/core/acce
 import { closedMonthsIn, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { addDays } from "@/lib/team/development";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { isoDate, ClockError, fullName } from "@/lib/services/team/clock-commun";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 
@@ -208,6 +209,33 @@ export async function applyToPlanning(
 /** Heure de Paris à partir de laquelle la journée de service de la veille est reportée (fermetures tardives terminées). */
 export const AUTO_APPLY_HOUR = 6;
 
+/** Après la fin prévue d'un service de nuit, le temps de pointer le départ. */
+const NIGHT_MARGIN_MINUTES = 60;
+
+/**
+ * Établissements dont un service de nuit de `day` n'est pas terminé (21 h à 7 h, passe de 6 h). La journée était reportée puis
+ * marquée faite sans lui : ses heures n'arrivaient jamais au planning (tour 22). Seule la fin prévue compte : un départ
+ * oublié ne retarde personne.
+ */
+async function nightStillOn(establishments: string[], day: string, now: Date, dbx: DB): Promise<Set<string>> {
+  if (!establishments.length) return new Set();
+  const S = schema.shifts;
+  const rows = await dbx
+    .select({ establishmentId: S.establishmentId, startTime: S.startTime, endTime: S.endTime })
+    .from(S)
+    .where(
+      and(
+        inArray(S.establishmentId, establishments),
+        eq(S.date, day),
+        isNotNull(S.employeeId),
+        isNull(S.validatedAt),
+        expectedShift(),
+      ),
+    );
+  const minute = 1440 + serviceMinutes(parisHHMM(now));
+  return new Set(rows.filter((x) => shiftRange(x).end + NIGHT_MARGIN_MINUTES > minute).map((x) => x.establishmentId));
+}
+
 /** Au plus un mois repris après une fermeture : au-delà, la paie est faite. */
 const CATCH_UP_DAYS = 31;
 
@@ -255,7 +283,15 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
   let establishments = 0,
     applied = 0;
   const suite = chacun("report des pointages");
+  const night = await nightStillOn(
+    rows.map((r) => r.establishmentId),
+    day,
+    now,
+    dbx,
+  );
   for (const r of rows) {
+    // Repris à la passe suivante, un quart d'heure plus tard : la journée n'est pas marquée faite.
+    if (night.has(r.establishmentId)) continue;
     // Marquée faite après coup, réussie ou refusée : une erreur ne relance pas le report toutes les 15 minutes, mais un serveur
     // redémarré au milieu le reprend (C12-088, les heures du jour manquaient). Un service déjà reporté n'est pas refait.
     const marquer = () =>

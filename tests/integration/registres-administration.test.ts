@@ -29,6 +29,7 @@ import { saveCashSettings } from "@/lib/services/finance/cash-position";
 import {
   cancelDishCheck,
   dishStats,
+  dishTargets,
   listDishChecks,
   recordDishCheck,
   setDishTarget,
@@ -939,6 +940,17 @@ describe("contrôle qualité par plat", () => {
       recipeId: recipe,
       portionWeightG: "320",
       tolerancePct: "",
+      platingStandard: "Frites à droite",
+    });
+    // Page ouverte avant cette saisie (C07-250) : le poids changé s'écrit, le dressage d'un collègue reste.
+    await setDishTarget(
+      A.ctx,
+      { recipeId: recipe, portionWeightG: "320", tolerancePct: "", platingStandard: "" },
+      undefined,
+      new Set(["tolerancePct", "platingStandard"]),
+    );
+    expect((await dishTargets(A.ctx)).find((x) => x.id === recipe)).toMatchObject({
+      portionWeightG: 320,
       platingStandard: "Frites à droite",
     });
     const ok = await recordDishCheck(
