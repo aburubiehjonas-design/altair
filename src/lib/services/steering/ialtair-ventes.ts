@@ -272,6 +272,9 @@ function restaurantEnTete(d: Demande, v: Ventes) {
   const moindre = /(?<= |^)(?:moins|pire|dernier|plus (?:faible|petit|mauvais|calme))(?= |$)/.test(d.texte);
   const [grand, second] = sites,
     petit = sites.at(-1);
+  // Une adresse fermée ce jour-là : le dire, plutôt que de donner un total sans nom.
+  if (grand && !second && d.sites.length > 1)
+    return `Seul ${grand.nom} a des ventes reçues sur cette période. En tout : `;
   if (!grand || !second || !petit) return "";
   return moindre
     ? `${petit.nom} vend le moins : ${formatEUR(petit.ht)} HT, soit ${partDe(petit.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(grand.ht)} HT pour ${grand.nom}, soit ${formatEUR(grand.ht.sub(petit.ht))} de moins. En tout : `
@@ -345,8 +348,8 @@ function ecartEtRecord(v: Ventes, avant: Ventes, avantDit: string, comparable: b
 /** « Et les deux ensemble ? » : la somme de deux périodes, sauf si elles ont des jours en commun. */
 async function caEnsemble(d: Demande, p: PeriodeLue, autre: PeriodeLue) {
   const [une, deux] = await Promise.all([ventes(d, p.period), ventes(d, autre.period)]);
-  const manque = absent(une.ca) ? p : absent(deux.ca) ? autre : null;
   const commun = p.period.from <= autre.period.to && autre.period.from <= p.period.to;
+  const manque = commun ? null : absent(une.ca) ? p : absent(deux.ca) ? autre : null;
   const total = manque || commun ? null : Money.of(une.ca.value!).add(Money.of(deux.ca.value!));
   const [a, b] = [avecDates(minuscule(p.dit), p.period), avecDates(minuscule(autre.dit), autre.period)];
   return blocChiffres("ca", d, p, {

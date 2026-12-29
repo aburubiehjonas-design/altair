@@ -135,6 +135,47 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 181.
+  {
+    si: [/^preter un salarie a mon autre restaurant$/],
+    dit: {
+      titre: "Un salarié dans votre autre restaurant",
+      texte:
+        "Si les deux restaurants sont à la même société, regardez d'abord le lieu de travail écrit dans son contrat, puis posez son horaire dans le planning de l'autre adresse. Ses heures s'ajoutent : vérifiez son total et ses repos. Si ce sont deux sociétés, il faut son accord et une convention écrite entre elles, sans bénéfice. Demandez-la à votre cabinet de paie avant.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 180.
+  {
+    si: [/^un client change de plat$/],
+    dit: {
+      titre: "Un client change d'avis",
+      texte:
+        "Si la cuisine n'a pas commencé, changez la commande et prévenez-la tout de suite. Si le plat est déjà lancé, dites-le simplement : vous pouvez proposer le changement contre un petit délai, ou garder le plat prévu. Le plat déjà servi et sans défaut reste dû, sauf si vous préférez faire un geste. Corrigez la commande en caisse avant l'addition.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une reservation manque dans altair$/],
+    dit: {
+      titre: "Une réservation qui manque dans ALTAIR",
+      texte:
+        "Notez-la tout de suite dans Réservations, avec le nom, l'heure, le nombre de couverts et son origine. Vérifiez ces détails sur le site où le client a réservé, et regardez qu'aucune autre table n'a pris sa place. Si c'est complet, appelez le client avant qu'il se déplace.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^faire payer une table qui ne vient pas$/],
+    dit: {
+      titre: "Faire payer une table qui ne vient pas",
+      texte:
+        "Seulement si le client l'a accepté en réservant : le montant par personne, le délai pour annuler et, s'il y en a une, l'empreinte de sa carte. Sans cet accord écrit, ne prélevez rien : appelez-le, il a pu avoir un empêchement. Pour la suite, demandez un acompte ou une empreinte de carte aux grandes tables, et rappelez la veille. Notez la table « non venue » dans Réservations pour suivre leur nombre.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
   // Tour 177.
   {
     si: [/^les jours meilleurs que l an dernier$/],

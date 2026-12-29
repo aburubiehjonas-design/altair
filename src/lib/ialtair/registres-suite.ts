@@ -124,7 +124,8 @@ function suiteDeLaRegle(texte: string, avant: string): string | null {
     )
   ) {
     if (JETER.test(texte)) return "je jette quoi du frigo";
-    if (QUE_FAIRE.test(texte)) return CONSIGNE.releves!;
+    // La question d'avant nomme l'appareil et son degré : sa réponse vaut mieux que la consigne générale du frigo.
+    if (QUE_FAIRE.test(texte)) return avant;
   }
   // La réponse d'avant porte déjà le détail demandé : elle est redite, plutôt qu'un « je n'ai pas compris » (C01-521).
   if (REDITES.some(([sujet, suite]) => sujet.test(avant) && suite.test(texte))) return avant;
