@@ -935,7 +935,7 @@ const PHRASES: Record<string, string> = {
   "publier-automatiquement-sur-google":
     "publier tout seul sur google | google se remplit tout seul | actualités google chaque semaine",
   "repondre-aux-anciens-avis":
-    "répondre à tous les vieux avis | rattraper les avis sans réponse | répondre à tous les avis d'un coup",
+    "combien de réponses aux anciens avis attendent encore | arrêter l'envoi des réponses aux avis | répondre à tous les vieux avis | rattraper les avis sans réponse | répondre à tous les avis d'un coup",
   "verifier-ses-infos-en-ligne":
     "mon restaurant n'apparaît pas sur google maps | mauvaise adresse sur google | mon numéro est faux sur internet | mes horaires sont faux sur tripadvisor | mauvais numéro sur les pages jaunes | mon adresse est fausse sur internet | mettre à jour mes infos partout",
   "noter-une-reservation-par-telephone":

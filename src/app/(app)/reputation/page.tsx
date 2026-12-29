@@ -11,6 +11,7 @@ import { REVIEW_FILTERS, listReviews } from "@/lib/services/marketing/reputation
 import { assigneesGone } from "@/lib/services/marketing/reputation-attribution";
 import { reputationComparison, reputationMonthly } from "@/lib/services/marketing/reputation-comparaison";
 import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
+import { bulkQueued } from "@/lib/services/marketing/avis-auto-arret";
 import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
@@ -33,6 +34,7 @@ function AvisColumn({
   inApp,
   bulkEst,
   old,
+  queued,
   filter,
   manage,
   link,
@@ -54,6 +56,8 @@ function AvisColumn({
   bulkEst:
     { id: string; name: string; companyName: string; city: string | null; postalCode: string | null } | undefined;
   old: Awaited<ReturnType<typeof oldReviewsState>> | null;
+  /** Réponses d'un envoi groupé encore en file. */
+  queued: number;
   filter: "tous" | "a_repondre" | "a_relire" | "negatifs" | "transmis";
   manage: boolean;
   link: Lien;
@@ -74,7 +78,7 @@ function AvisColumn({
   return (
     <div className="min-w-0">
       {!inApp && bulkEst && old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
-        <AnciensAvis old={old} estId={bulkEst.id} />
+        <AnciensAvis old={old} estId={bulkEst.id} queued={queued} />
       )}
       <FilterChips
         label="Filtrer les avis"
@@ -215,6 +219,7 @@ export default async function ReputationPage({
     scope.establishments.find((e) => e.id === scope.selection) ??
     (scope.establishments.length === 1 ? scope.establishments[0] : undefined);
   const old = manage && bulkEst ? await oldReviewsState(s.ctx, bulkEst.id) : null;
+  const queued = old?.pending && bulkEst ? await bulkQueued(s.ctx, bulkEst.id, "anciens") : 0;
   const figs = reviewFigures(stats, today, isDemo);
   const link: Lien = (f, t, p = 1, n = perPage) =>
     `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(q ? { q } : {}), ...(n !== DEFAULT_PER_PAGE ? { n: String(n) } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
@@ -245,6 +250,7 @@ export default async function ReputationPage({
           inApp={inApp}
           bulkEst={bulkEst}
           old={old}
+          queued={queued}
           filter={filter}
           manage={manage}
           link={link}

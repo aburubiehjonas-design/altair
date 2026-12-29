@@ -2,12 +2,14 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.28300.0 (29/12/2026) : aide, tours 241 à 244 : coups et gestes déplacés des deux côtés, mots de tous les jours, nouveautés 0.3418 à 0.3438.
+- [x] v0.28900.0 (29/12/2026) : aide, tours 245 à 247 : une personne qui a le menu du responsable et un patron reçoit la réponse du salarié, mots jamais reconnus corrigés, guide de l'arrêt maladie reçu.
+- [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 - [x] **v0.3431.0** (29/12/2026) : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
 - [x] v0.3442.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 - [x] v0.3443.0 (29/12/2026) : audit 360°, chantier 11, tours 157 à 160 : iPhone couché, plus rien sous l'encoche (C11-199) ; v0.3417 comparée à la v0.3255, rien de cassé.
 - [x] **v0.3450.0** (29/12/2026) : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).
+- [x] v0.3456.0 (29/12/2026) : aide, tours 241 à 244 : coups et gestes déplacés des deux côtés, mots de tous les jours, nouveautés 0.3418 à 0.3438.
 - [x] **v0.3419.0** (29/12/2026) : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 - [x] v0.3417.1 (29/12/2026) : au téléphone, plus de phrase, de trait ni de vide au-dessus de l'en-tête (demande de Jonas, C11-197).
 - [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
