@@ -4,6 +4,7 @@ import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { Money, amountChange, formatDeducted, formatEUR } from "@/lib/finance";
+import { taxBelowLines } from "@/lib/finance/profit";
 import type { PreBilan } from "@/lib/services/finance/pre-bilan";
 
 const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -93,6 +94,7 @@ export function ResultTable({ data, year }: { data: PreBilan; year: number }) {
 
 /** Le même résultat, mois par mois. */
 export function MonthsTable({ data, year, selection }: { data: PreBilan; year: number; selection: string }) {
+  const taxNote = taxBelowLines(data.months.rows, data.months.total.line, "month");
   return (
     <Card className="mt-6" data-section="prebilan-months">
       <CardTitle>Mois par mois</CardTitle>
@@ -124,6 +126,7 @@ export function MonthsTable({ data, year, selection }: { data: PreBilan; year: n
           </PhoneTable>
         </div>
       </PhoneFold>
+      {taxNote && <p className="mt-3 text-xs text-muted">{taxNote}</p>}
       <p className="mt-2 text-xs">
         <Link
           className="text-accent hover:underline"
