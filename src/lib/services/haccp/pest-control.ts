@@ -25,7 +25,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { todayParis } from "@/lib/web/scope";
 import { anneeDouteuse } from "@/lib/format/date-lointaine";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { motifSaisi } from "@/lib/format/motif";
 import { REGISTRE_NUISIBLES_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
@@ -49,7 +49,7 @@ const optDay = z
   .nullable()
   .transform((v) => v || null)
   .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const SIGN_LINK_DAYS = 7;

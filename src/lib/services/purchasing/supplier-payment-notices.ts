@@ -17,6 +17,7 @@
  * depuis la boîte du restaurant ou, sans elle, la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR »).
  * En tests et en développement (ALTAIR_MAIL_TRANSPORT=log), aucun e-mail ne part réellement.
  */
+import { jourParis } from "@/lib/format/date-heure";
 import { rangerParNom } from "@/lib/format/ordre";
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
@@ -375,7 +376,7 @@ export function reclassifiedHistoric(rawStatus: string | null, updatedAt: string
   return !updatedAt || updatedAt < RECLASSIFIED_PAID_BEFORE;
 }
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 
 /** Factures payées pas encore dans le journal, pour un établissement. */
 async function findPaid(

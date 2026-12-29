@@ -1,3 +1,4 @@
+import { jourParis } from "@/lib/format/date-heure";
 import { unpricedLines } from "@/lib/purchasing/unpriced-note";
 /**
  * Contrôle des commandes (lot Achats 3, 13/12/2026 : « pense comme un contrôleur de gestion, un contrôleur de commande, un
@@ -102,7 +103,7 @@ export interface PendingCredit {
   reminders: number;
 }
 
-const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDate = (d: Date) => jourParis(d);
 const daysBetween = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
 
