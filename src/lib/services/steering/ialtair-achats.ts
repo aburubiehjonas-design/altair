@@ -723,6 +723,17 @@ export async function allergenes(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Combien je vais acheter de tomates ? » : les achats ne se prévoient pas, ceux déjà facturés situent. */
+const pasDePrevision = (d: Demande) =>
+  /(?<= |^)(?:vais|va|allons) acheter(?= |$)/i.test(d.ecrit) ? "Je ne prévois pas vos achats. Pour situer : " : "";
+
+/** Les mêmes achats sur la période d'avant, annoncée ; rien si elle n'a pas de facture non plus. */
+async function achatsDAvant(d: Demande, p: PeriodeLue, f: Filtre): Promise<Bloc | null> {
+  const avant = periodeDAvant(d, p, "Aucune facture d'achat");
+  const b = avant ? await achatsFiltres({ ...d, periode: avant.periode }, f) : null;
+  return avant && b && b.certitude !== "absente" ? { ...b, texte: `${avant.phrase} ${b.texte}` } : null;
+}
+
 const BOISSONS = /^(?:boissons?|vins?|bieres?|alcools?|spiritueux|sodas?|softs?|jus|sirops?|cafes?)$/;
 const NOURRITURE =
   /^(?:nourriture|alimentaires?|alimentation|viandes?|poissons?|legumes?|fruits?|fromages?|epicerie|cremerie|boulangerie|pains?|volailles?|surgeles?)$/;
@@ -787,11 +798,8 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
   // Les premiers jours du mois, aucune facture n'est encore arrivée : le mois d'avant répond (C19-499).
-  const plusTot = ici.tout.length ? null : periodeDAvant(d, p, "Aucune facture d'achat");
-  if (plusTot) {
-    const b = await achatsFiltres({ ...d, periode: plusTot.periode }, f);
-    if (b.certitude !== "absente") return { ...b, texte: `${plusTot.phrase} ${b.texte}` };
-  }
+  const plusTot = ici.tout.length ? null : await achatsDAvant(d, p, f);
+  if (plusTot) return plusTot;
   if (!ici.lignes.length)
     return blocChiffres("achats", d, p, {
       ...base,
@@ -824,11 +832,9 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
       : "—";
   const part = somme(ici.tout);
   const vendeurs = [...new Set(ici.lignes.map((l) => l.supplier))];
-  // « Combien je vais acheter de tomates ? » : les achats ne se prévoient pas, ceux déjà facturés situent.
-  const futur = /(?<= |^)(?:vais|va|allons) acheter(?= |$)/i.test(d.ecrit);
   return blocChiffres("achats", d, p, {
     ...base,
-    texte: `${futur ? "Je ne prévois pas vos achats. Pour situer : " : ""}${valeur(total)} HT ${f.mot ? `d'achats ${dit}` : `d'achats chez ${chez}`}, en ${pluriel(factures, "facture")}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}.`,
+    texte: `${pasDePrevision(d)}${valeur(total)} HT ${f.mot ? `d'achats ${dit}` : `d'achats chez ${chez}`}, en ${pluriel(factures, "facture")}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}.`,
     points: [
       // « Qui est mon fournisseur de viande ? » : son nom est la réponse.
       ...(!f.fournisseurs.length && vendeurs.length <= 5 ? [`Chez ${vendeurs.join(", ")}.`] : []),
