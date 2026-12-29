@@ -46,7 +46,7 @@ export const BEFORE_ACTING: readonly Before[] = [
   },
   {
     asks: [DROP, STAFF, / (?:planning|horaire|shift|service) /],
-    text: "Ses services déjà prévus après son dernier jour ne partent pas tout seuls. En enregistrant son départ, ALTAIR vous les montre : touchez « Ouvrir cette semaine » et donnez-les à quelqu'un d'autre.",
+    text: "Ses services déjà prévus après son dernier jour ne partent pas tout seuls. En enregistrant son départ, ALTAIR vous les montre : touchez « Libérer ces jours au planning » dans ses contrats, puis donnez-les à quelqu'un d'autre.",
     guide: "enregistrer-un-depart",
   },
   {
