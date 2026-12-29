@@ -2,6 +2,7 @@
  * Outils communs aux réponses d'IA.LTAIR (v0.907). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
+import { valeurDe } from "@/lib/format/dictionnaire";
 import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
@@ -104,13 +105,20 @@ const PERIODE_D_AVANT = {
   annee: "l an dernier",
 } as const;
 const nomDe = (p: PeriodeLue) => `${p.nature === "annee" ? "l'" : ""}${periodeTexte(p.entiere)}`;
+interface PeriodeDAvant {
+  repond: string;
+  periode: PeriodeLue;
+  phrase: string;
+}
 /** La semaine, le mois ou l'année d'avant une période en cours, avec la phrase qui l'annonce. */
-export function periodeDAvant(d: Demande, p: PeriodeLue, rien: string): { periode: PeriodeLue; phrase: string } | null {
-  if (!p.enCours || !(p.nature in PERIODE_D_AVANT)) return null;
-  const avant = lirePeriode(PERIODE_D_AVANT[p.nature as keyof typeof PERIODE_D_AVANT], d.today);
+export function periodeDAvant(d: Demande, p: PeriodeLue, rien: string): PeriodeDAvant | null {
+  const ecrite = p.enCours ? valeurDe(PERIODE_D_AVANT, p.nature) : undefined;
+  const avant = ecrite ? lirePeriode(ecrite, d.today) : null;
   const semaine = p.nature === "semaine";
-  return avant
+  return avant && ecrite
     ? {
+        // Écrit en toutes lettres : « et le mois d'avant ? » recule alors d'un mois de plus.
+        repond: semaine ? ecrite : normaliser(periodeTexte(avant.entiere)),
         periode: { ...avant, parDefaut: false },
         phrase: `${rien} pour ${semaine ? "cette semaine" : nomDe(p)}. Voici ${semaine ? "la semaine d'avant" : nomDe(avant)}.`,
       }
@@ -284,6 +292,8 @@ export function blocChiffres(
     sujet,
     titre: INTENTION[sujet].label,
     portee: portee(d, p),
+    // « Bilan de l'année » en janvier, puis « et l'année d'avant ? » : celle d'avant l'année montrée (C19-501).
+    ...(p?.nature === "annee" && !p.enCours && anneeFinie(d) ? { repond: p.entiere.from.slice(0, 4) } : {}),
     sources: sourcesDe(figures),
     ...b,
     certitude,

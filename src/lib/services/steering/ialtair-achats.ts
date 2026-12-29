@@ -731,7 +731,9 @@ const pasDePrevision = (d: Demande) =>
 async function achatsDAvant(d: Demande, p: PeriodeLue, f: Filtre): Promise<Bloc | null> {
   const avant = periodeDAvant(d, p, "Aucune facture d'achat");
   const b = avant ? await achatsFiltres({ ...d, periode: avant.periode }, f) : null;
-  return avant && b && b.certitude !== "absente" ? { ...b, texte: `${avant.phrase} ${b.texte}` } : null;
+  return avant && b && b.certitude !== "absente"
+    ? { ...b, repond: avant.repond, texte: `${avant.phrase} ${b.texte}` }
+    : null;
 }
 
 const BOISSONS = /^(?:boissons?|vins?|bieres?|alcools?|spiritueux|sodas?|softs?|jus|sirops?|cafes?)$/;

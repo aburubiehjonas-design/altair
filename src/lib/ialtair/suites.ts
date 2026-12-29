@@ -237,6 +237,29 @@ const SUITES: readonly Suite[] = [
     question: (a) =>
       /(?<= |^)loyer(?= |$)/.test(a.question) ? `loyer trop cher en part du ca ${a.quand}`.trim() : null,
   },
+  // « TVA de décembre », « loyer », puis « quand je la paie ? » : cette échéance, et non la date des salaires (C19-502).
+  {
+    mots: seule(
+      "quand (?:est ce que )?(?:je |on )(?:dois |doit )?(?:la |le |les )(?:paie|paye|payer)|(?:je |on )(?:dois |doit )?(?:la |le |les )(?:paie|paye|payer) (?:quand|a quelle date)|quand (?:est ce que )?(?:je |on )(?:la |le |les )?(?:dois|doit) (?:la |le |les )?payer",
+    ),
+    apres: ["tva", "charges", "resultat"],
+    question: (a) =>
+      /(?<= |^)tva(?= |$)/.test(a.question)
+        ? "quand je paie la tva"
+        : /(?<= |^)impots?(?= |$)/.test(a.question)
+          ? "c est quand les impots"
+          : /(?<= |^)(?:loyer|electricite|gaz|energie|eau|assurances?|telephone|internet|abonnements?)(?= |$)/.test(
+                a.question,
+              )
+            ? "quelles sont mes prochaines depenses"
+            : null,
+  },
+  // « Masse salariale de décembre », puis « combien par heure ? » : le coût d'une heure (C19-503).
+  {
+    mots: seule("(?:ca fait |c est )?combien (?:par|de l|l) heure(?: (?:travaillee?|de travail))?"),
+    apres: ["personnel"],
+    question: avec("combien coute une heure de travail"),
+  },
   // « Les impôts », puis « c'est quand ? » : la date à payer, et non les ventes par service (CA15-256).
   {
     mots: seule(
@@ -1300,14 +1323,19 @@ const SUITES: readonly Suite[] = [
   },
   // « La semaine a été bonne ? », puis « et celle d'avant ? ».
   {
-    mots: seule("(?:celle|celui|la semaine|le mois) (?:d avant|precedente?|d apres)"),
+    mots: seule("(celle|celui|la semaine|le mois) (d avant|precedente?|d apres)"),
     apres: ["compte_rendu"],
     dite: /(?<= |^)(?:semaine|mois)(?= |$)/,
     ecrite: true,
-    question: (a) =>
-      /semaine/.test(`${a.question} ${a.derniere ?? ""}`)
-        ? "compte rendu de la semaine derniere"
-        : "compte rendu du mois dernier",
+    // Après une période finie, le recul part d'elle, comme pour les ventes : novembre après décembre (C19-501).
+    question: (a, m) =>
+      /(?<= |^)(?:derniere?|passee?|d avant|precedente?|20\d\d|\d\d\/\d\d)(?= |$|\/)/.test(a.quand)
+        ? /^cel/.test(m[1]!)
+          ? `et ${/semaine/.test(`${a.question} ${a.derniere ?? ""}`) ? "la semaine" : "le mois"} ${m[2]}`
+          : null
+        : /semaine/.test(`${a.question} ${a.derniere ?? ""}`)
+          ? "compte rendu de la semaine derniere"
+          : "compte rendu du mois dernier",
   },
   // « Combien de couverts hier ? », puis « et en euros ? » : les ventes.
   {
