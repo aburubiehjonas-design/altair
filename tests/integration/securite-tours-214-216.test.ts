@@ -77,6 +77,15 @@ it("C06-414 : une société retirée passe en dernier avec sa date, et l'annuair
 
 it("C06-415 : la société retirée n'est plus proposée à l'ajout, une autre société citée l'est toujours", async () => {
   expect(await leads()).toEqual(["Autre Société"]);
+  // Renommée puis retirée : son ancien nom, resté sur une fiche, n'est pas une autre société.
+  const renamed = await contact("Ancienne Fictive", "0199004522");
+  await machine("Cave", "Ancienne Fictive");
+  await contact("Nouvelle Fictive", "0199004522", renamed);
+  expect(await archiveContact(A.ctx, renamed)).toEqual({ equipment: ["Cave"] });
+  expect(await leads()).toEqual(["Autre Société"]);
+  expect(await partnerRetiredOn(A.ctx, { establishmentId: est, servicePartner: "Ancienne Fictive" })).toBe(
+    todayParis(),
+  );
 });
 
 it("remise à l'annuaire, elle retrouve sa place", async () => {

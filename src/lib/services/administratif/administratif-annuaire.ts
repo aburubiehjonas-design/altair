@@ -370,7 +370,6 @@ export async function saveContact(
 export async function archiveContact(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   const c = await mustContact(ctx, id, dbx);
-  // Lu avant le retrait : une fois retirée, la société perd ses anciens noms.
   const served = await equipmentServedBy(ctx.organizationId, c.establishmentId, c.name, dbx);
   await dbx.transaction(async (tx) => {
     await tx

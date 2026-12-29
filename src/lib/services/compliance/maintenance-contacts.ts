@@ -21,13 +21,14 @@ const keyOf = (name: string) => companyKey(name) || name.trim().toLowerCase();
 
 /**
  * Anciens noms des sociétés renommées dans l'annuaire, avec leur nom d'aujourd'hui (C06-387). Un nom que porte encore un autre
- * contact n'est pas un ancien nom. L'appelant a vérifié les droits.
+ * contact n'est pas un ancien nom. Une société renommée puis retirée garde ses anciens noms (C06-415). L'appelant a vérifié
+ * les droits.
  */
 export async function formerCompanyNames(organizationId: string, establishmentId: string, dbx: DB) {
   const C = schema.directoryContacts,
     G = schema.auditLog;
   const rows = await dbx
-    .select({ name: C.name, old: sql<string | null>`${G.before}->>'name'` })
+    .select({ name: C.name, gone: C.archivedAt, old: sql<string | null>`${G.before}->>'name'` })
     .from(C)
     .leftJoin(
       G,
@@ -37,10 +38,12 @@ export async function formerCompanyNames(organizationId: string, establishmentId
         eq(G.entityId, sql`${C.id}::text`),
       ),
     )
-    .where(and(eq(C.organizationId, organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)))
+    .where(and(eq(C.organizationId, organizationId), eq(C.establishmentId, establishmentId)))
     .orderBy(asc(G.chainSeq));
-  const today = new Set(rows.map((r) => keyOf(r.name)));
-  return new Map(rows.flatMap((r) => (r.old && !today.has(keyOf(r.old)) ? [[keyOf(r.old), r.name] as const] : [])));
+  const today = new Set(rows.filter((r) => !r.gone).map((r) => keyOf(r.name)));
+  // Les contacts en service passent en dernier : ce sont eux qui l'emportent sur un même ancien nom.
+  const sorted = [...rows.filter((r) => r.gone), ...rows.filter((r) => !r.gone)];
+  return new Map(sorted.flatMap((r) => (r.old && !today.has(keyOf(r.old)) ? [[keyOf(r.old), r.name] as const] : [])));
 }
 
 /**
@@ -88,8 +91,12 @@ export async function partnerRetiredOn(
   assertPermission(ctx, "maintenance.view");
   await requireEstablishment(ctx, equipment.establishmentId, dbx);
   if (!equipment.servicePartner) return null;
-  const retired = await retiredCompanies(ctx.organizationId, equipment.establishmentId, dbx);
-  return retired.get(keyOf(equipment.servicePartner)) ?? null;
+  const [retired, former] = await Promise.all([
+    retiredCompanies(ctx.organizationId, equipment.establishmentId, dbx),
+    formerCompanyNames(ctx.organizationId, equipment.establishmentId, dbx),
+  ]);
+  const key = keyOf(equipment.servicePartner);
+  return retired.get(keyOf(former.get(key) ?? key)) ?? null;
 }
 const digits = (phone: string) => (formatPhone(phone) ?? phone).replace(/\D/g, "");
 const fr = (iso: string) => iso.split("-").reverse().join("/");
