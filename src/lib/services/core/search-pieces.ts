@@ -1,13 +1,16 @@
 /** Recherche générale : documents, tickets, factures et commandes. */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { motSingulier, motsTapes } from "@/lib/format/sans-accent";
 import { contientCode, contientMots } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
-import { schema } from "@/lib/db/pool";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { sansAccent } from "@/lib/format/sans-accent";
 import { Money, formatEUR } from "@/lib/finance";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
+import { addDaysIso } from "@/lib/social/rules";
 import { frDate, type Recherche } from "@/lib/services/core/search-commun";
 
 /** État d'un bon de commande, en un mot. */
@@ -18,9 +21,52 @@ const ORDER_STATE: Record<string, string> = {
   received: "reçue",
   cancelled: "annulée",
 };
+/**
+ * Caractères employés dans les numéros de ticket, hors chiffres. « planning » ne peut pas être dans « T12-0045 » : sans cela,
+ * chaque mot tapé relisait toutes les ventes (240 000 lignes, 0,2 s, C10-162). Gardés tant qu'aucune vente n'a changé, les mois
+ * passés à part du mois en cours : une vente du jour ne fait relire que ce mois.
+ */
+const ECRITURE = new LectureGardee<readonly string[]>((v) => v.length);
+async function lireEcriture(org: string, ests: string[], from: string, to: string, dbx: DB): Promise<string[]> {
+  const e = schema.salesEntries;
+  const formes = dbx
+    .selectDistinct({ forme: sql<string>`translate(${e.ticketRef}, '0123456789', '')`.as("forme") })
+    .from(e)
+    .where(and(eq(e.organizationId, org), inArray(e.establishmentId, ests), between(e.businessDate, from, to)))
+    .as("f");
+  const rows = await dbx
+    .selectDistinct({ c: sql<string>`c` })
+    .from(sql`${formes}, regexp_split_to_table(${formes.forme}, '') as c`);
+  return rows.map((x) => x.c);
+}
+
+/** Vrai si un numéro de ticket peut contenir ce texte : tous ses caractères y sont employés. Ne vérifie aucun droit. */
+export async function ticketPossible(org: string, ests: string[], q: string, today: string, dbx: DB): Promise<boolean> {
+  const cherches = [...sansAccent(q)].filter((c) => !/[0-9]/.test(c));
+  if (!cherches.length || !ests.length) return true;
+  const mois = `${today.slice(0, 7)}-01`;
+  const parties = [
+    { from: "0001-01-01", to: addDaysIso(mois, -1) },
+    { from: mois, to: "9999-12-31" },
+  ];
+  const lues = await Promise.all(
+    parties.map((jours) => {
+      const lire = () => lireEcriture(org, ests, jours.from, jours.to, dbx);
+      if (dbx !== defaultDb) return lire();
+      return ECRITURE.lire(
+        `${org}|${[...ests].sort().join()}|${jours.from}|${jours.to}`,
+        () => empreinteDe(dbx, [{ suivie: "sales_entries", org, scopes: ests, jours }]),
+        lire,
+      );
+    }),
+  );
+  const employes = new Set(lues.flat().flatMap((c) => [...sansAccent(c)]));
+  return cherches.every((c) => employes.has(c));
+}
+
 /** Documents, tickets de caisse, factures d'achat et bons de commande. */
 export function chercherPieces(r: Recherche) {
-  const { ctx, today, dbx, q, like, can, org, estIn, memeCode, montant, chercher } = r;
+  const { ctx, today, dbx, q, like, can, org, ests, estIn, memeCode, montant, chercher } = r;
   // La page Documents demande aussi « Voir la conformité » : sans ce droit, le résultat mènerait à un refus.
   if (can("documents.view") && can("compliance.view")) {
     const b = schema.businessDocuments;
@@ -89,8 +135,10 @@ export function chercherPieces(r: Recherche) {
   if (can("sales.view")) {
     // Tickets de caisse importés (v0.102) : par numéro de ticket exact ou partiel, les plus récents d'abord, un résultat par ticket.
     const e = schema.salesEntries;
-    chercher("tickets", (max) =>
-      dbx
+    chercher("tickets", async (max) => {
+      if (!(await ticketPossible(org, ests, q, today, dbx)))
+        return { key: "tickets", label: "Tickets de caisse", items: [] };
+      return dbx
         .select({
           est: e.establishmentId,
           day: e.businessDate,
@@ -113,8 +161,8 @@ export function chercherPieces(r: Recherche) {
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
             est: x.est,
           })),
-        })),
-    );
+        }));
+    });
   }
 
   if (can("purchases.view")) {

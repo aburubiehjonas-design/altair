@@ -1,4 +1,5 @@
 import { dansLeDelai } from "@/lib/delai";
+import { prevoirEveil } from "@/lib/ialtair/eveil-prevu";
 import "../application.css";
 import { currentBilling, requestPath, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -102,6 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const chosenRestaurant = (await cookies()).get(ESTABLISHMENT_COOKIE)?.value ?? "all";
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) return cadreTablette({ ...s, tablet: s.tablet }, refusal, children);
+  prevoirEveil();
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Audit vitesse du 21/12 : les lectures de l'en-tête partent ensemble (avant, le bouton « Restaurant » et le sélecteur
   // de société attendaient la fin des quatre premières, soit trois allers-retours de base au lieu d'un).

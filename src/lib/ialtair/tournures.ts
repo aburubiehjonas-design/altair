@@ -3795,6 +3795,14 @@ export function reposer(ecrit: string): string | null {
   return null;
 }
 
+/** Des centaines de motifs, que le serveur prépare à leur première lecture : ici par petits paquets, d'avance (C10-160). */
+export function* preparerTournures(): Generator<void, void, void> {
+  for (const [i, [mots]] of [...TOURNURES, ...REPOSEES].entries()) {
+    mots.test("");
+    if (i % 40 === 39) yield;
+  }
+}
+
 /** La question avec les mots connus, ou telle quelle. */
 export function relireTournure(ecrit: string): string {
   // « Le premier janvier » : une date, et non tout le mois.

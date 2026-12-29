@@ -7,7 +7,7 @@ import { enToutesLettres } from "@/lib/help/sms";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
-import { listen, voiceOf, type Voice } from "./voice";
+import { listen, listening, voiceOf, type Voice } from "./voice";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
@@ -260,21 +260,31 @@ const senses = (g: HelpGuide) => {
 };
 /** Les phrases de tous les guides, comptées une seule fois ; puis celles hors sujet. */
 let voice: { v: Voice; at: Map<string, number> } | undefined;
+function* sayings(): Generator<readonly string[], void, void> {
+  for (const g of HELP_GUIDES)
+    yield [
+      g.title,
+      ...g.words.filter((w) => w.includes(" ")),
+      ...phrasesOf(g.slug),
+      `${g.title} ${g.words.join(" ")}`,
+    ].map(explained);
+  yield* OFF_TOPIC;
+}
+const heardBy = (v: Voice) => ({ v, at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])) });
+/** Les phrases des guides, comptées d'avance et par petits morceaux ; sans cela, la première recherche les attend (C10-160). */
+export function* prepareHelp(): Generator<void, void, void> {
+  if (!voice) {
+    const v = yield* listening(sayings());
+    voice ??= heardBy(v);
+  }
+  for (const g of HELP_GUIDES) {
+    once(g, guideIndex);
+    senses(g);
+    yield;
+  }
+}
 const spoken = (question: string) => {
-  voice ??= {
-    v: listen([
-      ...HELP_GUIDES.map((g) =>
-        [
-          g.title,
-          ...g.words.filter((w) => w.includes(" ")),
-          ...phrasesOf(g.slug),
-          `${g.title} ${g.words.join(" ")}`,
-        ].map(explained),
-      ),
-      ...OFF_TOPIC,
-    ]),
-    at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])),
-  };
+  voice ??= heardBy(listen(sayings()));
   const said = voiceOf(voice.v, explained(question));
   if (!said) return null;
   const { at } = voice;
