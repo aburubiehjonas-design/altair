@@ -72,6 +72,8 @@ export async function readSettings(dir: string, path: string): Promise<DocumentS
     const intent = await from.follow(x);
     archive ||= isDict(intent) && intent["/S"] === "/GTS_PDFA1";
   }
+  // Sans sa fiche, la marque seule ne vaut rien.
+  archive &&= Boolean(root["/Metadata"]);
   return { kept, tagged: isDict(await from.follow(root["/StructTreeRoot"])), archive };
 }
 
