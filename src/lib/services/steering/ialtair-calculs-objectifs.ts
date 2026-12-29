@@ -143,10 +143,17 @@ export async function financer(d: Demande, c: Omit<De<"financer">, "genre">, don
       : enJours
         ? `Environ ${pluriel(Number(ca.amount.div(moyen).toDecimalPlaces(0, D.ROUND_UP).toString()), "jour")} de ventes, au rythme de ${p.dit}. `
         : `Environ ${formatEUR(Money.of(ca.amount.div(ouverts).toFixed(2)))} HT par jour${enCouverts(ca, r) ? `, soit ${enCouverts(Money.of(ca.amount.div(ouverts).toFixed(2)), r)} couverts par jour` : ""}, sur ${pluriel(ouverts, "jour ouvert", "jours ouverts")}. `;
+  // « Combien de menus à 20 € pour payer mon loyer ? » : ce prix TTC, ramené hors taxes à 10 % (C15-2482).
+  const vendu = /(?<= |^)combien (?:de |d )([a-z]{3,}) a (\d{1,3}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/.exec(d.ecrit);
+  const prixHt = vendu ? toDecimal(vendu[2]!.replace(",", ".")).times(100).div(110) : null;
+  const enProduits =
+    ca && vendu && prixHt?.gt(0)
+      ? `Environ ${pluriel(Number(ca.amount.div(prixHt).toDecimalPlaces(0, D.ROUND_UP).toString()), vendu[1]!.replace(/s$/, ""))} à ${formatEUR(Money.of(vendu[2]!.replace(",", ".")))} TTC, avec 10 % de TVA. `
+      : "";
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour financer ${formatEUR(m)}`,
     texte: ca
-      ? `${enNet}${auJour}${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
+      ? `${enNet}${enProduits}${auJour}${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: part
       ? [

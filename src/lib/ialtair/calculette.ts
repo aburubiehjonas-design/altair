@@ -226,6 +226,64 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Un extra payé 13 € de l'heure pendant 6 heures » : le brut et les congés payés, jamais les cotisations (C15-2454).
+  [
+    new RegExp(
+      `^(?:combien (?:me )?(?:coute|coutera|couterait) )?(un|une|deux|trois|quatre|cinq|\\d{1,2}) extras? (?:payee?s? |a )(?:a )?${N}${E}(?: brut)?(?: (?:de l |par |l )h(?:eure)?)? (?:pendant |pour |sur |et )?${N} ?h(?:eures?)?(?: (?:ca (?:me )?)?(?:coute|fait)(?:nt)? combien)?$`,
+    ),
+    (m) => {
+      const ecrits: Record<string, string> = { un: "1", une: "1", deux: "2", trois: "3", quatre: "4", cinq: "5" };
+      const n = lire(ecrits[m[1]!] ?? m[1]!);
+      const brut = n.times(lire(m[2]!)).times(lire(m[3]!));
+      if (brut.isZero()) return null;
+      return {
+        titre: "Coût d'un extra",
+        texte: `${eur(brut)} pour ${dit(n.times(lire(m[3]!)))} h de travail, soit ${eur(brut.times(110).div(100))} brut avec 10 % de congés payés, avant cotisations patronales.`,
+        detail: [
+          `${n.eq(1) ? "" : `${dit(n)} × `}${dit(lire(m[3]!))} h × ${eur(lire(m[2]!))} = ${eur(brut)} brut, plus 10 % de congés payés`,
+          "Je ne compte ni les cotisations, ni les repas, ni les heures de nuit : votre cabinet de paie donne le coût exact.",
+        ],
+      };
+    },
+  ],
+  // « Combien d'œufs pour 40 omelettes ? » : deux ou trois œufs par omelette.
+  [
+    new RegExp(
+      `^(?:il (?:me )?faut )?combien d (?:oeufs?|ufs?) (?:il (?:me )?faut |faut il |je prevois |prevoir )?pour (?:faire )?${N} omelettes?$`,
+    ),
+    (m) => {
+      const n = lire(m[1]!);
+      return n.isZero()
+        ? null
+        : {
+            titre: "Œufs à prévoir",
+            texte: `Entre ${dit(n.times(2))} et ${dit(n.times(3))} œufs.`,
+            detail: [
+              `${dit(n)} omelettes × 2 œufs, ou × 3 œufs pour une grande omelette.`,
+              "C'est un usage courant : la quantité de votre fiche technique passe avant.",
+            ],
+          };
+    },
+  ],
+  // « Un menu à 25 €, quel coût matière ? », « comment faire un menu à 25 euros ? » : ce que peuvent coûter les ingrédients.
+  [
+    new RegExp(
+      `^(?:comment (?:faire|composer|construire|calculer) |je veux faire |on veut faire )(?:un |une |mon )(menu|formule|plat)(?: \\w+)? (?:est )?a ${N}${E}(?: ttc)?$|^(?:un |une |mon |ma |le |la )?(menu|formule|plat)(?: du (?:jour|midi|soir))? (?:est |vendue? |affichee? )?a ${N}${E}(?: ttc)? (?:quel (?:cout matiere|cout|budget)|combien (?:pour les |d |en )(?:ingredients?|matiere|marchandises?)|(?:il |ca )(?:doit|peut) (?:me )?couter combien|combien (?:il |ca )(?:doit|peut) (?:me )?couter)(?: (?:maximum|max|au plus))?$`,
+    ),
+    (m) => {
+      const ttc = lire((m[2] ?? m[4])!);
+      if (ttc.isZero()) return null;
+      const ht = ttc.times(100).div(110);
+      return {
+        titre: "Ce que peuvent coûter les ingrédients",
+        texte: `Au plus ${eur(ht.times(BENCHMARKS.materialPct).div(100))} HT d'ingrédients, au repère courant de ${dit(BENCHMARKS.materialPct)} %.`,
+        detail: [
+          `${eur(ttc)} TTC font ${eur(ht)} HT avec 10 % de TVA. ${eur(ht)} × ${dit(BENCHMARKS.materialPct)} %`,
+          "Partagez ce montant entre l'entrée, le plat et le dessert. Une boisson alcoolisée comprise se compte à part, avec 20 % de TVA.",
+        ],
+      };
+    },
+  ],
   // « Combien de kilos de viande pour 80 personnes à 180 g ? »
   [
     new RegExp(
