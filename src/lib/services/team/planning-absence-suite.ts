@@ -5,6 +5,7 @@ import { addDays } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { expectedElsewhere, tellHosts } from "@/lib/services/team/absence-ailleurs";
 import { tellLeaveRemoved, tellPastAbsence } from "@/lib/services/team/alertes-salarie";
 import { isUuid, isoDate, PlanningError } from "@/lib/services/team/planning-commun";
 import { markAbsenceChanged, openAbsencePeriod } from "@/lib/services/team/planning-shifts-commun";
@@ -15,6 +16,11 @@ import { markAbsenceChanged, openAbsencePeriod } from "@/lib/services/team/plann
 const MAX_DAYS = 366;
 
 const A = schema.planningAbsences;
+const daysBetween = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+};
 
 /**
  * Suite d'une absence : pour chaque absence d'un salarié à une date, le dernier des jours qui la suivent sans interruption avec
@@ -68,7 +74,7 @@ export async function removeAbsenceUntil(ctx: AccessContext, id: string, untilIn
   if (!isUuid(id)) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   const until = isoDate.parse(untilIn);
   const [a] = await dbx
-    .select({ a: A, est: schema.employees.establishmentId })
+    .select({ a: A, est: schema.employees.establishmentId, e: schema.employees })
     .from(A)
     .innerJoin(schema.employees, eq(schema.employees.id, A.employeeId))
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
@@ -80,6 +86,7 @@ export async function removeAbsenceUntil(ctx: AccessContext, id: string, untilIn
   await openAbsencePeriod(dbx, ctx, employeeId, a.est, { from, to: until });
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${employeeId}`);
+    const elsewhere = await expectedElsewhere(tx, ctx.organizationId, a.e, daysBetween(from, until));
     const gone = await tx
       .delete(A)
       .where(
@@ -106,6 +113,7 @@ export async function removeAbsenceUntil(ctx: AccessContext, id: string, untilIn
     });
     await tellLeaveRemoved(tx, ctx, employeeId, dates);
     await tellPastAbsence(tx, ctx, employeeId, dates);
+    await tellHosts(tx, ctx, a.e, dates, elsewhere);
     return { removed: dates.length };
   });
 }

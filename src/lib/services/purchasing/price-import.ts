@@ -12,6 +12,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, isPriceRise, offerUnitPrice, priceRiseStatus } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
 import { variationPct, type PriceListRow } from "@/lib/imports/price-list";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { writeAudit } from "@/lib/services/core/audit";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { parisToday } from "@/lib/services/purchasing/stock-commun";
@@ -470,6 +471,8 @@ export async function applyPriceList(
   const vat: { itemId: string; before: string | null; after: string | null }[] = [];
   const fileRefs = new Set(data.lines.map((l) => (l.ref ?? "").trim().toLowerCase()).filter(Boolean));
   await dbx.transaction(async (tx) => {
+    if (!(await tenirFournisseurUnchecked(tx, ctx.organizationId, supplier.id)))
+      throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
     // Fiches tenues dans le même ordre pour tous : deux mercuriales appliquées en même temps ne se bloquent pas l'une l'autre.
     const held = await tx
       .select()
@@ -809,6 +812,8 @@ export async function createItemsFromPriceList(
     restored = 0,
     repaired = 0;
   await dbx.transaction(async (tx) => {
+    if (!(await tenirFournisseurUnchecked(tx, ctx.organizationId, supplier.id)))
+      throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
     for (const r of rows) {
       const g = guessProductSheet(r.name);
       const family = r.family || g.family;

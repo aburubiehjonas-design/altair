@@ -60,6 +60,14 @@ const FEU_PASSE: Definition = {
   certitude: "partielle",
 };
 
+const MUR_BRULANT: Definition = {
+  titre: "Un mur brûlant",
+  texte:
+    "Un feu peut couver derrière le mur ou dans le conduit, même sans flamme. Arrêtez l'appareil et coupez son gaz ou son électricité si vous le pouvez sans danger. Faites sortir tout le monde et appelez le 18 ou le 112. N'ouvrez pas le mur : l'air peut relancer le feu. Ne rallumez pas l'appareil avant le passage d'un technicien.",
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+  certitude: "partielle",
+};
+
 const FEU_DE_POUBELLE: Definition = {
   titre: "Un feu de poubelle",
   texte:
@@ -476,13 +484,17 @@ const URGENCES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « J'ai entendu des coups de feu dans la rue » recevait « Un feu en cuisine » et l'extincteur (C06-462).
   {
     si: [
       mots(
-        "alerte a la bombe|colis suspect|sac (?:abandonne|suspect)|engin explosif|attentat|fusillade|quelqu un tire|homme arme|(?:a|avec) (?:un |une )(?:pistolet|fusil|arme a feu)",
+        "alerte a la bombe|colis suspect|sac (?:abandonne|suspect)|engin explosif|attentat|fusillade|(?:quelqu un|on|ca|il|ils) (?:nous )?(?:tire|tirent)(?= (?:dehors|dans la rue|dessus|sur (?:nous|les clients|le restaurant))|$)|entend\\w* (?:\\w+ ){0,2}(?:coups? de feu|tirs?)|coups? de feu (?:dehors|devant(?! (?:le |la |les |l |un |une |mon |notre |nos )?(?:fours?|fourneaux?|pianos?|plaques?|friteuses?|grills?|planchas?|passe|hotte|cuisinieres?|pizzas?))|dans la rue|a l exterieur|a cote)|homme arme|(?:a|avec) (?:un |une )(?:pistolet|fusil|arme a feu)",
       ),
     ],
-    sauf: mots("combien|assurances?|formation|affich\\w*"),
+    // « La cheminée, ça tire » : le conduit aspire bien, personne ne tire.
+    sauf: mots(
+      "combien|assurances?|formation|affich\\w*|(?:cheminee|hotte|conduit|poele|pompe|tireuse) (?:\\w+ ){0,2}(?:ca|il|elle) tire",
+    ),
     dit: {
       titre: "Une menace grave",
       texte:
@@ -586,7 +598,7 @@ const URGENCES: readonly RegleDite[] = [
         "inhal\\w*|respir\\w*|avale\\w*|a bu|ai bu|ingere\\w*|goute|servi (?:du |un |le )(?:produit|liquide)|melang\\w*|gicl\\w*|eclabouss\\w*|projet\\w*|projections?|(?:dans|sur) (?:les |l |le |la |mes |ses )?(?:yeux|oeil|peau|visage|figure|main|mains|bras)|brulee?s? (?:avec|par|au|a)|pique\\w*",
       ),
       mots(
-        "produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|(?:avale|ingere|bu|goute) (?:du |un |le )(?:liquide|truc|flacon|bidon)(?: (?:bizarre|inconnu|toxique|bleu|vert|rose|jaune|suspect|dangereux))?$|(?:liquides?|produits?|pastilles?|tablettes?|capsules?|poudre|sel) (?:de |du |pour |a )?(?:le |la |les )?(?:lave (?:verres?|vaisselles?|linge|mains?)|laver|vaisselle|rincage|lave)|(?:avale|bu|goute|respire|recu) (?:du |un |le )produit|(?:bu|avale) (?:un |son |le |dans un )?verre (?:avec|ou il y avait|plein|qui contenait) (?:du |un |de )produit",
+        "produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|(?:avale|ingere|bu|goute) (?:du |un |le |(?:un )?verre de )(?:liquide|truc|flacon|bidon)(?: (?:bizarre|inconnu|toxique|bleu|vert|rose|jaune|suspect|dangereux))?(?: (?:du|de la|d un|dans le|dans un) (?:bidon|flacon|jerrican|pulverisateur|spray|seau))?$|(?:liquides?|produits?|pastilles?|tablettes?|capsules?|poudre|sel) (?:de |du |pour |a )?(?:le |la |les )?(?:lave (?:verres?|vaisselles?|linge|mains?)|laver|vaisselle|rincage|lave)|(?:avale|bu|goute|respire|recu) (?:du |un |le )produit|(?:bu|avale) (?:un |son |le |dans un )?verre (?:avec|ou il y avait|plein|qui contenait) (?:du |un |de )produit",
       ),
     ],
     sauf: mots("combien|prix|stocks?|commande\\w*|factures?|livr\\w*"),
@@ -895,11 +907,21 @@ const URGENCES: readonly RegleDite[] = [
       mots("(?:depart|debut) (?:de |d )(?:feu|incendie)|feu|incendie"),
       mots("hier|semaine derniere|l autre jour|cette nuit|ce matin"),
       mots(
-        "(?:fume(?:nt)?|chaud|brule|fumee) (?:encore|toujours)|(?:encore|toujours) (?:de la |des )?(?:fumee|flammes?|chaud|braises?)|ca fume|a repris|reprend",
+        "(?:fume(?:nt)?|chaud|brule|fumee) (?:encore|toujours)|(?:encore|toujours) (?:de la |des )?(?:fumee|flammes?|chaud|braises?)|ca fume|(?:ca |il )?(?:re)?fume(?:nt)?(?! (?:hier|avant))|braises?|couve|couvait|(?:est|sont|reste|restent) (?:\\w+ )?(?:tres |tout |encore |toujours )?(?:chaude?s?|brulante?s?|tiedes?)|a repris|reprend",
       ),
     ],
-    sauf: mots(PAS_UN_INCENDIE),
+    sauf: mots(`${PAS_UN_INCENDIE}|coups? de feu`),
     dit: FEU_QUI_RESISTE,
+  },
+  // « Le mur est brûlant derrière le four » n'était pas compris : un feu peut couver sans flamme (C06-466).
+  {
+    si: [
+      mots(
+        "(?:murs?|cloisons?|plafonds?|conduits?|faux plafonds?) (?:\\w+ ){0,5}?(?:brulante?s?|bouillante?s?|(?:tres|trop|super|anormalement) chaude?s?)",
+      ),
+    ],
+    sauf: mots("combien|soleil|canicule|ete|peinture|chauffages?|radiateurs?"),
+    dit: MUR_BRULANT,
   },
   // « On a eu un départ de feu hier » recevait les gestes d'un feu en cours (C06-449). Le moindre doute garde l'urgence.
   {
@@ -911,7 +933,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      `encore|toujours|maintenant|en ce moment|fume(?:nt)?|fumee|flammes?|odeur|sent|repris|reprend|${PAS_UN_INCENDIE}`,
+      `encore|toujours|maintenant|en ce moment|(?:re)?fume(?:nt)?|fumee|flammes?|braises?|couve|chaude?s?|brulante?s?|odeur|sent|repris|reprend|coups? de feu|${PAS_UN_INCENDIE}`,
     ),
     dit: FEU_PASSE,
   },

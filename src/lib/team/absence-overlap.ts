@@ -1,3 +1,5 @@
+import { aLieu } from "@/lib/format/lieu";
+import { pluriel } from "@/lib/format/pluriel";
 import { addDays, overlapsPart } from "@/lib/team/planning";
 
 type Part = string;
@@ -45,3 +47,32 @@ export function awayDuring(
 const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const awayText = (rows: readonly AwayColleague[]): string =>
   rows.map((r) => `${r.name} ${r.from === r.to ? `le ${d(r.from)}` : `du ${d(r.from)} au ${d(r.to)}`}`).join(", ");
+
+/** Service déjà prévu pendant une demande d'absence ; `place` : l'autre restaurant, s'il est en prêt. */
+export type PlannedShift = { date: string; startTime: string; endTime: string; place?: string | null };
+
+/** Services que la demande ferait sauter. Même coupure à 14 h que le planning ; un service de nuit est « après-midi ». */
+export function shiftsDuring<S extends PlannedShift>(
+  request: { startDate: string; endDate: string; part: Part },
+  shifts: readonly S[],
+): S[] {
+  return shifts.filter((s) => {
+    if (s.date < request.startDate || s.date > request.endDate) return false;
+    if (request.part === "matin") return s.startTime < "14:00";
+    if (request.part === "apres_midi") return s.startTime >= "14:00" || s.endTime > "14:00" || s.endTime <= s.startTime;
+    return true;
+  });
+}
+
+const PLANNED_SHOWN = 4;
+/** « 12/01 (18:00 – 23:00), 13/01 (10:00 – 15:00) et 2 autres » */
+export function plannedText(rows: readonly PlannedShift[]): string {
+  const shown = rows
+    .slice(0, PLANNED_SHOWN)
+    .map(
+      (s) =>
+        `${d(s.date)} (${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.place ? ` ${aLieu(s.place)}` : ""})`,
+    );
+  const rest = rows.length - shown.length;
+  return `${shown.join(", ")}${rest ? ` et ${pluriel(rest, "autre")}` : ""}`;
+}

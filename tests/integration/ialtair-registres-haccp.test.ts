@@ -680,6 +680,74 @@ describe("registres remplis", () => {
       expect((await dire("Quel jour on a eu le plus d'écarts ?")).titre).toBe("Écarts par jour");
       expect((await dire("Combien de lots avons-nous ?")).titre).toBe("Vos lots");
     });
+    it("la viande hachée est de la viande, et un nom jamais reçu est dit (C01-540)", async () => {
+      expect((await dire("Les réceptions de Metro")).texte).toMatch(/^Aucune réception ne nomme « metro »/);
+      expect((await dire("Les réceptions de saumon fumé")).texte).toMatch(/^Aucune réception ne nomme « saumon fume »/);
+      const [controle] = await db
+        .insert(schema.receptionControls)
+        .values({
+          ...org(),
+          supplierName: "Boucherie",
+          decision: "accepte",
+          conform: true,
+          receivedAt: new Date("2026-10-12T07:00:00Z"),
+          recordedBy: A.userId,
+        })
+        .returning();
+      await db.insert(schema.receptionControlLines).values({
+        organizationId: controle!.organizationId,
+        controlId: controle!.id,
+        position: 0,
+        label: "Bœuf haché 15 %",
+        category: "viande_hachee",
+        temperature: "1.5",
+        conform: true,
+      });
+      for (const q of ["Les réceptions de viande en octobre", "Les réceptions de viande hachée en octobre"])
+        expect((await dire(q)).texte).toMatch(/^1 réception notée.*La dernière : Boucherie/);
+      // Une réception sans ligne de produit peut contenir ce qu'on cherche : « aucune » ne se dit pas sans réserve.
+      await db.insert(schema.receptionControls).values({
+        ...org(),
+        establishmentId: controle!.establishmentId,
+        supplierName: "Grossiste Fictif",
+        decision: "accepte",
+        conform: true,
+        receivedAt: new Date("2026-10-13T07:00:00Z"),
+        recordedBy: A.userId,
+      });
+      expect((await dire("Les réceptions de volaille en octobre")).texte).toMatch(
+        /^Aucune réception de volaille.*Une réception de ces dates ne précise pas ses produits : Grossiste Fictif/,
+      );
+      expect((await dire("Les réceptions de viande en octobre")).aSavoir?.join(" ")).toContain("Grossiste Fictif");
+      // Le contrôle rapide ne note qu'une ligne pour tout le frais ; une livraison d'épicerie n'a pas de volaille.
+      const rapide = (supplierName: string, goods: string[]) => ({
+        ...org(),
+        supplierName,
+        goods,
+        decision: "accepte",
+        conform: true,
+        receivedAt: new Date("2026-10-14T07:00:00Z"),
+        recordedBy: A.userId,
+      });
+      const [frais] = await db
+        .insert(schema.receptionControls)
+        .values([rapide("Halle Fictive", ["frais"]), rapide("Épicerie Fictive", ["sec"])])
+        .returning();
+      await db.insert(schema.receptionControlLines).values({
+        organizationId: frais!.organizationId,
+        controlId: frais!.id,
+        position: 0,
+        label: "Produits frais de la livraison",
+        category: "frais_global",
+        temperature: "3",
+        conform: true,
+      });
+      const volaille = (await dire("Les réceptions de volaille en octobre")).texte;
+      expect(volaille).toContain("2 réceptions de ces dates ne précisent pas leurs produits");
+      expect(volaille).toContain("Halle Fictive");
+      expect(volaille).not.toContain("Épicerie Fictive");
+      expect((await dire("Les réceptions de surgelés en octobre")).texte).toContain("Une réception de ces dates");
+    });
     it("la fin et le contact d'un contrat (C01-416)", async () => {
       expect((await dire("Le contrat du labo se termine quand ?")).texte).toBe(
         "Labo Fictif : contrat jusqu'au 28/02/2027, contact 01 02 03 04 06.",
