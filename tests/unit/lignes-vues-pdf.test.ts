@@ -82,6 +82,27 @@ describe("totaux en ligne sous leurs titres", () => {
   });
 });
 
+describe("facture d'artisan", () => {
+  const lu = (t: string) => parseInvoiceText(`Froid Fictif\nFacture n° F-1\n${t}`);
+  it("le montant écrit avant HT ou TTC est lu, pas le tarif de l'heure", () => {
+    expect(lu("Main d'œuvre 65,00 € HT\nPièce 40,00 € HT\nTotal : 105,00 € HT soit 126,00 € TTC")).toMatchObject({
+      totalHt: "105.00",
+      totalTtc: "126.00",
+    });
+    expect(lu("Réparation du four 120,00 € TTC").totalTtc).toBe("120.00");
+    expect(lu("Taux horaire 65,00 € HT").totalHt).toBeNull();
+    expect(lu("Joint 65,00 € HT\nPièce 40,00 € HT").totalHt).toBeNull();
+    expect(lu("Total général HT 100,00\nTotal général TTC 120,00")).toMatchObject({
+      totalHt: "100.00",
+      totalTtc: "120.00",
+    });
+  });
+  it("le jour du paiement ne date pas la facture", () => {
+    expect(lu("Total TTC 120,00\nPayé le 04/12/2026 par carte").date).toBeNull();
+    expect(lu("Réglée le 04/12/2026\nLe 01/12/2026\nTotal TTC 120,00").date).toBe("2026-12-01");
+  });
+});
+
 describe("rapport de contrôle", () => {
   it("la prochaine visite n'est plus prise pour la date du contrôle", () => {
     const text = page([
@@ -100,6 +121,60 @@ describe("rapport de contrôle", () => {
     expect(readResult("Extincteur n° 10 Non conforme")).toBe("non_conforme");
     expect(readResult("Nombre de non-conformités 2")).toBe("reserves");
     expect(readResult("Nombre total d'anomalies relevées : 3")).toBe("reserves");
+  });
+
+  it("les constats courants sont proposés (C06-478, C06-479)", () => {
+    const vus = [
+      "Étage 0 Porte coupe-feu Non conforme",
+      "Extincteur sans plombage Non conforme",
+      "Avis : ☐ favorable ☒ défavorable",
+      "Anomalies : ☒ oui ☐ non",
+      "Anomalies : oui ☒ non ☐",
+      "Résultat non satisfaisant",
+      "État : mauvais",
+      "Extincteur 3 NC",
+      "Mise en conformité nécessaire",
+      "Conduit encrassé, ramonage à refaire",
+      "Nettoyage impossible : trappe d'accès absente",
+      "Pression insuffisante",
+      "Extincteur n° 2 déchargé",
+      "Date de validité dépassée",
+      "Issue de secours encombrée",
+      "Voyant défaut allumé",
+    ];
+    for (const t of vus) expect(readResult(t), t).not.toBeNull();
+  });
+
+  it("un bon rapport ne propose aucun défaut", () => {
+    const bons = [
+      "L'installation n'est pas non conforme",
+      "Ni appareil ni conduit non conforme",
+      "Le matériel non conforme doit être remplacé sans délai",
+      "Résultat : satisfaisant / non satisfaisant",
+      "État : bon / moyen / mauvais",
+      "Point contrôlé C NC SO",
+      "C NC",
+      "Anomalies : ☐ oui ☒ non",
+      "Réserves : ☐ oui ☐ non",
+      "Avis favorable ☒ défavorable ☐",
+      "En cas de pression insuffisante, remplacer",
+      "Issues de secours non encombrées",
+      "Plombage non cassé",
+      "Ramonage à refaire avant le 12/05/2027",
+      "Extincteur : essai de décharge électrique",
+      "Pas de voyant défaut allumé",
+      "Mise en conformité réalisée",
+    ];
+    for (const t of bons) expect(readResult(t), t).toBeNull();
+  });
+
+  it("date de la visite et « dans 6 mois » (C06-481)", () => {
+    expect(guessDocument("Dégraissage hotte\nDate visite 12/05/2026\nProchain dégraissage dans 6 mois", "")).toEqual({
+      piece: "hotte",
+      issuedOn: "2026-05-12",
+      expiresOn: "2026-11-12",
+    });
+    expect(guessDocument("Extincteurs\nLe technicien est intervenu le 08/04/2026", "").issuedOn).toBe("2026-04-08");
   });
 
   it("une légende, un titre de colonne ou un compte à zéro ne sont pas des défauts", () => {
