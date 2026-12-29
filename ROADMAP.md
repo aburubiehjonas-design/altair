@@ -1,5 +1,6 @@
 # Feuille de route
 
+**29/12/2026 (v0.25600.0)** : HACCP, tours 134 à 138 : questions de cuisine qui s'enchaînent dans IA.LTAIR, œufs, lait cru, glaçons, coiffe et poubelle, frigos comptés par type, équipement en double et date à la mauvaise année refusés (C01-514 à C01-526).
 **29/12/2026 (v0.3389.0)** : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
 
 **29/12/2026 (v0.3380.0)** : Marketing, tours 148 à 150 : l'envoi Instagram et Facebook ne dépend plus des statistiques, chiffres datés de leur vraie lecture (C04-406 à C04-408).
