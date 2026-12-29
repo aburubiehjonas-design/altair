@@ -695,6 +695,8 @@ const PHRASES: Record<string, string> = {
     "combien de gens voient mes posts | nombre d'abonnés | nombre de vues | combien d'abonnés | ma publication a-t-elle plu | statistiques des réseaux | likes de mes photos | est-ce que mes posts servent à quelque chose",
   "ranger-les-ventes-par-famille":
     "séparer boissons et plats dans les ventes | ventes par catégorie | ventes de boissons | part des desserts | combien de vin vendu | séparer nourriture et boissons | chiffre par type de plat | les desserts ne se vendent pas | je vends plus de vin ou de bière | ce que rapportent les boissons",
+  "noter-resultat-rapport":
+    "le rapport de la hotte signale des défauts | le contrôle des extincteurs n'est pas conforme | l'électricien a mis des réserves | où noter que le contrôle est non conforme | le rapport dit qu'il y a des anomalies | le contrôleur a trouvé un défaut",
   "remettre-une-ligne-annulee":
     "je me suis trompé d'année sur un contrôle | accident noté avec la mauvaise date | mauvaise date sur le contrôle de l'extincteur | corriger la date d'un accident | j'ai annulé par erreur | récupérer une ligne supprimée | j'ai annulé une vérification par erreur | corriger le registre incendie | erreur dans le registre de sécurité",
   "retirer-un-equipement":

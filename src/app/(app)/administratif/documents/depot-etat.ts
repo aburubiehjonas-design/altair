@@ -17,6 +17,8 @@ export type Piece = {
   many: boolean;
   /** Pièce à refaire régulièrement : sa date dit si elle est encore bonne. */
   ages?: boolean;
+  /** Rapport d'un contrôle de sécurité : son résultat va au registre. */
+  control?: boolean;
   /** Contrôle noté au registre, rapport pas encore déposé (AAAA-MM-JJ). */
   notedOn?: string;
   /** Document à remplacer, déjà choisi (venu par « Renouveler »). */
@@ -67,6 +69,9 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
   // Contrôle déjà noté au registre : sa date est proposée, le papier lu la remplace, la personne la corrige (C06-180).
   const notedOn = (code: string) => pieces.find((p) => p.code === code)?.notedOn ?? "";
   const [dates, setDates] = useState({ ...EMPTY, issuedOn: notedOn(wanted) });
+  // Résultat du contrôle : `seen` si le rapport semble relever des défauts, à confirmer par la personne (C06-423).
+  const [result, setResult] = useState("");
+  const [seen, setSeen] = useState(false);
   const [over, setOver] = useState(false);
   const [found, setFound] = useState(false);
   const [warn, setWarn] = useState<string | null>(null);
@@ -94,6 +99,8 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     const kept = guessed.current ? "" : piece;
     if (guessed.current) setPiece("");
     guessed.current = false;
+    setResult("");
+    setSeen(false);
     startReading(async () => {
       const el = input.current;
       const mine = ++turn.current;
@@ -140,6 +147,8 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
         issuedOn: g?.issuedOn ?? notedOn(known && !fixed.current ? known : kept),
         expiresOn: g?.expiresOn ?? "",
       });
+      setResult(g?.result ?? "");
+      setSeen(!!g?.result);
       setFound(!!((known && !fixed.current) || g?.issuedOn || g?.expiresOn));
     });
   };
@@ -212,6 +221,8 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
       fixed.current = false;
       guessed.current = false;
       setDates(EMPTY);
+      setResult("");
+      setSeen(false);
       setWarn(null);
     }
     return r;
@@ -244,6 +255,9 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     piece,
     dates,
     setDates,
+    result,
+    setResult,
+    seen,
     over,
     setOver,
     found,
