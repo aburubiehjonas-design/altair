@@ -1,5 +1,6 @@
 # Feuille de route
 
+**29/12/2026 (v0.3380.0)** : Marketing, tours 148 à 150 : l'envoi Instagram et Facebook ne dépend plus des statistiques, chiffres datés de leur vraie lecture (C04-406 à C04-408).
 v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 **29/12/2026 (v0.3372.0)** : Marketing, tour 147 : l'accueil lit la connexion Instagram et Facebook sans la modifier (C04-405).
 v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
