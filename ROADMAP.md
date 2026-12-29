@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.23710.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
+v0.3342.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
 v0.23600.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 v0.3332.0 : Google, tours 123 à 125 de l'audit (les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291)).
 v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).

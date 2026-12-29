@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.23710.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
+- [x] v0.3342.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
 - [x] v0.23600.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 - [x] v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
 - [x] v0.3327.0 : aide, tours 201 à 203 (règles de janvier et février 2027, plastique, service compris).
