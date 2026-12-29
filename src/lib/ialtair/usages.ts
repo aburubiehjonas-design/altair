@@ -6402,8 +6402,12 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Durée d'un arrêt maladie",
       texte:
-        "C'est le médecin qui fixe la durée et écrit les dates sur l'arrêt. Il peut le prolonger. Notez les dates dans les absences dès que vous recevez le document, pour prévoir un remplaçant.",
+        "C'est le médecin qui fixe la durée et écrit les dates sur l'arrêt. Depuis septembre 2026, un premier arrêt dure 31 jours au plus, puis chaque prolongation 62 jours au plus. Notez les dates dans les absences dès que vous recevez le document, pour prévoir un remplaçant.",
       page: { href: "/rh/absences", label: "Ouvrir les absences" },
+      source: {
+        label: "Service-Public, durée des arrêts de travail",
+        url: "https://www.service-public.gouv.fr/particuliers/actualites/A18962",
+      },
     },
   },
   {

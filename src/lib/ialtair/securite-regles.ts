@@ -489,8 +489,12 @@ const REGLES: readonly RegleDite[] = [
     dit: {
       titre: "Envoyer le document unique",
       texte:
-        "À partir de 11 salariés, il se transmet à votre service de santé au travail à chaque mise à jour. En dessous, la fiche officielle ne le demande pas, mais il doit pouvoir être montré au médecin du travail et à l'inspection du travail. La page du DUERP donne un PDF prêt à envoyer.",
-      ...DUERP,
+        "Il se transmet à votre service de santé au travail à chaque mise à jour, même pour une petite équipe (code du travail, article L4121-3-1). Il doit aussi pouvoir être montré à l'inspection du travail. La page du DUERP donne un PDF prêt à envoyer.",
+      page: DUERP.page,
+      source: {
+        label: "Code du travail, article L4121-3-1",
+        url: "https://code.travail.gouv.fr/code-du-travail/l4121-3-1",
+      },
     },
   },
   {

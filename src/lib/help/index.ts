@@ -440,6 +440,79 @@ function toldToForge(asked: string): boolean {
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
   {
+    words: [
+      "facture électronique obligatoire",
+      "factures électroniques",
+      "facturation électronique",
+      "recevoir les factures électroniques",
+      "plateforme agréée",
+    ],
+    unless: ["contester", "contestation", "vérifier"],
+    text: "Depuis septembre 2026, votre restaurant doit pouvoir en recevoir de ses fournisseurs, par une plateforme agréée par l'État. En envoyer aux entreprises devient obligatoire en septembre 2027 pour une petite entreprise. Pennylane en est une, ALTAIR non : voyez avec votre comptable.",
+    guide: "relier-pennylane",
+    gerant: true,
+  },
+  {
+    words: ["congé de naissance", "congé supplémentaire de naissance", "nouveau congé de naissance"],
+    text: "Il y en a deux. À la naissance : 3 jours ouvrables, payés par vous. Depuis juillet 2026, chaque parent peut aussi prendre 1 ou 2 mois de plus, payés en partie par la Sécurité sociale. Prévenu un mois avant par écrit, vous ne pouvez pas refuser. Notez-le au planning : le motif existe.",
+    guide: "poser-une-absence",
+    gerant: true,
+  },
+  {
+    words: [
+      "vieil avis",
+      "vieux avis",
+      "avis ancien resté",
+      "pas répondu à cet avis",
+      "pas répondu à un avis",
+      "avis resté sans réponse automatique",
+    ],
+    text: "ALTAIR répond tout seul aux avis de moins de 7 jours, et seulement pour les notes que vous avez choisies. Un avis plus ancien reste « à répondre » : une réponse automatique très en retard se voit. Vous pouvez en traiter plusieurs d'un coup.",
+    guide: "repondre-aux-anciens-avis",
+    gerant: true,
+  },
+  {
+    words: [
+      "fiche google fermée",
+      "google dit que je suis fermé",
+      "google dit que je suis ferme",
+      "google indique fermé",
+    ],
+    unless: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "le midi", "le soir"],
+    text: "Ouvrez votre fiche dans Google et indiquez que le restaurant est ouvert : ALTAIR ne change pas cet état. En attendant, il n'envoie plus tout seul de texte qui invite à venir. Une publication prévue attend votre relecture, avec la raison.",
+    guide: "changer-ses-horaires-google",
+    gerant: true,
+  },
+  {
+    words: ["attend ma relecture", "attend votre relecture", "publication attend mon accord"],
+    unless: ["avis", "facture", "commande"],
+    text: "Ouvrez la publication : la raison est écrite dessus. Souvent, le texte parle d'alcool, ou votre fiche Google dit que le restaurant est fermé. Relisez, corrigez si besoin, puis validez : elle part.",
+    guide: "valider-une-publication",
+    gerant: true,
+  },
+  {
+    words: ["refroidissement refuse", "chrono refuse"],
+    unless: ["client", "clients"],
+    text: "Le plat est déjà sous la température à atteindre : il n'y a rien à refroidir, ni à noter. Relisez le chiffre tapé. S'il est juste, mettez le plat au froid avec son étiquette de date.",
+    guide: "suivre-un-refroidissement",
+  },
+  {
+    words: ["suivait la panne", "s'occupait de la panne", "suivait cette panne"],
+    text: "Ouvrez la panne : elle dit si cette personne n'a plus accès à ALTAIR. Quelqu'un d'autre touche alors « Prendre en charge », et la suite lui revient.",
+    guide: "suivre-une-panne",
+    gerant: true,
+  },
+  {
+    words: ["blessé n'est pas dans la liste"],
+    when: (asked) =>
+      /\b(prete|pretee|renfort|autre restaurant)\b.*\bbless|\bbless.*\b(prete|pretee|renfort|autre restaurant)\b/.test(
+        asked,
+      ),
+    text: "Choisissez son nom dans la même liste que votre équipe : une personne venue en renfort ici depuis un an y est aussi. L'accident se note dans le restaurant où il a eu lieu, pas dans le sien.",
+    guide: "declarer-un-accident-du-travail",
+    gerant: true,
+  },
+  {
     words: ["même caisse pour deux", "une caisse pour deux restaurants", "deux restaurants sur la même caisse"],
     text: "Une caisse Cashpad se relie à un seul restaurant, sinon les ventes compteraient deux fois. Deux restaurants : demandez à Cashpad un accès pour chacun. En attendant, importez les ventes du second avec un fichier.",
     guide: "relier-la-caisse",
@@ -1986,6 +2059,72 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [
+      "nouveau congé de naissance",
+      "congé supplémentaire de naissance",
+      "congé supplémentaire naissance",
+      "deux mois de congé de naissance",
+    ],
+    text: "Depuis juillet 2026, chaque parent peut prendre 1 ou 2 mois après le congé de maternité ou de paternité, dans les 9 mois de la naissance. La Sécurité sociale en paie une partie. Prévenez votre employeur un mois avant, par lettre recommandée ou remise contre reçu : ALTAIR ne remplace pas cette lettre.",
+    guide: "envoyer-un-papier-a-mon-responsable",
+  },
+  {
+    words: [
+      "congé de naissance",
+      "congé paternité",
+      "congé de paternité",
+      "ma femme accouche",
+      "ma femme va accoucher",
+      "ma compagne accouche",
+      "je vais être papa",
+      "je deviens papa",
+    ],
+    text: "D'abord 3 jours ouvrables payés par votre employeur, puis 25 jours payés par la Sécurité sociale, week-ends compris. Les 4 premiers se prennent tout de suite après. Prévenez un mois avant, par écrit. Pour les 3 jours, choisissez « Évènement familial » dans Absences. Il existe aussi un congé supplémentaire de naissance.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [
+      "mon arrêt dure combien",
+      "durée maximale d'un arrêt",
+      "mon arrêt peut durer",
+      "prolonger mon arrêt",
+      "arrêt prolongé",
+    ],
+    text: "Le médecin décide. Depuis septembre 2026, un premier arrêt dure 31 jours au plus, puis chaque prolongation 62 jours au plus. Revoyez un médecin avant la date de fin, et envoyez le nouveau papier à votre responsable.",
+    guide: "envoyer-mon-arret-maladie",
+  },
+  {
+    words: [
+      "heures du bulletin",
+      "heures de mon bulletin",
+      "semaines comptées",
+      "compte pas tout le mois",
+      "pas tout le mois sur ma paie",
+    ],
+    text: "La paie compte des semaines entières, pas les jours du mois : la fin du mois peut passer sur la paie suivante. « Mes heures » dit quelles semaines sont comptées, avec leur total. Il manque encore des heures ? Montrez cette page à votre responsable.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "contrat change au milieu",
+      "contrat change en cours",
+      "commence mon nouveau contrat",
+      "avenant commence",
+      "mon nouveau contrat commence",
+    ],
+    text: "La page « Moi » dit la date et votre nouvelle durée. Si le contrat change en cours de mois, « Mes heures » montre les deux durées, par exemple 24 h puis 35 h par semaine.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      /\b(change (?:d equipe|de poste)|de la cuisine a la salle|de la salle a la cuisine)\b.*\b(horaire|planning)/.test(
+        asked,
+      ),
+    text: "Les horaires déjà publiés pour votre ancienne équipe restent visibles. Ceux de la nouvelle arrivent dès que votre responsable publie la semaine. Rien ne s'affiche ? Demandez-lui si elle est publiée.",
+    guide: "voir-mon-planning",
+  },
   {
     words: ["passe mon permis", "passer mon permis", "examen du permis", "examen de conduite"],
     text: "La loi ne prévoit pas de jour payé pour le permis. Demandez une absence dès que vous avez la date : votre responsable peut accepter, changer votre horaire ou vous donner un repos ce jour-là. En apprentissage, demandez aussi à votre école.",

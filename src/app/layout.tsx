@@ -4,7 +4,6 @@ import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { FRAME_COLOR } from "@/lib/pwa/module-apps";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { Inter } from "next/font/google";
 import { themeInitScript, vieillesTeintesScript } from "@/components/shell/theme-toggle";
 import { saisiePrecoceScript } from "@/lib/web/saisie-precoce";
 import { toucherPrecoceScript } from "@/lib/web/toucher-precoce";
@@ -16,14 +15,12 @@ import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
 import { BRAND } from "@/lib/brand";
 import { siteUrl } from "@/lib/site/url";
+import type { CSSProperties } from "react";
+import { FAMILLES_INTER } from "./polices";
 
-// Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
-// « optional » (audit vitesse 360°) : la police est attendue un court instant au premier affichage, puis plus rien ne bouge. Avec
-// « swap », le texte se réécrivait sous les yeux à la première visite (décalage de 0,19 sur les pages légales pour 0,05 visé).
-// Une police arrivée trop tard sert dès la page suivante rechargée ; d'ici là, la police de secours aux mêmes proportions.
-// `variable` posée sur <html> (là où --font-sans est calculée), jamais `className` : elle remplaçait toute la liste des polices
-// de secours, et un appareil sans Arial (Android) affichait la première page avec une police à empattements (chantier 10).
-const inter = Inter({ subsets: ["latin"], display: "optional", variable: "--font-inter" });
+// `--font-inter` posée sur <html> (là où --font-sans est calculée), jamais la classe d'une police : elle remplaçait toute la liste
+// des polices de secours, et un appareil sans Arial (Android) affichait la première page avec une police à empattements (chantier 10).
+const police = { "--font-inter": FAMILLES_INTER } as CSSProperties;
 // Une seule famille (refonte du 20/12/2026) : Inter pour les titres, le texte et les chiffres tabulaires ; le mot « ALTAIR » reste dessiné par le logo.
 
 // La CSS de l'application (globals.css) n'est plus importée ici (optimisation du site vitrine, v0.686) : chaque espace l'importe dans sa propre mise
@@ -82,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Applis iPhone des stores seulement (le zoom, lui, reste réglé par le témoin de tablette appairée, WEB-06).
   const iosApp = !!storeAppFromUserAgent(ua) && /iPhone|iPad|iPod/.test(ua);
   return (
-    <html lang="fr" data-theme="light" className={inter.variable} suppressHydrationWarning>
+    <html lang="fr" data-theme="light" style={police} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />

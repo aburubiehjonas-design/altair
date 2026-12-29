@@ -14,7 +14,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
-import { absenceAskedMail, absenceTitle } from "@/lib/services/team/employee-demandes";
+import { absenceAskedMail, absenceTitle } from "@/lib/services/team/absence-reponse";
 import { describeRequest } from "@/lib/services/team/employee-commun";
 import { advanceAskedMail, advanceNotice } from "@/lib/services/team/payroll-deductions";
 import { addDays } from "@/lib/team/planning";

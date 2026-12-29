@@ -13,7 +13,7 @@ const script = (nom: string, args: string[], cwd: string) =>
 describe("code préparé en arrière-plan par Chrome (C10-102)", () => {
   it("la construction marque les fichiers servis, après next build", () => {
     const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: { build: string } };
-    expect(scripts.build).toMatch(/next build && node scripts\/compilation-rapide\.mjs$/);
+    expect(scripts.build).toMatch(/next build && node scripts\/compilation-rapide\.mjs && /);
   });
 
   it("consigne en toute première ligne, code intact, une seule fois ; les autres fichiers ne changent pas", () => {
