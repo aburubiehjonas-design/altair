@@ -55,6 +55,7 @@ describe("questions de cuisine, tour 142", () => {
     ["le refroidissement de la sauce a pris 3 heures", "le plat n est pas descendu sous 10 en 2 h"],
     ["les cartons en chambre froide", "comment ranger la chambre froide"],
     ["la viande crue au dessus des desserts", "comment ranger la chambre froide"],
+    ["la viande est au dessus des desserts", "comment ranger la chambre froide"],
     ["la planche est abimee", "changer les planches a decouper"],
     ["la livraison est arrivee sans etiquette", "un produit livre sans etiquette"],
     ["quel lot de creme on utilise", "le lot de la creme"],
@@ -73,4 +74,11 @@ describe("questions de cuisine, tour 142", () => {
   ])("%s", (question, titre) => {
     expect(usageDemande(question)?.titre).toBe(titre);
   });
+
+  it.each(["un verre de vin pas sec", "combien coute mon labo"])(
+    "« %s » n'est pas une question d'hygiène",
+    (question) => {
+      expect(usageDemande(question)?.titre ?? "").not.toMatch(/vaisselle|analyse/);
+    },
+  );
 });

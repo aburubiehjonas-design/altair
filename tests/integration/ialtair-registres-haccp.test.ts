@@ -705,6 +705,20 @@ describe("registres remplis", () => {
       });
       for (const q of ["Les réceptions de viande en octobre", "Les réceptions de viande hachée en octobre"])
         expect((await dire(q)).texte).toMatch(/^1 réception notée.*La dernière : Boucherie/);
+      // Une réception sans ligne de produit peut contenir ce qu'on cherche : « aucune » ne se dit pas sans réserve.
+      await db.insert(schema.receptionControls).values({
+        ...org(),
+        establishmentId: controle!.establishmentId,
+        supplierName: "Grossiste Fictif",
+        decision: "accepte",
+        conform: true,
+        receivedAt: new Date("2026-10-13T07:00:00Z"),
+        recordedBy: A.userId,
+      });
+      expect((await dire("Les réceptions de volaille en octobre")).texte).toMatch(
+        /^Aucune réception de volaille.*Une réception de ces dates ne précise pas ses produits : Grossiste Fictif/,
+      );
+      expect((await dire("Les réceptions de viande en octobre")).aSavoir?.join(" ")).toContain("Grossiste Fictif");
     });
     it("la fin et le contact d'un contrat (C01-416)", async () => {
       expect((await dire("Le contrat du labo se termine quand ?")).texte).toBe(

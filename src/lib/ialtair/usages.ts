@@ -1956,7 +1956,7 @@ const USAGES: readonly RegleDite[] = [
       mots("vaisselle|assiettes?|verres?|couverts|bacs?|ustensiles?"),
       mots("mouillee?s?|humides?|pas (?:sec|secs|seche|seches)|secher|sechent|seche"),
     ],
-    sauf: mots("combien|prix|coute\\w*|acheter|command\\w*|sol|client\\w*"),
+    sauf: mots("combien|prix|coute\\w*|acheter|command\\w*|sol|client\\w*|vins?|de blanc|champagne|cidre|muscat"),
     dit: {
       titre: "Une vaisselle encore mouillée",
       texte:
@@ -1970,7 +1970,10 @@ const USAGES: readonly RegleDite[] = [
       mots("analyses?(?: (?:de |du |d un )?(?:laboratoire|labo|microbiologiques?))?|laboratoire|labo"),
       mots("combien (?:coute\\w*|ca coute)|prix|tarifs?|cout|cher|chere"),
     ],
-    sauf: mots("sang|marge|ventes?|financiere?|menu|carte|concurren\\w*|achats?|charges?"),
+    // « Mon labo » est la cuisine de production, pas le laboratoire d'analyses.
+    sauf: mots(
+      "sang|marge|ventes?|financiere?|menu|carte|concurren\\w*|achats?|charges?|(?:mon|notre) (?:labo|laboratoire)",
+    ),
     dit: {
       titre: "Le prix d'une analyse",
       texte:

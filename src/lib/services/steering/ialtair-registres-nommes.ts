@@ -13,7 +13,7 @@ import { periodeTexte } from "@/lib/ialtair/periode";
 import { correspond } from "@/lib/ialtair/precision";
 import type { Nomme } from "@/lib/ialtair/registres-nommes";
 import type { Bloc } from "@/lib/ialtair/reponse";
-import { normaliser } from "@/lib/ialtair/texte";
+import { accentuer, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso } from "@/lib/reports/period";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
@@ -150,6 +150,17 @@ const FAMILLES: Partial<Record<string, readonly ReceptionCategory[]>> = {
   abat: ["abats"],
 };
 
+/** Une réception sans ligne de produit peut contenir ce qu'on cherche : la compter et nommer ses fournisseurs (C01-540). */
+function sansProduit(receptions: readonly { control: { supplierName: string }; lines: readonly unknown[] }[]) {
+  const muettes = receptions.filter((x) => !x.lines.length);
+  if (!muettes.length) return null;
+  const noms = [...new Set(muettes.map((x) => x.control.supplierName))];
+  const qui = `${noms.slice(0, 3).join(", ")}${noms.length > 3 ? "…" : ""}`;
+  return muettes.length === 1
+    ? `Une réception de ces dates ne précise pas ses produits : ${qui}. Elle peut en contenir.`
+    : `${muettes.length} réceptions de ces dates ne précisent pas leurs produits : ${qui}. Elles peuvent en contenir.`;
+}
+
 /** « La dernière livraison de Halles », « quelle température avait la livraison de Marée ? » (C01-415). */
 async function livraisons(d: Demande, nom: string | null, temperature: boolean): Promise<Bloc | null> {
   const p = relu(d);
@@ -158,13 +169,15 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
   // C01-500 : « la dernière réception de poisson » nomme un produit ou une famille, pas un fournisseur.
   const parProduit = !!nom && !duFournisseur.length;
   const famille = nom ? FAMILLES[nom.replace(/s$/, "")] : undefined;
+  const detail = await receptionLinesFor(parProduit ? tous : duFournisseur);
+  const muettes = parProduit ? sansProduit(detail) : null;
   const xs = parProduit
-    ? (await receptionLinesFor(tous)).flatMap((x) => {
+    ? detail.flatMap((x) => {
         const lines = x.lines.filter((l) => famille?.some((c) => c === l.category) || correspond(l.label, nom));
         // Une autre marchandise du camion ne répond pas de celle-ci : seules les lignes nommées restent.
         return lines.length ? [{ ...x, lines, control: { ...x.control, truckTemperature: null } }] : [];
       })
-    : await receptionLinesFor(duFournisseur);
+    : detail;
   const x = xs[0];
   // « Dernière livraison de viande » sans réception contrôlée : les commandes reçues répondent encore.
   // « Les réceptions de crème fraîche » sans aucune : le dire, et non donner toutes les réceptions (C01-540).
@@ -178,10 +191,12 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
     );
   if (!x && (famille || aliment || cite) && (temperature || /(?<= |^)receptions?(?= |$)/.test(d.texte)))
     return blocChiffres("haccp", d, null, {
-      titre: `Réceptions : ${nom}`,
-      texte: famille
-        ? `Aucune réception de ${nom} n'est notée dans HACCP : ${periodeTexte(p)}.`
-        : `Aucune réception ne nomme « ${nom} » dans HACCP : ${periodeTexte(p)}.`,
+      titre: `Réceptions : ${accentuer(nom!)}`,
+      texte: `${
+        famille
+          ? `Aucune réception de ${accentuer(nom!)} n'est notée dans HACCP`
+          : `Aucune réception ne nomme « ${accentuer(nom!)} » dans HACCP`
+      } : ${periodeTexte(p)}.${muettes ? ` ${muettes}` : ""}`,
       chiffres: [],
       certitude: "absente",
       sources: ["HACCP › réceptions"],
@@ -201,7 +216,7 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
     titre: temperature
       ? "Température à la réception"
       : parProduit
-        ? `Réceptions : ${nom}`
+        ? `Réceptions : ${accentuer(nom)}`
         : "Réceptions de ce fournisseur",
     texte: temperature
       ? `${avecSite(d, x.establishmentName, x.control.supplierName)}, réception du ${quand(x.control.receivedAt)} : ${lu === "Donnée manquante" ? "aucune température n'est notée" : lu}.`
@@ -219,7 +234,11 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
       ["Fournisseur", "Reçue le", "Température", "Résultat"],
       "réceptions",
     ),
-    aSavoir: ["Je lis les réceptions notées dans HACCP, pas les commandes en attente.", ...nonLus(d)],
+    aSavoir: [
+      ...(muettes ? [muettes] : []),
+      "Je lis les réceptions notées dans HACCP, pas les commandes en attente.",
+      ...nonLus(d),
+    ],
     liens: [lienSite(d, "/haccp/receptions", "Voir les réceptions")],
   });
 }

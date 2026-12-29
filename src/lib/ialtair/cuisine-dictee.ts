@@ -58,7 +58,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "le plat n est pas descendu sous 10 en 2 h",
   ],
   [
-    /^(?:il y a |on a |j ai )?(?:les |des )?cartons? (?:sales? )?(?:dans (?:la |le )|en |au )(?:chambre froide|frigo)$|^(?:ranger |mettre |il y a |on a )?(?:la |de la |du |le )?(?:viande|poisson|poulet|volaille) crue? (?:est )?(?:au dessus|avec|a cote) (?:des|du|de la|les|le|la) (?:desserts?|plats? cuits?|charcuterie|salades?|patisseries?|gateaux?|legumes?)$/,
+    /^(?:il y a |on a |j ai )?(?:les |des )?cartons? (?:sales? )?(?:dans (?:la |le )|en |au )(?:chambre froide|frigo)$|^(?:ranger |mettre |il y a |on a )?(?:la |de la |du |le )?(?:viande|poisson|poulet|volaille) crue? (?:est )?(?:au dessus|avec|a cote) (?:des|du|de la|les|le|la) (?:desserts?|plats? cuits?|charcuterie|salades?|patisseries?|gateaux?|legumes?)$|^(?:la |le |de la |du )?(?:viande|poisson|poulet|volaille) (?:est |etait )?(?:rangee? |posee? |stockee? )?au dessus (?:des|du|de la) (?:desserts?|plats? cuits?|charcuterie|salades?|patisseries?|gateaux?|legumes?)$/,
     () => "comment ranger la chambre froide",
   ],
   [
