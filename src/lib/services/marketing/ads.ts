@@ -143,7 +143,7 @@ export async function finishMetaAdsConnect(
     throw new SocialError("Aucun compte publicitaire visible avec cet accès Facebook : rien n'a été enregistré.");
   const only = accounts.length === 1 ? accounts[0]! : null;
   const cfg: AdsConfig = {
-    accounts: accounts.slice(0, 25),
+    accounts,
     accountId: only?.id ?? null,
     accountName: only?.name ?? null,
     currency: only?.currency ?? null,
@@ -168,6 +168,7 @@ export async function finishMetaAdsConnect(
       publicConfig: cfg,
       lastError: null,
       lastSyncAt: null,
+      consecutiveFailures: 0,
     };
     if (row) await tx.update(IC).set(values).where(eq(IC.id, row.id));
     else
@@ -203,7 +204,11 @@ export async function chooseMetaAdAccount(
   await dbx.transaction(async (tx) => {
     const [fait] = await tx
       .update(IC)
-      .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
+      .set({
+        publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency },
+        lastSyncAt: null,
+        consecutiveFailures: 0,
+      })
       .where(connexionInchangee(row))
       .returning({ id: IC.id });
     if (!fait)
@@ -386,7 +391,7 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
                 readAt: now,
               },
             });
-        await tx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+        await tx.update(IC).set({ lastSyncAt: now, lastError: null, consecutiveFailures: 0 }).where(eq(IC.id, c.id));
         return true;
       });
       if (kept) {
@@ -402,7 +407,8 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
       else
         await dbx
           .update(IC)
-          .set({ lastError: msg, lastSyncAt: now })
+          // Compté (C04-415) : au troisième échec de suite, l'accueil le dit (`brokenConnections`).
+          .set({ lastError: msg, lastSyncAt: now, consecutiveFailures: sql`${IC.consecutiveFailures} + 1` })
           .where(and(connexionInchangee(c), memeCompte));
     }
   }

@@ -1,6 +1,7 @@
 # Feuille de route
 
 v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
+**29/12/2026 (v0.3398.0)** : Marketing, tours 154 à 156 : une réponse illisible de Meta n'efface plus rien, toutes les pages et tous les comptes proposés, lecture de la publicité en panne dite à l'accueil (C04-413 à C04-415).
 
 **29/12/2026 (v0.3389.0)** : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
 
@@ -432,7 +433,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
 - v0.26200.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 229 à 233. Résultat d'un contrôle : deux personnes à la fois (C06-429), réponse d'IA.LTAIR (C06-430), documents libres (C06-431), alarme (C06-432), constats courants d'un rapport (C06-433).
 - v0.25700.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 225 à 228. Équipes et document unique : noms proches (C06-425), équipe ouverte avec quelqu'un de la maison (C06-426), majuscules (C06-427). Lecture des défauts d'un rapport (C06-428).
-- v0.25500.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 222 à 224. Résultat d'un rapport de contrôle : registre imprimé (C06-422), dépôt (C06-423), registre (C06-424).
+- v0.3399.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 222 à 224. Résultat d'un rapport de contrôle : registre imprimé (C06-422), dépôt (C06-423), registre (C06-424).
 - v0.3384.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 220 et 221. Déménagement vu quand les rues se ressemblent (C06-420), révision d'extincteur à venir pas comptée comme faite (C06-421).
 - v0.3379.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 217 à 219. Contrôle rare rappelé au-delà de 1 000 lignes (C06-417), lectures refaites supprimées (C06-418), changement d'équipe suivi (C06-419).
 - v0.3371.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 214 à 216. Dépanneur retiré de l'annuaire signalé (C06-414), plus proposé à l'ajout (C06-415), équipements à revoir nommés au retrait (C06-416).
