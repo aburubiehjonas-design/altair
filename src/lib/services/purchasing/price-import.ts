@@ -348,6 +348,7 @@ const applySchema = z.object({
     .max(5000),
 });
 export type ApplyPriceListInput = z.input<typeof applySchema>;
+type PriceLine = z.output<typeof applySchema>["lines"][number];
 
 /** Fiche convertie (fût en litres, colis de 6 devenu 12) depuis la lecture du prix : refusé, ce prix ne dit plus la même chose. */
 function assertSameMeasure(
@@ -371,6 +372,73 @@ function assertSameMeasure(
 /** Lots de 500 lignes : une requête PostgreSQL ne porte pas plus de 65 535 valeurs. */
 function* parLots<T>(rows: readonly T[]): Generator<T[]> {
   for (let i = 0; i < rows.length; i += 500) yield rows.slice(i, i + 500);
+}
+
+/** Prix, contenu et colis de l'offre du fournisseur pour une ligne de mercuriale ; `before` = son offre déjà enregistrée. */
+function offerOfLine(
+  l: PriceLine,
+  it: typeof schema.purchaseItems.$inferSelect,
+  before: typeof schema.supplierOffers.$inferSelect | undefined,
+  data: { basis: "unit" | "pack"; effectiveDate: string },
+) {
+  // Offre du fournisseur : prix du colis et contenu si la mercuriale est au colis, sinon 1 × unité du produit.
+  // Conditionnement propre au fournisseur (import d'un catalogue, v0.225) : il prime sur celui de la fiche produit.
+  const packSize = l.offerPackSize && new D(l.offerPackSize).gt(0) ? l.offerPackSize : it.packSize;
+  const pack = data.basis === "pack" && packSize && l.offerPriceHt;
+  const offer = {
+    priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6),
+    contentQuantity: pack ? new D(packSize!).toFixed(4) : "1.0000",
+    contentUnit: it.unit,
+    priceDate: data.effectiveDate,
+    packLabel: pack ? (l.offerPackLabel?.trim() || it.packLabel || "Colis").slice(0, 40) : null,
+  };
+  // Prix à l'unité, offre au carton de 6 : le carton est gardé, à son nouveau prix (C03-275). Remplacé par « 1 unité », la
+  // commande suivante perdait le colis de ce fournisseur.
+  if (before && data.basis === "unit" && before.contentUnit === it.unit && !new D(before.contentQuantity).eq(1)) {
+    const content = new D(before.contentQuantity);
+    offer.priceHt = content
+      .times(l.priceHt)
+      .toDecimalPlaces(content.gt(1) ? 4 : 6, D.ROUND_HALF_UP)
+      .toFixed(6);
+    offer.contentQuantity = before.contentQuantity;
+  }
+  // Le colis de ce fournisseur suit sa mercuriale (CMD-319) : carton de 6 devenu carton de 12, le panier comptait encore 6.
+  // Prix à l'unité : son nom reste (« Caisse de 20 »), effacé, la commande perdait le colis.
+  if (before && !pack && (before.orderPackSize || (data.basis === "unit" && before.contentUnit === it.unit)))
+    offer.packLabel = before.packLabel;
+  if (pack && before?.packLabel && !l.offerPackLabel && new D(before.contentQuantity).eq(offer.contentQuantity))
+    offer.packLabel = before.packLabel;
+  const orderPackSize = pack && before?.orderPackSize ? offer.contentQuantity : (before?.orderPackSize ?? null);
+  return { offer, orderPackSize };
+}
+
+/** Mercuriale à venir, alors que le prix du jour du produit n'est encore dans aucun historique. */
+function todayPriceUnnoted(
+  it: typeof schema.purchaseItems.$inferSelect,
+  effectiveDate: string,
+  now: string,
+  priced: ReadonlySet<string>,
+) {
+  return effectiveDate > now && (it.catalogPriceDate ?? "") <= now && !priced.has(it.id);
+}
+
+/** Fiche du produit après la mercuriale de son fournisseur habituel. */
+function sheetOfLine(
+  l: PriceLine,
+  it: typeof schema.purchaseItems.$inferSelect,
+  supplierId: string,
+  effectiveDate: string,
+) {
+  // Mercuriale plus ancienne que le prix en cours : gardée dans l'historique, elle ne le remplace pas.
+  const current = !it.catalogPriceHt || !it.catalogPriceDate || it.catalogPriceDate <= effectiveDate;
+  return {
+    id: it.id,
+    price: current ? l.priceHt : it.catalogPriceHt,
+    day: current ? effectiveDate : it.catalogPriceDate,
+    supplier: it.defaultSupplierId ?? supplierId,
+    // Fiche sans fournisseur : la référence du fichier l'emporte, l'ancienne venait peut-être d'un autre (CMD-342).
+    ref: it.defaultSupplierId ? (it.supplierRef ?? (l.ref || null)) : l.ref || it.supplierRef,
+  };
 }
 
 /**
@@ -461,40 +529,13 @@ export async function applyPriceList(
       const v = variationPct(oldPrice, l.priceHt);
       if (isPriceRise(v, threshold)) strong++;
       if (v?.gt(0)) up++;
-      // Offre du fournisseur : prix du colis et contenu si la mercuriale est au colis, sinon 1 × unité du produit.
-      // Conditionnement propre au fournisseur (import d'un catalogue, v0.225) : il prime sur celui de la fiche produit.
-      const packSize = l.offerPackSize && new D(l.offerPackSize).gt(0) ? l.offerPackSize : it.packSize;
-      const pack = data.basis === "pack" && packSize && l.offerPriceHt;
-      const offer = {
-        priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6),
-        contentQuantity: pack ? new D(packSize!).toFixed(4) : "1.0000",
-        contentUnit: it.unit,
-        priceDate: data.effectiveDate,
-        packLabel: pack ? (l.offerPackLabel?.trim() || it.packLabel || "Colis").slice(0, 40) : null,
-      };
       const ref = l.ref?.trim() || null;
       const mine = offersOf.get(it.id) ?? [];
       // Même référence ; sinon (référence changée par le fournisseur, v0.238) son prix unique pour ce produit est repris, pas doublé.
       const before =
         mine.find((o) => (o.supplierRef ?? "").trim().toLowerCase() === (ref ?? "").toLowerCase()) ??
         (mine.length === 1 && !fileRefs.has((mine[0]!.supplierRef ?? "").trim().toLowerCase()) ? mine[0] : undefined);
-      // Prix à l'unité, offre au carton de 6 : le carton est gardé, à son nouveau prix (C03-275). Remplacé par « 1 unité », la
-      // commande suivante perdait le colis de ce fournisseur.
-      if (before && data.basis === "unit" && before.contentUnit === it.unit && !new D(before.contentQuantity).eq(1)) {
-        const content = new D(before.contentQuantity);
-        offer.priceHt = content
-          .times(l.priceHt)
-          .toDecimalPlaces(content.gt(1) ? 4 : 6, D.ROUND_HALF_UP)
-          .toFixed(6);
-        offer.contentQuantity = before.contentQuantity;
-      }
-      // Le colis de ce fournisseur suit sa mercuriale (CMD-319) : carton de 6 devenu carton de 12, le panier comptait encore 6.
-      // Prix à l'unité : son nom reste (« Caisse de 20 »), effacé, la commande perdait le colis.
-      if (before && !pack && (before.orderPackSize || (data.basis === "unit" && before.contentUnit === it.unit)))
-        offer.packLabel = before.packLabel;
-      if (pack && before?.packLabel && !l.offerPackLabel && new D(before.contentQuantity).eq(offer.contentQuantity))
-        offer.packLabel = before.packLabel;
-      const orderPackSize = pack && before?.orderPackSize ? offer.contentQuantity : (before?.orderPackSize ?? null);
+      const { offer, orderPackSize } = offerOfLine(l, it, before, data);
       if (before) {
         // Mercuriale plus ancienne que le prix de l'offre : notée dans son historique, elle ne le remplace pas (C03-025).
         const older = !!before.priceDate && before.priceDate > data.effectiveDate;
@@ -520,7 +561,7 @@ export async function applyPriceList(
       // Autre fournisseur que l'habituel : son offre suffit. Son prix ne devient ni le prix du produit, ni le coût des fiches.
       if (!isMainSupplier(it, supplier.id)) continue;
       // Mercuriale à venir : le prix de la fiche, s'il n'est dans aucun historique, y est noté pour rester le prix du jour.
-      if (data.effectiveDate > now && it.catalogPriceHt && (it.catalogPriceDate ?? "") <= now && !priced.has(it.id))
+      if (it.catalogPriceHt && todayPriceUnnoted(it, data.effectiveDate, now, priced))
         changes.push({
           organizationId: ctx.organizationId,
           itemId: it.id,
@@ -531,16 +572,7 @@ export async function applyPriceList(
           source: "manual",
           createdBy: ctx.userId,
         });
-      // Mercuriale plus ancienne que le prix en cours : gardée dans l'historique, elle ne le remplace pas.
-      const current = !it.catalogPriceHt || !it.catalogPriceDate || it.catalogPriceDate <= data.effectiveDate;
-      sheets.push({
-        id: it.id,
-        price: current ? l.priceHt : it.catalogPriceHt,
-        day: current ? data.effectiveDate : it.catalogPriceDate,
-        supplier: it.defaultSupplierId ?? supplier.id,
-        // Fiche sans fournisseur : la référence du fichier l'emporte, l'ancienne venait peut-être d'un autre (CMD-342).
-        ref: it.defaultSupplierId ? (it.supplierRef ?? (l.ref || null)) : l.ref || it.supplierRef,
-      });
+      sheets.push(sheetOfLine(l, it, supplier.id, data.effectiveDate));
       changes.push({
         organizationId: ctx.organizationId,
         itemId: it.id,

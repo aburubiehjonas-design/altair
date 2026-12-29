@@ -10,7 +10,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { DomainError } from "@/lib/errors";
 import { parisTime } from "@/lib/social/rules";
 import { todayParis } from "@/lib/web/scope";
-import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { insightsEnd } from "@/lib/google/insights";
@@ -54,6 +54,266 @@ const V = schema.reviews,
   L = schema.leads,
   RS = schema.reputationSettings;
 
+/** Ce que chaque partie du rapport lit : le restaurant, le mois et ce que Google a déjà donné. */
+type Lecture = {
+  ctx: AccessContext;
+  est: Awaited<ReturnType<typeof requireEstablishment>>;
+  from: string;
+  to: string;
+  prev: { from: string; to: string };
+  dbx: DB;
+  googleOk: boolean;
+  cfg: GoogleEstConfig;
+  /** Moment enregistré qui tombe dans le mois, à l'heure de Paris. */
+  publishedIn: (at: AnyPgColumn) => SQL;
+};
+
+/** Avis du mois, thèmes et sujets sensibles. */
+async function avisDuMois({
+  ctx,
+  est,
+  from,
+  to,
+  prev,
+  dbx,
+  googleOk,
+  cfg,
+}: Lecture): Promise<MonthlyReport["reviews"]> {
+  if (!hasPermission(ctx, "reviews.view")) return null;
+  const scope = and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id));
+  const [m] = await dbx
+    .select({
+      n: sql<number>`count(*)::int`,
+      avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text`,
+      replied: sql<number>`count(*) FILTER (WHERE ${V.replyText} IS NOT NULL)::int`,
+      low: sql<number>`count(*) FILTER (WHERE ${V.rating} <= 2)::int`,
+    })
+    .from(V)
+    .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to)));
+  const [p] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(V)
+    .where(and(scope, gte(V.reviewedOn, prev.from), lt(V.reviewedOn, prev.to)));
+  const [g] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(V)
+    .where(and(scope, eq(V.source, "google"), isNotNull(V.externalId)));
+  // Thèmes et sujets sensibles du mois (v0.698) : repérés par mots-clés dans le texte, indicatifs.
+  const texts = await dbx
+    .select({ rating: V.rating, text: V.text })
+    .from(V)
+    .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)));
+  const ts = themeStats(texts);
+  return {
+    themes: [...ts.themes]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3)
+      .map((t) => ({ label: t.label, positive: t.positive, negative: t.negative })),
+    sensitive: texts.filter((x) => seriousTopics(x.rating, x.text).length > 0).length,
+    count: m?.n ?? 0,
+    previous: p?.n ?? 0,
+    average: m?.avg ?? null,
+    replied: m?.replied ?? 0,
+    low: m?.low ?? 0,
+    complete: googleOk
+      ? readingComplete({
+          googleTotal: typeof cfg.rating?.total === "number" ? cfg.rating.total : null,
+          inAltair: g?.n ?? 0,
+          backfillDone: cfg.backfillDone === true,
+        })
+      : null,
+  };
+}
+
+/** Actualités parues sur la fiche : le rapport du mois n'en disait rien (C04-257). */
+async function actualitesGoogle({ ctx, est, dbx, publishedIn }: Lecture): Promise<number | null> {
+  if (!hasPermission(ctx, "reviews.view")) return null;
+  const [g] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(GP)
+    .where(
+      and(
+        eq(GP.organizationId, ctx.organizationId),
+        eq(GP.establishmentId, est.id),
+        inArray(GP.status, ["publie", "retire"]),
+        publishedIn(GP.publishedAt),
+      ),
+    );
+  return g?.n ?? 0;
+}
+
+/** Campagnes envoyées et désinscriptions. */
+async function lettresDuMois({ ctx, est, dbx, publishedIn }: Lecture): Promise<MonthlyReport["newsletter"]> {
+  if (!hasPermission(ctx, "marketing.view")) return null;
+  const MC = schema.marketingCampaigns,
+    CR = schema.campaignRecipients;
+  const sent = and(
+    eq(MC.organizationId, ctx.organizationId),
+    eq(MC.establishmentId, est.id),
+    eq(MC.status, "envoyee"),
+    publishedIn(MC.sentAt),
+  );
+  const [c] = await dbx
+    .select({ n: sql<number>`count(*)::int`, to: sql<number>`coalesce(sum(${MC.recipientsCount}), 0)::int` })
+    .from(MC)
+    .where(sent);
+  const [u] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(CR)
+    .innerJoin(MC, eq(MC.id, CR.campaignId))
+    .where(and(sent, isNotNull(CR.unsubscribedAt)));
+  return { campaigns: c?.n ?? 0, recipients: c?.to ?? 0, unsubscribed: u?.n ?? 0 };
+}
+
+/** Publications des réseaux sociaux. */
+async function reseauxDuMois({ ctx, est, from, to, dbx, publishedIn }: Lecture): Promise<MonthlyReport["social"]> {
+  if (!hasPermission(ctx, "marketing.view")) return null;
+  const inMonth = sql`(coalesce(${SP.publishedAt}, ${SP.scheduledAt}) AT TIME ZONE 'Europe/Paris')::date`;
+  const [s] = await dbx
+    .select({
+      published: sql<number>`count(*) FILTER (WHERE ${SP.status} IN ('publie', 'partiel'))::int`,
+      partial: sql<number>`count(*) FILTER (WHERE ${SP.status} = 'partiel')::int`,
+      failed: sql<number>`count(*) FILTER (WHERE ${SP.status} = 'echec')::int`,
+    })
+    .from(SP)
+    .where(
+      and(
+        eq(SP.organizationId, ctx.organizationId),
+        eq(SP.establishmentId, est.id),
+        sql`${inMonth} >= ${from}::date AND ${inMonth} < ${to}::date`,
+      ),
+    );
+  const [x] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(XP)
+    .where(
+      and(
+        eq(XP.organizationId, ctx.organizationId),
+        eq(XP.establishmentId, est.id),
+        eq(XP.status, "publiee"),
+        publishedIn(XP.publishedAt),
+      ),
+    );
+  return {
+    published: s?.published ?? 0,
+    failed: s?.failed ?? 0,
+    partial: s?.partial ?? 0,
+    xiaohongshu: x?.n ?? 0,
+  };
+}
+
+/** Clients ajoutés au fichier. */
+async function clientsDuMois({ ctx, from, to, dbx }: Lecture): Promise<MonthlyReport["customers"]> {
+  if (!hasPermission(ctx, "customers.view")) return null;
+  const day = sql`(${C.createdAt} AT TIME ZONE 'Europe/Paris')::date`;
+  const [c] = await dbx
+    .select({
+      n: sql<number>`count(*)::int`,
+      mail: sql<number>`count(*) FILTER (WHERE ${C.consentEmail} AND ${C.email} IS NOT NULL)::int`,
+    })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        isNull(C.anonymizedAt),
+        // Accès limité à un restaurant : ses clients seulement, comme dans sa liste (C04-344).
+        clientDici(ctx),
+        sql`${day} >= ${from}::date AND ${day} < ${to}::date`,
+      ),
+    );
+  const [e] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.organizationId, ctx.organizationId));
+  return {
+    created: c?.n ?? 0,
+    emailConsent: c?.mail ?? 0,
+    restaurants: ctx.establishmentIds?.length ?? e?.n ?? 1,
+  };
+}
+
+/** Carte de fidélité : cartes, tampons et récompenses. */
+async function fideliteDuMois({ ctx, est, dbx, publishedIn }: Lecture): Promise<MonthlyReport["loyalty"]> {
+  if (!hasPermission(ctx, "customers.view")) return null;
+  const LE = schema.loyaltyEvents,
+    LC = schema.loyaltyCards;
+  const [e] = await dbx
+    .select({
+      stamps: sql<number>`count(*) FILTER (WHERE ${LE.kind} = 'ajustement' AND ${LE.label} = ${STAMP_LABEL})::int`,
+      rewards: sql<number>`count(*) FILTER (WHERE ${LE.kind} = 'recompense')::int`,
+    })
+    .from(LE)
+    .where(and(eq(LE.organizationId, ctx.organizationId), eq(LE.establishmentId, est.id), publishedIn(LE.createdAt)));
+  const cards = await dbx.$count(
+    LC,
+    and(eq(LC.organizationId, ctx.organizationId), eq(LC.establishmentId, est.id), publishedIn(LC.createdAt)),
+  );
+  return { cards, stamps: e?.stamps ?? 0, rewards: e?.rewards ?? 0 };
+}
+
+/** Publicité Meta : dépense par monnaie. */
+async function publiciteDuMois({ ctx, est, from, to, dbx }: Lecture): Promise<MonthlyReport["ads"]> {
+  if (!hasPermission(ctx, "marketing.view")) return null;
+  const AD = schema.adSpendDays;
+  const rows = await dbx
+    .select({
+      currency: AD.currency,
+      amount: sql<string>`sum(${AD.spend})::text`,
+      clicks: sql<number>`sum(${AD.clicks})::int`,
+    })
+    .from(AD)
+    .where(
+      and(
+        eq(AD.organizationId, ctx.organizationId),
+        eq(AD.establishmentId, est.id),
+        eq(AD.platform, "meta"),
+        gte(AD.day, from),
+        lt(AD.day, to),
+      ),
+    )
+    .groupBy(AD.currency)
+    .orderBy(AD.currency);
+  if (rows.length)
+    return {
+      spend: rows.map(({ amount, currency }) => ({ amount, currency })),
+      clicks: rows.reduce((n, x) => n + x.clicks, 0),
+    };
+  return null;
+}
+
+/** Groupes attendus et demandes de devis. */
+async function groupesDuMois({ ctx, est, from, to, dbx, publishedIn }: Lecture): Promise<MonthlyReport["groups"]> {
+  if (!hasPermission(ctx, "reservations.view")) return null;
+  const club = await expectedGroups(ctx, [est.id], from, addDaysIso(to, -1), dbx);
+  let requests: { received: number; accepted: number } | null = null;
+  if (hasPermission(ctx, "quotes.view")) {
+    const [q] = await dbx
+      .select({
+        received: sql<number>`count(*)::int`,
+        accepted: sql<number>`count(*) FILTER (WHERE ${L.stage} = 'gagne')::int`,
+      })
+      .from(L)
+      .where(and(eq(L.organizationId, ctx.organizationId), eq(L.establishmentId, est.id), publishedIn(L.createdAt)));
+    requests = q ?? null;
+  }
+  return { club: club.length, people: club.reduce((n, g) => n + g.people, 0), requests };
+}
+
+/** Chiffres de la fiche Google. Le 1er du mois, les derniers jours ne sont pas encore comptés : le rapport le dit. */
+function ficheDuMois({ to, googleOk, cfg }: Lecture, month: string) {
+  const perf = googleOk ? (cfg.insights?.months ?? []).find((x) => x.month === month) : undefined;
+  if (!perf) return null;
+  const counted = cfg.insights ? insightsEnd(cfg.insights) : null;
+  return {
+    until: counted && addDaysIso(counted, 1) < to ? counted : null,
+    views: perf.views,
+    calls: perf.calls,
+    directions: perf.directions,
+    website: perf.website,
+    bookings: perf.bookings,
+  };
+}
+
 export async function marketingMonthlyReport(
   ctx: AccessContext,
   establishmentId: string,
@@ -61,9 +321,7 @@ export async function marketingMonthlyReport(
   dbx: DB = defaultDb,
   now = new Date(),
 ): Promise<MonthlyReport> {
-  const reviewsOk = hasPermission(ctx, "reviews.view");
-  const social = hasPermission(ctx, "marketing.view");
-  if (!social) assertPermission(ctx, "reviews.view");
+  if (!hasPermission(ctx, "marketing.view")) assertPermission(ctx, "reviews.view");
   if (!MONTH_RE.test(month)) throw new MonthlyReportError("Mois invalide (AAAA-MM).");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const { from, to } = monthBounds(month);
@@ -77,235 +335,19 @@ export async function marketingMonthlyReport(
   const googleLost = !googleOk && oc?.status === "error" && !!locationOf(ec);
   const cfg = (ec?.publicConfig ?? {}) as GoogleEstConfig;
 
-  let reviews: MonthlyReport["reviews"] = null;
-  if (reviewsOk) {
-    const scope = and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id));
-    const [m] = await dbx
-      .select({
-        n: sql<number>`count(*)::int`,
-        avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text`,
-        replied: sql<number>`count(*) FILTER (WHERE ${V.replyText} IS NOT NULL)::int`,
-        low: sql<number>`count(*) FILTER (WHERE ${V.rating} <= 2)::int`,
-      })
-      .from(V)
-      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to)));
-    const [p] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(V)
-      .where(and(scope, gte(V.reviewedOn, prev.from), lt(V.reviewedOn, prev.to)));
-    const [g] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(V)
-      .where(and(scope, eq(V.source, "google"), isNotNull(V.externalId)));
-    // Thèmes et sujets sensibles du mois (v0.698) : repérés par mots-clés dans le texte, indicatifs.
-    const texts = await dbx
-      .select({ rating: V.rating, text: V.text })
-      .from(V)
-      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)));
-    const ts = themeStats(texts);
-    reviews = {
-      themes: [...ts.themes]
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 3)
-        .map((t) => ({ label: t.label, positive: t.positive, negative: t.negative })),
-      sensitive: texts.filter((x) => seriousTopics(x.rating, x.text).length > 0).length,
-      count: m?.n ?? 0,
-      previous: p?.n ?? 0,
-      average: m?.avg ?? null,
-      replied: m?.replied ?? 0,
-      low: m?.low ?? 0,
-      complete: googleOk
-        ? readingComplete({
-            googleTotal: typeof cfg.rating?.total === "number" ? cfg.rating.total : null,
-            inAltair: g?.n ?? 0,
-            backfillDone: cfg.backfillDone === true,
-          })
-        : null,
-    };
-  }
-
-  const perf = googleOk ? (cfg.insights?.months ?? []).find((x) => x.month === month) : undefined;
-  // Le 1er du mois, Google n'a pas encore compté les derniers jours : le rapport le dit au lieu de les compter pour zéro.
-  const counted = cfg.insights ? insightsEnd(cfg.insights) : null;
-  const fiche = perf
-    ? {
-        until: counted && addDaysIso(counted, 1) < to ? counted : null,
-        views: perf.views,
-        calls: perf.calls,
-        directions: perf.directions,
-        website: perf.website,
-        bookings: perf.bookings,
-      }
-    : null;
-
   const publishedIn = (at: AnyPgColumn) =>
     sql`(${at} AT TIME ZONE 'Europe/Paris')::date >= ${from}::date AND (${at} AT TIME ZONE 'Europe/Paris')::date < ${to}::date`;
-  // Actualités parues sur la fiche : le rapport du mois n'en disait rien (C04-257).
-  let googlePosts: number | null = null;
-  if (reviewsOk) {
-    const [g] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(GP)
-      .where(
-        and(
-          eq(GP.organizationId, ctx.organizationId),
-          eq(GP.establishmentId, est.id),
-          inArray(GP.status, ["publie", "retire"]),
-          publishedIn(GP.publishedAt),
-        ),
-      );
-    googlePosts = g?.n ?? 0;
-  }
-
-  let newsletter: MonthlyReport["newsletter"] = null;
-  if (social) {
-    const MC = schema.marketingCampaigns,
-      CR = schema.campaignRecipients;
-    const sent = and(
-      eq(MC.organizationId, ctx.organizationId),
-      eq(MC.establishmentId, est.id),
-      eq(MC.status, "envoyee"),
-      publishedIn(MC.sentAt),
-    );
-    const [c] = await dbx
-      .select({ n: sql<number>`count(*)::int`, to: sql<number>`coalesce(sum(${MC.recipientsCount}), 0)::int` })
-      .from(MC)
-      .where(sent);
-    const [u] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(CR)
-      .innerJoin(MC, eq(MC.id, CR.campaignId))
-      .where(and(sent, isNotNull(CR.unsubscribedAt)));
-    newsletter = { campaigns: c?.n ?? 0, recipients: c?.to ?? 0, unsubscribed: u?.n ?? 0 };
-  }
-
-  let socialPart: MonthlyReport["social"] = null;
-  if (social) {
-    const inMonth = sql`(coalesce(${SP.publishedAt}, ${SP.scheduledAt}) AT TIME ZONE 'Europe/Paris')::date`;
-    const [s] = await dbx
-      .select({
-        published: sql<number>`count(*) FILTER (WHERE ${SP.status} IN ('publie', 'partiel'))::int`,
-        partial: sql<number>`count(*) FILTER (WHERE ${SP.status} = 'partiel')::int`,
-        failed: sql<number>`count(*) FILTER (WHERE ${SP.status} = 'echec')::int`,
-      })
-      .from(SP)
-      .where(
-        and(
-          eq(SP.organizationId, ctx.organizationId),
-          eq(SP.establishmentId, est.id),
-          sql`${inMonth} >= ${from}::date AND ${inMonth} < ${to}::date`,
-        ),
-      );
-    const [x] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(XP)
-      .where(
-        and(
-          eq(XP.organizationId, ctx.organizationId),
-          eq(XP.establishmentId, est.id),
-          eq(XP.status, "publiee"),
-          publishedIn(XP.publishedAt),
-        ),
-      );
-    socialPart = {
-      published: s?.published ?? 0,
-      failed: s?.failed ?? 0,
-      partial: s?.partial ?? 0,
-      xiaohongshu: x?.n ?? 0,
-    };
-  }
-
-  let customers: MonthlyReport["customers"] = null;
-  if (hasPermission(ctx, "customers.view")) {
-    const day = sql`(${C.createdAt} AT TIME ZONE 'Europe/Paris')::date`;
-    const [c] = await dbx
-      .select({
-        n: sql<number>`count(*)::int`,
-        mail: sql<number>`count(*) FILTER (WHERE ${C.consentEmail} AND ${C.email} IS NOT NULL)::int`,
-      })
-      .from(C)
-      .where(
-        and(
-          eq(C.organizationId, ctx.organizationId),
-          isNull(C.anonymizedAt),
-          // Accès limité à un restaurant : ses clients seulement, comme dans sa liste (C04-344).
-          clientDici(ctx),
-          sql`${day} >= ${from}::date AND ${day} < ${to}::date`,
-        ),
-      );
-    const [e] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(schema.establishments)
-      .where(eq(schema.establishments.organizationId, ctx.organizationId));
-    customers = {
-      created: c?.n ?? 0,
-      emailConsent: c?.mail ?? 0,
-      restaurants: ctx.establishmentIds?.length ?? e?.n ?? 1,
-    };
-  }
-
-  let loyalty: MonthlyReport["loyalty"] = null;
-  if (hasPermission(ctx, "customers.view")) {
-    const LE = schema.loyaltyEvents,
-      LC = schema.loyaltyCards;
-    const [e] = await dbx
-      .select({
-        stamps: sql<number>`count(*) FILTER (WHERE ${LE.kind} = 'ajustement' AND ${LE.label} = ${STAMP_LABEL})::int`,
-        rewards: sql<number>`count(*) FILTER (WHERE ${LE.kind} = 'recompense')::int`,
-      })
-      .from(LE)
-      .where(and(eq(LE.organizationId, ctx.organizationId), eq(LE.establishmentId, est.id), publishedIn(LE.createdAt)));
-    const cards = await dbx.$count(
-      LC,
-      and(eq(LC.organizationId, ctx.organizationId), eq(LC.establishmentId, est.id), publishedIn(LC.createdAt)),
-    );
-    loyalty = { cards, stamps: e?.stamps ?? 0, rewards: e?.rewards ?? 0 };
-  }
-
-  let ads: MonthlyReport["ads"] = null;
-  if (social) {
-    const AD = schema.adSpendDays;
-    const rows = await dbx
-      .select({
-        currency: AD.currency,
-        amount: sql<string>`sum(${AD.spend})::text`,
-        clicks: sql<number>`sum(${AD.clicks})::int`,
-      })
-      .from(AD)
-      .where(
-        and(
-          eq(AD.organizationId, ctx.organizationId),
-          eq(AD.establishmentId, est.id),
-          eq(AD.platform, "meta"),
-          gte(AD.day, from),
-          lt(AD.day, to),
-        ),
-      )
-      .groupBy(AD.currency)
-      .orderBy(AD.currency);
-    if (rows.length)
-      ads = {
-        spend: rows.map(({ amount, currency }) => ({ amount, currency })),
-        clicks: rows.reduce((n, x) => n + x.clicks, 0),
-      };
-  }
-
-  let groups: MonthlyReport["groups"] = null;
-  if (hasPermission(ctx, "reservations.view")) {
-    const club = await expectedGroups(ctx, [est.id], from, addDaysIso(to, -1), dbx);
-    let requests: { received: number; accepted: number } | null = null;
-    if (hasPermission(ctx, "quotes.view")) {
-      const [q] = await dbx
-        .select({
-          received: sql<number>`count(*)::int`,
-          accepted: sql<number>`count(*) FILTER (WHERE ${L.stage} = 'gagne')::int`,
-        })
-        .from(L)
-        .where(and(eq(L.organizationId, ctx.organizationId), eq(L.establishmentId, est.id), publishedIn(L.createdAt)));
-      requests = q ?? null;
-    }
-    groups = { club: club.length, people: club.reduce((n, g) => n + g.people, 0), requests };
-  }
+  const l: Lecture = { ctx, est, from, to, prev, dbx, googleOk, cfg, publishedIn };
+  // L'une après l'autre : `dbx` peut être une transaction, qui ne sert qu'une lecture à la fois.
+  const reviews = await avisDuMois(l);
+  const fiche = ficheDuMois(l, month);
+  const googlePosts = await actualitesGoogle(l);
+  const newsletter = await lettresDuMois(l);
+  const social = await reseauxDuMois(l);
+  const customers = await clientsDuMois(l);
+  const loyalty = await fideliteDuMois(l);
+  const ads = await publiciteDuMois(l);
+  const groups = await groupesDuMois(l);
 
   const att = await bookingAttribution(ctx, est.id, from, to, dbx);
   return {
@@ -319,10 +361,10 @@ export async function marketingMonthlyReport(
     reviews,
     fiche,
     googleLost,
-    ficheMissing: googleOk && !perf,
-    ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
+    ficheMissing: googleOk && !fiche,
+    ficheTooOld: googleOk && !fiche && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
     googlePosts,
-    social: socialPart,
+    social,
     newsletter,
     customers,
   };

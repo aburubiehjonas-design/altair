@@ -338,17 +338,12 @@ export async function stockLevels(
     const tin = transferIn.get(item.id) ?? new D(0),
       tout = transferOut.get(item.id) ?? new D(0);
     // Compté en fûts, suivi en litres depuis : ce nombre ne vaut plus rien, le produit est à recompter (C03-077).
-    const oldUnit =
-      !!inv &&
-      !!item.unitConvertedAt &&
-      parisDay(item.unitConvertedAt) <= asOf &&
-      (inv.validatedAt ?? inv.createdAt) < item.unitConvertedAt;
+    const oldUnit = !!inv && countedInOldUnit(inv, item.unitConvertedAt, asOf);
     const uncounted = oldUnit || (!!inv && !counted.has(item.id) && stockUnknown(item.id));
     const base = !inv || uncounted ? null : (counted.get(item.id) ?? new D(0));
     const quantity = base === null ? null : base.plus(p).plus(tin).minus(tout).minus(l);
     const s = settings.get(item.id);
-    const minStock = s?.minStock ? new D(s.minStock) : null,
-      targetStock = s?.targetStock ? new D(s.targetStock) : null;
+    const { minStock, targetStock } = thresholds(s);
     const price = prices.get(item.id) ?? null;
     const valuationInput: ValuationInput = {
       baseline: base !== null ? { quantity: base, unitCost: countedCost.get(item.id) ?? null } : null,
@@ -359,8 +354,7 @@ export async function stockLevels(
     const theoretical = theo ? theoreticalRow(theo, item.id, quantity, lossReasons.get(item.id)) : null;
     const useTheo = basis === "theorique" && !!theoretical?.covered && theoretical.quantity !== null;
     const level = useTheo ? theoretical!.quantity : quantity;
-    const status: StockStatus =
-      level === null ? "inconnu" : level.lte(0) ? "rupture" : minStock && level.lt(minStock) ? "sous_minimum" : "ok";
+    const status = statusOf(level, minStock);
     return {
       item,
       quantity,
@@ -387,6 +381,24 @@ export async function stockLevels(
       levelQuantity: level,
     };
   });
+}
+
+function thresholds(s: { minStock: string | null; targetStock: string | null } | undefined) {
+  return {
+    minStock: s?.minStock ? new D(s.minStock) : null,
+    targetStock: s?.targetStock ? new D(s.targetStock) : null,
+  };
+}
+
+function statusOf(level: D | null, minStock: D | null): StockStatus {
+  if (level === null) return "inconnu";
+  if (level.lte(0)) return "rupture";
+  return minStock && level.lt(minStock) ? "sous_minimum" : "ok";
+}
+
+/** Inventaire d'avant le changement d'unité du produit (fût passé au litre), déjà fait à la date demandée. */
+function countedInOldUnit(inv: { validatedAt: Date | null; createdAt: Date }, convertedAt: Date | null, asOf: string) {
+  return !!convertedAt && parisDay(convertedAt) <= asOf && (inv.validatedAt ?? inv.createdAt) < convertedAt;
 }
 
 type TheoWindow = {

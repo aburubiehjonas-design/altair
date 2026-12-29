@@ -37,7 +37,7 @@ export function SignalementPanne({
   others,
 }: {
   issue: Panne["issue"];
-  taken: { by: string; at: Date } | undefined;
+  taken: { by: string; at: Date; gone: boolean } | undefined;
   notes: NonNullable<ReturnType<Awaited<ReturnType<typeof issueNotes>>["get"]>>;
   /** Jour du prochain passage du dépanneur, ou null. */
   visit: string | null;
@@ -60,6 +60,11 @@ export function SignalementPanne({
       {taken && (
         <p className="mb-3 text-sm" data-taken-by>
           Prise en charge par {taken.by} le {fmtDateTime(taken.at)}
+          {taken.gone && (
+            <strong className="font-medium">
+              , qui n&apos;a plus accès à ALTAIR : à suivre par quelqu&apos;un d&apos;autre
+            </strong>
+          )}
         </p>
       )}
       {visit && (
@@ -193,7 +198,7 @@ export function QuiAppeler({
       {callable.length ? (
         <ul className="space-y-3">
           {callable.map((c) => (
-            <li key={c.name} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <li key={`${c.name} ${c.phone}`} className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <span className="min-w-0 break-words text-sm">
                 <span className="font-medium">{c.name}</span>
                 <span className="block text-xs text-muted">{c.why}</span>

@@ -67,6 +67,164 @@ const GOAL_AFTER_DAYS = 7;
 const NO_LOSS = { amountHt: null, count: 0, unvalued: 0, lastAt: null };
 const card = (cards: readonly MoneyCard[], key: MoneyCard["key"]) => cards.find((c) => c.key === key)!;
 
+type Rows = Awaited<ReturnType<typeof dailyActuals>>;
+type Forecast = Awaited<ReturnType<typeof calendarForecast>>;
+
+/** Ventes du dernier jour reçu, comparées au même jour de la semaine un an avant. */
+async function lastDayTile(
+  ctx: AccessContext,
+  last: ReturnType<typeof lastSalesDay>,
+  {
+    establishmentIds,
+    today,
+    e,
+    money,
+    meta,
+  }: { establishmentIds: string[]; today: string; e: string; money: string; meta: Parameters<typeof dayFigure>[2] },
+  dbx: DB,
+): Promise<HomeTile> {
+  if (last) {
+    const ref = addDaysIso(last.date, -364);
+    // Les mêmes restaurants des deux côtés : un restaurant sans ventes ce jour-là ne fausse pas l'évolution.
+    const lastYear = await dailyActuals(ctx, last.establishmentIds, { from: ref, to: ref }, dbx);
+    // L'un d'eux n'a rien vendu ce jour-là l'an dernier (pas encore ouvert, fermé) : la hausse ne voudrait rien dire.
+    const known = new Set(lastYear.map((r) => r.establishmentId)).size === last.establishmentIds.length;
+    const unlike = known ? unlikeDays(last.date, ref) : null;
+    const comparable = known && !unlike;
+    const partial = last.establishmentIds.length < establishmentIds.length;
+    return {
+      key: "ca-jour",
+      label: last.date === addDaysIso(today, -1) ? "Ventes d'hier" : `Ventes du ${pastDay(last.date, today)}`,
+      figure: last.figure,
+      second: null,
+      change: comparable ? tileChange(last.figure, dayFigure(lastYear, ref, meta)) : null,
+      note: partial ? `${pluriel(last.establishmentIds.length, "restaurant")} sur ${establishmentIds.length}` : unlike,
+      alert: false,
+      href: `/finance/mon-argent?e=${e}&from=${last.date}&to=${last.date}`,
+    };
+  }
+  return {
+    key: "ca-jour",
+    label: "Ventes d'hier",
+    figure: dayFigure([], addDaysIso(today, -1), meta),
+    second: null,
+    change: null,
+    note: "aucune vente reçue depuis 6 semaines",
+    alert: true,
+    href: money,
+  };
+}
+
+/** Ventes pas encore toutes reçues : jusqu'à quand, ou pour combien de restaurants. */
+function lateNote(lateOnes: ReturnType<typeof lateSales>, restaurants: number) {
+  if (!lateOnes.length) return null;
+  return restaurants === 1
+    ? `ventes reçues jusqu'au ${frDate(lateOnes[0]!.until, "court")}`
+    : `ventes en retard pour ${pluriel(lateOnes.length, "restaurant")} sur ${restaurants}`;
+}
+
+function youngText(young: number, restaurants: number) {
+  if (!young) return null;
+  return restaurants === 1
+    ? "moins d'un an de ventes"
+    : `moins d'un an de ventes pour ${pluriel(young, "restaurant")} sur ${restaurants}`;
+}
+
+function plannedTile(day: Forecast["days"][number], href: string): HomeTile {
+  return {
+    key: "prevu-jour",
+    label: "Prévu aujourd'hui",
+    figure: day.revenue,
+    second: null,
+    change: null,
+    note: day.closed
+      ? "fermé"
+      : [
+          // « Noël » ou « Marché de Noël » : la prévision en tient compte, la case dit pourquoi elle change (C08-155).
+          dayOccasion(day.byEstablishment),
+          day.reservedCovers ? pluriel(day.reservedCovers, "couvert réservé") : null,
+          day.revenue.value === null && !day.reservedCovers ? "il faut un an de ventes" : null,
+        ]
+          .filter(Boolean)
+          .join(", ") || null,
+    alert: false,
+    href,
+  };
+}
+
+/** Fin de mois prévue : ventes reçues, puis prévision des jours qui restent. */
+async function landingFigure(
+  ctx: AccessContext,
+  {
+    establishmentIds,
+    today,
+    month,
+    rows,
+    forecast,
+    closed,
+  }: {
+    establishmentIds: string[];
+    today: string;
+    month: Period;
+    rows: Rows;
+    forecast: Forecast;
+    closed: Parameters<typeof monthLanding>[0]["closed"];
+  },
+  dbx: DB,
+) {
+  // Un restaurant sans aucune vente est à part, comme dans Prévisions : il effaçait la fin de mois des autres (C19-478).
+  const from = new Map(
+    establishmentIds
+      .filter((id) => !forecast.leftOut.includes(id))
+      .map((id) => {
+        const received = rows
+          .filter((r) => r.establishmentId === id && r.date >= month.from && r.date < today)
+          .map((r) => r.date)
+          .sort()
+          .at(-1);
+        return [id, received ? addDaysIso(received, 1) : month.from] as const;
+      }),
+  );
+  // Ventes en retard : les jours terminés mais pas encore reçus ont aussi leur prévision.
+  const waiting = [...from.values()].sort()[0]!;
+  const notReceived =
+    waiting < today
+      ? (await calendarForecast(ctx, establishmentIds, { from: waiting, to: addDaysIso(today, -1) }, dbx, today)).days
+      : [];
+  const reached = monthLanding({
+    month,
+    from,
+    actuals: rows,
+    forecast: { days: [...notReceived, ...forecast.days], total: forecast.total },
+    closed,
+  });
+  return forecast.leftOutNote ? { ...reached, warnings: [forecast.leftOutNote, ...reached.warnings] } : reached;
+}
+
+function landingTile(
+  landing: Awaited<ReturnType<typeof landingFigure>>,
+  goals: Parameters<typeof goalShare>[1],
+  month: Period,
+  href: { goal: string; forecast: string },
+): HomeTile {
+  const share = goalShare(landing.value, goals);
+  return {
+    key: "fin-mois",
+    label: `Fin ${frDate(month.from, "mois")} (prévu)`,
+    figure: landing,
+    second: null,
+    change: null,
+    note:
+      goals === null
+        ? "pas d'objectif fixé"
+        : share === null
+          ? `objectif ${wholeEuros(goals)}`
+          : `${share} % de l'objectif (${wholeEuros(goals)})`,
+    alert: share !== null && toDecimal(share).lt(100),
+    href: goals === null ? href.goal : href.forecast,
+  };
+}
+
 export async function homeFigures(
   ctx: AccessContext,
   packs: readonly PackCode[],
@@ -102,53 +260,16 @@ export async function homeFigures(
   const { lastSyncAt, computedAt, isDemo } = cur.revenueHt;
   const meta = { lastSyncAt, computedAt, isDemo };
   const last = lastSalesDay(rows, today, meta);
-  if (last) {
-    const ref = addDaysIso(last.date, -364);
-    // Les mêmes restaurants des deux côtés : un restaurant sans ventes ce jour-là ne fausse pas l'évolution.
-    const lastYear = await dailyActuals(ctx, last.establishmentIds, { from: ref, to: ref }, dbx);
-    // L'un d'eux n'a rien vendu ce jour-là l'an dernier (pas encore ouvert, fermé) : la hausse ne voudrait rien dire.
-    const known = new Set(lastYear.map((r) => r.establishmentId)).size === last.establishmentIds.length;
-    const unlike = known ? unlikeDays(last.date, ref) : null;
-    const comparable = known && !unlike;
-    const partial = last.establishmentIds.length < establishmentIds.length;
-    tiles.push({
-      key: "ca-jour",
-      label: last.date === addDaysIso(today, -1) ? "Ventes d'hier" : `Ventes du ${pastDay(last.date, today)}`,
-      figure: last.figure,
-      second: null,
-      change: comparable ? tileChange(last.figure, dayFigure(lastYear, ref, meta)) : null,
-      note: partial ? `${pluriel(last.establishmentIds.length, "restaurant")} sur ${establishmentIds.length}` : unlike,
-      alert: false,
-      href: `/finance/mon-argent?e=${e}&from=${last.date}&to=${last.date}`,
-    });
-  } else
-    tiles.push({
-      key: "ca-jour",
-      label: "Ventes d'hier",
-      figure: dayFigure([], addDaysIso(today, -1), meta),
-      second: null,
-      change: null,
-      note: "aucune vente reçue depuis 6 semaines",
-      alert: true,
-      href: money,
-    });
+  tiles.push(await lastDayTile(ctx, last, { establishmentIds, today, e, money, meta }, dbx));
 
   /* 2 à 5. Le mois, jours terminés seulement */
   const revenue = card(now, "revenue").amount;
   const closed = new Map(establishmentIds.map((id) => [id, closedWeekdays(rows, id, today)] as const));
   const lateOnes = lateSales(rows, establishmentIds, period, closed, noted);
-  const late = !lateOnes.length
-    ? null
-    : establishmentIds.length === 1
-      ? `ventes reçues jusqu'au ${frDate(lateOnes[0]!.until, "court")}`
-      : `ventes en retard pour ${pluriel(lateOnes.length, "restaurant")} sur ${establishmentIds.length}`;
+  const late = lateNote(lateOnes, establishmentIds.length);
   // Ouvert après le début de la période comparée : le total de l'an dernier est incomplet, la hausse serait fausse.
   const young = withoutLastYear(first, previous);
-  const youngNote = !young.length
-    ? null
-    : establishmentIds.length === 1
-      ? "moins d'un an de ventes"
-      : `moins d'un an de ventes pour ${pluriel(young.length, "restaurant")} sur ${establishmentIds.length}`;
+  const youngNote = youngText(young.length, establishmentIds.length);
   const alone = !!late || young.length > 0;
   const monthName = frDate(period.from, "mois");
   const notedDays = new Set(noted.map((c) => `${c.establishmentId}|${c.date}`));
@@ -184,28 +305,8 @@ export async function homeFigures(
     href: `/finance/resultat?${q}`,
   });
 
-  /* Prévu aujourd'hui */
   const day = forecast.days.find((d) => d.date === today);
-  if (day)
-    tiles.push({
-      key: "prevu-jour",
-      label: "Prévu aujourd'hui",
-      figure: day.revenue,
-      second: null,
-      change: null,
-      note: day.closed
-        ? "fermé"
-        : [
-            // « Noël » ou « Marché de Noël » : la prévision en tient compte, la case dit pourquoi elle change (C08-155).
-            dayOccasion(day.byEstablishment),
-            day.reservedCovers ? pluriel(day.reservedCovers, "couvert réservé") : null,
-            day.revenue.value === null && !day.reservedCovers ? "il faut un an de ventes" : null,
-          ]
-            .filter(Boolean)
-            .join(", ") || null,
-      alert: false,
-      href: `/finance/previsions?e=${e}`,
-    });
+  if (day) tiles.push(plannedTile(day, `/finance/previsions?e=${e}`));
 
   const pay = card(now, "payroll");
   const limit = commonThreshold(establishmentIds, thresholds);
@@ -237,54 +338,14 @@ export async function homeFigures(
     primeTile(cur, gap || alone ? null : prev, money, incomplete),
   );
 
-  /* Fin de mois */
-  // Un restaurant sans aucune vente est à part, comme dans Prévisions : il effaçait la fin de mois des autres (C19-478).
-  const from = new Map(
-    establishmentIds
-      .filter((id) => !forecast.leftOut.includes(id))
-      .map((id) => {
-        const received = rows
-          .filter((r) => r.establishmentId === id && r.date >= month.from && r.date < today)
-          .map((r) => r.date)
-          .sort()
-          .at(-1);
-        return [id, received ? addDaysIso(received, 1) : month.from] as const;
-      }),
-  );
-  // Ventes en retard : les jours terminés mais pas encore reçus ont aussi leur prévision.
-  const waiting = [...from.values()].sort()[0]!;
-  const notReceived =
-    waiting < today
-      ? (await calendarForecast(ctx, establishmentIds, { from: waiting, to: addDaysIso(today, -1) }, dbx, today)).days
-      : [];
-  const reached = monthLanding({
-    month,
-    from,
-    actuals: rows,
-    forecast: { days: [...notReceived, ...forecast.days], total: forecast.total },
-    closed,
-  });
-  const landing = forecast.leftOutNote
-    ? { ...reached, warnings: [forecast.leftOutNote, ...reached.warnings] }
-    : reached;
-
+  const landing = await landingFigure(ctx, { establishmentIds, today, month, rows, forecast, closed }, dbx);
   const goals = goalsOf(forecast.leftOut);
-  const share = goalShare(landing.value, goals);
-  tiles.push({
-    key: "fin-mois",
-    label: `Fin ${frDate(month.from, "mois")} (prévu)`,
-    figure: landing,
-    second: null,
-    change: null,
-    note:
-      goals === null
-        ? "pas d'objectif fixé"
-        : share === null
-          ? `objectif ${wholeEuros(goals)}`
-          : `${share} % de l'objectif (${wholeEuros(goals)})`,
-    alert: share !== null && toDecimal(share).lt(100),
-    href: goals === null ? `/finance/budget?e=${establishmentIds[0]}` : `/finance/previsions?e=${e}`,
-  });
+  tiles.push(
+    landingTile(landing, goals, month, {
+      goal: `/finance/budget?e=${establishmentIds[0]}`,
+      forecast: `/finance/previsions?e=${e}`,
+    }),
+  );
 
   const noSales = !last && revenue.value === null;
   // Des ventes existent mais elles se sont arrêtées : ce n'est pas un nouveau restaurant, l'accueil dit depuis quand.

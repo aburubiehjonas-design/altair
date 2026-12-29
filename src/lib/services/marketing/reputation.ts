@@ -225,6 +225,77 @@ async function replyNote(tx: Tx, organizationId: string, establishmentId: string
     : `${held > 1 ? `${held} de ces avis demandent` : "Un de ces avis demande"} votre relecture dans ALTAIR : la réponse préparée ne part pas seule.`;
 }
 
+/** Avis pas encore signalés dont le texte parle d'un sujet sensible. */
+async function sensitiveReviews(tx: Tx, organizationId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await tx
+    .select({ id: V.id, rating: V.rating, text: V.text })
+    .from(V)
+    .where(and(eq(V.organizationId, organizationId), inArray(V.id, ids), isNull(V.alertedAt)));
+  return rows.map((x) => ({ id: x.id, topics: seriousTopics(x.rating, x.text) })).filter((x) => x.topics.length);
+}
+
+/** Pose l'alerte et rend les avis qui n'en avaient pas encore : jamais deux alertes pour le même avis. */
+async function markAlerted<T extends { id: string }>(tx: Tx, reviews: readonly T[]): Promise<T[]> {
+  const marked = await tx
+    .update(V)
+    .set({ alertedAt: new Date() })
+    .where(
+      and(
+        inArray(
+          V.id,
+          reviews.map((r) => r.id),
+        ),
+        isNull(V.alertedAt),
+      ),
+    )
+    .returning({ id: V.id });
+  return reviews.filter((r) => marked.some((m) => m.id === r.id));
+}
+
+function sensitiveMessage(hit: { id: string; topics: string[] }[], estName: string, listHref: string) {
+  const topics = [...new Set(hit.flatMap((x) => x.topics))].join(", ");
+  const one = hit.length === 1;
+  const href = one ? `/reputation/${hit[0]!.id}` : listHref;
+  return {
+    notice: {
+      kind: "avis_alerte",
+      title: one ? `Avis sensible (${topics}) : ${estName}` : `${hit.length} avis sensibles : ${estName}`,
+      body: `Sujet repéré dans le texte : ${topics}. Aucune réponse automatique n'est publiée : à lire et traiter vous-même.`,
+      href,
+    },
+    mail: {
+      title: one ? `Avis sensible à lire : ${estName}` : `${hit.length} avis sensibles à lire : ${estName}`,
+      what: one
+        ? `Un avis qui parle d'un sujet sensible vient d'être enregistré pour ${estName}.`
+        : `${hit.length} avis qui parlent de sujets sensibles viennent d'être enregistrés pour ${estName}.`,
+      href,
+      note: "Aucune réponse automatique n'est publiée sur ce type d'avis : lisez-le et répondez vous-même.",
+    },
+  };
+}
+
+/** Règle de la note, recopiée sur chaque avis. */
+async function markRules(
+  tx: Tx,
+  organizationId: string,
+  actions: Map<string, ReplyAction>,
+  rows: readonly Inserted[],
+  actionFor: (rating: Inserted["rating"]) => ReplyAction,
+) {
+  const byAction = new Map<ReplyAction, string[]>();
+  for (const r of rows) {
+    const a = actionFor(r.rating);
+    actions.set(r.id, a);
+    byAction.set(a, [...(byAction.get(a) ?? []), r.id]);
+  }
+  for (const [a, ids] of byAction)
+    await tx
+      .update(V)
+      .set({ ruleAction: a })
+      .where(and(eq(V.organizationId, organizationId), inArray(V.id, ids)));
+}
+
 /**
  * Applique la règle de la note à des avis tout juste insérés (dans la transaction de saisie ou d'import) : action recopiée dans
  * `rule_action` ; pour un avis récent (moins de 7 jours), alerte immédiate (cloche aux propriétaires et à la direction, e-mail
@@ -254,17 +325,13 @@ export async function applyReviewRules(
   };
   if (!rows.length) return out;
   const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
-  const byAction = new Map<ReplyAction, string[]>();
-  for (const r of rows) {
-    const a = policy.levels[Number(levelOf(r.rating)) as Level].action;
-    out.actions.set(r.id, a);
-    byAction.set(a, [...(byAction.get(a) ?? []), r.id]);
-  }
-  for (const [a, ids] of byAction)
-    await tx
-      .update(V)
-      .set({ ruleAction: a })
-      .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, ids)));
+  await markRules(
+    tx,
+    ctx.organizationId,
+    out.actions,
+    rows,
+    (rating) => policy.levels[Number(levelOf(rating)) as Level].action,
+  );
   if (!reviewAlertsEnabled()) return out;
   const since = minusDays(today, IMMEDIATE_WINDOW_DAYS);
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
@@ -272,17 +339,11 @@ export async function applyReviewRules(
   const toPass = recent.filter((r) => out.actions.get(r.id) === "transmettre");
   // Sujet sensible (v0.698) : un avis qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte tout de suite,
   // même si la règle de sa note ne le prévoit pas ; à toute note et dans toutes les langues (C21-233).
-  const otherIds = recent.filter((r) => out.actions.get(r.id) !== "alerte").map((r) => r.id);
-  const sensitive = otherIds.length
-    ? (
-        await tx
-          .select({ id: V.id, rating: V.rating, text: V.text })
-          .from(V)
-          .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, otherIds), isNull(V.alertedAt)))
-      )
-        .map((x) => ({ id: x.id, topics: seriousTopics(x.rating, x.text) }))
-        .filter((x) => x.topics.length)
-    : [];
+  const sensitive = await sensitiveReviews(
+    tx,
+    ctx.organizationId,
+    recent.filter((r) => out.actions.get(r.id) !== "alerte").map((r) => r.id),
+  );
   if (!toAlert.length && !toPass.length && !sensitive.length) return out;
   const [est] = await tx
     .select({ name: schema.establishments.name })
@@ -328,20 +389,7 @@ export async function applyReviewRules(
 
   if (toAlert.length) {
     // Idempotent : une alerte n'est posée qu'une fois par avis.
-    const marked = await tx
-      .update(V)
-      .set({ alertedAt: new Date() })
-      .where(
-        and(
-          inArray(
-            V.id,
-            toAlert.map((r) => r.id),
-          ),
-          isNull(V.alertedAt),
-        ),
-      )
-      .returning({ id: V.id });
-    const alerted = toAlert.filter((r) => marked.some((m) => m.id === r.id));
+    const alerted = await markAlerted(tx, toAlert);
     out.alerted = alerted.length;
     if (alerted.length) {
       const people = (await reviewRecipients(tx, ctx.organizationId, establishmentId, ALERT_ROLES)).filter(
@@ -380,51 +428,20 @@ export async function applyReviewRules(
   }
 
   if (sensitive.length) {
-    const marked = await tx
-      .update(V)
-      .set({ alertedAt: new Date() })
-      .where(
-        and(
-          inArray(
-            V.id,
-            sensitive.map((x) => x.id),
-          ),
-          isNull(V.alertedAt),
-        ),
-      )
-      .returning({ id: V.id });
-    const hit = sensitive.filter((x) => marked.some((m) => m.id === x.id));
+    const hit = await markAlerted(tx, sensitive);
     if (hit.length) {
       const people = (await reviewRecipients(tx, ctx.organizationId, establishmentId, ALERT_ROLES)).filter(
         (p) => p.id !== actorId,
       );
-      const topics = [...new Set(hit.flatMap((x) => x.topics))];
-      const href = hit.length === 1 ? `/reputation/${hit[0]!.id}` : listHref;
+      const message = sensitiveMessage(hit, estName, listHref);
       await notify(
         tx,
         ctx.organizationId,
         people.map((p) => p.id),
-        {
-          kind: "avis_alerte",
-          title:
-            hit.length === 1
-              ? `Avis sensible (${topics.join(", ")}) : ${estName}`
-              : `${hit.length} avis sensibles : ${estName}`,
-          body: `Sujet repéré dans le texte : ${topics.join(", ")}. Aucune réponse automatique n'est publiée : à lire et traiter vous-même.`,
-          href,
-        },
+        message.notice,
       );
       // Un 1 ★ « plat froid » envoyait un e-mail, une intoxication notée 2 ★ non. Le sujet repéré ne sort pas d'ALTAIR.
-      out.emailed += await mail(people, {
-        title:
-          hit.length === 1 ? `Avis sensible à lire : ${estName}` : `${hit.length} avis sensibles à lire : ${estName}`,
-        what:
-          hit.length === 1
-            ? `Un avis qui parle d'un sujet sensible vient d'être enregistré pour ${estName}.`
-            : `${hit.length} avis qui parlent de sujets sensibles viennent d'être enregistrés pour ${estName}.`,
-        href,
-        note: "Aucune réponse automatique n'est publiée sur ce type d'avis : lisez-le et répondez vous-même.",
-      });
+      out.emailed += await mail(people, message.mail);
       out.alerted += hit.length;
       if (people.length) out.told.push(...hit.map((x) => x.id));
       out.notified += people.length;

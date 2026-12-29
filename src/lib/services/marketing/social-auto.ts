@@ -30,7 +30,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
+import { estInfo, gatherCommonFacts, menuDrinks, noVisitOn } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { encoreVisible, socialByHand } from "@/lib/services/marketing/deja-annonce";
@@ -410,8 +410,7 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     );
     // Une photo n'est le sujet que si elle n'est pas parue, ni n'a été écartée, depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
     const rested = rests(next.lastTurn);
-    const closed = await closedDays(st.organizationId, st.establishmentId, day, day, dbx);
-    if (st.srcPhotos && rested && !closed.length)
+    if (st.srcPhotos && rested && !(await noVisitOn(st.organizationId, st.establishmentId, day, dbx)))
       facts.push({ source: "photo", key: `${next.id}:${day}`, title: photoSubject(next.title), mediaId: next.id });
     const recent = await dbx
       .select({ source: P.source })

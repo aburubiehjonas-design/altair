@@ -61,6 +61,25 @@ export interface FicheKpi {
   trend: number | null;
 }
 
+/** Pourquoi les chiffres de la fiche manquent. */
+function missingReason(connected: boolean, located: boolean, cfg: GoogleEstConfig) {
+  return !connected
+    ? "Compte Google non relié (Connexion Google)."
+    : !located
+      ? "Établissement Google non choisi (Connexion Google)."
+      : cfg.insightsError
+        ? cfg.insightsError
+        : WAITING;
+}
+
+function shownRating(g: GoogleEstConfig["rating"] | null, readCount: number, readSum: number) {
+  return g && g.total !== readCount
+    ? { average: g.average, total: g.total, source: "google" as const, at: g.at }
+    : readCount
+      ? { average: readSum / readCount, total: readCount, source: "altair" as const, at: null }
+      : null;
+}
+
 export async function getGoogleFiche(
   ctx: AccessContext,
   establishmentId: string,
@@ -95,13 +114,7 @@ export async function getGoogleFiche(
   // Les chiffres s'arrêtent au dernier jour compté par Google : un relevé ancien n'est jamais daté d'hier.
   const end = insights ? insightsEnd(insights) : addDaysIso(today, -1);
   const perfPeriod = insights ? { from: addDaysIso(end, -27), to: end } : { from: addDaysIso(today, -28), to: end };
-  const reason = !connected
-    ? "Compte Google non relié (Connexion Google)."
-    : !location
-      ? "Établissement Google non choisi (Connexion Google)."
-      : cfg.insightsError
-        ? cfg.insightsError
-        : WAITING;
+  const reason = missingReason(connected, !!location, cfg);
   const perfOpts: FigureOpts = {
     period: perfPeriod,
     sources: [PERF_SOURCE],
@@ -160,12 +173,7 @@ export async function getGoogleFiche(
   // Note exacte : la somme des avis quand ALTAIR les a tous lus ; sinon la note et le total relevés chez Google.
   const { n: readCount, sum: readSum } = read!;
   const g = location ? (cfg.rating ?? null) : null;
-  const rating =
-    g && g.total !== readCount
-      ? { average: g.average, total: g.total, source: "google" as const, at: g.at }
-      : readCount
-        ? { average: readSum / readCount, total: readCount, source: "altair" as const, at: null }
-        : null;
+  const rating = shownRating(g, readCount, readSum);
   const counter = rating ? ratingCounter(rating.average, rating.total, monthRatings, fiveLast30) : null;
 
   const reviewOpts: FigureOpts = {

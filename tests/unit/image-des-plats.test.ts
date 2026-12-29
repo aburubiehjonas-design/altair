@@ -26,11 +26,11 @@ describe("image d'un plat sans photo (C03-311)", () => {
       ["Gratin de pommes de terre", "shallow-pan-of-food"],
       ["Gaufre au chocolat", "waffle"],
     ] as const) {
-      expect(dishImage(n)).toBe(`/produits/${icon}.svg`);
-      expect(existsSync(`public/produits/${icon}.svg`)).toBe(true);
+      expect(dishImage(n)).toBe(`/produits/${icon}.webp`);
+      expect(existsSync(`public/produits/${icon}.webp`)).toBe(true);
     }
   });
   it("plat inconnu : l'assiette neutre, pas la garniture", () => {
-    expect(dishImage("Plat du chef au citron")).toBe("/produits/fork-and-knife-with-plate.svg");
+    expect(dishImage("Plat du chef au citron")).toBe("/produits/fork-and-knife-with-plate.webp");
   });
 });

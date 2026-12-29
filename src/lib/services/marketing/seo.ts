@@ -214,6 +214,32 @@ export async function saveSeoProfileField(
   });
 }
 
+/** Fiche de référence : la fiche ALTAIR, complétée par la fiche Google reliée. */
+function seoInput(
+  own: Pick<SeoInput, "name" | "addressLine" | "postalCode" | "city" | "phone" | "website">,
+  profile: typeof schema.seoProfiles.$inferSelect | undefined,
+  services: (typeof schema.reservationServices.$inferSelect)[],
+  insights: GoogleInsights | null,
+  bookingUrl: SeoInput["bookingUrl"],
+): SeoInput {
+  const googleWeek = insights?.info?.week ?? null;
+  return {
+    ...own,
+    ...contactShown(profile, insights?.info),
+    email: profile?.email ?? null,
+    cuisines: profile?.cuisines ?? [],
+    priceRange: profile?.priceRange ?? null,
+    menuUrl: profile?.menuUrl ?? null,
+    links: profile?.links ?? {},
+    keywords: profile?.keywords ?? [],
+    hours: shownHours(googleWeek, openingHours(services)),
+    // Fermeture et jours particuliers de la fiche Google : le balisage et le texte à copier les disent aussi.
+    specialDays: upcomingSpecialDays(insights?.info?.specialDays, todayParis()),
+    closed: closedStatus(insights?.info?.openStatus),
+    bookingUrl,
+  };
+}
+
 /** Données réunies automatiquement depuis les autres modules. */
 async function collect(ctx: AccessContext, establishmentId: string, today: string, origin: string | null, dbx: DB) {
   const est = await requireEstablishment(ctx, establishmentId, dbx);
@@ -292,7 +318,6 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
   });
   // Horaires de référence : ceux de la fiche Google reliée (relevés par la synchronisation), sinon les services de réservation.
   const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
-  const googleWeek = insights?.info?.week ?? null;
   const own = {
     name: est.name,
     addressLine: est.addressLine,
@@ -301,21 +326,7 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     phone: profile?.phone ?? null,
     website: profile?.website ?? null,
   };
-  const input: SeoInput = {
-    ...own,
-    ...contactShown(profile, insights?.info),
-    email: profile?.email ?? null,
-    cuisines: profile?.cuisines ?? [],
-    priceRange: profile?.priceRange ?? null,
-    menuUrl: profile?.menuUrl ?? null,
-    links: profile?.links ?? {},
-    keywords: profile?.keywords ?? [],
-    hours: shownHours(googleWeek, openingHours(services)),
-    // Fermeture et jours particuliers de la fiche Google : le balisage et le texte à copier les disent aussi.
-    specialDays: upcomingSpecialDays(insights?.info?.specialDays, todayParis()),
-    closed: closedStatus(insights?.info?.openStatus),
-    bookingUrl,
-  };
+  const input = seoInput(own, profile, services, insights, bookingUrl);
   const hash = napHash(input);
   // Empreinte des vérifications faites avant que la fiche Google complète la fiche ALTAIR : elles restent valables.
   const hashes = [hash, napHash(own)];
@@ -328,7 +339,7 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     hash,
     hashes,
     services,
-    hoursFromGoogle: hasHours(googleWeek),
+    hoursFromGoogle: hasHours(insights?.info?.week ?? null),
     refWeek,
     hoursHash: hoursHash(refWeek),
     insights,
