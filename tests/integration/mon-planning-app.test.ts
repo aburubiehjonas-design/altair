@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Client } from "pg";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { employeeAccess, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-acces";
-import { myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { myNightShiftOver, myPlanningWeek, publishedWeek } from "@/lib/services/team/employee-mon-planning";
 import { login } from "@/lib/services/core/auth";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -121,6 +122,32 @@ describe("Application salarié « Mon planning » : accès créé par le respons
     expect(w.shifts.map((s) => `${s.startTime}-${s.endTime}`)).toEqual(["10:00-15:00"]);
     expect(JSON.stringify(w)).not.toContain("Léo");
     expect(w.minutes).toBe(300);
+  });
+
+  // C10-179 : 100 collègues, 1 040 services relus à chaque ouverture pour n'afficher que les siens.
+  it("ne lit que ses services, les mêmes que dans le planning de l'équipe", async () => {
+    const eva = await ctxOf(ids.eva!);
+    const lus: unknown[] = [];
+    const vrai = Client.prototype.query as unknown as (...a: unknown[]) => unknown;
+    const spy = vi.spyOn(Client.prototype, "query").mockImplementation(function (this: unknown, ...a: unknown[]) {
+      const garder = (x: { rows?: unknown[] } | undefined) => void lus.push(...(x?.rows ?? []));
+      const suite = a.at(-1);
+      if (typeof suite === "function")
+        return vrai.apply(this, [...a.slice(0, -1), (e: unknown, x: { rows?: unknown[] }) => (garder(x), suite(e, x))]);
+      const r = vrai.apply(this, a);
+      if (r instanceof Promise) void r.then(garder, () => {});
+      return r;
+    } as never);
+    const seul = await myPlanningWeek(eva, MON).finally(() => spy.mockRestore());
+    const equipe = await publishedWeek(eva, MON);
+    const moi = equipe.people.find((p) => p.isMe)!;
+    expect(equipe.people.map((p) => p.firstName).sort()).toEqual(["Eva", "Léo"]);
+    expect(seul.shifts.map(({ place: _p, loan: _l, ...s }) => s)).toEqual(moi.shifts);
+    expect(seul.absences).toEqual(moi.absences);
+    expect(seul.notes).toEqual(equipe.notes);
+    expect(lus.length).toBeGreaterThan(0);
+    expect(JSON.stringify(lus)).toContain(ids.eva!);
+    expect(JSON.stringify(lus)).not.toContain(ids.leo!);
   });
 
   it("mot de passe oublié : le responsable en choisit un nouveau, les sessions du salarié sont fermées", async () => {
