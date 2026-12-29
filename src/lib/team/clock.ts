@@ -633,9 +633,8 @@ export function resolvePunchDay(
 }
 
 /** Service prévu tôt ce matin : entre 3 h et 5 h, ou dans les deux heures (4 h 55 pour un service de 5 h). */
-export const startsSoon = (startTime: string, at: Date): boolean =>
-  startTime >= "03:00" &&
-  (opensEarly(startTime.slice(0, 5)) || clockMinutes(startTime) - clockMinutes(parisHHMM(at)) <= 120);
+export const startsSoon = (startTime: string, hhmm: string): boolean =>
+  startTime >= "03:00" && (opensEarly(startTime.slice(0, 5)) || clockMinutes(startTime) - clockMinutes(hhmm) <= 120);
 
 /** Jours à lire pour `resolvePunchDay` : la veille du calendrier et le jour du calendrier. */
 export const punchDayCandidates = (at: Date): string[] => {

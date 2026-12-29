@@ -10,12 +10,20 @@ import { TemperatureInput, signedTemperature } from "@/components/haccp/temperat
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { avisDepartRefroidissement, kgText } from "@/lib/haccp/cooling-text";
-import { HACCP_WAIT_MS, TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
-import { avecDelai } from "@/lib/web/coupure-reseau";
+import {
+  HACCP_WAIT_MS,
+  TECHNICAL_FAILURE,
+  haccpWait,
+  isOffline,
+  keepOffline,
+  messageGarde,
+  useEnvoiGarde,
+  useMessageGarde,
+} from "../offline-sync";
+import { avecDelai, sansCoupure, serveurEnPanne } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
 import { refusFinRefroidissement } from "@/lib/haccp/corrective-text";
 import { impossibleTemperature, temperatureTapee } from "@/lib/haccp/offline-queue";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 const idle: FormState = { status: "idle", message: null };
@@ -204,7 +212,7 @@ export function MeasureForm({
       const keep = (): FormState => {
         const a = coolingFromForm(fd, establishmentId, productLabel, () => clientRef, new Date());
         return a && keepOffline(a)
-          ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
+          ? { status: "success", message: messageGarde("mesure gardée", "envoyée") }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
       };
       if (impossibleTemperature(String(fd.get("temperature") ?? "")))
@@ -227,12 +235,13 @@ export function MeasureForm({
         const r = await avecDelai(coolingMeasureAction(prev, fd), HACCP_WAIT_MS);
         return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
       } catch (e) {
-        if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
+        if (e instanceof TypeError || serveurEnPanne(e)) return keep(); // réseau coupé, ou ALTAIR en panne
         throw e; // redirection après « Terminer », autres erreurs
       }
     }),
     idle,
   );
+  const message = useMessageGarde(s);
   const submit = useKeptSubmit(s, action, { offline: true });
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");
@@ -359,13 +368,13 @@ export function MeasureForm({
         </button>
       </div>
       <div aria-live="polite">
-        {s.message &&
+        {message &&
           (s.status === "error" ? (
             <p role="alert" className="text-xs text-danger">
-              {s.message}
+              {message}
             </p>
           ) : (
-            <p className="text-xs text-success">{s.message}</p>
+            <p className="text-xs text-success">{message}</p>
           ))}
       </div>
     </form>

@@ -7,6 +7,7 @@ import { pool } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
 import { runXhsReminders } from "@/lib/services/marketing/xiaohongshu-auto";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
+import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { info, type SchedulerStep } from "@/lib/scheduler-commun";
 import { etapesTerrain } from "@/lib/scheduler-etapes-terrain";
 import { etapesVeille } from "@/lib/scheduler-etapes-veille";
@@ -297,6 +298,27 @@ async function xhsRemindersTick(now = new Date()) {
   }
 }
 
+/** Verrou PostgreSQL des changements de planning du jour (tour 181). */
+const PLANNING_TODAY_LOCK_KEY = 74_102_031;
+let planningRunning = false;
+/** Horaires d'aujourd'hui changés : dits dans les minutes qui suivent, sans attendre la passe du quart d'heure. */
+async function planningTodayTick(now = new Date()) {
+  if (planningRunning) return;
+  planningRunning = true;
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  try {
+    lock = await acquireSchedulerLock(pool, PLANNING_TODAY_LOCK_KEY);
+    if (!lock) return;
+    const { notified } = await runPlanningNotices(now, undefined, { urgent: true });
+    if (notified) info(`planning du jour modifié : ${notified} salarié(s) prévenu(s)`);
+  } catch (e) {
+    console.error("[planificateur] planning du jour", e);
+  } finally {
+    planningRunning = false;
+    if (lock) await lock.release();
+  }
+}
+
 /**
  * Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage) et la boucle des avis
  * Google (toutes les minutes). Un seul par processus.
@@ -308,6 +330,7 @@ export function startScheduler() {
   g.__altairScheduler.unref();
   setInterval(() => void googleReviewsTick(), 60_000).unref();
   setInterval(() => void xhsRemindersTick(), 60_000).unref();
+  setInterval(() => void planningTodayTick(), 60_000).unref();
   setInterval(() => void pennylaneChangesTick(), CHANGES_EVERY_MS).unref();
   console.info("[planificateur] démarré");
 }

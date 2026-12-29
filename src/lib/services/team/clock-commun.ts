@@ -96,14 +96,14 @@ export async function dayEvents(
     .orderBy(asc(schema.clockEvents.at));
 }
 
-/** Salarié prévu ce jour-là entre 3 h et 5 h (boulangerie, petits déjeuners) ou, à l'instant `at`, dans les deux heures. */
+/** Salarié prévu ce jour-là entre 3 h et 5 h (boulangerie, petits déjeuners) ou dans les deux heures qui suivent `hhmm`. */
 export async function isOpener(
   ctx: AccessContext,
   establishmentId: string,
   employeeId: string,
   day: string,
   dbx: DB,
-  at?: Date,
+  hhmm: string,
 ): Promise<boolean> {
   const S = schema.shifts;
   const rows = await dbx
@@ -117,7 +117,7 @@ export async function isOpener(
         eq(S.date, day),
       ),
     );
-  return rows.some((s) => (at ? startsSoon(s.startTime, at) : opensEarly(s.startTime.slice(0, 5))));
+  return rows.some((s) => startsSoon(s.startTime, hhmm));
 }
 
 /** Journée de service d'un pointage de ce salarié (RH-05) : services de nuit et ouvertures avant 5 h. */
@@ -141,8 +141,8 @@ export async function punchMoment(
   kind: ClockKind | null,
   dbx: DB,
 ): Promise<{ day: string; opener: boolean }> {
-  const opener =
-    opensEarly(parisHHMM(at)) && (await isOpener(ctx, establishmentId, employeeId, parisDate(at), dbx, at));
+  const hhmm = parisHHMM(at);
+  const opener = opensEarly(hhmm) && (await isOpener(ctx, establishmentId, employeeId, parisDate(at), dbx, hhmm));
   const ev = await dayEvents(ctx, establishmentId, punchDayCandidates(at), dbx, employeeId);
   const lastOf = (d: string) => {
     const mine = ev.filter((x) => x.day === d && x.at.getTime() <= at.getTime());

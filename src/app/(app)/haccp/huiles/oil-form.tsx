@@ -3,13 +3,20 @@ import { tauxTape, temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
-import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
-import { avecDelai } from "@/lib/web/coupure-reseau";
+import {
+  HACCP_WAIT_MS,
+  TECHNICAL_FAILURE,
+  isOffline,
+  keepOffline,
+  messageGarde,
+  useEnvoiGarde,
+  useMessageGarde,
+} from "../offline-sync";
+import { avecDelai, sansCoupure, serveurEnPanne } from "@/lib/web/coupure-reseau";
 import { oilFromForm, oilProblem } from "@/lib/haccp/offline-actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 const idle: FormState = { status: "idle", message: null };
@@ -38,7 +45,7 @@ export function OilForm({
         const name = fryers.find((f) => f.id === String(fd.get("equipmentId") ?? ""))?.name ?? "friteuse";
         const a = oilFromForm(fd, establishmentId, name, () => clientRef, new Date());
         return a && keepOffline(a)
-          ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
+          ? { status: "success", message: messageGarde("contrôle gardé", "envoyé") }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
       };
       const refusal = oilProblem(fd, tempMax, polarMax);
@@ -48,12 +55,13 @@ export function OilForm({
         const r = await avecDelai(recordOilAction(prev, fd), HACCP_WAIT_MS);
         return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
       } catch (e) {
-        if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
+        if (e instanceof TypeError || serveurEnPanne(e)) return keep(); // réseau coupé, ou ALTAIR en panne
         throw e;
       }
     }),
     idle,
   );
+  const message = useMessageGarde(s);
   const actionSubmit = useKeptSubmit(s, action, { offline: true });
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
   const [kind, setKind] = useState("controle");
@@ -162,7 +170,7 @@ export function OilForm({
         <Label htmlFor="oil-c">Commentaire</Label>
         <Input id="oil-c" name="comment" className={big} maxLength={500} />
       </div>
-      <div aria-live="polite">{s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />}</div>
+      <div aria-live="polite">{message && <Alert tone={tonReponse(s.status, message)} title={message} />}</div>
       <button
         type="submit"
         disabled={pending || !fryer}
