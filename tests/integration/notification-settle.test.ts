@@ -361,6 +361,10 @@ describe("alertes réglées", () => {
     await envoi(retenu, "blocked");
     const annule = await avis(est, 4, vieux);
     await envoi(annule, "cancelled");
+    // Annulée il y a longtemps, jamais reprise : elle ne retient pas l'alerte d'aujourd'hui (C04-427).
+    const oubliee = await avis(est, 4, vieux);
+    await envoi(oubliee, "cancelled");
+    await db.update(Q).set({ updatedAt: vieux.createdAt }).where(eq(Q.reviewId, oubliee));
     const recu = await avis(est, 1);
     // Ceux-là n'ont aucune de ces alertes : autre restaurant, autre note, ancien.
     await avis(est2, 1);

@@ -1,9 +1,10 @@
 /**
  * Nouveau restaurant réglé comme un autre du compte (C07-227) : plan de nettoyage, listes, heures HACCP, refroidissement et
  * horaires types étaient à ressaisir un par un. Seules les parties encore vides sont reprises : rien d'existant n'est changé.
+ * Charges et congés (C07-273) : repris seulement au sein d'une même société, leur accord et leur cabinet de paie sont les siens.
  * Ne sont pas repris, parce que propres au lieu : équipements, jours de fermeture, tablettes, comptes reliés, équipe.
  */
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
@@ -17,6 +18,9 @@ import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
 import { saveHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
+import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import { saveLeaveSettings } from "@/lib/services/team/leave";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 
 export const PARTIES_REPRISES = [
@@ -25,7 +29,16 @@ export const PARTIES_REPRISES = [
   { code: "heures", label: "Heures des relevés et des rappels", pack: "haccp", permission: "haccp.manage" },
   { code: "refroidissement", label: "Méthodes de refroidissement", pack: "haccp", permission: "haccp.manage" },
   { code: "horaires", label: "Horaires types du planning", pack: "rh", permission: "team.manage" },
-] as const satisfies readonly { code: string; label: string; pack: PackCode; permission: string }[];
+  { code: "charges", label: "Charges et repas du personnel", pack: "rh", permission: "budget.manage", societe: true },
+  { code: "conges", label: "Décompte des congés", pack: "rh", permission: "team.manage", societe: true },
+] as const satisfies readonly {
+  code: string;
+  label: string;
+  pack: PackCode;
+  permission: string;
+  /** Propre à la société : jamais repris d'une autre. */
+  societe?: true;
+}[];
 export type PartieReprise = (typeof PARTIES_REPRISES)[number]["code"];
 export type SourceReprise = {
   id: string;
@@ -34,6 +47,34 @@ export type SourceReprise = {
 };
 
 type Contenu = Record<PartieReprise, Map<string, string>>;
+
+/** Dernières valeurs connues, champ par champ : une version laisse vide ce qu'elle ne change pas. */
+async function chargesEnVigueur(organizationId: string, dbx: DB) {
+  const P = schema.payrollParameters;
+  const rows = await dbx
+    .select()
+    .from(P)
+    .where(and(eq(P.organizationId, organizationId), lte(P.effectiveFrom, serviceDay(new Date()))))
+    .orderBy(asc(P.effectiveFrom));
+  const out = new Map<
+    string,
+    { from: string; charge: string | null; repas: string | null; alerte: string | null; heure: string | null }
+  >();
+  for (const r of rows) {
+    const x = out.get(r.establishmentId);
+    const retire = (k: string) => (r.clearedObjectives ?? []).includes(k);
+    out.set(r.establishmentId, {
+      from: r.effectiveFrom,
+      charge: r.employerChargePct ?? x?.charge ?? null,
+      repas: r.mealValue ?? x?.repas ?? null,
+      alerte: r.laborAlertPct ?? (retire("laborAlertPct") ? null : (x?.alerte ?? null)),
+      heure: r.minProductivityHt ?? (retire("minProductivityHt") ? null : (x?.heure ?? null)),
+    });
+  }
+  return out;
+}
+/** 32.00 devient « 32 », 4.2500 devient « 4,25 ». */
+const court = (v: string) => (v.includes(".") ? v.replace(/\.?0+$/, "") : v).replace(".", ",");
 
 /** Ce que chaque restaurant du compte a déjà réglé, en clair. Droits vérifiés par l'appelant. */
 async function contenus(organizationId: string, dbx: DB): Promise<Contenu> {
@@ -73,7 +114,30 @@ async function contenus(organizationId: string, dbx: DB): Promise<Contenu> {
     .from(S)
     .where(eq(S.organizationId, organizationId))
     .groupBy(S.establishmentId);
+  const V = schema.leaveSettings;
+  const conges = await dbx
+    .select({ id: V.establishmentId, unit: V.cpUnit, rest: V.overtimeAsRest })
+    .from(V)
+    .where(eq(V.organizationId, organizationId));
+  const charges = await chargesEnVigueur(organizationId, dbx);
   return {
+    charges: new Map(
+      [...charges].flatMap(([id, c]) => {
+        const dit = [
+          c.charge && `charges ${court(c.charge)} %`,
+          c.repas && `repas ${court(c.repas)} €`,
+          c.alerte && `alerte ${court(c.alerte)} %`,
+          c.heure && `${court(c.heure)} € par heure`,
+        ].filter(Boolean);
+        return dit.length ? [[id, dit.join(", ")] as const] : [];
+      }),
+    ),
+    conges: new Map(
+      conges.map((r) => [
+        r.id,
+        `${r.unit === "ouvres" ? "jours ouvrés" : "jours ouvrables"}${r.rest ? ", heures en plus en repos" : ""}`,
+      ]),
+    ),
     nettoyage: new Map(zones.map((r) => [r.id, `${pluriel(r.zones, "zone")}, ${pluriel(r.n, "poste")}`])),
     listes: new Map(listes.map((r) => [r.id, pluriel(r.n, "liste")])),
     heures: new Map(
@@ -97,25 +161,57 @@ export async function sourcesReprise(
   dbx: DB = defaultDb,
 ): Promise<SourceReprise[]> {
   assertPermission(ctx, "structure.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
+  const ici = await requireEstablishment(ctx, establishmentId, dbx);
   const parties = permises(ctx, packs);
   if (!parties.length) return [];
   const autres = (await listEstablishments(ctx, dbx)).filter((r) => r.e.id !== establishmentId);
   if (!autres.length) return [];
   const c = await contenus(ctx.organizationId, dbx);
   const manque = parties.filter((p) => !c[p.code].has(establishmentId));
-  return autres.flatMap(({ e }) => {
+  const sources = autres.flatMap(({ e }) => {
     const dispo = manque.flatMap((p) => {
+      if ("societe" in p && e.companyId !== ici.companyId) return [];
       const detail = c[p.code].get(e.id);
       return detail ? [{ code: p.code, label: p.label, detail }] : [];
     });
     return dispo.length ? [{ id: e.id, name: e.name, parties: dispo }] : [];
   });
+  // Le plus complet d'abord : c'est lui que l'écran choisit.
+  return sources.sort((a, b) => b.parties.length - a.parties.length);
 }
 
 type Copie = (ctx: AccessContext, from: string, to: string, tx: DB) => Promise<void>;
 
 const COPIES: Record<PartieReprise, Copie> = {
+  async charges(ctx, from, to, tx) {
+    const c = (await chargesEnVigueur(ctx.organizationId, tx)).get(from);
+    if (c)
+      await savePayrollParameters(
+        ctx,
+        {
+          establishmentId: to,
+          effectiveFrom: c.from,
+          employerChargePct: c.charge,
+          mealValue: c.repas,
+          laborAlertPct: c.alerte,
+          minProductivityHt: c.heure,
+        },
+        tx,
+      );
+  },
+  async conges(ctx, from, to, tx) {
+    const V = schema.leaveSettings;
+    const [r] = await tx
+      .select()
+      .from(V)
+      .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, from)));
+    if (r)
+      await saveLeaveSettings(
+        ctx,
+        { establishmentId: to, cpUnit: r.cpUnit as "ouvrables" | "ouvres", overtimeAsRest: r.overtimeAsRest },
+        tx,
+      );
+  },
   async nettoyage(ctx, from, to, tx) {
     const Z = schema.cleaningZones,
       T = schema.cleaningTasks;

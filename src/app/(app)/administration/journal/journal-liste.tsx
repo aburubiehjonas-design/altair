@@ -21,8 +21,7 @@ function What({ r }: { r: ReadableAuditRow }) {
       </span>
       {r.entityName && r.entityName !== author(r) && (
         <span className="text-fg" data-audit-entity-name>
-          {" "}
-          ·&nbsp;{r.entityName}
+          &nbsp;· {r.entityName}
         </span>
       )}
       {r.summary !== r.label && r.summary.includes("Modifié :") && (
