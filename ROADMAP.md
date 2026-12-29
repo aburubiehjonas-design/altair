@@ -1,6 +1,6 @@
 # Feuille de route
 
-**29/12/2026 (v0.28500.0)** : Marketing, tours 172 à 174 : un envoi groupé de réponses aux avis Google s'arrête d'un geste sans toucher aux réponses écrites à la main, file d'attente dite sur la page des anciens avis, corrections comptées à part (C04-429 à C04-431).
+**29/12/2026 (v0.3458.0)** : Marketing, tours 172 à 174 : un envoi groupé de réponses aux avis Google s'arrête d'un geste sans toucher aux réponses écrites à la main, file d'attente dite sur la page des anciens avis, corrections comptées à part (C04-429 à C04-431).
 
 **29/12/2026 (v0.3450.0)** : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).
 
