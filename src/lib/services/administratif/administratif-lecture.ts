@@ -7,12 +7,15 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-document";
 import { readResult } from "@/lib/administratif/report-result";
 import { pdfText } from "@/lib/business-docs/date-detect";
+import { visualText } from "@/lib/files/pdf-lignes";
+import { readPdfSandboxed } from "@/lib/files/pdf-sandbox";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 import { firstPagePhoto, ocrDocument, photoTurn, turnedPhoto, type OcrMime } from "@/lib/ocr/tesseract";
 import { fileSha256, type DocFile } from "@/lib/services/finance/business-docs-commun";
 import { findDuplicate, type DuplicateInfo } from "@/lib/services/finance/business-docs";
 import { pdfProblem } from "@/lib/pdf-engine/print-copy";
+import { withoutInvisible } from "@/lib/web/action-args";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 
 export interface DepositReading extends DocumentGuess {
@@ -46,6 +49,17 @@ export async function fileProblem(bytes: Uint8Array): Promise<"mot_de_passe" | "
   return p === "illisible" ? "abime" : p;
 }
 
+/** Pages lues d'un rapport : ses dates et sa conclusion sont dans les premières. */
+const READ_PAGES = 12;
+/** Texte du PDF comme on le voit ; vide pour un scan ou un PDF que la lecture refuse. */
+async function seenText(bytes: Uint8Array): Promise<string> {
+  const pdf = await readPdfSandboxed(bytes, { items: true, maxPages: READ_PAGES }).catch(
+    logged("lecture-document-lignes", null),
+  );
+  return withoutInvisible(visualText(pdf?.items ?? []));
+}
+const found = (g: DocumentGuess) => [g.piece, g.issuedOn, g.expiresOn].filter(Boolean).length;
+
 const saysNothing = (g: DocumentGuess) => !g.piece && !g.issuedOn && !g.expiresOn;
 
 /**
@@ -78,6 +92,10 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
     }
   }
   let guess = guessDocument(text, file.fileName);
+  // Une date écrite avant son libellé donnait la prochaine visite pour la date du contrôle (C06-475).
+  const seen = mime === "application/pdf" && !problem ? await seenText(file.bytes) : "";
+  const seenGuess = guessDocument(seen, file.fileName);
+  if (seen.trim() && found(seenGuess) >= found(guess)) guess = seenGuess;
   let turn: DepositReading["turn"] = null;
   // Photo, scan, ou PDF dont le texte n'a rien donné. Une lecture en échec laisse la personne choisir.
   if (mime && !locked && !guess.issuedOn && !guess.expiresOn) {
@@ -96,7 +114,7 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
   }
   return {
     ...guess,
-    result: readResult(text),
+    result: readResult(seen) ?? readResult(text),
     duplicate: dup?.info ?? null,
     locked,
     unreadable: problem === "mot_de_passe" ? null : problem,

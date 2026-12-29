@@ -37,6 +37,7 @@ import {
   checkAmounts,
   extractedJson,
   fillAmounts,
+  readRepairer,
 } from "@/lib/services/compliance/maintenance-repairs-commun";
 
 /* ──────────────── Factures ──────────────── */
@@ -483,7 +484,7 @@ async function fromFile(
   ctx: AccessContext,
   d: InvoiceInput,
   doc: UploadedDocument | null,
-  quoteId: string | null,
+  { establishmentId, quoteId }: { establishmentId: string; quoteId: string | null },
   today: string,
   dbx: DB,
 ): Promise<InvoiceValues> {
@@ -508,7 +509,7 @@ async function fromFile(
   checkAmounts(amountHt, amountTtc);
   const invoiceDate = d.invoiceDate ?? (read?.date && read.date <= today ? read.date : today);
   if (invoiceDate > today) throw new MaintenanceError("La facture ne peut pas être datée dans le futur.");
-  let repairer = d.repairer ?? read?.seller ?? null;
+  let repairer = d.repairer ?? (await readRepairer(read, ctx.organizationId, establishmentId, dbx));
   if (!repairer && quoteId)
     repairer = (await dbx.select({ repairer: Q.repairer }).from(Q).where(eq(Q.id, quoteId)))[0]?.repairer ?? null;
   return {
@@ -546,7 +547,7 @@ export async function attachInvoice(
 
   const values = d.pennylaneRecordId
     ? await fromPennylane(ctx, d.pennylaneRecordId, establishmentId, today, dbx)
-    : await fromFile(ctx, d, doc, quoteId, today, dbx);
+    : await fromFile(ctx, d, doc, target, today, dbx);
   // Ni saisie ni lue : le jour même est noté, et la personne doit le savoir, car le mois de la dépense en dépend (C06-471).
   const lue = (values.extracted as { date?: string | null } | null | undefined)?.date;
   const dateMissing = !d.pennylaneRecordId && !d.invoiceDate && !(lue && lue <= today);

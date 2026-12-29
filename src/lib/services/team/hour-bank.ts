@@ -316,17 +316,16 @@ async function computeHourBank(
   const year = String(hourBankYear(asOf)),
     yearStart = hourBankYearStart(Number(year)),
     yearEnd = addDays(hourBankYearStart(Number(year) + 1), -1);
-  const emps = (
-    await dbx
-      .select()
-      .from(schema.employees)
-      .where(
-        and(
-          eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
-        ),
-      )
-  ).filter((e) => !opts.employeeId || e.id === opts.employeeId);
+  const emps = await dbx
+    .select()
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.establishmentId, establishmentId),
+        opts.employeeId ? eq(schema.employees.id, opts.employeeId) : undefined,
+      ),
+    );
   const ids = emps.map((e) => e.id);
   if (!ids.length) return [];
   const [contracts, worked, absences, adjustments] = await allFor(dbx, [
@@ -366,7 +365,9 @@ async function computeHourBank(
     adjustmentsBy = by(adjustments, (a) => a.employeeId);
   for (const e of emps) {
     await souffler();
-    const own = contractsBy.get(e.id) ?? [];
+    // Le plus récent d'abord : un avenant dont l'ancien contrat n'a pas été clos vaut dès son premier jour, comme dans
+    // Mes heures et la paie (tour 215). La bande gardait l'ancienne durée.
+    const own = (contractsBy.get(e.id) ?? []).toSorted((a, b) => (a.startDate < b.startDate ? 1 : -1));
     const mine = workedBy.get(e.id) ?? [],
       abs = absencesBy.get(e.id) ?? [];
     const minutesOn = new Map(mine.map((w) => [w.date, w.minutes]));

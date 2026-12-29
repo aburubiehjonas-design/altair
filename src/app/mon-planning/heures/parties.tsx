@@ -10,6 +10,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { deMois } from "@/lib/home/dates";
 import { cn } from "@/components/ui/cn";
 import { Glisser } from "@/components/team/my-space/glisser";
+import { STUDENT_WARN_HOURS, STUDENT_YEAR_HOURS } from "@/lib/team/student-hours";
 import { spokenLength } from "@/lib/team/dit-a-voix-haute";
 import { signedHours } from "./format";
 
@@ -124,7 +125,8 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
         {m.contractMonth !== null && (
           <div className="flex justify-between gap-3 py-1.5">
             <dt>
-              Contrat ({m.weeklyHours.map((h) => `${String(Number(h)).replace(".", ",")} h`).join(", puis ")}/sem.)
+              Contrat ({m.weeklyHours.map((h) => `${String(Number(h)).replace(".", ",")} h`).join(", puis ")}/sem.
+              {m.weeklyHoursSince && ` depuis le ${shortDate(m.weeklyHoursSince)}`})
             </dt>
             <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.contractMonth)}</dd>
           </div>
@@ -257,7 +259,36 @@ function SemaineParSemaine({ weeks, today }: { weeks: Mois["weeks"]; today: stri
 }
 
 /** Compteur de la bande d'heures : solde, puis les dernières semaines. */
-export function MaBande({ bank, today }: { bank: NonNullable<Compteurs["bank"]>; today: string }) {
+/** Tour 211 : étudiant étranger, ses heures de l'année du titre face aux 964 h permises sans autorisation de travail. */
+export function MonAnneeEtudiante({ since, minutes }: { since: string; minutes: number }) {
+  const left = STUDENT_YEAR_HOURS * 60 - minutes;
+  return (
+    <section className={card} data-my-student-year>
+      <p className="text-xs font-medium text-muted">Titre étudiant, depuis le {since.split("-").reverse().join("/")}</p>
+      <p className="num mt-1 text-lead font-bold text-fg">
+        {fmtHours(minutes)} faites ici sur {STUDENT_YEAR_HOURS}h par an
+      </p>
+      <p
+        className={cn("mt-1 text-xs", left < (STUDENT_YEAR_HOURS - STUDENT_WARN_HOURS) * 60 ? "text-fg" : "text-muted")}
+      >
+        {left >= 0
+          ? `Il reste ${fmtHours(left)}, moins vos heures chez un autre employeur.`
+          : "La limite est dépassée : parlez-en à votre responsable avant votre prochain service."}
+      </p>
+    </section>
+  );
+}
+
+export function MaBande({
+  bank,
+  today,
+  ends = null,
+}: {
+  bank: NonNullable<Compteurs["bank"]>;
+  today: string;
+  /** Dernier jour du contrat, sans autre ensuite. */
+  ends?: string | null;
+}) {
   const horsSemaines = [
     bank.opening !== 0 && `${signedHours(bank.opening)} reporté de ${bank.year - 1}`,
     bank.corrections !== 0 && `${signedHours(bank.corrections)} de corrections`,
@@ -296,7 +327,13 @@ export function MaBande({ bank, today }: { bank: NonNullable<Compteurs["bank"]>;
           Vous avez travaillé ? Dites-le à votre responsable.
         </p>
       )}
-      {bank.daysToPost > 0 && hourBankYearEndAlert(today) && (
+      {ends && bank.balance !== 0 && ends <= addDays(today, 60) && (
+        <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-bande-fin-contrat>
+          Votre contrat {ends < today ? "s'est terminé" : "se termine"} le {frDate(ends)}. Demandez à votre responsable
+          comment ces heures seront réglées.
+        </p>
+      )}
+      {bank.daysToPost > 0 && hourBankYearEndAlert(today) && !(ends && ends < nextStart) && (
         <div className="mt-3">
           <Alert tone="warning" title={`À ramener à 0 avant le ${shortDate(nextStart)}`} />
         </div>

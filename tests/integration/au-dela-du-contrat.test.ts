@@ -137,6 +137,13 @@ describe("contrat de 24 h passé à 39 h un jeudi (tour 165)", () => {
     expect(p).toMatchObject({ complementary: m.beyond!.complementary, overtime: 4 * H });
     const bank = (await hourBankBalances(A.ctx, home, "2026-03-15", { employeeId: lea })).at(0)!;
     expect(bank.weeks.find((w) => w.monday === "2026-03-09")).toMatchObject({ base: due, done: 36 * H });
+    // Ancien contrat resté ouvert (repris d'un fichier) : la bande gardait l'ancienne durée, Mes heures la nouvelle (tour 215).
+    const C = schema.employeeContracts;
+    const [closed] = await db.select().from(C).where(eq(C.id, first!.id));
+    await db.update(C).set({ endDate: null }).where(eq(C.id, first!.id));
+    const open = (await hourBankBalances(A.ctx, home, "2026-03-15", { employeeId: lea })).at(0)!;
+    expect(open.weeks.find((w) => w.monday === "2026-03-09")).toMatchObject({ base: due });
+    await db.update(C).set({ endDate: closed!.endDate }).where(eq(C.id, first!.id));
   });
 
   it("à 39 h : rien jusqu'à 39 h, et un jour de congé compte dans le seuil comme en paie", async () => {

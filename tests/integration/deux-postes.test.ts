@@ -161,6 +161,7 @@ describe("contrat de 24 h passé à 35 h en cours de mois", () => {
       await post(home, day, "10:00", "18:00", "Salle");
     const m = (await myMonthHours(me, "2026-03"))!;
     expect(m.weeklyHours.map(Number)).toEqual([24, 35]);
+    expect(m.weeklyHoursSince).toBe("2026-03-18");
     // 17 jours à 24 h et 14 jours à 35 h, mensualisés.
     expect(m.contractMonth).toBe(Math.round(((17 * 24 + 14 * 35) * 60 * 52) / (12 * 31)));
     expect(m.weeks.filter((w) => w.contract !== null).map((w) => w.contract)).toEqual([

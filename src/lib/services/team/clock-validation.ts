@@ -128,8 +128,8 @@ export async function applyToPlanning(
   day: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
-  /** Ces salariés seulement (report en retard) ; toute la journée par défaut. */
-  only?: readonly string[],
+  /** Report en retard : ces salariés seulement, et la personne qui vient de compléter leur journée. */
+  late?: { only: readonly string[]; completedBy: string },
 ) {
   assertPermission(ctx, "clock.manage");
   if (!hasPermission(ctx, "team.manage"))
@@ -138,7 +138,7 @@ export async function applyToPlanning(
   let applied = 0;
   const skipped: string[] = [];
   for (const r of board.rows) {
-    if (only && !only.includes(r.employee.id)) continue;
+    if (late && !late.only.includes(r.employee.id)) continue;
     const open = r.shifts.filter((s) => !s.validated);
     if (!open.length) continue;
     if (!r.sessions.length) {
@@ -201,11 +201,12 @@ export async function applyToPlanning(
       }
     }
   }
-  if (only && !applied) return { applied, skipped };
+  if (late && !applied) return { applied, skipped };
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "clock.apply_planning",
+    // Celle qui a complété la journée, pas celle dont le report automatique emprunte les droits (tour 27).
+    userId: late ? late.completedBy : ctx.userId,
+    action: late ? "clock.apply_late" : "clock.apply_planning",
     entityType: "establishment",
     entityId: establishmentId,
     after: { day, applied, skipped },
@@ -316,7 +317,10 @@ export async function applyLate(
   const actor = hasPermission(ctx, "team.manage") ? ctx : await autoActor(r, dbx);
   if (!actor) return null;
   try {
-    return await applyToPlanning(actor, v.establishmentId, v.day, now, dbx, v.employeeIds);
+    return await applyToPlanning(actor, v.establishmentId, v.day, now, dbx, {
+      only: v.employeeIds,
+      completedBy: ctx.userId,
+    });
   } catch (e) {
     // Planning verrouillé : le pointage est bien enregistré, seul le report reste à la main.
     if (e instanceof DomainError) return { applied: 0, skipped: [e.message] };
