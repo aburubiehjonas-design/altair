@@ -1,5 +1,6 @@
 # Feuille de route
 
+v0.15928.0 : Google, tours 123 à 125 de l'audit (les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291)).
 v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
 v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 v0.3314.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
