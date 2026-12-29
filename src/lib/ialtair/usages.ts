@@ -135,6 +135,90 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 164.
+  {
+    si: [/^passer de 35 a 39 heures sur la paie$/],
+    dit: {
+      titre: "Passer de 35 à 39 heures sur la paie",
+      texte:
+        "Quatre heures de plus par semaine font 17,33 heures de plus par mois (4 × 52 ÷ 12). Ces heures sont des heures supplémentaires : la convention des hôtels, cafés et restaurants les majore de 10 %. Sur le brut, comptez donc 17,33 × le taux horaire × 1,10 en plus chaque mois, puis vos cotisations. Exemple à 13 € de l'heure : 247,82 € brut de plus par mois. Votre cabinet de paie donne le coût exact. Il faut un avenant signé avant le changement.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^combien de fois reutiliser l huile de friture$/],
+    dit: {
+      titre: "Réutiliser l'huile de friture",
+      texte:
+        "Il n'y a pas de nombre de fois fixe : c'est l'état de l'huile qui décide. Jetez-la dès que les composés polaires dépassent 25 %, ou avant si elle fonce, mousse, fume ou sent fort. Pour qu'elle dure : filtrez-la froide après chaque service, ne salez pas au-dessus du bain, ne dépassez pas 175 °C et couvrez-la la nuit. Ne complétez pas une huile usée avec de la neuve. Notez chaque contrôle.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  // Tours 161 à 163.
+  {
+    si: [/^cout d une portion d un produit$/],
+    dit: {
+      titre: "Le coût d'une tasse ou d'une portion",
+      texte:
+        "Je connais vos prix d'achat au kilo ou au litre, pas la quantité que vous servez. Prenez ce prix et multipliez par la quantité d'une portion. Exemple : un café à 20 € le kilo, avec 7 g par tasse, revient à 0,14 € HT, sans le sucre ni le lait. Demandez-moi d'abord le prix du produit, par exemple « Prix du café », puis écrivez le calcul avec votre dose. Une fiche technique le fait ensuite toute seule.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^des concurrents moins chers$/],
+    dit: {
+      titre: "Des concurrents moins chers",
+      texte:
+        "Je ne connais pas leurs prix : je lis seulement vos données. Ne baissez pas tout de suite. Notez les prix de trois adresses proches sur les mêmes plats, et comparez aussi la portion et la qualité. Gardez un ou deux plats d'appel à petit prix, et montrez mieux ce qui vous rend différent. Une baisse de prix se paie sur chaque assiette : demandez-moi d'abord « Si je baisse mes prix de 5 % ? ». Si vos couverts ne baissent pas, vos prix ne sont sans doute pas le problème.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^choisir le jour de livraison du poisson$/],
+    dit: {
+      titre: "Choisir ses jours de livraison du frais",
+      texte:
+        "Calez le poisson sur vos plus gros services. Deux ou trois petites livraisons valent mieux qu'une grosse : par exemple le mardi, le jeudi et le vendredi matin. Évitez de recevoir le samedi ce que vous vendrez le lundi. Demandez au poissonnier quels jours il achète lui-même et son heure limite. Pour connaître vos gros jours, demandez-moi « Quel est mon meilleur jour ? ».",
+      page: { href: "/fournisseurs", label: "Ouvrir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fideliser les clients$/],
+    dit: {
+      titre: "Faire revenir vos clients",
+      texte:
+        "Commencez par ce qui marche à table : retenir le prénom, le plat aimé, dire au revoir. Donnez ensuite une raison de revenir, comme un plat du jour annoncé ou un café offert à la cinquième visite. Répondez à chaque avis, bon ou mauvais. Gardez l'adresse e-mail des clients qui sont d'accord, et écrivez-leur peu mais utile : une nouvelle carte, une soirée. Regardez ensuite si le nombre de couverts monte.",
+      page: { href: "/clients", label: "Ouvrir les clients" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le personnel mange les restes$/],
+    dit: {
+      titre: "L'équipe qui mange les restes",
+      texte:
+        "C'est vous qui décidez, et mieux vaut l'écrire. Ce qui revient de la table d'un client se jette : personne ne le mange. Ce qui n'a jamais quitté la cuisine peut servir au repas de l'équipe, s'il est resté au froid et si sa date est bonne. Notez-le comme repas du personnel ou comme perte, sinon votre stock sera faux. Prendre de la nourriture sans votre accord peut être une faute : dites la règle à tous avant de reprocher quoi que ce soit.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^mon resultat de controle d hygiene$/],
+    dit: {
+      titre: "Votre résultat après un contrôle d'hygiène",
+      texte:
+        "L'État publie quatre niveaux, sans lettre. Très satisfaisant : rien ou presque à corriger. Satisfaisant : un avertissement, sans sanction. À améliorer : une mise en demeure, avec un délai puis un nouveau contrôle. À corriger de manière urgente : une sanction, comme une fermeture. Lisez votre courrier pour savoir lequel vous avez, corrigez chaque point, puis gardez les photos et les factures. Le résultat reste en ligne un an ; l'afficher en vitrine n'est pas obligatoire. Source : Service-Public.",
+      source: {
+        label: "Service-Public, résultats des contrôles sanitaires",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34201",
+      },
+      page: { href: "/haccp", label: "Voir les contrôles du jour" },
+      certitude: "sure",
+    },
+  },
   // Tour 160.
   {
     si: [/^un salarie crie sur ses collegues$/],
@@ -1369,7 +1453,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("salariee?|serveu\\w+|cuisini\\w+|commis|employee?|plongeu\\w+|chef|barman"),
-      mots("insult\\w*|menac\\w*|hurle\\w*|crie\\w* dessus|traitee? de"),
+      mots("insult\\w*|menac\\w*|(?:hurle\\w*|crie\\w*) dessus|hurle\\w*(?! de (?:douleur|peur))|traitee? de"),
     ],
     sauf: mots("client\\w*|combien|couteau|frapp\\w*|harcel\\w*|entre eux"),
     dit: {
@@ -4997,7 +5081,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("mineure?s?|1[2-7] ans|moins de 18 ans"),
       mots(
-        "trancheuses?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
+        "trancheu(?:r|se)s?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
       ),
     ],
     sauf: mots("clients?|clientes?"),
@@ -10476,7 +10560,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("(?:un|une|le|la|des|les|mon|ce|cette) (?:clients?|clientes?|table)"),
       mots(
-        "se plain(?:t|gnent)|mecontente?s?|pas contente?s?|en colere|furieu\\w+|enervee?s?|rale(?:nt)?|crie(?:nt)?|s enerve(?:nt)?",
+        "se plain(?:t|gnent)|mecontente?s?|pas contente?s?|en colere|furieu\\w+|enervee?s?|rale(?:nt)?|(?:crie|hurle)(?:nt)?|s enerve(?:nt)?",
       ),
     ],
     sauf: mots("combien|avis|google|internet|tripadvisor|quels?|quelles?|liste"),

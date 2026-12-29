@@ -716,13 +716,21 @@ export async function ventesDuService(d: Demande, service: keyof typeof SERVICES
       : "";
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${dit}`,
-    texte: `${valeur(ca)} HT ${dit}${part}, sur ${formatEUR(tout)} HT pour tous les services.${evolue}`,
+    // « Pourquoi mes ventes baissent le midi ? » alors qu'elles montent : le dire d'abord.
+    texte: `${contredit(d.texte, ecart)}${valeur(ca)} HT ${dit}${part}, sur ${formatEUR(tout)} HT pour tous les services.${evolue}`,
     chiffres: [{ figure: ca }],
     certitude: couvre !== null && toDecimal(couvre).gte(90) ? "sure" : "partielle",
     aSavoir: m.byService.coverage.warnings.slice(0, 2),
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
 }
+
+/** « Pourquoi ça baisse ? » alors que ça monte, ou l'inverse : la phrase qui le dit ; vide sinon. */
+const contredit = (texte: string, ecart: { isNegative(): boolean } | null) => {
+  if (!ecart || !/(?<= |^)pourquoi(?= |$)/.test(texte)) return "";
+  if (!ecart.isNegative() && /(?<= |^)(?:baiss|chut|recul|diminu)/.test(texte)) return "Elles ne baissent pas. ";
+  return ecart.isNegative() && /(?<= |^)(?:augment|mont|progress)/.test(texte) ? "Elles ne montent pas. " : "";
+};
 
 /** « Quel document parle de ramonage ? » : les documents dont le nom ou le contenu porte tous les mots. Le contenu n'est jamais recopié. */
 export async function documentsQuiParlent(d: Demande, mots: readonly string[]): Promise<Bloc> {

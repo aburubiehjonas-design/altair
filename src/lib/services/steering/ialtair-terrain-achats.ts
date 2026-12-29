@@ -123,27 +123,56 @@ export function produitEnHausse(texte: string): string | null {
   return nom && nomDeProduit(nom) && !/fournisseur|ingredient|matiere|prix|tarif/.test(nom) ? nom : null;
 }
 
+const FAMILLE_DITE: Record<string, string> = {
+  legume: "légumes",
+  legumes: "légumes",
+  cremerie: "crémerie",
+  primeur: "primeurs",
+  "fruits et legumes": "fruits et légumes",
+};
+/** « Quels légumes ont augmenté ? » donne « legumes » ; `null` si la question porte sur tous les produits. */
+const familleEnHausse = (texte: string): string | null => {
+  const nom = /^quel(?:le)?s? ([a-z]{4,}) (?:a|ont|est|sont) (?:le plus )?(?:augmente|monte|en hausse)/.exec(
+    texte,
+  )?.[1];
+  return nom && estFamille(nom) ? nom : null;
+};
+
 export const hausses: Reponseur = async (d) => {
   const produit = produitEnHausse(d.texte);
-  if (produit) return prixProduit({ ...d, texte: `prix du ${produit} evolution` });
+  // « Quels légumes ont augmenté ? » : les produits de cette famille, et non toutes les hausses.
+  const demandee = familleEnHausse(d.texte) ?? (produit && estFamille(produit) ? produit : null);
+  // Une baisse, une période ou une famille absente du catalogue : la réponse sur les prix le dit mieux.
+  const famille =
+    demandee &&
+    !d.periode &&
+    !/(?<= |^)baiss/.test(d.texte) &&
+    (await nomsDuCatalogue(d)).some((n) => ligneCorrespond({ nom: n, famille: null, categorie: "" }, demandee))
+      ? demandee
+      : null;
+  if (produit && !famille) return prixProduit({ ...d, texte: `prix du ${produit} evolution` });
   const [lues, filtre] = await Promise.all([priceRiseAlerts(d.ctx, d.today), filtreAchats(d)]);
   // « Le boucher a changé ses prix ? » : ce fournisseur, et non tous.
   // « Les prix ont augmenté chez Zorglub ? » : ce nom n'est pas connu, et non « aucune hausse » (CA15-255).
   if (filtre?.inconnu) return fournisseurInconnu("hausses", d, filtre.inconnu);
   const chez = new Set(filtre?.fournisseurs);
   const { total } = lues;
-  const alerts = chez.size ? lues.alerts.filter((x) => chez.has(x.row.measure.current!.supplier ?? "")) : lues.alerts;
+  const alerts = lues.alerts
+    .filter((x) => !chez.size || chez.has(x.row.measure.current!.supplier ?? ""))
+    .filter((x) => !famille || ligneCorrespond({ nom: x.row.item.name, famille: null, categorie: "" }, famille));
   const top = [...alerts].sort((a, b) =>
     toDecimal(b.row.impact.value ?? "0").comparedTo(toDecimal(a.row.impact.value ?? "0")),
   );
   return blocChiffres("hausses", d, null, {
     portee: null,
     texte: top.length
-      ? `${pluriel(top.length, "produit")} en hausse${chez.size ? ` chez ${nomsDe({ fournisseurs: [...chez], inconnu: null, mot: null })}` : ""}. Le plus coûteux : ${top[0]!.row.item.name}, ${top[0]!.row.measure.pct ? `+${nb(top[0]!.row.measure.pct)} %` : "prix relevé"}.`
+      ? `${pluriel(top.length, "produit")} en hausse${famille ? ` (${FAMILLE_DITE[famille] ?? famille})` : ""}${chez.size ? ` chez ${nomsDe({ fournisseurs: [...chez], inconnu: null, mot: null })}` : ""}. Le plus coûteux : ${top[0]!.row.item.name}, ${top[0]!.row.measure.pct ? `+${nb(top[0]!.row.measure.pct)} %` : "prix relevé"}.`
       : chez.size
-        ? `Aucune hausse de prix notable chez ${nomsDe({ fournisseurs: [...chez], inconnu: null, mot: null })}, d'après ses factures, réceptions et tarifs.`
-        : "Aucune hausse de prix notable chez vos fournisseurs.",
-    chiffres: total.value !== null && top.length && !chez.size ? [{ figure: total }] : [],
+        ? `Aucune hausse de prix notable${famille ? ` (${FAMILLE_DITE[famille] ?? famille})` : ""} chez ${nomsDe({ fournisseurs: [...chez], inconnu: null, mot: null })}, d'après ses factures, réceptions et tarifs.`
+        : famille
+          ? `Aucune hausse de prix notable dans cette famille (${FAMILLE_DITE[famille] ?? famille}), chez aucun de vos fournisseurs.`
+          : "Aucune hausse de prix notable chez vos fournisseurs.",
+    chiffres: total.value !== null && top.length && !chez.size && !famille ? [{ figure: total }] : [],
     certitude: "sure",
     sources: ["Factures, réceptions et tarifs de vos fournisseurs"],
     ...(top.length

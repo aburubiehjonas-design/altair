@@ -2465,6 +2465,101 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:est ce qu )?(?:un |une |mon |ma |le |la )?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeu(?:r|se)|barman|barmaid) (?:veut|voudrait|demande a|peut|souhaite) (?:venir )?travailler (?:le |les )?dimanches?(?: en plus| aussi| maintenant)?$/,
     "salarie qui veut travailler le dimanche",
   ],
+  // « Combien je dépense en serveurs ? » : l'équipe, et non un produit acheté.
+  [
+    /^combien (?:est ce que )?(?:je |on |nous )(?:depense|depensons|ai depense|a depense) (?:en|pour) (?:les |mes |des )?(serveu(?:rs|ses)|cuisini(?:ers|eres)|plongeurs|commis|salaries|employes|barmans?)( .+)?$/,
+    (m) => `masse salariale des ${m[1]}${m[2] ?? ""}`,
+  ],
+  // Tour 164. « Le dessert de la carte qui ne part pas » : le moins vendu de cette famille.
+  [
+    /^(?:quel est )?(?:le |la |mon |ma )(dessert|plat|vin|entree|boisson|cocktail|pizza|burger)s?(?: de la carte)? qui (?:ne )?(?:part|se vend|marche|sort) (?:pas|le moins|mal)(?: bien| du tout)?$/,
+    (m) => `${m[1]} le moins vendu`,
+  ],
+  [
+    /^(?:donne moi |donner |quel est |montre moi |je veux |c est quoi )?(?:le |mon |les )?(?:chiffres?(?: d affaires)?|ca|ventes) (?:de|pour) (?:chaque|chacun de mes|chacun des|tous les|tous mes) (?:restaurants?|etablissements?|adresses?|sites?)$/,
+    "ca par restaurant",
+  ],
+  [
+    /^(?:mon |un |l |notre )?apprentie? (?:n est pas (?:venue?|allee?) (?:a l ecole|en cours|au cfa)|(?:seche|manque|rate) (?:l ecole|les cours|le cfa|ses cours)|(?:ne )?va (?:pas|plus) (?:a l ecole|en cours|au cfa))$/,
+    "un apprenti absent au cfa",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:prendre|embaucher|faire venir|faire travailler) (?:un |une |quelqu un )?(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|personne|employee?)? ?(?:pour|juste|que) (?:juste )?(?:une seule |un seul |une |un )(?:soiree?|soir|journee|jour|service|week end)$/,
+    "embaucher un extra pour un soir",
+  ],
+  [
+    /^(?:j ai|on a|nous avons) besoin de (\d[\d ]*) ?(?:€|euros?)(?: (?:pour|de) .{2,40})?$/,
+    (m) => `est ce que je peux depenser ${m[1]!.replace(/ /g, "")} €`,
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut) (?:re)?(?:utiliser|garder|servir) (?:l |mon |la meme )huile (?:de friture |de la friteuse )?combien de (?:fois|jours|temps|services)|combien de (?:fois|jours|temps|services) (?:est ce que )?(?:je |on )(?:peux|peut) (?:re)?(?:utiliser|garder|servir) (?:l |mon |la meme )huile(?: de friture| de la friteuse)?)$/,
+    "combien de fois reutiliser l huile de friture",
+  ],
+  [
+    /^(?:passer|si je passe|si on passe) (?:un salarie |mes serveurs |l equipe |mon equipe )?(?:de 35 )?a 39 h(?:eures)? (?:(?:ca |cela )(?:me )?(?:coute|change|fait)(?: combien| quoi)?)(?: sur la paie| en plus)?$/,
+    "passer de 35 a 39 heures sur la paie",
+  ],
+  // Tour 163. « Je suis dans les temps pour la TVA ? » : la prochaine date, et non l'objectif de ventes.
+  [
+    /^(?:est ce que )?(?:je |on )(?:suis|est) (?:dans les temps|a l heure) (?:pour|avec|de|sur) (?:la |ma |le |l |les |mes )?(tva|urssaf|impots?|cfe|dsn)$/,
+    (m) => `c est quand la prochaine ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:licencier|virer|renvoyer|arreter|me separer d|me separer de) (?:un |une |quelqu un|un salarie|un serveur|une serveuse|un employe)?(?: ?(?:salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)))? ?(?:pendant|en|durant) (?:sa |la |l |une )?(?:periode d )?essai$/,
+    "arreter une periode d essai",
+  ],
+  [
+    /^(?:mes |les |nos |le |mon |un )?concurrents?(?: d en face| d a cote| du quartier)? (?:sont|est|vendent|vend|a|ont) (?:beaucoup |bien )?(?:moins chers?|des prix plus bas|casse les prix|cassent les prix|un prix plus bas)$|^(?:je suis |on est )(?:trop |plus )chers? (?:par rapport aux|que les|que mes) (?:autres|concurrents|voisins)$/,
+    "des concurrents moins chers",
+  ],
+  [
+    /^(?:combien (?:me )?(?:coute|coutera|couterait) |ca (?:me )?coute combien |quel est le cout d )(?:une |un |de fermer une |de fermer un )?(?:journee|jour)(?: de)? ?(?:fermee?|fermeture)$|^combien (?:je |on )perds? (?:si je ferme|en fermant|si on ferme) (?:une |un )(?:journee|jour)$/,
+    "ce que coute un jour de fermeture",
+  ],
+  // « Combien me coûte une tasse de café ? » : le calcul par portion, et non un prix au kilo.
+  [
+    /^(?:(?:le |la |les |l |mon |ma )[a-z]{3,} (?:me |nous )?(?:coute|revient)(?: a)? combien (?:la |le |l |par )(?:tasse|verre|part|assiette|portion)|combien (?:me |nous )?(?:coute|revient) (?:un |une |la )(?:tasse|verre|portion) (?:de |d )[a-z]{3,})$/,
+    "cout d une portion d un produit",
+  ],
+  // « Le café me coûte combien le kilo ? » : le prix d'achat du produit, et non d'un produit nommé « café me ».
+  [
+    /^(?:le |la |les |l |mon |ma )([a-z]{3,}) (?:me |nous )(?:coute|revient)(?: a)? combien (?:la |le |l |par )(?:unite|piece|kilo|kg|litre|bouteille)$/,
+    (m) => `prix du ${m[1]}`,
+  ],
+  // Tours 161 et 162. « Je veux augmenter mes serveurs de 5 % » : une hausse de salaires, pas des pistes de rentabilité.
+  [
+    /^(?:(?:et )?si |(?:je |on )?(?:veux|veut|voudrais|voudrait|aimerais|vais|va|pense|peux|peut) |est ce que (?:je |on )(?:peux|peut) )?(?:j |je |on )?augment(?:er?|e) (?:tous |toutes )?(?:mes |les |nos )(?:serveu(?:rs|ses)|cuisini(?:ers|eres)|salariee?s|employee?s|commis|plongeurs|barmans?|equipes?)(?: tous)? de (\d{1,2}(?:,\d+)?) ?(?:%|pour ?cents?)(?: ca me coute combien| ca coute combien)?$/,
+    (m) => `masse salariale du mois dernier augmentee de ${m[1]} %`,
+  ],
+  [
+    /^(?:(?:quels?|quel) jours? |quand )(?:est ce que )?(?:(?:je |on )(?:devrais|devrait|dois|doit) |(?:faut il|il faut) |dois je |vaut il mieux )?(?:me |nous |se )?(?:faire (?:ma |mes |la |les |une )?livr(?:aisons?|er)|recevoir|faire venir)(?: (?:de |du |le |les |la |des |en |mon |ma |mes ))?(?:poissons?|viandes?|legumes?|frais|produits frais)$/,
+    "choisir le jour de livraison du poisson",
+  ],
+  [
+    /^(?:comment |je veux |je voudrais |il faut )(?:mieux )?(?:fideliser|faire revenir|garder) (?:mes |les |nos |plus de |ma |la |des )(?:clients?|clientele)$/,
+    "fideliser les clients",
+  ],
+  [
+    /^(?:est ce que |est ce qu )?(?:un |une |mon |ma |mes |les |des |le |la |l )(?:serveu(?:r|rs|se|ses)|cuisini(?:er|ers|ere|eres)|salariee?s?|employee?s?|equipe|commis|plongeurs?|personnel)(?: qui)? (?:mange(?:nt)?|finit|finissent|prend|prennent|emporte(?:nt)?|peut manger|peuvent manger|peut prendre|peuvent prendre) (?:les |des |ses |leurs )?(?:restes?|invendus?|assiettes)(?: des (?:clients|tables|assiettes))?(?: (?:a la maison|chez (?:lui|elle|eux)))?(?: (?:c est |est ce )?(?:permis|autorise|legal|normal|interdit|grave|possible|je fais quoi))?$/,
+    "le personnel mange les restes",
+  ],
+  [
+    /^(?:.*(?<= |^)controles? (?:d |de l )?(?:hygiene|sanitaire)s? .*)?(?:ils |on |l inspecteur |la ddpp )(?:m |nous )?(?:ont |a |ai )?(?:mis|donne|classee?|notee?|attribue|eu) (?:un |une |la note |le niveau |en )?(?:[a-e]|a ameliorer|a corriger|satisfaisant|tres satisfaisant)$/,
+    "mon resultat de controle d hygiene",
+  ],
+  [
+    /^(?:c est quoi |que veut dire |ca veut dire quoi |que signifie )(?:un |le |la )?(?:resultat |niveau |note )?(?:d hygiene |du controle |alim ?confiance )?(?:a ameliorer|a corriger de maniere urgente|satisfaisant|tres satisfaisant)(?: (?:au |a l |pour le |apres le |apres un )?(?:controle|hygiene|controle d hygiene|controle sanitaire|alim ?confiance))?$/,
+    "mon resultat de controle d hygiene",
+  ],
+  // « J'ai fait trop de sauce tomate » : un plat préparé en trop, et non un effectif.
+  [
+    /^(?:j ai |on a |nous avons |le chef a |la cuisine a )(?:fait|prepare|cuit|cuisine|produit) (?:beaucoup |bien )?trop (?:de |d )(?!monde|bruit|factures?|erreurs?|heures?|chiffre|commandes?|achats?|stock|reductions?|remises?|degats?|pertes?|promos?)[a-z]{3,}(?: [a-z]{3,})?$|^(?:j ai |on a |nous avons )(?:beaucoup )?trop (?:prepare|cuisine|produit|cuit)$/,
+    "j ai fait trop de soupe",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:vais|va|allons|peux|peut) (?:l |y )?(?:atteindre|tenir|arriver a|depasser) (?:mon |notre |l |cet |le )objectif(?: (?:du mois|de ce mois|ce mois ci|ce mois))?$/,
+    "est ce que je vais atteindre mon objectif",
+  ],
   // Tour 160. « Mon chef crie sur les autres » : un problème d'équipe à régler.
   [
     /^(?:mon |ma |un |une |le |la )?(?:chef|cheffe|salariee?|employee?|serveu(?:r|se)|cuisini(?:er|ere)|second|manager|responsable|directeur) (?:crie|hurle|gueule|s enerve|insulte|humilie|parle mal|rabaisse)(?: (?:toujours|souvent|tout le temps|encore))?(?: (?:sur|a|contre|aux?|apres)?(?: ?(?:les|l|mes|ses|le|la|des))? ?(?:autres|equipe|collegues|salaries|serveurs|serveuses|commis|apprentis?|tout le monde))?$/,
@@ -2487,7 +2582,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "une table arrive en retard a sa reservation",
   ],
   [
-    /^(?:(?:on|la cuisine|le serveur|la serveuse|un serveur|j|nous) (?:a |ai |avons )?(?:oublie|perdu) (?:la |une |de lancer la |d envoyer la )?commande(?: (?:d une|de la|d un) (?:table|client))?|(?:la |une )commande (?:d une|de la) table (?:a ete )?(?:oubliee|perdue))$/,
+    /^(?:(?:on|la cuisine|le serveur|la serveuse|un serveur|j|nous) (?:a |ai |avons )?(?:oublie|perdu) (?:la |une |de lancer la |d envoyer la )?commande(?: (?:d une|de la|d un) (?:table(?: \d{1,3})?|client))?|(?:la |une )commande (?:d une|de la) table(?: \d{1,3})? (?:a ete )?(?:oubliee|perdue))$/,
     "la commande d une table a ete oubliee",
   ],
   [
@@ -2495,6 +2590,10 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "par ou commencer pour vendre le restaurant",
   ],
   // Tour 159. « Les salaires me coûtent combien par mois ? » : la charge, et non un produit du catalogue.
+  [
+    /^(?:la |ma )?masse salariale (?:me |nous )(?:coute|revient)(?: a)? combien( par (?:mois|an|semaine|jour)| ce mois(?: ci)?| cette annee| le mois dernier)?$/,
+    (m: RegExpExecArray) => `combien me coutent les salaires${m[1] ?? ""}`,
+  ],
   [
     /^((?:les |mes |le |mon |la |ma |l )[a-z]+) (?:me |nous )(?:coutent?|reviennent|revient)(?: a)? combien((?: (?:par (?:mois|an|semaine|jour)|ce mois(?: ci)?|cette annee|le mois dernier|en [a-z]+))?)$/,
     (m: RegExpExecArray) => `combien me ${/^(?:les|mes) /.test(m[1]!) ? "coutent" : "coute"} ${m[1]}${m[2]}`,
