@@ -7,9 +7,6 @@
 - [x] v0.3442.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 - [x] v0.3443.0 (29/12/2026) : audit 360°, chantier 11, tours 157 à 160 : iPhone couché, plus rien sous l'encoche (C11-199) ; v0.3417 comparée à la v0.3255, rien de cassé.
 - [x] **v0.3450.0** (29/12/2026) : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).
-- [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
-- [x] **v0.3431.0** (29/12/2026) : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
-- [x] v0.3442.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 - [x] **v0.3419.0** (29/12/2026) : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 - [x] v0.3417.1 (29/12/2026) : au téléphone, plus de phrase, de trait ni de vide au-dessus de l'en-tête (demande de Jonas, C11-197).
 - [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
@@ -151,7 +148,6 @@
 - [x] v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
 - [x] v0.3444.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 254 à 257. Accident déclaré plus redemandé (C06-460), période sans effet retirée (C06-461), coups de feu et questions de cuisine dans IA.LTAIR (C06-462 à C06-466).
 - [x] v0.3453.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 258 à 260. Factures et devis de réparation : vraie date (C06-467), facture sans TVA (C06-468), numéro, remise et montant dû (C06-469), devis pris pour une facture (C06-470), date introuvable dite (C06-471).
-- [x] v0.27800.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 254 à 257. Accident déclaré plus redemandé (C06-460), période sans effet retirée (C06-461), coups de feu et questions de cuisine dans IA.LTAIR (C06-462 à C06-466).
 - [x] v0.3435.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 249 à 253. Réponses de sécurité d'IA.LTAIR (C06-449 à C06-456), pannes vues par l'équipe (C06-457), jours de passage remplacés (C06-458), appareil HS dans un rapport (C06-459).
 - [x] v0.3434.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 244 à 248. Étapes d'une panne (C06-444), facture à zéro (C06-445), lignes plus courtes (C06-446), réparateur écrit de deux façons (C06-447), lecture des rapports (C06-448).
 - [x] v0.3415.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 229 à 233. Résultat d'un contrôle : deux personnes à la fois (C06-429), réponse d'IA.LTAIR (C06-430), documents libres (C06-431), alarme (C06-432), constats courants d'un rapport (C06-433).
