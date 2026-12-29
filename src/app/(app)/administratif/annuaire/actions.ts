@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/administratif/administratif-annuaire";
 import { DirectoryError } from "@/lib/structure/company-directory";
 import { DomainError } from "@/lib/errors";
+import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm, asText } from "@/lib/web/action-args";
 
@@ -66,13 +67,22 @@ export async function saveContactAction(_p: FormState, f: FormData): Promise<For
 export async function archiveContactAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("compliance.manage");
+  let served: string[];
   try {
-    await archiveContact(s.ctx, str(f, "id"));
+    served = (await archiveContact(s.ctx, str(f, "id"))).equipment;
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/administratif", "layout");
-  return { status: "success", message: "Contact retiré de l'annuaire." };
+  const more = served.length - 3;
+  return {
+    status: "success",
+    message: `Contact retiré de l'annuaire.${
+      served.length
+        ? ` Il reste le dépanneur de ${served.slice(0, 3).join(", ")}${more > 0 ? ` et de ${pluriel(more, "autre équipement", "autres équipements")}` : ""} : changez-le dans Pannes et entretien.`
+        : ""
+    }`,
+  };
 }
 
 export async function restoreContactAction(_p: FormState, f: FormData): Promise<FormState> {
