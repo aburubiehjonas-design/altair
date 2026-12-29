@@ -12,6 +12,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { StaffSearch, nomCherche, parNomSimple } from "../../pointeuse/staff-search";
 import { RhShell, pickEstablishment } from "../rh-shell";
 
 export const metadata: Metadata = { title: "RH · Congés payés" };
@@ -34,6 +35,8 @@ export default async function RhLeavePage({
   const choices = cpMonthChoices(today);
   const month = typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : cur;
   const { lines, unit } = await cpMonthly(s.ctx, est.id, month, today);
+  const cherche = nomCherche(sp.q);
+  const vus = parNomSimple(lines, cherche);
   const when = month < cur ? "past" : month === cur ? "current" : "future";
   const label = monthShort(month);
   const pEnd = lines[0]?.row.periodEnd;
@@ -50,7 +53,7 @@ export default async function RhLeavePage({
         {[...new Set([...choices, month])].sort().map((m) => (
           <Link
             key={m}
-            href={`/rh/conges?e=${est.id}&mois=${m}`}
+            href={`/rh/conges?e=${est.id}&mois=${m}${cherche ? `&q=${encodeURIComponent(cherche)}` : ""}`}
             scroll={false}
             aria-current={m === month ? "page" : undefined}
             className={cn(
@@ -72,7 +75,14 @@ export default async function RhLeavePage({
         {!lines.length ? (
           <p className="text-sm text-muted">Aucun salarié avec des congés payés sur ce mois.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="space-y-3 overflow-x-auto">
+            <StaffSearch
+              action="/rh/conges"
+              keep={{ e: est.id, mois: month }}
+              q={cherche}
+              total={lines.length}
+              found={vus.length}
+            />
             <PhoneTable className={tableClass} data-cp-table>
               <thead>
                 <tr>
@@ -86,7 +96,7 @@ export default async function RhLeavePage({
                 </tr>
               </thead>
               <tbody>
-                {lines.map((l) => (
+                {vus.map((l) => (
                   <tr key={l.id} data-cp-row={l.name}>
                     <td>
                       <Link href={`/equipe/conges/${l.id}`} className="font-medium hover:underline">

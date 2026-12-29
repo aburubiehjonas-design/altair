@@ -22,6 +22,8 @@ export interface PayrollDayInput {
   contractWeeklyMinutes: number | null;
   /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
   flatRate?: boolean;
+  /** Stagiaire : part du taux soumise aux cotisations ; sa présence dit aussi « pas de congés payés » (C02-311). */
+  internCharged?: string;
 }
 
 export interface ChargeRateVersion {
@@ -109,6 +111,8 @@ export interface PayrollBonusInput {
   date: string;
   amountGross: string;
   kind?: "prime" | "repas";
+  /** Prime d'un stagiaire : aucun congé payé provisionné (C02-314). */
+  intern?: boolean;
 }
 
 /** Provision de congés payés (FIN-011) : règle du dixième, 10 % de la rémunération brute de la période. */
@@ -154,7 +158,7 @@ export interface PayrollEstimateInput {
 export const PAYROLL_ESTIMATE_DISCLAIMER =
   "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
 export const PAYROLL_NOT_INCLUDED =
-  "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).";
+  "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).";
 export const PAYROLL_SOURCES = [
   "Shifts validés, pointages et planning publié — module ALTAIR Équipe",
   "Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe",
@@ -270,6 +274,9 @@ export const dayGross = (rate: string, minutes: number): D => {
   toDecimal(rate, "taux horaire");
   return grossByKey(`${rate}|${minutes}`);
 };
+/** Gratification d'un stagiaire : cotisations sur la seule part au-dessus de la franchise. */
+export const internLoaded = (rate: string, charged: string, minutes: number, pct: string): D =>
+  dayGross(rate, minutes).plus(dayGross(charged, minutes).times(chargeFactor(pct).minus(1)));
 export const dayLoaded = (rate: string, minutes: number, pct: string): D => {
   chargeFactor(pct);
   return loadedByKey(`${rate}|${minutes}|${pct}`);

@@ -17,15 +17,19 @@ const okOf = (query: string) => {
   const q = new URLSearchParams(query);
   return q.has("ok") ? `${q.get("ok")}:${q.get("n") ?? ""}` : null;
 };
+type Note = { path: string; y: number; t: number };
+/** Position notée à l'envoi d'un filtre : reprise sur la même page, sauf si l'adresse vise un endroit « #… » (C02-312). */
+export const aReprendre = (n: Note, ici: { pathname: string; hash: string }, now: number) =>
+  !ici.hash && n.path === ici.pathname && now - n.t < 15000 && n.y > 0;
 export function KeepScroll() {
   const path = usePathname();
   const query = useSearchParams().toString();
   const at = useRef({ path, query, y: 0, pages: null as string | null });
   useEffect(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { path: string; y: number; t: number } | null;
+      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Note | null;
       sessionStorage.removeItem(KEY);
-      if (saved && saved.path === window.location.pathname && Date.now() - saved.t < 15000 && saved.y > 0) {
+      if (saved && aReprendre(saved, window.location, Date.now())) {
         requestAnimationFrame(() => window.scrollTo({ top: saved.y, behavior: "instant" as ScrollBehavior }));
       }
     } catch {

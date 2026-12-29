@@ -1,3 +1,4 @@
+import { nomCherche } from "../../pointeuse/staff-search";
 import "@/components/ui/phone-cards.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -52,7 +53,7 @@ export default async function RhMonthClosePage({
       </p>
 
       <AVerifier m={m} />
-      <Variables m={m} />
+      <Variables m={m} cherche={nomCherche(sp.q)} />
       <Verrou m={m} />
       <Envoi m={m} />
       {m.last && <ModifieDepuis m={m} />}

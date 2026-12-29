@@ -50,6 +50,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.3467.0 (audit 360°, chantier 20, tour 126) : AltairPDF, « PDF en Excel » et « PDF en Word » gardent les colonnes d'un relevé d'une page à l'autre et les lignes d'un tableau serré (CA20-287 à CA20-291)
 - [x] v0.3433.0 (audit 360°, chantier 20, tour 125) : AltairPDF, « Modifier » déplace une image sans rien cacher et propose celles écrites dans la page ; « Caviarder » masque un nom à la main très mal lu (CA20-282 à CA20-286)
 - [x] v0.3407.0 (audit 360°, chantier 20, tour 124) : AltairPDF, « Excel en PDF » refait les totaux d'un modèle rempli par un autre logiciel, ou dit qu'ils datent (CA20-280, CA20-281)
 - [x] v0.3381.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
@@ -681,6 +682,7 @@
 - [x] Audit 360° chantier 07, tours 161-162 (v0.3418) : textes et noms des réglages, langue des actualités sans effet, enregistrements au même instant (C07-256 à C07-261).
 - [x] Audit 360° chantier 07, tours 163-164 (v0.3437) : pages des réglages au téléphone, étapes de suppression, anciennes notifications reconnues (C07-262 à C07-267).
 - [x] Audit 360° chantier 07, tours 165-168 (v0.3452.0) : réglages changés sans toucher au passé, 2e restaurant réglé en un geste, notifications par rôle (C07-268 à C07-275).
+- [x] Audit 360° chantier 07, tours 169-170 (v0.3469.0) : droits poussés à bout, ancienne valeur d'un réglage lisible et remise depuis le journal (C07-276 à C07-278).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

@@ -26,6 +26,7 @@ import {
   type AssetCategory,
   type Financing,
 } from "@/lib/admin/assets";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -165,6 +166,9 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
   }
   try {
     return await dbx.transaction(async (tx) => {
+      // Tenu et relu (C12-374) : supprimé à l'instant, il donnait « Erreur technique ».
+      if (d.supplierId && !(await tenirFournisseurUnchecked(tx, ctx.organizationId, d.supplierId, true)))
+        throw new AssetError("Fournisseur introuvable.", { code: "introuvable" });
       const [row] = await tx
         .insert(schema.fixedAssets)
         .values({

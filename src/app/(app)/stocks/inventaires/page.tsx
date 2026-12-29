@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
-import { listInventories, listItems } from "@/lib/services/purchasing/stock";
+import { countItems, listInventories } from "@/lib/services/purchasing/stock";
 import { ModalButton } from "@/components/ui/modal-button";
 import { valuationLabel } from "@/lib/finance";
 import { serviceDay } from "@/lib/team/clock";
@@ -39,8 +39,10 @@ export default async function StocksPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const [inventories, products] = await Promise.all([listInventories(s.ctx, scope.establishmentIds), listItems(s.ctx)]);
-  const totalItems = products.length;
+  const [inventories, totalItems] = await Promise.all([
+    listInventories(s.ctx, scope.establishmentIds),
+    countItems(s.ctx),
+  ]);
   const validated = inventories.filter((i) => i.inv.status === "validated");
   const canManage = hasPermission(s.ctx, "stock.manage");
   const etat = sp.etat === "brouillons" || sp.etat === "termines" ? sp.etat : "";

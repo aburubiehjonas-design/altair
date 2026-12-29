@@ -7,7 +7,7 @@
  */
 import { pushTo } from "@/lib/cache/memo";
 import type { Raster } from "./page-raster";
-import { numeric, toRows, type Grid, type GridCell, type GridRow, type PlacedWord, type Row } from "./rows";
+import { dated, numeric, toRows, type Grid, type GridCell, type GridRow, type PlacedWord, type Row } from "./rows";
 
 /** Trait droit : `at` sa position, de `from` à `to` le long de l'autre axe. */
 export type Rule = { at: number; from: number; to: number };
@@ -128,7 +128,10 @@ function join(rules: Rule[], r: Rule) {
   if (rules.length > MOST_RULES) return;
   const same = rules.find((k) => Math.abs(k.at - r.at) <= NEAR && k.from <= r.to + NEAR && r.from <= k.to + NEAR);
   if (!same) return void rules.push(r);
-  same.at = (same.at + r.at) / 2;
+  // Des hauts de lettres serrés contre le trait ne le déplacent pas : il finissait au milieu du texte, et disparaissait.
+  const [long, piece] = [same.to - same.from, r.to - r.from];
+  if (piece > 4 * long) same.at = r.at;
+  else if (long <= 4 * piece || r.from < same.from || r.to > same.to) same.at = (same.at + r.at) / 2;
   same.from = Math.min(same.from, r.from);
   same.to = Math.max(same.to, r.to);
 }
@@ -198,7 +201,8 @@ export function ruledTables(words: PlacedWord[], rules: Rules): Grid[] {
     words
       .filter((w) => r.at > w.x0 + 0.15 * (w.y1 - w.y0) && r.at < w.x1 && w.y1 > r.from && w.y0 < r.to)
       .reduce((s, w) => s + Math.min(w.y1, r.to) - Math.max(w.y0, r.from), 0) >
-    0.7 * (r.to - r.from);
+    // Une parenthèse dépasse la hauteur de son mot : à peine plus haut que lui, le trait est une lettre.
+    (r.to - r.from < 1.3 * tall ? 0.5 : 0.7) * (r.to - r.from);
   // Hauts de chiffres serrés (« 577 ») : un morceau qui longe le haut des mots et s'arrête dans l'un d'eux, loin d'un trait
   // vertical. Le bord d'une case, lui, va jusqu'au trait ou dépasse le texte.
   const tops = (r: Rule) => {
@@ -320,10 +324,11 @@ function fill(words: PlacedWord[], g: Rules, xs: number[], ys: number[], near: n
 const rowText = (l: Row) => l.cells.map((c) => c.text).join(" ");
 const rowWords = (l: Row) => l.cells.flatMap((c) => c.words);
 
-/** Plusieurs lignes d'articles entre deux traits : au moins deux colonnes empilées, dont une de nombres. */
+/** Plusieurs lignes d'articles entre deux traits : au moins deux colonnes empilées, dont une de nombres ou de dates. */
 function unstack(row: GridRow, linesOf: (c: GridCell) => Row[], near: number): GridRow[] {
   const stacked = row.cells.map(linesOf).filter((l) => l.length > 1);
-  if (stacked.length < 2 || !stacked.some((l) => l.filter((x) => numeric(rowText(x))).length > 1)) return [row];
+  if (stacked.length < 2 || !stacked.some((l) => l.filter((x) => numeric(rowText(x)) || dated(rowText(x))).length > 1))
+    return [row];
   const starts: number[] = [];
   const all = row.cells.flatMap((c) => linesOf(c).map((l) => ({ c, l, y: (l.y0 + l.y1) / 2, at: 0 })));
   for (const x of all.sort((a, b) => a.y - b.y)) {

@@ -367,6 +367,13 @@ const MANAGER: readonly Notice[] = [
     from: `${S}team/mineur-tard.ts`,
   },
   {
+    titles: ["Les heures pointées … ne vont plus au planning"],
+    label: "Report des heures pointées arrêté",
+    text: "La personne qui avait activé le report du matin n'a plus les droits. Dans les réglages de la borne, touchez « Reprendre à mon nom » : les journées manquantes partent au planning.",
+    guide: "reporter-les-heures-pointees",
+    from: `${S}team/report-pointages.ts`,
+  },
+  {
     titles: ["indique … son départ", "indique … sa reprise après la pause"],
     label: "Un salarié indique son heure",
     text: "Il avait oublié de pointer et vous donne l'heure lui-même. Si elle est juste, ouvrez la notification et ajoutez-la : rien ne compte sans vous.",

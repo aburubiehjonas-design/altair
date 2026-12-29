@@ -1,4 +1,4 @@
-import { ordreNom } from "@/lib/db/contient";
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, eq, ne, isNull, sql, asc, inArray, gt, gte, lte, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { empreinteDe, LectureGardee } from "@/lib/cache/empreinte";
@@ -353,8 +353,8 @@ async function trackedItems(org: string, scope: readonly string[] | null, dbx: D
     from ordre a
     join purchase_items i on i.id = a.item_id and i.organization_id = ${org} and i.archived_at is null
     where a.pos = 1
-    order by ${ordreNom(sql`i.name`)}`);
-  return r.rows.map((x) => ({
+    order by i.name`);
+  return rangerParNom(r.rows, (x) => x.name).map((x) => ({
     itemId: x.item_id,
     name: x.name,
     unit: x.unit,

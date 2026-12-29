@@ -67,6 +67,100 @@ function inkEnd(w: PlacedWord): number {
   return w.x0 + ((w.x1 - w.x0) * ink) / w.text.length;
 }
 
+/** Date entière, avec ou sans année : « 01/03 », « 01.03.26 ». */
+export const dated = (s: string) => /^\d{1,2}([./-])\d{1,2}(?:\1\d{2}(?:\d{2})?)?$/.test(s) && !/^\d\.\d/.test(s);
+/** Blanc, en part de la hauteur, qui sépare deux cases. */
+const APART = 0.7;
+
+/**
+ * Colonne serrée contre la précédente (« ENTREPRISES 01/03 », « 12 pièce ») : une date, ou un mot après un nombre, commence
+ * une case quand d'autres, écrits au même endroit, sont bien détachés. Une date citée dans un libellé n'a pas cette place.
+ */
+function tightColumn(lines: PlacedWord[][]): (w: PlacedWord, before: string) => boolean {
+  const seen = new Map<number, { all: number; apart: number; tight: number; titled: boolean }>();
+  const starts = (w: PlacedWord, before: string) => dated(w.text) || (numeric(before) && /^\p{L}/u.test(w.text));
+  const loose = (line: PlacedWord[], i: number) => line[i]!.x0 - line[i - 1]!.x1 > 1.5 * APART * height(line[i]!);
+  for (const line of lines) {
+    // Titres de colonnes : sans chiffre, trois au moins, détachés. Ils disent où commence chaque colonne.
+    const titles = !line.some((w) => /\d/.test(w.text)) && line.filter((_, i) => i && loose(line, i)).length > 1;
+    line.forEach((w, i) => {
+      if (!i) return;
+      const apart = loose(line, i);
+      for (const d of [-1, 0, 1]) {
+        const at = Math.round(w.x0) + d;
+        const n = seen.get(at) ?? { all: 0, apart: 0, tight: 0, titled: false };
+        n.all++;
+        if (apart) n.apart++;
+        else if (starts(w, line[i - 1]!.text)) n.tight++;
+        n.titled ||= apart && titles;
+        seen.set(at, n);
+      }
+    });
+  }
+  return (w, before) => {
+    if (!starts(w, before)) return false;
+    const n = seen.get(Math.round(w.x0));
+    return !!n && n.all >= 3 && (dated(w.text) || n.tight >= 3) && (n.titled || n.apart >= 0.2 * n.all);
+  };
+}
+
+/** Largeur d'un signe d'un mot. */
+const pitchOf = (w: PlacedWord) => (w.x1 - w.x0) / w.text.length;
+const close = (a: number, b: number, part: number) => Math.abs(a - b) <= part * b;
+
+/**
+ * Police à chasse fixe (Courier) : chaque signe y a la même largeur, espace comprise, et une simple espace y est plus large
+ * que dans les autres polices. Rend, pour chaque hauteur de texte, la largeur d'un signe.
+ */
+function fixedPitches(words: PlacedWord[]): { tall: number; pitch: number }[] {
+  const groups = new Map<number, PlacedWord[]>();
+  for (const w of words) {
+    if (w.text.length < 3 || !/\p{L}{2}/u.test(w.text)) continue;
+    const key = Math.round(height(w) * 10);
+    const g = groups.get(key);
+    if (!g) groups.set(key, [w]);
+    else if (g.length < 400) g.push(w);
+  }
+  return [...groups.values()].flatMap((g) => {
+    if (g.length < 3) return [];
+    const pitch = pitchOf(g[g.length >> 1]!);
+    const same = g.filter((w) => close(pitchOf(w), pitch, 0.01)).length;
+    return same >= 3 && same >= 0.9 * g.length ? [{ tall: height(g[0]!), pitch }] : [];
+  });
+}
+
+/** « 1 » puis « 234,56 » : l'écriture d'un seul montant. */
+const thousands = (a: string, b: string) => /^[-−]?\d{1,3}$/.test(a) && /^\d{3}(?:[.,]\d{1,2})?$/.test(b);
+
+/**
+ * Mots séparés par une seule espace d'une police à chasse fixe. « 1 » et « 234,56 » n'y sont un seul montant que si aucune
+ * autre ligne n'a de nombre seul fini au même endroit : ce serait une colonne de quantités.
+ */
+function fixedSpaces(words: PlacedWord[], lines: PlacedWord[][]): (a: PlacedWord, b: PlacedWord) => boolean {
+  // Une page réelle n'a que quelques tailles de texte ; chaque mot leur est comparé.
+  const fixed = fixedPitches(words).slice(0, 40);
+  if (!fixed.length) return () => false;
+  const pitch = (w: PlacedWord) =>
+    fixed.find((f) => close(height(w), f.tall, 0.12) && close(pitchOf(w), f.pitch, 0.015))?.pitch;
+  const follows = (a: PlacedWord, b: PlacedWord | undefined) => {
+    const p = b && pitch(b);
+    return !!p && !!pitch(a) && close(b.x0 - a.x1, p, 0.1);
+  };
+  const alone = new Set<number>();
+  for (const line of lines)
+    line.forEach((a, i) => {
+      const b = line[i + 1];
+      if (/^[-−]?\d{1,3}$/.test(a.text) && !(b && thousands(a.text, b.text) && follows(a, b)))
+        for (const d of [-1, 0, 1]) alone.add(Math.round(a.x1) + d);
+    });
+  // Deux chiffres face à face (« 29-Apr-2016 10:02 ») : sans autre indice, deux colonnes.
+  return (a, b) =>
+    follows(a, b) &&
+    (!/\d$/.test(a.text) ||
+      !/^[\d.,:/-]+$/.test(b.text) ||
+      (thousands(a.text, b.text) && !alone.has(Math.round(a.x1))));
+}
+
 /** Mots regroupés en lignes (même hauteur sur la page), puis en cases (mots séparés par une simple espace). */
 export function toRows(words: PlacedWord[]): Row[] {
   const lines: PlacedWord[][] = [];
@@ -77,18 +171,21 @@ export function toRows(words: PlacedWord[]): Row[] {
     if (line && ref && Math.abs(mid - (ref.y0 + ref.y1) / 2) < 0.5 * Math.min(height(ref), height(w))) line.push(w);
     else lines.push([w]);
   }
+  for (const line of lines) line.sort((a, b) => a.x0 - b.x0);
+  const spaced = fixedSpaces(words, lines);
+  const opens = tightColumn(lines);
   return lines.map((line) => {
     const cells: Cell[] = [];
     let last = "";
     let ink = 0;
-    for (const w of line.sort((a, b) => a.x0 - b.x0)) {
+    for (const w of line) {
       const cell = cells.at(-1);
       // Deux nombres voisins (« 3 » et « 150,00 ») ne se rejoignent que s'ils se touchent presque : jamais « 3 150,00 »
       // fabriqué à partir de deux colonnes.
-      const max = height(w) * (numeric(last) && numeric(w.text) ? 0.4 : 0.7);
+      const max = height(w) * (numeric(last) && numeric(w.text) ? 0.4 : APART);
       const led = cell && numeric(w.text) && LEADERS.test(cell.text.slice(-12));
       if (led) cell.x1 = Math.max(cell.x0, ink);
-      if (cell && !w.opens && !led && w.x0 - cell.x1 < max) {
+      if (cell && !w.opens && !led && !opens(w, last) && (w.x0 - cell.x1 < max || spaced(cell.words.at(-1)!, w))) {
         cell.text += ` ${w.text}`;
         cell.x1 = Math.max(cell.x1, w.x1);
         cell.words.push(w);

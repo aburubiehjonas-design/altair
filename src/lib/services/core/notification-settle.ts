@@ -552,6 +552,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   // Heure dite par le salarié (tours 125 et 135) : pointage ajouté ce jour-là, ou plus rien à compléter.
   { kinds: ["depart_indique", "mineur_tard"], open: toldStillMissing("in", "out") },
   { kinds: ["reprise_indiquee"], open: toldStillMissing("break_start", "break_end") },
+  {
+    // Report du matin repris par quelqu'un ou coupé depuis (tour 29) : plus rien à faire.
+    kinds: ["report_pointages_arrete"],
+    open: sql`select 1 from ${schema.clockQrSettings} x where x.organization_id = ${N}.organization_id and x.auto_apply
+      and ${HREF} like '%e=' || x.establishment_id::text || '%' and not exists (select 1 from ${schema.auditLog} a
+        where a.organization_id = x.organization_id and a.entity_type = 'establishment'
+          and a.entity_id = x.establishment_id::text and a.action = 'clock.auto_report' and a.created_at > ${N}.created_at)`,
+  },
 ];
 
 /**

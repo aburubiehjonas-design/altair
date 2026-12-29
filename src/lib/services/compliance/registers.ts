@@ -15,6 +15,7 @@ import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { topicOf, WORKS_TOPIC, isNamedTopic, proposedNextDue, topicKey } from "@/lib/admin/registers";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -87,6 +88,9 @@ export async function addRegisterEntry(
   const far = yearTooFar(d.performedOn, d.nextDueOn);
   if (far) throw new RegisterError(far);
   return dbx.transaction(async (tx) => {
+    // Tenu et relu (C12-374) : supprimé à l'instant, il donnait « Erreur technique ».
+    if (d.supplierId && !(await tenirFournisseurUnchecked(tx, ctx.organizationId, d.supplierId, true)))
+      throw new RegisterError("Fournisseur introuvable.", { code: "introuvable" });
     if (d.kind === "controle") {
       const done = await completeReport(ctx, d, topic.label, tx, sourceRef);
       if (done) return done;
