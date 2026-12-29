@@ -7,7 +7,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { topicOf } from "@/lib/admin/registers";
+import { topicOf, WORKS_TOPIC } from "@/lib/admin/registers";
 import { deviceLabel } from "@/lib/admin/safety";
 import { PIECES, pieceLabel } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
@@ -30,6 +30,7 @@ import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, notedControls, registerOverdue } from "./administratif-registre";
 import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
+import { worksToNote } from "./administratif-fermetures";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { siteAnswers, type SiteAnswers } from "./administratif-site";
@@ -229,7 +230,7 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site, works] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
@@ -239,6 +240,7 @@ async function remindersOf(
     o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     notedControls(organizationId, establishmentId, today, dbx),
     siteAnswers(organizationId, establishmentId, dbx),
+    o.register ? worksToNote(organizationId, establishmentId, today, dbx) : null,
   ]);
   const out = oldControls(
     docs.filter(o.readable),
@@ -263,6 +265,16 @@ async function remindersOf(
       late: false,
       date: null,
       href: noteHref(establishmentId, x.topic),
+      action: "Noter",
+    });
+  if (works)
+    out.push({
+      key: "travaux",
+      label: "Travaux terminés : à noter au registre",
+      detail: `fermeture ${works.from === works.to ? `du ${fr(works.from)}` : `du ${fr(works.from)} au ${fr(works.to)}`}`,
+      late: false,
+      date: null,
+      href: noteHref(establishmentId, WORKS_TOPIC),
       action: "Noter",
     });
   // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.

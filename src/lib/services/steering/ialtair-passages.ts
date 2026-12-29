@@ -13,6 +13,8 @@ import { type Bloc } from "@/lib/ialtair/reponse";
 import { supplierVigilance } from "@/lib/services/administratif/administratif-remises";
 import { equipmentRegister } from "@/lib/services/compliance/maintenance";
 import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
+import { closureOn } from "@/lib/services/administratif/administratif-fermetures";
+import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { amountText, costAwaited } from "@/lib/services/compliance/maintenance-repairs-commun";
@@ -76,10 +78,13 @@ export async function passagesPrevus(
           parc.map((x) => x.equipment.id),
         ),
       ]);
+      const st = await reglagesJour(db, s.id);
       return [
         ...ouvertes.map((x) => ({ nom: x.equipmentName, pour: `Panne : ${x.title}`, le: reparations.get(x.id) })),
         ...parc.map((x) => ({ nom: x.equipment.name, pour: "Entretien", le: entretiens.get(x.equipment.id) })),
-      ].flatMap(({ nom, pour, le }) => (le ? [{ nom: nomme(sites, s.id, nom), pour, le }] : []));
+      ].flatMap(({ nom, pour, le }) =>
+        le ? [{ nom: nomme(sites, s.id, nom), pour, le, ferme: !!closureOn(st, le) }] : [],
+      );
     }),
   );
   const passages = lus
@@ -94,7 +99,7 @@ export async function passagesPrevus(
     titre: "Passages prévus",
     texte: [
       suivant
-        ? `Prochain passage ${dayWords(suivant.le)}, pour « ${suivant.nom} ».`
+        ? `Prochain passage ${dayWords(suivant.le)}, pour « ${suivant.nom} ».${suivant.ferme ? " Le restaurant est noté fermé ce jour-là : prévoyez quelqu'un pour ouvrir." : ""}`
         : "Aucun passage à venir n'est noté.",
       depasses
         ? `${pluriel(depasses, "passage prévu", "passages prévus")} à une date dépassée, sans intervention notée.`
@@ -104,7 +109,7 @@ export async function passagesPrevus(
       .join(" "),
     tableau: {
       colonnes: ["Équipement", "Pour", "Prévu le"],
-      lignes: passages.slice(0, LIGNES_MAX).map((p) => [p.nom, p.pour, fr(p.le)]),
+      lignes: passages.slice(0, LIGNES_MAX).map((p) => [p.nom, p.pour, p.ferme ? `${fr(p.le)}, fermé` : fr(p.le)]),
       ...suite(passages.length, "passages"),
     },
   };
