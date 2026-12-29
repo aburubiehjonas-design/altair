@@ -4,6 +4,7 @@
  * (v0.747). Ce sont les formations du salarié (employee_trainings), comme celle à l'hygiène tenue dans HACCP. Les noms sont
  * réservés à la gestion de la conformité ; les rappels et le registre en PDF ne donnent que des nombres.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -31,31 +32,34 @@ const sameAs = (r: { employeeId: string; category: string; title: string }) =>
   `${r.employeeId}|${r.category}${r.category === "securite" ? `|${cleNom(r.title) || r.title.trim()}` : ""}`;
 
 async function rowsOf(organizationId: string, establishmentId: string, dbx: DB) {
-  const rows = await dbx
-    .select({
-      id: T.id,
-      employeeId: T.employeeId,
-      firstName: E.firstName,
-      lastName: E.lastName,
-      category: T.category,
-      title: T.title,
-      provider: T.provider,
-      status: T.status,
-      doneOn: T.doneOn,
-      validUntil: T.validUntil,
-    })
-    .from(T)
-    .innerJoin(E, eq(E.id, T.employeeId))
-    .where(
-      and(
-        eq(T.organizationId, organizationId),
-        eq(E.establishmentId, establishmentId),
-        isNull(E.archivedAt),
-        inArray(T.category, CODES),
-        inArray(T.status, ["realisee", "annulee"]),
-      ),
-    )
-    .orderBy(desc(T.doneOn), desc(T.createdAt), asc(T.id));
+  // Rappels, secouristes, arrivées : quatorze lectures identiques sur un seul accueil (C06-418).
+  const rows = await parAffichage(dbx, ["formations sécurité", organizationId, establishmentId], async () =>
+    dbx
+      .select({
+        id: T.id,
+        employeeId: T.employeeId,
+        firstName: E.firstName,
+        lastName: E.lastName,
+        category: T.category,
+        title: T.title,
+        provider: T.provider,
+        status: T.status,
+        doneOn: T.doneOn,
+        validUntil: T.validUntil,
+      })
+      .from(T)
+      .innerJoin(E, eq(E.id, T.employeeId))
+      .where(
+        and(
+          eq(T.organizationId, organizationId),
+          eq(E.establishmentId, establishmentId),
+          isNull(E.archivedAt),
+          inArray(T.category, CODES),
+          inArray(T.status, ["realisee", "annulee"]),
+        ),
+      )
+      .orderBy(desc(T.doneOn), desc(T.createdAt), asc(T.id)),
+  );
   // Date de fin enregistrée avec une année mal tapée : le renouvellement connu prend sa place, sinon plus aucun rappel (C06-353).
   return rows.map((r) => {
     const usual =
@@ -81,12 +85,14 @@ function latest<R extends { employeeId: string; category: string; title: string;
  */
 export async function departedEmployees(organizationId: string, ids: readonly string[], today: string, dbx: DB) {
   const C = schema.employeeContracts;
-  const people = [...new Set(ids)];
+  const people = [...new Set(ids)].sort();
   if (!people.length) return new Map<string, string>();
-  const rows = await dbx
-    .select({ employeeId: C.employeeId, startDate: C.startDate, endDate: C.endDate, endReason: C.endReason })
-    .from(C)
-    .where(and(eq(C.organizationId, organizationId), inArray(C.employeeId, people)));
+  const rows = await parAffichage(dbx, ["contrats de", organizationId, ...people], async () =>
+    dbx
+      .select({ employeeId: C.employeeId, startDate: C.startDate, endDate: C.endDate, endReason: C.endReason })
+      .from(C)
+      .where(and(eq(C.organizationId, organizationId), inArray(C.employeeId, people))),
+  );
   return new Map(
     people.flatMap((id) => {
       const last = leftOn(

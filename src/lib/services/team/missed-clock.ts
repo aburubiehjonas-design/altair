@@ -13,7 +13,7 @@ import { aLieu } from "@/lib/format/lieu";
 import { and, asc, eq, gte, inArray, isNull, ne, not } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { awayAtStart, expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
-import { parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
+import { opensEarly, parisDate, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -28,8 +28,17 @@ export async function runMissedClockAlerts(
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<{ sent: number; establishments: number }> {
-  const day = serviceDay(now),
-    nowHHMM = parisHHMM(now);
+  const all = await alertsOf(serviceDay(now), now, dbx);
+  // Entre 3 h et 5 h, les services de ce matin aussi : 4 h 30 n'était rappelé que le lendemain, pour la veille (tour 18).
+  if (!opensEarly(parisHHMM(now))) return all;
+  const early = await alertsOf(parisDate(now), now, dbx);
+  return { sent: all.sent + early.sent, establishments: all.establishments + early.establishments };
+}
+
+/** Rappels de la journée `day`. */
+async function alertsOf(day: string, now: Date, dbx: DB): Promise<{ sent: number; establishments: number }> {
+  const nowHHMM = parisHHMM(now),
+    morning = opensEarly(nowHHMM) && parisDate(now) === day;
   const since = new Date(now.getTime() - 30 * 86_400_000);
   const shifts = await dbx
     .select({
@@ -57,7 +66,7 @@ export async function runMissedClockAlerts(
         not(awayAtStart()),
       ),
     );
-  const due = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM));
+  const due = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM, morning));
   if (!due.length) return { sent: 0, establishments: 0 };
   const ests = [...new Set(due.map((s) => s.est))];
   // Établissements qui se servent de la pointeuse.
@@ -90,7 +99,7 @@ export async function runMissedClockAlerts(
     last.set(r.e, { kind: r.kind as ClockKind, at: r.at });
   const missed = candidates.filter((s) => {
     const shift = { id: s.id, startTime: s.start, endTime: s.end, breakMinutes: 0 };
-    const status = kioskStatus({ shifts: [shift], last: last.get(s.employeeId!) ?? null, now });
+    const status = kioskStatus({ shifts: [shift], last: last.get(s.employeeId!) ?? null, now, day });
     return status === "en_retard" || status === "absent";
   });
   if (!missed.length) return { sent: 0, establishments: 0 };

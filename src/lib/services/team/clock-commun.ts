@@ -15,6 +15,7 @@ import {
   parisDate,
   parisHHMM,
   opensEarly,
+  startsSoon,
   forgottenDate,
   parisCandidates,
   CLOCK_KIND_LABEL,
@@ -95,13 +96,14 @@ export async function dayEvents(
     .orderBy(asc(schema.clockEvents.at));
 }
 
-/** Salarié prévu ce jour-là entre 3 h et 5 h du matin dans ce restaurant (boulangerie, petits déjeuners). */
+/** Salarié prévu ce jour-là entre 3 h et 5 h (boulangerie, petits déjeuners) ou dans les deux heures qui suivent `hhmm`. */
 export async function isOpener(
   ctx: AccessContext,
   establishmentId: string,
   employeeId: string,
   day: string,
   dbx: DB,
+  hhmm: string,
 ): Promise<boolean> {
   const S = schema.shifts;
   const rows = await dbx
@@ -115,7 +117,7 @@ export async function isOpener(
         eq(S.date, day),
       ),
     );
-  return rows.some((s) => opensEarly(s.startTime.slice(0, 5)));
+  return rows.some((s) => startsSoon(s.startTime, hhmm));
 }
 
 /** Journée de service d'un pointage de ce salarié (RH-05) : services de nuit et ouvertures avant 5 h. */
@@ -127,16 +129,27 @@ export async function punchDay(
   kind: ClockKind | null,
   dbx: DB,
 ): Promise<string> {
-  // Ouverture prévue entre 3 h et 5 h (tour 17) : la journée d'aujourd'hui, même si la personne ne travaillait pas la veille.
-  const today = parisDate(at);
-  if (kind === "in" && opensEarly(parisHHMM(at)) && (await isOpener(ctx, establishmentId, employeeId, today, dbx)))
-    return today;
+  return (await punchMoment(ctx, establishmentId, employeeId, at, kind, dbx)).day;
+}
+
+/** Comme `punchDay`, et si la personne ouvre ce matin (service prévu tôt, tours 17 et 18). */
+export async function punchMoment(
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+  at: Date,
+  kind: ClockKind | null,
+  dbx: DB,
+): Promise<{ day: string; opener: boolean }> {
+  const hhmm = parisHHMM(at);
+  const opener = opensEarly(hhmm) && (await isOpener(ctx, establishmentId, employeeId, parisDate(at), dbx, hhmm));
   const ev = await dayEvents(ctx, establishmentId, punchDayCandidates(at), dbx, employeeId);
-  return resolvePunchDay(at, kind, (d) => {
+  const lastOf = (d: string) => {
     const mine = ev.filter((x) => x.day === d && x.at.getTime() <= at.getTime());
     const l = mine[mine.length - 1];
     return l ? { kind: l.kind as ClockKind, at: l.at } : null;
-  });
+  };
+  return { day: resolvePunchDay(at, kind, lastOf, opener), opener };
 }
 
 export const punchSchema = z.object({

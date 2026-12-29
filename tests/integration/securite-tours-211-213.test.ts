@@ -128,7 +128,7 @@ it("C06-411 : l'affiche d'incendie et les actions d'un restaurant ne comptent pl
 
 it("C06-413 : la personne mutée est à former aux lieux, même déjà formée ailleurs", async () => {
   const list = async (est: string) => (await safetyArrivals(A.ctx.organizationId, est, T, db)).untrained;
-  expect(await list(gare)).toEqual([{ id: noa, name: "Noa Fictif", on: T, moved: true }]);
+  expect(await list(gare)).toEqual([{ id: noa, name: "Noa Fictif", on: T, moved: true, from: null }]);
   expect(await point(gare, "arrivee-formation")).not.toBeNull();
   await train(gare, noa, "accueil", T);
   expect(await list(gare)).toEqual([]);

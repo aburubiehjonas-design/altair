@@ -20,6 +20,12 @@ export const MESSAGE_MUET = versionMuette(MESSAGE_COUPURE);
  */
 export const serveurMuet = (e: unknown): boolean =>
   e instanceof Error && !("digest" in e) && /^An unexpected response was received from the server\.?$/i.test(e.message);
+/**
+ * ALTAIR a répondu par une vraie panne (sa base ne répond plus, par exemple) : Next donne alors un `digest` en chiffres. Une
+ * redirection (`NEXT_…`) ou un refus d'accès (`ALTAIR_REFUS_…`) n'en est pas une (appli HACCP, tour 218).
+ */
+export const serveurEnPanne = (e: unknown): boolean =>
+  /^\d+(@|$)/.test(String((e as { digest?: unknown } | null)?.digest ?? ""));
 /** Le bon texte pour cette erreur : `texte` (« Pas de connexion… ») tel quel, ou sa version « ALTAIR n'a pas répondu ». */
 export const selonPanne = (e: unknown, texte: string) => (serveurMuet(e) ? versionMuette(texte) : texte);
 

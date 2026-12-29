@@ -4,6 +4,7 @@
  * L'appelant a vérifié les droits.
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { schema, type DB } from "@/lib/db/pool";
 import { cleNom } from "@/lib/format/sans-accent";
 import { employeeTransfers } from "@/lib/services/team/employee-homes";
@@ -17,7 +18,13 @@ const E = schema.employees;
  * Salariés mutés d'ici vers un autre restaurant du même compte, avec leur premier jour là-bas (C06-411, C06-412). Leur fiche
  * reste active : la sécurité d'ici les croyait toujours présents. Encore prévu ici au planning, un salarié n'est pas parti.
  */
-export async function movedAway(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+export const movedAway = (organizationId: string, establishmentId: string, today: string, dbx: DB) =>
+  // Demandé par trois rappels de la même page (C06-418).
+  parAffichage(dbx, ["mutés d'ici", organizationId, establishmentId, today], () =>
+    readMovedAway(organizationId, establishmentId, today, dbx),
+  );
+
+async function readMovedAway(organizationId: string, establishmentId: string, today: string, dbx: DB) {
   const S = schema.shifts;
   const out = new Map(
     (await employeeTransfers(organizationId, dbx))
@@ -59,10 +66,12 @@ export async function goneIn(
   const out = new Map<string, string>();
   const wanted = [...new Set(texts.flatMap((t) => (t?.trim() ? [t] : [])))];
   if (!wanted.length) return out;
-  const people = await dbx
-    .select({ id: E.id, first: E.firstName, last: E.lastName, archivedAt: E.archivedAt })
-    .from(E)
-    .where(and(eq(E.organizationId, organizationId), isNull(E.anonymizedAt)));
+  const people = await parAffichage(dbx, ["noms des salariés", organizationId], async () =>
+    dbx
+      .select({ id: E.id, first: E.firstName, last: E.lastName, archivedAt: E.archivedAt })
+      .from(E)
+      .where(and(eq(E.organizationId, organizationId), isNull(E.anonymizedAt))),
+  );
   const cited = (text: string, name: string) => !!name && ` ${cleNom(text)} `.includes(` ${cleNom(name)} `);
   const names = (p: (typeof people)[number]) => [`${p.first} ${p.last}`, `${p.last} ${p.first}`];
   const candidates = people.filter((p) =>

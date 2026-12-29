@@ -38,12 +38,23 @@ const lastSundayUtc = (year: number, month: number) => {
   const last = new Date(Date.UTC(year, month + 1, 0));
   return Date.UTC(year, month, last.getUTCDate() - last.getUTCDay(), 1);
 };
+/** Début et fin de l'heure d'été d'une année, calculés une fois : cherchés quatre fois par service lu (C10-165). */
+const ete = new Map<number, readonly [number, number]>();
+function heureEte(year: number) {
+  let bornes = ete.get(year);
+  if (!bornes) {
+    bornes = [lastSundayUtc(year, 2), lastSundayUtc(year, 9)];
+    if (ete.size < 200) ete.set(year, bornes);
+  }
+  return bornes;
+}
 let parisFormat: Intl.DateTimeFormat | null = null;
 export function parisOffsetMin(at: Date): number {
   const y = at.getUTCFullYear();
   if (y >= 1996) {
     const t = at.getTime();
-    return t >= lastSundayUtc(y, 2) && t < lastSundayUtc(y, 9) ? 120 : 60;
+    const [debut, fin] = heureEte(y);
+    return t >= debut && t < fin ? 120 : 60;
   }
   parisFormat ??= new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Paris",
@@ -79,6 +90,9 @@ export function parisWall(day: string, hhmm: string, plusDays: number): number {
  */
 export function elapsedSpanMinutes(day: string, startTime: string, endTime: string): number {
   const { start, end } = span({ startTime, endTime });
+  // Hors week-end de changement d'heure, le temps écoulé est celui des heures murales : rien à convertir (C10-165).
+  if (start < 1440 && end <= 2880 && day >= "1996" && /^\d{4}-\d{2}-\d{2}$/.test(day) && !isDstWeekendDay(day))
+    return end - start;
   const a = parisWall(day, startTime, 0);
   const b = parisWall(day, endTime, end >= 1440 ? 1 : 0);
   const elapsed = Math.round((b - a) / 60000);

@@ -1,9 +1,11 @@
 /** Clientèle : droit à l'effacement et refus étendu aux autres fiches de la même personne. */
 import { consentProof } from "@/lib/reservations/consent-proof";
-import { sql, type SQL, and, eq, isNull, inArray, or, type SQLWrapper, ne } from "drizzle-orm";
+import { sql, type SQL, and, eq, isNull, inArray, or, type SQLWrapper } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
+import { TEXTES_CLIENT } from "@/lib/privacy/textes-libres";
+import { effacerTextesTx, viderTextesTx } from "@/lib/services/compliance/textes-effaces";
 import { writeAudit } from "@/lib/services/core/audit";
 import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { type Tx, loadCustomer, CustomerError } from "@/lib/services/reservations/customers-commun";
@@ -186,17 +188,10 @@ async function eraseCustomerTraces(
     and(eq(t.customerId as never, id), eq(t.organizationId as never, org));
   await tx.update(schema.campaignRecipients).set({ email: "" }).where(mine(schema.campaignRecipients));
   await tx.delete(schema.leads).where(mine(schema.leads));
-  await tx
-    .update(schema.quotes)
-    .set({
-      clientName: "Client anonymisé",
-      clientCompany: null,
-      clientEmail: null,
-      clientPhone: null,
-      clientAddress: null,
-      updatedAt: now,
-    })
-    .where(and(mine(schema.quotes), ne(schema.quotes.status, "accepte")));
+  await viderTextesTx(tx, org, "quotes", TEXTES_CLIENT.quotes!, sql`customer_id = ${id} AND status <> 'accepte'`, [
+    sql`updated_at = ${now.toISOString()}`,
+  ]);
+  await effacerTextesTx(tx, org, TEXTES_CLIENT, "customer_id", sql`${id}`, ["loyalty_cards", "reservations", "quotes"]);
   // Adresses laissées sur ses réservations (fiches fusionnées, adresse changée) : leurs e-mails de réservation restaient (C04-313).
   // Pas celles qui sont sur la fiche d'un autre client.
   const others = [...new Set(booked.flatMap((b) => b.email?.trim().toLowerCase() || []))].filter(
@@ -267,7 +262,15 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
       .where(eq(schema.customers.id, id));
     const res = await tx
       .update(schema.reservations)
-      .set({ name: label, phone: null, email: null, request: null, internalNote: null, updatedAt: now })
+      .set({
+        name: label,
+        phone: null,
+        email: null,
+        request: null,
+        internalNote: null,
+        cancelReason: null,
+        updatedAt: now,
+      })
       .where(and(eq(schema.reservations.customerId, id), eq(schema.reservations.organizationId, ctx.organizationId)))
       .returning({ id: schema.reservations.id });
     // WhatsApp : numéro effacé des envois, messages encore en file annulés.

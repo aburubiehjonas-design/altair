@@ -23,6 +23,15 @@ describe("Réglages pendant une assistance ALTAIR", () => {
     expect(page(true)).toContain(ASSISTANCE_BLOCKED.split(" :")[0]);
   });
 
+  it("sans le droit de voir l'équipe : pas de lien vers les fiches (C07-243)", () => {
+    const carte = (team: boolean) =>
+      renderToStaticMarkup(
+        <MembersCard members={[]} ests={[]} packs={["rh"]} isOwner restricted={false} team={team} />,
+      );
+    expect(carte(true)).toContain("Ouvrir l&#x27;Équipe");
+    expect(carte(false)).not.toContain("Ouvrir l&#x27;Équipe");
+  });
+
   it("n'invite personne et ne propose pas l'archive", () => {
     const membres = (assistance: boolean) =>
       renderToStaticMarkup(

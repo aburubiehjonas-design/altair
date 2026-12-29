@@ -4,7 +4,7 @@ import { listTablets, type TabletMode } from "@/lib/services/account/tablets";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { PairingForm } from "./pairing-form";
-import { addDeviceAction, renewDeviceAction, revokeDeviceAction } from "./device-actions";
+import { addDeviceAction, renewDeviceAction, resumeDeviceAction, revokeDeviceAction } from "./device-actions";
 
 const when = (d: Date | null) =>
   d
@@ -89,11 +89,21 @@ export async function DevicesPanel({
                   {t.paired && <p className="text-xs text-muted">Vu le {when(t.lastSeenAt)}</p>}
                   {t.stopped && (
                     <p className="text-xs text-danger" data-device-stopped>
-                      {t.createdByName} l&apos;avait ajouté et n&apos;a plus ce droit : touchez « Nouveau code ».
+                      {t.createdByName} l&apos;avait ajouté et n&apos;a plus ce droit.
                     </p>
                   )}
                 </div>
                 <div className="flex flex-wrap items-start gap-2 max-sm:w-full max-sm:pl-13">
+                  {t.stopped && (
+                    <ActionForm
+                      action={resumeDeviceAction}
+                      hidden={{ id: t.id, mode }}
+                      submit="Remettre en service"
+                      confirm={`Remettre « ${t.name} » en service à votre nom ? À faire seulement si l'appareil est toujours au restaurant.`}
+                      className="space-y-0"
+                      buttonClass={`${btn} text-fg hover:border-border-strong hover:bg-surface-2`}
+                    />
+                  )}
                   <PairingForm
                     action={renewDeviceAction}
                     hidden={{ id: t.id, mode }}

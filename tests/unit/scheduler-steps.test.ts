@@ -142,6 +142,14 @@ describe("ordre des étapes", () => {
     expect(settled).toBeLessThan(names.indexOf("notifications push"));
   });
 
+  it("publications Instagram et Facebook : après la préparation, avant les statistiques, chacune à part (C04-406)", () => {
+    const names = schedulerSteps(new Date()).map((s) => s.name);
+    const envoi = names.indexOf("publications Instagram et Facebook");
+    expect(names.indexOf("images des publications")).toBe(names.indexOf("réseaux sociaux") + 1);
+    expect(envoi).toBe(names.indexOf("images des publications") + 1);
+    expect(names.indexOf("statistiques Instagram et Facebook")).toBe(envoi + 1);
+  });
+
   it("abonnements : un compte en échec fait échouer l'étape, pour que la supervision le dise (C14-157)", async () => {
     const billing = await import("@/lib/services/billing/billing-run");
     const run = vi.spyOn(billing, "runBilling").mockResolvedValue({ invoices: 2, mails: 0, failed: 1 });

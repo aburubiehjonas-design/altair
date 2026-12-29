@@ -51,6 +51,7 @@ const NOT_URGENT = new Set([
   "entretien_a_suivre",
   "conservation_preavis",
   "acces_conserve",
+  "appareil_arrete",
   "journal_altere",
   "resume_nuit",
   "resume_rappels",

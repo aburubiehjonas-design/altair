@@ -25,7 +25,12 @@ import { readableLevels } from "@/lib/business-docs/rules";
 import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
 import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from "@/lib/structure/company-directory";
 import { writeAudit } from "@/lib/services/core/audit";
-import { citedProviders, formerCompanyNames } from "@/lib/services/compliance/maintenance-contacts";
+import {
+  citedProviders,
+  equipmentServedBy,
+  formerCompanyNames,
+  retiredCompanies,
+} from "@/lib/services/compliance/maintenance-contacts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { codePostalSerre } from "@/lib/contact";
 import { DomainError, NotFoundError } from "@/lib/errors";
@@ -139,7 +144,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
     B = schema.businessDocuments;
   const levels = readableLevels(ctx);
   const maintenance = hasPermission(ctx, "maintenance.view");
-  const [contacts, suppliers, pest, interventions, quotes, documents, cited, former] = await Promise.all([
+  const [contacts, suppliers, pest, interventions, quotes, documents, cited, former, retired] = await Promise.all([
     ownContacts(ctx, est.id, dbx),
     packs.includes("achats") && hasPermission(ctx, "purchases.view")
       ? dbx
@@ -196,6 +201,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
       : [],
     citedProviders(ctx, est.id, dbx),
     formerCompanyNames(org, est.id, dbx),
+    retiredCompanies(org, est.id, dbx),
   ]);
   const linked: LinkedContact[] = [
     ...pest.map((p) => ({
@@ -221,7 +227,12 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
   ];
   // Sociétés déjà citées ailleurs dans ALTAIR et absentes de l'annuaire : proposées une seule fois.
   // L'ancien nom d'une société renommée reste au registre et sur les passages : il ne se propose pas comme une autre (C06-388).
-  const known = new Set([...[...contacts, ...linked].map((x) => companyKey(x.name)), ...former.keys()]);
+  // Une société retirée ne se propose pas à nouveau aussitôt : elle attend dans « Contacts retirés » (C06-415).
+  const known = new Set([
+    ...[...contacts, ...linked].map((x) => companyKey(x.name)),
+    ...former.keys(),
+    ...retired.keys(),
+  ]);
   const leads: ContactLead[] = [];
   const lead = (name: string | null, trade: TradeCode, source: string, phone: string | null = null) => {
     const k = companyKey(name ?? "");
@@ -355,10 +366,11 @@ export async function saveContact(
   });
 }
 
-/** Retire un contact de l'annuaire (archivé, jamais effacé). */
+/** Retire un contact de l'annuaire (archivé, jamais effacé). Rend les équipements dont il reste le dépanneur (C06-416). */
 export async function archiveContact(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   const c = await mustContact(ctx, id, dbx);
+  const served = await equipmentServedBy(ctx.organizationId, c.establishmentId, c.name, dbx);
   await dbx.transaction(async (tx) => {
     await tx
       .update(C)
@@ -373,6 +385,9 @@ export async function archiveContact(ctx: AccessContext, id: string, dbx: DB = d
       after: { name: c.name },
     });
   });
+  // Un second numéro de la même société : elle reste à l'annuaire, rien à changer sur les fiches.
+  const still = (await ownContacts(ctx, c.establishmentId, dbx)).some((x) => companyKey(x.name) === companyKey(c.name));
+  return { equipment: hasPermission(ctx, "maintenance.view") && !still ? served : [] };
 }
 
 /** Contacts retirés, les plus récents d'abord : un retrait par erreur se rattrape sans tout retaper. */

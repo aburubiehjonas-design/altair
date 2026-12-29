@@ -9,6 +9,7 @@
  * - Préparée au plus deux jours avant, une par jour au plus, jamais en démonstration ni pendant l'arrêt d'urgence.
  * Droits : `marketing.view` (voir), `marketing.manage` (régler). Chaque écriture est auditée.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { randomBytes } from "node:crypto";
@@ -44,7 +45,7 @@ import { encoreVisible, socialByHand } from "@/lib/services/marketing/deja-annon
 import { DEFAULT_SOCIAL_SETTINGS } from "@/lib/services/marketing/social-reglages";
 import { stillToApprove } from "@/lib/services/marketing/social-suivi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
-import { activeConnection } from "@/lib/services/marketing/social-connexion";
+import { activeConnection, metaLinked } from "@/lib/services/marketing/social-connexion";
 import { marketingManagers } from "@/lib/services/marketing/social-envoi";
 import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
 import { automationState } from "@/lib/services/steering/automation-state";
@@ -152,8 +153,8 @@ export async function getSocialAuto(
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const row = await settingsRow(ctx.organizationId, e.id, dbx);
   const v = valuesOf(row);
-  const [conn, state, photos, elsewhere, forced] = await Promise.all([
-    activeConnection(ctx.organizationId, e.id, dbx),
+  const [linked, state, photos, elsewhere, forced] = await Promise.all([
+    metaLinked(ctx.organizationId, e.id, dbx),
     automationState(ctx.organizationId, dbx),
     socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX),
     namesAnotherPlace(ctx.organizationId, e.id, dbx),
@@ -161,12 +162,12 @@ export async function getSocialAuto(
   ]);
   return {
     ...v,
-    linked: !!conn,
+    linked,
     paused: state.paused,
     /** Au moins une photo qu'ALTAIR peut prendre seul : celles d'un autre restaurant ne comptent pas (C21-288). */
     hasPhoto: photos.some((p) => !elsewhere(p.title)),
     /** « Part sans validation » est coché, mais plus rien ne part seul : l'auteur des réglages n'a plus accès (C04-357). Compte non relié : dit à part. */
-    approvalForced: !!conn && forced,
+    approvalForced: linked && forced,
     /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */
     next: v.enabled ? (slotsFor(rhythm(v), parisDay(now), 9).find((d) => d > now) ?? null) : null,
   };
@@ -305,9 +306,11 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
       and(eq(O.isDemo, false), moduleOuvert(S.organizationId, "marketing"), eq(S.autoPhotos, true)),
     );
   let created = 0;
-  for (const { s: st } of list) {
-    try {
-      if ((await automationState(st.organizationId, dbx)).paused) continue;
+  // Un restaurant en panne ne retient pas les autres, et la supervision d'ALTAIR le sait (C04-408).
+  const suite = chacun("préparation Instagram et Facebook");
+  for (const { s: st } of list)
+    await suite.essayer(`établissement ${st.establishmentId}`, async () => {
+      if ((await automationState(st.organizationId, dbx)).paused) return;
       const r = await prepareFor(st, now, dbx);
       created += r.created;
       if (r.toApprove) {
@@ -334,10 +337,8 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
           });
         });
       }
-    } catch (e) {
-      console.error("[réseaux sociaux] préparation", st.establishmentId, e);
-    }
-  }
+    });
+  suite.conclure();
   return created;
 }
 

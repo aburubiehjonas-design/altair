@@ -44,7 +44,7 @@ const scope = (f: FormData) => ({
 async function stoppedNote(ctx: AccessContext, membershipId: string) {
   const names = await stoppedDevicesOf(ctx, membershipId).catch(logged("administration/tablettes", [] as string[]));
   return names.length
-    ? ` Attention, sans ces droits ${names.length > 1 ? "ces appareils s'arrêtent" : "cet appareil s'arrête"} : ${names.join(", ")}. Créez un nouveau code dans les réglages du module.`
+    ? ` Attention, sans ces droits ${names.length > 1 ? "ces appareils s'arrêtent" : "cet appareil s'arrête"} : ${names.join(", ")}. Touchez « Remettre en service » dans Tablettes et téléphones du module.`
     : "";
 }
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";

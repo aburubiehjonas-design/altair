@@ -307,7 +307,9 @@ export function statFigures(
           total += BigInt(v);
           seen++;
           evidence.push(r.id);
-          if (r.statsAt && (!lastSync || r.statsAt > lastSync)) lastSync = r.statsAt;
+          // Heure de la lecture réussie : `statsAt` avance aussi quand Meta n'a pas répondu (C04-407).
+          const lu = r.stats[n]?.lu ? new Date(r.stats[n].lu) : r.statsAt;
+          if (lu && (!lastSync || lu > lastSync)) lastSync = lu;
         }
       }
     }

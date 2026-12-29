@@ -2,6 +2,7 @@
  * Import d'une mercuriale fournisseur : aperçu (rapprochement des produits, variations) puis application
  * des prix catalogue, historisée dans catalog_price_changes et auditée. Aucun envoi vers le fournisseur.
  */
+import { itemHasHistory } from "@/lib/services/purchasing/deja-servi";
 import { pushTo } from "@/lib/cache/memo";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -904,20 +905,6 @@ export async function createItemsFromPriceList(
     }
   });
   return { created, restored, repaired, lines: out };
-}
-
-/** Le produit a-t-il déjà servi (facture, commande, inventaire, fiche technique, perte, avoir, transfert, demande de prix) ? */
-export async function itemHasHistory(
-  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
-  itemId: string,
-): Promise<boolean> {
-  const r = await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM purchase_invoice_lines WHERE item_id = ${itemId})
-    OR EXISTS (SELECT 1 FROM purchase_order_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM inventory_lines WHERE item_id = ${itemId})
-    OR EXISTS (SELECT 1 FROM recipe_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_losses WHERE item_id = ${itemId})
-    OR EXISTS (SELECT 1 FROM credit_request_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_transfer_lines WHERE item_id = ${itemId})
-    OR EXISTS (SELECT 1 FROM price_request_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM order_template_lines WHERE item_id = ${itemId})
-    OR EXISTS (SELECT 1 FROM item_stock_settings WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_expiry_lots WHERE item_id = ${itemId}) AS used`);
-  return Boolean((r.rows[0] as { used?: boolean } | undefined)?.used);
 }
 
 /**

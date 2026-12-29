@@ -156,7 +156,7 @@ export async function latenessOfMonth(
     const line = lines.get(id);
     if (!line) continue;
     const { sessions } = buildSessions((punches.get(key) ?? []).map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
-    const { byShift } = assignSessions(mine, sessions, now);
+    const { byShift } = assignSessions(mine, sessions, now, date);
     for (const s of mine) {
       if (s.validatedAt && s.noShow) {
         if (!excused.has(s.id)) line.noShows.push(date);

@@ -51,9 +51,9 @@ export function alertesSemaine(
       }),
     );
     // RHP-24 (v0.598) : une seule convention avec la pointeuse (journée de service jusqu'à 5 h) ; un shift qui commence
-    // avant 5 h appartient à la nuit de la veille.
+    // avant 3 h appartient à la nuit de la veille ; entre 3 h et 5 h, c'est une ouverture (Pointeuse, tours 17 à 19).
     for (const s of r.shifts)
-      if (s.startTime < "05:00")
+      if (s.startTime < "03:00")
         alerts.push({
           employeeId: r.employee.id,
           date: s.date,

@@ -14,7 +14,7 @@ import {
 } from "@/lib/services/marketing/social-auto";
 import { closedDays } from "@/lib/services/marketing/post-facts";
 import { setPaused } from "@/lib/services/steering/automations";
-import { db, schema } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
@@ -101,6 +101,20 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     expect(bell.filter((n) => !n.readAt)).toEqual([
       { title: "2 publications Instagram / Facebook à valider", href: `/instagram?e=${est}`, readAt: null },
     ]);
+  });
+
+  it("préparation en panne : la supervision le sait, et la passe suivante prépare (C04-408)", async () => {
+    await save();
+    await pool.query(
+      `CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$;
+       CREATE TRIGGER panne_test BEFORE INSERT ON social_posts FOR EACH ROW EXECUTE FUNCTION panne_test();`,
+    );
+    try {
+      await expect(generateAutoPosts(NOW)).rejects.toThrow(/préparation Instagram et Facebook : 1 sur 1 en échec/);
+    } finally {
+      await pool.query("DROP TRIGGER panne_test ON social_posts; DROP FUNCTION panne_test();");
+    }
+    expect(await generateAutoPosts(NOW)).toBe(1);
   });
 
   it("sans validation : planifiée au jour et à l'heure choisis, une seule fois, avec une photo et un vrai texte", async () => {

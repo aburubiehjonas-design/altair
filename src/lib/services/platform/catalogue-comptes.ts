@@ -12,6 +12,7 @@ import {
   type Meta,
   todayParis,
 } from "@/lib/services/platform/platform-catalog-common";
+import { itemHasHistory, supplierHasHistory } from "@/lib/services/purchasing/deja-servi";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   type PSupplier,
@@ -279,15 +280,12 @@ async function removeSupplierFromOrganization(
     prices++;
   }
   let supplier = 0;
-  const used = await tx.execute(
-    sql`SELECT EXISTS (SELECT 1 FROM purchase_orders WHERE supplier_id = ${r.id}) OR EXISTS (SELECT 1 FROM purchase_invoices WHERE supplier_id = ${r.id}) AS used`,
-  );
   const [left] = await tx
     .select({ id: RO.id })
     .from(RO)
     .where(and(eq(RO.supplierId, r.id), isNull(RO.archivedAt)))
     .limit(1);
-  if (!(used.rows[0] as { used?: boolean } | undefined)?.used && !left) {
+  if (!left && !(await supplierHasHistory(tx, r.id))) {
     await tx.update(RS).set({ archivedAt: new Date() }).where(eq(RS.id, r.id));
     supplier = 1;
   }
@@ -305,10 +303,7 @@ async function removeSupplierFromOrganization(
       .where(and(eq(RO.itemId, itemId), isNull(RO.archivedAt)))
       .limit(1);
     if (other) continue;
-    const used =
-      await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM purchase_invoice_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM purchase_order_lines WHERE item_id = ${itemId})
-      OR EXISTS (SELECT 1 FROM inventory_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM recipe_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_losses WHERE item_id = ${itemId}) AS used`);
-    if ((used.rows[0] as { used?: boolean } | undefined)?.used) continue;
+    if (await itemHasHistory(tx, itemId)) continue;
     await tx.update(RI).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(RI.id, itemId));
     items++;
   }

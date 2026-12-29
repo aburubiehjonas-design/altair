@@ -35,6 +35,8 @@ import {
 } from "@/lib/privacy/retention";
 import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
 import { STALE_DAYS } from "@/lib/services/core/mail";
+import { TEXTES_CLIENT, TEXTES_SALARIE } from "@/lib/privacy/textes-libres";
+import { effacerTextesTx, viderTextesTx } from "@/lib/services/compliance/textes-effaces";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
@@ -47,6 +49,7 @@ import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 import { frDate } from "@/lib/format/date-heure";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -81,12 +84,15 @@ function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
     case "candidats":
       return sql`SELECT id FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND last_contact_at < ${c}`;
     case "clients":
-      // Une fiche créée ou modifiée depuis est écartée avant de chercher ses visites (C10-056).
+      // Une fiche créée ou modifiée depuis est écartée avant de chercher ses visites (C10-056). Une demande commerciale ou un
+      // devis récent compte comme un contact : la fiche du client partait pendant qu'on lui préparait son repas (C12-359).
       return sql`SELECT cu.id FROM customers cu WHERE cu.organization_id = ${org} AND cu.anonymized_at IS NULL
       AND cu.created_at < ${c} AND cu.updated_at < ${c}
       AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.customer_id = cu.id AND r.starts_at >= ${c})
       AND NOT EXISTS (SELECT 1 FROM loyalty_events le WHERE le.customer_id = cu.id AND le.created_at >= ${c})
-      AND NOT EXISTS (SELECT 1 FROM loyalty_cards lc WHERE lc.customer_id = cu.id AND lc.last_stamp_at >= ${c})`;
+      AND NOT EXISTS (SELECT 1 FROM loyalty_cards lc WHERE lc.customer_id = cu.id AND lc.last_stamp_at >= ${c})
+      AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.customer_id = cu.id AND greatest(l.created_at, l.updated_at, l.closed_at) >= ${c})
+      AND NOT EXISTS (SELECT 1 FROM quotes d WHERE d.customer_id = cu.id AND (d.issued_on >= ${c}::date OR d.created_at >= ${c}))`;
     case "prospects":
       return sql`SELECT id FROM leads WHERE organization_id = ${org} AND greatest(created_at, updated_at, closed_at) < ${c}`;
     case "devis_acceptes":
@@ -144,8 +150,11 @@ async function forgetInChats(tx: Tx, table: "employees" | "customers", org: stri
   );
 }
 
-/** Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées). */
-async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<void> {
+/**
+ * Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées).
+ * Rend les cartes de fidélité à vider aussi chez Google, une fois la transaction finie.
+ */
+async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<string[] | void> {
   const list = sql.join(
     ids.map((id) => sql`${id}::uuid`),
     sql`, `,
@@ -166,36 +175,10 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         address_line = NULL, postal_code = NULL, city = NULL, emergency_contact = NULL, emergency_phone = NULL, disability = false,
         medical_visit_date = NULL, medical_visit_next_due = NULL, reinforced_medical = false, notes = NULL, anonymized_at = ${n}, updated_at = ${n}
         WHERE organization_id = ${org} AND id IN (${list})`);
-      // Documents et signature : contrats et avenants signés en ligne compris (PDF, nom saisi, e-mail, adresse IP du signataire),
-      // qui restaient jusqu'à l'audit du 23/12/2026, comme la candidature d'origine, les entretiens et la mutuelle.
-      for (const t of [
-        "signature_requests",
-        "employee_reviews",
-        "employee_health_coverages",
-        "employee_transport_passes",
-        "employee_transport_requests",
-        "employee_availabilities",
-        "sales_server_links",
-        "candidates",
-      ])
-        await tx.execute(
-          sql`DELETE FROM ${sql.identifier(t)} WHERE organization_id = ${org} AND employee_id IN (${list})`,
-        );
+      // Lignes et textes des tables rattachées à la fiche : liste dans src/lib/privacy/textes-libres.ts (C12-358).
+      await effacerTextesTx(tx, org, TEXTES_SALARIE, "employee_id", list);
       await tx.execute(sql`DELETE FROM employee_files x USING employees e WHERE e.id = x.employee_id
         AND x.organization_id = ${org} AND x.employee_id IN (${list}) AND (x.category <> 'bulletin' OR NOT ${garde})`);
-      // Textes libres écrits par ou sur la personne ; les dates, types et montants restent.
-      await tx.execute(
-        sql`UPDATE absence_requests SET comment = NULL, decision_note = NULL WHERE organization_id = ${org} AND employee_id IN (${list})`,
-      );
-      await tx.execute(
-        sql`UPDATE payroll_deductions SET creditor = NULL, note = NULL, decision_note = NULL WHERE organization_id = ${org} AND employee_id IN (${list})`,
-      );
-      await tx.execute(
-        sql`UPDATE privacy_requests SET subject_label = 'Ancien salarié' WHERE organization_id = ${org} AND employee_id IN (${list})`,
-      );
-      await tx.execute(
-        sql`DELETE FROM employee_signatures WHERE organization_id = ${org} AND employee_id IN (${list})`,
-      );
       await eraseFormerAccounts(tx, org, list, now);
       await forgetTabletPeople(tx, org, { employeeIds: ids });
       return;
@@ -218,23 +201,31 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         sql`DELETE FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND id IN (${list})`,
       );
       return;
-    case "clients":
+    case "clients": {
       await forgetInChats(tx, "customers", org, list);
       await tx.execute(sql`UPDATE customers SET first_name = NULL, last_name = ${ANON}, phone = NULL, email = NULL, notes = NULL, allergies = NULL,
         preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false, consent_email_tracking = false,
         consent_at = ${n}, consent_source = 'effacement', anonymized_at = ${n}, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
-      return;
+      // Comme l'effacement demandé par le client : la carte de fidélité part aussi. Rangée dans Google Wallet, elle gardait son
+      // prénom chez Google après l'anonymisation (C12-356).
+      // Demandes RGPD et ajustements de points ; réservations, devis, demandes et envois ont leur propre règle.
+      await effacerTextesTx(tx, org, TEXTES_CLIENT, "customer_id", list, ["loyalty_cards", "reservations", "quotes"]);
+      const { rows } = await tx.execute<{ id: string; google: boolean }>(
+        sql`DELETE FROM loyalty_cards WHERE organization_id = ${org} AND customer_id IN (${list}) RETURNING id, google_wallet_at IS NOT NULL AS google`,
+      );
+      return rows.filter((r) => r.google).map((r) => r.id);
+    }
     case "prospects":
       await tx.execute(sql`DELETE FROM leads WHERE organization_id = ${org} AND id IN (${list})`);
       return;
     case "devis_acceptes":
     case "devis_autres":
-      await tx.execute(sql`UPDATE quotes SET client_name = ${ANON}, client_company = NULL, client_email = NULL, client_phone = NULL, client_address = NULL,
-        accepted_name = NULL, accepted_meta = NULL, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
+      await viderTextesTx(tx, org, "quotes", TEXTES_CLIENT.quotes!, sql`id IN (${list})`, [sql`updated_at = ${n}`]);
       return;
     case "reservations":
-      await tx.execute(sql`UPDATE reservations SET name = ${ANON}, phone = NULL, email = NULL, request = NULL, internal_note = NULL, updated_at = ${n}
-        WHERE organization_id = ${org} AND id IN (${list})`);
+      await viderTextesTx(tx, org, "reservations", TEXTES_CLIENT.reservations!, sql`id IN (${list})`, [
+        sql`updated_at = ${n}`,
+      ]);
       return;
     case "liste_attente":
       await tx.execute(sql`DELETE FROM reservation_waitlist WHERE organization_id = ${org} AND id IN (${list})`);
@@ -392,10 +383,11 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
   const elapsed = (d: Date | null) => !!d && now.getTime() - d.getTime() >= NOTICE_DAYS * DAY;
   const noticeOld = elapsed(firstNoticeAt);
   if (noticeOld) {
+    let google: string[] = [];
     applied = await dbx.transaction(async (tx) => {
       const ids = await dueIds(tx, key, org, cutoff);
       if (!ids.length) return 0;
-      await apply(tx, key, org, ids, now);
+      google = (await apply(tx, key, org, ids, now)) ?? [];
       await writeAudit(tx, {
         organizationId: org,
         userId: null,
@@ -406,6 +398,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
       });
       return ids.length;
     });
+    await closeGoogleCards({ organizationId: org, userId: null }, google, dbx);
   }
   await dbx
     .update(S)

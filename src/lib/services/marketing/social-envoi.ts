@@ -567,7 +567,10 @@ export async function runSocialPublisher(
   return out;
 }
 
-/** Relit chez Meta les statistiques des publications des 30 derniers jours (au plus toutes les 6 heures). */
+/**
+ * Relit chez Meta les statistiques des publications des 30 derniers jours (au plus toutes les 6 heures). `statsAt` est l'heure
+ * de l'essai, qui fait tourner la file ; `lu`, dans les chiffres de chaque réseau, celle de la dernière lecture réussie.
+ */
 export async function refreshSocialStats(
   now = new Date(),
   dbx: DB = defaultDb,
@@ -581,6 +584,7 @@ export async function refreshSocialStats(
       kind: P.kind,
       external: P.external,
       stats: P.stats,
+      statsAt: P.statsAt,
       publishedAt: P.publishedAt,
     })
     .from(P)
@@ -611,13 +615,16 @@ export async function refreshSocialStats(
     .limit(50);
   let n = 0;
   const ailleurs = new Map<string, Awaited<ReturnType<typeof surAutrePage>>>();
-  for (const r of rows) {
+  const relire = async (r: (typeof rows)[number]) => {
     const conn = await activeConnection(r.organizationId, r.establishmentId, dbx);
-    if (!conn) continue;
+    if (!conn) return;
     const key = `${r.establishmentId}:${conn.pageId}`;
     const autre = ailleurs.get(key) ?? (await surAutrePage(r.organizationId, r.establishmentId, conn.pageId, dbx));
     ailleurs.set(key, autre);
     const stats = { ...r.stats };
+    // Lus avant que l'heure soit gardée par réseau : ils datent du dernier passage, pas de celui-ci.
+    if (r.statsAt)
+      for (const [net, v] of Object.entries(stats)) if (!v.lu) stats[net] = { ...v, lu: r.statsAt.toISOString() };
     // Seule la marque est écrite : un nouvel essai sur l'autre réseau peut remplir `external` pendant cette lecture.
     let external: SQL = sql`${P.external}`;
     for (const [net, ext] of Object.entries(r.external)) {
@@ -625,10 +632,11 @@ export async function refreshSocialStats(
       // Page changée depuis : illisible avec cet accès, donc ni chiffres neufs ni « retirée » (tour 184).
       if (autre(net, ext.id, r.publishedAt)) continue;
       try {
-        stats[net] =
+        const chiffres =
           net === "instagram"
             ? await instagramStats(conn, ext.id, fetcher, r.kind)
             : await facebookStats(conn, ext.id, fetcher);
+        stats[net] = { ...chiffres, lu: now.toISOString() };
         if (ext.retiree) external = sql`${external} #- ARRAY[${net}, 'retiree']::text[]`;
       } catch (e) {
         // Retirée sur le réseau, par une personne ou par Meta : ALTAIR la disait encore « publiée » (tour 92). Une story, elle,
@@ -640,6 +648,10 @@ export async function refreshSocialStats(
     }
     await dbx.update(P).set({ stats, statsAt: now, external }).where(eq(P.id, r.id));
     n++;
-  }
+  };
+  // Une publication en échec inattendu ne retient pas celles des autres restaurants (C04-406).
+  const suite = chacun("statistiques des publications");
+  for (const r of rows) await suite.essayer(`publication ${r.id}`, () => relire(r), r.establishmentId);
+  suite.conclure();
   return n;
 }

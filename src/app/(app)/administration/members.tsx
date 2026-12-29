@@ -291,6 +291,7 @@ export function MembersCard({
   members,
   ests,
   packs,
+  team = true,
   isOwner,
   restricted,
   assistance = false,
@@ -300,6 +301,8 @@ export function MembersCard({
   members: Member[];
   ests: Est[];
   packs: readonly PackCode[];
+  /** Cette personne ouvre-t-elle l'équipe ? Sinon le lien vers les fiches menait à « Accès refusé » (C07-243). */
+  team?: boolean;
   isOwner: boolean;
   restricted: boolean;
   /** Assistance ALTAIR : inviter est réservé au restaurant (C07-192). */
@@ -354,7 +357,7 @@ export function MembersCard({
                   allowedLevels={allowedLevels}
                 />
                 {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
-                {packs.includes("rh") && (
+                {team && packs.includes("rh") && (
                   <p className="text-xs text-muted">
                     Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
                     <LienIci href="/equipe" className="font-semibold text-accent underline" data-team-link>
