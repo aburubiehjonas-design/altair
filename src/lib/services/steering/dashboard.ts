@@ -3,7 +3,7 @@
  * calculées par les services de chaque module (droits, cloisonnement) et additionnées en Decimal sur le périmètre choisi.
  * Une tuile dont le rôle n'a pas le droit vaut null (non affichée) ; une donnée absente reste null (« Donnée manquante »).
  */
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
@@ -121,7 +121,8 @@ export async function dashboardTiles(
             inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
             lte(schema.purchaseOrders.expectedDate, today),
           ),
-        );
+        )
+        .orderBy(asc(schema.suppliers.name));
       deliveries = rows.filter((r) => r.expected === today).length;
       lateDeliveries = rows.filter((r) => r.expected < today).length;
       nextSuppliers = [...new Set(rows.filter((r) => r.expected === today).map((r) => r.supplier))].slice(0, 3);

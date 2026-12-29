@@ -102,7 +102,8 @@ export async function getPriceRequest(ctx: AccessContext, id: string, dbx: DB = 
       .from(schema.purchaseOrders)
       .where(
         and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.priceRequestId, id)),
-      ),
+      )
+      .orderBy(asc(schema.purchaseOrders.createdAt), asc(schema.purchaseOrders.id)),
     dbx
       .select({ name: schema.establishments.name })
       .from(schema.establishments)

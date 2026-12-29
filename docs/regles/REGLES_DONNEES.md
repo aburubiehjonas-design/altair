@@ -295,6 +295,10 @@ lignes) n'en a pas besoin.
   personne vérifie chez l'éditeur avant de recommencer.
 - La liste des valeurs présentes dans une très grande table se lit de saut en saut dans un index (`db-cube.ts`), jamais par
   `SELECT DISTINCT` (C12-110).
+- Table de lignes qui grossit (lignes de commande, de facture) : l'isolation ajoute `organization_id` à chaque lecture. Un index sur
+  la société seule fait alors relire toutes les lignes du restaurant ; le mettre sur `(organization_id, <parent>)` (C12-343).
+- « Le dernier de chaque » (dernier passage, dernier relevé) : une ligne par élément avec `innerJoinLateral` et `limit 1`, jamais un
+  `DISTINCT ON` sur tout l'historique (`src/lib/db/dernier-passage.ts`, C12-342).
 
 ## 27. Une liste plafonnée (C12-111 à C12-113)
 

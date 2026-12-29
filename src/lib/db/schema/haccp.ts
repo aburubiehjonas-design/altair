@@ -1237,6 +1237,8 @@ export const traceLabels = pgTable(
   },
   (t) => [
     index("trace_labels_est_idx").on(t.organizationId, t.establishmentId, t.takenAt),
+    // Ce qui arrive à sa date limite, sur l'accueil et l'accueil HACCP : toutes les étiquettes étaient relues (C12-343).
+    index("trace_labels_dlc_idx").on(t.organizationId, t.establishmentId, t.dlc),
     check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production', 'decongelation')`),
     check("trace_labels_size_ck", sql`${t.photoSize} IS NULL OR ${t.photoSize} <= 5242880`),
   ],
