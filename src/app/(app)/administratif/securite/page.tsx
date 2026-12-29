@@ -465,7 +465,12 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
         </>
       ) : (
         <>
-          {a.stopOn && (
+          {a.stopOn && a.declared && (
+            <p className="text-xs text-muted" data-accident-stop="declare">
+              Suivi d&apos;un arrêt de travail à partir du {fr(a.stopOn)}, noté comme déclaré. Gardez cette ligne.
+            </p>
+          )}
+          {a.stopOn && !a.declared && (
             <div className="my-2" data-accident-stop>
               <Alert tone="warning" title="Cet accident n'est plus bénin">
                 Un arrêt de travail est noté à partir du {fr(a.stopOn)}. Déclarez l&apos;accident à la CPAM, si ce

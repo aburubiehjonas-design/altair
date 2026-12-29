@@ -11,6 +11,7 @@
  * gérant du groupe les a). NIR et IBAN ne suivent que si la personne a « team.sensitive » des deux côtés.
  * Traverse volontairement deux organisations : exécuté sans isolation (ADR-180), chaque lecture filtrée par organization_id.
  */
+import { anneeInvraisemblable } from "@/lib/team/date-plausible";
 import { and, desc, eq, gte, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -181,6 +182,8 @@ async function transferEmployeeUnscoped(
     return { mode: "meme_compte", employeeId: e.id, futureShifts: n, access };
   }
 
+  const annee = anneeInvraisemblable(date, { avant: 5, apres: 1 });
+  if (annee) throw new TeamError(annee);
   // Autre compte client : nouvel employeur. Contrat en cours à la veille du transfert, recopié à partir de la date.
   const C = schema.employeeContracts;
   const eve = addDays(date, -1);

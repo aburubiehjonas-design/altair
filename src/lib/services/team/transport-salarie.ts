@@ -244,7 +244,15 @@ export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB
         ),
       )
       .returning();
-    if (!p) throw new TransportError("Seul un justificatif en vérification peut être retiré.");
+    if (!p) {
+      // Déjà retiré, réponse perdue par une coupure de réseau (tour 199) : c'est ce qui est demandé.
+      const [there] = await tx
+        .select({ id: P.id })
+        .from(P)
+        .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
+      if (!there) return;
+      throw new TransportError("Seul un justificatif en vérification peut être retiré.");
+    }
     const others = await reopenRequests(tx, p);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

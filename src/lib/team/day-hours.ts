@@ -8,7 +8,7 @@
  * Fonction pure : aucune lecture en base, aucun montant.
  */
 import { buildSessions, parisDate, parisHHMM, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
-import { realWorkedMinutes, shiftMeals } from "./planning";
+import { isDstWeekendDay, realWorkedMinutes, shiftInstants, shiftMeals } from "./planning";
 
 export type HoursMethod = "validated" | "clock" | "planning";
 
@@ -174,32 +174,41 @@ function dayMinutesIn(
 ): number {
   if (!hours.method || hours.minutes <= 0) return 0;
   let total = 0;
+  // Durée réelle, heure par heure : les nuits de changement d'heure, l'heure affichée saute ou se répète (C02-209). Le décalage
+  // de Paris est un nombre entier d'heures : 22 h, minuit et 7 h tombent toujours sur une heure pile (C10-087).
+  const span = (start: Date, end: Date) => {
+    let t = Math.floor(start.getTime() / 60_000);
+    const last = Math.floor(end.getTime() / 60_000);
+    let minutes = 0;
+    while (t < last) {
+      const next = Math.min(last, (Math.floor(t / 60) + 1) * 60);
+      if (inRange(new Date(t * 60_000))) minutes += next - t;
+      t = next;
+    }
+    return minutes;
+  };
+  // Sans pointage aussi, la nuit du changement d'heure dure une heure de moins ou de plus (tour 194).
+  const placed = (s: DayShift, start: string, end: string, nextDay: boolean) => {
+    if (!s.date || nextDay || !isDstWeekendDay(s.date)) return between(start, end, { nextDay });
+    const at = shiftInstants(s.date, start, end);
+    return span(at.start, at.end);
+  };
   // Plafond par service : la pause d'un service de nuit n'est pas compensée par les heures du midi (C02-205).
   const ofShift = (s: DayShift, real: boolean) =>
     s.noShow
       ? 0
       : Math.min(
           (real ? realWorkedMinutes(s) : plannedMinutes(s)) ?? 0,
-          between(real ? (s.actualStart ?? s.startTime) : s.startTime, real ? (s.actualEnd ?? s.endTime) : s.endTime, {
-            nextDay: real && startsNextDay(s),
-          }),
+          placed(
+            s,
+            real ? (s.actualStart ?? s.startTime) : s.startTime,
+            real ? (s.actualEnd ?? s.endTime) : s.endTime,
+            real && startsNextDay(s),
+          ),
         );
   if (hours.method === "validated") total = shifts.reduce((t, s) => t + ofShift(s, true), 0);
   else if (hours.method === "clock") {
     const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
-    // Durée réelle, heure par heure : les nuits de changement d'heure, l'heure affichée saute ou se répète (C02-209). Le décalage
-    // de Paris est un nombre entier d'heures : 22 h, minuit et 7 h tombent toujours sur une heure pile (C10-087).
-    const span = (start: Date, end: Date) => {
-      let t = Math.floor(start.getTime() / 60_000);
-      const last = Math.floor(end.getTime() / 60_000);
-      let minutes = 0;
-      while (t < last) {
-        const next = Math.min(last, (Math.floor(t / 60) + 1) * 60);
-        if (inRange(new Date(t * 60_000))) minutes += next - t;
-        t = next;
-      }
-      return minutes;
-    };
     for (const x of buildSessions(ok).sessions)
       if (x.end) {
         // La pause pointée est à sa vraie heure : retirée seulement de la plage où elle a été prise (C02-205).

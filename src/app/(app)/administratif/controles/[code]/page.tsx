@@ -12,6 +12,7 @@ import {
   cleanPieces,
   controlByCode,
   extraPieces,
+  periodMatters,
   progressOf,
   shownPieces,
 } from "@/lib/administratif/catalogue";
@@ -65,6 +66,7 @@ export default async function ControlePage({
   const none = sp.choisi === "1" && !custom.length;
   const codes = shownPieces(control.pieces, custom, none);
   const free = control.code === FREE_CONTROL.code;
+  const dated = periodMatters(codes);
   const consent = sp.accord === "1";
   // Le choix des pièces a besoin de toutes ; sinon, seules celles du contrôle sont lues (page rapide).
   const choosing = sp.choisir === "1" || !codes.length;
@@ -97,7 +99,7 @@ export default async function ControlePage({
       title={free ? control.label : `Contrôle : ${control.label}`}
       description={
         codes.length
-          ? `${pluriel(p.ready, "pièce prête", "pièces prêtes")} sur ${p.total}. Période : ${PERIOD_CHOICES.find((x) => x.n === n)!.label.toLowerCase()}.`
+          ? `${pluriel(p.ready, "pièce prête", "pièces prêtes")} sur ${p.total}.${dated ? ` Période : ${PERIOD_CHOICES.find((x) => x.n === n)!.label.toLowerCase()}.` : ""}`
           : "Cochez les papiers demandés."
       }
       est={est}
@@ -118,15 +120,17 @@ export default async function ControlePage({
         </>
       }
     >
-      <FilterChips
-        label="Période"
-        active={String(n)}
-        items={PERIOD_CHOICES.map((x) => ({
-          key: String(x.n),
-          label: x.label,
-          href: `${here}?${query({ p: x.n, choisir: sp.choisir === "1" })}`,
-        }))}
-      />
+      {dated && (
+        <FilterChips
+          label="Période"
+          active={String(n)}
+          items={PERIOD_CHOICES.map((x) => ({
+            key: String(x.n),
+            label: x.label,
+            href: `${here}?${query({ p: x.n, choisir: sp.choisir === "1" })}`,
+          }))}
+        />
+      )}
       {extra > 0 && (
         <div className="mb-4" data-extra-pieces>
           <Alert

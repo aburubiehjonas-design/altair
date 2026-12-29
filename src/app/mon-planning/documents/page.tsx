@@ -8,12 +8,15 @@ import { contractChains, endedChains } from "@/lib/team/hr";
 import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myFiles } from "@/lib/services/team/employee-fichiers";
 import { myEmployee } from "@/lib/services/team/my-employee";
+import { myPlannedShifts } from "@/lib/services/team/employee-demandes";
+import { requestMyEmployee } from "@/app/(app)/request-cache";
+import { ChampsDepot } from "./champs-depot";
 import { addedOn } from "./ajoute-le";
 import { emptyContractText } from "./contract-text";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
-import { Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
 import { myDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
@@ -110,11 +113,13 @@ function Section({
   empty,
   files,
   label,
+  foot,
 }: {
   title: string;
   empty: string;
   files: File[];
   label: (f: File) => string;
+  foot?: React.ReactNode;
 }) {
   return (
     <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs">
@@ -128,6 +133,7 @@ function Section({
       ) : (
         <p className="py-2 text-sm text-muted">{empty}</p>
       )}
+      {foot}
     </section>
   );
 }
@@ -140,7 +146,7 @@ export default async function MyDocuments() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Mes documents" />;
-  const [files, signatures, profile, postings, duerp, blocker] = await Promise.all([
+  const [files, signatures, profile, postings, duerp, blocker, planned] = await Promise.all([
     myFiles(s.ctx),
     mySignatures(s.ctx),
     myProfile(s.ctx),
@@ -148,6 +154,7 @@ export default async function MyDocuments() {
     myDuerpVersion(s.ctx),
     // AP2-08 (v0.741) : raison en clair si l'attestation ne peut pas encore être générée (bouton grisé).
     ownAttestationBlocker(s.ctx).catch(logged("mes-documents", null)),
+    requestMyEmployee(s.ctx).then((me) => (me ? myPlannedShifts(s.ctx, me) : [])),
   ]);
   // v0.276 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
@@ -216,6 +223,17 @@ export default async function MyDocuments() {
         empty="Aucune fiche de paie pour l'instant."
         files={payslips}
         label={(f) => (f.period ? `Fiche de paie ${deMois(monthLabel(f.period) ?? f.period)}` : f.title)}
+        foot={
+          payslips[0]?.period && (
+            <Link
+              href={`/mon-planning/heures?mois=${payslips[0].period}`}
+              className="-mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent"
+              data-payslip-hours
+            >
+              Comparer avec mes heures {deMois(monthLabel(payslips[0].period) ?? payslips[0].period)}
+            </Link>
+          )
+        }
       />
       <Section
         title="Autres documents"
@@ -338,21 +356,10 @@ export default async function MyDocuments() {
           className="space-y-3"
           buttonClass={mySubmit}
         >
-          <div>
-            <Label htmlFor="d-cat" required>
-              Type de document
-            </Label>
-            <Select id="d-cat" name="category" required defaultValue="sante">
-              {SELF_UPLOAD_CATEGORIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <ChampsDepot categories={SELF_UPLOAD_CATEGORIES} planned={planned} />
           <div>
             <Label htmlFor="d-title">Précision (facultatif)</Label>
-            <Input id="d-title" name="title" maxLength={120} placeholder="Ex. arrêt du 8 au 12 décembre" />
+            <Input id="d-title" name="title" maxLength={120} placeholder="Ex. prolongation, recto verso" />
           </div>
           <div>
             <Label htmlFor="d-file" required>

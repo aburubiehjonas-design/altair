@@ -16,6 +16,9 @@ import {
 import { SpaceError } from "@/lib/services/team/employee-commun";
 import { decideAbsenceRequest } from "@/lib/services/team/employee-demandes";
 import { deleteEmployeeFile, uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
+import { postSickNote } from "@/lib/services/team/arrets-envoyes";
+import { plannedText } from "@/lib/team/absence-overlap";
+import { sickDatesText } from "@/lib/team/arrets";
 import { mailEmployeeFile } from "@/lib/services/team/papiers-depart";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { postedAbsencesText } from "@/lib/team/planning";
@@ -227,4 +230,23 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
     status: "success",
     message: accept ? `Demande acceptée : l'absence est posée au planning.${kept}${tell}` : `Demande refusée.${tell}`,
   };
+}
+
+/** Arrêt envoyé par le salarié : posé au planning avec ses dates (tour 201). */
+export async function postSickNoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  try {
+    const r = await postSickNote(s.ctx, { employeeId: id, fileId: str(f, "fileId"), kind: str(f, "kind") });
+    revalidatePath(`/equipe/${id}`);
+    revalidatePath("/planning");
+    deliverAfterResponse(s.ctx.organizationId);
+    return {
+      status: "success",
+      message: `Absence au planning. ${sickDatesText(r.dates)}.${r.shifts.length ? ` À confier à quelqu'un d'autre : ${plannedText(r.shifts)}.` : ""}`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }

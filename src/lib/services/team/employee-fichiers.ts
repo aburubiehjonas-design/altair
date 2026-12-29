@@ -12,6 +12,10 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { tellSentFileRemoved } from "@/lib/services/team/alertes-salarie";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
+import { nightDays } from "@/lib/notify/priority";
+import { shiftsToCover } from "@/lib/services/team/arrets-envoyes";
+import { plannedText } from "@/lib/team/absence-overlap";
+import { readSickDates, sickDatesText, type SickDates } from "@/lib/team/arrets";
 import { jourParis } from "@/lib/format/date-heure";
 import {
   loadEmployeeFor,
@@ -258,13 +262,33 @@ const uploadNotice = (me: { id: string; firstName: string; lastName: string }) =
   href: `/equipe/${me.id}?onglet=documents`,
 });
 
+/** Alerte du responsable : les dates et les services à confier, sans le motif. */
+async function absenceBody(
+  tx: Pick<DB, "select">,
+  organizationId: string,
+  me: { id: string; establishmentId: string },
+  d: SickDates,
+) {
+  const shifts = await shiftsToCover(organizationId, me, d, tx);
+  const todo = shifts.length ? ` Services à confier : ${plannedText(shifts)}.` : " Aucun service prévu ces jours-là.";
+  return `Absence : ${sickDatesText(d).toLowerCase()}.${todo} À poser au planning depuis sa fiche, onglet Documents.`;
+}
+
 /**
  * Le salarié dépose un document sur sa propre fiche (arrêt maladie, pièce d'identité…). Visible de lui et de la direction
  * (les documents de santé seulement des rôles qui voient les données sensibles). La direction est prévenue sans le motif.
  */
 export async function uploadMyFile(
   ctx: AccessContext,
-  input: { category: string; title?: string | null; fileName: string; bytes: Uint8Array },
+  input: {
+    category: string;
+    title?: string | null;
+    fileName: string;
+    bytes: Uint8Array;
+    /** Arrêt de travail : premier et dernier jour, facultatifs (tour 201). */
+    sickFrom?: string;
+    sickTo?: string;
+  },
   dbx: DB = defaultDb,
 ) {
   assertNotAssistance((m) => new SpaceError(m));
@@ -276,7 +300,12 @@ export async function uploadMyFile(
   if (input.bytes.length > MAX_FILE_BYTES) throw new SpaceError("Fichier trop lourd : 5 Mo au maximum.");
   const mime = sniffMime(input.bytes);
   if (!mime) throw new SpaceError("Format accepté : PDF ou photo (JPEG, PNG, WebP).");
-  const title = (input.title?.trim() || cat.label).slice(0, 120);
+  const arret = cat.code === "sante" ? readSickDates(input.sickFrom ?? "", input.sickTo ?? "", jourParis()) : null;
+  if (typeof arret === "string") throw new SpaceError(arret);
+  const title = (input.title?.trim() || (arret ? `Arrêt : ${sickDatesText(arret).toLowerCase()}` : cat.label)).slice(
+    0,
+    120,
+  );
   const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   return dbx.transaction(async (tx) => {
@@ -323,7 +352,7 @@ export async function uploadMyFile(
       action: "file.self_upload",
       entityType: "employee",
       entityId: me.id,
-      after: { fileId: row!.id, category: cat.code, size: input.bytes.length, sha256 },
+      after: { fileId: row!.id, category: cat.code, size: input.bytes.length, sha256, ...(arret && { arret }) },
     });
     // Santé : seuls les rôles qui peuvent le lire sont prévenus, et le motif n'apparaît jamais dans la notification.
     const managers = await membersWith(
@@ -337,8 +366,12 @@ export async function uploadMyFile(
       await dispatchNotification(tx, ctx.organizationId, managers, {
         category: "absences",
         kind: "document_salarie",
-        body: "À consulter sur sa fiche, onglet Documents.",
+        body: arret
+          ? await absenceBody(tx, ctx.organizationId, me, arret)
+          : "À consulter sur sa fiche, onglet Documents.",
         ...uploadNotice(me),
+        // Absent cette nuit ou demain : l'alerte n'attend pas 7 h, il faut le remplacer.
+        nightOk: !!arret && nightDays(new Date()).some((d) => d >= arret.from && d <= arret.to),
         emailSansTelephone: true,
       });
     return row!.id;
@@ -362,10 +395,17 @@ export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB
       .delete(F)
       .where(and(eq(F.id, fileId), mine))
       .returning({ category: F.category, sha256: F.sha256 });
-    if (!f)
+    if (!f) {
+      // Déjà retiré, réponse perdue par une coupure de réseau (tour 199) : c'est ce qui est demandé.
+      const [there] = await tx
+        .select({ id: F.id })
+        .from(F)
+        .where(and(eq(F.id, fileId), eq(F.organizationId, ctx.organizationId)));
+      if (!there) return;
       throw new SpaceError(
         "Ce document ne peut plus être retiré ici : demandez à votre responsable de le supprimer de votre fiche.",
       );
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

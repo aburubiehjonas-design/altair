@@ -13,6 +13,8 @@
 @media (max-width: 16rem) { .site .st-card { hyphens: auto; } }
 .st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
+/* iPhone couché : l'en-tête et son menu, « fixed », passaient sous l'encoche (C11-199). */
+.st-head, .st-menu-in { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 
 /* Les chiffres de largeur fixe (« tnum », posés sur tout le corps de page) élargissent aussi le trait d'union d'Inter :
    « Faites-vous voir » s'affichait « Faites - vous voir ». Sur le site, ils sont réservés aux colonnes de chiffres (.num). */

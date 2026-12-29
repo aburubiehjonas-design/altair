@@ -300,7 +300,8 @@ describe("Navigo et transports", () => {
     await expect(withdrawMyPass(B.ctx, wrong.id)).rejects.toThrow();
     await withdrawMyPass(linaCtx, wrong.id);
     expect([(await answer()) ?? null, await unread()]).toEqual([null, 0]);
-    await expect(withdrawMyPass(linaCtx, wrong.id)).rejects.toThrow(/en vérification/);
+    // Réponse perdue par une coupure, retrait refait (tour 199) : confirmé, pas refusé.
+    await withdrawMyPass(linaCtx, wrong.id);
     await expect(withdrawMyPass(linaCtx, "abc")).rejects.toThrow(/introuvable/);
     // Deux envois pour le même mois : retirer le premier laisse la demande répondue et l'alerte du second.
     const first = await send("908");

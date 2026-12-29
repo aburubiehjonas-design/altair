@@ -135,6 +135,46 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 183.
+  {
+    si: [/^ma banque refuse mon pret$/],
+    dit: {
+      titre: "Un prêt refusé par la banque",
+      texte:
+        "Demandez d'abord la raison du refus, par écrit si possible, et ce qu'il faudrait changer : montant, durée, apport, garantie. Vous pouvez ensuite saisir la Médiation du crédit de la Banque de France : c'est gratuit et confidentiel, pour toute entreprise, et le médiateur vous contacte dans les 48 heures. Préparez vos derniers bilans, votre trésorerie et vos échéances. Présentez aussi le dossier à une autre banque.",
+      source: {
+        label: "Banque de France, Médiation du crédit",
+        url: "https://www.banque-france.fr/fr/a-votre-service/entreprises/mediation-credit",
+      },
+      page: { href: "/banque", label: "Voir la trésorerie" },
+      certitude: "sure",
+    },
+  },
+  {
+    si: [/^ordre des departs en conges$/],
+    dit: {
+      titre: "Qui part en congés en premier",
+      texte:
+        "C'est à vous de fixer l'ordre, si votre convention ou un accord ne le fait pas. La loi demande de tenir compte de la situation de famille, de l'ancienneté chez vous et du travail chez un autre employeur. Prévenez chacun au moins 1 mois avant. Notez la raison de votre choix et proposez d'autres dates à celui qui attend : l'an prochain, inversez.",
+      source: {
+        label: "Service-Public, congés payés",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2258",
+      },
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "sure",
+    },
+  },
+  // Tour 182.
+  {
+    si: [/^a quoi sert un inventaire$/],
+    dit: {
+      titre: "À quoi sert un inventaire",
+      texte:
+        "Il dit ce que vous avez vraiment en réserve. Sans lui, le coût de la nourriture suit vos achats, et non ce que vous avez consommé : un gros achat en fin de mois fausse la marge. Il montre aussi les pertes et les vols. Comptez le même jour chaque mois, avant une livraison. Il en faut un à la fin de l'exercice pour vos comptes : demandez la date à votre comptable.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
   // Tour 181.
   {
     si: [/^preter un salarie a mon autre restaurant$/],
@@ -1932,6 +1972,53 @@ const USAGES: readonly RegleDite[] = [
         label: "Académie de Strasbourg, hygiène et comportement du personnel",
         url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/1._BONNES_PRATIQUES_D_HYGIE__NE/1.7_HYGIENE_ET_COMPORTEMENT_DU_PERSONNEL.pdf",
       },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("etiquett\\w*|imprimante (?:a |d |des )?etiquettes?"),
+      mots(
+        "en panne|(?:s imprime|imprime|marche|fonctionne|sort|sortent|s impriment)(?:nt)? (?:pas|plus)|bloquee?|(?:imprimee?s?|sort|sortent) (?:blanches?|vides?|floues?|de travers)|plus de (?:papier|rouleau|ruban)",
+      ),
+    ],
+    sauf: mots("combien|caisse|tickets?|prix|commander|achet\\w*"),
+    dit: {
+      titre: "L'étiquette ne s'imprime pas",
+      texte:
+        "Ne rangez rien sans étiquette : écrivez-la à la main, lisible, avec le nom du produit, la date de préparation ou d'ouverture, la date limite et le prénom. Puis regardez l'imprimante : allumée, rouleau dans le bon sens, capot fermé, reliée au même réseau que la tablette. Éteignez-la et rallumez-la, puis relancez l'impression depuis la page Étiquettes. C'est un usage du métier.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vaisselle|assiettes?|verres?|couverts|bacs?|ustensiles?"),
+      mots("mouillee?s?|humides?|pas (?:sec|secs|seche|seches)|secher|sechent|seche"),
+    ],
+    sauf: mots("combien|prix|coute\\w*|acheter|command\\w*|sol|client\\w*|vins?|de blanc|champagne|cidre|muscat"),
+    dit: {
+      titre: "Une vaisselle encore mouillée",
+      texte:
+        "Laissez-la sécher à l'air, sur un égouttoir propre, sans l'empiler : l'eau enfermée entre deux bacs garde les microbes. Si vous devez l'essuyer, prenez du papier à usage unique, pas un torchon. Si tout sort mouillé du lave-vaisselle, vérifiez la température de rinçage et le niveau du produit de rinçage. C'est un usage du métier.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("analyses?(?: (?:de |du |d un )?(?:laboratoire|labo|microbiologiques?))?|laboratoire|labo"),
+      mots("combien (?:coute\\w*|ca coute)|prix|tarifs?|cout|cher|chere"),
+    ],
+    // « Mon labo » est la cuisine de production, pas le laboratoire d'analyses.
+    sauf: mots(
+      "sang|marge|ventes?|financiere?|menu|carte|concurren\\w*|achats?|charges?|(?:mon|notre) (?:labo|laboratoire)",
+    ),
+    dit: {
+      titre: "Le prix d'une analyse",
+      texte:
+        "Je ne connais pas ce prix : il dépend du laboratoire, du nombre de prélèvements et des microbes recherchés. Demandez un devis à deux laboratoires accrédités, avec le déplacement compris. Notez ensuite chaque résultat dans la page Laboratoire. La facture payée se retrouve dans vos charges.",
+      page: { href: "/haccp/laboratoire", label: "Voir les analyses" },
       certitude: "partielle",
     },
   },
@@ -7036,6 +7123,20 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots("refroid\\w*|cellule"),
+      mots("sans cellule|(?:pas|plus) de cellule|cellule (?:\\w+ ){0,3}(?:en panne|hs|marche (?:pas|plus)|cassee)"),
+    ],
+    sauf: mots("prix|combien coute|acheter|telephone|crise"),
+    dit: {
+      titre: "Refroidir sans cellule",
+      texte:
+        "La règle ne change pas : de 63 °C à moins de 10 °C en moins de deux heures. Partagez le plat en petits bacs peu remplis, posez-les dans de l'eau et des glaçons, remuez, puis mettez-les au froid sans les empiler. Notez les deux températures et les deux heures. Si le délai est dépassé, jetez, sauf si votre plan de maîtrise sanitaire prévoit ce cas. Une cellule en panne : faites-la réparer et cuisinez moins à l'avance en attendant. Source de la règle : arrêté du 21 décembre 2009.",
+      page: { href: "/haccp/refroidissement", label: "Noter un refroidissement" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [mots("refroid\\w*|refroidissement"), mots("temps|heures?|minutes?|vite|duree|combien|regle|comment")],
     sauf: mots("panne|climatisation|note\\w*|hier|aujourd|fait"),
     dit: {
@@ -7319,7 +7420,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz|confitures?|compotes?|gateaux?|tomates?|champignons?",
       ),
       mots(
         "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
@@ -9585,7 +9686,9 @@ const USAGES: readonly RegleDite[] = [
       mots("glacons?|glace pilee|machine a (?:glacons?|glace)"),
       mots("sales?|nettoy\\w*|lav\\w*|desinfect\\w*|detartr\\w*|hygiene|noire?s?|moisi\\w*|gout|odeur|propres?"),
     ],
-    sauf: mots("prix|combien (?:coute|de)|panne|vendu\\w*|achet\\w*|loue\\w*|(?:qui|on) a|hier|italiennes?"),
+    sauf: mots(
+      "prix|combien (?:coute|de)|panne|vendu\\w*|achet\\w*|loue\\w*|(?:qui|on|quand) a|hier|est fait|dernier|italiennes?",
+    ),
     dit: {
       titre: "Des glaçons propres",
       texte:
@@ -10828,7 +10931,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Ranger une chambre froide",
       texte:
-        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
+        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Les cartons de livraison restent dehors : ils sont sales et prennent l'humidité. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
     },
   },
   {

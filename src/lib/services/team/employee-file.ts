@@ -3,6 +3,7 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { anneeInvraisemblable, anneePlausible } from "@/lib/team/date-plausible";
 import { rangerParNom } from "@/lib/format/ordre";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -631,8 +632,9 @@ export const coverageSchema = z
     startDate: z
       .string()
       .regex(isoDate, "Date de début obligatoire")
-      .refine(isCalendarDay, "Date de début obligatoire"),
-    endDate: optIso,
+      .refine(isCalendarDay, "Date de début obligatoire")
+      .superRefine(anneePlausible({ avant: 50, apres: 2 })),
+    endDate: optIso.superRefine(anneePlausible({ apres: 10 })),
     note: z
       .string()
       .trim()
@@ -748,6 +750,8 @@ export async function deleteCoverage(ctx: AccessContext, id: string, dbx: DB = d
 /** Dernier jour choisi par « Arrêter » : dans la période de la ligne, et avant la fin déjà prévue. */
 function assertLastDay(r: { startDate: string; endDate: string | null }, lastDay: string) {
   if (!isCalendarDay(lastDay)) throw new EmployeeFileError("Dernier jour invalide.");
+  const annee = anneeInvraisemblable(lastDay, { apres: 10 });
+  if (annee) throw new EmployeeFileError(annee);
   if (lastDay < r.startDate)
     throw new EmployeeFileError(
       "Le dernier jour précède la date de début. Pour retirer une ligne saisie par erreur : « Supprimer ».",
@@ -824,8 +828,9 @@ export const transportSchema = z
     startDate: z
       .string()
       .regex(isoDate, "Date de début obligatoire")
-      .refine(isCalendarDay, "Date de début obligatoire"),
-    endDate: optIso,
+      .refine(isCalendarDay, "Date de début obligatoire")
+      .superRefine(anneePlausible({ avant: 50, apres: 2 })),
+    endDate: optIso.superRefine(anneePlausible({ apres: 10 })),
   })
   .superRefine((d, c) => {
     if (d.endDate && d.endDate < d.startDate)

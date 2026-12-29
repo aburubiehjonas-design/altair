@@ -71,6 +71,10 @@ export async function addQuote(
   if (issue.status === "resolu") throw new MaintenanceError("Cette panne est déjà réparée.");
   const file = await takeDocument(doc);
   const read = file?.read ?? null;
+  if (read?.creditNote || read?.paper === "facture")
+    throw new MaintenanceError(
+      "Ce PDF est une facture ou un avoir, pas un devis : une facture s'ajoute dans la partie « Facture ».",
+    );
   const [eqp] = await dbx
     .select({ partner: schema.equipment.servicePartner })
     .from(schema.equipment)

@@ -14,6 +14,7 @@ import { FILE_CATEGORIES, listEmployeeFilesDetailed } from "@/lib/services/team/
 import { listSignatures, signatureFileCategory } from "@/lib/services/team/signatures";
 import { teamMailState } from "@/lib/services/core/mail";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
+import { sickNotesToPost } from "@/lib/services/team/arrets-envoyes";
 import { mailedFiles, mailsPapers } from "@/lib/services/team/papiers-depart";
 import { logged } from "@/lib/fallback";
 
@@ -40,7 +41,7 @@ export type DonneesDocuments = Awaited<ReturnType<typeof lireDocuments>>;
 
 /** Documents, signatures, dossier et journal du planning, avec le filtre demandé. */
 export async function lireDocuments({ ctx, employee: e, canManage, sp, today }: EntreeDocuments) {
-  const [docs, dossier, fileList, signatures, mail, planningLog, mailTo, mailed] = await Promise.all([
+  const [docs, dossier, fileList, signatures, mail, planningLog, mailTo, mailed, sickNotes] = await Promise.all([
     availableDocuments(ctx, e.id),
     employeeDossier(ctx, e.id),
     listEmployeeFilesDetailed(ctx, e.id),
@@ -49,6 +50,7 @@ export async function lireDocuments({ ctx, employee: e, canManage, sp, today }: 
     signatureLog(ctx, e.id),
     canManage ? mailsPapers(ctx, e) : Promise.resolve(null),
     mailedFiles(ctx, e.id),
+    canManage ? sickNotesToPost(ctx, e.id) : Promise.resolve([]),
   ]);
   // v0.286 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
   // C07-107 : restaurant réglé sur une autre convention que HCR, prévenu avant de générer un contrat HCR.
@@ -101,6 +103,7 @@ export async function lireDocuments({ ctx, employee: e, canManage, sp, today }: 
     planningLog,
     mailTo,
     mailed,
+    sickNotes,
     idcc,
     marks,
     canSensitive,

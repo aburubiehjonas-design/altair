@@ -5,6 +5,7 @@
 
 import { Alert } from "@/components/ui/primitives";
 import { type EntreeDocuments, lireDocuments } from "./documents-donnees";
+import { ArretsAPoser } from "./documents-arrets";
 import { ListeDocuments } from "./documents-liste";
 import { Bulletins, DossierNumerique, SignaturesPlanning } from "./documents-suite";
 import { FenetreGenerer, FenetreImporter } from "./documents-fenetres";
@@ -19,6 +20,7 @@ export async function DocumentsTab(entree: EntreeDocuments) {
         <Alert tone="success" title="Document envoyé pour signature : le salarié a reçu le lien par e-mail." />
       )}
 
+      <ArretsAPoser v={v} />
       <ListeDocuments v={v} />
       <SignaturesPlanning v={v} />
       <Bulletins v={v} />

@@ -85,7 +85,7 @@ export async function periodContent(dbx: DB, organizationId: string, employeeId:
 }
 
 interface PeriodContent {
-  shifts: (ShiftLike & { id: string })[];
+  shifts: (ShiftLike & { id: string; establishmentId: string })[];
   absences: AbsenceLike[];
   /** Jours à signer : sans ceux restés posés après un départ. */
   days: string[];
@@ -111,6 +111,7 @@ export async function contentLoader(
           .select({
             id: schema.shifts.id,
             employeeId: schema.shifts.employeeId,
+            establishmentId: schema.shifts.establishmentId,
             date: schema.shifts.date,
             startTime: schema.shifts.startTime,
             endTime: schema.shifts.endTime,

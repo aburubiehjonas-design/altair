@@ -43,5 +43,9 @@ describe("Ordre des accidents (C06-210)", () => {
     });
     const rows = [row("9"), row("8", "2026-12-20", new Date()), row("7"), row("6", "2026-12-01"), row("5")];
     expect(stoppedFirst(rows).map((r) => r.id)).toEqual(["6", "9", "8", "7", "5"]);
+    // Noté comme déclaré, il n'est plus pressé (C06-460).
+    expect(stoppedFirst(rows.map((r) => ({ ...r, declared: r.id === "6" }))).map((r) => r.id)).toEqual(
+      rows.map((r) => r.id),
+    );
   });
 });

@@ -5,6 +5,7 @@
  * événements de l'organisation sans établissement (comptes, structure, réglages) sont réservés aux accès complets.
  * Les données personnelles sont déjà masquées à l'écriture (TRA-004).
  */
+import { changements, type Changement } from "@/lib/compliance/journal-valeurs";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -611,7 +612,19 @@ export type AuditEntryDetail = {
   after: unknown;
   ip: string | null;
   userAgent: string | null;
+  /** Informations changées, en mots (C07-276). */
+  changes: Changement[];
 };
+
+/** Une ligne du journal, avec les droits et le cloisonnement de la liste (données réservées ou masquées comprises). */
+export async function auditEntry(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<AuditRow | null> {
+  assertPermission(ctx, "audit.view");
+  if (!UUID.test(id)) return null;
+  const [found] = await select(dbx)
+    .where(and(...conditions(ctx, {}), eq(schema.auditLog.id, id)))
+    .limit(1);
+  return found ? readableAuditData(ctx, found) : null;
+}
 
 /**
  * Audit performance PERF-22 (v0.642) : le détail technique est lu à l'ouverture d'une ligne au lieu d'être envoyé deux
@@ -622,13 +635,14 @@ export async function auditEntryDetail(
   id: string,
   dbx: DB = defaultDb,
 ): Promise<AuditEntryDetail | null> {
-  assertPermission(ctx, "audit.view");
-  if (!UUID.test(id)) return null;
-  const [found] = await select(dbx)
-    .where(and(...conditions(ctx, {}), eq(schema.auditLog.id, id)))
-    .limit(1);
-  if (!found) return null;
-  const r = readableAuditData(ctx, found);
+  const r = await auditEntry(ctx, id, dbx);
+  if (!r) return null;
+  const E = schema.establishments;
+  const noms = new Map(
+    (await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, ctx.organizationId)))
+      .filter((e) => canAccessEstablishment(ctx, e.id))
+      .map((e) => [e.id, e.name]),
+  );
   return {
     action: r.action,
     entityType: r.entityType,
@@ -639,5 +653,6 @@ export async function auditEntryDetail(
     after: r.after,
     ip: r.ip,
     userAgent: r.userAgent,
+    changes: changements(r.before, r.after, noms),
   };
 }

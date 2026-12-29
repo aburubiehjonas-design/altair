@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createEstablishment } from "@/lib/services/account/structure";
 import { populateDemoOrganization } from "@/lib/demo/build";
-import { db, pool, schema, type DB } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { todayParis } from "@/lib/web/scope";
 import {
   changees,
@@ -88,12 +87,10 @@ afterAll(async () => {
 it("un second restaurant ne change aucune lecture du premier (C12-369)", async () => {
   // Aucun service extérieur : les réponses ne dépendent que de la base.
   vi.stubGlobal("fetch", () => Promise.reject(new Error("réseau coupé")));
-  // Autre accès à la même base que `db` : les lectures gardées en mémoire sont contournées.
-  const dbx = drizzle(pool, { schema }) as unknown as DB;
   const lectures = lecturesDunRestaurant();
-  const avant = await toutLire(dbx, lieu, lectures);
+  const avant = await toutLire(pool, lieu, lectures);
   const rates = await copierRestaurant(pool, lieu.est.id);
-  const differentes = await changees(dbx, lieu, lectures, avant);
+  const differentes = await changees(pool, lieu, lectures, avant);
 
   expect(differentes.filter((k) => !(k in TOUTE_LA_SOCIETE))).toEqual([]);
   expect(differentes).toEqual(expect.arrayContaining(TEMOINS));
@@ -110,7 +107,6 @@ it("un second restaurant ne change aucune lecture du premier (C12-369)", async (
 
 it("un restaurant vide ne voit rien des restaurants pleins d'à côté", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new Error("réseau coupé")));
-  const dbx = drizzle(pool, { schema }) as unknown as DB;
   const E = schema.establishments;
   const voisins = await db.select().from(E).where(eq(E.organizationId, lieu.ctx.organizationId));
   const { id } = await createEstablishment(lieu.ctx, { companyId: lieu.est.companyId, name: "Vide" });
@@ -118,9 +114,9 @@ it("un restaurant vide ne voit rien des restaurants pleins d'à côté", async (
   const vide = { ...lieu, est: (await db.select().from(E).where(eq(E.id, id)))[0]!, fiches };
   // L'adresse d'envoi des tarifs est tirée au hasard quand le restaurant n'en a pas.
   const lectures = lecturesDunRestaurant().filter((l) => l.nom !== "createEstablishmentPriceListInbox");
-  const entoure = await toutLire(dbx, vide, lectures);
+  const entoure = await toutLire(pool, vide, lectures);
   for (const v of voisins) await retirerRestaurant(pool, v.id);
-  const seul = await changees(dbx, vide, lectures, entoure);
+  const seul = await changees(pool, vide, lectures, entoure);
   expect(seul.filter((k) => !(k in VUES_DU_VIDE))).toEqual([]);
   expect(seul).toEqual(expect.arrayContaining(TEMOINS));
 }, 180_000);

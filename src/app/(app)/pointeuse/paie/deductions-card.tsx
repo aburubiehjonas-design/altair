@@ -1,4 +1,4 @@
-import { listDeductions, fmtAmount } from "@/lib/services/team/payroll-deductions";
+import { abovePayNote, listDeductions, fmtAmount } from "@/lib/services/team/payroll-deductions";
 import { todayParis } from "@/lib/web/scope";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
@@ -47,6 +47,11 @@ export async function DeductionsCard({
                 demande un acompte de <b>{fmtAmount(r.d.amount)}</b> sur {ml(r.d.monthFrom)}
                 {r.d.note ? ` · ${r.d.note}` : ""}
                 {r.granted ? ` · déjà ${fmtAmount(r.granted)} accordés pour ce mois` : ""}
+                {r.abovePay && (
+                  <span className="block text-xs font-semibold text-warning" data-above-pay>
+                    {abovePayNote(r.abovePay)}
+                  </span>
+                )}
               </span>
               <span className="flex gap-2">
                 <ActionForm
@@ -83,6 +88,11 @@ export async function DeductionsCard({
                 {r.d.kind === "saisie"
                   ? ` par mois · ${r.d.creditor ?? ""} · de ${ml(r.d.monthFrom)}${r.d.monthTo ? ` à ${ml(r.d.monthTo)}` : " jusqu'à nouvel ordre"}`
                   : ` · ${ml(r.d.monthFrom)} · ${r.d.paidOn ? `versé le ${r.d.paidOn.slice(8, 10)}/${r.d.paidOn.slice(5, 7)}` : "à verser"}`}
+                {r.abovePay && (
+                  <span className="block text-xs font-semibold text-warning" data-above-pay>
+                    {abovePayNote(r.abovePay)}
+                  </span>
+                )}
               </span>
               <span className="flex flex-wrap items-center gap-2">
                 {r.d.kind === "saisie" && r.d.monthTo !== r.d.monthFrom && (

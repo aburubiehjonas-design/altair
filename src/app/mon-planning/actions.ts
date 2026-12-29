@@ -41,6 +41,8 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
         title: String(f.get("title") ?? ""),
         fileName: file.name,
         bytes: await octetsRecus(file),
+        sickFrom: String(f.get("arretDu") ?? ""),
+        sickTo: String(f.get("arretAu") ?? ""),
       });
     } catch (e) {
       if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
@@ -51,6 +53,7 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
       };
     }
     revalidatePath("/mon-planning/documents");
+    revalidatePath("/mon-planning/absences");
     return { status: "success", message: "Document envoyé à votre responsable." };
   });
 }

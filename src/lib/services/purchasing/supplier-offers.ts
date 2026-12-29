@@ -32,7 +32,7 @@ import {
   syncCatalogFromOfferUnchecked,
   firstOfferPriceUnchecked,
 } from "@/lib/services/purchasing/supplier-offers-prix";
-import { tenirProduitsUnchecked } from "@/lib/services/purchasing/produits-tenus";
+import { tenirFournisseurUnchecked, tenirProduitsUnchecked } from "@/lib/services/purchasing/produits-tenus";
 
 const dec = (label: string, scale: number) =>
   z
@@ -250,6 +250,8 @@ export async function saveOffer(
   };
   try {
     return await dbx.transaction(async (tx) => {
+      if (!(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.supplierId)))
+        throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
       // Produit passé en litres pendant l'enregistrement : « 90 € le fût » se rangeait à côté d'un produit compté en litres.
       const unit = (await tenirProduitsUnchecked(tx, ctx.organizationId, [item.id], true)).get(item.id);
       if (unit !== item.unit) throw uniteChangee(unit ?? item.unit, item.unit);
