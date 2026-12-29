@@ -35,6 +35,7 @@ import {
   safetyTrainings,
   type SafetyTrainingRow,
 } from "@/lib/services/administratif/administratif-formations";
+import { safetyArrivals, type Arrival } from "@/lib/services/administratif/administratif-arrivees";
 import { fireInstructions } from "@/lib/services/compliance/compliance-postings";
 import { safetyPoints, type SafetyReminder } from "@/lib/services/administratif/administratif-securite";
 import { viewOf } from "@/lib/modules/packs";
@@ -607,7 +608,35 @@ function PastFold<T>({
   );
 }
 
-function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: string }) {
+/** Personnes arrivées récemment à qui il manque quelque chose. Réservé à la gestion, comme les noms de la carte. */
+function ArrivalNote({ list, children }: { list: readonly Arrival[]; children: ReactNode }) {
+  if (!list.length) return null;
+  return (
+    <div className="mb-3 rounded-lg border border-border bg-surface-2 p-3 text-sm" data-safety-arrivals>
+      <p>{children}</p>
+      <LongList
+        first={5}
+        rows={list.map((p) => (
+          <li key={p.id} className="break-words py-1.5">
+            <span className="font-medium">{p.name}</span> <span className="text-muted">· arrivée le {fr(p.on)}</span>
+          </li>
+        ))}
+      />
+    </div>
+  );
+}
+
+function GearCard({
+  gear,
+  est,
+  today,
+  missing,
+}: {
+  gear: WorkGear[];
+  est: string;
+  today: string;
+  missing: readonly Arrival[];
+}) {
   // Rendu ou annulé : la ligne ne demande plus rien.
   const past = (g: WorkGear) => !!g.cancelledAt || !!g.returnedOn;
   const active = gear.filter((g) => !past(g) && !g.movedTo);
@@ -616,6 +645,7 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
       <CardTitle hint="Chaussures, gants, tabliers : ce que chacun a reçu, à faire signer">
         Équipements remis aux salariés ({active.length})
       </CardTitle>
+      <ArrivalNote list={missing}>Le reste de l&apos;équipe est équipé, rien n&apos;est noté pour :</ArrivalNote>
       {gear.length ? (
         <PastFold
           empty="Aucun équipement en cours."
@@ -683,12 +713,25 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
   );
 }
 
-function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: string; today: string }) {
+function TrainingsCard({
+  rows,
+  est,
+  today,
+  missing,
+}: {
+  rows: SafetyTrainingRow[];
+  est: string;
+  today: string;
+  missing: readonly Arrival[];
+}) {
   return (
     <Card className="mb-5 scroll-mt-24" id="formations" data-safety-trainings>
       <CardTitle hint="Secouristes, incendie, habilitation électrique : l'attestation se range dans la fiche du salarié">
         Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced && !r.leftOn).length})
       </CardTitle>
+      <ArrivalNote list={missing}>
+        Chaque personne embauchée reçoit une formation à la sécurité de son poste. Rien n&apos;est noté pour :
+      </ArrivalNote>
       {rows.length ? (
         <PastFold
           empty="Aucune formation en cours."
@@ -814,7 +857,7 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, fire, points, people, guests, retired, gear, vigilance, trainings] = await Promise.all([
+  const [r, fire, points, people, guests, retired, gear, vigilance, trainings, arrivals] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
     fireInstructions(s.ctx, est.id),
     safetyPoints(s.ctx, est.id, { rh: viewOf(s.org).packs.includes("rh"), today }),
@@ -837,6 +880,7 @@ export default async function SafetyPage({
     manage ? workGear(s.ctx, est.id, today) : [],
     manage ? supplierVigilance(s.ctx, est.id, today) : null,
     manage ? safetyTrainings(s.ctx, est.id, today) : [],
+    manage ? safetyArrivals(s.ctx.organizationId, est.id, today, db) : null,
   ]);
   const left = await departedEmployees(
     s.ctx.organizationId,
@@ -916,7 +960,7 @@ export default async function SafetyPage({
             <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
             {(names.length > 0 || gear.length > 0) && (
               <PeopleProvider people={names}>
-                <GearCard gear={gear} est={est.id} today={today} />
+                <GearCard gear={gear} est={est.id} today={today} missing={arrivals?.unequipped ?? []} />
               </PeopleProvider>
             )}
           </div>
@@ -934,7 +978,7 @@ export default async function SafetyPage({
             )}
             {(names.length > 0 || trainings.length > 0) && (
               <PeopleProvider people={names}>
-                <TrainingsCard rows={trainings} est={est.id} today={today} />
+                <TrainingsCard rows={trainings} est={est.id} today={today} missing={arrivals?.untrained ?? []} />
               </PeopleProvider>
             )}
             {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
