@@ -8,6 +8,7 @@ import {
   NIGHT_SERVICE_MAX_MS,
   SERVICE_DAY_CUTOFF_HOUR,
   bestShift,
+  farFromPlan,
   parisDate,
   parisHHMM,
   serviceDay,
@@ -15,6 +16,7 @@ import {
   type ClockKind,
   type ClockSession,
 } from "./clock";
+import { workedMinutes } from "./heures-murales";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** « HH:MM » → minutes depuis le début de la journée de service (avant 5 h : +24 h). */
@@ -159,6 +161,8 @@ export type RealHours = {
   breakMinutes: number;
   breakClocked: boolean;
   breakUnended?: boolean;
+  /** Heure pointée à plus de deux heures du service prévu : à vérifier avant de valider (tour 177). */
+  farFromPlan?: string;
 };
 export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): RealHours | null {
   if (!sessions.length || sessions.some((s) => !s.end)) return null;
@@ -172,17 +176,21 @@ export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): Real
   const breakClocked = clockedBreak > 0;
   // La pause pointée est reprise en entier : ramenée à 4 h, une longue coupure devenait du temps payé (AP-103).
   const breakMinutes = breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1));
+  const far = farFromPlan([shift], sorted)[0];
   return {
     start: parisHHMM(first.start),
     end: parisHHMM(last.end!),
     breakMinutes,
     breakClocked,
     ...(sorted.some((s) => s.breakUnended) ? { breakUnended: true } : {}),
+    ...(far ? { farFromPlan: far } : {}),
   };
 }
 
 /** Durée travaillée (minutes) d'heures réelles « HH:MM ». */
-export function realDuration(start: string, end: string, breakMinutes: number): number {
+export function realDuration(start: string, end: string, breakMinutes: number, day?: string): number {
+  // Nuit du changement d'heure : le temps écoulé, comme la paie (tour 178).
+  if (day) return workedMinutes({ date: day, startTime: start, endTime: end, breakMinutes });
   const r = shiftRange({ startTime: start, endTime: end });
   return Math.max(0, r.end - r.start - breakMinutes);
 }

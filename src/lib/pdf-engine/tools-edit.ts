@@ -27,6 +27,7 @@ import {
   setCharacterSqueeze,
   LineCapStyle,
 } from "pdf-lib";
+import { isInvoice } from "./archive";
 import { openFile, openPdf } from "./open-pdf";
 import { parseEdits, type Edit, toPdfPoint, shownSize, EDIT_COLORS } from "./annotate";
 import { type FontVerdict, textFreeCopy, alignShift, spacedText } from "./text-edit";
@@ -129,6 +130,13 @@ export async function modifier(dir: string, inputs: InputFile[], o: Opts): Promi
     ...(before ? { sourceTextPages: before } : {}),
     removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
   });
+  if (isInvoice(p.info))
+    output.checks.push({
+      label: "Facture électronique",
+      status: "attention",
+      detail:
+        "Seule la page a changé : les données jointes, celles que lit le logiciel qui reçoit la facture, gardent les anciens montants et textes. Pour corriger une facture, passez par votre logiciel de facturation.",
+    });
   // Un ajout couvert par un champ ne se voit pas non plus : c'est dit plus bas, avec le bon conseil.
   const unseen = under ? [] : await unseenDrawings(dir, p.path, out, edits);
   if (unseen.length)

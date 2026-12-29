@@ -36,7 +36,7 @@ const contract = async (employeeId: string, endDate: string | null) => {
 };
 const point = async (key: string, rh = true) =>
   (await safetyPoints(A.ctx, est, { rh, today: T })).find((p) => p.key === key) ?? null;
-const gone = async (text: string) => (await goneIn(A.ctx.organizationId, [text], T, db)).get(text) ?? null;
+const gone = async (text: string) => (await goneIn(A.ctx.organizationId, est, [text], T, db)).get(text) ?? null;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -66,7 +66,7 @@ it("reconnaît un nom sans accent ni ordre, jamais un poste ni un doute", async 
   await contract(sacha, day(5));
   expect(await gone("Sacha Fictif-Léger")).toBeNull();
   // Le nom d'une personne d'un autre client ne dit rien.
-  expect((await goneIn(B.ctx.organizationId, ["Sacha Fictif-Léger"], T, db)).size).toBe(0);
+  expect((await goneIn(B.ctx.organizationId, est, ["Sacha Fictif-Léger"], T, db)).size).toBe(0);
 });
 
 it("un homonyme encore dans l'équipe suffit à ne rien signaler", async () => {

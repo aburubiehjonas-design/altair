@@ -42,6 +42,12 @@ function nonSorti(dbx: DB) {
   );
 }
 
+/** Encore en cuisine avec cette date limite : les étiquettes d'une ligne « Entamés et préparations » de l'accueil (tour 216). */
+export const encoreEnCuisine = (dbx: DB, dlc: string) => {
+  const T = schema.traceLabels;
+  return and(eq(T.dlc, dlc), isNull(T.cancelledAt), inArray(T.usage, [...USAGES_SUIVIS]), nonSorti(dbx));
+};
+
 /** Fermeture la plus longue suivie, avant comme après : 92 jours, le maximum d'une fermeture notée (`addClosure`). */
 const CLOSED_DAYS_MAX = 92;
 

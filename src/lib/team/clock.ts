@@ -466,6 +466,33 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
 export const lateLabel = (g: Pick<PlanGaps, "noClock" | "nowMinutes" | "plannedEndMinutes">) =>
   !g.noClock ? null : g.plannedEndMinutes !== null && g.nowMinutes >= g.plannedEndMinutes ? "Pas pointé" : "En retard";
 
+/** Au-delà de deux heures hors du service prévu, une heure pointée est plus souvent un oubli qu'un service prolongé (tour 177). */
+export const FAR_FROM_PLAN_MINUTES = 120;
+/**
+ * Arrivée bien avant le début prévu ou départ bien après la fin : « Départ » touché le lendemain, ou en revenant le soir,
+ * ajoutait des heures jamais faites, reportées sans un mot. Une période qui couvre deux services est déjà mise de côté.
+ */
+export function farFromPlan(shifts: PlannedShift[], sessions: ClockSession[]): string[] {
+  const ranges = shifts.map(plannedRange);
+  if (!ranges.length) return [];
+  return sessions.flatMap((s) => {
+    const r = sessionRange(s, 0);
+    if (ranges.filter((g) => r.start < g.end && r.end > g.start).length > 1) return [];
+    const i = bestShift(r, ranges);
+    const early = ranges[i]!.start - r.start,
+      late = s.end ? r.end - ranges[i]!.end : 0;
+    const of = shifts.length > 1 ? ` (service de ${shifts[i]!.startTime.slice(0, 5)})` : "";
+    return [
+      ...(early > FAR_FROM_PLAN_MINUTES
+        ? [`Arrivée à ${parisHHMM(s.start)}, ${fmtMinutes(early)} avant le début prévu${of}`]
+        : []),
+      ...(late > FAR_FROM_PLAN_MINUTES
+        ? [`Départ à ${parisHHMM(s.end!)}, ${fmtMinutes(late)} après la fin prévue${of}`]
+        : []),
+    ];
+  });
+}
+
 /** Écarts entre le prévu et le pointé (retard, départ anticipé, absence, présence hors planning). */
 export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): string[] {
   const g = planGaps(shifts, sessions, now, day);
@@ -491,7 +518,7 @@ export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[]
     if (x.earlyMinutes !== null && x.earlyMinutes > LATE_TOLERANCE_MINUTES)
       out.push(`Départ ${x.earlyMinutes} min avant la fin prévue${of}`);
   }
-  return out;
+  return [...out, ...farFromPlan(shifts, sessions)];
 }
 
 /** Durée lisible : 7 h 05. */
@@ -590,6 +617,50 @@ export function parisCandidates(day: string, hhmm: string): Date[] {
   if (h < SERVICE_DAY_CUTOFF_HOUR) base.setUTCDate(base.getUTCDate() + 1);
   const date = base.toISOString().slice(0, 10);
   return ["+02:00", "+01:00"].map((off) => new Date(`${date}T${hhmm}:00${off}`)).filter((d) => parisHHMM(d) === hhmm);
+}
+
+/** Une ouverture très matinale commence à 3 h au plus tôt ; avant, c'est encore la nuit de la veille. */
+export const opensEarly = (hhmm: string) => hhmm >= "03:00" && hhmm < "05:00";
+
+const shiftDate = (iso: string, days: number) =>
+  new Date(Date.parse(`${iso}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+/** Un départ dit plus de 13 h après l'arrivée du soir est celui d'un autre service, oublié plus tôt dans la journée. */
+const NIGHT_OUT_MAX_MS = 13 * 3600_000;
+
+/**
+ * Jour à donner à `parisCandidates` pour une heure dite après coup (Pointeuse, tour 17). La limite de 5 h ne suffit pas :
+ * - départ ou pause entre 5 h et midi alors que le dernier service a commencé la veille au soir : c'est le lendemain matin.
+ *   Avant, le départ de 6 h d'un bar était rangé avant l'arrivée, et la nuit entière restait sans heures ;
+ * - arrivée entre 3 h et 5 h d'une personne prévue si tôt, ou dont le premier pointage du jour suit sans arrivée : c'est
+ *   l'ouverture du jour même, pas la nuit d'après.
+ * `events` : pointages valables de cette journée. `now` : un lendemain matin pas encore arrivé est écarté.
+ */
+export function forgottenDate(
+  day: string,
+  hhmm: string,
+  kind: ClockKind,
+  events: readonly ClockEventLite[],
+  { opener = false, now }: { opener?: boolean; now?: Date } = {},
+): string {
+  const ev = [...events].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const first = ev[0];
+  if (kind === "in") {
+    if (!opensEarly(hhmm)) return day;
+    if (!first) return opener ? shiftDate(day, -1) : day;
+    const early = parisCandidates(shiftDate(day, -1), hhmm)[0];
+    const orphan = first.kind !== "in" && !!early && first.at.getTime() - early.getTime() < NIGHT_SERVICE_MAX_MS;
+    return orphan && first.at > early ? shiftDate(day, -1) : day;
+  }
+  const [h] = hhmm.split(":").map(Number) as [number];
+  const same = parisCandidates(day, hhmm)[0];
+  if (h < SERVICE_DAY_CUTOFF_HOUR || h >= 12 || !first || !same || first.at <= same) return day;
+  const next = parisCandidates(shiftDate(day, 1), hhmm)[0]!;
+  if (now && next > now) return day;
+  const before = ev.filter((e) => e.at < next);
+  const came = before.findLast((e) => e.kind === "in");
+  const open = allowedNext(before.at(-1)!.kind).includes(kind);
+  return came && open && next.getTime() - came.at.getTime() <= NIGHT_OUT_MAX_MS ? shiftDate(day, 1) : day;
 }
 
 /** La journée de service contient-elle le passage à l'heure d'hiver (heure de 2 h vécue deux fois) ? */

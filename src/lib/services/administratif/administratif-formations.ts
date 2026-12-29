@@ -182,13 +182,13 @@ export const currentFirstAiderIds = async (organizationId: string, establishment
   ...new Set((await aidersOf(organizationId, establishmentId, today, dbx)).map((r) => r.employeeId)),
 ];
 
-/** Salariés qui ont au moins une formation à la sécurité notée et non annulée (C06-408). */
-export const trainedEmployees = async (organizationId: string, establishmentId: string, dbx: DB) =>
-  new Set(
-    (await rowsOf(organizationId, establishmentId, dbx))
-      .filter((r) => r.status === "realisee")
-      .map((r) => r.employeeId),
-  );
+/** Dernière formation à la sécurité notée et non annulée de chaque salarié (C06-408). Les plus récentes viennent d'abord. */
+export async function lastTrainings(organizationId: string, establishmentId: string, dbx: DB) {
+  const out = new Map<string, string>();
+  for (const r of await rowsOf(organizationId, establishmentId, dbx))
+    if (r.status === "realisee" && r.doneOn && !out.has(r.employeeId)) out.set(r.employeeId, r.doneOn);
+  return out;
+}
 
 /**
  * Secouristes à jour, pour l'affiche des numéros d'urgence (C06-201). Ce sont les seuls noms donnés hors du registre : l'affiche

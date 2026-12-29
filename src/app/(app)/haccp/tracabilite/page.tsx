@@ -30,10 +30,31 @@ import { BurstForm } from "./burst-form";
 export const metadata: Metadata = { title: "Traçabilité" };
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+/** Date limite demandée par une ligne « Entamés et préparations » ; sans produit cherché ou illisible : aucune. */
+const dlcDemandee = (q: string, v: string | string[] | undefined): string | null =>
+  q && typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v
+    ? v
+    : null;
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Une page à la fois : un mois de photos dépasse vite la centaine de lignes (audit 360° C01-060). */
 const PAGE_SIZE = 50;
+
+function RegistreVide({ q, dlc }: { q: string; dlc: string | null }) {
+  if (dlc)
+    return (
+      <EmptyState title="Plus rien à vérifier">
+        Toutes les étiquettes à cette date sont notées « Fini » ou « Jeté ».
+      </EmptyState>
+    );
+  return (
+    <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette ces 30 derniers jours"}>
+      {q
+        ? "Autre nom, n° de lot ou fournisseur ? La recherche porte sur les 3 dernières années."
+        : "Une étiquette plus ancienne se retrouve par la recherche."}
+    </EmptyState>
+  );
+}
 
 export default async function TracePage({
   searchParams,
@@ -47,12 +68,20 @@ export default async function TracePage({
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? lotDuCode(sp.q.trim()).slice(0, 80) : "";
+  // Venu d'une ligne « Entamés et préparations » : les mêmes étiquettes, sans celles déjà finies ou d'une autre date (tour 216).
+  const dlc = dlcDemandee(q, sp.dlc);
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
   const completerId = typeof sp.completer === "string" ? sp.completer : null;
   const [registre, choices, rappel] = est
     ? await Promise.all([
-        tracePage(s.ctx, est.id, period, { search: q || null, page: sp.p, size: PAGE_SIZE, completeId: completerId }),
+        tracePage(s.ctx, est.id, period, {
+          search: q || null,
+          page: sp.p,
+          size: PAGE_SIZE,
+          completeId: completerId,
+          enCuisineDlc: dlc,
+        }),
         canRecord ? receptionChoices(s.ctx) : null,
         expiredWatchStart(s.ctx, est.id),
       ])
@@ -151,9 +180,11 @@ export default async function TracePage({
           <Card id="registre" className="scroll-mt-20 min-w-0 xl:self-start">
             <CardTitle
               hint={
-                q
-                  ? `3 dernières années${total ? ` · ${pluriel(total, "étiquette")}` : ""}`
-                  : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`
+                dlc
+                  ? `DLC ${frDate(dlc)}, encore en cuisine${total ? ` · ${pluriel(total, "étiquette")}` : ""}`
+                  : q
+                    ? `3 dernières années${total ? ` · ${pluriel(total, "étiquette")}` : ""}`
+                    : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`
               }
             >
               {q ? `Recherche « ${q} »` : "Étiquettes enregistrées"}
@@ -177,12 +208,17 @@ export default async function TracePage({
                 Rechercher
               </button>
             </form>
+            {dlc && (
+              <Link
+                href={`/haccp/tracabilite?${new URLSearchParams({ e: est.id, q })}#registre`}
+                className="mb-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-2"
+                data-trace-toutes
+              >
+                Voir toutes ses étiquettes
+              </Link>
+            )}
             {!total ? (
-              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette ces 30 derniers jours"}>
-                {q
-                  ? "Autre nom, n° de lot ou fournisseur ? La recherche porte sur les 3 dernières années."
-                  : "Une étiquette plus ancienne se retrouve par la recherche."}
-              </EmptyState>
+              <RegistreVide q={q} dlc={dlc} />
             ) : (
               <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border">
@@ -290,7 +326,7 @@ export default async function TracePage({
               pages={pages}
               label="Pages du registre"
               href={(n) =>
-                `/haccp/tracabilite?${new URLSearchParams({ e: est.id, ...(q ? { q } : {}), ...(n > 1 ? { p: String(n) } : {}) })}#registre`
+                `/haccp/tracabilite?${new URLSearchParams({ e: est.id, ...(q ? { q } : {}), ...(dlc ? { dlc } : {}), ...(n > 1 ? { p: String(n) } : {}) })}#registre`
               }
             />
           </Card>
