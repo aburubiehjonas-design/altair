@@ -18,7 +18,7 @@ describe("base de données muette pendant une saisie HACCP (tour 218)", () => {
   });
 
   it("un bouton seul ne prétend pas avoir gardé une saisie", () => {
-    expect(messageBouton(MESSAGE_MUET)).toMatch(/^ALTAIR n'a pas répondu : l'envoi n'a pas abouti/);
+    expect(messageBouton(MESSAGE_MUET)).toMatch(/^ALTAIR n'a pas répondu : vérifiez si c'est déjà fait/);
     expect(messageBouton("Déjà noté.")).toBe("Déjà noté.");
   });
 
@@ -36,6 +36,8 @@ describe("base de données muette pendant une saisie HACCP (tour 218)", () => {
     await expect(rate(REFUS_DROIT)).rejects.toThrow();
     const geste = await gesteSansCoupure<{ ok: boolean; message?: string }>(Promise.reject(erreur("12")));
     expect(geste.ok).toBe(false);
-    expect(geste.message).toMatch(/^ALTAIR n'a pas répondu/);
+    expect(geste.message).toBe(
+      "ALTAIR n'a pas répondu : vérifiez si c'est déjà fait. Sinon, réessayez dans une minute.",
+    );
   });
 });
