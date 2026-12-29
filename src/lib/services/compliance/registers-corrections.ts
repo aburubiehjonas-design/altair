@@ -20,13 +20,17 @@ import {
 } from "@/lib/services/compliance/registers-commun";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 
+/** Registre d'un restaurant tenu avant ses lignes, toujours dans cet ordre (C12-365). */
+export const registreTenu = (tx: Tx, establishmentId: string) =>
+  unSeulGeste(tx, `registre-documents:${establishmentId}`);
+
 /**
  * Intervention annulée qui avait complété la ligne d'un rapport : le rapport reste, ce qu'elle y avait écrit s'en va (C06-262).
  * Avant, le registre montré à la commission décrivait encore une visite qui n'avait pas eu lieu. Ce qu'une autre personne a
  * changé depuis n'est pas touché.
  */
 export async function uncompleteReport(ctx: AccessContext, establishmentId: string, ref: string, tx: Tx) {
-  await unSeulGeste(tx, `registre-documents:${establishmentId}`);
+  await registreTenu(tx, establishmentId);
   const r = schema.registerEntries,
     J = schema.auditLog;
   type Part = { organism: string | null; nextDueOn: string | null };
@@ -90,11 +94,10 @@ export async function correctRegisterEntry(
   if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
   const r = schema.registerEntries;
   return dbx.transaction(async (tx) => {
-    const [old] = await tx
-      .select()
-      .from(r)
-      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)))
-      .for("no key update");
+    const mine = and(eq(r.id, id), eq(r.organizationId, ctx.organizationId));
+    const [at] = await tx.select({ establishmentId: r.establishmentId }).from(r).where(mine);
+    if (at) await registreTenu(tx, at.establishmentId);
+    const [old] = await tx.select().from(r).where(mine).for("no key update");
     if (!old) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
     await requireEstablishment(ctx, old.establishmentId, tx);
     if (old.cancelledAt) throw new RegisterError("Cette ligne est annulée ou déjà corrigée : rechargez la page.");
@@ -185,13 +188,15 @@ export async function restoreRegisterEntry(ctx: AccessContext, id: string, dbx: 
   if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
   const r = schema.registerEntries;
   await dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(r)
-      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
+    const mine = and(eq(r.id, id), eq(r.organizationId, ctx.organizationId));
+    const [at] = await tx.select({ establishmentId: r.establishmentId }).from(r).where(mine);
+    if (!at) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, at.establishmentId, tx);
+    await registreTenu(tx, at.establishmentId);
+    // Lue une fois le registre tenu : corrigée par un collègue pendant l'attente, l'ancienne ligne revenait à côté de la
+    // nouvelle (C12-365).
+    const [row] = await tx.select().from(r).where(mine);
     if (!row) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
-    await requireEstablishment(ctx, row.establishmentId, tx);
-    await unSeulGeste(tx, `registre-documents:${row.establishmentId}`);
     const same = await tx
       .select({ topic: r.topic, title: r.title })
       .from(r)

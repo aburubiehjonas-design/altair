@@ -25,6 +25,7 @@ import {
 } from "@/lib/services/purchasing/orders-commun";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { orderHref, rebalanceGroupFeesUnchecked, tellCancelled } from "@/lib/services/purchasing/orders";
+import { tenirProduitsUnchecked } from "@/lib/services/purchasing/produits-tenus";
 
 export const receptionSchema = z.object({
   receivedDate: isoDate,
@@ -138,6 +139,12 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   }
   let total = Money.zero();
   await dbx.transaction(async (tx) => {
+    // Produits tenus avant le bon : le passage en litres prend le produit, puis les lignes des commandes (C12-365).
+    await tenirProduitsUnchecked(
+      tx,
+      ctx.organizationId,
+      lines.map((l) => l.itemId),
+    );
     const status = await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
     // Relu sous le verrou du bon : « 3 fûts » reçus après un passage en litres s'enregistraient « 3 L » (appli Commande, tour 55).
     const current = await tx

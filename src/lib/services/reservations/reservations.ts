@@ -124,18 +124,25 @@ export async function upsertCustomer(
   const cu = schema.customers;
   if (!c.phone && !c.email) return null;
   const email = c.email?.trim().toLowerCase() || null;
-  const candidates = await tx
-    .select()
-    .from(cu)
-    .where(
-      and(
-        eq(cu.organizationId, organizationId),
-        isNull(cu.anonymizedAt),
-        or(c.phone ? eq(cu.phone, c.phone) : undefined, email ? sql`lower(${cu.email}) = ${email}` : undefined),
-      ),
-    )
-    .orderBy(asc(cu.createdAt))
-    .limit(strict ? 20 : 1);
+  // Fiche tenue (C12-368) : fusionnée ou effacée au même instant par un collègue, elle n'est plus choisie. Avant, la réservation du
+  // client échouait, ou son téléphone revenait sur une fiche anonymisée.
+  const search = () =>
+    tx
+      .select()
+      .from(cu)
+      .where(
+        and(
+          eq(cu.organizationId, organizationId),
+          isNull(cu.anonymizedAt),
+          or(c.phone ? eq(cu.phone, c.phone) : undefined, email ? sql`lower(${cu.email}) = ${email}` : undefined),
+        ),
+      )
+      .orderBy(asc(cu.createdAt))
+      .limit(strict ? 20 : 1)
+      .for("no key update");
+  let candidates = await search();
+  // La fiche gardée par la fusion a repris le téléphone et l'e-mail : elle se voit à la seconde lecture.
+  if (!candidates.length) candidates = await search();
   const found = strict
     ? candidates.find((f) => (!c.phone || f.phone === c.phone) && (!email || (f.email ?? "").toLowerCase() === email))
     : candidates[0];
@@ -478,10 +485,10 @@ export async function getReservation(ctx: AccessContext, id: string, dbx: DB = d
   };
 }
 
-const CHANGEE = "Cette réservation a changé entre-temps : rechargez la page.";
+export const CHANGEE = "Cette réservation a changé entre-temps : rechargez la page.";
 
 /** Statut actuel, la ligne étant tenue jusqu'à la fin de la transaction. */
-async function statutTenu(tx: Tx, id: string) {
+export async function statutTenu(tx: Tx, id: string) {
   const [r] = await tx
     .select({ status: schema.reservations.status })
     .from(schema.reservations)
@@ -511,21 +518,23 @@ export async function updateReservation(
   try {
     return await dbx.transaction(async (tx) => {
       await lockServiceDay(tx, d.establishmentId, d.day);
-      // Statut relu en tenant la ligne (C12-018) : annulée entre-temps, elle ne redevient pas confirmée.
-      const tenue = await statutTenu(tx, id);
-      if (!tenue || !isActive(tenue)) throw new ReservationError(CHANGEE);
-      const slot = await checkSlot(ctx, d, id, tx);
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const guest = { name: d.name, firstName: d.firstName, phone, email: d.email };
       const customerId =
         before.customerId && !(await otherGuest(tx, before, guest))
           ? before.customerId
           : ((await upsertCustomer(tx, ctx.organizationId, guest)) ?? before.customerId);
+      // Statut relu en tenant la ligne (C12-018) : annulée entre-temps, elle ne redevient pas confirmée. Après le client, comme la
+      // fusion de deux fiches (C12-368).
+      const tenue = await statutTenu(tx, id);
+      if (!tenue || !isActive(tenue)) throw new ReservationError(CHANGEE);
+      const slot = await checkSlot(ctx, d, id, tx);
       const [row] = await tx
         .update(schema.reservations)
         .set({
           serviceId: slot.serviceId,
-          customerId,
+          // Même client : laissé tel quel, une fusion au même instant a pu le changer.
+          ...(customerId === before.customerId ? {} : { customerId }),
           day: d.day,
           time: d.time,
           startsAt: slot.startsAt,

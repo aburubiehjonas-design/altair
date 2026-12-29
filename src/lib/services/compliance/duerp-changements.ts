@@ -4,12 +4,14 @@
  * aménagement important ou quand un nouveau risque est connu (art. R4121-2) ; seuls un accident et un déménagement le
  * demandaient. L'appelant a vérifié les droits.
  */
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { WORKS_TOPIC } from "@/lib/admin/registers";
 import { schema, type DB } from "@/lib/db/pool";
-import { cleNom, sansAccent } from "@/lib/format/sans-accent";
+import { cleNom, horsAlphabetLatin, sansAccent } from "@/lib/format/sans-accent";
 import type { EquipmentKind } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
+import { teamChanges } from "@/lib/services/administratif/administratif-arrivees";
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { todayParis } from "@/lib/web/scope";
 
 export interface WorkChange {
@@ -37,6 +39,24 @@ const machineKey = (e: { kind: string; name: string }): string | null =>
     : e.kind === "autre"
       ? (CUTS.exec(sansAccent(e.name))?.[1]?.replace(/s$/, "") ?? null)
       : null;
+
+/**
+ * L'unité de travail couvre cette équipe : « Cuisine et plonge » pour « Plonge », « Cuisine » pour « Cuisine du soir ». Un morceau
+ * de mot ne suffit pas : « Barbecue » cachait l'équipe « Bar », et « Salle de pause » l'équipe « Salle » (C06-425).
+ */
+export function unitCovers(unit: string, team: string): boolean {
+  const words = (v: string) => cleNom(v).replace(/(\p{L}{3,})[sx](?= |$)/gu, "$1");
+  const t = words(team),
+    u = words(unit).replace(/\b(?:salle|local|coin) (?:de |du |d )?(?:pause|repo|repa|bain|personnel|eau)\b/g, " ");
+  if (!t) return true;
+  // Le chinois ou le japonais n'écrit pas d'espace entre les mots.
+  if (horsAlphabetLatin(t)) return u.includes(t);
+  // « Plonge » et « Plongeur » : le début d'un mot suffit s'il est assez long pour ne pas se confondre.
+  return (
+    ` ${u}${t.length < 5 ? " " : ""}`.includes(` ${t}${t.length < 5 ? " " : ""}`) ||
+    (!!u.trim() && `${t} `.startsWith(`${u.trim()} `))
+  );
+}
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 
@@ -91,14 +111,15 @@ export async function workChangesSince(
     () =>
       dbx
         .select({
+          id: E.id,
           team: E.team,
-          first: sql<string | null>`min(${C.startDate})::text`,
-          unknown: sql<boolean>`bool_or(${C.id} is null)`,
+          gone: sql<boolean>`${E.archivedAt} is not null`,
+          start: sql<string | null>`min(${C.startDate})::text`,
         })
         .from(E)
         .leftJoin(C, and(eq(C.employeeId, E.id), eq(C.organizationId, organizationId)))
         .where(and(eq(E.organizationId, organizationId), eq(E.establishmentId, establishmentId), isNotNull(E.team)))
-        .groupBy(E.team),
+        .groupBy(E.id),
     () =>
       dbx
         .select({ name: U.name })
@@ -106,12 +127,16 @@ export async function workChangesSince(
         .where(and(eq(U.organizationId, organizationId), eq(U.establishmentId, establishmentId), isNull(U.archivedAt))),
   ]);
   const out: WorkChange[] = works.map((w) => ({ what: "travaux", on: w.on, name: w.name }));
-  const covered = units.map((u) => cleNom(u.name));
-  const team = people
-    .filter((p) => p.team.trim() && !p.unknown && p.first && p.first > since && p.first <= today)
-    .filter((p) => !covered.some((u) => u.includes(cleNom(p.team))))
-    .sort((a, b) => b.first!.localeCompare(a.first!))[0];
-  if (team) out.push({ what: "equipe", on: team.first!, name: team.team });
+  const team = await newTeam(
+    organizationId,
+    establishmentId,
+    people.filter((p) => p.team.trim() && !units.some((u) => unitCovers(u.name, p.team))),
+    people,
+    since,
+    today,
+    dbx,
+  );
+  if (team) out.push({ what: "equipe", ...team });
   // Sans date de mise en service, une machine saisie aujourd'hui peut être là depuis dix ans : elle ne demande rien.
   const known = new Set(
     machines.filter((m) => !m.installedOn || m.installedOn <= since).flatMap((m) => machineKey(m) ?? []),
@@ -122,4 +147,54 @@ export async function workChangesSince(
     .sort((a, b) => b.installedOn!.localeCompare(a.installedOn!))[0];
   if (machine) out.push({ what: "machine", on: machine.installedOn!, name: machine.name });
   return out;
+}
+
+type Person = { id: string; team: string; gone: boolean; start: string | null };
+
+/**
+ * Équipe la plus récente dont personne ne faisait partie avant la version. Ouverte avec quelqu'un de la maison, ou venu d'un
+ * autre restaurant du compte, elle passait pour ancienne : seul le premier contrat comptait (C06-426).
+ */
+async function newTeam(
+  organizationId: string,
+  establishmentId: string,
+  /** Personnes dont l'équipe n'a pas d'unité de travail. */
+  uncovered: readonly Person[],
+  everyone: readonly Person[],
+  since: string,
+  today: string,
+  dbx: DB,
+): Promise<{ on: string; name: string } | null> {
+  if (!uncovered.length) return null;
+  const present = everyone.filter((p) => !p.gone);
+  const changes = await teamChanges(organizationId, present, since, dbx);
+  const transfers = await employeeTransfers(organizationId, dbx);
+  const E = schema.employees;
+  const left = transfers.filter((t) => t.from === establishmentId && t.date > since).map((t) => t.employeeId);
+  // Équipes qui existaient déjà : quittées depuis pour une autre équipe, ou pour un autre restaurant.
+  const old = new Set([...changes.values()].map((c) => cleNom(c.from)));
+  if (left.length)
+    for (const p of await dbx
+      .select({ team: E.team })
+      .from(E)
+      .where(and(eq(E.organizationId, organizationId), inArray(E.id, left))))
+      old.add(cleNom(p.team));
+  const first = new Map<string, { on: string; name: string }>();
+  for (const p of uncovered) {
+    const key = cleNom(p.team);
+    const arrived = transfers.filter((t) => t.employeeId === p.id && t.to === establishmentId).at(-1)?.date;
+    // Le dernier des trois : premier contrat, arrivée d'un autre restaurant, changement d'équipe. Inconnu : on ne dit rien.
+    const on = [p.start, arrived, changes.get(p.id)?.on]
+      .flatMap((d) => d ?? [])
+      .sort()
+      .at(-1);
+    if (!on) old.add(key);
+    else if (on < (first.get(key)?.on ?? "9999")) first.set(key, { on, name: p.team });
+  }
+  return (
+    [...first]
+      .filter(([key, t]) => !old.has(key) && t.on > since && t.on <= today)
+      .map(([, t]) => t)
+      .sort((a, b) => b.on.localeCompare(a.on))[0] ?? null
+  );
 }
