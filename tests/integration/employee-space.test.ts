@@ -449,7 +449,11 @@ describe("Profil, fichiers, attestation", () => {
 describe("Fichiers salariés : empreinte, doublons, santé, journal (v0.87)", () => {
   const bytesOf = (tag: string) => new Uint8Array([...PDF, ...new TextEncoder().encode(tag)]);
   const logsOf = (fileId: string) =>
-    db.select().from(schema.fileDownloads).where(eq(schema.fileDownloads.entityId, fileId));
+    db
+      .select()
+      .from(schema.fileDownloads)
+      .where(eq(schema.fileDownloads.entityId, fileId))
+      .orderBy(schema.fileDownloads.createdAt);
   it("SHA-256 renseigné ; doublon exact signalé (même organisation), jamais bloquant", async () => {
     const b = bytesOf("attestation-unique");
     const first = await uploadEmployeeFileDetailed(A.ctx, cook, {

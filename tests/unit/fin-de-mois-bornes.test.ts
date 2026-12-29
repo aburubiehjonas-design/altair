@@ -272,3 +272,13 @@ it("les contrôles bleus, rouges et orange sont triés quel que soit leur ordre 
   });
   expect(all.map((c) => c.key)).toEqual(["contingent", "acomptes", "pauses"]);
 });
+
+it("au-delà de six : les plus gros dépassements d'abord, sinon l'ordre des noms, quel que soit l'ordre reçu (C12-346)", () => {
+  const heures = people(9).map((p, i) => ({ ...p, hours: 301 + i }));
+  const detail = (l: typeof heures) => checks({ overtimeYear: l }).find((c) => c.key === "contingent")!.detail;
+  expect(detail(heures)).toMatch(/^P9 309 h, P8 308 h, P7 307 h, P6 306 h, P5 305 h, P4 304 h et 3 autres /);
+  expect(detail([...heures].reverse())).toBe(detail(heures));
+  const noms = (l: { id: string; name: string }[]) =>
+    checks({ idle: l }).find((c) => c.key === "sans-activite")!.detail;
+  expect(noms(people(9).reverse())).toMatch(/^P1, P2, P3, P4, P5, P6 et 3 autres /);
+});

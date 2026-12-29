@@ -75,7 +75,8 @@ export async function listCompanies(ctx: AccessContext, dbx: DB = defaultDb) {
   const holdings = await dbx
     .select()
     .from(schema.companyHoldings)
-    .where(eq(schema.companyHoldings.organizationId, ctx.organizationId));
+    .where(eq(schema.companyHoldings.organizationId, ctx.organizationId))
+    .orderBy(schema.companyHoldings.createdAt, schema.companyHoldings.id);
   return { companies: all, holdings };
 }
 

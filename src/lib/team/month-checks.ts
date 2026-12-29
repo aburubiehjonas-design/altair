@@ -70,9 +70,14 @@ const dayParam = (days: readonly (string | undefined)[]) => {
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 /** Six noms affichés au plus : le reste est compté, jamais tu. */
 const andMore = (l: readonly unknown[]) => (l.length > 6 ? ` et ${pluriel(l.length - 6, "autre")}` : "");
-export const names = (l: { name: string }[]) =>
-  l
-    .slice(0, 6)
+const parNom = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "fr");
+/** Les six premiers dans l'ordre des noms : la base rend les lignes dans un ordre qui change, d'autres noms sortaient (C12-346). */
+const six = <T extends { name: string }>(l: readonly T[]): T[] => [...l].sort(parNom).slice(0, 6);
+/** Un dépassement se lit du plus haut au plus bas : au-delà de six personnes, la plus concernée pouvait être cachée (C12-346). */
+const sixPlusHauts = <T extends { name: string }>(l: readonly T[], de: (x: T) => number): T[] =>
+  [...l].sort((a, b) => de(b) - de(a) || parNom(a, b)).slice(0, 6);
+export const names = (l: readonly { name: string }[]) =>
+  six(l)
     .map((x) => x.name)
     .join(", ") + andMore(l);
 
@@ -108,8 +113,7 @@ function clockChecks(i: CheckInput): MonthCheck[] {
       key: "pointage-incomplet",
       severity: "rouge",
       title: "Pointage incomplet",
-      detail: `${incomplete
-        .slice(0, 6)
+      detail: `${six(incomplete)
         .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
         .join(", ")}${andMore(incomplete)} : départ non pointé, heures non comptées`,
       href: `/pointeuse/emargement${e}&d=${incomplete.flatMap((x) => x.days).sort()[0]}`,
@@ -121,8 +125,7 @@ function clockChecks(i: CheckInput): MonthCheck[] {
       key: "absent-pointe",
       severity: "rouge",
       title: "Marqué absent, mais pointé",
-      detail: `${absentClocked
-        .slice(0, 6)
+      detail: `${six(absentClocked)
         .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
         .join(", ")}${andMore(absentClocked)} : aucune heure comptée. Corrigez l'absence si la personne est venue`,
       href: `/pointeuse/emargement${e}&d=${absentClocked.flatMap((x) => x.days).sort()[0]}`,
@@ -150,8 +153,7 @@ function contractChecks(i: CheckInput): MonthCheck[] {
       key: "apres-contrat",
       severity: "rouge",
       title: "Shifts après la fin du contrat",
-      detail: `${afterEnd
-        .slice(0, 6)
+      detail: `${six(afterEnd)
         .map(
           (x) =>
             `${x.name} (${x.days.slice(0, 5).map(fr).join(", ")}${x.days.length > 5 ? ` et ${pluriel(x.days.length - 5, "autre")}` : ""})`,
@@ -177,8 +179,7 @@ function contractChecks(i: CheckInput): MonthCheck[] {
       key: "avenant-semaine",
       severity: "orange",
       title: "Contrat changé en milieu de semaine",
-      detail: `${mixed
-        .slice(0, 6)
+      detail: `${six(mixed)
         .map((x) => `${x.name} (semaine du ${x.days.map(fr).join(", ")})`)
         .join(", ")}${andMore(mixed)} : heures complémentaires comptées au prorata des deux contrats, à vérifier`,
       href: `/pointeuse/paie${e}&m=${i.month}`,
@@ -207,8 +208,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       key: "heures-double",
       severity: "rouge",
       title: "Heures comptées deux fois",
-      detail: `${doubled
-        .slice(0, 6)
+      detail: `${six(doubled)
         .map(
           (x) =>
             `${x.name} : ${fmtHours(x.days[0]!.minutes)} le ${fr(x.days[0]!.date)}${x.days[0]!.across ? " avec un service dans un autre restaurant" : ""}${x.days.length > 1 ? ` et ${pluriel(x.days.length - 1, "autre jour", "autres jours")}` : ""}`,
@@ -228,8 +228,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       key: "temps-partiel-habituel",
       severity: "orange",
       title: "Temps partiel dépassé depuis 12 semaines",
-      detail: `${habit
-        .slice(0, 6)
+      detail: `${six(habit)
         .map((x) => `${x.name}${x.across ? " (tous restaurants compris)" : ""} : ${overText(x.o)}`)
         .join(
           " ; ",
@@ -245,8 +244,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       key: "durees-legales",
       severity: "orange",
       title: "Durée maximale ou repos non respecté",
-      detail: `${over
-        .slice(0, 6)
+      detail: `${six(over)
         .map((x) => `${x.name}${x.across ? " (tous restaurants compris)" : ""} : ${oversText(x.overs)}`)
         .join(
           " ; ",
@@ -260,8 +258,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       key: "pauses",
       severity: "bleu",
       title: "Pause de 20 minutes à vérifier",
-      detail: `${noBreak
-        .slice(0, 6)
+      detail: `${six(noBreak)
         .map((x) =>
           x.days.length > 3
             ? `${x.name} (${plural(x.days.length, "jour")})`
@@ -286,8 +283,7 @@ function absenceChecks(i: CheckInput): MonthCheck[] {
       key: "conges-familiaux",
       severity: "orange",
       title: "Congé plus long que la durée légale",
-      detail: `${longLeave
-        .slice(0, 6)
+      detail: `${six(longLeave)
         .map((x) => `${x.name} : ${x.overs.join(", ")}`)
         .join(
           " ; ",
@@ -424,8 +420,7 @@ function yearChecks(i: CheckInput): MonthCheck[] {
       key: "extras",
       severity: extras.some((x) => x.days > 60) ? "rouge" : "orange",
       title: "Extras : 60 jours par trimestre",
-      detail: `${extras
-        .slice(0, 6)
+      detail: `${sixPlusHauts(extras, (x) => x.days)
         .map((x) => `${x.name} ${x.days} j`)
         .join(", ")}${andMore(extras)} : au-delà de 60 jours dans le trimestre, l'extra peut demander un CDI`,
       href: extras.length === 1 ? `/equipe/${extras[0]!.id}?onglet=contrats` : "/equipe",
@@ -439,8 +434,7 @@ function yearChecks(i: CheckInput): MonthCheck[] {
       key: "contingent",
       severity: ot.some((x) => x.hours > 360) ? "rouge" : "orange",
       title: "Contingent d'heures supplémentaires",
-      detail: `${ot
-        .slice(0, 6)
+      detail: `${sixPlusHauts(ot, (x) => x.hours)
         .map((x) => `${x.name} ${String(x.hours).replace(".", ",")} h`)
         .join(", ")}${andMore(ot)} depuis le 1er janvier : 360 h au plus, puis repos obligatoire en contrepartie`,
       href: `/rh/bande-heures${e}&annee=${i.month.slice(0, 4)}`,

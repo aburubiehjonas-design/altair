@@ -390,7 +390,10 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(row.split.complementary).toBe(35 * 60 - seuil + 4 * 60);
     expect(row.mixedWeeks).toEqual(["2026-09-14"]);
     const { days } = await payrollCostInputs(A.ctx, [est], { from: "2026-09-14", to: "2026-09-27" });
-    const seuils = days.filter((d) => d.employeeId === id).map((d) => d.contractWeeklyMinutes);
+    const seuils = days
+      .filter((d) => d.employeeId === id)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((d) => d.contractWeeklyMinutes);
     expect(seuils).toEqual([...Array(5).fill(seuil), ...Array(4).fill(24 * 60)]);
     const check = (await monthCloseView(A.ctx, est, "2026-09")).checks.find((c) => c.key === "avenant-semaine");
     expect(check?.detail).toContain("Avenant Essai (semaine du 14/09)");

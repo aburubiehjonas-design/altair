@@ -81,7 +81,8 @@ describe("étiquettes des fiches clients", () => {
     const audit = await db
       .select()
       .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "customer.update")));
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "customer.update")))
+      .orderBy(schema.auditLog.createdAt);
     expect(audit.map((a) => (a.after as { fields: string[] }).fields)).toEqual([["notes"], ["tags"]]);
   });
 

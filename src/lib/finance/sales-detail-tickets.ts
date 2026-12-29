@@ -159,7 +159,7 @@ export function buildTickets(
     ];
     const covered = ls.filter((x) => x.covers !== null && x.covers !== undefined);
     const qtyAll = ls.every((x) => x.quantity);
-    const p = pays.get(key) ?? [];
+    const p = (pays.get(key) ?? []).toSorted((a, b) => a.method.localeCompare(b.method, "fr"));
     const paid = p.length ? sumOf(p.map((x) => x.amountTtc)) : null;
     const gap = paid ? paid.sub(ttc) : null;
     const discount = sumOpt(ls.map((x) => x.discountTtc));

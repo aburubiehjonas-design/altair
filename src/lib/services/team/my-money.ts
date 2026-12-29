@@ -128,8 +128,11 @@ export async function moneyLinks(
         count: r.n,
         previousHt: round(prev.find((x) => x.reason === r.reason)?.value),
       }))
-      .sort((a, b) =>
-        (b.amountHt ? Money.of(b.amountHt) : Money.zero()).compare(a.amountHt ? Money.of(a.amountHt) : Money.zero()),
+      .sort(
+        (a, b) =>
+          (b.amountHt ? Money.of(b.amountHt) : Money.zero()).compare(
+            a.amountHt ? Money.of(a.amountHt) : Money.zero(),
+          ) || a.label.localeCompare(b.label, "fr"),
       );
   };
 
@@ -219,7 +222,8 @@ async function lossRows(ctx: AccessContext, establishmentIds: string[], p: Perio
         ne(L.reason, "retour_fournisseur"),
       ),
     )
-    .groupBy(L.lossDate);
+    .groupBy(L.lossDate)
+    .orderBy(L.lossDate);
 }
 
 /** Pertes d'une période (interne : l'appelant a vérifié les droits et les établissements). */
