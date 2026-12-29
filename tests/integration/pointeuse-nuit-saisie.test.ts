@@ -4,7 +4,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
-import { applyToPlanning } from "@/lib/services/team/clock-validation";
+import { applyToPlanning, runClockAutoApply } from "@/lib/services/team/clock-validation";
+import { setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -130,5 +131,32 @@ describe("ouverture avant 5 h", () => {
     await shift(D, "11:00", "15:00");
     await borne("in", at(D, "04:28"));
     expect(await jours()).toEqual([{ kind: "in", day: VEILLE }]);
+  });
+});
+
+describe("report automatique du matin (tour 22)", () => {
+  const passe = (hhmm: string) => runClockAutoApply(at(APRES, hhmm));
+  beforeEach(async () => {
+    const position = { lat: null, lng: null, radiusM: null };
+    await setPhoneSettings(A.ctx, est, { phoneEnabled: true, ...position, autoApply: true });
+    await db.update(schema.clockQrSettings).set({ autoAppliedDay: VEILLE });
+  });
+
+  it("attend la fin d'un service de 21 h à 7 h, puis reporte ses heures", async () => {
+    const { id } = await shift(D, "21:00", "07:00");
+    await pointer(D, "in", at(D, "21:00"));
+    expect(await passe("06:05")).toEqual({ establishments: 0, applied: 0 });
+    await pointer(D, "out", at(APRES, "07:05"));
+    expect(await passe("07:30")).toEqual({ establishments: 0, applied: 0 });
+    expect(await passe("08:00")).toEqual({ establishments: 1, applied: 1 });
+    const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, id));
+    expect(s).toMatchObject({ actualStart: "21:00", actualEnd: "07:05" });
+    expect(await passe("08:15")).toEqual({ establishments: 0, applied: 0 });
+  });
+
+  it("un service fini à 2 h, même sans départ pointé, ne retarde pas le report de 6 h", async () => {
+    await shift(D, "18:00", "02:00");
+    await pointer(D, "in", at(D, "18:00"));
+    expect(await passe("06:05")).toEqual({ establishments: 1, applied: 0 });
   });
 });
