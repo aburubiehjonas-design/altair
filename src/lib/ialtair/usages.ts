@@ -135,6 +135,46 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 183.
+  {
+    si: [/^ma banque refuse mon pret$/],
+    dit: {
+      titre: "Un prêt refusé par la banque",
+      texte:
+        "Demandez d'abord la raison du refus, par écrit si possible, et ce qu'il faudrait changer : montant, durée, apport, garantie. Vous pouvez ensuite saisir la Médiation du crédit de la Banque de France : c'est gratuit et confidentiel, pour toute entreprise, et le médiateur vous contacte dans les 48 heures. Préparez vos derniers bilans, votre trésorerie et vos échéances. Présentez aussi le dossier à une autre banque.",
+      source: {
+        label: "Banque de France, Médiation du crédit",
+        url: "https://www.banque-france.fr/fr/a-votre-service/entreprises/mediation-credit",
+      },
+      page: { href: "/banque", label: "Voir la trésorerie" },
+      certitude: "sure",
+    },
+  },
+  {
+    si: [/^ordre des departs en conges$/],
+    dit: {
+      titre: "Qui part en congés en premier",
+      texte:
+        "C'est à vous de fixer l'ordre, si votre convention ou un accord ne le fait pas. La loi demande de tenir compte de la situation de famille, de l'ancienneté chez vous et du travail chez un autre employeur. Prévenez chacun au moins 1 mois avant. Notez la raison de votre choix et proposez d'autres dates à celui qui attend : l'an prochain, inversez.",
+      source: {
+        label: "Service-Public, congés payés",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2258",
+      },
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "sure",
+    },
+  },
+  // Tour 182.
+  {
+    si: [/^a quoi sert un inventaire$/],
+    dit: {
+      titre: "À quoi sert un inventaire",
+      texte:
+        "Il dit ce que vous avez vraiment en réserve. Sans lui, le coût de la nourriture suit vos achats, et non ce que vous avez consommé : un gros achat en fin de mois fausse la marge. Il montre aussi les pertes et les vols. Comptez le même jour chaque mois, avant une livraison. Il en faut un à la fin de l'exercice pour vos comptes : demandez la date à votre comptable.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
   // Tour 181.
   {
     si: [/^preter un salarie a mon autre restaurant$/],

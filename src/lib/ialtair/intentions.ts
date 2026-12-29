@@ -1741,7 +1741,10 @@ const INDICES_TEXTE: readonly (readonly [IntentionId, string])[] = [
     "stock",
     "(?:sont |est )?(?:presque|bientot) (?:finis?|vides?|epuisee?s?)|(?:ai|a|avons)(?: je| t on)? encore|va(?: t il)? manquer?|(?:il )?reste combien|(?:reste|manque)(?: t il)?(?: encore)? (?:du|de|des|assez|quoi)|assez de|reserve|(?<!vend |vends |vendu |vendons )plus de",
   ],
-  ["paiements", "cartes?(?= |$)(?! de| du| des)|cartes? bleues?|cb|cash|liquide|cheques?|sans contact"],
+  [
+    "paiements",
+    "cartes?(?= |$)(?! de| du| des)|cartes? bleues?|cb|cash|(?<!verre de )liquide(?! (?:de (?:la |l )?(?:sauce|cuisson|refroidissement|rincage)|du (?:plat|lave)))|cheques?|sans contact",
+  ],
   ["rentabilite", "(?:baisser|diminuer|limiter|optimiser|ameliorer|augmenter|economie)"],
   ["anomalies", "surveiller|verifier|inquieter|inquietant|problemes?|soucis?|attention"],
   [

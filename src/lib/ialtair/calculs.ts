@@ -291,7 +291,10 @@ function pourFinancer(texte: string): Calcul | null {
     ici(
       `combien (?:il |je |on |me |nous )*(?:faut|faudrait|dois|doit|devons) (?:de |d )?(?:vendre|faire) (?:\\w+ ){0,3}?(?:financer|payer|couvrir|amortir|rembourser) (?:\\w+ ){0,5}?${NOMBRE}`,
     ).exec(texte);
-  if (financer && montant(financer[1]!, financer[2]).split(".")[0]!.length >= 3)
+  if (
+    financer &&
+    (montant(financer[1]!, financer[2]).split(".")[0]!.length >= 3 || /(?:€|euros?)(?= |$)/.test(financer[0]))
+  )
     return {
       genre: "financer",
       montant: montant(financer[1]!, financer[2]),
