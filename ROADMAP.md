@@ -1,6 +1,7 @@
 # Feuille de route
 
 v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
+v0.3327.0 : aide, tours 201 à 203 (règles de janvier et février 2027, plastique, service compris).
 v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 v0.3314.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
 **29/12/2026 (v0.3316.0)** : Google, tours 121 et 122 de l'audit : une photo ou un avis qui nomme un autre restaurant du compte n'est plus publié seul ; essais à date fixe (C21-286, C21-287).

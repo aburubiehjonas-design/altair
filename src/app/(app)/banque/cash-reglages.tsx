@@ -33,7 +33,7 @@ export function ReglagesTresorerie({ p, estId }: { p: CashPosition; estId: strin
         <div>
           <Label
             htmlFor="c-reg"
-            aide="Tous les mois ou tous les trois mois : votre comptable vous le dira. Une fois par an : laissez « Non renseignée »."
+            aide="Tous les mois ou tous les trois mois : votre comptable vous le dira. La déclaration une fois par an s'arrête le 1er janvier 2027."
           >
             Déclaration de TVA
           </Label>
