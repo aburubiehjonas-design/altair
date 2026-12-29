@@ -5,7 +5,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { correctiveSourceLabel, type CorrectiveSource } from "@/lib/haccp/automation";
 import { dureeMinutes, minutesEntamees, serviceDay } from "@/lib/haccp/service-time";
 import { addDaysIso } from "@/lib/reports/period";
-import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
+import { lirePeriode, periodeImpossible, periodeTexte } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 import { sansSite } from "@/lib/ialtair/registres-suite";
 import type { IntentionId } from "@/lib/ialtair/intentions";
@@ -29,7 +29,7 @@ import * as equipe from "@/lib/services/steering/ialtair-registres-equipe";
 import * as nommes from "@/lib/services/steering/ialtair-registres-nommes";
 import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
 import type { Cloture, Echange } from "@/lib/services/steering/ialtair-echange";
-import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
+import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { huiles, temperatures } from "@/lib/services/steering/ialtair-hygiene";
 import { haccp, haccpBilan, haccpOublis } from "@/lib/services/steering/ialtair-terrain-haccp";
 import { livraisons } from "@/lib/services/steering/ialtair-terrain-achats";
@@ -596,6 +596,9 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   if (!registre && !article && !numero && !nom) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
+  // « Les écarts du 31 novembre » : une date qui n'existe pas est dite, et non remplacée par une autre.
+  const impossible = periodeImpossible(dit, today);
+  if (impossible) return c.refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), []);
   // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
   const jourHaccp = serviceDay(now);
   const d: Demande = {

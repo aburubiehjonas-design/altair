@@ -416,7 +416,7 @@ export const planningPropose: Reponseur = async (d) => {
   const dit = `${d.texte} ${d.ecrit}`;
   const sens = /(?<= |^)(?:manqu\w*|sous effectif)(?= |$)/.test(dit)
     ? "manque"
-    : /(?<= |^)trop(?= |$)(?! peu)/.test(dit)
+    : /(?<= |^)(?:trop(?= |$)(?! peu)|(?:en )?sur ?effectif(?= |$))/.test(dit)
       ? "trop"
       : /(?<= |^)(?:assez|suffi\w*)(?= |$)/.test(dit)
         ? "assez"
@@ -432,14 +432,16 @@ export const planningPropose: Reponseur = async (d) => {
       ? ""
       : sens === "manque"
         ? `${prevues >= utiles ? "Non, il ne manque personne" : "Oui"} : ${compte}`
-        : sens === "trop"
-          ? `${large ? "Oui" : "Non"} : ${compte}`
-          : sens === "assez"
-            ? `${/(?<= |^)pas assez(?= |$)/.test(dit) ? (prevues >= utiles ? "D'après les ventes prévues, les heures suffisent" : "En effet, il en manque") : prevues >= utiles ? (large ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${compte}`
-            : // « Combien de monde il me faut samedi ? » : les heures utiles de ce jour.
-              un
-              ? `Il faut environ ${heures(utiles)} de travail ce jour-là, et ${heures(prevues)} sont déjà prévues. `
-              : "";
+        : sens && !prevues
+          ? `Le planning n'est pas encore fait pour ${un ? "ce jour-là" : "cette semaine"} : je ne peux pas dire s'il y a ${sens === "trop" ? "trop de" : "assez de"} monde. Il faut environ ${heures(utiles)} de travail. `
+          : sens === "trop"
+            ? `${large ? "Oui" : "Non"} : ${compte}`
+            : sens === "assez"
+              ? `${/(?<= |^)pas assez(?= |$)/.test(dit) ? (prevues >= utiles ? "D'après les ventes prévues, les heures suffisent" : "En effet, il en manque") : prevues >= utiles ? (large ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${compte}`
+              : // « Combien de monde il me faut samedi ? » : les heures utiles de ce jour.
+                un
+                ? `Il faut environ ${heures(utiles)} de travail ce jour-là, et ${heures(prevues)} sont déjà prévues. `
+                : "";
   return blocChiffres("planning_propose", d, un ? p : lue, {
     texte: `${p.entiere.to > addDaysIso(jour, 13) ? `Je regarde une semaine à la fois, du ${frDate(semaine.from)} au ${frDate(semaine.to)}. ` : ""}${poste ? `Je compte toute l'équipe ensemble, je ne sais pas juger « ${poste} » à part. ` : ""}${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
     ...(verdict && sens ? { titre: "Assez de monde ?" } : {}),

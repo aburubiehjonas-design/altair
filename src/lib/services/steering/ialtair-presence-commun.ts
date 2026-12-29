@@ -32,7 +32,7 @@ const SUR_QUELQU_UN =
   /(?<= |^)(?:travail\w*|boss\w*|plannings?|horaires?|shifts?|conges?|absen\w*|heures?|contrats?|cdd|cdi|retards?|repos|malad\w*|pointe\w*|present\w*|salaire|numero|anciennete|essai|qui est|est la|commence\w*|finit)(?= |$)/;
 /** « Planning de Kevin », « congés d'Alexandre » : le mot après « de » ne peut être qu'une personne. */
 const NOM_ATTENDU =
-  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )([a-z]{3,})(?= |$)|(?<= |^)(?:conges?|vacances)(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
+  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )(?!affilee(?: |$))([a-z]{3,})(?= |$)|(?<= |^)(?:conges?|vacances)(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
 /** « Les heures sup pour Camille » : son compte, même sans période écrite. */
 export const supDe = (texte: string): boolean => {
   const nom = /heures? sup\w* (?:pour |de |d )?([a-z]{3,})$/.exec(texte)?.[1];
@@ -40,7 +40,7 @@ export const supDe = (texte: string): boolean => {
 };
 /** « Est-ce que Kevin travaille lundi ? », « quand Kevin est en repos ? » : le mot avant le verbe, sans article, est un nom. */
 const NOM_SUJET =
-  /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|(?:arrive|vient) (?:toujours |souvent |encore |tout le temps )?en retard|est (?:bien |toujours |souvent |encore )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
+  /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|a (?:pris|pose|eu) (?:deja )?(?:combien|des|ses|son)|(?:arrive|vient) (?:toujours |souvent |encore |tout le temps )?en retard|est (?:bien |toujours |souvent |encore )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
 /** « Les heures de Lou Martin », « combien Lou Martin a travaillé ? » : un prénom suivi d'un nom. */
 const NOM_COMPLET =
   /(?<= |^)(?:heures?|plannings?|horaires?|conges?|absences?|retards?) (?:a fait|de|d|pour) ([a-z]{3,}) ([a-z]{3,})(?= |$)|^(?:combien )?(?:de temps |d heures )?([a-z]{3,}) ([a-z]{3,}) (?:a|ont) (?:travaille|bosse|fait)(?= |$)/;
