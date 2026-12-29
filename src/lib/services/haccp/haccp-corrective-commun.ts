@@ -1,4 +1,5 @@
 /** Ouverture d'une action corrective HACCP, partagée par la saisie et les contrôles automatiques. */
+import { jourParis } from "@/lib/format/date-heure";
 import { and, eq } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import { type CorrectiveSource } from "@/lib/haccp/automation";
@@ -6,7 +7,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+/** Jour à Paris. Un seul format pour tous les appels : en créer un par étiquette pesait sur chaque passe (C10-168). */
+export const parisDay = (d: Date) => jourParis(d);
 export const CA = schema.haccpCorrectiveActions;
 
 export type OpenInput = {

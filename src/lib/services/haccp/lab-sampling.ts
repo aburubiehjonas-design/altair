@@ -18,7 +18,7 @@ import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { REGISTRE_LABO_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
 const C = schema.labContracts,
@@ -39,7 +39,7 @@ const optDay = z
   .nullable()
   .transform((v) => v || null)
   .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const MAX_LAB_FILE_BYTES = 5 * 1024 * 1024;

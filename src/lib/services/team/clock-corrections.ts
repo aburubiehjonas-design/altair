@@ -7,7 +7,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
-import { forgottenDate, opensEarly, type ClockEventLite, type ClockKind } from "@/lib/team/clock";
+import { forgottenDate, type ClockEventLite, type ClockKind } from "@/lib/team/clock";
 import { motifSaisi } from "@/lib/format/motif";
 import {
   kindSchema,
@@ -108,8 +108,7 @@ export async function addManualEvent(
   const { e, establishmentId } = await manualTarget(ctx, v, dbx);
   const kind = v.kind as ClockKind;
   const events = await dayEvents(ctx, establishmentId, [v.day], dbx, e.id);
-  const opener =
-    kind === "in" && opensEarly(v.time) && (await isOpener(ctx, establishmentId, e.id, v.day, dbx, v.time));
+  const opener = kind === "in" && v.time < "05:00" && (await isOpener(ctx, establishmentId, e.id, v.day, dbx, v.time));
   const at = parisInstant(
     forgottenDate(v.day, v.time, kind, events as ClockEventLite[], { opener, now }),
     v.time,

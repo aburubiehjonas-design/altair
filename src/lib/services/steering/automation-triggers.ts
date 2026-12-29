@@ -241,7 +241,8 @@ async function clockGaps(
         }
         if (trigger === "sortie_manquante" && g.openSession) {
           // Journée passée : le départ manque forcément. Journée en cours : seulement après la fin prévue + délai (sans shift : pas signalé, K-141).
-          const late = day < today || (g.plannedEndMinutes !== null && g.nowMinutes > g.plannedEndMinutes + minutes);
+          // Service de nuit qui finit après 5 h : la veille n'est « passée » qu'une fois sa fin prévue dépassée.
+          const late = g.plannedEndMinutes === null ? day < today : g.nowMinutes > g.plannedEndMinutes + minutes;
           if (late)
             out.push({
               kind: "sortie_manquante",
