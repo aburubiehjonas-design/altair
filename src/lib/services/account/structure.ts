@@ -479,7 +479,8 @@ export async function updateEstablishment(
         contactEmail: before.contactEmail,
         contactPhone: before.contactPhone,
       },
-      after: { ...data, ...moveMark(before, data) },
+      // Le numéro tel que la base le garde : retapé avec des espaces, il passait pour changé.
+      after: { ...data, contactPhone: e!.contactPhone, ...moveMark(before, data) },
     });
     return e!;
   });
