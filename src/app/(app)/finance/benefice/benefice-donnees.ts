@@ -4,6 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import {
   PROFIT_COMPARE_MODES,
   chargesWithoutSales,
+  taxBelowLines,
   comparisonPeriod,
   explainProfit,
   isProfitCompareMode,
@@ -124,7 +125,12 @@ export async function profitPageData(
     `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
   const t = data?.total;
-  const idle = data ? chargesWithoutSales(data.rows, data.total.line, granularity) : null;
+  const idle = data
+    ? [chargesWithoutSales, taxBelowLines]
+        .map((f) => f(data.rows, data.total.line, granularity))
+        .filter(Boolean)
+        .join(" ") || null
+    : null;
   const empty =
     !!data && !data.hourly && allMissing([data.total.line, n1, n2].flatMap((l) => (l ? Object.values(l) : [])));
   // C-02 (audit 21/12) : achats bien plus bas que sur la période comparée = factures pas encore arrivées.
