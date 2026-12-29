@@ -19,7 +19,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
-let id: string, userId: string;
+let id: string, userId: string, est: string;
 const MON = addDays(mondayOf(todayParis()), 14),
   day = (n: number) => addDays(MON, n);
 const asMe = async () => (await loadAccessContext(userId, A.org.id))!;
@@ -44,7 +44,7 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Arrêts");
   const co = await createCompany(A.ctx, { legalName: "Arrêts SAS" });
-  const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Port" })).id;
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Port" })).id;
   id = (
     await createEmployee(A.ctx, {
       establishmentId: est,
@@ -120,6 +120,43 @@ it("dates corrigées dans le planning d'après le papier : plus rien à poser", 
   await send(day(8), day(12));
   expect(await sickNotesToPost(A.ctx, id)).toHaveLength(1);
   await setAbsence(A.ctx, { employeeId: id, date: day(8), until: day(10), kind: "maladie" });
+  expect(await sickNotesToPost(A.ctx, id)).toEqual([]);
+});
+
+it("deux arrêts qui partagent un jour : poser le premier laisse sa prolongation à poser", async () => {
+  const at = (n: number) => day(n + 21);
+  const first = await send(at(0), at(1)),
+    next = await send(at(1), at(12));
+  await post(first);
+  const [todo, ...rest] = await sickNotesToPost(A.ctx, id);
+  expect(rest).toEqual([]);
+  expect(todo).toMatchObject({ fileId: next, left: { from: at(2), to: at(12) } });
+  const mine = async () => (await mySickNotes(await asMe(), { id })).find((x) => x.fileId === next);
+  expect(await mine()).toMatchObject({ posted: false, left: { from: at(2), to: at(12) } });
+  await post(next);
+  expect(await mine()).toMatchObject({ posted: true, left: null });
+  expect(await sickNotesToPost(A.ctx, id)).toEqual([]);
+  expect(await said(userId, "Votre absence est au planning")).toHaveLength(3);
+});
+
+it("premier jour seul posé à la main : l'arrêt reste à poser tant qu'un service attend le salarié", async () => {
+  const at = (n: number) => day(n + 42);
+  const { id: shift } = await createShift(A.ctx, {
+    establishmentId: est,
+    employeeId: id,
+    team: "Salle",
+    date: at(2),
+    startTime: "10:00",
+    endTime: "15:00",
+    breakMinutes: 0,
+  });
+  const note = await send(at(0), at(3));
+  await setAbsence(A.ctx, { employeeId: id, date: at(0), kind: "maladie" });
+  const [todo] = await sickNotesToPost(A.ctx, id);
+  expect(todo).toMatchObject({ fileId: note, left: { from: at(1), to: at(3) } });
+  expect(todo!.shifts.map((s) => s.date)).toEqual([at(2)]);
+  // Confié à quelqu'un d'autre : les dates corrigées par le responsable font foi.
+  await db.update(schema.shifts).set({ employeeId: null }).where(eq(schema.shifts.id, shift));
   expect(await sickNotesToPost(A.ctx, id)).toEqual([]);
 });
 

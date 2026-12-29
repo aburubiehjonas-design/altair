@@ -30,3 +30,13 @@ export function coveredBy(d: SickDates, days: ReadonlySet<string>): boolean {
   for (let x = d.from; x <= d.to; x = addDays(x, 1)) if (!days.has(x)) return false;
   return true;
 }
+
+/** Arrêt posé en partie : du premier au dernier jour qui manque ; null si aucun jour n'est posé, ou s'ils le sont tous. */
+export function leftToPost(d: SickDates, days: ReadonlySet<string>): SickDates | null {
+  const missing: string[] = [];
+  let some = false;
+  for (let x = d.from; x <= d.to; x = addDays(x, 1))
+    if (days.has(x)) some = true;
+    else missing.push(x);
+  return some && missing.length ? { from: missing[0]!, to: missing.at(-1)! } : null;
+}

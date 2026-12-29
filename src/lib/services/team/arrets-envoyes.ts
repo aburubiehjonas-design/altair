@@ -14,7 +14,7 @@ import { isUuid, loadEmployeeFor, SpaceError } from "@/lib/services/team/employe
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { setAbsence } from "@/lib/services/team/planning-absences";
 import { absenceAlreadyTold, opensMySpace } from "@/lib/services/team/planning-notices";
-import { SICK_NOTE_KINDS, coveredBy, sickDatesText, type SickDates } from "@/lib/team/arrets";
+import { SICK_NOTE_KINDS, coveredBy, leftToPost, sickDatesText, type SickDates } from "@/lib/team/arrets";
 import type { PlannedShift } from "@/lib/team/absence-overlap";
 import { addDays } from "@/lib/team/planning";
 
@@ -26,7 +26,38 @@ const L = schema.auditLog,
 const FOLLOWED_DAYS = 90;
 const AFTER_END_DAYS = 14;
 
-export type SentSickNote = { fileId: string; title: string; sentAt: Date; dates: SickDates | null; posted: boolean };
+export type SentSickNote = {
+  fileId: string;
+  title: string;
+  sentAt: Date;
+  dates: SickDates | null;
+  posted: boolean;
+  left: SickDates | null;
+};
+
+const within = (date: string, d: SickDates) => date >= d.from && date <= d.to;
+
+/** Un service l'attend-il encore pendant ces dates ? Un jour pointé ou validé est un jour où il est venu, pas un oubli. */
+async function stillExpected(organizationId: string, employeeId: string, d: SickDates, dbx: Reader): Promise<boolean> {
+  const S = schema.shifts,
+    C = schema.clockEvents;
+  const [one] = await dbx
+    .select({ id: S.id })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, organizationId),
+        eq(S.employeeId, employeeId),
+        gte(S.date, d.from),
+        lte(S.date, d.to),
+        isNull(S.validatedAt),
+        expectedShift(),
+        sql`not exists (select 1 from ${C} c where c.employee_id = ${S.employeeId} and c.day = ${S.date} and c.status <> 'annule')`,
+      ),
+    )
+    .limit(1);
+  return !!one;
+}
 
 /** Arrêts envoyés par le salarié et toujours sur sa fiche, le plus récent d'abord. */
 async function sentSickNotes(organizationId: string, employeeId: string, dbx: Reader): Promise<SentSickNote[]> {
@@ -50,7 +81,7 @@ async function sentSickNotes(organizationId: string, employeeId: string, dbx: Re
     .orderBy(desc(F.createdAt));
   const live = rows.filter((r) => (r.dates?.to ?? jourParis(r.sentAt)) >= addDays(today, -AFTER_END_DAYS));
   const dated = live.flatMap((r) => (r.dates ? [r.dates] : []));
-  if (!dated.length) return live.map((r) => ({ ...r, posted: false }));
+  if (!dated.length) return live.map((r) => ({ ...r, posted: false, left: null }));
   const off = await dbx
     .select({ date: A.date, createdAt: A.createdAt })
     .from(A)
@@ -71,10 +102,24 @@ async function sentSickNotes(organizationId: string, employeeId: string, dbx: Re
       ),
     );
   const days = new Set(off.map((x) => x.date));
-  // Dates corrigées par le responsable d'après le papier : posé depuis l'envoi, même pour d'autres jours de fin.
+  // Dates corrigées par le responsable d'après le papier : posé depuis l'envoi, même pour d'autres jours de fin. Un jour qui est
+  // aussi celui d'un autre arrêt envoyé (à d'autres dates) ne prouve rien : poser le premier faisait disparaître sa prolongation.
   const since = (r: (typeof live)[number], d: SickDates) =>
-    off.some((x) => x.createdAt >= r.sentAt && x.date >= d.from && x.date <= d.to);
-  return live.map((r) => ({ ...r, posted: !!r.dates && (coveredBy(r.dates, days) || since(r, r.dates)) }));
+    off.some(
+      (x) =>
+        x.createdAt >= r.sentAt &&
+        within(x.date, d) &&
+        !live.some((o) => o.dates && (o.dates.from !== d.from || o.dates.to !== d.to) && within(x.date, o.dates)),
+    );
+  const out: SentSickNote[] = [];
+  for (const r of live) {
+    const d = r.dates;
+    // Et plus aucun service ne l'attend : le premier jour seul posé laissait les suivants sans personne.
+    const posted =
+      !!d && (coveredBy(d, days) || (since(r, d) && !(await stillExpected(organizationId, employeeId, d, dbx))));
+    out.push({ ...r, posted, left: d && !posted ? leftToPost(d, days) : null });
+  }
+  return out;
 }
 
 /** Pour le salarié : ses arrêts envoyés, ouverts ou non par un responsable, posés ou non au planning. */
@@ -141,7 +186,9 @@ export async function sickNotesToPost(ctx: AccessContext, employeeId: string, db
   const notes = await sentSickNotes(ctx.organizationId, e.id, dbx);
   return Promise.all(
     notes
-      .flatMap((n) => (n.dates && !n.posted ? [{ fileId: n.fileId, title: n.title, dates: n.dates }] : []))
+      .flatMap((n) =>
+        n.dates && !n.posted ? [{ fileId: n.fileId, title: n.title, dates: n.dates, left: n.left }] : [],
+      )
       .map(async (n) => ({ ...n, shifts: await shiftsToCover(ctx.organizationId, e, n.dates, dbx) })),
   );
 }
