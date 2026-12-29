@@ -22,7 +22,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
-- [x] v0.22500.0 (audit 360°, chantier 20, tour 123) : AltairPDF, « Office en PDF » garde les montants des formules récentes d'Excel, les dates automatiques et les totaux de Word (CA20-277 à CA20-279)
+- [x] v0.3390.0 (audit 360°, chantier 20, tour 123) : AltairPDF, « Office en PDF » garde les montants des formules récentes d'Excel, les dates automatiques et les totaux de Word (CA20-277 à CA20-279)
 - [x] v0.22400.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
 - [x] v0.3366.0 (audit 360°, chantier 20, tour 121) : AltairPDF, factures électroniques (Factur-X) et PDF d'archivage gardés conformes, ou signalés quand ils ne le sont plus (CA20-271 à CA20-273)
 - [x] v0.3350.0 (audit 360°, chantier 20, tours 119 et 120) : AltairPDF, « Comparer » voit un chiffre changé dans un scan qui porte aussi du texte ; noms de fichiers longs, à émojis ou en double (CA20-268 à CA20-270)
