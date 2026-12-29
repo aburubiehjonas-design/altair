@@ -359,13 +359,15 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
   const { hasPhoto, hasSign, away } = data;
   const shifts = data.shiftsBy.get(d) ?? [],
     events = data.eventsBy.get(d) ?? [];
-  const present = new Set([...shifts.map((s) => s.employeeId), ...events.map((e) => e.employeeId)]);
-  const people = data.people.filter((p) => present.has(p.id));
+  // Rangés par personne : relire toute la journée pour chacune coûtait (salariés × services) à une grande équipe (C10-167).
+  const shiftsOf = groupBy(shifts, (s) => s.employeeId ?? ""),
+    eventsOf = groupBy(events, (e) => e.employeeId);
+  const people = data.people.filter((p) => shiftsOf.has(p.id) || eventsOf.has(p.id));
 
   const rows: EmargementRow[] = [];
   for (const p of people) {
-    const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const ev = events.filter((e) => e.employeeId === p.id);
+    const mine = [...(shiftsOf.get(p.id) ?? [])].sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const ev = eventsOf.get(p.id) ?? [];
     const counted = ev.filter((e) => e.status === "ok");
     const { sessions } = buildSessions(counted.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
     const { byShift, unassigned } = assignSessions(mine.map(toPlanned), sessions, now, d);
