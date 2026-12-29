@@ -22,6 +22,7 @@ import {
   strictColdCategories,
 } from "@/lib/haccp/rules";
 import { toDecimal } from "@/lib/finance";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { writeAudit } from "@/lib/services/core/audit";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
@@ -389,6 +390,9 @@ export async function createReceptionControl(
       "Non-conformité constatée : choisissez « Accepter avec réserves » ou « Refuser la livraison ».",
     );
   return dbx.transaction(async (tx) => {
+    // Fournisseur supprimé à l'instant (C12-374) : le contrôle a bien eu lieu, il se garde avec son nom.
+    if (data.supplierId && !(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.supplierId, true)))
+      data.supplierId = null;
     // C01-004 : une correction reprend les lots créés par le contrôle corrigé au lieu d'en créer d'autres.
     const replacedLots = replaced ? await controlOwnLots(tx, ctx, replaced.id, true) : [];
     const [row] = await tx
