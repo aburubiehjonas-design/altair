@@ -286,6 +286,45 @@ function problemCodes(
   ]);
 }
 
+type Reception = z.output<typeof receptionSchema>;
+
+async function supplierNameOf(ctx: AccessContext, data: Reception, dbx: DB) {
+  if (!data.supplierId) return data.supplierName;
+  const [s] = await dbx
+    .select()
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!s) throw new HaccpError("Fournisseur introuvable.", { code: "introuvable" });
+  return s.name;
+}
+
+/** Commande de cet établissement, et température relevée à part pour ses produits les plus fragiles. */
+async function checkOrder(ctx: AccessContext, data: Reception, orderId: string, dbx: DB) {
+  const [po] = await dbx
+    .select()
+    .from(schema.purchaseOrders)
+    .where(and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+  if (!po || po.establishmentId !== data.establishmentId)
+    throw new HaccpError("Commande introuvable pour cet établissement.", { code: "introuvable" });
+  // HACCP-05 : viande hachée ou poisson frais dans la commande : leur température se relève à part (≤ 2 °C).
+  if (data.goods.includes("frais") && data.decision !== "refuse") {
+    const names = await dbx
+      .select({ name: schema.purchaseItems.name })
+      .from(schema.purchaseOrderLines)
+      .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+      .where(
+        and(eq(schema.purchaseOrderLines.orderId, po.id), eq(schema.purchaseItems.organizationId, ctx.organizationId)),
+      );
+    const missing = strictColdCategories(names.map((n) => n.name)).filter(
+      (c) => !data.lines.some((l) => l.category === c),
+    );
+    if (missing.length)
+      throw new HaccpError(
+        `${missing.map((c) => EXTRA_CONTROL_LABELS[c]).join(" et ")} dans la commande : ajoutez un contrôle complémentaire avec sa température (2 °C maximum).`,
+      );
+  }
+}
+
 export async function createReceptionControl(
   ctx: AccessContext,
   input: ReceptionInput,
@@ -309,49 +348,9 @@ export async function createReceptionControl(
   const reported = !!data.purchaseOrderId && data.declaredConform === false && !!data.problem;
   if (!data.goods.length && !data.lines.length && !reported)
     throw new HaccpError("Cochez au moins une catégorie de produits livrés (frais, surgelé, sec ou autres).");
-  let supplierName = data.supplierName;
-  if (data.supplierId) {
-    const [s] = await dbx
-      .select()
-      .from(schema.suppliers)
-      .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-    if (!s) throw new HaccpError("Fournisseur introuvable.", { code: "introuvable" });
-    supplierName = s.name;
-  }
+  const supplierName = await supplierNameOf(ctx, data, dbx);
   if (!supplierName) throw new HaccpError("Indiquez le fournisseur.");
-  if (data.purchaseOrderId) {
-    const [po] = await dbx
-      .select()
-      .from(schema.purchaseOrders)
-      .where(
-        and(
-          eq(schema.purchaseOrders.id, data.purchaseOrderId),
-          eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        ),
-      );
-    if (!po || po.establishmentId !== data.establishmentId)
-      throw new HaccpError("Commande introuvable pour cet établissement.", { code: "introuvable" });
-    // HACCP-05 : viande hachée ou poisson frais dans la commande : leur température se relève à part (≤ 2 °C).
-    if (data.goods.includes("frais") && data.decision !== "refuse") {
-      const names = await dbx
-        .select({ name: schema.purchaseItems.name })
-        .from(schema.purchaseOrderLines)
-        .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
-        .where(
-          and(
-            eq(schema.purchaseOrderLines.orderId, po.id),
-            eq(schema.purchaseItems.organizationId, ctx.organizationId),
-          ),
-        );
-      const missing = strictColdCategories(names.map((n) => n.name)).filter(
-        (c) => !data.lines.some((l) => l.category === c),
-      );
-      if (missing.length)
-        throw new HaccpError(
-          `${missing.map((c) => EXTRA_CONTROL_LABELS[c]).join(" et ")} dans la commande : ajoutez un contrôle complémentaire avec sa température (2 °C maximum).`,
-        );
-    }
-  }
+  if (data.purchaseOrderId) await checkOrder(ctx, data, data.purchaseOrderId, dbx);
   const lines = receptionLines(data);
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is string => !!v))];
   if (itemIds.length) {

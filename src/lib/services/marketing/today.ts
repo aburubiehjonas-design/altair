@@ -561,6 +561,96 @@ async function adsAlerts(
   return alerts;
 }
 
+/** Tout ce qui demande un geste aujourd'hui, chaque partie selon les droits de la personne. */
+async function todayAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  {
+    today,
+    now,
+    rv,
+    groups,
+    meta,
+    google,
+  }: {
+    today: string;
+    now: Date;
+    rv: Awaited<ReturnType<typeof reviewPart>> | null;
+    groups: Awaited<ReturnType<typeof nextGroups>> | null;
+    meta: Awaited<ReturnType<typeof getMetaStatus>> | null;
+    google: {
+      oc: Awaited<ReturnType<typeof orgConnection>>;
+      ec: Awaited<ReturnType<typeof establishmentConnection>>;
+      googleOk: boolean;
+      insights: GoogleEstConfig["insights"] | null;
+    };
+  },
+  dbx: DB,
+) {
+  const reviewsOk = hasPermission(ctx, "reviews.view");
+  const social = hasPermission(ctx, "marketing.view");
+  const alerts: TodayAlert[] = [];
+  alerts.push(
+    ...(await reservationAlerts(ctx, establishmentId, today, groups?.toValidate ?? null, groups?.gone ?? [], now, dbx)),
+  );
+  if (hasPermission(ctx, "reservations.view"))
+    alerts.push(...(await bookingAlerts(ctx, establishmentId, today, now, dbx)));
+  // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
+  if (reviewsOk)
+    alerts.push(
+      ...(await googleAlerts(
+        ctx,
+        establishmentId,
+        { oc: google.oc, ec: google.ec, googleOk: google.googleOk, openStatus: google.insights?.info?.openStatus },
+        now,
+        dbx,
+      )),
+    );
+  if (rv?.broken.length)
+    alerts.push({
+      tone: "danger",
+      text: `${rv.broken.length} réponse${rv.broken.length > 1 ? "s" : ""} publiée${rv.broken.length > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
+      href: "/reputation/reponses",
+      // L'avis se corrige au téléphone : le premier dont la correction n'est pas déjà en route.
+      appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
+    });
+  if (reviewsOk) alerts.push(...(await pausedAlerts(ctx, establishmentId, dbx)));
+  if (meta) alerts.push(...metaAlerts(ctx, meta));
+
+  if (social) alerts.push(...failedPostsAlerts(await failedPosts(ctx, establishmentId, now, dbx), establishmentId));
+  if (social && hasPermission(ctx, "marketing.manage"))
+    alerts.push(
+      ...(await unsentCampaigns(ctx, establishmentId, now, dbx)).map((c) => ({
+        tone: "danger" as const,
+        text: `Newsletter « ${c.title} » : ${pluriel(c.unsent, "e-mail non parti", "e-mails non partis")}, ${c.blocked ? "boîte Gmail à relier" : "à renvoyer"}.`,
+        href: `/marketing/${c.id}`,
+      })),
+    );
+  if (hasPermission(ctx, "marketing.manage"))
+    alerts.push(
+      ...(await socialAutoAlerts(ctx, establishmentId, now, dbx)),
+      ...(await xhsAlerts(ctx, establishmentId, now, dbx)),
+      ...(await reportAlerts(ctx, establishmentId, dbx)),
+    );
+
+  if (reviewsOk) alerts.push(...(await newsAlerts(ctx, establishmentId, now, dbx)));
+  if (social) alerts.push(...(await adsAlerts(ctx, establishmentId, today, now, dbx)));
+  return alerts;
+}
+
+/** Chiffres des avis affichés en haut de la page. */
+function reviewFigures(rv: Awaited<ReturnType<typeof reviewPart>> | null, googleOk: boolean) {
+  return {
+    rating: rv?.all?.n ? { average: rv.all.avg, count: rv.all.n } : null,
+    rating90: rv?.last90?.n ? { average: rv.last90.avg, count: rv.last90.n } : null,
+    // Sans fiche Google lue, « 0 avis » serait inventé (C12-301).
+    newThisWeek: rv && (googleOk || rv.week?.n) ? (rv.week?.n ?? 0) : null,
+    toReviewCount: rv ? (rv.toReviewCount?.n ?? 0) : 0,
+    toReview: rv?.toReview ?? [],
+    broken: rv?.broken.length ?? 0,
+  };
+}
+
 export async function marketingToday(
   ctx: AccessContext,
   establishmentId: string,
@@ -604,56 +694,17 @@ export async function marketingToday(
   // trois prochains, droit Réservations.
   const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx, now) : null;
 
-  const alerts: TodayAlert[] = [];
-  alerts.push(
-    ...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, groups?.gone ?? [], now, dbx)),
+  const alerts = await todayAlerts(
+    ctx,
+    est.id,
+    { today, now, rv, groups, meta, google: { oc, ec, googleOk, insights } },
+    dbx,
   );
-  if (hasPermission(ctx, "reservations.view")) alerts.push(...(await bookingAlerts(ctx, est.id, today, now, dbx)));
-  // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
-  if (reviewsOk)
-    alerts.push(
-      ...(await googleAlerts(ctx, est.id, { oc, ec, googleOk, openStatus: insights?.info?.openStatus }, now, dbx)),
-    );
-  if (rv?.broken.length)
-    alerts.push({
-      tone: "danger",
-      text: `${rv.broken.length} réponse${rv.broken.length > 1 ? "s" : ""} publiée${rv.broken.length > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
-      href: "/reputation/reponses",
-      // L'avis se corrige au téléphone : le premier dont la correction n'est pas déjà en route.
-      appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
-    });
-  if (reviewsOk) alerts.push(...(await pausedAlerts(ctx, est.id, dbx)));
-  if (meta) alerts.push(...metaAlerts(ctx, meta));
-
-  if (social) alerts.push(...failedPostsAlerts(await failedPosts(ctx, est.id, now, dbx), est.id));
-  if (social && hasPermission(ctx, "marketing.manage"))
-    alerts.push(
-      ...(await unsentCampaigns(ctx, est.id, now, dbx)).map((c) => ({
-        tone: "danger" as const,
-        text: `Newsletter « ${c.title} » : ${pluriel(c.unsent, "e-mail non parti", "e-mails non partis")}, ${c.blocked ? "boîte Gmail à relier" : "à renvoyer"}.`,
-        href: `/marketing/${c.id}`,
-      })),
-    );
-  if (hasPermission(ctx, "marketing.manage"))
-    alerts.push(
-      ...(await socialAutoAlerts(ctx, est.id, now, dbx)),
-      ...(await xhsAlerts(ctx, est.id, now, dbx)),
-      ...(await reportAlerts(ctx, est.id, dbx)),
-    );
-
-  if (reviewsOk) alerts.push(...(await newsAlerts(ctx, est.id, now, dbx)));
-  if (social) alerts.push(...(await adsAlerts(ctx, est.id, today, now, dbx)));
 
   return {
     establishment: { id: est.id, name: est.name },
     reviews: reviewsOk,
-    rating: rv?.all?.n ? { average: rv.all.avg, count: rv.all.n } : null,
-    rating90: rv?.last90?.n ? { average: rv.last90.avg, count: rv.last90.n } : null,
-    // Sans fiche Google lue, « 0 avis » serait inventé (C12-301).
-    newThisWeek: rv && (googleOk || rv.week?.n) ? (rv.week?.n ?? 0) : null,
-    toReviewCount: rv ? (rv.toReviewCount?.n ?? 0) : 0,
-    toReview: rv?.toReview ?? [],
-    broken: rv?.broken.length ?? 0,
+    ...reviewFigures(rv, googleOk),
     trend,
     bookings,
     views,

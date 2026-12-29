@@ -101,28 +101,20 @@ function periodeDAvant(p: PeriodeLue, ecrite: string, ecrit: string): string | n
   return `du ${date(avant.from)} au ${date(avant.to)}`;
 }
 
-/** La période demandée et celle à laquelle on la compare. */
-export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"> {
-  const { today, l, compte } = e;
-  // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
-  const comparee = compte
-    ? { principal: sansMotsDuCalcul(l.texte, compte), contre: null }
-    : separerComparaison(completerDates(l.texte));
-  // « CB contre espèces en novembre » : ce ne sont pas deux périodes, et le mois vaut pour les deux.
-  const deuxChoses =
-    !!comparee.contre &&
-    !lirePeriode(comparee.principal, today) &&
-    [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
-  let principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
-  let contre = deuxChoses ? null : comparee.contre;
-  // « La première semaine de décembre contre la dernière de novembre » : le mot « semaine » vaut pour les deux.
-  const unite = /(?<= |^)(semaine|quinzaine|week end|moitie)(?= |$)/.exec(principal)?.[1];
+type Comparees = Pick<Portee, "principal" | "contre">;
+
+/** « La première quinzaine de novembre contre la deuxième » : le mot écrit une fois vaut pour les deux. */
+function rangSeul({ principal, contre }: Comparees) {
   // « La première quinzaine de novembre contre la deuxième », « le premier semestre contre le second ».
   const nue = /^(?:(?:a|la|le|au) )*(premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?)$/.exec(
     contre ?? "",
   )?.[1];
   const suiteDite = /(?<= |^)(?:semaine|quinzaine|trimestre|semestre)(?= |$).*$/.exec(principal)?.[0];
-  if (nue && suiteDite) contre = `la ${nue} ${suiteDite}`;
+  return nue && suiteDite ? `la ${nue} ${suiteDite}` : contre;
+}
+
+/** Le printemps face à l'hiver, ou face à celui d'un an plus tôt. */
+function saisonsEnFace({ principal, contre }: Comparees, today: string): Comparees {
   // « Le printemps contre l'hiver » : l'hiver fini, et non les trois premiers jours de celui qui commence.
   const SAISON_NUE = /(?<= |^)(ete|hiver|printemps|automne)(?= |$)(?! (?:20|dernier|passe|prochain|precedent))/;
   if (contre && [principal, contre].every((x) => SAISON_NUE.test(x))) {
@@ -140,85 +132,122 @@ export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"
     (/ (?:d avant|precedent)$/.test(contre!) || lirePeriode(contre!, today)?.entiere.from === saisonDite.entiere.from)
   )
     contre = `${memeSaison} ${Number(saisonDite.entiere.from.slice(0, 4)) - 1}`;
+  return { principal, contre };
+}
+
+/** « La première semaine de décembre contre la dernière de novembre » : le mot « semaine » vaut pour les deux. */
+function memeDecoupage(principal: string, dite: string) {
+  let contre = dite;
+  const unite = /(?<= |^)(semaine|quinzaine|week end|moitie)(?= |$)/.exec(principal)?.[1];
   // « Par rapport à celle de novembre » : la première aussi.
   const rang =
     /(?<= |^)(premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?) (?:semaine|quinzaine|week end|moitie)(?= |$)/.exec(
       principal,
     )?.[1];
-  if (contre && rang) contre = contre.replace(/^(?:(?:a|la|le) )*(?:celle|celui) (?=(?:de |d |du ))/, `la ${rang} `);
-  if (contre && unite && !contre.includes(unite))
+  if (rang) contre = contre.replace(/^(?:(?:a|la|le) )*(?:celle|celui) (?=(?:de |d |du ))/, `la ${rang} `);
+  if (unite && !contre.includes(unite))
     contre = contre.replace(
       /^((?:(?:a|la|le|celle|celui) )*(?:premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?)) (?=(?:de |d |du ))/,
       `$1 ${unite} `,
     );
+  return contre;
+}
+
+/** La même période, un an avant. */
+function unAnPlusTot(principal: string, dite: string, today: string) {
   // « Au même mois, un an avant » : l'année d'avant, et non le mois d'avant.
-  if (contre && UN_AN_AVANT.test(contre)) contre = "l an dernier";
+  const contre = UN_AN_AVANT.test(dite) ? "l an dernier" : dite;
   // « Noël, par rapport à l'an dernier » : le 25 décembre face au 25 décembre, et non au même jour de la semaine.
-  if (
-    contre &&
-    FETE_A_DATE_FIXE.test(principal) &&
-    /^(?:(?:a|au) )?l (?:an|annee) (?:derniere?|passee?)$/.test(contre)
-  ) {
+  if (FETE_A_DATE_FIXE.test(principal) && /^(?:(?:a|au) )?l (?:an|annee) (?:derniere?|passee?)$/.test(contre)) {
     const fete = lirePeriode(principal, today);
     if (fete?.nature === "jour" && fete.period.from < today)
-      contre = `${fete.period.from.slice(8)}/${fete.period.from.slice(5, 7)}/${Number(fete.period.from.slice(0, 4)) - 1}`;
+      return `${fete.period.from.slice(8)}/${fete.period.from.slice(5, 7)}/${Number(fete.period.from.slice(0, 4)) - 1}`;
   }
-  // « Le CA d'octobre », puis « par rapport au mois d'avant ? » : le mois avant octobre.
-  const gardee = !l.intentions.length || l.suite ? (e.avant?.periode ?? null) : null;
-  const passee = contre ? (lirePeriode(principal, today) ?? (gardee ? lirePeriode(gardee, today) : null)) : null;
-  const dit = lirePeriode(principal, today) ? principal : normaliser(e.avant?.derniere ?? "");
-  if (contre && passee && (!passee.enCours || PERIODE_VOISINE.test(contre)))
-    contre = periodeDAvant(passee, contre, dit) ?? contre;
+  return contre;
+}
+
+/** Le jour ou le mois d'en face, quand il tombe sur la période demandée ou n'est pas fini. */
+function enFace(principal: string, contre: string, { today, l }: Echange): Comparees {
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
-  if (contre) {
-    const a = lirePeriode(principal, today),
-      b = lirePeriode(contre, today);
-    if (a?.nature === "jour" && b?.nature === "jour" && a.period.from === b.period.from)
-      contre = addDaysIso(b.period.from, -7).split("-").reverse().join("/");
-    // « Compare novembre et décembre » le 24 décembre : le mois en cours d'abord, pour le comparer sur la même durée.
-    const finie = a && b && a.nature === b.nature && a.nature !== "jour" && b.enCours && a.period.to < b.period.from;
-    // Le résultat d'un mois en cours attend encore des factures : là, le mois fini reste la réponse.
-    const sansFactures = !l.intentions.length || ["ca", "personnel", "couverts"].includes(l.intentions[0]!);
-    const mots = finie && sansFactures && queDesMotsDePeriode(contre) ? motsDePeriode(principal, today) : "";
-    if (mots && principal.includes(mots)) {
-      principal = principal.replace(mots, contre);
-      contre = mots;
-    }
+  const a = lirePeriode(principal, today),
+    b = lirePeriode(contre, today);
+  if (a?.nature === "jour" && b?.nature === "jour" && a.period.from === b.period.from)
+    contre = addDaysIso(b.period.from, -7).split("-").reverse().join("/");
+  // « Compare novembre et décembre » le 24 décembre : le mois en cours d'abord, pour le comparer sur la même durée.
+  const finie = a && b && a.nature === b.nature && a.nature !== "jour" && b.enCours && a.period.to < b.period.from;
+  // Le résultat d'un mois en cours attend encore des factures : là, le mois fini reste la réponse.
+  const sansFactures = !l.intentions.length || ["ca", "personnel", "couverts"].includes(l.intentions[0]!);
+  const mots = finie && sansFactures && queDesMotsDePeriode(contre) ? motsDePeriode(principal, today) : "";
+  if (mots && principal.includes(mots)) {
+    principal = principal.replace(mots, contre);
+    contre = mots;
   }
   return { principal, contre };
 }
 
-/** Les sujets, la période et les établissements ; « et la semaine dernière ? » reprend ce qui n'est pas redit. */
-export function lirePortee(e: Echange, a: Aides): Portee {
-  const { today, tousSites, ditBrut, avant, suiteLue, site, rel, l, redite, relative } = e;
-  const { dansDocuments } = a;
-  const { principal, contre } = separerPeriodes(e);
-  const aPeriode = !!relative || lirePeriode(principal, today) !== null;
-  let sujets: IntentionId[] = dansDocuments
+/** La période demandée et celle à laquelle on la compare. */
+export function separerPeriodes(e: Echange): Comparees {
+  const { today, l, compte } = e;
+  // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
+  const comparee = compte
+    ? { principal: sansMotsDuCalcul(l.texte, compte), contre: null }
+    : separerComparaison(completerDates(l.texte));
+  // « CB contre espèces en novembre » : ce ne sont pas deux périodes, et le mois vaut pour les deux.
+  const deuxChoses =
+    !!comparee.contre &&
+    !lirePeriode(comparee.principal, today) &&
+    [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
+  const dites: Comparees = deuxChoses ? { principal: completerDates(l.texte), contre: null } : comparee;
+  const deux = saisonsEnFace({ principal: dites.principal, contre: rangSeul(dites) }, today);
+  const { principal } = deux;
+  if (!deux.contre) return { principal, contre: deux.contre };
+  let contre = unAnPlusTot(principal, memeDecoupage(principal, deux.contre), today);
+  // « Le CA d'octobre », puis « par rapport au mois d'avant ? » : le mois avant octobre.
+  const gardee = !l.intentions.length || l.suite ? (e.avant?.periode ?? null) : null;
+  const passee = lirePeriode(principal, today) ?? (gardee ? lirePeriode(gardee, today) : null);
+  const dit = lirePeriode(principal, today) ? principal : normaliser(e.avant?.derniere ?? "");
+  if (passee && (!passee.enCours || PERIODE_VOISINE.test(contre)))
+    contre = periodeDAvant(passee, contre, dit) ?? contre;
+  return enFace(principal, contre, e);
+}
+
+/** Les sujets écrits dans la question, avant de regarder la réponse d'avant. */
+function sujetsEcrits(l: Echange["l"], dansDocuments: boolean): IntentionId[] {
+  return dansDocuments
     ? ["documents"]
     : heuresDUnePersonne(l.texte)
       ? ["personnel"]
       : (!l.intentions.length || (l.devine && l.intentions[0] === "prix_produit")) && quantiteVendue(l.texte)
         ? ["ca"]
         : l.intentions;
-  // « Combien hier ? », puis « quel plat a le mieux marché ? » ou « qui travaillait ? » : le passé parle du même jour.
-  const memeMoment =
-    !!avant?.periode &&
-    !aPeriode &&
-    /(?<= |^)(?:ce jour|cette semaine|ce mois|cette annee|ce moment) la(?= |$)|^(?:et )?(?:qui (?:travaillait|etait|bossait|servait)|(?:quels?|quelles?) .*(?:a|ont|avai(?:t|ent)) (?:le |la )?(?:plus|mieux|moins)(?= |$))|^(?:et )?(?:le|la) (?:meilleure?|pire|plus \w+) (?:service|heure|produit|plat|vente|moyen de paiement)s?$|^(?:et )?(?:combien|ils|elles) .*cout/.test(
-      // Une tournure relue autrement garde le moment dit par les mots écrits.
-      rel ? l.texte : ditBrut,
-    );
-  const reprend =
-    !!rel ||
-    memeMoment ||
-    (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
-  if (!sujets.length && reprend) sujets = avant!.sujets;
+}
+
+/** Un détail qui répéterait la même réponse est retiré. */
+function sansRedite(dits: IntentionId[], principal: string) {
+  let sujets = dits;
   // « Mon panier moyen en livraison » : ce que les clients se font livrer, et non les fournisseurs attendus.
   if (sujets.length > 1 && /(?<= |^)(?:en|a la|sur la) livraisons?(?= |$)/.test(principal))
     sujets = sujets.filter((x) => x !== "livraisons");
   // « Couverts du samedi contre le dimanche en novembre » : le détail des ventes répéterait la même comparaison.
   if (sujets.length > 1 && deuxSortesDeJours(principal)) sujets = sujets.filter((x) => x !== "ventes_detail");
+  return sujets;
+}
+
+/** Le même moment que la réponse d'avant, sans qu'il soit redit. */
+function resteAuMemeMoment({ avant, rel, l, ditBrut }: Echange, aPeriode: boolean) {
+  // « Combien hier ? », puis « quel plat a le mieux marché ? » ou « qui travaillait ? » : le passé parle du même jour.
+  return (
+    !!avant?.periode &&
+    !aPeriode &&
+    /(?<= |^)(?:ce jour|cette semaine|ce mois|cette annee|ce moment) la(?= |$)|^(?:et )?(?:qui (?:travaillait|etait|bossait|servait)|(?:quels?|quelles?) .*(?:a|ont|avai(?:t|ent)) (?:le |la )?(?:plus|mieux|moins)(?= |$))|^(?:et )?(?:le|la) (?:meilleure?|pire|plus \w+) (?:service|heure|produit|plat|vente|moyen de paiement)s?$|^(?:et )?(?:combien|ils|elles) .*cout/.test(
+      // Une tournure relue autrement garde le moment dit par les mots écrits.
+      rel ? l.texte : ditBrut,
+    )
+  );
+}
+
+/** « Le CA de samedi et de dimanche » : la première période, et la seconde. */
+function deuxiemePeriode({ principal, contre }: Comparees, relative: string | null, today: string) {
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
   const paire =
     contre || relative || deuxSortesDeJours(principal) || /(?<= |^)entre(?= )/.test(principal)
@@ -232,41 +261,60 @@ export function lirePortee(e: Echange, a: Aides): Portee {
       : null;
   const seconde =
     voisine ?? (premiere && seulementPeriode(paire![1]!) && lirePeriode(paire![1]!, today) ? paire![1]! : null);
+  return { premiere: seconde ? principal.slice(0, paire!.index) : principal, seconde };
+}
 
+/** « Par rapport à hier » : aujourd'hui est sous-entendu. */
+function periodeSousEntendue(contre: string | null, today: string) {
   const face = contre ? lirePeriode(contre, today) : null;
-  const deduite =
-    !aPeriode && !reprend && face
-      ? face.nature === "jour" && face.period.from === addDaysIso(today, -1)
-        ? "aujourd hui"
-        : (EN_FACE[face.nature] ?? null)
-      : null;
+  return face
+    ? face.nature === "jour" && face.period.from === addDaysIso(today, -1)
+      ? "aujourd hui"
+      : (EN_FACE[face.nature] ?? null)
+    : null;
+}
+
+/** La période de la réponse d'avant, relue comme elle l'avait été. */
+function periodeGardee(avant: Echange["avant"], today: string) {
   // Relue plus tard par un autre sujet, « samedi » resterait celui de la réponse d'avant, passé ou à venir.
-  const dAvant =
-    reprend && avant!.periode
-      ? periodeEcrite(
-          avant!.periode,
-          lirePeriode(avant!.periode, today, INTENTION[avant!.sujets[0]!]?.sens === "futur"),
-        )
-      : null;
-  const textePeriode = relative
-    ? relative
-    : aPeriode && !(redite && dAvant)
-      ? seconde
-        ? principal.slice(0, paire!.index)
-        : principal
-      : (dAvant ?? deduite);
-  // « CA des desserts hier », puis « et la semaine dernière ? » : la seconde question porte toujours sur les desserts.
-  const suiteAVenir = !!dAvant && (lirePeriode(dAvant, today)?.period.from ?? today) > today;
-  const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
+  return avant?.periode
+    ? periodeEcrite(avant.periode, lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur"))
+    : null;
+}
+
+/** Les établissements de la réponse : ceux que la question nomme, sinon celui de la réponse d'avant. */
+function sitesChoisis({ tousSites, avant, suiteLue, site }: Echange, reprend: boolean) {
   const choisi =
     site.id ??
     (site.tous ? null : reprend || suiteLue || (avant && !avant.sujets.length) ? avant!.etablissement : null);
   const nommes = site.plusieurs;
-  const sites = nommes
+  return nommes
     ? tousSites.filter((s) => nommes.includes(s.id))
     : choisi && tousSites.some((s) => s.id === choisi)
       ? tousSites.filter((s) => s.id === choisi)
       : tousSites;
+}
+
+/** Les sujets, la période et les établissements ; « et la semaine dernière ? » reprend ce qui n'est pas redit. */
+export function lirePortee(e: Echange, a: Aides): Portee {
+  const { today, avant, site, rel, l, redite, relative } = e;
+  const { dansDocuments } = a;
+  const { principal, contre } = separerPeriodes(e);
+  const aPeriode = !!relative || lirePeriode(principal, today) !== null;
+  let sujets = sujetsEcrits(l, dansDocuments);
+  const reprend =
+    !!rel ||
+    resteAuMemeMoment(e, aPeriode) ||
+    (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
+  if (!sujets.length && reprend) sujets = avant!.sujets;
+  sujets = sansRedite(sujets, principal);
+  const { premiere, seconde } = deuxiemePeriode({ principal, contre }, relative, today);
+  const deduite = !aPeriode && !reprend ? periodeSousEntendue(contre, today) : null;
+  const dAvant = reprend ? periodeGardee(avant, today) : null;
+  const textePeriode = relative ? relative : aPeriode && !(redite && dAvant) ? premiere : (dAvant ?? deduite);
+  // « CA des desserts hier », puis « et la semaine dernière ? » : la seconde question porte toujours sur les desserts.
+  const suiteAVenir = !!dAvant && (lirePeriode(dAvant, today)?.period.from ?? today) > today;
+  const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
 
   return {
     principal,
@@ -279,7 +327,7 @@ export function lirePortee(e: Echange, a: Aides): Portee {
     textePeriode,
     suiteAVenir,
     garde,
-    sites,
+    sites: sitesChoisis(e, reprend),
   };
 }
 

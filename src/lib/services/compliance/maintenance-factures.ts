@@ -389,20 +389,14 @@ export const invoiceSchema = z.object({
   amountTtc: cost,
 });
 
-/**
- * Rattache une facture à une panne (ou à un équipement pour un entretien) : facture Pennylane choisie dans les
- * propositions, PDF déposé (lu automatiquement) ou montant saisi. Une panne n'a qu'une facture active.
- */
-export async function attachInvoice(
-  ctx: AccessContext,
-  input: z.input<typeof invoiceSchema>,
-  doc: UploadedDocument | null,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "maintenance.manage");
-  const d = invoiceSchema.parse(input);
-  const today = parisDay(now);
+type InvoiceInput = z.output<typeof invoiceSchema>;
+type InvoiceValues = Omit<
+  typeof I.$inferInsert,
+  "organizationId" | "establishmentId" | "equipmentId" | "issueId" | "quoteId" | "kind"
+>;
+
+/** Panne ou équipement que la facture concerne ; refus si la panne a déjà la sienne. */
+async function invoiceTarget(ctx: AccessContext, d: InvoiceInput, dbx: DB) {
   let establishmentId: string,
     equipmentId: string,
     issueId: string | null = null,
@@ -435,87 +429,121 @@ export async function attachInvoice(
     equipmentId = e.id;
     label = e.name;
   } else throw new MaintenanceError("Choisissez la panne ou l'équipement.");
+  return { establishmentId, equipmentId, issueId, quoteId, label };
+}
+
+async function fromPennylane(
+  ctx: AccessContext,
+  recordId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+): Promise<InvoiceValues> {
+  const [r] = await dbx
+    .select({
+      id: R.id,
+      thirdParty: R.thirdParty,
+      number: R.number,
+      date: R.date,
+      amount: R.amount,
+      raw: R.raw,
+      lines: R.lines,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.id, recordId),
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.kind, "supplier_invoice"),
+        sql`${R.raw}->>'archived_at' IS NULL`,
+      ),
+    );
+  if (!r) throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.", { code: "introuvable" });
+  if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id)) throw new MaintenanceError(RECORD_TAKEN);
+  if (r.amount !== null && toDecimal(r.amount, "Montant").isNegative())
+    throw new MaintenanceError("Cette pièce Pennylane est un avoir, pas une facture : choisissez la facture.");
+  const a = recordAmounts(r);
+  if (!a.amountHt && !a.amountTtc) throw new MaintenanceError("Cette facture Pennylane n'a pas de montant.");
+  return {
+    source: "pennylane",
+    pennylaneRecordId: r.id,
+    repairer: r.thirdParty,
+    invoiceNumber: r.number,
+    invoiceDate: r.date ?? today,
+    amountHt: a.amountHt,
+    amountTtc: a.amountTtc,
+    linkedBy: ctx.userId,
+    matchReason: "Choisie dans les factures Pennylane",
+  };
+}
+
+/** PDF ou photo déposés, ou montant saisi. */
+async function fromFile(
+  ctx: AccessContext,
+  d: InvoiceInput,
+  doc: UploadedDocument | null,
+  quoteId: string | null,
+  today: string,
+  dbx: DB,
+): Promise<InvoiceValues> {
+  const file = await takeDocument(doc);
+  const read = file?.read ?? null;
+  // Même règle que pour une pièce Pennylane : un remboursement ne se compte pas comme une dépense (C06-126).
+  if (read?.creditNote)
+    throw new MaintenanceError("Ce document est un avoir, pas une facture : déposez la facture de la réparation.");
+  const { amountHt, amountTtc } = fillAmounts(d, read);
+  if (!amountHt && !amountTtc) {
+    throw new MaintenanceError(
+      file
+        ? file.mime === "application/pdf"
+          ? "Montant introuvable dans le PDF : saisissez le montant de la facture."
+          : "Une photo n'est pas lue automatiquement : saisissez le montant de la facture."
+        : "Indiquez le montant de la facture ou déposez le PDF.",
+    );
+  }
+  checkAmounts(amountHt, amountTtc);
+  const invoiceDate = d.invoiceDate ?? (read?.date && read.date <= today ? read.date : today);
+  if (invoiceDate > today) throw new MaintenanceError("La facture ne peut pas être datée dans le futur.");
+  let repairer = d.repairer ?? read?.seller ?? null;
+  if (!repairer && quoteId)
+    repairer = (await dbx.select({ repairer: Q.repairer }).from(Q).where(eq(Q.id, quoteId)))[0]?.repairer ?? null;
+  return {
+    source: file ? "document" : "saisie",
+    repairer,
+    invoiceNumber: d.invoiceNumber ?? read?.number ?? null,
+    invoiceDate,
+    amountHt,
+    amountTtc,
+    document: file?.bytes ?? null,
+    documentMime: file?.mime ?? null,
+    documentName: file?.name ?? null,
+    extracted: extractedJson(read),
+    linkedBy: ctx.userId,
+  };
+}
+
+/**
+ * Rattache une facture à une panne (ou à un équipement pour un entretien) : facture Pennylane choisie dans les
+ * propositions, PDF déposé (lu automatiquement) ou montant saisi. Une panne n'a qu'une facture active.
+ */
+export async function attachInvoice(
+  ctx: AccessContext,
+  input: z.input<typeof invoiceSchema>,
+  doc: UploadedDocument | null,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "maintenance.manage");
+  const d = invoiceSchema.parse(input);
+  const today = parisDay(now);
+  const target = await invoiceTarget(ctx, d, dbx);
+  const { establishmentId, equipmentId, issueId, quoteId, label } = target;
   const kind = issueId ? "reparation" : (d.kind ?? "entretien");
 
-  let values: Omit<
-    typeof I.$inferInsert,
-    "organizationId" | "establishmentId" | "equipmentId" | "issueId" | "quoteId" | "kind"
-  >;
-  if (d.pennylaneRecordId) {
-    const [r] = await dbx
-      .select({
-        id: R.id,
-        thirdParty: R.thirdParty,
-        number: R.number,
-        date: R.date,
-        amount: R.amount,
-        raw: R.raw,
-        lines: R.lines,
-      })
-      .from(R)
-      .where(
-        and(
-          eq(R.id, d.pennylaneRecordId),
-          eq(R.organizationId, ctx.organizationId),
-          eq(R.establishmentId, establishmentId),
-          eq(R.kind, "supplier_invoice"),
-          sql`${R.raw}->>'archived_at' IS NULL`,
-        ),
-      );
-    if (!r)
-      throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.", { code: "introuvable" });
-    if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id)) throw new MaintenanceError(RECORD_TAKEN);
-    if (r.amount !== null && toDecimal(r.amount, "Montant").isNegative())
-      throw new MaintenanceError("Cette pièce Pennylane est un avoir, pas une facture : choisissez la facture.");
-    const a = recordAmounts(r);
-    if (!a.amountHt && !a.amountTtc) throw new MaintenanceError("Cette facture Pennylane n'a pas de montant.");
-    values = {
-      source: "pennylane",
-      pennylaneRecordId: r.id,
-      repairer: r.thirdParty,
-      invoiceNumber: r.number,
-      invoiceDate: r.date ?? today,
-      amountHt: a.amountHt,
-      amountTtc: a.amountTtc,
-      linkedBy: ctx.userId,
-      matchReason: "Choisie dans les factures Pennylane",
-    };
-  } else {
-    const file = await takeDocument(doc);
-    const read = file?.read ?? null;
-    // Même règle que pour une pièce Pennylane : un remboursement ne se compte pas comme une dépense (C06-126).
-    if (read?.creditNote)
-      throw new MaintenanceError("Ce document est un avoir, pas une facture : déposez la facture de la réparation.");
-    const { amountHt, amountTtc } = fillAmounts(d, read);
-    if (!amountHt && !amountTtc) {
-      throw new MaintenanceError(
-        file
-          ? file.mime === "application/pdf"
-            ? "Montant introuvable dans le PDF : saisissez le montant de la facture."
-            : "Une photo n'est pas lue automatiquement : saisissez le montant de la facture."
-          : "Indiquez le montant de la facture ou déposez le PDF.",
-      );
-    }
-    checkAmounts(amountHt, amountTtc);
-    const invoiceDate = d.invoiceDate ?? (read?.date && read.date <= today ? read.date : today);
-    if (invoiceDate > today) throw new MaintenanceError("La facture ne peut pas être datée dans le futur.");
-    let repairer = d.repairer ?? read?.seller ?? null;
-    if (!repairer && quoteId)
-      repairer = (await dbx.select({ repairer: Q.repairer }).from(Q).where(eq(Q.id, quoteId)))[0]?.repairer ?? null;
-    values = {
-      source: file ? "document" : "saisie",
-      repairer,
-      invoiceNumber: d.invoiceNumber ?? read?.number ?? null,
-      invoiceDate,
-      amountHt,
-      amountTtc,
-      document: file?.bytes ?? null,
-      documentMime: file?.mime ?? null,
-      documentName: file?.name ?? null,
-      extracted: extractedJson(read),
-      linkedBy: ctx.userId,
-    };
-  }
+  const values = d.pennylaneRecordId
+    ? await fromPennylane(ctx, d.pennylaneRecordId, establishmentId, today, dbx)
+    : await fromFile(ctx, d, doc, quoteId, today, dbx);
   return dbx.transaction(async (tx) => {
     // Double appui, ou deux personnes à la fois : une seule facture par panne, vérifié une fois son tour venu.
     const { extracted, ...typed } = values;

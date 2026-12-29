@@ -379,6 +379,86 @@ export async function expireGoogleDrafts(
 const retryAfter = new Map<string, number>();
 const RETRY_MS = 3_600_000;
 
+type PostSettings = typeof S.$inferSelect;
+
+/** Personne qui a enregistré les réglages partie, ou sans droits : rien ne se prépare, et l'équipe est prévenue une fois. */
+async function rightsLost(st: PostSettings, now: Date, dbx: DB) {
+  await dbx.update(S).set({ lastGeneratedAt: now }).where(eq(S.establishmentId, st.establishmentId));
+  // Prévenir une fois par enregistrement des réglages : la préparation s'arrêtait sans un mot (C04-082).
+  const L = schema.auditLog;
+  const [told] = await dbx
+    .select({ id: L.id })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, st.organizationId),
+        eq(L.action, "google_post.generate_skipped"),
+        eq(L.entityId, st.establishmentId),
+        gte(L.createdAt, st.updatedAt),
+      ),
+    )
+    .limit(1);
+  if (!told)
+    await alert(
+      dbx,
+      st.organizationId,
+      st.establishmentId,
+      "Actualités Google : plus rien ne se prépare",
+      PREPARER_GONE,
+      "/reputation/actualites/reglages",
+    );
+  await writeAudit(dbx, {
+    organizationId: st.organizationId,
+    userId: null,
+    action: "google_post.generate_skipped",
+    entityType: "establishment",
+    entityId: st.establishmentId,
+    after: { reason: "rights" },
+  });
+}
+
+/** Image d'une actualité : le visuel du Studio, sinon une photo de la photothèque. */
+async function imageFor(
+  st: PostSettings,
+  facts: NonNullable<ReturnType<typeof pickSource>>,
+  visualId: string | null,
+  drinks: Awaited<ReturnType<typeof menuDrinks>>,
+  dbx: DB,
+) {
+  let image: Buffer | null = null,
+    imageMime: string | null = null,
+    photoMediaId: string | null = null;
+  if (visualId) {
+    const [v] = await dbx
+      .select({ template: V.template, format: V.format, content: V.content, photo: V.photo })
+      .from(V)
+      .where(eq(V.id, visualId));
+    image = v ? await renderImage(st.organizationId, st.establishmentId, v, dbx) : null;
+    if (image) imageMime = "image/png";
+  }
+  // Sans visuel du Studio : une photo de la photothèque (celle de l'actualité « photo », sinon la prochaine de la rotation).
+  if (!image && st.srcPhotos) {
+    const queue =
+      facts.source === "photo"
+        ? [{ id: facts.mediaId }]
+        : (await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })).filter(
+            (ph) => !mentionsAlcohol(ph.title, drinks),
+          );
+    for (const ph of queue) {
+      // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
+      if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;
+      const got = await photoImage(st.organizationId, ph.id, dbx);
+      if (got) {
+        image = got.data;
+        imageMime = got.mime;
+        photoMediaId = ph.id;
+        break;
+      }
+    }
+  }
+  return { image, imageMime, photoMediaId };
+}
+
 /**
  * Une passe de préparation : une fois par jour et par établissement (6 h – 22 h, Paris), pour chaque créneau à moins de
  * `lead_hours` encore libre, choisit une source (rotation) et prépare le texte (IA ou modèle). Organisations de démonstration ou
@@ -413,38 +493,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
     try {
       const ctx = await activeCtx(st.updatedBy, st.organizationId, st.establishmentId, dbx);
       if (!ctx) {
-        await dbx.update(S).set({ lastGeneratedAt: now }).where(eq(S.establishmentId, st.establishmentId));
-        // Prévenir une fois par enregistrement des réglages : la préparation s'arrêtait sans un mot (C04-082).
-        const L = schema.auditLog;
-        const [told] = await dbx
-          .select({ id: L.id })
-          .from(L)
-          .where(
-            and(
-              eq(L.organizationId, st.organizationId),
-              eq(L.action, "google_post.generate_skipped"),
-              eq(L.entityId, st.establishmentId),
-              gte(L.createdAt, st.updatedAt),
-            ),
-          )
-          .limit(1);
-        if (!told)
-          await alert(
-            dbx,
-            st.organizationId,
-            st.establishmentId,
-            "Actualités Google : plus rien ne se prépare",
-            PREPARER_GONE,
-            "/reputation/actualites/reglages",
-          );
-        await writeAudit(dbx, {
-          organizationId: st.organizationId,
-          userId: null,
-          action: "google_post.generate_skipped",
-          entityType: "establishment",
-          entityId: st.establishmentId,
-          after: { reason: "rights" },
-        });
+        await rightsLost(st, now, dbx);
         continue;
       }
       const autopublish =
@@ -510,37 +559,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
               : null
           ) as LocalPostAction | null;
           const visualId = facts.source === "menu_du_jour" || facts.source === "evenement" ? facts.visualId : null;
-          let image: Buffer | null = null,
-            imageMime: string | null = null,
-            photoMediaId: string | null = null;
-          if (visualId) {
-            const [v] = await dbx
-              .select({ template: V.template, format: V.format, content: V.content, photo: V.photo })
-              .from(V)
-              .where(eq(V.id, visualId));
-            image = v ? await renderImage(st.organizationId, st.establishmentId, v, dbx) : null;
-            if (image) imageMime = "image/png";
-          }
-          // Sans visuel du Studio : une photo de la photothèque (celle de l'actualité « photo », sinon la prochaine de la rotation).
-          if (!image && st.srcPhotos) {
-            const queue =
-              facts.source === "photo"
-                ? [{ id: facts.mediaId }]
-                : (
-                    await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })
-                  ).filter((ph) => !mentionsAlcohol(ph.title, drinks));
-            for (const ph of queue) {
-              // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
-              if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;
-              const got = await photoImage(st.organizationId, ph.id, dbx);
-              if (got) {
-                image = got.data;
-                imageMime = got.mime;
-                photoMediaId = ph.id;
-                break;
-              }
-            }
-          }
+          const { image, imageMime, photoMediaId } = await imageFor(st, facts, visualId, drinks, dbx);
           const id = await dbx.transaction(async (tx) => {
             const [p] = await tx
               .insert(P)

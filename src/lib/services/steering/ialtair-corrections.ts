@@ -25,14 +25,8 @@ import { separerComparaison } from "@/lib/services/steering/ialtair-sites";
 import { compteDe } from "@/lib/services/steering/ialtair-base";
 import { type Echange, type QuestionLue } from "@/lib/services/steering/ialtair-echange";
 
-/** Le sujet corrigé par la tournure de la question. */
-export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" | "classe"> {
-  // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
-  const ecart = relireEcart(l.texte, today);
-  if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
-  // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
-  const classe = moisAClasser(l.texte);
-  if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+/** Marge, moyens de paiement et ticket : la mesure demandée, sans celles que les autres mots ajoutent. */
+function margesEtMoyens(l: QuestionLue): QuestionLue {
   // « Marge moyenne par jour » : la marge seule, et non les ventes de chaque jour en plus (C19-423).
   if (l.intentions[0] === "marge" && !/(?<= |^)(?:ca|chiffre|ventes?|vend\w*)(?= |$)/.test(l.texte))
     l = { ...l, intentions: l.intentions.filter((x) => x !== "ventes_detail") };
@@ -63,6 +57,11 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
     )
   )
     l = { ...l, intentions: ["charges"], autres: [] };
+  return l;
+}
+
+/** Équipe, résultat, prévision et banque. */
+function argentEtEquipe(l: QuestionLue, today: string): QuestionLue {
   // « Combien de nouveaux salariés cette année » : les arrivées, et non la masse salariale.
   if (demandeNouveaux(l.texte) && l.intentions[0] === "personnel")
     l = { ...l, intentions: ["equipe_jour"], autres: [], devine: false };
@@ -90,6 +89,11 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
     )
   )
     l = { ...l, intentions: ["tresorerie"], autres: [], devine: false };
+  return l;
+}
+
+/** Produits, jours, couverts et comparaisons : ce que la tournure faisait lire comme le CA, ou l'inverse. */
+function ventesEtCouverts(l: QuestionLue, today: string): QuestionLue {
   // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
   const bougent = produitsQuiBougentDans(l.texte) ?? priseDemandee(l.texte);
   if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };
@@ -135,49 +139,53 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
       intentions: ["achats"],
       devine: false,
     };
+  return l;
+}
+
+/** Le sujet corrigé par la tournure de la question. */
+export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" | "classe"> {
+  // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
+  const ecart = relireEcart(l.texte, today);
+  if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
+  // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
+  const classe = moisAClasser(l.texte);
+  if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  l = margesEtMoyens(l);
+  l = argentEtEquipe(l, today);
+  l = ventesEtCouverts(l, today);
   return { l, classe };
 }
 
-/** Le sujet corrigé par le calcul demandé, les personnes et les établissements nommés. */
-export function corrigerSelonNoms(
-  e: Pick<Echange, "today" | "avant" | "personnes" | "rel" | "site" | "l">,
-): Pick<Echange, "l" | "compte"> {
-  const { today, avant, personnes, rel, site } = e;
-  let l = e.l;
-  // Une suite reprend la période de la réponse d'avant : « et la marge ? » après six mois de masse salariale.
-  const periodeDuCalcul =
-    lirePeriode(l.texte, today) ?? (rel && avant?.periode ? lirePeriode(avant.periode, today) : null);
-  const compte = compteDe(l.texte, today, periodeDuCalcul);
-  if (compte) l = { ...l, intentions: [calculs.sujetDuCalcul(compte)], devine: false };
-  // « Prochain contrôle du gaz ? » : le registre de sécurité, et non les charges de gaz (C06-127).
-  if (!compte && controlesDemandes(l.texte)) l = { ...l, intentions: ["documents"], devine: false };
+/** Une personne de l'équipe est nommée : son planning, son arrivée, son contrat ou son établissement. */
+function surUnePersonne(l: QuestionLue, today: string, suite: boolean): QuestionLue {
   // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
   if (
-    personnes?.cites.length &&
     !l.intentions.length &&
-    !rel &&
-    !(avant && l.suite) &&
+    !suite &&
     (lirePeriode(l.texte, today) || /(?<= |^)(?:travail|boss|plannings?|horaires?|shifts?)/.test(l.texte))
   )
     l = { ...l, intentions: ["equipe_jour"], devine: false };
   // « Quand Camille est arrivée ? » : son entrée dans l'équipe, et non une livraison.
   if (
-    personnes?.cites.length &&
     /^(?:depuis quand|quand)(?= )/.test(l.texte) &&
     /(?<= |^)(?:arrivee?|embauchee?|entree?|la|commence)(?: ici)?$/.test(l.texte)
   )
     l = { ...l, texte: `anciennete ${l.texte}`, intentions: ["equipe_jour"], devine: false };
   // « Contrat d'Alex » : son contrat, et non sa fiche.
-  if (personnes?.cites.length && !l.intentions.length && /(?<= |^)(?:contrats?|cdd|cdi)(?= |$)/.test(l.texte))
+  if (!l.intentions.length && /(?<= |^)(?:contrats?|cdd|cdi)(?= |$)/.test(l.texte))
     l = { ...l, intentions: ["documents"], devine: false };
   // « Camille est dans quel restaurant ? » : son établissement, et non le CA de chacun.
   if (
-    personnes?.cites.length &&
     /(?<= |^)(?:est|travaille|bosse) (?:dans|a) quel(?:le)? (?:restaurant|etablissement|site|adresse)(?= |$)/.test(
       l.texte,
     )
   )
     l = { ...l, intentions: [], autres: [], devine: false };
+  return l;
+}
+
+/** « Quel restaurant a le plus de… » : ce qui est compté, et non le CA de chacun. */
+function quelRestaurant(l: QuestionLue): QuestionLue {
   // « Quel restaurant a la plus grosse masse salariale ? » : la masse salariale de chacun, et non leur CA.
   const autreQueCa =
     l.intentions[0] === "ca" && QUEL_SITE.test(l.texte)
@@ -199,6 +207,24 @@ export function corrigerSelonNoms(
     !stockDemande(l.texte)
   )
     l = { ...l, texte: "combien vaut mon stock par restaurant" };
+  return l;
+}
+
+/** Le sujet corrigé par le calcul demandé, les personnes et les établissements nommés. */
+export function corrigerSelonNoms(
+  e: Pick<Echange, "today" | "avant" | "personnes" | "rel" | "site" | "l">,
+): Pick<Echange, "l" | "compte"> {
+  const { today, avant, personnes, rel, site } = e;
+  let l = e.l;
+  // Une suite reprend la période de la réponse d'avant : « et la marge ? » après six mois de masse salariale.
+  const periodeDuCalcul =
+    lirePeriode(l.texte, today) ?? (rel && avant?.periode ? lirePeriode(avant.periode, today) : null);
+  const compte = compteDe(l.texte, today, periodeDuCalcul);
+  if (compte) l = { ...l, intentions: [calculs.sujetDuCalcul(compte)], devine: false };
+  // « Prochain contrôle du gaz ? » : le registre de sécurité, et non les charges de gaz (C06-127).
+  if (!compte && controlesDemandes(l.texte)) l = { ...l, intentions: ["documents"], devine: false };
+  if (personnes?.cites.length) l = surUnePersonne(l, today, !!rel || (!!avant && !!l.suite));
+  l = quelRestaurant(l);
   // « Camille finit à quelle heure ? » : l'heure d'une personne, et non celle des ventes.
   if (
     personnes?.cites.length &&

@@ -144,6 +144,21 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
   return null;
 }
 
+/** La définition ou le chiffre officiel demandé : SMIC, jours fériés, températures, TVA, usages. */
+function definitionDe({ today, ditBrut, personnes, l }: Echange) {
+  return demandeSmic(l.texte) || heuresDuSmic(l.texte)
+    ? smicDuJour(today, heuresDuSmic(l.texte))
+    : (smicAutreDate(l.texte, today) ??
+        minimumHcr(l.texte, today) ??
+        jourFerie(l.texte) ??
+        vacancesScolaires(l.texte, today) ??
+        temperatureConseillee(l.texte) ??
+        tauxTva(l.texte) ??
+        // « Combien coûte une augmentation de 150 € ? » se calcule : la règle générale n'a rien à y ajouter (C15-914).
+        (embaucheDemandee(ditBrut, !!personnes?.cites.length)?.augmentation ? null : usageDemande(l.texte)) ??
+        definir(l.texte));
+}
+
 /** Une définition, une consigne après une blessure, un mot de passe ou une règle du travail. */
 export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
   const { vue, today, ditBrut, personnes, l, compte } = e;
@@ -169,20 +184,7 @@ export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
       ],
       [],
     );
-  const def =
-    compte?.genre === "feries" || compte?.genre === "fermer"
-      ? null
-      : demandeSmic(l.texte) || heuresDuSmic(l.texte)
-        ? smicDuJour(today, heuresDuSmic(l.texte))
-        : (smicAutreDate(l.texte, today) ??
-          minimumHcr(l.texte, today) ??
-          jourFerie(l.texte) ??
-          vacancesScolaires(l.texte, today) ??
-          temperatureConseillee(l.texte) ??
-          tauxTva(l.texte) ??
-          // « Combien coûte une augmentation de 150 € ? » se calcule : la règle générale n'a rien à y ajouter (C15-914).
-          (embaucheDemandee(ditBrut, !!personnes?.cites.length)?.augmentation ? null : usageDemande(l.texte)) ??
-          definir(l.texte));
+  const def = compte?.genre === "feries" || compte?.genre === "fermer" ? null : definitionDe(e);
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
   if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);
   // Quelqu'un est blessé ou va mal, sans règle propre : la consigne générale, jamais un chiffre (CA15-76).

@@ -78,15 +78,59 @@ export interface WatchFacts {
   dayRates: ReadonlyMap<string, number>;
 }
 
-/** Échéances d'un salarié sous contrat aujourd'hui (`cur` : contrat ou avenant en vigueur). */
-export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: WatchFacts): WatchEmployee {
-  const root = rootOf(own, cur);
-  const ownAbs = r.absences
-    .filter((a) => a.employeeId === e.id)
-    .map((a) => ({ date: a.date, kind: a.kind, part: a.part }));
-  const adj = r.adjustments
-    .filter((a) => a.employeeId === e.id)
-    .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
+/** Titre de séjour et visites médicales : rien pour qui n'a pas le droit de les voir. */
+function healthDates(
+  e: Employee,
+  cur: Contract,
+  r: WatchFacts,
+  ownAbs: Parameters<typeof returnVisitDue>[0],
+  since: string,
+) {
+  if (!r.sensitive)
+    return {
+      workPermitExpiry: null,
+      workPermitPending: false,
+      medicalVisitDate: null,
+      medicalVisitNextDue: null,
+      birthDate: null,
+      returnVisit: null,
+      midCareer: false,
+    };
+  return {
+    workPermitExpiry: e.workPermitExpiry,
+    workPermitPending: workPermitPending(e.workPermits ?? [], r.today),
+    medicalVisitDate: e.medicalVisitDate,
+    medicalVisitNextDue:
+      nextMedicalVisit({
+        last: e.medicalVisitDate,
+        next: e.medicalVisitNextDue,
+        reinforced: e.reinforcedMedical,
+        disability: e.disability,
+        night: r.nights?.has(e.id),
+      })?.on ?? null,
+    birthDate: e.birthDate,
+    returnVisit: isEmployment(cur.kind)
+      ? returnVisitDue(ownAbs, {
+          today: r.today,
+          since,
+          lastVisit: e.medicalVisitDate,
+          nextVisit: e.medicalVisitNextDue,
+        })
+      : null,
+    midCareer:
+      isEmployment(cur.kind) &&
+      cur.kind !== "extra" &&
+      midCareerVisitDue({ birthDate: e.birthDate, last: e.medicalVisitDate, next: e.medicalVisitNextDue }, r.today),
+  };
+}
+
+/** Congés payés : solde de l'an passé, jours de fractionnement et congé principal pas encore pris. */
+function paidLeave(
+  own: Contract[],
+  ownAbs: Parameters<typeof computeCp>[0]["absences"],
+  adj: Parameters<typeof computeCp>[0]["adjustments"],
+  r: WatchFacts,
+) {
   const cp = computeCp({
     contracts: own.map((c) => ({
       kind: c.kind,
@@ -99,6 +143,30 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
     unit: r.unit,
     today: r.today,
   });
+  return {
+    cp,
+    cpPrevBalance: cp.eligible ? cp.balancePrev : null,
+    cpToConfirm: cp.eligible && cp.toConfirm,
+    splitDays: cp.eligible
+      ? splitLeave({ absences: ownAbs, adjustments: adj, unit: r.unit, today: r.today })?.extra
+      : undefined,
+    longLeaveMissing:
+      cp.eligible &&
+      !cp.toConfirm &&
+      longLeaveMissing({ absences: ownAbs, unit: r.unit, today: r.today, left: cp.balancePrev }),
+  };
+}
+
+/** Échéances d'un salarié sous contrat aujourd'hui (`cur` : contrat ou avenant en vigueur). */
+export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: WatchFacts): WatchEmployee {
+  const root = rootOf(own, cur);
+  const ownAbs = r.absences
+    .filter((a) => a.employeeId === e.id)
+    .map((a) => ({ date: a.date, kind: a.kind, part: a.part }));
+  const adj = r.adjustments
+    .filter((a) => a.employeeId === e.id)
+    .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
+  const { cp, ...leave } = paidLeave(own, ownAbs, adj, r);
   const b = r.bank.find((x) => x.id === e.id);
   const back = cp.eligible && r.told ? sickReturnOf(ownAbs, r.today) : null;
   const hire = declaredHire(own, root),
@@ -134,48 +202,14 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
       r.cdd?.recent.includes(root) && !r.cdd.handed.has(root.id)
         ? { startedOn: root.startDate, before: addWorkingDays(root.startDate, 2) }
         : null,
-    workPermitExpiry: r.sensitive ? e.workPermitExpiry : null,
-    workPermitPending: r.sensitive && workPermitPending(e.workPermits ?? [], r.today),
     studentYear: r.students?.get(e.id) ?? null,
     dayRateHalves: r.dayRates.get(e.id),
-    medicalVisitDate: r.sensitive ? e.medicalVisitDate : null,
-    medicalVisitNextDue: r.sensitive
-      ? (nextMedicalVisit({
-          last: e.medicalVisitDate,
-          next: e.medicalVisitNextDue,
-          reinforced: e.reinforcedMedical,
-          disability: e.disability,
-          night: r.nights?.has(e.id),
-        })?.on ?? null)
-      : null,
-    birthDate: r.sensitive ? e.birthDate : null,
-    returnVisit:
-      r.sensitive && isEmployment(cur.kind)
-        ? returnVisitDue(ownAbs, {
-            today: r.today,
-            since,
-            lastVisit: e.medicalVisitDate,
-            nextVisit: e.medicalVisitNextDue,
-          })
-        : null,
+    ...healthDates(e, cur, r, ownAbs, since),
     // `told` n'est lu que pour qui voit les motifs d'absence.
     accident: r.told && isEmployment(cur.kind) ? accidentToReport(ownAbs, r.today) : null,
-    midCareer:
-      r.sensitive &&
-      isEmployment(cur.kind) &&
-      cur.kind !== "extra" &&
-      midCareerVisitDue({ birthDate: e.birthDate, last: e.medicalVisitDate, next: e.medicalVisitNextDue }, r.today),
     pendingSignatures: r.pendingSigs.filter((s) => s.employeeId === e.id).length,
     trialBrokenOn: broken && (!end || (trialLast && end > trialLast)) ? broken : null,
-    cpPrevBalance: cp.eligible ? cp.balancePrev : null,
-    cpToConfirm: cp.eligible && cp.toConfirm,
-    splitDays: cp.eligible
-      ? splitLeave({ absences: ownAbs, adjustments: adj, unit: r.unit, today: r.today })?.extra
-      : undefined,
-    longLeaveMissing:
-      cp.eligible &&
-      !cp.toConfirm &&
-      longLeaveMissing({ absences: ownAbs, unit: r.unit, today: r.today, left: cp.balancePrev }),
+    ...leave,
     holidayDueHalves: r.holidays?.get(e.id)?.previous.dueHalves,
     bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
     // Information déjà donnée pour ce retour : plus rien à faire.
