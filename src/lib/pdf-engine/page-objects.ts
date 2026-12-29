@@ -131,7 +131,7 @@ export function* operators(b: Uint8Array): Generator<Operator> {
 }
 
 /** Les `count` derniers opérandes en nombres, ou null. */
-function numbers(o: Operator, count: number): number[] | null {
+export function numbers(o: Operator, count: number): number[] | null {
   const v = o.args.slice(-count).map((a) => Number(a.s));
   return v.length === count && v.every(Number.isFinite) ? v : null;
 }

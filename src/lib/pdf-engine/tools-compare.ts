@@ -9,6 +9,7 @@ import { type ToolRun, assertLang, pageImage, ocrImageFile, uprightForOcr, erase
 import { OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES } from "./limits";
 import { renderPage, SCAN_COMPARE_DPI, pageChange, renderPages, COMPARE_DPI } from "./page-raster";
 import { pageList } from "./parse";
+import { textsAside } from "./aside";
 import { type InputFile, preparePdf, requirePdfPermission, type PreparedPdf } from "./prepare";
 import { pageRuns } from "./qc";
 import { pairPages, splitMoved, lineDiff } from "./diff";
@@ -27,7 +28,9 @@ export async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRu
   const count = bare.flat().length;
   const tooMany = count > OCR_MAX_PAGES_PER_JOB;
   if (count && !tooMany) await assertLang(dir, "fra+eng");
-  const texts = [a.seenText, b.seenText].map((t) => [...t]);
+  // Un filigrane ajouté est une ligne de plus, pas dix morceaux de mot au milieu du tableau.
+  const texts: string[][] = [];
+  for (const p of [a, b]) texts.push([...(await textsAside(dir, p.viewPath, p.seenText)).texts]);
   // Page restée la même d'une version à l'autre : lue une seule fois, et jamais de deux façons.
   const known = new Map<string, string>();
   // Même scan réenregistré : ses points ont un peu bougé, ses chiffres non. Relu, il montrerait des différences de lecture.
