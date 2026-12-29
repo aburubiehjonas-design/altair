@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
@@ -223,6 +224,8 @@ function MonthTable({
   return (
     <Card className="!p-0 overflow-hidden">
       <div className="overflow-x-auto">
+        {/* Sur tablette, le mois s'ouvre sur aujourd'hui, pas sur le 1er (C02-306). */}
+        <ActiveTabInView active={dates[0]!} />
         <table className="w-full border-collapse text-sm" data-presence-month>
           <thead>
             <tr className="bg-surface-2/70 text-xs text-muted">
@@ -261,6 +264,7 @@ function MonthTable({
                 >
                   <Link
                     href={dayHref(d)}
+                    aria-current={d === today ? "date" : undefined}
                     className="block hover:text-accent [@media(pointer:coarse)]:py-1.5"
                     title={`Voir le ${d.slice(8, 10)}/${d.slice(5, 7)}`}
                   >

@@ -1,5 +1,4 @@
 import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
-import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -49,21 +48,21 @@ export default async function EmployeePage({
       <FicheHeader v={v} />
       <FicheNotices v={v} />
       <nav
-        className="focus-within:relative focus-within:z-20 mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]"
+        className="focus-within:relative focus-within:z-20 mb-5 grid grid-cols-3 gap-1 sm:mb-8 rounded-card sm:rounded-full border border-border bg-surface p-1.5 sm:grid-cols-6 xl:flex"
         aria-label="Sections de la fiche"
       >
-        <ActiveTabInView active={tab} />
         {TABS.map((t) => (
           <Link
             key={t.key}
             href={`/equipe/${e.id}?onglet=${t.key}`}
             aria-current={tab === t.key ? "page" : undefined}
             className={cn(
-              "whitespace-nowrap rounded-full px-3.5 py-2 text-body sm:px-4 sm:py-2.5",
+              "whitespace-nowrap rounded-full px-1 py-2.5 text-center text-body xl:px-4",
               tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg",
             )}
           >
-            {t.label}
+            <span className="xl:hidden">{t.short}</span>
+            <span className="hidden xl:inline">{t.label}</span>
           </Link>
         ))}
       </nav>
