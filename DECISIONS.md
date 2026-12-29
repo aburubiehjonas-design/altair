@@ -1131,7 +1131,7 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - `auth_throttle` reste sans barrière : ses lignes ne portent pas de restaurant.
 - Retour arrière : `ALTER TABLE sessions DISABLE ROW LEVEL SECURITY` et de même pour `account_invites` ; aucune donnée modifiée.
 
-## ADR-521 : trois copies du serveur dans le même plafond (v0.12860, 29/12/2026)
+## ADR-521 : trois copies du serveur dans le même plafond (v0.3307, 29/12/2026)
 - Contexte : à 300 personnes, 95 % des demandes prenaient de 289 à 424 ms avec 2 copies ; l'attente vient des calculs qui se suivent dans une même copie, pas de la base.
 - Décision : 3 copies, 2,5 cœurs et 3 Go pour l'application. Le plafond de tout ALTAIR (3 cœurs, 6 Go, `user-<uid>.slice`) ne change pas : Klencio garde la même place. Complète ADR-277.
 - Conséquences : jusqu'à 30 connexions à la base au lieu de 20 ; budget Sentry par copie ramené de 75 à 50 erreurs par jour pour rester dans l'offre gratuite.
