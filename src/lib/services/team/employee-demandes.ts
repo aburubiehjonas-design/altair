@@ -694,6 +694,8 @@ export async function decideAbsenceRequest(
   const decisionNote = note?.trim().slice(0, 500) || null;
   let kept: PostedAbsence[] = [];
   const notTold = await dbx.transaction(async (tx) => {
+    // Même ordre que la saisie au planning, qui répond aussi aux demandes : absences du salarié, puis sa demande (C12-365).
+    await unSeulGeste(tx, `absences:${r.r.employeeId}`);
     // Garde sur le statut : une annulation ou une autre décision arrivée entre-temps l'emporte, rien n'est posté au planning.
     const [done] = await tx
       .update(schema.absenceRequests)

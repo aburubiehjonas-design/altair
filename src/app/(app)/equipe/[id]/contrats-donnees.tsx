@@ -4,7 +4,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { END_REASONS, endReasonsFor } from "@/lib/services/team/team-contrats";
 import { gearToReturn } from "@/lib/services/administratif/administratif-rendus";
-import { shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
+import { leftAfterExit } from "@/lib/services/team/team-depart";
 import { contractKindLabel, endAfterAmendments, type contractChains } from "@/lib/team/hr";
 import { periodOf, listCoverages, listTransport } from "@/lib/services/team/employee-file";
 import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
@@ -158,7 +158,8 @@ export async function lireContrats({
   const shown = current ?? upcoming;
   // Fin réelle : un avenant à venir clôt la version en cours sans terminer le contrat (C02-189).
   const real = shown ? endAfterAmendments(contracts, shown) : null;
-  const shiftsLeft = canManage && !shown && e.archivedAt ? await shiftsLeftAfterExit(ctx, e.id) : null;
+  // Dès que la fin est saisie, pas seulement après le départ (tour 186).
+  const left = canManage && (shown ? real?.endDate : e.archivedAt) ? await leftAfterExit(ctx, e.id) : null;
   const gear = canManage && !shown && contracts.length ? await gearToReturn(ctx, e.id) : null;
   const isLast = (c: Contract) => !contracts.some((x) => x.amendsId === c.id);
   const target =
@@ -190,7 +191,7 @@ export async function lireContrats({
     upcoming,
     shown,
     real,
-    shiftsLeft,
+    left,
     gear,
     isLast,
     target,

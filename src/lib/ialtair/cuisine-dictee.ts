@@ -7,9 +7,73 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 138 (C01-526)
+  [
+    /^(?:est ce qu |on met |il faut mettre |faut il mettre )?(?:les )?oeufs (?:(?:vont|se gardent|se rangent|se mettent) )?(?:au|dans le) (?:frigo|refrigerateur|frais)(?: ou (?:pas|non|dehors|a temperature ambiante))?$/,
+    () => "ranger les oeufs",
+  ],
+  [
+    /^combien de (?:temps|jours) apres (?:l )?ouverture (?:pour |de )?(?:la |le |les |une? |du |de la )?([a-z]+)$/,
+    (m) => `combien de temps se garde ${m[1]} ouvert`,
+  ],
+  [
+    /^comment (?:on |je |faut il |bien )?(?:range|ranger) (?:le |un |mon |les )?(?:frigos?|chambres? froides?)$/,
+    () => "ou ranger la viande dans le frigo",
+  ],
+  [/^(?:la )?tracabilite (?:de la |des )viandes? bovines?$/, () => "origine de la viande sur la carte"],
+  // Tour 136 : ces questions donnaient les avis clients, les ventes, les tâches du jour ou « je n'ai pas compris » (C01-520).
+  // La « note d'hygiène » est celle que l'État publie ; le « score HACCP » est l'état de préparation au contrôle.
+  [/^(?:quelle est |c est quoi )?(?:la |ma |notre )?note d hygiene$/, () => "quel est notre niveau alim confiance"],
+  [
+    /^(?:quelle? est |c est quoi )?(?:la |ma |notre |mon |le )?(?:note haccp|score (?:haccp|d hygiene|hygiene))$/,
+    () => "on est pret pour un controle",
+  ],
+  [
+    /^(?:la |quelle (?:est|etait) la )?derniere (?:livraison|reception) refusee$/,
+    () => "quelles livraisons ont ete refusees",
+  ],
+  [
+    /^(?:quel est )?(?:le )?(?:nombre d |combien d )ecarts (?:par|pour chaque) (?:frigos?|appareils?|congelateurs?)$/,
+    () => "quel frigo a eu le plus de releves hors limites",
+  ],
+  [
+    /^quels? jours? (?:est ce qu )?(?:(?:on|j) (?:a|ai) le plus d oublis?|on oublie le plus)(?: en haccp| d hygiene)?$/,
+    () => "quels jours on a oublie les releves",
+  ],
+  [
+    /^qui (?:a|ont) (?:acces|droit) (?:au|a la|aux) (?:haccp|cuisine numerique|releves|tablette(?: haccp)?)$/,
+    () => "qui a acces a altair",
+  ],
+  [
+    /^qui (?:a |n a pas |doit )(?:signer?|valider?) (?:le |notre )?(?:pms|plan de maitrise(?: sanitaire)?|plan haccp)$/,
+    () => "le pms est il valide",
+  ],
+  [
+    /^(?:la |le |les |l )([a-z]{3,}(?: [a-z]+)?) (?:vient|viennent|provient|proviennent) (?:de quel fournisseur|de chez qui|d ou)$/,
+    (m) => `quel fournisseur a livre la ${m[1]}`,
+  ],
+  [
+    /^(?:on a |j ai )?(?:perdu |ou est )(?:le |notre )?(?:carnet|cahier|registre|classeur) (?:de |du )(?:nettoyage|haccp|temperatures?)$/,
+    () => "ou est le dossier haccp",
+  ],
+  [
+    /^(?:imprimer|exporter|telecharger) (?:le |notre )?(?:carnet|cahier|registre) (?:de |du )nettoyage$/,
+    () => "ou est le dossier haccp",
+  ],
+  [/^(?:le |notre )?(?:carnet|cahier) (?:de |du )nettoyage$/, () => "les nettoyages des 7 derniers jours"],
+  [/^(?:on a |j ai )?combien de sondes(?: (?:on a|j ai|connectees?))?$/, () => "combien de sondes sont muettes"],
+  [
+    /^combien (?:de |d )(frigos?|congelateurs?|chambres? froides?|vitrines?)(?: (?:on a|j ai|a t on|ai je|y a t il))?$/,
+    (m) => `on a combien de ${m[1]}`,
+  ],
   // Tour 133 : la consigne ou le registre existait, la question donnait les charges, les points de gestion ou rien (C01-513).
   [
     /^(?:j ai |on a |il a )(?:utilise|pris|garde) (?:le |la )?meme (?:couteau|planche|pince) pour (?:le |la |les )(?:poulet|volaille|viande|poisson)(?: crue?)? et (?:le |la |les )(?:salades?|legumes?|crudites?|pain|fromages?|dessert)$/,
+    () => "la viande crue a touche la salade",
+  ],
+  // Retour du contre-audit : le couteau du cru nommé après l'aliment (C01-514).
+  [
+    /^(?:j ai |on a |il a |elle a )(?:coupe|tranche|prepare|servi) (?:le |la |les |du |de la |des )(?:pain|salades?|legumes?|crudites?|fromages?|fruits?|tomates?|desserts?) (?:avec|sur) (?:le |la )(?:meme )?(?:couteau|planche|pince) (?:du |de la |des |que le |que la |a )(?:poulet|volailles?|viandes?|poissons?)(?: crue?s?)?$/,
     () => "la viande crue a touche la salade",
   ],
   [
@@ -33,6 +97,19 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [
     /^(?:a quelles? heures? (?:faut il |il faut |on doit |je dois |est ce qu on doit )?|qui (?:doit|peut) )(?:faire|prendre|relever|noter) les (?:releves?|temperatures?)(?: de temperatures?)?$/,
     () => "combien de releves par jour",
+  ],
+  [
+    /^(?:le |la |les |l )([a-z]+(?: [a-z]+)?) (?:maison )?(?:ca |cela )?se garde(?:nt)?(?: (?:combien|combien de temps|longtemps))?$|^(?:est ce qu )?on peut garder (?:la |le |les )(vinaigrette|sauce|mayonnaise|creme|mousse|tiramisu|puree|soupe|farce)$/,
+    (m) => `combien de temps se garde une ${m[1]?.replace(/ maison$/, "") ?? m[2]} maison`,
+  ],
+  [
+    /^(?:le |la |les |du |de la |des )(riz|pates|puree|legumes?|soupe|viande|poulet|frites)(?: cuite?s?)? d hier$/,
+    (m) => `on peut servir le ${m[1]} d hier`,
+  ],
+  // Le nom de la personne reste dans l'historique : la réponse donne le dernier nettoyage de ce poste.
+  [
+    /^qui (?:a|avait) (?:nettoye|lave|desinfecte) (?:le |la |les |l )(?!hottes?$|mains?$|friteuses?$|.* (?:hier|aujourd hui|matin|midi|soir|semaine|mois|derniere?|ci|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$)([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `quand on a nettoye les ${m[1]}`,
   ],
   // Tour 132 : ces questions donnaient les ventes, les tâches du jour ou « je n'ai pas compris » (C01-510).
   [

@@ -8,7 +8,7 @@ import { Alert, Badge, Button, Select } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ImportPreview } from "@/lib/services/haccp/haccp-import";
 import { commitImportAction, previewImportAction } from "./actions";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { envoiPerdu } from "@/lib/web/coupure-reseau";
 
 type Item = {
   key: string;
@@ -94,7 +94,7 @@ export function HaccpImportForm({
             : { state: "refus", message: r.message },
         );
       } catch (e) {
-        coupure = estCoupureReseau(e);
+        coupure = envoiPerdu(e);
         patch(i.key, { state: "refus", message: LOST });
       }
     }

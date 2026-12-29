@@ -270,7 +270,46 @@ function fichiersCompresses(http, dossier) {
     return emit.call(this, event, req, res, ...rest);
   };
 }
-module.exports = { stripInternalHeaders, INTERNAL_HEADERS, chacunSesPages, arretSansAttente, fichiersCompresses };
+/**
+ * Pages envoyées en peu de morceaux (C10-170) : Next vide la compression après chaque petit bout de page, des centaines de fois
+ * pour une page chargée, et le gzip n'y trouve presque plus de répétitions : jusqu'à six fois plus d'octets à recevoir sur un
+ * téléphone. Le premier bout part tout de suite (le navigateur commence à charger les styles), les suivants au plus toutes les
+ * `pause` ms ; la fin de la page part toujours aussitôt. Le contenu reçu est le même.
+ */
+const PAUSE_ENVOI_MS = 50;
+function envoisGroupes(http, pause = PAUSE_ENVOI_MS) {
+  // `res.flush` est posé par la compression de Next sur chaque réponse : il est intercepté à ce moment-là.
+  Object.defineProperty(http.ServerResponse.prototype, "flush", {
+    configurable: true,
+    get: () => undefined,
+    set(vider) {
+      let dernier = -Infinity,
+        prevu = null;
+      const envoyer = () => {
+        prevu = null;
+        if (this.writableEnded || this.destroyed) return;
+        dernier = performance.now();
+        vider.call(this);
+      };
+      const flush = () => {
+        if (prevu) return;
+        const attente = dernier + pause - performance.now();
+        if (attente <= 0) envoyer();
+        else prevu = setTimeout(envoyer, attente);
+      };
+      this.once("close", () => clearTimeout(prevu));
+      Object.defineProperty(this, "flush", { configurable: true, writable: true, enumerable: true, value: flush });
+    },
+  });
+}
+module.exports = {
+  stripInternalHeaders,
+  INTERNAL_HEADERS,
+  chacunSesPages,
+  arretSansAttente,
+  fichiersCompresses,
+  envoisGroupes,
+};
 
 if (require.main !== module) {
   // Chargé par un test : rien ne démarre.
@@ -278,6 +317,7 @@ if (require.main !== module) {
   stripInternalHeaders(require("node:http"));
   chacunSesPages(require("node:http"));
   arretSansAttente(require("node:http"));
+  envoisGroupes(require("node:http"));
   fichiersCompresses(require("node:http"), path.join(__dirname, ".next", "static"));
   require(path.join(__dirname, "server.js"));
 } else {

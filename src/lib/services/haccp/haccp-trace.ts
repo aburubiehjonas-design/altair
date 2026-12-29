@@ -3,7 +3,7 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
-import { and, eq, sql, isNull } from "drizzle-orm";
+import { and, asc, eq, sql, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -192,6 +192,14 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
   await dbx.transaction(async (tx) => {
+    // Étiquettes de cuisine tenues d'abord : même ordre que leur annulation depuis la cuisine (C12-365).
+    const K = schema.kitchenLabels;
+    await tx
+      .select({ id: K.id })
+      .from(K)
+      .where(and(eq(K.organizationId, ctx.organizationId), eq(K.traceLabelId, id)))
+      .orderBy(asc(K.id))
+      .for("no key update");
     const [done] = await tx
       .update(schema.traceLabels)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
@@ -199,7 +207,6 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
       .returning({ id: schema.traceLabels.id });
     if (!done) throw new HaccpError("Cet enregistrement est déjà annulé.");
     // C01-097 : l'étiquette de cuisine du même lot suit. Elle restait valable et s'imprimait encore.
-    const K = schema.kitchenLabels;
     const linked = await tx
       .update(K)
       .set({

@@ -209,19 +209,30 @@ export async function applyToPlanning(
 /** Heure de Paris à partir de laquelle la journée de service de la veille est reportée (fermetures tardives terminées). */
 export const AUTO_APPLY_HOUR = 6;
 
-/** Après la fin prévue d'un service de nuit, le temps de pointer le départ. */
-const NIGHT_MARGIN_MINUTES = 60;
+/** Après la fin prévue d'un service de nuit : le temps de pointer le départ, puis celui de finir s'il est encore au travail. */
+const NIGHT_MARGIN_MINUTES = 60,
+  NIGHT_OVERRUN_MINUTES = 240;
 
 /**
  * Établissements dont un service de nuit de `day` n'est pas terminé (21 h à 7 h, passe de 6 h). La journée était reportée puis
- * marquée faite sans lui : ses heures n'arrivaient jamais au planning (tour 22). Seule la fin prévue compte : un départ
- * oublié ne retarde personne.
+ * marquée faite sans lui : ses heures n'arrivaient jamais au planning (tour 22). Une arrivée encore sans départ est attendue
+ * jusqu'à quatre heures après la fin prévue (parti à 8 h 20 au lieu de 7 h, tour 23) ; au-delà, c'est un départ oublié.
  */
 async function nightStillOn(establishments: string[], day: string, now: Date, dbx: DB): Promise<Set<string>> {
   if (!establishments.length) return new Set();
-  const S = schema.shifts;
+  const S = schema.shifts,
+    CE = schema.clockEvents;
   const rows = await dbx
-    .select({ establishmentId: S.establishmentId, startTime: S.startTime, endTime: S.endTime })
+    .select({
+      establishmentId: S.establishmentId,
+      startTime: S.startTime,
+      endTime: S.endTime,
+      // Dernier pointage de la journée, à accepter compris : autre chose qu'un départ, la personne est encore là.
+      last: sql<
+        string | null
+      >`(select ce.kind from ${CE} ce where ce.employee_id = ${S.employeeId} and ce.day = ${S.date}
+        and ce.establishment_id = ${S.establishmentId} and ce.status <> 'annule' order by ce.at desc limit 1)`,
+    })
     .from(S)
     .where(
       and(
@@ -233,7 +244,9 @@ async function nightStillOn(establishments: string[], day: string, now: Date, db
       ),
     );
   const minute = 1440 + serviceMinutes(parisHHMM(now));
-  return new Set(rows.filter((x) => shiftRange(x).end + NIGHT_MARGIN_MINUTES > minute).map((x) => x.establishmentId));
+  const margin = (last: string | null) =>
+    last !== null && last !== "out" ? NIGHT_OVERRUN_MINUTES : NIGHT_MARGIN_MINUTES;
+  return new Set(rows.filter((x) => shiftRange(x).end + margin(x.last) > minute).map((x) => x.establishmentId));
 }
 
 /** Au plus un mois repris après une fermeture : au-delà, la paie est faite. */

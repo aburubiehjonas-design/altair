@@ -7442,7 +7442,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [mots("mains?"), mots("lave\\w*|laver|lavage|savon|desinfect\\w*")],
-    sauf: mots("combien(?! de fois)|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
+    sauf: mots(
+      "combien(?! de fois)|javel|yeux|brul\\w*|coince\\w*|coup\\w*|lave mains? (?:\\w+ ){0,3}(?:panne|casse\\w*|hs|marche|fonctionne|coule)",
+    ),
     dit: {
       titre: "Le lavage des mains",
       texte:
@@ -9241,6 +9243,120 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 138 : ces questions donnaient le stock, une consigne de frigo en panne ou rien (C01-526).
+  {
+    si: [mots("poubelles?"), mots("fermee?s?|couvercles?|pedales?|ouvertes?|vider|videe?s?|obligatoires?|cuisine")],
+    sauf: mots(
+      "quand|quel jour|heure|rue|trottoir|mairie|tri|trier|deborde\\w*|sentent?|pue\\w*|feu|rats?|prix|combien|qui",
+    ),
+    dit: {
+      titre: "La poubelle en cuisine",
+      texte:
+        "Oui, elle se ferme : Service-Public demande un couvercle et une ouverture à la pédale, pour ne pas la toucher avec les mains. Videz-la très régulièrement, et lavez-vous les mains après. Le local à poubelles est séparé du reste de l'établissement.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("lave mains?|lavabos?(?: de (?:la )?cuisine)?"),
+      mots("panne|casse\\w*|marche (?:plus|pas)|fonctionne (?:plus|pas)|hs|coule (?:plus|pas)"),
+    ],
+    sauf: mots("toilettes?|wc|clients?|fuit|bouche\\w*"),
+    dit: {
+      titre: "Un lave-mains en panne",
+      texte:
+        "Envoyez l'équipe à un autre lave-mains équipé, avec du savon et de quoi se sécher, et affichez-le. N'utilisez pas l'évier des légumes : Service-Public demande des lavabos différents pour les mains et pour les légumes, à commande non manuelle. Faites réparer aujourd'hui. Sans aucun point d'eau pour les mains, ne préparez pas d'aliments.",
+      page: { href: "/administratif/pannes", label: "Noter la panne" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("oeufs?"),
+      mots("frigo|frigos|refrigerateur|chambre froide|au frais|au froid|ranger|range|stocker|stocke|conserver|laver"),
+    ],
+    sauf: mots("durs?|crue?s?|combien|dlc|mayonnaise|cuits?|casses?|prix|stock|command\\w*|lave mains?|degres|\\d+"),
+    dit: {
+      titre: "Ranger les œufs",
+      texte:
+        "En chambre froide positive, dans leur emballage d'origine fermé, qui garde la date et le numéro. Une fois au froid, ils y restent : les variations de température fragilisent la coquille. Ne les lavez pas et ne les brossez pas, la coquille perd sa protection. Jetez les œufs fêlés ou cassés.",
+      page: { href: "/haccp/receptions", label: "Contrôler une livraison" },
+      source: {
+        label: "Académie de Strasbourg, guide de bonnes pratiques, œufs en coquille",
+        url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/2._BONNES_PRATIQUES_DE_FABRICATION/2.10_UTILISATION_D_OEUFS_EN_COQUILLE.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("cartons?|cagettes?|caisses?|bacs?|produits?|marchandises?|sacs?"),
+      mots("par terre|au sol|sur le sol|a meme le sol"),
+    ],
+    sauf: mots("tombee?s?|renverse\\w*|casse\\w*|enregistreuse|glisse\\w*|combien|client\\w*"),
+    dit: {
+      titre: "Rien de posé par terre",
+      texte:
+        "Non : posez les produits sur une étagère ou une palette, jamais au sol, pour pouvoir nettoyer dessous et garder les emballages propres. Un carton de livraison a voyagé partout : déballez-le à la réception, gardez l'étiquette du lot, et sortez-le de la cuisine.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("gout\\w*"), mots("cuilleres?|doigts?|spatule|louche")],
+    sauf: mots("client\\w*|enfants?|combien"),
+    dit: {
+      titre: "Goûter un plat",
+      texte:
+        "Une cuillère propre à chaque fois, qui part ensuite à la plonge. Ne remettez jamais dans le plat une cuillère qui a touché la bouche, et ne goûtez pas avec les doigts. Gardez un bac de petites cuillères propres près du feu et un autre pour les sales.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 136 : la charlotte donnait une proposition de planning, le gâteau du client le nombre de couverts (C01-520).
+  {
+    si: [
+      mots("charlottes?|coiffes?|toques?|calots?|cheveux|barbes?"),
+      mots("obligatoires?|faut|doit|doivent|dois|porter|port|mettre|necessaires?|attache\\w*|couvert\\w*"),
+    ],
+    sauf: mots(
+      "combien|command\\w*|achet\\w*|prix|stock|trouve\\w*|fraises?|framboises?|chocolat|poires?|dessert|refuse\\w*|veut pas|porte(?:nt)? pas|dans (?:le |la |l |son |un |une )?(?:plat|assiette|soupe|salade)",
+    ),
+    dit: {
+      titre: "La coiffe en cuisine",
+      texte:
+        "Oui, Service-Public demande de porter une coiffe et des vêtements propres pour travailler les aliments. La charlotte ou la toque couvre toute la chevelure ; les cheveux longs s'attachent dessous. Mettez-la avant de vous laver les mains, et changez-la dès qu'elle est sale.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table|famille"),
+      mots("amene\\w*|apporte\\w*|ramene\\w*|vien\\w* avec"),
+      mots("gateaux?|desserts?|nourriture|plats?"),
+    ],
+    sauf: mots("combien|serveu\\w*|froids?|retard|vins?|bouteilles?"),
+    dit: {
+      titre: "Un client apporte son gâteau",
+      texte:
+        "C'est vous qui décidez, et mieux vaut répondre dès la réservation. Vous ne savez ni comment il a été fait ni comment il a voyagé. Si vous acceptez : gardez-le au froid, fermé et à part de vos produits, coupez-le avec un couteau propre, servez-le à cette table seulement et n'en gardez aucun reste. Demandez au client les allergènes et dites à la table que le gâteau ne vient pas de votre cuisine.",
+      certitude: "partielle",
+    },
+  },
   {
     si: [mots("gants?"), mots("obligatoires?|faut|doit|doivent|dois|porter|port|mettre|necessaires?")],
     sauf: mots(
@@ -9260,7 +9376,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("coupee?|plaies?|pansements?"),
+      mots(
+        "(?:suis|est|s etre|me|t es) (?:\\w+ ){0,2}coupee?|coup(?:e|ure|ures) (?:\\w+ ){0,3}(?:doigts?|mains?|pouce|index)|doigts? coupee?s?|plaies?|pansements?",
+      ),
       mots("cuisin\\w*|travaill\\w*|toucher|manipuler|preparer"),
       mots("peut|peux|droit|faut|doit"),
     ],
@@ -9313,6 +9431,53 @@ const USAGES: readonly RegleDite[] = [
         label: "L'Hôtellerie Restauration, le vinaigre blanc en cuisine",
         url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/vinaigre-blanc-peut-on-l-utiliser-en-cuisine-29712",
       },
+      certitude: "partielle",
+    },
+  },
+  // Œufs crus, lait cru, glaçons : questions fréquentes laissées sans réponse (C01-515).
+  {
+    si: [mots("oeufs?"), mots("crue?s?")],
+    sauf: mots(
+      "prix|combien (?:coute|d oeufs)|cout\\w*|stock|command\\w*|livr\\w*|fournisseurs?|vendu\\w*|allerg\\w*|tombee?s?",
+    ),
+    dit: {
+      titre: "Servir des œufs crus",
+      texte:
+        "Oui, avec des œufs extra-frais d'un fournisseur agréé. Écartez les œufs fêlés, ne les lavez pas, et lavez-vous les mains après les avoir cassés. Une mayonnaise, une mousse ou un tiramisu aux œufs crus se garde 24 heures au plus, entre 0 et 4 °C, avec une étiquette. Évitez d'en servir aux jeunes enfants, aux femmes enceintes et aux personnes fragiles. Des œufs pasteurisés en brique réduisent le risque. Votre plan de maîtrise sanitaire passe avant.",
+      page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+      source: {
+        label: "L'Hôtellerie Restauration, œufs crus dans les desserts",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/oeufs-crus-dans-les-desserts-peut-on-les-utiliser-43958",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("lait cru")],
+    sauf: mots("prix|combien|cout\\w*|stock|command\\w*|livr\\w*|fournisseurs?|vendu\\w*|rappel\\w*"),
+    dit: {
+      titre: "Le lait cru et ses fromages",
+      texte:
+        "Vous pouvez en servir, mais pas à tout le monde. Les autorités recommandent de ne donner ni lait cru ni fromage au lait cru aux enfants de moins de 5 ans, aux femmes enceintes et aux personnes fragiles. Pour eux, proposez un fromage à pâte pressée cuite, comme l'emmental ou le comté, un fromage fondu ou un fromage au lait pasteurisé. Écrivez « au lait cru » sur la carte et prévenez la salle.",
+      page: { href: "/haccp/allergenes", label: "Voir la carte et ses allergènes" },
+      source: {
+        label: "Direction de l'alimentation, communiqué sur les fromages au lait cru",
+        url: "https://www.reunion.gouv.fr/contenu/telechargement/19106/165579/file/2019-05-20_cp-daaf_consommation_fromages_lait_cru.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("glacons?|glace pilee|machine a (?:glacons?|glace)"),
+      mots("sales?|nettoy\\w*|lav\\w*|desinfect\\w*|detartr\\w*|hygiene|noire?s?|moisi\\w*|gout|odeur|propres?"),
+    ],
+    sauf: mots("prix|combien (?:coute|de)|panne|vendu\\w*|achet\\w*|loue\\w*|(?:qui|on) a|hier|italiennes?"),
+    dit: {
+      titre: "Des glaçons propres",
+      texte:
+        "Un glaçon est un aliment : jetez ceux qui sont sales ou qui ont un goût. Arrêtez et videz la machine, nettoyez le bac, désinfectez, rincez à l'eau potable, puis jetez la première fournée. Prenez les glaçons avec une pelle rangée hors du bac, jamais avec un verre ni la main. Suivez la notice pour la fréquence, le détartrage et le filtre, et ajoutez la machine à votre plan de nettoyage. C'est un usage du métier.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
       certitude: "partielle",
     },
   },

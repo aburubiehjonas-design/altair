@@ -218,7 +218,7 @@ export function ContactSection({ employee, errors: fe }: Fields) {
         />
         {fe.addressLine && <p className="mt-1 text-xs text-danger">{fe.addressLine}</p>}
       </div>
-      {field("postalCode", "Code postal", { inputMode: "numeric" })}
+      {field("postalCode", "Code postal")}
       {field("city", "Ville")}
     </Section>
   );

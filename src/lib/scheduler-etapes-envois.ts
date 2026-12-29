@@ -15,10 +15,9 @@ import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
 import { runBilling } from "@/lib/services/billing/billing-run";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { closeDueAccounts } from "@/lib/services/account/account-closure";
-import { runEmployeeExits } from "@/lib/services/team/employee-exit";
+import { exitDay, runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/team/dpae";
 import { runClockAutoApply } from "@/lib/services/team/clock-validation";
-import { todayParis } from "@/lib/web/scope";
 import { info, type SchedulerStep } from "@/lib/scheduler-commun";
 
 /** Envoi des e-mails et des notifications, puis ménage, abonnements, comptes et salariés sortis. */
@@ -143,7 +142,9 @@ export const etapesEnvois = (now: Date): SchedulerStep[] => [
   {
     name: "sorties de salariés",
     run: async () => {
-      const ex = await runEmployeeExits(todayParis(now));
+      // Pas avant midi le lendemain : à minuit, un service du soir le dernier jour n'est pas fini, et le départ ne se pointait
+      // plus (tour 186).
+      const ex = await runEmployeeExits(exitDay(now));
       if (ex) info(`salariés sortis des effectifs (accès retiré) : ${ex}`);
     },
   },

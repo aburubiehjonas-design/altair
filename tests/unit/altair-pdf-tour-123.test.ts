@@ -11,25 +11,43 @@ const sheet = async (cells: string, calc = "") => {
   const out = await withSavedValues(
     zip({ "xl/workbook.xml": `<workbook><calcPr${calc}/></workbook>`, [SHEET]: cells }),
   );
-  return out && { xml: strFromU8(unzipSync(out.bytes)[SHEET]!), today: out.today };
+  return out && { xml: strFromU8(unzipSync(out.bytes)[SHEET]!), today: out.today, old: out.old };
 };
 
 it("Excel : le résultat remplace la formule", async () => {
   expect(await sheet('<c r="A1"><f t="array" ref="A1">_xlfn.XLOOKUP(1,B1,C1)</f><v>3.4</v></c>')).toEqual({
     xml: '<c r="A1"><v>3.4</v></c>',
     today: false,
+    old: false,
   });
   expect((await sheet('<c r="A1" t="str"><f>X("")</f><v></v></c>'))!.xml).toBe('<c r="A1" t="str"><v></v></c>');
   expect((await sheet('<c r="A1"><f>TODAY()+30</f><v>45030</v></c>'))!.today).toBe(true);
 });
 
-it("Excel : une formule sans résultat, un lien ou un classeur jamais calculé gardent leur formule", async () => {
+it("Excel : une formule sans résultat, ou un lien gardent leur formule", async () => {
   expect(await sheet('<c r="A1"><f>B1*2</f><v></v></c><c r="A2"><f>B1</f></c>')).toBeNull();
   expect(await sheet('<c r="A1" t="str"><f>HYPERLINK("https://exemple.fr","x")</f><v>x</v></c>')).toBeNull();
   const zero = '<c r="A1"><f>B1*2</f><v>0</v></c>';
-  expect(await sheet(zero, ' fullCalcOnLoad="1"')).toBeNull();
   expect((await sheet(zero))!.xml).toBe('<c r="A1"><v>0</v></c>');
   expect(await withSavedValues(new Uint8Array([1]))).toBeNull();
+});
+
+it("Excel : nouveau calcul demandé, les anciens résultats sont refaits, ou signalés", async () => {
+  const again = ' fullCalcOnLoad="1"';
+  expect(await sheet('<c r="A1"><f>B1+C1</f><v>999</v></c>', again)).toEqual({
+    xml: '<c r="A1"><f>B1+C1</f></c>',
+    today: false,
+    old: false,
+  });
+  for (const f of ["_xlfn.XLOOKUP(1,B1,C1)", "[1]Prix!A1", "TEXT(B1,&quot;0,00&quot;)"])
+    expect(await sheet(`<c r="A1"><f>${f}</f><v>7</v></c>`, again)).toEqual({
+      xml: '<c r="A1"><v>7</v></c>',
+      today: false,
+      old: true,
+    });
+  expect(await sheet('<c r="A1"><f>_xlfn.XLOOKUP(1,B1,C1)</f><v>0</v></c>', again)).toBeNull();
+  // Texte sans résultat enregistré : à calculer, pas une réponse vide.
+  expect(await sheet('<c r="A1" t="str"><f>"ab"&amp;"cd"</f></c>')).toBeNull();
 });
 
 it("Excel : une formule partagée dont une cellule a encore besoin reste partout", async () => {
@@ -46,7 +64,7 @@ const text = (t: string) => `<w:r><w:t>${t}</w:t></w:r>`;
 const field = (c: string, value: string) => mark("begin") + c + mark("separate") + value + mark("end");
 const word = async (body: string) => {
   const out = await withSavedFields(zip({ "word/document.xml": body }));
-  return out && { xml: strFromU8(unzipSync(out.bytes)["word/document.xml"]!), today: out.today };
+  return out && { xml: strFromU8(unzipSync(out.bytes)["word/document.xml"]!), today: out.today, paged: out.paged };
 };
 
 it("Word : une date, un total et un « SI » deviennent du texte", async () => {
@@ -61,6 +79,12 @@ it("Word : une date, un total et un « SI » deviennent du texte", async () => {
   expect((await word(`<w:fldSimple w:instr=" FILENAME \\p ">${text("a.docx")}</w:fldSimple>`))!.xml).toBe(
     text("a.docx"),
   );
+});
+
+it("Word : un calcul fait avec le numéro de page est signalé", async () => {
+  const page = field(code("PAGE"), text("1"));
+  expect((await word(field(code("=") + page + code("+ 1"), text("2"))))!.paged).toBe(true);
+  expect((await word(field(code("=1+1"), text("2")) + page))!.paged).toBe(false);
 });
 
 it("Word : numéros de page, liens, champs sans valeur ou jamais finis restent des champs", async () => {

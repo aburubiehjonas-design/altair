@@ -51,7 +51,7 @@ export interface Arrivals {
  * Dernier changement d'équipe de chaque salarié depuis `since` (C06-419). De la salle à la cuisine, les risques changent et le
  * Code du travail demande la même formation que pour une embauche (L4141-2) ; seul un changement de restaurant était vu.
  */
-async function teamChanges(
+export async function teamChanges(
   organizationId: string,
   people: readonly { id: string; team: string; start: string | null }[],
   since: string,
@@ -173,7 +173,7 @@ export async function safetyArrivals(
     unequipped: recent
       .filter((r) => {
         if (equipped.has(r.id)) return false;
-        const others = team.filter((o) => o.team === r.team && !recent.includes(o));
+        const others = team.filter((o) => cleNom(o.team) === cleNom(r.team) && !recent.includes(o));
         const have = others.filter((o) => equipped.has(o.id)).length;
         return have >= 2 && have * 2 >= others.length;
       })

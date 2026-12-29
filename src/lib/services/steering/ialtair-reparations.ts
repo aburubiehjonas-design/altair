@@ -66,6 +66,12 @@ const TYPES: [RegExp, EquipmentKind[]][] = [
 export const typeEcrit = (texte: string): string | null =>
   TYPES.find(([motif]) => motif.test(texte))?.[0].exec(texte)?.[0] ?? null;
 
+/** Tous les équipements du type écrit, quel que soit leur nom : « combien de frigos » compte aussi le « Tiroir réfrigéré » (C01-522). */
+export function equipementsDuType<T extends { kind: string }>(texte: string, tous: readonly T[]): T[] {
+  const type = TYPES.find(([motif]) => motif.test(texte));
+  return tous.filter((x) => type?.[1].some((k) => k === x.kind));
+}
+
 /** Un emplacement seul (« en cuisine ») ne désigne pas le « Frigo cuisine » (CA06-02). */
 const LIEU = /^(?:cuisine|bar|salle|reserve|cave|terrasse|plonge|etage|comptoir|office|entree|vestiaire|bureau)$/;
 
@@ -106,8 +112,7 @@ export function equipementsVises<T extends { name: string; kind: string }>(texte
     return siens.some((m) => dits.has(m) && !LIEU.test(m)) || (siens.length > 0 && siens.every((m) => dits.has(m)));
   });
   if (nommes.length) return nommes;
-  const type = TYPES.find(([motif]) => motif.test(texte));
-  return tous.filter((x) => type?.[1].some((k) => k === x.kind));
+  return equipementsDuType(texte, tous);
 }
 
 type Site = { id: string; name: string };

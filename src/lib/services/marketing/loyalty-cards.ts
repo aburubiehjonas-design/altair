@@ -561,6 +561,9 @@ export async function stampCard(
   // Deux scans au même instant : un seul « prend » la carte (mise à jour conditionnelle), l'autre est refusé (MK-26).
   const lc = schema.loyaltyCards;
   const state = await dbx.transaction(async (tx) => {
+    // Le client, puis sa carte : même ordre que la fusion de deux fiches (C12-365).
+    const cu = schema.customers;
+    await tx.select({ id: cu.id }).from(cu).where(eq(cu.id, r.card.customerId)).for("key share");
     const claimed = await tx
       .update(lc)
       .set({ lastStampAt: now })
@@ -570,11 +573,12 @@ export async function stampCard(
           or(isNull(lc.lastStampAt), lt(lc.lastStampAt, new Date(now.getTime() - STAMP_GAP_MINUTES * 60_000))),
         ),
       )
-      .returning({ id: lc.id });
+      .returning({ customerId: lc.customerId });
     if (!claimed.length) throw tooSoon();
     return adjustLoyaltyChecked(
       ctx,
-      { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: STAMP_LABEL },
+      // Fiche fusionnée à l'instant : le tampon va au client gardé, qui a repris la carte.
+      { establishmentId: r.card.establishmentId, customerId: claimed[0]!.customerId, visits: 1, reason: STAMP_LABEL },
       today,
       tx,
     );

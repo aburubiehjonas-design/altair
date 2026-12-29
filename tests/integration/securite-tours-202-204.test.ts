@@ -9,9 +9,10 @@ import { duerpReview, getDuerp } from "@/lib/services/compliance/compliance-duer
 import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
 import { workChangesSince } from "@/lib/services/compliance/duerp-changements";
+import { safetyArrivals } from "@/lib/services/administratif/administratif-arrivees";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
-import { createEmployee } from "@/lib/services/team/team";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -115,6 +116,31 @@ it("C06-403 : première personne d'une équipe sans unité de travail", async ()
   expect(await work()).toEqual([]);
 });
 
+it("C06-425 et C06-426 : équipe ouverte avec quelqu'un de la maison, unité au nom trompeur", async () => {
+  await publish(9);
+  const to = (id: string, firstName: string, team: string) =>
+    updateEmployee(A.ctx, id, { establishmentId: est, team, firstName, birthName: "Fictif", lastName: "Fictif" });
+  await saveDuerpUnit(A.ctx, { establishmentId: est, name: "Barbecue" });
+  const max = await hire("Milo", "Cuisine", day(-300));
+  expect(await work()).toEqual([]);
+  await to(max, "Milo", "Traiteur");
+  expect(await work()).toEqual([{ what: "equipe", on: T, name: "Traiteur" }]);
+  // Revenu en cuisine : l'équipe n'existe plus.
+  await to(max, "Milo", "Cuisine");
+  expect(await work()).toEqual([]);
+  // « Barbecue » n'est pas l'unité du bar.
+  await hire("Iris", "bar", day(-3));
+  expect((await work()).map((w) => w.name)).toEqual(["bar"]);
+  // L'équipe existait avant, écrite autrement : la nouvelle personne ne la crée pas.
+  await hire("Joe", "Bar", day(-200));
+  expect(await work()).toEqual([]);
+  // La seule personne de l'équipe « Caisse » passe au bar et une autre la remplace : la caisse n'est pas nouvelle.
+  const eve = await hire("Eve", "Caisse", day(-300));
+  await hire("Tom", "Caisse", day(-2));
+  await to(eve, "Eve", "Bar");
+  expect(await work()).toEqual([]);
+});
+
 it("C06-404 : machine à risque d'un genre nouveau, avec sa date de mise en service", async () => {
   await publish(9);
   // Même genre qu'avant, froid sans danger, ou date inconnue : rien à dire.
@@ -129,4 +155,17 @@ it("C06-404 : machine à risque d'un genre nouveau, avec sa date de mise en serv
   expect(await work()).toEqual([{ what: "machine", on: day(-1), name: "Pétrin 20 L" }]);
   await publish(0);
   expect(await work()).toEqual([]);
+});
+
+it("C06-427 : « cuisine » et « Cuisine » sont la même équipe pour les équipements", async () => {
+  const gear = (employeeId: string) =>
+    addRegisterEntry(
+      A.ctx,
+      { establishmentId: est, kind: "epi", topic: "chaussures", employeeId, performedOn: day(-100) } as never,
+      T,
+    );
+  for (const n of ["Una", "Dos", "Tres"]) await gear(await hire(n, "Four à pain", day(-300)));
+  const id = await hire("Nova", "four à pain", day(-3));
+  const { unequipped } = await safetyArrivals(A.ctx.organizationId, est, T, db);
+  expect(unequipped.map((a) => a.id)).toEqual([id]);
 });

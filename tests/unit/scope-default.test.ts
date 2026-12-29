@@ -56,5 +56,6 @@ describe("Période par défaut des écrans de comparaison (UX-002)", () => {
     const r = parseScope({ to: "9999-12-31" }, ["e"], { today: "2026-12-02" });
     expect(r.period).toEqual({ from: "2026-12-01", to: "2026-12-02" });
     expect(r.error).toContain("Période invalide");
+    expect(r.error).not.toContain("..");
   });
 });
