@@ -16,6 +16,7 @@ import {
   stateAfter,
   MISSING_OUT,
   planGaps,
+  weekWorked,
 } from "@/lib/team/clock";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { fullName, isoDate } from "@/lib/services/team/clock-commun";
@@ -256,10 +257,7 @@ export async function weekBoard(
           pending: valid.length - counted.length,
         };
       });
-      // Le service en cours n'est pas encore compté ; un vrai départ oublié laisse le total inconnu.
-      const worked = cells.some((c) => c.worked === null && !c.running)
-        ? null
-        : cells.reduce((t, c) => t + (c.worked ?? 0), 0);
+      const worked = weekWorked(cells);
       return {
         employee: { id: p.id, name: fullName(p), team: p.team },
         cells,
