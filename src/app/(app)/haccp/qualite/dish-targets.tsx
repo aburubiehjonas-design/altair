@@ -43,6 +43,11 @@ export function DishTargets({ dishes }: { dishes: readonly DishTarget[] }) {
                 action={setDishTargetAction}
                 hidden={{ recipeId: d.id }}
                 submit="Enregistrer"
+                lus={{
+                  portionWeightG: String(d.portionWeightG ?? ""),
+                  tolerancePct: String(d.tolerancePct ?? ""),
+                  platingStandard: d.platingStandard ?? "",
+                }}
                 buttonClass={small}
                 className="mt-2 space-y-2"
               >

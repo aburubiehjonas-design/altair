@@ -654,7 +654,7 @@ export async function savePmsFamilies(
   assertPermission(ctx, "haccp.manage");
   const { establishmentId, families } = familiesSchema.parse(raw);
   await requireEstablishment(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await tx
       .insert(P)
       .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
@@ -685,6 +685,7 @@ export async function savePmsFamilies(
       before: { families: before?.f ?? null },
       after: { families: value },
     });
+    return { deduites: value === null };
   });
 }
 
