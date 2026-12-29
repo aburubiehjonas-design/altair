@@ -4,6 +4,7 @@ import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primiti
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { repasDuMoment } from "@/lib/haccp/service-time";
 import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
 import { SanitaryAlertBanner } from "../recall-banner";
 import { RecallForm, TiacForm } from "./forms";
@@ -59,6 +60,7 @@ export default async function AlertePage({
                 establishments={all.map((e) => ({ id: e.id, name: e.name }))}
                 selected={selected}
                 today={todayParis()}
+                repas={repasDuMoment(new Date()).day}
               />
             </Card>
           </div>

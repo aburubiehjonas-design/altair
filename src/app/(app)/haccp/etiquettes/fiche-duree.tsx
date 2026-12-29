@@ -2,7 +2,13 @@
 /** Étiquette à vérifier : la date limite en grand et la durée de conservation. */
 import { Input } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { avisConservationLongue, labelDateTitle, joursSaisis, MAX_LABEL_DAYS } from "@/lib/haccp/kitchen-labels";
+import {
+  avisConservationLongue,
+  joursMemorisables,
+  joursSaisis,
+  labelDateTitle,
+  MAX_LABEL_DAYS,
+} from "@/lib/haccp/kitchen-labels";
 import { frDayLong } from "./etiquette-commun";
 import type { FicheEtiquette, FicheProps } from "./fiche-etat";
 
@@ -14,6 +20,8 @@ export function DureeEtiquette({
   canManage,
 }: { f: FicheEtiquette } & Pick<FicheProps, "choice" | "kind" | "today" | "canManage">) {
   const { days, setDays, originalDlc, dateKind, n, preview, tropLong } = f;
+  // Cochée d'office, « Mémoriser » faisait refuser l'étiquette d'un décongelé à 45 jours (tour 201) : la case s'efface au-delà.
+  const memorisable = n === null || n <= joursMemorisables(kind);
   return (
     <div
       className={cn("rounded-2xl border-2 p-4", preview ? "border-fg/80" : "border-warning/60 bg-warning/6")}
@@ -65,7 +73,13 @@ export function DureeEtiquette({
             placeholder="Ex. 3"
             className="h-11 w-20 text-center text-base"
           />
-          {canManage && !!choice.id && choice.days === null && (
+          {canManage && !!choice.id && choice.days === null && !memorisable && !tropLong && (
+            <p className="text-xs text-muted" data-non-memorise>
+              Pour cette étiquette seulement&nbsp;: une durée de plus de {joursMemorisables(kind)} jours ne se mémorise
+              pas.
+            </p>
+          )}
+          {canManage && !!choice.id && choice.days === null && memorisable && (
             <label className="flex items-center gap-2 text-xs text-muted">
               <input type="checkbox" name="remember" defaultChecked className="h-4 w-4" /> Mémoriser pour la prochaine
               fois
