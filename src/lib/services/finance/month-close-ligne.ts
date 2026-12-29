@@ -102,7 +102,7 @@ function counted(posed: number, days: readonly { date: string; part: string }[],
 
 type Heures = NonNullable<EmployeeMonth["r"]>;
 
-const absencesText = (r: Heures, unit: LeaveUnit) =>
+export const absencesText = (r: Pick<Heures, "absences" | "absenceDates">, unit: LeaveUnit) =>
   Object.entries(r.absences)
     .filter(([k]) => k !== "repos_hebdo")
     .map(
@@ -129,7 +129,7 @@ function hoursText(r: Heures) {
 }
 
 /** RH-02 : jours fériés travaillés (compensation HCR, 1er mai payé double) pour le cabinet. */
-const holidaysText = (r: Heures | undefined) =>
+export const holidaysText = (r: Pick<Heures, "holidays"> | undefined) =>
   (r?.holidays ?? [])
     .map((x) => {
       const base = `${fr(x.date)} ${x.label} ${hh(x.minutes)}`;

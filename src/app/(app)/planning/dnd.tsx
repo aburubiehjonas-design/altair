@@ -97,8 +97,11 @@ export function TimelineBar({
   className,
   canEdit,
   validated,
+  vu,
 }: {
   id: string;
+  /** Le shift tel que la page le montre (`shiftVu`). */
+  vu: string;
   href: string;
   start: number;
   end: number;
@@ -159,7 +162,7 @@ export function TimelineBar({
     const ns = toHHMM(start + to.s),
       ne = toHHMM(end + to.e);
     // Réseau coupé compris : la barre revient aux horaires enregistrés, elle restait à l'endroit du dépôt.
-    run(moveShiftDnd({ id, startTime: ns, endTime: ne }), () => setDelta(null));
+    run(moveShiftDnd({ id, startTime: ns, endTime: ne, vu }), () => setDelta(null));
   };
   return (
     <div

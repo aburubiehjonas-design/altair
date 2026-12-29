@@ -15,6 +15,7 @@ import { searchPages } from "@/lib/search/pages";
 import { CallNumbers } from "@/components/emergency-notice";
 import { BoutonDemande } from "@/components/help/bouton";
 import { Elsewhere } from "@/components/help/elsewhere";
+import { EtatDemande } from "@/components/help/etat";
 import { PageDemandee } from "@/components/help/page-demandee";
 import { UnknownWords } from "@/components/help/unknown-words";
 import { GuideList } from "@/components/help/guide-list";
@@ -95,6 +96,12 @@ function Nomme({ asked, hits }: Pick<Trouve, "asked" | "hits">) {
         <Card>
           <CardTitle>{`«\u00a0${hits.button.label}\u00a0»`}</CardTitle>
           <BoutonDemande button={hits.button} />
+        </Card>
+      )}
+      {hits.states && (
+        <Card>
+          <CardTitle>{`«\u00a0${hits.states.label}\u00a0»`}</CardTitle>
+          <EtatDemande states={hits.states} />
         </Card>
       )}
     </>

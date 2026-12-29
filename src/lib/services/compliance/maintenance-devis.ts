@@ -11,6 +11,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { motifSaisi } from "@/lib/format/motif";
+import { logged } from "@/lib/fallback";
 import {
   type Tx,
   P,
@@ -257,7 +258,8 @@ export async function decideQuote(
     }
   });
   if (decision !== "valide") return { invoiceArrives: false };
-  await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx);
+  // Devis déjà validé : une facture non retrouvée ici l'est à la lecture suivante de Pennylane, ce n'est pas un refus (C12-355).
+  await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx).catch(logged("devis-facture", 0));
   return { invoiceArrives: await invoicesArrive(ctx.organizationId, q.establishmentId, dbx) };
 }
 

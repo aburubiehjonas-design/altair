@@ -26,7 +26,7 @@ import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-docu
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
-import { cancelPendingSignatures, syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
+import { cancelPendingSignatures, suivreEquipe } from "@/lib/services/team/team-contrats";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -571,11 +571,7 @@ export async function rectifyContract(
       return { ...row!, signaturesCancelled };
     })
     .then(async (r) => {
-      await syncTeamsFromContracts(
-        todayParis(),
-        { organizationId: ctx.organizationId, employeeId: e.id, userId: ctx.userId },
-        dbx,
-      );
+      await suivreEquipe({ organizationId: ctx.organizationId, employeeId: e.id, userId: ctx.userId }, dbx);
       return r;
     });
 }

@@ -4,6 +4,7 @@ import { useContext, useEffect, useState, useTransition } from "react";
 import { cn } from "@/components/ui/cn";
 import { moveShiftDnd, type DndResult } from "../actions";
 import { estCoupureReseau, gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { formPart } from "@/lib/team/grid-memory";
 import { type CellInfo, type GridCtx, Ctx } from "./etat";
 
 type ToastMsg = DndResult & { undo?: () => void };
@@ -82,7 +83,9 @@ export function useAnnulable() {
   const h = useContext(Ctx)?.history;
   return <S,>(action: (s: S, f: FormData) => Promise<S>, message: string) =>
     async (s: S, f: FormData): Promise<S> => {
-      const drop = h?.expect(message);
+      const v = (k: string) => String(f.get(k) ?? "");
+      const cell = { id: v("id"), employeeId: v("employeeId"), team: v("team"), date: v("date") };
+      const drop = h?.expect(message, (e) => formPart(e, cell));
       try {
         const r = await action(s, f);
         drop?.();
