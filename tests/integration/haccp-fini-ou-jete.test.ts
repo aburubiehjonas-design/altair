@@ -10,6 +10,7 @@ import { saveClosure } from "@/lib/services/haccp/haccp-now";
 import { lostToClosure, openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
+import { tracePage } from "@/lib/services/haccp/haccp-trace-lecture";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import {
   listSorties,
@@ -103,6 +104,22 @@ describe("« Fini » ou « Jeté »", () => {
     ]);
     const audits = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, un));
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(["trace.outcome", "trace.outcome_remove"]));
+  });
+
+  // Tour 216 : « 4 étiquettes, DLC dépassée » ouvrait les 13 du produit, finies et autres dates comprises.
+  it("la ligne de l'accueil ouvre ses étiquettes, sans les finies, les annulées ni les réceptions", async () => {
+    const [finie, annulee, reste] = [await etiquette("Pesto"), await etiquette("Pesto"), await etiquette("Pesto")];
+    await etiquette("Pesto", "reception");
+    await noterSortie(A.ctx, [finie], "fini");
+    await cancelTrace(A.ctx, annulee, "Erreur de saisie");
+    const mois = { from: "2026-03-01", to: "2026-03-31" };
+    const voir = async (enCuisineDlc: string | null) =>
+      tracePage(A.ctx, est, mois, { search: "Pesto", size: 50, enCuisineDlc });
+    expect((await voir(null)).total).toBe(4);
+    const p = await voir("2026-03-11");
+    expect([p.total, p.rows.map((r) => r.id)]).toEqual([1, [reste]]);
+    expect((await voir("2026-03-12")).total).toBe(0);
+    await noterSortie(A.ctx, [reste], "jete");
   });
 
   it("deux personnes au même instant : une seule note", async () => {
