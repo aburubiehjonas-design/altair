@@ -49,6 +49,9 @@ export const cleaningTaskSchema = z.object({
     ),
 });
 
+/** Plan d'un restaurant changé par une personne à la fois : places jamais mélangées, aucun blocage entre deux gestes (C12-365). */
+const planTenu = (tx: Tx, establishmentId: string) => unSeulGeste(tx, `plan-nettoyage:${establishmentId}`);
+
 async function loadZone(ctx: AccessContext, id: string, dbx: DB | Tx) {
   if (!isUuid(id)) throw new HaccpError("Zone introuvable.", { code: "introuvable" });
   const [z0] = await dbx
@@ -202,6 +205,7 @@ export async function archiveCleaning(
         true,
       );
     await dbx.transaction(async (tx) => {
+      await planTenu(tx, before.establishmentId);
       const [row] = await tx
         .update(schema.cleaningZones)
         .set({ archivedAt: archived ? new Date() : null })
@@ -278,8 +282,10 @@ export async function deleteCleaning(
   dbx: DB = defaultDb,
 ): Promise<"deleted" | "archived"> {
   assertPermission(ctx, "haccp.manage");
-  const zoneId = kind === "zone" ? (await loadZone(ctx, id, dbx)).id : (await loadTask(ctx, id, dbx)).zone.id;
+  const { id: zoneId, establishmentId } =
+    kind === "zone" ? await loadZone(ctx, id, dbx) : (await loadTask(ctx, id, dbx)).zone;
   return dbx.transaction(async (tx) => {
+    await planTenu(tx, establishmentId);
     const t = schema.cleaningTasks,
       r = schema.cleaningRecords;
     const tasks = await tx
@@ -363,11 +369,13 @@ export async function moveCleaning(
 ) {
   assertPermission(ctx, "haccp.manage");
   const table = kind === "zone" ? schema.cleaningZones : schema.cleaningTasks;
+  const zone = kind === "zone" ? await loadZone(ctx, id, dbx) : (await loadTask(ctx, id, dbx)).zone;
   const scope =
     kind === "zone"
-      ? eq(schema.cleaningZones.establishmentId, (await loadZone(ctx, id, dbx)).establishmentId)
-      : eq(schema.cleaningTasks.zoneId, (await loadTask(ctx, id, dbx)).zone.id);
+      ? eq(schema.cleaningZones.establishmentId, zone.establishmentId)
+      : eq(schema.cleaningTasks.zoneId, zone.id);
   await dbx.transaction(async (tx) => {
+    await planTenu(tx, zone.establishmentId);
     const rows = await tx
       .select({ id: table.id })
       .from(table)

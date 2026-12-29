@@ -33,6 +33,7 @@ import {
   isoDate,
   type Tx,
 } from "@/lib/services/purchasing/price-requests-commun";
+import { tenirProduitsUnchecked } from "@/lib/services/purchasing/produits-tenus";
 
 export async function cancelPriceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -211,8 +212,15 @@ export async function awardPriceRequest(
   const offerPacks = await offerPricesForSuppliers(ctx, [...bySupplier.keys()], items, dbx);
 
   return dbx.transaction(async (tx) => {
+    // Produits tenus avant leurs offres (C12-365). Passé en litres depuis la lecture : quantités et prix lus ne valent plus.
+    const units = await tenirProduitsUnchecked(
+      tx,
+      ctx.organizationId,
+      items.map((i) => i.id),
+      true,
+    );
     const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, id)).for("update");
-    if (locked?.status !== "envoyee")
+    if (locked?.status !== "envoyee" || items.some((i) => units.get(i.id) !== i.unit))
       throw new PriceRequestError("Cette demande vient de changer : rechargez la page.");
     const created: string[] = [];
     for (const [supplierId, lineIds] of bySupplier) {
