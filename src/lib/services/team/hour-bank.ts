@@ -22,6 +22,7 @@ import { workRegime } from "@/lib/team/heures-legales";
 import { visibleAbsenceKind } from "@/lib/team/absence-privacy";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
+import { convertir, rangerLong, souffleur } from "@/lib/web/souffleur";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-grille";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -284,9 +285,10 @@ async function workedDaysUncached(
         .orderBy(asc(schema.clockEvents.at)),
   ]);
   // PERF-10 (audit performance 19/12/2026) : shifts et pointages rangés par salarié et par jour une seule fois.
-  const shiftsOn = by(shifts, (s) => `${s.employeeId}|${s.date}`),
-    eventsOn = by(clockEvents, (x) => `${x.employeeId}|${x.day}`);
-  return [...new Set([...shiftsOn.keys(), ...eventsOn.keys()])].map((k) => {
+  // Pour 100 salariés, l'année fait plus de 60 000 lignes : les autres pages passent pendant le calcul (C10-175).
+  const shiftsOn = await rangerLong(shifts, (s) => `${s.employeeId}|${s.date}`),
+    eventsOn = await rangerLong(clockEvents, (x) => `${x.employeeId}|${x.day}`);
+  return convertir(new Set([...shiftsOn.keys(), ...eventsOn.keys()]), (k) => {
     const [employeeId, date] = k.split("|") as [string, string];
     // Même règle que la paie et la masse salariale (`dayMinutesAcross`, RH-15).
     const minutes = dayMinutesAcross(shiftsOn.get(k) ?? [], eventsOn.get(k) ?? [], { plannedFallback: "any" });
@@ -356,11 +358,13 @@ async function computeHourBank(
   ]);
   const refMonday = mondayOf(asOf);
   const out: HourBankEmployee[] = [];
+  const souffler = souffleur();
   const workedBy = by(worked, (w) => w.employeeId),
     absencesBy = by(absences, (a) => a.employeeId),
     contractsBy = by(contracts, (c) => c.employeeId),
     adjustmentsBy = by(adjustments, (a) => a.employeeId);
   for (const e of emps) {
+    await souffler();
     const own = contractsBy.get(e.id) ?? [];
     const mine = workedBy.get(e.id) ?? [],
       abs = absencesBy.get(e.id) ?? [];

@@ -133,7 +133,7 @@ describe("Pointeuse", () => {
     const near = await punchOffline(A.ctx, { ...item, at: t("10:02").toISOString() }, t("10:31"));
     expect(near).toEqual({ id: a.id, duplicate: true });
     await expect(
-      punchOffline(A.ctx, { ...item, at: t("10:00", "2026-11-21").toISOString() }, t("10:30")),
+      punchOffline(A.ctx, { ...item, at: t("10:00", "2026-11-01").toISOString() }, t("10:30")),
     ).rejects.toThrow(/trop ancien/);
     await expect(punchOffline(A.ctx, { ...item, at: t("11:00").toISOString() }, t("10:30"))).rejects.toThrow(/futur/);
     let b = await dayBoard(A.ctx, est, DAY, t("16:00"));

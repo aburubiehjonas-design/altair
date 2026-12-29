@@ -113,6 +113,19 @@ describe("salarié prêté", () => {
     expect(outs.map((r) => r.mealTaken)).toEqual([true]);
   });
 
+  it("borne coupée plusieurs jours : pointage et signature acceptés jusqu'à 7 jours, « à valider » (tour 25)", async () => {
+    await shift(a2, omar, "18:00", "23:00");
+    const ask = { establishmentId: a2, employeeId: omar, kind: "in" as const, at: at("18:00").toISOString() };
+    const plus = (jours: number) => new Date(at("18:00").getTime() + jours * 86_400_000);
+    await expect(punchOffline(tablet, ask, plus(7.1), undefined, PNG)).rejects.toThrow(/trop ancien/);
+    const { id } = await punchOffline(tablet, ask, plus(6.9), undefined, PNG);
+    const [row] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, id));
+    expect(row).toMatchObject({ status: "a_valider", day: DAY });
+    expect(
+      await db.select().from(schema.clockEventSignatures).where(eq(schema.clockEventSignatures.eventId, id)),
+    ).toHaveLength(1);
+  });
+
   it("pointe par QR code dans le restaurant d'accueil", async () => {
     await shift(a2, omar, "18:00", "23:00");
     await setQrEnabled(A.ctx, a2, true);

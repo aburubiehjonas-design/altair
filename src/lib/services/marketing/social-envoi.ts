@@ -45,6 +45,7 @@ import {
   IC,
   META_PROVIDER,
 } from "@/lib/services/marketing/social-commun";
+import { failedByPage } from "@/lib/services/marketing/social-suivi";
 import { getPost, inchangee } from "@/lib/services/marketing/social";
 import { confirmMetaRevoked } from "@/lib/services/marketing/social-acces";
 import { activeConnection, surAutrePage } from "@/lib/services/marketing/social-connexion";
@@ -129,18 +130,21 @@ async function expireLatePosts(now: Date, dbx: DB) {
             entityId: r.id,
             after: { status: r.status, reason: "late" },
           });
-        await notify(tx, e.organizationId, await marketingManagers(e.organizationId, e.establishmentId, tx), {
-          kind: "social_echec",
-          establishmentId: e.establishmentId,
-          title: rows.length > 1 ? `${rows.length} publications non parues à temps` : "Publication non parue à temps",
-          body: rows.some((r) => r.doute)
-            ? "Une publication est peut-être déjà en ligne : regardez sur le réseau avant de demander un nouvel essai. Rien n'est envoyé en retard."
-            : "L'heure prévue est passée depuis plus d'un jour : rien n'est envoyé en retard. Changez la date ou demandez un nouvel essai.",
-          href:
-            rows.length > 1
-              ? `/${rows.some((r) => r.networks.includes("instagram")) ? "instagram" : "facebook"}#en-echec`
-              : `/reseaux-sociaux/${rows[0]!.id}`,
-        });
+        const to = await marketingManagers(e.organizationId, e.establishmentId, tx);
+        // La page Instagram ne montre pas celles qui visaient seulement Facebook : une alerte par page (C04-426).
+        for (const g of failedByPage(rows, e.establishmentId)) {
+          const many = g.count > 1;
+          const sur = g.network ? ` sur ${g.network}` : "";
+          await notify(tx, e.organizationId, to, {
+            kind: "social_echec",
+            establishmentId: e.establishmentId,
+            title: many ? `${g.count} publications non parues à temps${sur}` : `Publication non parue à temps${sur}`,
+            body: rows.some((r) => r.doute && g.ids.includes(r.id))
+              ? "Une publication est peut-être déjà en ligne : regardez sur le réseau avant de demander un nouvel essai. Rien n'est envoyé en retard."
+              : "L'heure prévue est passée depuis plus d'un jour : rien n'est envoyé en retard. Changez la date ou demandez un nouvel essai.",
+            href: g.href,
+          });
+        }
         expired += rows.length;
       }),
     );

@@ -13,7 +13,10 @@ raccourcis, sans changement de résultat :
 - `buildQueryFromSourceParams()` (C12-336) : le texte et les valeurs sont écrits à la suite dans un seul résultat, et la nature de
   chaque morceau est cherchée une fois par classe, au lieu d'une petite requête par morceau fusionnée à chaque niveau.
 
-Preuve : `tests/unit/drizzle-raccourcis.test.ts`.
+Un cinquième changement laisse passer les autres pages (C10-175) : au-delà de 500 lignes, `node-postgres/session.js` range la
+réponse par paquets de 500 et rend la main toutes les 3 ms (`mapInSlices`). Mêmes lignes, même ordre.
+
+Preuve : `tests/unit/drizzle-raccourcis.test.ts` et `tests/integration/grosses-reponses.test.ts`.
 
 **Mise à jour de drizzle-orm** : l'installation échoue tant que la ligne de `package.json` vise l'ancienne version. Refaire le
 correctif sur la nouvelle version, ou retirer la ligne et le fichier : le site fonctionne sans, seulement un peu moins vite.
