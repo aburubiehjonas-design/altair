@@ -499,6 +499,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
       .limit(200),
   ]);
   let sent = 0;
+  const suite = chacun("rappels Xiaohongshu");
   for (const p of toPublish) {
     try {
       const why = await changedSince(p, now, dbx);
@@ -552,7 +553,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
         sent++;
       });
     } catch (e) {
-      console.error("[xiaohongshu] rappel de publication", p.id, e);
+      suite.rater(`rappel de publication ${p.id}`, e);
     }
   }
   for (const p of toRead) {
@@ -577,8 +578,9 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
         sent++;
       });
     } catch (e) {
-      console.error("[xiaohongshu] rappel des commentaires", p.id, e);
+      suite.rater(`rappel des commentaires ${p.id}`, e);
     }
   }
+  suite.conclure();
   return sent;
 }

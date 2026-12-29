@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] **v0.3389.0** (29/12/2026) : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
 - [x] Marketing, tours 148 à 150 (v0.3380.0) : C04-406 à C04-408, planificateur des réseaux sociaux.
 - [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
@@ -9,6 +10,8 @@
 - [x] v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 - [x] v0.24500.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 - [x] v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+- [x] v0.3387.0 : aide, tour 225 (audit 360°, chantier 17) : fumée, chute, produit avalé et personne qui ne bouge plus reconnus en sept autres langues, centre antipoison à toucher.
+- [x] v0.25000.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 - [x] v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 - [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
@@ -28,6 +31,8 @@
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
 - [x] v0.3381.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
+- [x] v0.3390.0 (audit 360°, chantier 20, tour 123) : AltairPDF, « Office en PDF » garde les montants des formules récentes d'Excel, les dates automatiques et les totaux de Word (CA20-277 à CA20-279)
+- [x] v0.22400.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
 - [x] v0.3366.0 (audit 360°, chantier 20, tour 121) : AltairPDF, factures électroniques (Factur-X) et PDF d'archivage gardés conformes, ou signalés quand ils ne le sont plus (CA20-271 à CA20-273)
 - [x] v0.3350.0 (audit 360°, chantier 20, tours 119 et 120) : AltairPDF, « Comparer » voit un chiffre changé dans un scan qui porte aussi du texte ; noms de fichiers longs, à émojis ou en double (CA20-268 à CA20-270)
 - [x] v0.3336.0 (audit 360°, chantier 20, tours 117 et 118) : AltairPDF, « Réparer » retrouve les pages d'un PDF reçu incomplet et nomme celles où du contenu manque ; « Vérifier une facture » lit tous les tableaux de TVA (CA20-263 à CA20-266)
@@ -123,6 +128,7 @@
 - [x] v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
 - [x] v0.3345.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 202 à 204. Document unique à relire après des travaux (C06-402), pour une nouvelle équipe (C06-403), pour une nouvelle machine à risque (C06-404).
 - [x] v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
+- [x] v0.3384.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 220 et 221. Déménagement vu quand les rues se ressemblent (C06-420), révision d'extincteur à venir pas comptée comme faite (C06-421).
 - [x] v0.3379.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 217 à 219. Contrôle rare rappelé au-delà de 1 000 lignes (C06-417), lectures refaites supprimées (C06-418), changement d'équipe suivi (C06-419).
 - [x] v0.3371.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 214 à 216. Dépanneur retiré de l'annuaire signalé (C06-414), plus proposé à l'ajout (C06-415), équipements à revoir nommés au retrait (C06-416).
 - [x] v0.3361.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 211 à 213. Personne mutée encore citée sur l'affiche d'incendie et dans les actions (C06-411), dernier secouriste muté (C06-412), formation aux lieux après une mutation (C06-413).
@@ -639,6 +645,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 147 et 148 (v0.3340) : groupe de plusieurs restaurants : ceux sans aucune vente sont nommés dans les totaux (C07-231), changer de restaurant depuis une fiche ne mène plus à « page introuvable » (C07-232).
 - [x] Audit 360°, chantier 07, Réglages, tours 149 à 152 (v0.3351) : envois en masse : adresses refusées, nuit et messages bloqués (C07-238 à C07-240) ; connexions : page Facebook du bon restaurant (C07-233), caisse en erreur jamais reliée deux fois (C07-234), compte Google commun (C07-235, C07-237), refus de Facebook expliqués (C07-236).
 - [x] Audit 360°, chantier 07, Réglages, tours 153 et 154 (v0.3368) : rôles et droits : tablettes d'un responsable parti annoncées et remises en service (C07-241, C07-242), neuf liens refusés avec des droits sur mesure (C07-243).
+- [x] Audit 360°, chantier 07, Réglages, tours 155 et 156 (v0.3385) : import et export : salariés et fournisseurs de l'archive réimportables (C07-244, C07-245), vidéos dans l'archive (C07-246), fichiers abîmés refusés avec leur ligne (C07-247), relevés HACCP annulés (C07-248), e-mails d'un restaurant supprimé tous arrêtés (CA07-02).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

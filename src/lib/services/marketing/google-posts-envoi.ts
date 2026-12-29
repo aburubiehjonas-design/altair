@@ -752,10 +752,10 @@ export async function runGooglePosts(
   f?: GoogleFetcher,
 ) {
   // Son échec est signalé à la fin : il n'empêche ni la préparation ni la publication des autres restaurants (C12-048).
-  const retard = chacun("actualités Google en retard");
+  const retard = chacun("actualités Google");
   const clock = passClock(now);
   const expired = await expireGoogleDrafts(now, dbx, retard);
-  const generated = await generateGooglePostDrafts(now, dbx);
+  const generated = await generateGooglePostDrafts(now, dbx, retard);
   const pub = await publishDueGooglePosts(clock(), appUrl, dbx, f);
   retard.conclure();
   return { expired, generated, ...pub };

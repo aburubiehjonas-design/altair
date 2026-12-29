@@ -5,6 +5,7 @@
  * déclarée en perte automatiquement. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement,
  * audit pour toute écriture.
  */
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -51,6 +52,7 @@ const qty = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
+  .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)");
 /** Une douchette y écrit parfois tout le code du carton : seul le lot est gardé, sinon un rappel ne le retrouve pas (C01-382). */
 const lotNo = z

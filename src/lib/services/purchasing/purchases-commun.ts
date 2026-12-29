@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { type PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
 import { and, eq, inArray, isNotNull, sql, type SQLWrapper } from "drizzle-orm";
@@ -29,6 +30,7 @@ export const decimal = (label: string, places: number) =>
     .string()
     .trim()
     .transform((v) => typedNumber(v, ""))
+    .refine(pasTropGrand, tropGrand(label))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${places}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 
 export const PURCHASE_UNITS = [

@@ -14,6 +14,7 @@ describe("numéros à toucher sous une réponse de l'aide", () => {
 it("les consignes proposent leurs numéros", () => {
   expect(callNumbers("Appelez le 15 ou le 112 maintenant.")).toEqual(["15", "112"]);
   expect(callNumbers("En danger, appelez le 17. Pour parler : le 3114, gratuit.")).toEqual(["17", "3114"]);
+  expect(callNumbers("Appelez le 15, ou le centre antipoison : 01 40 05 48 48.")).toEqual(["15", "01 40 05 48 48"]);
   expect(callNumbers("Sortez, puis appelez le 18 de dehors.")).toEqual(["18"]);
 });
 

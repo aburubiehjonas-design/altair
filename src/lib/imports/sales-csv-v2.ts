@@ -13,7 +13,7 @@
  *  - les lignes de paiement sont hors CA et leur somme doit égaler le TTC du ticket au centime près ;
  *  - colonne absente → NULL (« non fourni ») ; cellule vide → NULL, sauf remise et offert (0,00 = aucune remise).
  */
-import { parseCsvRecords } from "@/lib/imports/csv-records";
+import { erreursDeStructure, parseCsvRecords } from "@/lib/imports/csv-records";
 import {
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
@@ -79,7 +79,7 @@ export function* etapesSalesCsvV2(
   });
   if (!parsed) return empty();
   const delimiter = parsed.meta.delimiter || ";";
-  for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
+  errors.push(...erreursDeStructure(parsed.errors));
 
   const fields = parsed.meta.fields ?? [];
   const has = (c: string) => fields.includes(c);

@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { lossUnits, PACK_UNIT, lossQuantityInStock } from "@/lib/purchasing/loss-units";
@@ -27,6 +28,7 @@ export const lossSchema = z.object({
     .string()
     .trim()
     .transform((v) => typedNumber(v, ""))
+    .refine(pasTropGrand, tropGrand("Quantité"))
     .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 1,5)"),
   unit: z.string().min(1),
   /** « colis de 6 » lu à l'écran : une perte gardée sans réseau peut partir après un changement de colis (tour 71). */

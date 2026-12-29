@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { z } from "zod";
 import { type DB } from "@/lib/db/pool";
@@ -17,4 +18,5 @@ export const qtyStr = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
+  .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");

@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { bonLivraison } from "@/lib/haccp/bon-livraison";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -115,6 +116,7 @@ export const receptionSchema = z.object({
           .optional()
           .nullable()
           .transform((v) => typedNumber(v ?? "", "") || null)
+          .refine(pasTropGrand, tropGrand("Quantité"))
           .refine(
             (v) => v === null || (/^\d{1,13}(\.\d{1,4})?$/.test(v) && Number(v) > 0),
             "Quantité invalide (ex. 2,5)",

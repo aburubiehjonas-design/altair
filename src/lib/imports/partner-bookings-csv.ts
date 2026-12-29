@@ -15,7 +15,7 @@
  *   nom         obligatoire
  *   prenom, telephone, email, demande  optionnelles
  */
-import { parseCsvRecords } from "@/lib/imports/csv-records";
+import { erreursDeStructure, parseCsvRecords } from "@/lib/imports/csv-records";
 import { normalizeHeader, parseDate } from "./sales-csv";
 import { partnerBookingSchema, type PartnerBooking } from "@/lib/reservations/partners";
 import { valeurDe } from "@/lib/format/dictionnaire";
@@ -141,7 +141,7 @@ export function parsePartnerBookingsCsv(content: string): PartnerCsvResult {
     transformHeader: (h) => valeurDe(ALIASES, key(h)) ?? `__inconnu__${key(h)}`,
   });
   if (!parsed) return { rows: [], errors };
-  for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
+  errors.push(...erreursDeStructure(parsed.errors));
   const fields = parsed.meta.fields ?? [];
   for (const req of ["plateforme", "reference", "date", "heure", "couverts", "nom"] as const) {
     if (!fields.includes(req)) errors.push({ line: 1, column: req, message: `Colonne obligatoire absente : ${req}` });

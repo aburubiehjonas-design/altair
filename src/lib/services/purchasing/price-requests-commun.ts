@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -28,6 +29,7 @@ export const amount = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
+  .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 /** Prix proposé : vide = ne peut pas fournir. */
 export const price = z

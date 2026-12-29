@@ -9,7 +9,8 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { enFrancais } from "@/lib/search/autres-langues";
 
 export type Langue = "en" | "es" | "pt" | "ar" | "zh" | "bn" | "ta";
-type Danger = "feu" | "gaz" | "brulure" | "coupure" | "etouffe" | "courant" | "vie" | "agression";
+type Danger =
+  "feu" | "fumee" | "chute" | "poison" | "gaz" | "brulure" | "coupure" | "etouffe" | "courant" | "vie" | "agression";
 type Phrases = Partial<Record<Langue, string>>;
 
 export interface Comprise {
@@ -66,13 +67,13 @@ const DANGERS: readonly { fr: string; dit: Danger; si: Phrases }[] = [
     fr: "une personne ne respire plus",
     dit: "vie",
     si: {
-      en: "(?:not|stopped|isn t|can t|cannot|can not|doesn t|hard to|trouble|difficulty) breath\\w*|unconscious|faint(?:ed|s|ing)|passed out|(?:he|she|someone|colleague|customer|client|cook|chef|waiter) (?:has )?collapsed|heart attack|cardiac arrest|chest pain|(?:he|she|person|colleague|customer) (?:is )?(?:not responding|unresponsive)|having a (?:seizure|stroke|fit)",
-      pt: "nao (?:esta a |esta )?respira\\w*|nao consegu\\w+ respirar|desmai(?:ou|ei|ada|ado)|(?:esta|ficou) inconsciente|ataque cardiaco|enfarte|dor no peito",
-      es: "no (?:esta )?respira\\w*|no pued\\w+ respirar|(?:esta|quedo) inconsciente|se ha desmayado|se desmay\\w*|desmayad\\w*|infarto|ataque al corazon|paro cardiaco|convulsion(?:es|ando)|dolor en el pecho",
-      ar: "(?:لا|ما) (?:يتنفس|تتنفس|يستطيع التنفس|تستطيع التنفس|استطيع التنفس)|فاقد الوعي|فاقدة الوعي|فقد الوعي|فقدت الوعي|أغمي علي|مغمى علي|أغمى علي|نوبة قلبية|أزمة قلبية",
-      zh: "没有呼吸|没呼吸|不呼吸|停止呼吸|不能呼吸|呼吸困难|无法呼吸|昏倒|晕倒|昏迷|失去知觉|没有意识|心脏病|心脏骤停|心跳停|抽搐|中风|暈倒|沒有呼吸",
-      bn: "শ্বাস (?:নিচ্ছে না|নিতে পারছ|নেই|বন্ধ)|দম বন্ধ|অজ্ঞান|হার্ট অ্যাটাক|বুকে ব্যথা",
-      ta: "மூச்சு (?:விடவில்லை|இல்லை|விட முடிய|வரவில்லை)|மயங்கி|மயக்கம்|மாரடைப்பு|நெஞ்சு வலி",
+      en: "(?:not|stopped|isn t|can t|cannot|can not|doesn t|hard to|trouble|difficulty) breath\\w*|unconscious|faint(?:ed|s|ing)|passed out|(?:he|she|someone|colleague|customer|client|cook|chef|waiter) (?:has )?collapsed|heart attack|cardiac arrest|chest pain|(?:he|she|person|colleague|customer) (?:is )?(?:not responding|unresponsive)|having a (?:seizure|stroke|fit)|(?:(?<=^ )|(?:he|she|person|colleague|customer|client|chef|cook|man|woman|someone|and) (?:is |s |has )?)(?:not|isn t|stopped|doesn t|won t) mov(?:e|ing)|(?:won t|not|doesn t) wake up|not waking up",
+      pt: "nao (?:esta a |esta )?respira\\w*|nao consegu\\w+ respirar|desmai(?:ou|ei|ada|ado)|(?:esta|ficou) inconsciente|ataque cardiaco|enfarte|dor no peito|(?<!(?:maquina|porta|ecra|cursor) )nao (?:se )?(?:mexe|move)|nao acorda",
+      es: "no (?:esta )?respira\\w*|no pued\\w+ respirar|(?:esta|quedo) inconsciente|se ha desmayado|se desmay\\w*|desmayad\\w*|infarto|ataque al corazon|paro cardiaco|convulsion(?:es|ando)|dolor en el pecho|(?<!(?:maquina|puerta|pantalla|aparato) )no se (?:mueve|despierta)|no reacciona",
+      ar: "(?:لا|ما) (?:يتنفس|تتنفس|يستطيع التنفس|تستطيع التنفس|استطيع التنفس)|فاقد الوعي|فاقدة الوعي|فقد الوعي|فقدت الوعي|أغمي علي|مغمى علي|أغمى علي|نوبة قلبية|أزمة قلبية|(?:لا|ما) (?:ي|ت)(?:تحرك|ستيقظ)|سكتة",
+      zh: "没有呼吸|没呼吸|不呼吸|停止呼吸|不能呼吸|呼吸困难|无法呼吸|昏倒|晕倒|昏迷|失去知觉|没有意识|心脏病|心脏骤停|心跳停|抽搐|中风|暈倒|沒有呼吸|(?:他|她|人|同事|师傅|客人|厨师|老板)(?:\\S{0,3})(?:不动了|动不了|不能动|不會動|没有反应|没反应)|叫不醒",
+      bn: "শ্বাস (?:নিচ্ছে না|নিতে পারছ|নেই|বন্ধ)|দম বন্ধ|অজ্ঞান|হার্ট অ্যাটাক|বুকে ব্যথা|নড়ছে না|নড়াচড়া করছে না|জ্ঞান নেই",
+      ta: "மூச்சு (?:விடவில்லை|இல்லை|விட முடிய|வரவில்லை)|மயங்கி|மயக்கம்|மாரடைப்பு|நெஞ்சு வலி|அசையவில்லை|நகரவில்லை|எழுந்திருக்கவில்லை",
     },
   },
   {
@@ -105,11 +106,11 @@ const DANGERS: readonly { fr: string; dit: Danger; si: Phrases }[] = [
     fr: "je me suis brûlé la main",
     dit: "brulure",
     si: {
-      en: "burn\\w* (?:on |to )?(?:my|his|her|their) (?:\\w+ )?(?:self|hand|arm|finger|face|leg|foot|feet|skin|eye|wrist|neck)s?|burn\\w* (?:my|him|her|them)sel(?:f|ves)|(?:i|he|she|someone|colleague) (?:just |got |have |has |is |am |m |was )*(?:badly )?burn(?:ed|t)(?= $| (?:by|with|badly|himself|herself))|hot oil on (?:my|his|her|me|him)\\w*",
+      en: "(?:my|his|her) (?:hand|arm|finger|face|leg|foot|skin|eye|wrist|neck)s? (?:is |are |got |was )?burn(?:ed|t|ing)|burn\\w* (?:on |to )?(?:my|his|her|their) (?:\\w+ )?(?:self|hand|arm|finger|face|leg|foot|feet|skin|eye|wrist|neck)s?|burn\\w* (?:my|him|her|them)sel(?:f|ves)|(?:i|he|she|someone|colleague) (?:just |got |have |has |is |am |m |was )*(?:badly )?burn(?:ed|t)(?= $| (?:by|with|badly|himself|herself))|hot oil on (?:my|his|her|me|him)\\w*",
       pt: "(?:me queimei|queimei me|se queimou|queimou se)|queim(?:ei|ou) (?:a mao|o braco|o dedo|a cara|o rosto|o pe|a perna)",
       es: "(?:me|se) (?:(?:he|ha) )?quem(?:e|o|ado|ada)(?! (?:el|la|los|las) (?!mano|cara|brazo|dedo|pie|pierna|ojo))",
       ar: "(?:احترقت|أحرقت|حرقت|احترق|حرق) (?:يد|إصبع|ذراع|وجه|قدم|رجل)|حروق|زيت ساخن على",
-      zh: "烫伤|烧伤|烫到|烧到(?:手|脸)|燙傷|燒傷|燙到",
+      zh: "(?:手|脸|脚|胳膊)被?烫|烫伤|烧伤|烫到|烧到(?:手|脸)|燙傷|燒傷|燙到",
       bn: "(?:হাত|পা|মুখ|আঙুল|শরীর) পুড়|পুড়ে গেছি",
       ta: "(?:கை|விரல்|முகம்|கால்)\\S* சுட்ட|தீக்காய|சூடு பட்ட",
     },
@@ -122,7 +123,7 @@ const DANGERS: readonly { fr: string; dit: Danger; si: Phrases }[] = [
       pt: "me cortei|cortei me|se cortou|cortou se|cort(?:ei|ou) (?:a mao|o dedo|o braco|a perna)",
       es: "(?:me|se) (?:(?:he|ha) )?cort(?:e|o|ado|ada) (?:la mano|el dedo|el brazo|la pierna|un dedo|el pulgar|con)|me (?:he cortado|corte)(?= $)",
       ar: "(?:جرحت|قطعت|جرح) (?:يد|إصبع|ذراع)|انجرح",
-      zh: "切到(?:手|了手)|割伤|割到手|切伤|划伤|割傷|切傷",
+      zh: "(?:手|手指)被?(?:割|切)|切到(?:手|了手)|割伤|割到手|切伤|划伤|割傷|切傷",
       bn: "(?:হাত|আঙুল) কেটে|কেটে গেছে (?:হাত|আঙুল)",
       ta: "(?:கை|விரல்)\\S* வெட்ட|வெட்டுக்காய",
     },
@@ -131,13 +132,53 @@ const DANGERS: readonly { fr: string; dit: Danger; si: Phrases }[] = [
     fr: "départ de feu",
     dit: "feu",
     si: {
-      en: "fire(?= $| (?:please|help|now|here) )|(?:there is|there s|there are|we have|big|small) (?:a |an )?(?:big |small |grease |oil )?fires?|(?:oil|grease|kitchen|bin|fryer) (?:is |has )?(?:a )?(?:on |caught )?fire|fire in|on fire|(?:caught|catching|catch|started a|starting a) fire|burning (?:down|kitchen)|kitchen is burning",
-      pt: "incendio (?:na|no|em)|fogo|pegou fogo|a cozinha esta a arder|esta a arder",
-      es: "incendio|fuego|hay (?:un )?fuego|esta ardiendo|se quema la cocina",
-      ar: "حريق|حريقة|النار|هناك نار|يوجد نار|فيه نار|اشتعل",
-      zh: "着火|起火|火灾|失火|火警|著火|火災",
+      // Seul, après un appel à l'aide ou avec un lieu : « ticket fire », « vin Fogo » et « chef Fuego absent » sont des noms (CA17-17).
+      en: "(?<=^ |(?:help|fire|a|the|big|huge) )fire(?= $| (?:please|help|now|here|fire) )|(?:there is|there s|there are|we have|big|small) (?:a |an )?(?:big |small |grease |oil )?fires?|(?:oil|grease|kitchen|bin|fryer) (?:is |has )?(?:a )?(?:on |caught )?fire|fire in|on fire|(?:caught|catching|catch|started a|starting a) fire|burning (?:down|kitchen)|(?:kitchen|fryer|oven|oil|pan|bin|restaurant|hood|grill|towel) (?:is |s )?burning|flames",
+      pt: "incendio (?:na|no|em)|(?<=^ |(?:socorro|ajuda|ha|tem|um|com|o|fogo) )fogo(?= $| (?:na|no|em|aqui|fogo) )|pegou fogo|(?:a |o )?(?:cozinha|fritadeira|oleo|forno|panela|lixo) (?:esta )?(?:a arder|pegando fogo)|esta a arder|(?:com|ha|em|tem) chamas",
+      es: "incendio|(?<=^ |(?:hay|un|el|socorro|auxilio|ayuda|fuego) )fuego(?= $| (?:en|aqui|fuego) )|hay (?:un )?fuego|fuego en|esta ardiendo|(?:arde|se quema) (?:la|el) (?:cocina|freidora|aceite|horno|restaurante)|(?:cocina|freidora|aceite|horno) (?:se quema|en llamas|ardiendo)|(?:en|hay|con) llamas",
+      ar: "حريق|حريقة|النار|هناك نار|يوجد نار|فيه نار|اشتعل|تحترق|لهب",
+      zh: "着火|起火|火灾|失火|火警|著火|火災|烧起来|燒起來",
       bn: "আগুন",
       ta: "தீ ?(?:ப்)? ?பிடி|தீ விபத்து|நெருப்பு|தீ எரி",
+    },
+  },
+  {
+    fr: "il y a de la fumée dans la cuisine",
+    dit: "fumee",
+    si: {
+      en: "(?:there is|there s|lots? of|too much|black|full of|see) (?:\\w+ )?smoke|(?<!(?:i|we|to|they|you|he|she|can|staff|clients|customers) )smoke (?:in|from|coming|everywhere)|(?:is|s|are|started|starts) smoking(?= $| (?:a lot|badly|now) )(?<!(?:he|she|someone|customer|client|colleague) (?:is|s|are|started|starts) smoking)|smell\\w* (?:of |like )?(?:something )?burning|burning smell",
+      pt: "(?:muito|ha|tem|muita|sai|a sair) (?:fumo|fumaca)|(?:fumo|fumaca) (?:na|no|em|preto|preta|da|do)|a deitar fumo|cheir\\w* a queimado",
+      es: "(?:hay|mucho|sale|echa\\w*) humo|humo (?:en|negro|de)|hue?le a quemado|olor a quemado",
+      ar: "دخان|رائحة (?:حريق|احتراق)",
+      zh: "冒烟|烟雾|很多烟|浓烟|冒煙|烧焦味|焦味",
+      bn: "ধোঁয়া|পোড়া গন্ধ",
+      ta: "புகை (?:வ|உள்ள|அதிக|மூட்ட)|கருகிய வாசனை|புகையாக",
+    },
+  },
+  {
+    fr: "il a avalé de la javel",
+    dit: "poison",
+    si: {
+      en: "(?:drank|drunk|swallow\\w*|drink\\w*|inhal\\w*|breath\\w* in) (?:some |the |a )?(?:\\w+ )?(?:bleach|cleaning \\w+|cleaner|chemicals?|detergent|degreaser|descaler|acid|disinfectant|dish soap)|(?:bleach|cleaner|chemicals?|detergent|degreaser|acid|soap|oil|product) (?:\\w+ )?in (?:my|his|her|the) eyes?|mix\\w* bleach",
+      pt: "(?:beb\\w+|engol\\w+|ingeri\\w+|inal\\w+) (?:\\w+ )?(?:lixivia|agua sanitaria|detergente|produto|desengordurante|acido|desinfetante)|(?:lixivia|agua sanitaria|detergente|produto|oleo|acido|sabao) (?:\\w+ )?(?:no olho|nos olhos)",
+      es: "(?:beb\\w+|trag\\w+|ingeri\\w+|inhal\\w+) (?:\\w+ )?(?:lejia|detergente|producto|desengrasante|acido|desinfectante)|(?:lejia|detergente|producto|aceite|acido|jabon) (?:\\w+ )?en (?:el|los) ojos?",
+      ar: "(?:شرب|شربت|ابتلع|ابتلعت) .*(?:جافيل|مبيض|كلور|منظف|كيماوي)|(?:جافيل|مبيض|كلور|منظف|زيت|مادة) .*(?:في|ب) ?(?:عين|العين)",
+      zh: "(?:喝|吞|误食|误饮)(?:了|下)?.*(?:漂白|清洁剂|洗洁精|消毒|化学)|(?:漂白水|漂白剂|清洁剂|洗洁精|油|化学品)(?:进|溅|弄|喷)(?:了|到|进)*.*眼",
+      bn: "(?:ব্লিচ|ক্লিনার|ডিটারজেন্ট|কেমিক্যাল).*(?:খেয়ে|গিলে|চোখে)|চোখে .*(?:ব্লিচ|ক্লিনার|তেল|কেমিক্যাল)",
+      ta: "(?:ப்ளீச்|கிளீனர்|ரசாயன).*(?:குடி|விழுங்க|கண்)|கண்ணில் .*(?:ப்ளீச்|எண்ணெய்|ரசாயன)",
+    },
+  },
+  {
+    fr: "quelqu'un est tombé dans l'escalier",
+    dit: "chute",
+    si: {
+      en: "(?:he|she|i|someone|colleague|customer|client|chef|cook|waiter|waitress|man|woman|child) (?:has |have |just )?(?:fell|fallen|slipped)(?! asleep| behind| sick| ill)|fell (?:down|off|from)|hit (?:his|her|my|the) head|(?:broke|broken) (?:his|her|my|an|a) (?:arm|leg|wrist|ankle|foot|hand|finger)",
+      pt: "(?:caiu|cai|escorregou|escorreguei) (?:da|do|na|no|das|nas|pelas) (?:escada\\w*|chao|cozinha|cave|escadote)|(?:ele|ela|colega|cliente|alguem) (?:caiu|escorregou)(?! no (?:sono|golpe))|bat(?:eu|i) (?:com )?a cabeca|(?:partiu|parti|quebrou|quebrei) (?:o|a) (?:braco|perna|pulso|pe|mao|dedo)",
+      es: "(?:se|me) (?:ha |he )?(?:cay\\w+|caido|cai|resbal\\w+)(?<!(?:sistema|red|wifi|internet|caja|pagina|web|app|aplicacion|venta|ventas) .{0,12})(?! (?:el|la|los|las|un|una|internet|bien|mal) )|golpe(?:o|ado|e)? (?:en )?la cabeza|(?:se|me) (?:ha |he )?(?:rompi\\w*|roto) (?:el|la|un|una) (?:brazo|pierna|muneca|tobillo|pie|mano|dedo)",
+      ar: "سقط(?:ت)? (?:من|على|في|عن)|وقع(?:ت)? (?:من|على) (?:ال)?(?:درج|سلم|أرض|رأس)|ضرب رأس|كسر(?:ت)? (?:يد|ذراع|ساق|رجل)",
+      zh: "摔(?:倒|下|了|伤|断)|跌倒|滑倒|撞到头|骨折",
+      bn: "পড়ে (?:গেছে|গেছি|গিয়ে)|মাথায় আঘাত|(?:হাত|পা) ভেঙে",
+      ta: "(?:கீழே|படியில்|படிக்கட்டில்) ?\\S* விழுந்|வழுக்கி விழு|தலையில் அடி|எலும்பு முறி",
     },
   },
   {
@@ -178,6 +219,33 @@ const CONSIGNES: Record<Danger, Record<Langue, string>> = {
     zh: "着火：请拨打 18 或 112。油着火时绝不能用水。如果火不小，让所有人离开，关上门，不要乘电梯。",
     bn: "আগুন: 18 বা 112 নম্বরে ফোন করুন। জ্বলন্ত তেলে কখনও পানি দেবেন না। আগুন ছোট না হলে সবাইকে বের করুন, দরজা বন্ধ করুন, লিফট ব্যবহার করবেন না।",
     ta: "தீ: 18 அல்லது 112-ஐ அழைக்கவும். எரியும் எண்ணெயில் ஒருபோதும் தண்ணீர் ஊற்ற வேண்டாம். தீ சிறியதாக இல்லையென்றால் அனைவரையும் வெளியேற்றி, கதவுகளை மூடவும். லிப்ட் பயன்படுத்த வேண்டாம்.",
+  },
+  fumee: {
+    en: "Smoke: switch off the appliance. Never put water on oil or on anything plugged in. If you see flames, if the smoke gets thicker or if you cannot find where it comes from, get everyone out and call 18 or 112.",
+    es: "Humo: apague el aparato. Nunca eche agua sobre aceite ni sobre un aparato enchufado. Si ve llamas, si el humo aumenta o si no sabe de dónde viene, haga salir a todos y llame al 18 o al 112.",
+    pt: "Fumo: desligue o aparelho. Nunca deite água em óleo nem num aparelho ligado à corrente. Se vir chamas, se o fumo aumentar ou se não souber de onde vem, faça sair toda a gente e ligue para o 18 ou o 112.",
+    ar: "دخان: أطفئ الجهاز. لا تضع الماء أبداً على الزيت ولا على جهاز موصول بالكهرباء. إذا رأيت لهباً أو زاد الدخان أو لم تعرف مصدره، أخرج الجميع واتصل بالرقم 18 أو 112.",
+    zh: "冒烟：关掉设备。绝不能往油上或插着电的设备上浇水。如果看到火焰、烟越来越浓或找不到来源，让所有人离开并拨打 18 或 112。",
+    bn: "ধোঁয়া: যন্ত্রটি বন্ধ করুন। তেলে বা বিদ্যুৎ সংযোগ থাকা যন্ত্রে কখনও পানি দেবেন না। আগুন দেখলে, ধোঁয়া বাড়লে বা কোথা থেকে আসছে না জানলে সবাইকে বের করে 18 বা 112 নম্বরে ফোন করুন।",
+    ta: "புகை: கருவியை அணைக்கவும். எண்ணெயிலோ மின்சாரத்தில் இணைந்த கருவியிலோ ஒருபோதும் தண்ணீர் ஊற்ற வேண்டாம். தீ தெரிந்தால், புகை அதிகமானால் அல்லது எங்கிருந்து வருகிறது என்று தெரியாவிட்டால், அனைவரையும் வெளியேற்றி 18 அல்லது 112-ஐ அழைக்கவும்.",
+  },
+  chute: {
+    en: "Do not move the person. Call 15 or 112 now if they hit their head, are in great pain, cannot move or do not answer normally. If in doubt, call. Do not leave them alone.",
+    es: "No mueva a la persona. Llame al 15 o al 112 ahora si se golpeó la cabeza, tiene mucho dolor, no puede moverse o no responde con normalidad. En caso de duda, llame. No la deje sola.",
+    pt: "Não mova a pessoa. Ligue já para o 15 ou o 112 se bateu com a cabeça, tem muitas dores, não se consegue mexer ou não responde normalmente. Em caso de dúvida, ligue. Não a deixe sozinha.",
+    ar: "لا تحرك الشخص. اتصل الآن بالرقم 15 أو 112 إذا أصيب رأسه أو كان ألمه شديداً أو لا يستطيع الحركة أو لا يجيب بشكل طبيعي. عند الشك، اتصل. لا تتركه وحده.",
+    zh: "不要移动伤者。如果撞到头、非常痛、不能动或反应不正常，马上拨打 15 或 112。不确定时也要打电话。不要让伤者一个人。",
+    bn: "মানুষটিকে নড়াবেন না। মাথায় আঘাত লাগলে, খুব ব্যথা হলে, নড়তে না পারলে বা ঠিকমতো উত্তর না দিলে এখনই 15 বা 112 নম্বরে ফোন করুন। সন্দেহ হলে ফোন করুন। তাকে একা রাখবেন না।",
+    ta: "அவரை நகர்த்த வேண்டாம். தலையில் அடிபட்டிருந்தால், வலி அதிகமாக இருந்தால், அசைய முடியாவிட்டால் அல்லது சரியாகப் பதில் சொல்லாவிட்டால் இப்போதே 15 அல்லது 112-ஐ அழைக்கவும். சந்தேகம் இருந்தால் அழைக்கவும். அவரைத் தனியாக விட வேண்டாம்.",
+  },
+  poison: {
+    en: "Swallowed: do not make the person vomit, give nothing to eat or drink. In the eye or on the skin: rinse with lukewarm water for 15 minutes. Then call the poison centre: 01 40 05 48 48, day and night. If they breathe badly or pass out, call 15.",
+    es: "Tragado: no provoque el vómito, no dé nada de comer ni de beber. En el ojo o la piel: enjuague con agua tibia 15 minutos. Después llame al centro de toxicología: 01 40 05 48 48, día y noche. Si respira mal o pierde el conocimiento, llame al 15.",
+    pt: "Engolido: não faça vomitar, não dê nada de comer nem de beber. No olho ou na pele: lave com água morna durante 15 minutos. Depois ligue para o centro antivenenos: 01 40 05 48 48, dia e noite. Se respirar mal ou desmaiar, ligue para o 15.",
+    ar: "إذا ابتلعه: لا تجعله يتقيأ ولا تعطه طعاماً ولا شراباً. في العين أو على الجلد: اشطف بماء فاتر 15 دقيقة. ثم اتصل بمركز مكافحة السموم: 01 40 05 48 48 ليلاً ونهاراً. إذا كان تنفسه صعباً أو فقد الوعي، اتصل بالرقم 15.",
+    zh: "吞下：不要催吐，不要给吃的或喝的。进眼睛或沾到皮肤：用温水冲洗 15 分钟。然后拨打中毒急救中心：01 40 05 48 48，日夜都有人。如果呼吸困难或昏迷，请拨打 15。",
+    bn: "গিলে ফেললে: বমি করাবেন না, কিছু খেতে বা পান করতে দেবেন না। চোখে বা চামড়ায় লাগলে: 15 মিনিট হালকা গরম পানিতে ধুয়ে নিন। তারপর বিষ নিয়ন্ত্রণ কেন্দ্রে ফোন করুন: 01 40 05 48 48, দিনরাত। শ্বাসকষ্ট হলে বা অজ্ঞান হলে 15 নম্বরে ফোন করুন।",
+    ta: "விழுங்கியிருந்தால்: வாந்தி எடுக்க வைக்க வேண்டாம், சாப்பிடவோ குடிக்கவோ எதுவும் கொடுக்க வேண்டாம். கண்ணிலோ தோலிலோ பட்டால்: வெதுவெதுப்பான நீரில் 15 நிமிடம் கழுவவும். பின்னர் நச்சு மையத்தை அழைக்கவும்: 01 40 05 48 48, இரவும் பகலும். மூச்சு விட சிரமப்பட்டால் அல்லது மயங்கினால் 15-ஐ அழைக்கவும்.",
   },
   gaz: {
     en: "Gas: no flame, no light switch, no phone inside. Open the windows, get everyone out, then call 18 or 112 from outside.",
@@ -467,7 +535,10 @@ const COMPRIS: Record<Langue, (fr: string) => string> = {
 };
 
 /** La langue seule est reconnue (à son écriture) : dire quoi faire, plutôt que « rien trouvé » en français. */
-const PAS_COMPRIS: Partial<Record<Langue, string>> = {
+const PAS_COMPRIS: Record<Langue, string> = {
+  en: "We did not understand your question. ALTAIR is in French: your browser menu can translate the page, or ask your manager. If someone is in danger, call 112.",
+  es: "No hemos entendido su pregunta. ALTAIR está en francés: el menú del navegador puede traducir la página, o pregunte a su responsable. Si alguien está en peligro, llame al 112.",
+  pt: "Não percebemos a sua pergunta. O ALTAIR está em francês: o menu do navegador pode traduzir a página, ou pergunte ao seu responsável. Se alguém estiver em perigo, ligue para o 112.",
   ar: "لم نفهم سؤالك. تطبيق ALTAIR بالفرنسية: يمكنك ترجمة الصفحة من قائمة المتصفح، أو اسأل مسؤولك. إذا كان أحد في خطر، اتصل بالرقم 112.",
   zh: "我们没有看懂您的问题。ALTAIR 是法语的：可以用浏览器菜单翻译网页，或者问您的负责人。如果有人有危险，请拨打 112。",
   bn: "আমরা আপনার প্রশ্ন বুঝতে পারিনি। ALTAIR ফরাসি ভাষায়: ব্রাউজারের মেনু থেকে পাতাটি অনুবাদ করুন, অথবা আপনার ম্যানেজারকে জিজ্ঞাসা করুন। কেউ বিপদে থাকলে 112 নম্বরে ফোন করুন।",
@@ -479,6 +550,37 @@ const ECRITURES: readonly [Langue, RegExp][] = [
   ["bn", /\p{Script=Bengali}{2}/u],
   ["ta", /\p{Script=Tamil}{2}/u],
 ];
+/** Petits mots qui trahissent la langue : trois différents, et un tiers de la question (CA17-17). Aucun n'est français. */
+const PETITS_MOTS: readonly [Langue, RegExp][] = [
+  [
+    "en",
+    /^(?:the|is|are|was|my|his|her|your|our|how|what|where|when|why|who|do|does|did|he|she|they|we|you|i|to|of|in|it|this|that|and|can|cannot|not|have|has|need|want|please|with|from|for|there|at|will|should|help)$/,
+  ],
+  [
+    "pt",
+    /^(?:onde|esta|estou|quero|preciso|meu|minha|nao|tenho|posso|como|um|uma|os|do|da|na|no|e|o|a|ele|ela|voce|quando|quanto|para|com|muito|isto|fazer|porque)$/,
+  ],
+  [
+    "es",
+    /^(?:donde|esta|estoy|quiero|necesito|mi|el|los|las|una|un|como|cuando|cuanto|para|con|no|tengo|puedo|hay|muy|del|al|yo|usted|ella|hacer|por|y|es)$/,
+  ],
+];
+/** Des mots qu'on ne trouve que là : « no », « con », « para » seuls ne disent rien. */
+const SURS: Partial<Record<Langue, RegExp>> = {
+  en: /^(?:the|my|his|her|your|how|what|where|when|why|does|he|she|they|you|this|that|have|has|need|want|please|with|there|should|help)$/,
+  pt: /^(?:onde|estou|quero|preciso|meu|minha|nao|tenho|voce|muito|isto|fazer|uma)$/,
+  es: /^(?:donde|estoy|quiero|necesito|tengo|puedo|hay|cuando|cuanto|hacer|usted|los|las|una|el)$/,
+};
+function petitsMots(asked: string): Langue | undefined {
+  const mots = asked.trim().split(" ");
+  return PETITS_MOTS.map(([langue, re]) => {
+    const lus = new Set(mots.filter((m) => re.test(m)));
+    const surs = [...lus].filter((m) => SURS[langue]!.test(m)).length;
+    return { langue, n: surs && lus.size >= 3 && lus.size * 3 >= mots.length ? lus.size + surs : 0 };
+  })
+    .filter((x) => x.n)
+    .sort((a, b) => b.n - a.n)[0]?.langue;
+}
 const LATINES: ReadonlySet<Langue> = new Set(["en", "pt", "es"]);
 /** Le portugais avant l'espagnol : « incendio na cozinha » a les mots des deux. */
 const ORDRE: readonly Langue[] = ["en", "pt", "es", "ar", "zh", "bn", "ta"];
@@ -514,6 +616,6 @@ export function autreLangue(q: string): Comprise | null {
     if (langue)
       return { langue, fr, danger: danger !== null, dit: danger ? CONSIGNES[danger][langue] : COMPRIS[langue](fr) };
   }
-  const ecrite = ECRITURES.find(([, re]) => re.test(q))?.[0];
-  return ecrite ? { langue: ecrite, fr: null, danger: false, dit: PAS_COMPRIS[ecrite]! } : null;
+  const ecrite = ECRITURES.find(([, re]) => re.test(q))?.[0] ?? petitsMots(asked);
+  return ecrite ? { langue: ecrite, fr: null, danger: false, dit: PAS_COMPRIS[ecrite] } : null;
 }

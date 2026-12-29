@@ -11,12 +11,12 @@ import { PdfEngineError } from "./exec";
 import { MAX_UNZIPPED } from "./sheet-fit";
 
 /** Parties d'un .docx où l'on écrit. */
-const WORD_PARTS = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
-const SLIDE_PARTS = /^ppt\/(slides|slideLayouts|slideMasters)\/[^/]+\.xml$/;
+export const WORD_PARTS = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
+export const SLIDE_PARTS = /^ppt\/(slides|slideLayouts|slideMasters)\/[^/]+\.xml$/;
 const decode = (x: Uint8Array | undefined) => new TextDecoder().decode(x);
 
 /** Fichiers voulus d'une archive ; null si elle est illisible ou trop lourde. */
-function partsOf(bytes: Uint8Array, keep: (name: string) => boolean): Record<string, Uint8Array> | null {
+export function partsOf(bytes: Uint8Array, keep: (name: string) => boolean): Record<string, Uint8Array> | null {
   let size = 0;
   try {
     const files = openZip(bytes, {
@@ -67,7 +67,7 @@ interface Tag {
 }
 
 /** Balises de ces noms, ouvrantes et fermantes, dans l'ordre. Une balise jamais finie arrête la lecture. */
-function* tagsOf(xml: string, names: string): Generator<Tag, void, undefined> {
+export function* tagsOf(xml: string, names: string): Generator<Tag, void, undefined> {
   const find = new RegExp(`<(/?)(${names})(?=[\\s/>])`, "g");
   for (let m = find.exec(xml); m; m = find.exec(xml)) {
     const close = xml.indexOf(">", find.lastIndex);
@@ -89,7 +89,7 @@ const attr = (attrs: string, name: string) => new RegExp(`(?:^|\\s)${name}="([^"
 const isOn = (attrs: string) => /^(1|true|on)$/.test(attr(attrs, "w:val") ?? "1");
 
 /** Texte sans les passages [début, fin[, donnés dans l'ordre et sans chevauchement. */
-function without(xml: string, cuts: readonly (readonly [number, number])[]): string {
+export function without(xml: string, cuts: readonly (readonly [number, number])[]): string {
   const out: string[] = [];
   let read = 0;
   for (const [from, to] of cuts) {
@@ -226,7 +226,8 @@ function* visibleShapes(ext: string, bytes: Uint8Array): Morceaux<{ bytes: Uint8
 /** Ancien format qui peut cacher ou montrer quelque chose à dire : il est alors relu en .docx. Un .doc ne se lit pas d'avance. */
 export function mayHide(ext: string, bytes: Uint8Array): boolean {
   if (ext === "doc") return true;
-  if (ext === "rtf") return /\\(v|deleted|revised|annotation)(?![a-z0-9])/.test(Buffer.from(bytes).toString("latin1"));
+  if (ext === "rtf")
+    return /\\(v|deleted|revised|annotation|fldinst)(?![a-z0-9])/.test(Buffer.from(bytes).toString("latin1"));
   if (ext !== "odt") return false;
   return Object.values(partsOf(bytes, (n) => n === "content.xml" || n === "styles.xml") ?? {}).some((x) =>
     /text:display="none"|<text:tracked-changes|<office:annotation[ >]/.test(decode(x)),
