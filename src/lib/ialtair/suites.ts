@@ -220,7 +220,7 @@ const SUITES: readonly Suite[] = [
   // « Qui travaillait samedi ? », puis « ça a coûté combien ? » : l'équipe de ce jour, et non les ventes.
   {
     mots: seule(
-      "(?:et )?(?:ca |cela |ils |elles )?(?:m |nous |me )?(?:a |ont )?(?:coute|coutent|coutait)(?: ce jour la)? combien|(?:et )?(?:combien )?(?:ca |cela )(?:m |nous )?(?:a )?coute",
+      "(?:et )?(?:ca |cela |ils |elles )?(?:m |nous )?(?:a coute|ont coute|coutait|coutaient)(?: ce jour la)? combien|(?:et )?combien (?:ca |cela )(?:m |nous )?a coute",
     ),
     apres: ["equipe_jour"],
     question: (a) => (a.quand ? `masse salariale ${a.quand}` : null),
