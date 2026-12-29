@@ -68,7 +68,13 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
         </Badge>
       </div>
       {c.delivery && c.delivery.pending + c.delivery.failed > 0 && (
-        <Remise c={c} delivery={c.delivery} stopped={stopped} resend={manage && !!mail && !s.org.isDemo} />
+        <Remise
+          c={c}
+          delivery={c.delivery}
+          stopped={stopped}
+          resend={manage && !!mail && !s.org.isDemo}
+          manage={manage}
+        />
       )}
       {manage && <Fermetures c={c} />}
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">

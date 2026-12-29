@@ -2,6 +2,7 @@
  * File d'envoi des e-mails : réservation, envoi, reprises, abandon et renvoi à la main. La boîte, ses limites et la mise en file
  * (`enqueueMail`) sont dans mail.ts ; la connexion à Gmail et le sens de ses refus dans lib/mail/smtp.ts.
  */
+import { CLAIM_MIN, PASSE_MIN } from "@/lib/mail/reservation";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { openFileData } from "@/lib/team/file-crypt";
 import type { SendMailOptions, Transporter } from "nodemailer";
@@ -55,8 +56,6 @@ import {
 import { withoutTenant } from "@/lib/db/tenant";
 
 const MAX_ATTEMPTS = 5;
-/** Réservation d'un e-mail pendant son envoi : passé ce délai (serveur arrêté en plein envoi), il redevient envoyable. */
-const CLAIM_MIN = 60;
 /** Attente avant le nouvel essai, selon le nombre d'essais déjà faits : 5 min, 15 min, 1 h, 4 h (5 essais sur environ 5 h 20). */
 export const RETRY_DELAYS_MIN = [5, 15, 60, 240] as const;
 export const nextAttempt = (attempts: number, now: Date) =>
@@ -381,7 +380,7 @@ async function deliverOutboxUnscoped(organizationId: string, dbx: DB = defaultDb
       return t;
     };
     const boxClosed = new Set<boolean>();
-    const stopAt = Date.now() + (CLAIM_MIN / 2) * 60_000;
+    const stopAt = Date.now() + PASSE_MIN * 60_000;
     for (const m of claimed) {
       const viaPlat = m.via === "plateforme";
       // Limite du jour atteinte ou serveur injoignable : les suivants seraient refusés aussi, ils restent en file.

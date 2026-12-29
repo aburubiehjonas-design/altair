@@ -11,6 +11,7 @@ import {
   duplicateCampaignAction,
   resendCampaignAction,
   sendCampaignAction,
+  stopCampaignAction,
   testCampaignAction,
 } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -30,11 +31,13 @@ export function Remise({
   delivery,
   stopped,
   resend,
+  manage,
 }: {
   c: Campagne;
   delivery: NonNullable<Campagne["delivery"]>;
   stopped: boolean;
   resend: boolean;
+  manage: boolean;
 }) {
   return (
     <div className="mb-4" data-delivery>
@@ -56,6 +59,17 @@ export function Remise({
             : "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. ")}
         {delivery.failed > 0 &&
           "Le détail est dans « Derniers e-mails » (Réglages › Connexions › Boîte Gmail d'envoi)."}
+        {manage && delivery.pending > 0 && (
+          <ActionForm
+            action={stopCampaignAction}
+            hidden={{ id: c.id }}
+            submit="Arrêter l'envoi"
+            pending="Arrêt…"
+            confirm={`Arrêter « ${c.subject} » ? ${delivery.pending > 1 ? `Les ${nombre(delivery.pending)} clients qui ne l'ont pas encore reçue ne la recevront pas` : "Le client qui ne l'a pas encore reçue ne la recevra pas"}. Si personne ne l'a reçue, elle redevient un brouillon.`}
+            className="mt-2 space-y-1"
+            buttonClass={small}
+          />
+        )}
         {resend && delivery.resendable > 0 && (
           <ActionForm
             action={resendCampaignAction}
