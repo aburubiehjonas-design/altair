@@ -161,10 +161,7 @@ async function compressOne(
   }
   // Seules les versions écrites par Ghostscript perdent ces deux qualités.
   const lost = changed.has(path)
-    ? [
-        own.tagged ? "les repères de lecture pour lecteurs d'écran" : "",
-        own.archive ? "la marque d'archivage PDF/A" : "",
-      ].filter(Boolean)
+    ? [own.tagged ? "les repères de lecture pour lecteurs d'écran" : ""].filter(Boolean)
     : [];
   const kept = [
     p.info.formFields ? "champs à remplir" : "",

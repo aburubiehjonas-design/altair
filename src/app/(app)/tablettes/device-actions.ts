@@ -13,6 +13,7 @@ import {
   revokeTablet,
   type TabletMode,
 } from "@/lib/services/account/tablets";
+import { reglerAppareilsArretes, resumeTablet } from "@/lib/services/account/tablets-arret";
 import type { FormState } from "@/components/ui/action-form";
 import { pairingState, type PairingState } from "./pairing";
 import { asForm } from "@/lib/web/action-args";
@@ -71,6 +72,7 @@ export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<
     const mode = modeOf(f);
     const s = await requireManager(mode);
     const r = await renewPairingCode(s.ctx, str(f, "id"));
+    await reglerAppareilsArretes(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
     return await pairingState(r.code);
   } catch (e) {
@@ -84,9 +86,25 @@ export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<Fo
     const mode = modeOf(f);
     const s = await requireManager(mode);
     await revokeTablet(s.ctx, str(f, "id"));
+    await reglerAppareilsArretes(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
   } catch (e) {
     return { status: "error", message: errorMessage(e, "retrait") };
   }
   return { status: "success", message: "Appareil retiré : il n'a plus accès à rien." };
+}
+
+/** Appareil arrêté avec le départ de la personne qui l'avait ajouté : repris au nom de celle qui touche le bouton (C07-242). */
+export async function resumeDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  try {
+    const mode = modeOf(f);
+    const s = await requireManager(mode);
+    await resumeTablet(s.ctx, str(f, "id"));
+    await reglerAppareilsArretes(s.ctx, str(f, "id"));
+    revalidatePath(DEVICE_PAGES[mode]);
+  } catch (e) {
+    return { status: "error", message: errorMessage(e, "reprise") };
+  }
+  return { status: "success", message: "Appareil remis en service. Rouvrez l'application sur l'appareil." };
 }

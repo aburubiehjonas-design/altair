@@ -64,6 +64,8 @@ export interface PdfInspection {
   /** Structure : « saine », « avertissements » (lisible, réparable) ou « abîmée ». */
   structure: "saine" | "avertissements" | "abimee";
   structureMessages: string[];
+  /** Format d'archivage (PDF/A), celui des factures électroniques aussi. */
+  archive: boolean;
 }
 
 const PERM_NONE: PdfPermissions = {
@@ -131,6 +133,7 @@ export async function inspectPdf(
     active: scanActiveContent(""),
     structure: "saine",
     structureMessages: [],
+    archive: false,
   };
 
   const describe = (...keys: string[]) =>
@@ -223,6 +226,7 @@ export async function inspectPdf(
     active: await parMorceaux(scanByPieces(objectsText)),
     structure: structure.state,
     structureMessages: structure.messages,
+    archive: objectsText.includes('"/GTS_PDFA1"'),
   };
 }
 

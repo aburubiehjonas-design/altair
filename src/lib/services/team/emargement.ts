@@ -18,9 +18,10 @@ import {
   buildSessions,
   parisHHMM,
   serviceDay,
-  phoneNext,
+  parisDate,
   punchDayCandidates,
   resolvePunchDay,
+  startsSoon,
   type ClockKind,
   type ClockSession,
 } from "@/lib/team/clock";
@@ -41,6 +42,7 @@ import {
   type KioskStatus,
   type PlannedShift,
 } from "@/lib/team/emargement";
+import { punchChoices } from "@/lib/team/missed-out";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock-preuves";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
@@ -71,6 +73,8 @@ export type KioskCard = {
   next: ClockKind[];
   /** Départ d'hier jamais pointé (appli Planning, tour 129) : l'arrivée du jour est proposée aussi. */
   eve: boolean;
+  /** Service fini sans départ pointé (tour 177) ; `restart` : le service suivant commence, son arrivée est proposée. Absent d'une copie d'avant. */
+  overdue?: { end: string; restart: string | null } | null;
   /** Début de la pause en cours (ISO), sinon null : une longue pause est rappelée avant le départ (tour 131). */
   breakSince: string | null;
   /** Début d'un service commencé depuis une heure sans arrivée pointée, sinon null (tour 133). */
@@ -131,7 +135,8 @@ export async function kioskBoard(
         and(
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, establishmentId),
-          eq(schema.shifts.date, day),
+          // Avant 5 h, le jour du calendrier aussi : qui ouvre à 4 h 30 est attendu ce matin (tour 18).
+          inArray(schema.shifts.date, [...new Set([day, parisDate(now)])]),
           expectedShift(),
         ),
       ),
@@ -152,13 +157,17 @@ export async function kioskBoard(
     away = new Set(shiftRows.filter((r) => r.away).map((r) => r.s.id));
   const cards: KioskCard[] = [];
   for (const p of staff) {
-    const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const own = shifts.filter((s) => s.employeeId === p.id);
+    const opener = parisDate(now) !== day && own.some((s) => s.date !== day && startsSoon(s.startTime, now));
+    const planDay = opener ? parisDate(now) : day;
+    const mine = own.filter((s) => s.date === planDay).sort((a, b) => a.startTime.localeCompare(b.startTime));
     const all = events.filter((e) => e.employeeId === p.id);
     // RH-05 : service de nuit encore ouvert depuis la veille → la borne propose la pause ou le départ, pas l'arrivée.
-    const myDay = resolvePunchDay(now, null, (d) => {
+    const lastOf = (d: string) => {
       const l = all.filter((e) => e.day === d).at(-1);
       return l ? { kind: l.kind as ClockKind, at: l.at } : null;
-    });
+    };
+    const myDay = resolvePunchDay(now, null, lastOf, opener);
     const ev = all.filter((e) => e.day === myDay);
     const last = ev[ev.length - 1] ?? null;
     // Prêté hier seulement : gardé tant que son service est ouvert (il doit pouvoir pointer son départ), pas après.
@@ -182,17 +191,20 @@ export async function kioskBoard(
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
+        day: planDay,
       }),
       missed: missedShift({
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
+        day: planDay,
       }),
-      ...phoneNext((last?.kind ?? null) as ClockKind | null, myDay, now),
+      ...punchChoices(last ? { kind: last.kind as ClockKind, at: last.at } : null, myDay, now, mine, opener),
       forgottenIn: forgottenArrival({
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
+        day: planDay,
       }),
       breakSince: last?.kind === "break_start" ? last.at.toISOString() : null,
       mealTaken: lastOut?.mealTaken ?? null,
@@ -242,6 +254,7 @@ export type EmargementPunch = {
 };
 export type EmargementRow = {
   key: string;
+  day: string;
   shiftId: string | null;
   employee: { id: string; name: string; team: string };
   planned: { start: string; end: string; breakMinutes: number } | null;
@@ -254,6 +267,7 @@ export type EmargementRow = {
     breakClocked: boolean;
     /** Fin de pause oubliée : la pause proposée va jusqu'au départ, à vérifier. */
     breakUnended?: boolean;
+    farFromPlan?: string;
     source: "valide" | "pointage" | "prevu";
   } | null;
   duration: number | null;
@@ -354,7 +368,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
     const ev = events.filter((e) => e.employeeId === p.id);
     const counted = ev.filter((e) => e.status === "ok");
     const { sessions } = buildSessions(counted.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
-    const { byShift, unassigned } = assignSessions(mine.map(toPlanned), sessions, now);
+    const { byShift, unassigned } = assignSessions(mine.map(toPlanned), sessions, now, d);
     const employee = { id: p.id, name: nameOf(p), team: p.team };
     const punchOf = (e: (typeof ev)[number], planned: string | null): EmargementPunch => ({
       id: e.id,
@@ -379,7 +393,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
       const outEv = [...valid].reverse().find((e) => e.kind === "out") ?? null;
       const planned = s ? { start: s.startTime, end: s.endTime, breakMinutes: s.breakMinutes } : null;
       const closed = list.filter((x) => x.end);
-      const suggestion = s ? suggestReal(toPlanned(s), list) : null;
+      const suggestion = s ? suggestReal(toPlanned(s), list, d) : null;
       const real: EmargementRow["real"] = s?.validatedAt
         ? s.noShow || !s.actualStart || !s.actualEnd
           ? null
@@ -394,6 +408,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
           ? { ...suggestion, source: "pointage" }
           : null;
       return {
+        day: d,
         key: s?.id ?? `sans-shift-${p.id}`,
         shiftId: s?.id ?? null,
         employee,
@@ -406,7 +421,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
         },
         punches: evs.map((e) => punchOf(e, null)),
         real,
-        duration: real ? realDuration(real.start, real.end, real.breakMinutes) : null,
+        duration: real ? realDuration(real.start, real.end, real.breakMinutes, d) : null,
         noShow: !!s?.noShow,
         meals: s?.meals ?? 0,
         mealTaken: valid.some((e) => e.kind === "out" && e.mealTaken === true),
@@ -433,7 +448,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
       const ranges = mine.map(shiftRange);
       for (const e of ev) {
         if (!mine.length || placed.has(e.id)) continue;
-        const at = instantMinutes(e.at);
+        const at = instantMinutes(e.at, d);
         // Distance au service : nulle pendant le service, sinon à la borne la plus proche.
         const far = ranges.map((r) => Math.max(0, r.start - at, at - r.end));
         const s = mine[far.indexOf(Math.min(...far))]!;

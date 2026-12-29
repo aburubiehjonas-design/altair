@@ -1,21 +1,28 @@
 import { rangerPreuve } from "@/lib/services/team/preuves-pointage";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, ne, asc, sql, isNull } from "drizzle-orm";
+import { and, eq, inArray, ne, not, asc, sql, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import {
   CLOCK_KINDS,
   type ClockKind,
+  type ClockSession,
+  NIGHT_SERVICE_MAX_MS,
   punchDayCandidates,
   resolvePunchDay,
   allowedNext,
   parisDate,
   parisHHMM,
   opensEarly,
+  startsSoon,
+  forgottenDate,
   parisCandidates,
   CLOCK_KIND_LABEL,
 } from "@/lib/team/clock";
+import { openAfterEnd } from "@/lib/team/missed-out";
+import { mondayOf } from "@/lib/team/planning";
+import { awayAtStart, expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -89,13 +96,14 @@ export async function dayEvents(
     .orderBy(asc(schema.clockEvents.at));
 }
 
-/** Salarié prévu ce jour-là entre 3 h et 5 h du matin dans ce restaurant (boulangerie, petits déjeuners). */
+/** Salarié prévu ce jour-là entre 3 h et 5 h (boulangerie, petits déjeuners) ou, à l'instant `at`, dans les deux heures. */
 export async function isOpener(
   ctx: AccessContext,
   establishmentId: string,
   employeeId: string,
   day: string,
   dbx: DB,
+  at?: Date,
 ): Promise<boolean> {
   const S = schema.shifts;
   const rows = await dbx
@@ -109,7 +117,7 @@ export async function isOpener(
         eq(S.date, day),
       ),
     );
-  return rows.some((s) => opensEarly(s.startTime.slice(0, 5)));
+  return rows.some((s) => (at ? startsSoon(s.startTime, at) : opensEarly(s.startTime.slice(0, 5))));
 }
 
 /** Journée de service d'un pointage de ce salarié (RH-05) : services de nuit et ouvertures avant 5 h. */
@@ -121,16 +129,27 @@ export async function punchDay(
   kind: ClockKind | null,
   dbx: DB,
 ): Promise<string> {
-  // Ouverture prévue entre 3 h et 5 h (tour 17) : la journée d'aujourd'hui, même si la personne ne travaillait pas la veille.
-  const today = parisDate(at);
-  if (kind === "in" && opensEarly(parisHHMM(at)) && (await isOpener(ctx, establishmentId, employeeId, today, dbx)))
-    return today;
+  return (await punchMoment(ctx, establishmentId, employeeId, at, kind, dbx)).day;
+}
+
+/** Comme `punchDay`, et si la personne ouvre ce matin (service prévu tôt, tours 17 et 18). */
+export async function punchMoment(
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+  at: Date,
+  kind: ClockKind | null,
+  dbx: DB,
+): Promise<{ day: string; opener: boolean }> {
+  const opener =
+    opensEarly(parisHHMM(at)) && (await isOpener(ctx, establishmentId, employeeId, parisDate(at), dbx, at));
   const ev = await dayEvents(ctx, establishmentId, punchDayCandidates(at), dbx, employeeId);
-  return resolvePunchDay(at, kind, (d) => {
+  const lastOf = (d: string) => {
     const mine = ev.filter((x) => x.day === d && x.at.getTime() <= at.getTime());
     const l = mine[mine.length - 1];
     return l ? { kind: l.kind as ClockKind, at: l.at } : null;
-  });
+  };
+  return { day: resolvePunchDay(at, kind, lastOf, opener), opener };
 }
 
 export const punchSchema = z.object({
@@ -182,7 +201,12 @@ export async function record(
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
     const mine = await dayEvents(ctx, establishmentId, [day], tx, e.id);
     const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
-    if (!allowedNext(last).includes(kind))
+    // Coupure, départ du midi oublié : l'arrivée du soir s'enregistre, le départ manquant se dit dans « Mes heures » (tour 177).
+    const restarts = async () =>
+      kind === "in" &&
+      !!last &&
+      !!openAfterEnd(await dayShiftsOf(ctx, establishmentId, e.id, day, tx), mine.at(-1)!.at, now)?.restart;
+    if (!allowedNext(last).includes(kind) && !(await restarts()))
       throw new ClockError(wrongOrder(source, last && mine[mine.length - 1]!.at, last));
     if (last && now.getTime() - mine[mine.length - 1]!.at.getTime() < 60_000)
       throw new ClockError("Pointage déjà enregistré il y a moins d'une minute.");
@@ -232,6 +256,33 @@ export async function record(
       });
     return { id: row!.id, firstName: e.firstName, kind, time: parisHHMM(now) };
   });
+}
+
+/** Shifts d'un salarié dans ce restaurant ce jour-là ; `published` : seulement ce qu'il voit lui-même. */
+export async function dayShiftsOf(
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+  day: string,
+  dbx: Pick<DB, "select">,
+  published = false,
+) {
+  const S = schema.shifts,
+    W = schema.planningWeeks;
+  return dbx
+    .select({ id: S.id, date: S.date, startTime: S.startTime, endTime: S.endTime, breakMinutes: S.breakMinutes })
+    .from(S)
+    .leftJoin(W, and(eq(W.establishmentId, S.establishmentId), eq(W.weekStart, mondayOf(day))))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        eq(S.employeeId, employeeId),
+        eq(S.date, day),
+        expectedShift(),
+        ...(published ? [publishedToEmployee(), not(awayAtStart())] : []),
+      ),
+    );
 }
 
 /** Le salarié a-t-il un shift (prêt) dans cet établissement le jour de service de `now` ou la veille (nuit) ? */
@@ -319,4 +370,15 @@ export function parisInstant(day: string, hhmm: string, dst?: "ete" | "hiver"): 
       `Heure ambiguë : cette nuit-là, ${hhmm} a lieu deux fois (changement d'heure). Précisez « avant » ou « après » le changement.`,
     );
   return c.length === 2 && dst === "hiver" ? c[1]! : c[0]!;
+}
+
+/** L'heure dite convient-elle à une période restée ouverte ? Celle du midi ne répond pas à l'oubli du soir (tour 177). */
+export function fitsMissingOut(day: string, hhmm: string, sessions: readonly ClockSession[]): boolean {
+  return sessions.some((s, i) => {
+    if (s.end) return false;
+    const at = parisCandidates(forgottenDate(day, hhmm, "out", [{ kind: "in", at: s.start }]), hhmm)[0];
+    if (!at) return false;
+    const next = sessions[i + 1];
+    return at > s.start && at.getTime() - s.start.getTime() <= NIGHT_SERVICE_MAX_MS && (!next || at < next.start);
+  });
 }

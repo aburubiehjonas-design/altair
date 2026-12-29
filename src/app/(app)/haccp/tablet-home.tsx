@@ -137,7 +137,12 @@ export async function TabletHome({
       <RecallBanner alerts={recalls} query={q} large />
       {/* Compte neuf (HACCP-002) : « Pour démarrer » au lieu de « Tout est à jour ». Téléphone (HACCP-001) : l'essentiel d'abord. */}
       {showStarter ? (
-        <StarterCard facts={starter} query={q} canManage={hasPermission(ctx, "haccp.manage")} />
+        <StarterCard
+          facts={starter}
+          query={q}
+          canManage={hasPermission(ctx, "haccp.manage")}
+          canRecord={hasPermission(ctx, "haccp.record")}
+        />
       ) : (
         <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
       )}

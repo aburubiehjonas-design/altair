@@ -54,7 +54,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "planning",
     label: "Planning",
     description:
-      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, départ ou reprise indiqués par un salarié, pointage ou bande d'heures corrigés par votre responsable, planning jamais reçu par un salarié, salarié qui change de restaurant.",
+      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, départ ou reprise indiqués par un salarié, pointage ou bande d'heures corrigés par votre responsable, heures validées sous vos pointages ou absence constatée, planning jamais reçu par un salarié, salarié qui change de restaurant.",
     kinds: [
       "planning",
       "oubli_pointage",
@@ -65,6 +65,7 @@ export const CATEGORIES: readonly Category[] = [
       "planning_non_prevenu",
       "pointage_corrige",
       "heures_corrigees",
+      "heures_reduites",
       "changement_restaurant",
       "salarie_mute",
     ],
@@ -432,10 +433,11 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant, e-mail ou accès changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée, archive complète téléchargée, accès de direction donné ou retiré. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant, e-mail ou code de connexion change, et pour ce qui concerne le propriétaire, l'e-mail part toujours.",
+      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant, e-mail ou accès changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée, archive complète téléchargée, accès de direction donné ou retiré. Pour les responsables : accès d'un salarié sorti, tablette ou téléphone arrêté, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant, e-mail ou code de connexion change, et pour ce qui concerne le propriétaire, l'e-mail part toujours.",
     kinds: [
       "connexion_nouvel_appareil",
       "appareil_relie",
+      "appareil_arrete",
       "boite_envoi_changee",
       "essais_mot_de_passe",
       "journal_altere",

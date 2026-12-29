@@ -22,6 +22,7 @@ import {
   costPct,
 } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
+import { tellHoursCut } from "@/lib/services/team/alertes-salarie";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   loadShift,
@@ -137,6 +138,7 @@ export async function validateShift(
       before,
       after: reason ? { ...row, reason } : row,
     });
+    await tellHoursCut(tx, ctx, row);
     return row!;
   });
 }
@@ -233,7 +235,8 @@ export async function validateDay(
           // Audit ChatGPT PEO-02 (v0.565) : un salarié qui a pointé ce jour-là se valide depuis l'émargement, avec ses
           // heures pointées (écart et motif), jamais « tel que prévu ».
           sql`not exists (select 1 from ${schema.clockEvents} ce where ce.organization_id = ${schema.shifts.organizationId}
-            and ce.employee_id = ${schema.shifts.employeeId} and ce.day = ${schema.shifts.date})`,
+            and ce.employee_id = ${schema.shifts.employeeId} and ce.day = ${schema.shifts.date}
+            and ce.status <> 'annule')`,
         ),
       )
       .returning({ id: schema.shifts.id });

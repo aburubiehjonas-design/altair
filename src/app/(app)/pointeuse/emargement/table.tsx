@@ -24,7 +24,7 @@ function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boole
       <p className="text-sm text-muted">
         {chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}
         {blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}
-        {byHand ? ` · ${byHand} à cocher à part (fin de pause oubliée)` : ""}
+        {byHand ? ` · ${byHand} à cocher à part (pause ou heures à vérifier)` : ""}
       </p>
       {msg && (
         <p role="status" className={`text-sm font-medium ${msg.ok ? "text-success" : "text-warning"}`}>

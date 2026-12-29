@@ -10,6 +10,7 @@ export type Draft = {
   pause: string;
   meal: boolean;
   vu?: string;
+  day?: string;
 };
 export const STATUS_CLASS: Record<EmargementStatus, string> = {
   valide: "bg-success/12 text-success",
@@ -27,10 +28,12 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const field = "h-9 rounded-lg border border-border bg-field px-2 text-sm text-fg shadow-xs";
 
 export function initialDraft(r: EmargementRow): Draft {
-  const vu = r.planned ? plannedVu(r.planned) : undefined;
+  const vu = r.planned ? plannedVu(r.planned) : undefined,
+    day = r.day;
   if (r.real)
     return {
       vu,
+      day,
       mode: "hours",
       start: r.real.start,
       end: r.real.end,
@@ -39,6 +42,7 @@ export function initialDraft(r: EmargementRow): Draft {
     };
   return {
     vu,
+    day,
     mode: "empty",
     // Départ oublié : l'arrivée pointée est gardée, il ne reste que la fin à saisir.
     start: r.clocked.in?.time ?? r.planned?.start ?? "",
@@ -49,5 +53,5 @@ export function initialDraft(r: EmargementRow): Draft {
 }
 export const draftMinutes = (d: Draft) =>
   d.mode === "hours" && TIME_RE.test(d.start) && TIME_RE.test(d.end) && d.start !== d.end
-    ? realDuration(d.start, d.end, Number(d.pause) || 0)
+    ? realDuration(d.start, d.end, Number(d.pause) || 0, d.day)
     : null;

@@ -23,6 +23,8 @@ describe("HACCP-002 : Pour démarrer", () => {
     expect(stepOpen(by("frigos"), none, true)).toBe(true);
     expect(stepOpen(by("releve"), none, true)).toBe(false);
     expect(stepOpen(by("releve"), { ...none, equipment: 1 }, false)).toBe(true);
+    // C07-243 : un compte qui consulte sans saisir n'ouvre pas la page des relevés.
+    expect(stepOpen(by("releve"), { ...none, equipment: 1 }, false, false)).toBe(false);
     const done = starterSteps({ ...none, equipment: 1 }).find((x) => x.key === "frigos")!;
     expect(done.done).toBe(true);
     expect(stepOpen(done, { ...none, equipment: 1 }, true)).toBe(false);

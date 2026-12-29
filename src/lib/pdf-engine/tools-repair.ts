@@ -2,6 +2,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { keptArchive } from "./archive";
 import { runEngine, PdfEngineError } from "./exec";
 import { pdfwrite } from "./pdfwrite";
 import { parMorceaux } from "@/lib/files/par-morceaux";
@@ -156,6 +157,7 @@ export async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun
         : "Réparation impossible : aucune page lisible n'a pu être retrouvée. Le contenu est probablement perdu : redemandez le fichier à la personne qui l'a envoyé.",
     );
   }
+  await keptArchive(dir, best.path, file.path);
   const partial = await recoveryChecks(dir, file.path, source, best, !keep);
   return {
     outputs: [{ name: `${stem(file.name)}-repare.pdf`, path: best.path, mime: PDF_MIME, checks: best.checks }],

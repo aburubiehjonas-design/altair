@@ -104,7 +104,15 @@ function Detail({
               arrivée ? Dites l&apos;heure à votre responsable.
             </p>
           )}
-          {longBreak && (
+          {c.overdue && (
+            <p className="text-base" data-kiosk-overdue-out>
+              Votre service finissait à {c.overdue.end.replace(":", " h ")} et votre départ n&apos;est pas pointé.{" "}
+              {c.overdue.restart
+                ? `Vous commencez celui de ${c.overdue.restart.replace(":", " h ")} ? Touchez « Commencer mon shift », puis dites l'heure oubliée à votre responsable.`
+                : "Vous étiez déjà parti ? Dites l'heure à votre responsable au lieu de terminer maintenant."}
+            </p>
+          )}
+          {longBreak && !c.overdue && (
             <p className="text-base" data-kiosk-long-break>
               En pause depuis {longBreak.replace(":", " h ")}. Vous avez déjà repris le travail ? Dites l&apos;heure à
               votre responsable, sinon ce temps compte en pause.
@@ -116,7 +124,7 @@ function Detail({
               disabled={busy}
               onClick={() => onChoose("in")}
               // Service de nuit encore ouvert : « Terminer » garde sa place, l'arrivée vient après.
-              className={`h-16 rounded-2xl bg-success text-lg font-semibold text-white touch-manipulation disabled:opacity-60 ${c.eve ? "order-last" : ""}`}
+              className={`h-16 rounded-2xl bg-success text-lg font-semibold text-white touch-manipulation disabled:opacity-60 ${c.eve || c.overdue?.restart ? "order-last" : ""}`}
             >
               Commencer mon shift
             </button>

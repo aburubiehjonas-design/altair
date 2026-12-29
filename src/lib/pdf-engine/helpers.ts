@@ -6,6 +6,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFObject, type PDFRef } from "pdf-lib";
+import { keptArchive, isInvoice, lostArchive } from "./archive";
 import { openFile } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { logged } from "@/lib/fallback";
@@ -101,6 +102,8 @@ export async function pdfOut(
   src: PreparedPdf | null,
   expect: Parameters<typeof checkPdf>[2] = {},
 ): Promise<Produced> {
+  // Une copie de PDF d'archivage ou de facture électronique le reste, sinon c'est dit.
+  const lost = src?.info.archive && path !== src.path && !(await keptArchive(dir, path, src.path));
   const checks = await checkPdf(dir, path, {
     sourceTextPages: src?.textPages ?? null,
     ...expect,
@@ -111,6 +114,7 @@ export async function pdfOut(
       status: "attention",
       detail: "Le document était signé : cette copie modifiée n'est plus couverte par sa signature. Gardez l'original.",
     });
+  if (lost) checks.push(lostArchive(isInvoice(src.info)));
   return { name, path, mime: PDF_MIME, checks };
 }
 
