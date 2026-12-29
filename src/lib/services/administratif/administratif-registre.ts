@@ -21,6 +21,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDays } from "@/lib/team/planning";
 import { seesAbsenceReason } from "@/lib/team/absence-privacy";
+import { lastLines } from "@/lib/services/compliance/registers-dernieres";
 import { listRegister } from "@/lib/services/compliance/registers-lecture";
 import { movedSince } from "@/lib/services/compliance/demenagement";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
@@ -225,11 +226,13 @@ export async function notedControls(organizationId: string, establishmentId: str
 
 /** Matériel facultatif retiré (C06-339), pas de gaz ou pas de hotte (C06-342) : les lignes restent au registre, sans rappel. */
 async function retiredControls(organizationId: string, establishmentId: string, dbx: DB) {
-  const rows = await dbx
-    .select({ kind: D.kind, active: sql<boolean>`bool_or(${D.archivedAt} is null)` })
-    .from(D)
-    .where(and(eq(D.organizationId, organizationId), eq(D.establishmentId, establishmentId)))
-    .groupBy(D.kind);
+  const rows = await parAffichage(dbx, ["matériel retiré", organizationId, establishmentId], async () =>
+    dbx
+      .select({ kind: D.kind, active: sql<boolean>`bool_or(${D.archivedAt} is null)` })
+      .from(D)
+      .where(and(eq(D.organizationId, organizationId), eq(D.establishmentId, establishmentId)))
+      .groupBy(D.kind),
+  );
   return [...retiredTopics(rows), ...siteTopicsOff(await siteAnswers(organizationId, establishmentId, dbx))];
 }
 
@@ -263,13 +266,11 @@ export async function registerOverdue(
       .where(
         and(
           eq(R.organizationId, organizationId),
-          eq(R.establishmentId, establishmentId),
-          inArray(R.kind, ["controle", "exercice_incendie"]),
-          isNull(R.cancelledAt),
+          // Toutes les lignes lues : au-delà de 1 000, un contrôle rare n'était plus rappelé (C06-417).
+          inArray(R.id, lastLines(organizationId, establishmentId, ["controle", "exercice_incendie"], dbx)),
         ),
       )
-      .orderBy(desc(R.performedOn), desc(R.createdAt))
-      .limit(1000),
+      .orderBy(desc(R.performedOn), desc(R.createdAt)),
   );
   const retired = await retiredControls(organizationId, establishmentId, dbx);
   return (["exercice_incendie", "controle"] as const).flatMap((kind) => {
