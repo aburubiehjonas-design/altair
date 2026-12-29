@@ -131,7 +131,7 @@ const EXACTES: Record<string, unknown> = {
   "social_posts.image": null,
   "social_posts.image_mime": null,
 };
-function valeur(s: Schema, t: string, x: Colonne, jour: string): unknown {
+function valeur(s: Schema, t: string, x: Colonne, jour: string, rang: number): unknown {
   const v = s.permises.get(`${t}.${x.c}`)?.[0];
   if (v !== undefined) return x.t.startsWith("_") ? [v] : v;
   if (x.c === "vat_rate") return "0.1";
@@ -148,7 +148,8 @@ function valeur(s: Schema, t: string, x: Colonne, jour: string): unknown {
   if (x.c === "start_time") return "09:07";
   if (/(^|_)time$|^time_(from|to)$|^(actual|resume)_(start|end)$/.test(x.c)) return "10:00";
   if (/^month(_|$)|(^|_)period$/.test(x.c)) return jour.slice(0, 7);
-  return "x";
+  // Un nom différent par ligne, comme en vrai : deux fiches « x » sortiraient dans un ordre variable.
+  return /name|label|title/.test(x.c) ? `x${rang}` : "x";
 }
 /** Une règle de forme refuse la ligne : la valeur est refaite d'après la règle. */
 function selonRegle(regle: string, ligne: Map<string, unknown>, cols: Colonne[]): boolean {
@@ -238,7 +239,7 @@ async function remplir(c: pg.PoolClient, s: Schema, org: string, est: string, jo
               );
             else if (x.vide && (!plein || CACHE.test(x.c) || x.t === "jsonb")) ligne.set(x.c, null);
             else if (x.defaut) ligne.set(x.c, undefined);
-            else ligne.set(x.c, valeur(s, t, x, quand));
+            else ligne.set(x.c, valeur(s, t, x, quand, rang));
           }
           for (let k = 0; k < 5; k++) {
             const noms = cols.filter((x) => ligne.get(x.c) !== undefined);
@@ -274,7 +275,8 @@ async function remplir(c: pg.PoolClient, s: Schema, org: string, est: string, jo
 const COPIE = (v: string) => `md5(${v}::text || 'copie')::uuid`;
 
 /** Copie toutes les lignes du restaurant, liens compris, dans un second. Rend les tables où rien n'a pu être copié. */
-async function copier(c: pg.PoolClient, s: Schema, est: string): Promise<string[]> {
+/** Toutes les lignes d'un restaurant, celles de ses fiches comprises, notées dans la table de passage `copies`. */
+async function noterLignes(c: pg.PoolClient, s: Schema, est: string): Promise<void> {
   await c.query("CREATE TEMP TABLE copies (t text, id uuid, PRIMARY KEY (t, id)) ON COMMIT DROP");
   await c.query("INSERT INTO copies VALUES ('establishments', $1)", [est]);
   for (const t of s.tables)
@@ -290,6 +292,19 @@ async function copier(c: pg.PoolClient, s: Schema, est: string): Promise<string[
       await c.query(
         `INSERT INTO copies SELECT '${k.t}', e.id FROM "${k.t}" e JOIN copies p ON p.t = '${k.r}' AND p.id = e."${k.c}" ON CONFLICT DO NOTHING`,
       );
+}
+/** Retire un restaurant et tout ce qui lui appartient. */
+async function retirer(c: pg.PoolClient, s: Schema, est: string): Promise<void> {
+  await noterLignes(c, s, est);
+  for (const { t } of await lire(c, "SELECT DISTINCT t FROM copies"))
+    await c.query(`DELETE FROM "${t}" d USING copies p WHERE p.t = $1 AND p.id = d.id`, [t]);
+  for (const t of s.tables)
+    if (!HORS.has(t) && aUnRestaurant(s, t) && !aUnId(s, t))
+      await c.query(`DELETE FROM "${t}" WHERE establishment_id = $1`, [est]);
+}
+
+async function copier(c: pg.PoolClient, s: Schema, est: string): Promise<string[]> {
+  await noterLignes(c, s, est);
   const copiees = new Set((await lire(c, "SELECT DISTINCT t FROM copies")).map((r) => r.t as string));
   const sansId = s.tables.filter(
     (t) =>
@@ -357,6 +372,7 @@ export async function dansLaBase<T>(pool: pg.Pool, geste: (c: pg.PoolClient, s: 
 }
 export const remplirRestaurant = (pool: pg.Pool, org: string, est: string, jour: string) =>
   dansLaBase(pool, (c, s) => remplir(c, s, org, est, jour));
+export const retirerRestaurant = (pool: pg.Pool, est: string) => dansLaBase(pool, (c, s) => retirer(c, s, est));
 export const copierRestaurant = (pool: pg.Pool, est: string) => dansLaBase(pool, (c, s) => copier(c, s, est));
 
 type Lecture = { nom: string; fichier: string; params: { n: string; t: string; ini: string; libre: boolean }[] };
