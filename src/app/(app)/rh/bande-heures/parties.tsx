@@ -32,6 +32,7 @@ export function Tableau({
   asOf,
   past,
   canManage,
+  cherche,
 }: {
   est: string;
   list: HourBankEmployee[];
@@ -39,9 +40,12 @@ export function Tableau({
   asOf: string;
   past: boolean;
   canManage: boolean;
+  /** Nom cherché, gardé quand on ouvre une ligne. */
+  cherche: string;
 }) {
   const yq = anneeDansLien(past, year);
-  const link = (id: string, action: string) => `/rh/bande-heures?e=${est}&salarie=${id}&action=${action}${yq}#panneau`;
+  const link = (id: string, action: string) =>
+    `/rh/bande-heures?e=${est}&salarie=${id}&action=${action}${yq}${cherche ? `&q=${encodeURIComponent(cherche)}` : ""}#panneau`;
   return (
     <div className="overflow-x-auto">
       <PhoneTable className={tableClass} data-rh-bank>

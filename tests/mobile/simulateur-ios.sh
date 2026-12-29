@@ -4,6 +4,7 @@
 # 1. L'application s'installe et démarre dans un iPhone simulé.
 # 2. Après 30 s, elle tourne toujours (pas de plantage au démarrage) et aucun rapport de plantage n'est écrit.
 # 3. Une capture de l'écran est gardée en artefact.
+# 4. Sur cette capture, rien n'est posé entre l'heure et la page (haut-ecran.mjs).
 set -euo pipefail
 CODE="$1"; APP="$2"; BUNDLE="fr.ajm.altair.$CODE"
 OUT="${RUNNER_TEMP:-/tmp}/simulateur-$CODE"; mkdir -p "$OUT"
@@ -41,4 +42,8 @@ if [[ -n "$CRASH" ]]; then
   echo "✗ rapport de plantage : $(basename "$CRASH")"; exit 1
 fi
 echo "✓ aucun plantage"
+# 4. Rien de superflu en haut : ni bande beige, ni trait ou bandeau sous l'heure (demande de Jonas, 29/12/2026).
+if [[ -s "$OUT/ecran.png" ]]; then
+  node "$(dirname "$0")/haut-ecran.mjs" "$OUT/ecran.png" "$(dirname "$0")/../../mobile/build/$CODE" "iPhone ($CODE)" 3
+fi
 xcrun simctl shutdown "$UDID" || true

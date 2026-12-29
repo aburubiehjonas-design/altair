@@ -12,10 +12,12 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { isUuid, loadEmployeeFor, SpaceError } from "@/lib/services/team/employee-commun";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { leaveUnit } from "@/lib/services/team/rh-suivi-lectures";
 import { setAbsence } from "@/lib/services/team/planning-absences";
 import { absenceAlreadyTold, opensMySpace } from "@/lib/services/team/planning-notices";
 import { SICK_NOTE_KINDS, coveredBy, leftToPost, sickDatesText, type SickDates } from "@/lib/team/arrets";
 import type { PlannedShift } from "@/lib/team/absence-overlap";
+import { cpCounted } from "@/lib/team/leave";
 import { addDays } from "@/lib/team/planning";
 
 type Reader = Pick<DB, "select">;
@@ -34,6 +36,29 @@ export type SentSickNote = {
   posted: boolean;
   left: SickDates | null;
 };
+
+type PaidDay = { date: string; part: string };
+/** Congés payés encore posés pendant un arrêt pas encore au planning : la loi les garde au salarié (tour 214). */
+async function paidLeaveDuring(
+  organizationId: string,
+  employeeId: string,
+  d: SickDates | null,
+  dbx: Reader,
+): Promise<PaidDay[]> {
+  if (!d) return [];
+  return dbx
+    .select({ date: A.date, part: A.part })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.employeeId, employeeId),
+        eq(A.kind, "conge_paye"),
+        gte(A.date, d.from),
+        lte(A.date, d.to),
+      ),
+    );
+}
 
 const within = (date: string, d: SickDates) => date >= d.from && date <= d.to;
 
@@ -144,7 +169,13 @@ export async function mySickNotes(ctx: AccessContext, me: { id: string }, dbx: D
       ),
     );
   const seen = new Set(opened.map((x) => x.id));
-  return notes.map((n) => ({ ...n, seen: seen.has(n.fileId) }));
+  return Promise.all(
+    notes.map(async (n) => ({
+      ...n,
+      seen: seen.has(n.fileId),
+      paidDays: n.posted ? [] : await paidLeaveDuring(ctx.organizationId, me.id, n.dates, dbx),
+    })),
+  );
 }
 
 /** Services prévus pendant ces dates, publiés ou non. */
@@ -189,7 +220,14 @@ export async function sickNotesToPost(ctx: AccessContext, employeeId: string, db
       .flatMap((n) =>
         n.dates && !n.posted ? [{ fileId: n.fileId, title: n.title, dates: n.dates, left: n.left }] : [],
       )
-      .map(async (n) => ({ ...n, shifts: await shiftsToCover(ctx.organizationId, e, n.dates, dbx) })),
+      .map(async (n) => {
+        const paid = await paidLeaveDuring(ctx.organizationId, e.id, n.dates, dbx);
+        return {
+          ...n,
+          shifts: await shiftsToCover(ctx.organizationId, e, n.dates, dbx),
+          leaveBack: paid.length ? cpCounted(paid, await leaveUnit(ctx, e.establishmentId, dbx)).toString() : "0",
+        };
+      }),
   );
 }
 

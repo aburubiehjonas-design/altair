@@ -64,6 +64,8 @@ const NO_PERMISSION: Record<string, string> = {
     "étapes internes de la lecture Pennylane, lancées par runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
   "pennylane-societe.ts":
     "interne : bien du registre rendu à sa facture à la fin de runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
+  "pennylane-reprise.ts":
+    "interne : choix d'avant la déconnexion remis par runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
   "maintenance-repairs-commun.ts":
     "interne : passage de la panne en réparation, dans la transaction d'un devis (maintenance-devis), qui vérifie maintenance.manage ou maintenance.approve",
   "pennylane-write.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
@@ -121,6 +123,9 @@ const NO_PERMISSION: Record<string, string> = {
   "ape-refresh.ts":
     "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
+  "mineur-tard.ts": "tâche planifiée du serveur (alerte du soir, moins de 18 ans), aucune personne derrière",
+  "rappel-service.ts":
+    "tâche planifiée du serveur (rappel avant service demandé par le salarié), aucune personne derrière",
   "missed-out.ts": "tâche planifiée du serveur (rappel de départ oublié), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
   "pennylane-changes.ts":

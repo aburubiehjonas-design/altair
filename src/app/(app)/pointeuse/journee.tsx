@@ -6,6 +6,7 @@ import {
   CLOCK_STATE_LABEL,
   fmtMinutes,
   lateLabel,
+  MISSING_OUT,
   parisHHMM,
   repeatedPending,
   type ClockKind,
@@ -21,6 +22,7 @@ const STATE_TONE = { absent: "neutral", present: "success", pause: "warning", pa
 
 /** Présent, en pause, parti ; en retard si l'heure de début est dépassée. */
 function Etat({ r, day, today }: { r: Ligne; day: string; today: string }) {
+  if (r.forgotOut) return <Badge tone="warning">{MISSING_OUT}</Badge>;
   // Un jour passé, personne n'est « pas encore arrivé ».
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];

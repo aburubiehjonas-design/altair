@@ -534,6 +534,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
             and x.status <> 'annule' and x.created_at >= ${N}.created_at) end`,
   },
   {
+    // Le jour du service est passé, ou il a pointé son arrivée : le rappel ne sert plus.
+    kinds: ["rappel_service"],
+    open: sql`select 1 where substring(${HREF} from 'date=([0-9-]{10})')::date >= (now() at time zone 'Europe/Paris')::date
+      and not exists (select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
+        where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
+          and x.status <> 'annule' and x.day::text = substring(${HREF} from 'date=([0-9-]{10})'))`,
+  },
+  {
     // Départ pointé ou ajouté par le responsable depuis, ou service trop ancien pour s'en occuper encore.
     kinds: ["depart_oublie"],
     open: sql`select 1 where ${N}.created_at > now() - interval '2 days' and not exists (
@@ -542,8 +550,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
   },
   // Heure dite par le salarié (tours 125 et 135) : pointage ajouté ce jour-là, ou plus rien à compléter.
-  { kinds: ["depart_indique"], open: toldStillMissing("in", "out") },
+  { kinds: ["depart_indique", "mineur_tard"], open: toldStillMissing("in", "out") },
   { kinds: ["reprise_indiquee"], open: toldStillMissing("break_start", "break_end") },
+  {
+    // Report du matin repris par quelqu'un ou coupé depuis (tour 29) : plus rien à faire.
+    kinds: ["report_pointages_arrete"],
+    open: sql`select 1 from ${schema.clockQrSettings} x where x.organization_id = ${N}.organization_id and x.auto_apply
+      and ${HREF} like '%e=' || x.establishment_id::text || '%' and not exists (select 1 from ${schema.auditLog} a
+        where a.organization_id = x.organization_id and a.entity_type = 'establishment'
+          and a.entity_id = x.establishment_id::text and a.action = 'clock.auto_report' and a.created_at > ${N}.created_at)`,
+  },
 ];
 
 /**

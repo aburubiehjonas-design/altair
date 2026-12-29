@@ -846,6 +846,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [
       "parti en plein service",
+      "part en plein service",
       "partie en plein service",
       "quitté son poste",
       "parti sans prévenir",
@@ -4056,6 +4057,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "horaire a changé",
       "a changé mon planning",
       "a changé mes horaires",
+      "a changé mon horaire",
     ],
     text: "Seul votre responsable change le planning. En haut de la page, « Horaires modifiés » dit quels jours ont bougé. Vous ne pouvez pas ce jour-là ? Dites-le-lui tout de suite.",
     guide: "voir-mon-planning",

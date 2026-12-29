@@ -558,6 +558,19 @@ export function stillWorking(sessions: ClockSession[], shifts: PlannedShift[], d
 }
 
 /**
+ * Départ oublié sur une journée passée (tour 28) : le dernier pointage est une arrivée ou une pause, et plus personne n'est au travail.
+ * Ces salariés restaient « Présent » sur la feuille des jours suivants. `events` : pointages valables, ceux à accepter compris.
+ */
+export function forgotOut(events: ClockEventLite[], shifts: PlannedShift[], day: string, now: Date): boolean {
+  const state = stateAfter(events.at(-1)?.kind ?? null);
+  return (
+    (state === "present" || state === "pause") &&
+    day < serviceDay(now) &&
+    !stillWorking(buildSessions(events).sessions, shifts, day, now)
+  );
+}
+
+/**
  * Journée de service d'un pointage (RH-05, v0.542). La coupure de 5 h ne suffit pas aux services de nuit :
  * - une période ouverte la veille (arrivée sans départ depuis moins de 16 h) reçoit la pause ou le départ, quelle que soit
  *   l'heure (bar qui ferme à 6 h) ; c'est aussi l'état que la borne affiche ;

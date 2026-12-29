@@ -107,6 +107,7 @@ export const NIGHT_OK = new Set([
   "acces_direction",
   "archive_telechargee",
   "oubli_pointage",
+  "mineur_tard",
   "commande_a_valider",
   "resume_groupe",
   "xiaohongshu_publier",
@@ -116,6 +117,8 @@ export const NIGHT_OK = new Set([
 
 /** Réglage « Pendant mes congés, seulement les urgences ». */
 export const LEAVE_PREF = "conges";
+/** Réglage « Me rappeler mes services » (tour 217) : coupé d'origine, la personne le choisit. */
+export const SHIFT_PREF = "rappel_service";
 /** Sujets du travail de l'équipe, qu'un collègue présent peut traiter. Ce qui concerne la personne elle-même arrive toujours. */
 const TEAM_WORK = new Set([
   "hygiene",
@@ -155,6 +158,8 @@ const TEAM_KINDS = new Set([
   "fiche_completee",
   "transport_depose",
   "oubli_pointage",
+  "mineur_tard",
+  "report_pointages_arrete",
   "depart_indique",
   "reprise_indiquee",
   "commande_a_valider",

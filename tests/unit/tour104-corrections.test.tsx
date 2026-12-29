@@ -10,7 +10,7 @@ vi.mock("@/app/(app)/scope-data", () => ({
   loadScope: async () => ({ establishments: [{ id: "e1", name: "Un" }], establishmentIds: ["e1"], selection: "e1" }),
 }));
 vi.mock("@/lib/services/purchasing/stock", () => ({
-  listItems: async () => [],
+  countItems: async () => 0,
   listInventories: async () =>
     ["2026-12-20", "2026-11-30"].map((countDate, i) => ({
       inv: { id: `i${i}`, establishmentId: "e1", countDate, label: null, status: "validated", totalValue: "10" },

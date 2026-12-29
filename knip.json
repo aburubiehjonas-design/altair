@@ -6,6 +6,7 @@
     "loadtest/**/*.{ts,mjs}",
     "deploy/render-check.js",
     "tests/e2e/*.mjs",
+    "tests/mobile/*.mjs",
     "tests/e2e/parcours/*.mjs",
     "mobile/scripts/*.mjs",
     "public/sw.js",
