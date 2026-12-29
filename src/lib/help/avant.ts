@@ -149,7 +149,7 @@ export const BEFORE_ACTING: readonly Before[] = [
     guide: "envoyer-une-newsletter",
   },
   {
-    asks: [/ (?:releve|temperature) /, / (?:modifi\w*|corrig\w*|chang\w*|annul\w*|faux) /, SEE],
+    asks: [/ (?:releve|temperature) /, / (?:modifi\w*|corrig\w*|chang\w*|annul\w*|faux?) /, SEE],
     text: "Oui. Un relevé ne s'efface jamais : le faux reste visible, marqué « Annulé », avec votre raison. C'est normal, et c'est ce qu'un contrôleur attend.",
     guide: "annuler-un-releve-faux",
   },
@@ -228,7 +228,7 @@ export const BEFORE_ACTING: readonly Before[] = [
     guide: "savoir-qui-a-fait-un-changement",
   },
   {
-    asks: [/ (?:m entrainer|entrainement|essai|tester) /, / (?:compte|envoy\w*|rien|risque|faux|vrai) /],
+    asks: [/ (?:m entrainer|entrainement|essai|tester) /, / (?:compte|envoy\w*|rien|risque|faux?|vrai) /],
     text: NO_TRIAL,
   },
   {
@@ -318,7 +318,7 @@ export function beforeActing(written: string, list: readonly Before[] = BEFORE_A
 
 /** Mots d'une question qui montre l'écran du doigt : aucun ne dit de quoi on parle. */
 const POINTING =
-  /^(?:|ca|cela|c|est|ce|cet|cette|ci|la|le|il|elle|on|que|qu|quoi|pourquoi|veu[tl]?|veulent|dire|signifie|comprend|comprendre|je|j|ai|ne|n|pas|et|mais|bonjour|svp|exactement|truc|machin|chose|mot|terme|message|notification|notif|mail|email|e|alerte|recu|rouge|affiche|ecrit)$/;
+  /^(?:|ca|cela|c|est|ce|cet|cette|ci|la|le|il|elle|on|que|qu|quoi|pourquoi|veu[tl]?|veulent|dire|signifie|comprend|comprendre|je|j|ai|ne|n|pas|et|mais?|bonjour|svp|exactement|truc|machin|chose|mot|terme|message|notification|notif|mail|email|e|alerte|recu|rouge|affiche|ecrit)$/;
 const MEANS = / (?:(?:veu[tl]?|veulent) dire|signifie|c est quoi|comprend pas c\w*|pourquoi (?:j ai recu|je recoi)) /;
 
 /** « Ça veut dire quoi ? », « que veut dire ce message ? » : rien à chercher, l'aide demande le mot au lieu de deviner (tour 222). */

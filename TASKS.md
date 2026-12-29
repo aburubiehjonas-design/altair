@@ -7,6 +7,8 @@
 - [x] v0.3475.0 (audit 360°, chantier 11, tour 162) : bande de l'heure claire dans les applis Android 15, même téléphone en mode sombre (C11-200).
 - [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] v0.3461.0 (audit 360°, chantier 11, tours 161 et 162) : haut de l'écran des 5 applis lu sur l'iPhone et l'Android simulés, aucune bande beige, trait ou bandeau.
+- [x] v0.3476.0 (29/12/2026) : aide, tours 245 à 247 : une personne qui a le menu du responsable et un patron reçoit la réponse du salarié, mots jamais reconnus corrigés, guide de l'arrêt maladie reçu.
+- [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 - [x] **v0.3431.0** (29/12/2026) : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
 - [x] v0.3460.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 261 à 263. PDF déposés lus comme on les voit : montants dans le bon ordre (C06-472), échéance au-dessus de sa date (C06-473), restaurant jamais son propre réparateur (C06-474), prochaine visite (C06-475), « non conforme » dans un tableau (C06-476), totaux en ligne sous leurs titres (C06-477).

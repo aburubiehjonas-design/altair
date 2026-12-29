@@ -17,9 +17,25 @@ export const PAYS_BY_TRANSFER =
 /** Nouveautés 0.3400 à 0.3417 : questions simples, rangées ici pour ne pas alourdir `index.ts` (tour 240). */
 const NOUVEAUTES: readonly Answer[] = [
   {
+    // L1242-13 : un CDD se remet dans les deux jours ouvrables ; sans écrit, il devient un CDI (L1242-12).
     words: [],
     when: (asked) =>
-      / (?:site|altair|application|appli) (?:est |a l air )?(?:en panne|plante|plantee?|bloquee?|hors service|mort|morte|casse|cassee) /.test(
+      STAFF.test(asked) && / (?:sans?|pas de|jamais? (?:eu|signe)(?: de| son)?|n a pas) contrat /.test(asked),
+    unless: ["modèle", "imprimer"],
+    gerant: true,
+    text: "Faites-le écrire et signer aujourd'hui. Un CDD se remet dans les 2 jours ouvrables : sans écrit, il devient un CDI. Un temps partiel et un apprentissage s'écrivent toujours. Vérifiez aussi que la DPAE est partie.",
+    guide: "faire-signer-un-contrat",
+  },
+  {
+    words: [],
+    when: (asked) => / allergique .*(?:gant|latex) /.test(asked) && !/ (?:client|cliente|table) /.test(asked),
+    gerant: true,
+    text: "Donnez des gants sans latex, en nitrile par exemple, et rangez les autres. Proposez une visite à la médecine du travail. Gorge qui gonfle ou souffle court ? Appelez le 15.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:site|altair|application|appli) (?:est |a l air )?(?:en panne|plante|plantee?|bloquee?|hors? service|mort|morte|casse|cassee) /.test(
         asked,
       ),
     text: "Vérifiez d'abord le Wi-Fi ou la 4G : un autre site s'ouvre ? Fermez ALTAIR puis rouvrez-le. Toujours rien ? Écrivez depuis altair.paris/assistance. En attendant, notez les températures et les heures sur papier.",
@@ -39,7 +55,7 @@ const NOUVEAUTES: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:date de naissance|annee de naissance) /.test(asked) &&
-      / (?:refuse\w*|marche|passe|accepte|erreur|faux|fau|fausse|impossible|rouge) /.test(asked),
+      / (?:refuse\w*|marche|passe|accepte|erreur|faux?|fausse|impossible|rouge) /.test(asked),
     text: "La date tapée n'est pas possible : regardez l'année, un chiffre est souvent de travers, comme 2091 au lieu de 1991. Corrigez-la sous la case, puis enregistrez.",
   },
   {
@@ -53,7 +69,7 @@ const NOUVEAUTES: readonly Answer[] = [
   },
   {
     words: [],
-    when: (asked) => / meteo /.test(asked) && / (?:fausse|fau|faux|trompe\w*|erreur|mauvaise|juste) /.test(asked),
+    when: (asked) => / meteo /.test(asked) && / (?:fausse|faux?|trompe\w*|erreur|mauvaise|juste) /.test(asked),
     gerant: true,
     text: "ALTAIR affiche une prévision publique, relue une fois par jour : elle peut se tromper. Vérifiez aussi l'adresse du restaurant, car la météo est celle de votre ville. Elle ne change aucun chiffre déjà enregistré.",
   },
@@ -61,7 +77,7 @@ const NOUVEAUTES: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / code postal /.test(asked) &&
-      / (?:refuse\w*|marche|accepte|faux|fau|erreur|incomplet|etranger|belgique|suisse|passe) /.test(asked),
+      / (?:refuse\w*|marche|accepte|faux?|erreur|incomplet|etranger|belgique|suisse|passe) /.test(asked),
     text: "En France, un code postal a 5 chiffres : il manque souvent le 0 du début, comme 01000. Une adresse à l'étranger ? Écrivez la lettre du pays devant, par exemple B-1050 pour la Belgique ou CH-1200 pour la Suisse.",
   },
   {
@@ -86,13 +102,28 @@ const BLOW =
   / (?:me|m a|m ont) (?:.* )?(?:mis?|mise|met|mettent|donne|colle|foutu|fout|flanque) (?:.* )?(?:main (?:aux?|sur le|sur la|entre le) (?:fesse|cul|sein|cuisse|poitrine)|coup de (?:poing|pied|tete|coude|couteau)|gifle|claque|baffe)\w* /;
 /** « Il m'a touché un mot », « tapé le planning », « tapé dans la voiture » : personne n'a été frappé. */
 const HARMLESS =
-  / (?:touche\w*|frappe\w*|tape\w*|cogne\w*) (?:un mot|deux mot|un message|un mail|mon|le (?!bra|dos|visage|ventre|fesse|sein)|la (?!tete|main|cuisse|poitrine|joue|figure)|l (?!epaule|oeil)|dan l oeil|dan (?:la|le|ma|notre) (?:voiture|camion|scooter|velo|porte|mur))/;
+  / (?:touche\w*|frappe\w*|tape\w*|cogne\w*) (?:un mot|deux? mot|un message|un mail|mon|le (?!bra|dos|visage|ventre|fesse|sein)|la (?!tete|main|cuisse|poitrine|joue|figure)|l (?!epaule|oeil)|dan l oeil|sur les nerf|sur le systeme|dan (?:la|le|ma|notre) (?:voiture|camion|scooter|velo|porte|mur))/;
 
 /** Des coups ou des gestes déplacés subis par la personne qui écrit, responsable ou salarié (tour 241). */
 const hitOrGroped = (asked: string) => BLOW.test(asked) || (ACT.test(asked) && !HARMLESS.test(asked));
 
 /** Du côté du responsable. */
+/** Une personne de l'équipe est frappée ou touchée (relecture de la PR 3006). */
+const TEAM =
+  "(?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|plongeuse|apprenti|apprentie|barman|equipe)";
+const TEAM_HIT = new RegExp(
+  ` (?:frappe|frappee|tape|tapee|gifle|giflee|agresse|agressee|cogne|pelote|embrasse) (?:sur )?(?:ma|mon|mes|un|une|le|la|l|notre|nos) ${TEAM} | (?:main (?:aux?|sur les?|sur la)|coup de (?:poing|pied|tete|couteau)|gifle|claque) (?:.* )?(?:a|de) (?:ma|mon|un|une|la|l|notre) ${TEAM} | ${TEAM} (?:.* )?(?:ete |s est fait )(?:frappe|frappee|agresse|agressee|gifle|giflee|tape dessu|taper dessu|agresser|frapper) `,
+);
+
 export const GRAVES: readonly Answer[] = [
+  {
+    // Le choc compte aussi : accident du travail, déclaré sous 48 heures (R441-3).
+    words: [],
+    when: (asked) => TEAM_HIT.test(asked),
+    gerant: true,
+    text: "Mettez la personne à l'abri et ne la laissez pas seule. En danger, appelez le 17 ; blessée, le 15. Notez les témoins et gardez les images. Déclarez l'accident du travail sous 48 heures, même pour un choc, et aidez-la à porter plainte.",
+    guide: "declarer-un-accident-du-travail",
+  },
   {
     words: [],
     when: hitOrGroped,
@@ -260,6 +291,22 @@ export const GRAVES: readonly Answer[] = [
   },
 ];
 
+/**
+ * Tour 247 : un chef de cuisine ou un responsable de salle a l'espace du responsable, mais il a aussi un patron. L'aide lui
+ * répondait comme à l'employeur : « jusqu'à 45 000 € d'amende » à celui qu'on paie au noir. « Mon chef boit » reste une phrase
+ * de gérant : il parle de son cuisinier. Il faut « mon patron », ou quelque chose fait à la personne qui écrit.
+ */
+export const asEmployee = (asked: string): boolean =>
+  / (?:mon|ma) (?:patron|patronne|employeur) /.test(asked) ||
+  / (?:mon|ma) (?:chef|cheffe|responsable|directeur|directrice|gerant|gerante) (?:ne |n )?(?:me |m |veu\w* (?:que je|me|pas me) |li[st]? me |garde me )/.test(
+    asked,
+  ) ||
+  / (?:j ai ete|je sui|on m a) (?:vire|viree|licencie|licenciee|renvoye|renvoyee) /.test(asked) ||
+  / je sui enceinte /.test(asked) ||
+  / je (?:veu\w*|peu\w*|voudrai) (?:aller|saisir) (?:aux?|les?) prud/.test(asked) ||
+  / mes heures? (?:sup\w* )?(?:sont|ne sont|son) (?:pas|jamais?) (?:paye|compte)\w* /.test(asked) ||
+  / je (?:veu\w*|voudrai|vai) demissionner /.test(asked);
+
 /** Du côté du salarié : jamais seulement « parlez à votre responsable » quand c'est lui le problème. */
 export const MES_GRAVES: readonly Answer[] = [
   {
@@ -283,7 +330,7 @@ export const MES_GRAVES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:signe|signature) .*(?:par erreur|trop vite|san lire|sans lire|regrette) /.test(asked) ||
+      / (?:signe|signature) .*(?:par erreur|trop vite|san lire|sans? lire|regrette) /.test(asked) ||
       / regrette .*sign/.test(asked),
     text: "Une signature ne s'efface pas dans Mon espace. Écrivez tout de suite à votre responsable ce qui ne va pas : il peut refaire le papier. Gardez une copie. Un contrat ou une démission ? L'inspection du travail vous renseigne gratuitement.",
     guide: "signer-un-document",
