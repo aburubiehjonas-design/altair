@@ -24,7 +24,7 @@ import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { contactDirectory } from "@/lib/services/administratif/administratif-annuaire";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
-import { formerCompanyNames } from "@/lib/services/compliance/maintenance-contacts";
+import { formerCompanyNames, retiredCompanies } from "@/lib/services/compliance/maintenance-contacts";
 import { costLines } from "@/lib/services/compliance/maintenance-couts";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { amountText } from "@/lib/services/compliance/maintenance-repairs-commun";
@@ -237,12 +237,20 @@ async function societe(e: Echange, sites: Site[], t: string, quoi: DemandeRepara
   if (quoi === "numero") {
     const brut = [...annuaire, ...materiel].find((x) => elle(x) && x.phone)?.phone ?? null;
     const tel = formatPhone(brut) ?? brut;
+    // Retirée partout où l'on regarde : son numéro vient alors d'une fiche d'équipement (C06-414).
+    const retraits = annuaire.some(elle) ? [] : await Promise.all(ici.map((id) => retiredCompanies(org, id, db)));
+    const retiree = retraits
+      .flatMap((m) => m.get(cle) ?? [])
+      .sort()
+      .at(-1);
     return {
       titre: nom,
       texte: tel ? `${nom} : ${tel}.` : `${nom} : son numéro n'est pas noté dans ALTAIR.`,
       certitude: tel ? "sure" : "absente",
       ...(tel
-        ? {}
+        ? retiree
+          ? { aSavoir: [`Retiré de l'annuaire le ${fr(retiree)} : vérifiez qu'il vient encore.`] }
+          : {}
         : { aSavoir: ["Il s'écrit dans l'annuaire, ou sur la fiche de l'équipement suivi par cette société."] }),
       ...(hasPermission(ctx, "compliance.view") ? { liens: [ANNUAIRE] } : {}),
     };

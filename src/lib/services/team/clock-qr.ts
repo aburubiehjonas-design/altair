@@ -3,8 +3,9 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type ClockKind, longBreakSince, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
+import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { type ClockKind, longBreakSince, stateAfter, parisHHMM } from "@/lib/team/clock";
+import { punchChoices } from "@/lib/team/missed-out";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -15,7 +16,8 @@ import {
   ClockError,
   myEmployeeFor,
   dayEvents,
-  punchDay,
+  dayShiftsOf,
+  punchMoment,
   kindSchema,
   record,
 } from "@/lib/services/team/clock-commun";
@@ -31,7 +33,8 @@ const qrSign = (secret: string, establishmentId: string, w: number) =>
   createHmac("sha256", secret).update(`altair-clock:${establishmentId}:${w}`).digest("base64url").slice(0, 22);
 
 export async function getQrEnabled(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.kiosk");
+  // La borne le lit, et la personne qui règle la borne sans l'ouvrir elle-même (C07-243 : sa page tombait en erreur).
+  if (!hasPermission(ctx, "clock.manage")) assertPermission(ctx, "clock.kiosk");
   await requireEstablishment(ctx, establishmentId, dbx);
   return (await qrSettings(ctx.organizationId, establishmentId, dbx))?.enabled ?? false;
 }
@@ -156,7 +159,7 @@ export async function qrPunchInfo(
   dbx: DB = defaultDb,
 ) {
   const { e, establishmentName } = await qrContext(ctx, establishmentId, token, now, dbx);
-  const day = await punchDay(ctx, establishmentId, e.id, now, null, dbx);
+  const { day, opener } = await punchMoment(ctx, establishmentId, e.id, now, null, dbx);
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const lastEvent = mine[mine.length - 1];
   const last = (lastEvent?.kind ?? null) as ClockKind | null;
@@ -164,7 +167,13 @@ export async function qrPunchInfo(
     establishmentName,
     firstName: e.firstName,
     state: stateAfter(last),
-    ...phoneNext(last, day, now),
+    ...punchChoices(
+      last && lastEvent ? { kind: last, at: lastEvent.at } : null,
+      day,
+      now,
+      await dayShiftsOf(ctx, establishmentId, e.id, day, dbx, true),
+      opener,
+    ),
     since: lastEvent ? parisHHMM(lastEvent.at) : null,
     longBreak: last && lastEvent ? longBreakSince({ kind: last, at: lastEvent.at }, now) : null,
   };

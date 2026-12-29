@@ -3,7 +3,9 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireOwnEstablishment } from "@/lib/services/core/scope";
+import { fitsMissingOut } from "@/lib/services/team/clock-commun";
 import { toldOuts, type ToldKind } from "@/lib/services/team/tell-missing-out";
+import { missedOutShift } from "@/lib/team/missed-out";
 import { realWorkedMinutes } from "@/lib/team/planning";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import {
@@ -13,6 +15,7 @@ import {
   parisHHMM,
   workedMinutes,
   type ClockKind,
+  type ClockSession,
 } from "@/lib/team/clock";
 import { addDays } from "@/lib/team/planning";
 
@@ -90,17 +93,24 @@ export async function myClockDays(
   const several = new Set(rows.map((r) => r.est)).size > 1;
   const groups = new Map<string, typeof rows>();
   for (const r of rows) groups.set(`${r.day}|${r.est}`, [...(groups.get(`${r.day}|${r.est}`) ?? []), r]);
+  const openDays = new Map<string, ClockSession[]>();
   const days = [...groups.values()]
     .map((ev) => {
       const valid = ev.filter((x) => x.status !== "annule");
       const { sessions, issues } = buildSessions(valid.map((x) => ({ kind: x.kind as ClockKind, at: x.at })));
+      openDays.set(`${ev[0]!.day}|${ev[0]!.est}`, sessions);
       const last = sessions.at(-1);
-      const running = !!last && !last.end && now.getTime() - last.start.getTime() < NIGHT_SERVICE_MAX_MS;
+      const planned = shifts.filter((x) => x.date === ev[0]!.day && x.establishmentId === ev[0]!.est);
+      // Service fini depuis une heure : le rappel « dites l'heure dans Mes heures » est parti, elle se dit donc ici (tour 177).
+      const running =
+        !!last &&
+        !last.end &&
+        now.getTime() - last.start.getTime() < NIGHT_SERVICE_MAX_MS &&
+        !missedOutShift(planned, valid.at(-1)!.at, now);
       // Période en cours : un seul départ manque, et c'est normal.
       const open = sessions.filter((x) => !x.end).length;
       const minutes = sessions.length ? workedMinutes(sessions) : null;
       // Coupure validée à moitié : la journée n'est pas encore fixée, rien n'est annoncé.
-      const planned = shifts.filter((x) => x.date === ev[0]!.day && x.establishmentId === ev[0]!.est);
       const settled = planned.length > 0 && planned.every((x) => x.validatedAt);
       const kept = planned.reduce((n, x) => n + (realWorkedMinutes(x) ?? 0), 0);
       return {
@@ -119,7 +129,8 @@ export async function myClockDays(
         waiting: valid.filter((x) => x.status === "a_valider").length,
         removed: ev.length - valid.length,
         // Heures déjà validées à la main : il n'y a plus rien à demander au salarié.
-        missingOut: !running && open === 1 && !settled,
+        // Coupure : le départ du midi se dit aussi pendant le service du soir.
+        missingOut: open - (running ? 1 : 0) === 1 && !settled,
         toldOut: null as string | null,
         missingBreakEnd: sessions.filter(missesBreakEnd).length === 1 && !settled,
         toldBreakEnd: null as string | null,
@@ -153,9 +164,10 @@ export async function myClockDays(
   ]);
   return days.map((d) => {
     const key = `${d.day}|${d.establishmentId}`;
+    const said = d.missingOut ? outs.get(key) : undefined;
     return {
       ...d,
-      toldOut: (d.missingOut && outs.get(key)) || null,
+      toldOut: said && fitsMissingOut(d.day, said, openDays.get(key)!) ? said : null,
       toldBreakEnd: (d.missingBreakEnd && returns.get(key)) || null,
     };
   });

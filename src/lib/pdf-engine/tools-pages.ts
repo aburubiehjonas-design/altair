@@ -1,4 +1,5 @@
 /** ALTAÏR PDF : fusionner, diviser, extraire, supprimer, organiser, pivoter, ajouter des pages blanches. */
+import { isInvoice, lostArchive } from "./archive";
 import { type Guide, carryGuide, emptyGuide, tagLayers, type Part, guideOf } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
 import { join } from "node:path";
@@ -58,10 +59,13 @@ export async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolR
   for (const p of pdfs) parts.push({ guide: (await guideOf(p)) ?? emptyGuide(), pages: range(p), title: stem(p.name) });
   const marked = await carryGuide(out, parts, true);
   const text = pdfs.flatMap((p) => p.textPages);
+  const output = await pdfOut(dir, out, `${stem(inputs[0]!.name)}-fusion.pdf`, null, {
+    pages: total,
+    sourceTextPages: text,
+  });
+  if (pdfs.some((p) => p.info.archive)) output.checks.push(lostArchive(pdfs.some((p) => isInvoice(p.info))));
   return {
-    outputs: [
-      await pdfOut(dir, out, `${stem(inputs[0]!.name)}-fusion.pdf`, null, { pages: total, sourceTextPages: text }),
-    ],
+    outputs: [output],
     notes: [
       `${pdfs.length} documents, ${total} pages, dans l'ordre choisi.`,
       marked

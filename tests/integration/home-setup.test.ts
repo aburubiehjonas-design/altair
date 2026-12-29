@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { eq } from "drizzle-orm";
+import { type AccessContext, type Permission, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
+import { db, pool, schema } from "@/lib/db/pool";
+import { homeTodo } from "@/lib/services/steering/home-todo";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
@@ -70,6 +73,33 @@ describe("Accueil › Mise en place", () => {
     // Le premier relevé et le planning ne sont plus « en attente ».
     expect(s!.steps.find((x) => x.key === "haccp-releve")?.waitsFor).toBeUndefined();
     expect(s!.steps.find((x) => x.key === "rh-planning")?.waitsFor).toBeUndefined();
+  });
+
+  it("droit retiré à la main : ni étape ni tâche dont la page serait refusée (C07-243)", async () => {
+    const sans = (p: Permission) => {
+      const permissions = new Set(ROLE_PERMISSIONS.director);
+      permissions.delete(p);
+      return { ...A.ctx, role: "director" as const, permissions };
+    };
+    const etapes = async (ctx: AccessContext) => (await homeSetup(ctx, ["haccp"]))!.steps.map((x) => x.key);
+    expect(await etapes(A.ctx)).toContain("haccp-releve");
+    expect(await etapes(sans("haccp.record"))).not.toContain("haccp-releve");
+
+    const [lea] = await db.select().from(schema.employees).where(eq(schema.employees.firstName, "Léa"));
+    await db.insert(schema.shifts).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: lea!.id,
+      team: "Salle",
+      date: "2026-12-15",
+      startTime: "10:00",
+      endTime: "15:00",
+      createdBy: A.userId,
+    });
+    const taches = async (ctx: AccessContext) =>
+      (await homeTodo(ctx, ["rh"], new Date("2026-12-16T10:00:00+01:00"))).tasks.map((t) => t.href.split("?")[0]);
+    expect(await taches(A.ctx)).toContain("/pointeuse/emargement");
+    expect(await taches(sans("clock.manage"))).not.toContain("/pointeuse/emargement");
   });
 
   it("seulement les modules cochés et paramétrables : un rôle sans droit de paramétrage n'a pas la carte", async () => {

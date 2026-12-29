@@ -20,6 +20,7 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { validatePasswordPolicy, insertUser, hashPassword, hashToken } from "@/lib/services/core/auth";
 import { hasMembershipOutside, assertAttachable } from "@/lib/services/account/password-reset";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { surveillerAppareils } from "@/lib/services/account/tablets-arret";
 import { tellAccessClosed } from "@/lib/services/team/depart-annonce";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
@@ -666,10 +667,12 @@ export async function setEmployeeAccessParts(
     const before = partsOfMembership(m) ?? [];
     if (m.role === want.role && same(m.permissionsAdded, want.added) && same(m.permissionsRemoved, want.removed))
       return parts;
+    const direAppareils = await surveillerAppareils(tx, ctx.organizationId, e.userId!);
     await tx
       .update(schema.memberships)
       .set({ role: want.role, permissionsAdded: want.added, permissionsRemoved: want.removed })
       .where(eq(schema.memberships.id, m.id));
+    await direAppareils();
     await direAccesChange(tx, ctx, e.userId!, before, parts);
     const [u] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, e.userId!));
     const appMails = u
@@ -780,7 +783,9 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
       assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
     if (m) {
       await tellAccessClosed(tx, ctx.organizationId, { id: e.id, userId: e.userId }, true);
+      const direAppareils = await surveillerAppareils(tx, ctx.organizationId, e.userId);
       await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
+      await direAppareils();
     }
     await closeInvites(tx, e.userId!, ctx.organizationId);
     await tx

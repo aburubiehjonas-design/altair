@@ -73,7 +73,8 @@ export function ContactDialog({
   }, []);
   const done = (r: FormState) => {
     if (r.status === "success") {
-      if (r.message) showToast(r.message);
+      // Le retrait nomme les équipements à revoir : plus long à lire.
+      if (r.message) showToast(r.message, "ok", r.message.length > 60 ? 10_000 : undefined);
       dialog.current?.close();
     }
     return r;

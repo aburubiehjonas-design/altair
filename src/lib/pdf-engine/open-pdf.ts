@@ -84,6 +84,12 @@ const budgets = new WeakMap<PDFContext, Budget>();
 const XREF = [...Buffer.from("xref")];
 /** Chiffres, blancs, « n » et « f » : tout ce que contient une table des positions. */
 const TABLE = new Set(Buffer.from("0123456789nf \t\r\n\f\0"));
+/** Blancs et séparateurs : ce qui finit un nom. */
+const NAME_ENDS = new Set(Buffer.from("\0\t\n\f\r ()<>[]{}/%"));
+const SLASH = 0x2f;
+/** « #2f » vaut « #2F », mais pdf-lib ne lit que les majuscules : il réécrivait « text#2fxml » en « text#232fxml ». */
+const upperEscapes = (name: string) =>
+  name.includes("#") ? name.replace(/#[0-9A-Fa-f]{2}/g, (h) => h.toUpperCase()) : name;
 
 /** Chaque dépassement lève une erreur ; `spent` reste dépassé, donc la reprise après erreur de pdf-lib échoue aussi. */
 function follow(r: Reader, length: number, b: Budget): void {
@@ -105,7 +111,12 @@ function follow(r: Reader, length: number, b: Budget): void {
   };
   const name = r.parseName.bind(r);
   r.parseName = () => {
-    const n = name();
+    // Pas de barre oblique : pdf-lib dira l'erreur.
+    if (bytes.peek() !== SLASH) return name();
+    bytes.next();
+    let read = "";
+    while (!bytes.done() && !NAME_ENDS.has(bytes.peek())) read += String.fromCharCode(bytes.next());
+    const n = PDFName.of(upperEscapes(read));
     if (!b.names.has(n)) {
       b.names.add(n);
       b.namesLength += n.asString().length;

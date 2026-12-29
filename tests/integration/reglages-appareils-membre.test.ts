@@ -15,6 +15,10 @@ import {
   pairTablet,
   stoppedDevicesOf,
 } from "@/lib/services/account/tablets";
+import { reglerAppareilsArretes, resumeTablet } from "@/lib/services/account/tablets-arret";
+import { offboardEmployee } from "@/lib/services/team/employee-exit";
+import { revokeEmployeeAccess, setEmployeeAccessParts } from "@/lib/services/team/employee-acces";
+import { accessForParts } from "@/lib/team/access-parts";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° du 24/12/2026, chantier 07 (Réglages), C07-026 : les tablettes ajoutées par un membre qui perd son accès.
@@ -86,6 +90,92 @@ describe("C07-026 : retirer un membre n'arrête plus une tablette sans prévenir
     expect(await stoppedDevicesOf(A.ctx, m.id)).toEqual([]);
     await updateMember(A.ctx, m.id, { role: "viewer", allEstablishments: true });
     expect(await stoppedDevicesOf(A.ctx, m.id)).toEqual(["Bar"]);
+  });
+});
+
+describe("C07-241 et 242 : le départ d'un responsable et ses appareils", () => {
+  const T = schema.tabletDevices;
+  let registre = 900;
+  const arrets = (userId: string) =>
+    db
+      .select({ title: schema.notifications.title, href: schema.notifications.href })
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, userId), eq(schema.notifications.kind, "appareil_arrete")));
+  const fiche = async (userId: string) =>
+    (
+      await db
+        .insert(schema.employees)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          userId,
+          team: "cuisine",
+          registryNumber: ++registre,
+          firstName: "Chef",
+          birthName: "Test",
+          lastName: "Test",
+        })
+        .returning()
+    )[0]!;
+
+  it("fiche sortie des effectifs : l'appareil s'arrête, les autres responsables l'apprennent et le remettent en service", async () => {
+    const m = await membre("sorti@test.local");
+    const token = await appareil(m.ctx, "Passe");
+    const collegue = await membre("collegue@test.local");
+    const e = await fiche(m.userId);
+    await db.transaction((tx) => offboardEmployee(tx, { ...A.ctx }, e));
+    expect(await loadTabletSession(token, null)).toBeNull();
+    const attendu = [{ title: "Appareil arrêté : Passe", href: `/haccp/appareils?e=${est}` }];
+    expect(await arrets(A.userId)).toEqual(attendu);
+    expect(await arrets(collegue.userId)).toEqual(attendu);
+
+    const [d] = await db.select().from(T).where(eq(T.name, "Passe"));
+    await expect(resumeTablet({ ...collegue.ctx, role: "staff" }, d!.id)).rejects.toThrow();
+    await resumeTablet(collegue.ctx, d!.id);
+    // Même liaison : aucun code à taper sur l'appareil.
+    expect(await loadTabletSession(token, null)).not.toBeNull();
+    const aLire = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "appareil_arrete"))).filter(
+        (n) => !n.readAt,
+      ).length;
+    // « Cuisine » et « Bar » des essais plus haut sont encore arrêtés sur cette page : l'alerte reste.
+    await reglerAppareilsArretes(A.ctx, d!.id);
+    expect(await aLire()).toBe(2);
+    for (const t of await listTablets(A.ctx)) if (t.stopped) await resumeTablet(A.ctx, t.id);
+    await reglerAppareilsArretes(A.ctx, d!.id);
+    expect(await aLire()).toBe(0);
+    // Un second responsable touche le bouton d'une page restée ouverte : l'appareil garde son nouveau responsable.
+    await resumeTablet(A.ctx, d!.id);
+    expect((await db.select().from(T).where(eq(T.id, d!.id)))[0]!.createdBy).toBe(collegue.userId);
+  });
+
+  it("appareil retiré ou jamais relié : « Remettre en service » ne le rouvre pas", async () => {
+    const m = await membre("retire@test.local");
+    const { id } = await createTablet(m.ctx, { establishmentId: est, mode: "haccp", name: "Sans liaison" });
+    await removeMember(A.ctx, m.id);
+    await expect(resumeTablet(A.ctx, id)).rejects.toThrow("nouveau code");
+  });
+
+  it("accès d'un salarié réduit puis retiré : annoncé une seule fois, et rien s'il garde ce droit", async () => {
+    await db.delete(schema.notifications);
+    const m = await membre("salarie@test.local");
+    const rh = accessForParts(["rh", "commande"]);
+    await db
+      .update(schema.memberships)
+      .set({ role: rh.role, permissionsAdded: rh.added, permissionsRemoved: rh.removed })
+      .where(eq(schema.memberships.id, m.id));
+    const e = await fiche(m.userId);
+    const { code } = await createTablet(
+      { ...m.ctx, role: rh.role, permissions: rh.permissions },
+      { establishmentId: est, mode: "achats", name: "Réserve froide" },
+    );
+    await pairTablet(code);
+    await setEmployeeAccessParts(A.ctx, e.id, ["commande"]);
+    expect(await arrets(A.userId)).toEqual([]);
+    await setEmployeeAccessParts(A.ctx, e.id, ["haccp"]);
+    expect((await arrets(A.userId)).map((n) => n.title)).toEqual(["Appareil arrêté : Réserve froide"]);
+    await revokeEmployeeAccess(A.ctx, e.id);
+    expect(await arrets(A.userId)).toHaveLength(1);
   });
 });
 
