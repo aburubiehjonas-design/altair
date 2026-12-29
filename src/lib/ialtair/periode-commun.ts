@@ -1,6 +1,6 @@
 /** Ce que partagent les règles de lecture des périodes : noms, nombres, dates et bornes. */
 import type { Period } from "@/lib/finance";
-import { addDaysIso, monthOf } from "@/lib/reports/period";
+import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 
 export const PASSE = "dernier|derniere|passe|passee|precedent|precedente|d avant";
 export type Nature = "jour" | "semaine" | "mois" | "annee" | "plage";
@@ -87,6 +87,12 @@ export function dateDe(y: number, m: number, d: number): string | null {
   const s = `${String(y).padStart(4, "0")}-${p2(m)}-${p2(d)}`;
   const x = new Date(`${s}T00:00:00Z`);
   return Number.isNaN(x.getTime()) || x.toISOString().slice(0, 10) !== s ? null : s;
+}
+
+/** Lundi de la semaine n d'une année (ISO 8601), ou null : la semaine 53 n'existe que certaines années (C19-510). */
+export function lundiDeSemaine(y: number, n: number): string | null {
+  const lundi = addDaysIso(weekOf(`${y}-01-04`).from, (n - 1) * 7);
+  return n >= 1 && lundi < weekOf(`${y + 1}-01-04`).from ? lundi : null;
 }
 
 export const nbJours = (p: Period) =>
