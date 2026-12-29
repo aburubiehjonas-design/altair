@@ -1172,6 +1172,12 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - **Écarté** : un index de recherche en base (`pg_trgm`, extension à installer, et index à tenir sur chaque texte) ; une colonne sans accents (une migration par table).
 - **Retour arrière** : `triRapide` qui renvoie `null` et `ticketPossible` qui renvoie `true` rendent l'ancien comportement.
 
+## ADR-590 : un long document rend la main toutes les 3 ms (C10-171, 29/12/2026)
+- **Constat** : pendant le dossier HACCP d'une année très remplie, une page légère d'un autre restaurant attendait jusqu'à 0,49 s. Les registres étaient préparés d'un trait, puis la main n'était rendue que toutes les 10 ms, alors qu'une page fait des dizaines d'allers-retours avec la base.
+- **Décision** : `souffleur()` passe de 10 à 3 ms pour tous les documents et exports ; le dossier prépare ses registres par 50 lignes (`parMorceaux`) et la recherche des lettres étrangères d'un PDF s'arrête aussi. Durée des documents : égale à 10 % près.
+- **Écarté** : fabriquer les documents dans un autre processus (données à recopier, mémoire doublée).
+- **Retour arrière** : remettre 10 dans `souffleur.ts` ; les documents ont le même contenu.
+
 ## ADR-570 : les textes d'un PDF sont écrits d'un seul morceau (C10-164, 29/12/2026)
 - **Constat** : un registre HACCP de trois mois (751 pages) demandait plus de 4 s. Pour chaque texte, pdf-lib crée une vingtaine d'objets, relus un par un à l'enregistrement, puis compresse les pages sur le fil du serveur.
 - **Décision** : dans `pdf-rapide.ts`, un texte simple (une ligne, une police standard, une couleur) écrit directement les instructions que pdf-lib aurait écrites, au caractère près. Tout autre texte passe par pdf-lib. Les pages sont compressées hors du fil du serveur (`enregistrer-pdf.ts`).
