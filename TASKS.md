@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.3472.0 : Marketing, tours 175 à 177, avis en attente annoncés et publication annulée à remettre (C04-432 à C04-434).
 - [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] v0.3461.0 (audit 360°, chantier 11, tours 161 et 162) : haut de l'écran des 5 applis lu sur l'iPhone et l'Android simulés, aucune bande beige, trait ou bandeau.
 - [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).

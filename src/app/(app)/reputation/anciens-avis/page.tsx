@@ -78,11 +78,20 @@ export default async function OldReviewsPreviewPage({
         </Card>
       )}
       {p.total === 0 && queued > 0 ? null : p.total === 0 ? (
-        <EmptyState title={p.anyRead ? "Aucun ancien avis sans réponse" : "Aucun avis Google pour l'instant"}>
-          {p.anyRead
-            ? "Tous vos anciens avis ont une réponse. Vous n'avez rien à faire."
-            : "Vos avis arrivent ici quand votre fiche Google est reliée à ALTAIR."}
-        </EmptyState>
+        p.waiting > 0 ? (
+          <EmptyState title={`${pluriel(p.waiting, "avis", "avis")} à relire`}>
+            {p.waiting > 1 ? "Ils attendent" : "Il attend"} la réponse d&apos;une personne.{" "}
+            <Link href={`/reputation?e=${est.id}&f=a_repondre`} className="text-accent underline">
+              Voir les avis à répondre
+            </Link>
+          </EmptyState>
+        ) : (
+          <EmptyState title={p.anyRead ? "Aucun ancien avis sans réponse" : "Aucun avis Google pour l'instant"}>
+            {p.anyRead
+              ? "Tous vos anciens avis ont une réponse, en ligne ou prévue. Vous n'avez rien à faire."
+              : "Vos avis arrivent ici quand votre fiche Google est reliée à ALTAIR."}
+          </EmptyState>
+        )
       ) : (
         <>
           {hold && (
