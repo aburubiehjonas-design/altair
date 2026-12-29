@@ -7,6 +7,20 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 138 (C01-526)
+  [
+    /^(?:est ce qu |on met |il faut mettre |faut il mettre )?(?:les )?oeufs (?:(?:vont|se gardent|se rangent|se mettent) )?(?:au|dans le) (?:frigo|refrigerateur|frais)(?: ou (?:pas|non|dehors|a temperature ambiante))?$/,
+    () => "ranger les oeufs",
+  ],
+  [
+    /^combien de (?:temps|jours) apres (?:l )?ouverture (?:pour |de )?(?:la |le |les |une? |du |de la )?([a-z]+)$/,
+    (m) => `combien de temps se garde ${m[1]} ouvert`,
+  ],
+  [
+    /^comment (?:on |je |faut il |bien )?(?:range|ranger) (?:le |un |mon |les )?(?:frigos?|chambres? froides?)$/,
+    () => "ou ranger la viande dans le frigo",
+  ],
+  [/^(?:la )?tracabilite (?:de la |des )viandes? bovines?$/, () => "origine de la viande sur la carte"],
   // Tour 136 : ces questions donnaient les avis clients, les ventes, les tâches du jour ou « je n'ai pas compris » (C01-520).
   // La « note d'hygiène » est celle que l'État publie ; le « score HACCP » est l'état de préparation au contrôle.
   [/^(?:quelle est |c est quoi )?(?:la |ma |notre )?note d hygiene$/, () => "quel est notre niveau alim confiance"],

@@ -7372,7 +7372,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [mots("mains?"), mots("lave\\w*|laver|lavage|savon|desinfect\\w*")],
-    sauf: mots("combien(?! de fois)|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
+    sauf: mots(
+      "combien(?! de fois)|javel|yeux|brul\\w*|coince\\w*|coup\\w*|lave mains? (?:\\w+ ){0,3}(?:panne|casse\\w*|hs|marche|fonctionne|coule)",
+    ),
     dit: {
       titre: "Le lavage des mains",
       texte:
@@ -9168,6 +9170,85 @@ const USAGES: readonly RegleDite[] = [
         label: "Service-Public, règles d'hygiène dans la restauration",
         url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
       },
+      certitude: "partielle",
+    },
+  },
+  // Tour 138 : ces questions donnaient le stock, une consigne de frigo en panne ou rien (C01-526).
+  {
+    si: [mots("poubelles?"), mots("fermee?s?|couvercles?|pedales?|ouvertes?|vider|videe?s?|obligatoires?|cuisine")],
+    sauf: mots(
+      "quand|quel jour|heure|rue|trottoir|mairie|tri|trier|deborde\\w*|sentent?|pue\\w*|feu|rats?|prix|combien|qui",
+    ),
+    dit: {
+      titre: "La poubelle en cuisine",
+      texte:
+        "Oui, elle se ferme : Service-Public demande un couvercle et une ouverture à la pédale, pour ne pas la toucher avec les mains. Videz-la très régulièrement, et lavez-vous les mains après. Le local à poubelles est séparé du reste de l'établissement.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("lave mains?|lavabos?(?: de (?:la )?cuisine)?"),
+      mots("panne|casse\\w*|marche (?:plus|pas)|fonctionne (?:plus|pas)|hs|coule (?:plus|pas)"),
+    ],
+    sauf: mots("toilettes?|wc|clients?|fuit|bouche\\w*"),
+    dit: {
+      titre: "Un lave-mains en panne",
+      texte:
+        "Envoyez l'équipe à un autre lave-mains équipé, avec du savon et de quoi se sécher, et affichez-le. N'utilisez pas l'évier des légumes : Service-Public demande des lavabos différents pour les mains et pour les légumes, à commande non manuelle. Faites réparer aujourd'hui. Sans aucun point d'eau pour les mains, ne préparez pas d'aliments.",
+      page: { href: "/administratif/pannes", label: "Noter la panne" },
+      source: {
+        label: "Service-Public, règles d'hygiène dans la restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("oeufs?"),
+      mots("frigo|frigos|refrigerateur|chambre froide|au frais|au froid|ranger|range|stocker|stocke|conserver|laver"),
+    ],
+    sauf: mots("durs?|crue?s?|combien|dlc|mayonnaise|cuits?|casses?|prix|stock|command\\w*|lave mains?|degres|\\d+"),
+    dit: {
+      titre: "Ranger les œufs",
+      texte:
+        "En chambre froide positive, dans leur emballage d'origine fermé, qui garde la date et le numéro. Une fois au froid, ils y restent : les variations de température fragilisent la coquille. Ne les lavez pas et ne les brossez pas, la coquille perd sa protection. Jetez les œufs fêlés ou cassés.",
+      page: { href: "/haccp/receptions", label: "Contrôler une livraison" },
+      source: {
+        label: "Académie de Strasbourg, guide de bonnes pratiques, œufs en coquille",
+        url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/2._BONNES_PRATIQUES_DE_FABRICATION/2.10_UTILISATION_D_OEUFS_EN_COQUILLE.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("cartons?|cagettes?|caisses?|bacs?|produits?|marchandises?|sacs?"),
+      mots("par terre|au sol|sur le sol|a meme le sol"),
+    ],
+    sauf: mots("tombee?s?|renverse\\w*|casse\\w*|enregistreuse|glisse\\w*|combien|client\\w*"),
+    dit: {
+      titre: "Rien de posé par terre",
+      texte:
+        "Non : posez les produits sur une étagère ou une palette, jamais au sol, pour pouvoir nettoyer dessous et garder les emballages propres. Un carton de livraison a voyagé partout : déballez-le à la réception, gardez l'étiquette du lot, et sortez-le de la cuisine.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("gout\\w*"), mots("cuilleres?|doigts?|spatule|louche")],
+    sauf: mots("client\\w*|enfants?|combien"),
+    dit: {
+      titre: "Goûter un plat",
+      texte:
+        "Une cuillère propre à chaque fois, qui part ensuite à la plonge. Ne remettez jamais dans le plat une cuillère qui a touché la bouche, et ne goûtez pas avec les doigts. Gardez un bac de petites cuillères propres près du feu et un autre pour les sales.",
+      page: { href: "/haccp/personnel", label: "Voir l'hygiène du personnel" },
       certitude: "partielle",
     },
   },

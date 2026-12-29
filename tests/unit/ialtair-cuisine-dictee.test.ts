@@ -133,6 +133,11 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     ["quand nettoyer la terrasse", "a quelle frequence nettoyer les terrasse"],
     ["nettoyage des sols a quelle frequence", "a quelle frequence nettoyer les sols"],
     ["le ballon d eau chaude est perce", "le ballon d eau chaude fuit"],
+    // Tour 138 (C01-526)
+    ["les œufs au frigo ou pas ?", "ranger les oeufs"],
+    ["comment on range le frigo", "ou ranger la viande dans le frigo"],
+    ["la traçabilité de la viande bovine", "origine de la viande sur la carte"],
+    ["combien de temps après ouverture pour la crème", "combien de temps se garde creme ouvert"],
     // Tour 136 (C01-520)
     ["Quelle est ma note d'hygiène ?", "quel est notre niveau alim confiance"],
     ["la note HACCP", "on est pret pour un controle"],
