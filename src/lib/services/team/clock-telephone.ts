@@ -21,7 +21,7 @@ import {
 import {
   qrSettings,
   ClockError,
-  punchDay,
+  punchMoment,
   dayEvents,
   dayShiftsOf,
   hasLoanShift,
@@ -220,14 +220,14 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
   // Sinon l'écran propose « Arrivée » et le serveur la refuse.
   const stateOf = async (employeeId: string, establishmentId: string) => {
     const scoped = { ...ctx, establishmentIds: [establishmentId] };
-    const day = await punchDay(scoped, establishmentId, employeeId, now, null, dbx);
+    const { day, opener } = await punchMoment(scoped, establishmentId, employeeId, now, null, dbx);
     const ev = await dayEvents(scoped, establishmentId, [day], dbx, employeeId);
     const lastEvent = ev[ev.length - 1];
     const last = (lastEvent?.kind ?? null) as ClockKind | null;
     const shifts = await dayShiftsOf(scoped, establishmentId, employeeId, day, dbx, true);
     return {
       state: stateAfter(last),
-      ...punchChoices(last && lastEvent ? { kind: last, at: lastEvent.at } : null, day, now, shifts),
+      ...punchChoices(last && lastEvent ? { kind: last, at: lastEvent.at } : null, day, now, shifts, opener),
       since: lastEvent ? parisHHMM(lastEvent.at) : null,
       longBreak: last && lastEvent ? longBreakSince({ kind: last, at: lastEvent.at }, now) : null,
       // Rien d'ouvert : son service publié a-t-il commencé depuis longtemps ?
@@ -238,6 +238,7 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
               shifts,
               last: last && lastEvent ? { kind: last, at: lastEvent.at } : null,
               now,
+              day,
             }),
       today: ev.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
     };

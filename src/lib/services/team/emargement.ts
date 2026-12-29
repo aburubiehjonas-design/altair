@@ -18,8 +18,10 @@ import {
   buildSessions,
   parisHHMM,
   serviceDay,
+  parisDate,
   punchDayCandidates,
   resolvePunchDay,
+  startsSoon,
   type ClockKind,
   type ClockSession,
 } from "@/lib/team/clock";
@@ -133,7 +135,8 @@ export async function kioskBoard(
         and(
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, establishmentId),
-          eq(schema.shifts.date, day),
+          // Avant 5 h, le jour du calendrier aussi : qui ouvre à 4 h 30 est attendu ce matin (tour 18).
+          inArray(schema.shifts.date, [...new Set([day, parisDate(now)])]),
           expectedShift(),
         ),
       ),
@@ -154,13 +157,17 @@ export async function kioskBoard(
     away = new Set(shiftRows.filter((r) => r.away).map((r) => r.s.id));
   const cards: KioskCard[] = [];
   for (const p of staff) {
-    const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const own = shifts.filter((s) => s.employeeId === p.id);
+    const opener = parisDate(now) !== day && own.some((s) => s.date !== day && startsSoon(s.startTime, now));
+    const planDay = opener ? parisDate(now) : day;
+    const mine = own.filter((s) => s.date === planDay).sort((a, b) => a.startTime.localeCompare(b.startTime));
     const all = events.filter((e) => e.employeeId === p.id);
     // RH-05 : service de nuit encore ouvert depuis la veille → la borne propose la pause ou le départ, pas l'arrivée.
-    const myDay = resolvePunchDay(now, null, (d) => {
+    const lastOf = (d: string) => {
       const l = all.filter((e) => e.day === d).at(-1);
       return l ? { kind: l.kind as ClockKind, at: l.at } : null;
-    });
+    };
+    const myDay = resolvePunchDay(now, null, lastOf, opener);
     const ev = all.filter((e) => e.day === myDay);
     const last = ev[ev.length - 1] ?? null;
     // Prêté hier seulement : gardé tant que son service est ouvert (il doit pouvoir pointer son départ), pas après.
@@ -184,17 +191,20 @@ export async function kioskBoard(
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
+        day: planDay,
       }),
       missed: missedShift({
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
+        day: planDay,
       }),
-      ...punchChoices(last ? { kind: last.kind as ClockKind, at: last.at } : null, myDay, now, mine),
+      ...punchChoices(last ? { kind: last.kind as ClockKind, at: last.at } : null, myDay, now, mine, opener),
       forgottenIn: forgottenArrival({
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
+        day: planDay,
       }),
       breakSince: last?.kind === "break_start" ? last.at.toISOString() : null,
       mealTaken: lastOut?.mealTaken ?? null,
@@ -358,7 +368,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
     const ev = events.filter((e) => e.employeeId === p.id);
     const counted = ev.filter((e) => e.status === "ok");
     const { sessions } = buildSessions(counted.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
-    const { byShift, unassigned } = assignSessions(mine.map(toPlanned), sessions, now);
+    const { byShift, unassigned } = assignSessions(mine.map(toPlanned), sessions, now, d);
     const employee = { id: p.id, name: nameOf(p), team: p.team };
     const punchOf = (e: (typeof ev)[number], planned: string | null): EmargementPunch => ({
       id: e.id,
@@ -383,7 +393,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
       const outEv = [...valid].reverse().find((e) => e.kind === "out") ?? null;
       const planned = s ? { start: s.startTime, end: s.endTime, breakMinutes: s.breakMinutes } : null;
       const closed = list.filter((x) => x.end);
-      const suggestion = s ? suggestReal(toPlanned(s), list) : null;
+      const suggestion = s ? suggestReal(toPlanned(s), list, d) : null;
       const real: EmargementRow["real"] = s?.validatedAt
         ? s.noShow || !s.actualStart || !s.actualEnd
           ? null
@@ -438,7 +448,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
       const ranges = mine.map(shiftRange);
       for (const e of ev) {
         if (!mine.length || placed.has(e.id)) continue;
-        const at = instantMinutes(e.at);
+        const at = instantMinutes(e.at, d);
         // Distance au service : nulle pendant le service, sinon à la borne la plus proche.
         const far = ranges.map((r) => Math.max(0, r.start - at, at - r.end));
         const s = mine[far.indexOf(Math.min(...far))]!;
