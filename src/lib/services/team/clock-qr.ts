@@ -17,7 +17,7 @@ import {
   myEmployeeFor,
   dayEvents,
   dayShiftsOf,
-  punchDay,
+  punchMoment,
   kindSchema,
   record,
 } from "@/lib/services/team/clock-commun";
@@ -159,7 +159,7 @@ export async function qrPunchInfo(
   dbx: DB = defaultDb,
 ) {
   const { e, establishmentName } = await qrContext(ctx, establishmentId, token, now, dbx);
-  const day = await punchDay(ctx, establishmentId, e.id, now, null, dbx);
+  const { day, opener } = await punchMoment(ctx, establishmentId, e.id, now, null, dbx);
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const lastEvent = mine[mine.length - 1];
   const last = (lastEvent?.kind ?? null) as ClockKind | null;
@@ -172,6 +172,7 @@ export async function qrPunchInfo(
       day,
       now,
       await dayShiftsOf(ctx, establishmentId, e.id, day, dbx, true),
+      opener,
     ),
     since: lastEvent ? parisHHMM(lastEvent.at) : null,
     longBreak: last && lastEvent ? longBreakSince({ kind: last, at: lastEvent.at }, now) : null,

@@ -141,17 +141,17 @@ export async function applyToPlanning(
       continue;
     }
     // Coupure : chaque service reçoit ses propres périodes. Une période à cheval sur deux services reste à la main.
-    const { byShift } = assignSessions(r.shifts, r.sessions, now);
+    const { byShift } = assignSessions(r.shifts, r.sessions, now, day);
     const ranges = r.shifts.map(shiftRange);
     const astride = r.sessions.some((x) => {
-      const w = sessionRange(x, 0);
+      const w = sessionRange(x, 0, day);
       return ranges.filter((g) => w.start < g.end && w.end > g.start).length > 1;
     });
     if (astride) {
       skipped.push(`${r.employee.name} : une période pointée couvre deux services`);
       continue;
     }
-    const far = farFromPlan(r.shifts, r.sessions);
+    const far = farFromPlan(r.shifts, r.sessions, day);
     if (far.length) {
       skipped.push(`${r.employee.name} : ${far[0]!.replace(/^./, (c) => c.toLowerCase())}, à vérifier`);
       continue;
