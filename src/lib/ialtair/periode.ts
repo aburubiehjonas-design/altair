@@ -18,6 +18,7 @@ import {
   dernierJour,
   frCourt,
   lireDate,
+  lundiDeSemaine,
   nbJours,
   nomJour,
   p2,
@@ -65,6 +66,13 @@ export function periodeImpossible(texte: string, today: string): string | null {
     const dit = g[0] ? m[0] : `${g[3]} ${MOIS_FR[mois]}${g[5] ? ` ${g[5]}` : ""}`;
     return `Le ${dit} n'existe pas${/^29/.test(dit) && !g[5] ? ` en ${annee(today)}` : ""} : vérifiez la date.`;
   }
+  const semaine =
+    / semaines? (?:(?:numero |no |n |\d{1,2} (?:a|au|et) ))?53 (?:de |en )?(?:(20\d\d)|(?:l )?(?:an|annee) (?:derniere?|passee?|precedente?)|(cette annee))(?= )/.exec(
+      q,
+    );
+  const anDit = semaine && (semaine[1] ? Number(semaine[1]) : annee(today) - (semaine[2] ? 0 : 1));
+  if (anDit && !lundiDeSemaine(anDit, 53))
+    return `La semaine 53 n'existe pas en ${anDit} : cette année-là a 52 semaines.`;
   const inverse = (de: string, a: string) =>
     `La fin (${a}) vient avant le début (${de}). Écrivez par exemple « du ${a} au ${de} ».`;
   let m = new RegExp(` (?:du|de|entre)(?: le)? ${DATE} (?:au|a|et)(?: le)? ${DATE}(?= )`).exec(q);

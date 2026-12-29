@@ -12,6 +12,7 @@ import {
   dateDe,
   DATE,
   lireDate,
+  lundiDeSemaine,
   frCourt,
   dernierJour,
   prochainJour,
@@ -72,17 +73,20 @@ export function numeroDeSemaine({ today, futur, has, faire, plage }: Lecture): P
       `(?<!(?:cette|une|par|chaque|\\d) )semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?! ${COMPTE})`,
     ) ?? has("semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)");
   if (m && Number(m[1]) >= 1 && Number(m[1]) <= 53) {
-    const lundi = (y: number) => addDaysIso(weekOf(`${y}-01-04`).from, (Number(m![1]) - 1) * 7);
+    const n = Number(m[1]);
     // « La semaine 50 de l'an dernier » : l'année est dite en mots, et non la dernière semaine 50 passée.
     const enMots = has(
       `semaine (?:numero |no |n )?${m[1]} (?:de |en )?(?:(?:l )?(?:an|annee) (dernier|derniere|passee?|precedente?|d avant)|(cette annee))`,
     );
     const dite = m[2] ? Number(m[2]) : enMots ? annee(today) - (enMots[1] ? 1 : 0) : null;
     let y = dite ?? annee(today);
-    if (!dite && !futur && lundi(y) > today) y -= 1;
-    // « Prévision semaine 2 » en décembre : celle de janvier prochain.
-    if (!dite && futur && addDaysIso(lundi(y), 6) < today) y += 1;
-    return faire("semaine", weekOf(lundi(y)), `la semaine ${m[1]} de ${y}`);
+    // « Prévision semaine 2 » en décembre : celle de janvier prochain. « La semaine 53 » : la dernière qui a existé.
+    // Fin décembre, la semaine 53 de l'année en cours est à quelques jours : celle-là, et non celle d'il y a six ans.
+    const convient = (lundi: string | null) =>
+      lundi !== null && (futur ? addDaysIso(lundi, 6) >= today : lundi <= today || n === 53);
+    for (let essai = 0; !dite && essai < 8 && !convient(lundiDeSemaine(y, n)); essai++) y += futur ? 1 : -1;
+    const lundi = lundiDeSemaine(y, n);
+    return lundi ? faire("semaine", weekOf(lundi), `la semaine ${m[1]} de ${y}`) : null;
   }
   return null;
 }
