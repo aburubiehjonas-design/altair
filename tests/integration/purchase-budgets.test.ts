@@ -77,7 +77,8 @@ afterAll(async () => {
 describe("Budgets par poste et commandes à valider", () => {
   it("budgets : réglés par la direction, refusés au chef, montant contrôlé", async () => {
     await expect(saveBudgets(chef, est, { cuisine: "100" })).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(saveBudgets(A.ctx, est, { cuisine: "abc" })).rejects.toThrow(/Budget invalide/);
+    await expect(saveBudgets(A.ctx, est, { cuisine: "abc" })).rejects.toThrow(/Cuisine : budget invalide/);
+    await expect(saveBudgets(A.ctx, est, { cuisine: "100", bar: "12,345" })).rejects.toThrow(/Bar : budget invalide/);
     await saveBudgets(A.ctx, est, { cuisine: "100", bar: "", salle: "0" });
     const b = await board();
     expect(b.cuisine.gauge.budget!.toFixed()).toBe("100.00");

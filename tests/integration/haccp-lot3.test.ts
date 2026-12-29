@@ -145,7 +145,7 @@ describe("HX-06 : diagrammes de fabrication et CCP", () => {
     );
     await expect(savePmsFamilies(B.ctx, { establishmentId: est, families: ["froid"] })).rejects.toThrow();
     // Aucune case : retour à la déduction.
-    await savePmsFamilies(A.ctx, { establishmentId: est, families: [] });
+    expect(await savePmsFamilies(A.ctx, { establishmentId: est, families: [] })).toEqual({ deduites: true });
     p = await haccpPms(A.ctx, est);
     expect(p.method.deduced).toBe(true);
   });
