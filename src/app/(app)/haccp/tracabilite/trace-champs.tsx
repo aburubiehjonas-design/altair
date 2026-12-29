@@ -190,7 +190,9 @@ export function LotAndDate({ usage, reading }: { usage: string; reading: ReturnT
             ? "Lecture du lot et de la date sur la photo…"
             : read === "found"
               ? "Lu sur la photo : vérifiez le lot et la date."
-              : "Lot ou date illisible sur la photo : complétez si besoin."}
+              : read === "perdu"
+                ? "Lecture de la photo interrompue : tapez le lot et la date."
+                : "Lot ou date illisible sur la photo : complétez si besoin."}
         </p>
       )}
       {usage !== "reception" && printedDlc && (

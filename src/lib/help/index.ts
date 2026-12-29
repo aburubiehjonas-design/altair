@@ -456,6 +456,56 @@ function toldToForge(asked: string): boolean {
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
   {
+    words: [],
+    when: (asked) =>
+      / (?:recongele\w*|recongel|remettre au congelateur|congeler a nouveau|congeler une deuxieme foi) /.test(asked),
+    unless: ["cuit", "cuite", "cuisson"],
+    text: "Non : un produit décongelé ne se recongèle jamais, même s'il est encore froid. Gardez-le entre 0 et 4 °C et utilisez-le avant la date écrite sur son étiquette. Sinon, jetez-le et notez la perte.",
+    guide: "decongeler-un-produit",
+    gerant: true,
+  },
+  // Tour 232 : questions jamais posées, restées sans réponse juste.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:garde\w*|conserve\w*|archive\w*|jeter) /.test(asked) &&
+      / (?:papier|releve|document|etiquette|bon de livraison|classeur|registre) /.test(asked) &&
+      / (?:haccp|hygiene|temperature|etiquette|bon de livraison|tracabilite) /.test(asked) &&
+      / (?:combien|temp|longtemp|duree|quand|ans?) /.test(asked),
+    text: "Étiquettes et bons de livraison : 6 mois pour les produits frais, 5 ans pour les autres. Vos relevés faits dans ALTAIR restent dans l'historique, vous n'avez rien à imprimer.",
+    guide: "retrouver-danciens-releves",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / cdd /.test(asked) &&
+      / (?:avant la fin|avant le terme|plus tot|rompre|rupture|casser)/.test(asked) &&
+      !/ (?:essai|prolonge\w*|renouvel\w*) /.test(asked),
+    text: "Un CDD s'arrête avant la fin dans peu de cas : accord écrit des deux, faute grave, embauche en CDI ailleurs, inaptitude. Sinon, vous devez payer les salaires jusqu'au bout. Demandez conseil avant d'agir.",
+    guide: "enregistrer-un-depart",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:change\w*|nouve\w*|modifie\w*) .*(?:wifi|wi fi|box)/.test(asked) &&
+      !/ (?:client|panne|marche|visite|salle) /.test(asked),
+    text: "Le code du Wi-Fi se change sur votre box. Tapez ensuite le nouveau dans les réglages de chaque tablette, téléphone, imprimante et thermomètre connecté. Rien à changer dans ALTAIR.",
+    guide: "travailler-sans-wifi",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / logo /.test(asked) &&
+      / (?:document|papier|contrat|facture|devis|planning) /.test(asked) &&
+      !/ pdf /.test(asked),
+    text: "ALTAIR ne met pas votre logo sur les contrats ni les factures : ils portent le nom et l'adresse de la fiche du restaurant. Le logo va sur la carte d'avis. Pour un autre papier, marquez son PDF.",
+    guide: "numeroter-ou-marquer-un-pdf",
+    gerant: true,
+  },
+  {
     words: [
       "régime simplifié",
       "ca12",
@@ -1972,6 +2022,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [
       "altair est lent",
       "altair rame",
+      "site rame",
+      "appli rame",
       "site est lent",
       "c'est lent",
       "page met du temps",
@@ -2063,6 +2115,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "traduire un pdf",
       "traduire la carte",
       "traduire le menu",
+      "menu en anglais",
+      "carte en anglais",
+      "menu en chinois",
+      "carte en chinois",
+      "menu en espagnol",
     ],
     text: "ALTAIR ne traduit pas les papiers ni la carte. Copiez le texte dans un traducteur gratuit, puis faites relire ce qui engage le restaurant : un contrat, un prix, un allergène.",
   },
@@ -2172,6 +2229,34 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) =>
+      / (?:voi[st]?|vu|montre\w*|affiche\w*) .*(?:heure|planning|fiche|paie|papier|contrat|compte) d (?:un|une) (?:autre|collegue)/.test(
+        asked,
+      ),
+    text: "Vous êtes sans doute sur le compte de quelqu'un d'autre. En bas de « Mon compte », déconnectez-vous, puis entrez votre e-mail ou identifiant. Toujours pareil ? Prévenez votre responsable tout de suite et ne touchez à rien.",
+    guide: "me-deconnecter",
+  },
+  // Tour 232 : l'arrivée oubliée recevait la réponse du départ oublié.
+  {
+    words: [],
+    when: (asked) =>
+      / oublie (?:de |d )?(?:pointer|badger)/.test(asked) &&
+      / (?:arriva\w*|arrive\w*|matin|debut|commenca\w*) /.test(asked) &&
+      !/ (?:depart|partir|partant|sortant|sortie|fin|quitta\w*|reparti\w*) /.test(asked),
+    text: "Encore au travail ? Touchez « Arrivée » maintenant, puis dites à votre responsable l'heure exacte où vous avez commencé : lui seul peut la corriger. Votre journée est finie ? Donnez-lui les deux heures.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:difference|pareil|c est quoi|veu\w* dire) /.test(asked) &&
+      / pointe(?:e|es)? /.test(asked) &&
+      / valide(?:e|es)? /.test(asked),
+    text: "Pointé, c'est l'heure où vous avez touché la pointeuse. Validé, c'est l'heure que votre responsable a acceptée : c'est elle qui part en paie. Les deux sont différentes ? Montrez-lui « Mes heures ».",
+    guide: "voir-mes-heures",
+  },
   {
     words: [],
     when: (asked) =>
@@ -3303,6 +3388,33 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["parler à quelqu'un", "parler avec quelqu'un", "contacter quelqu'un"],
+    // Tour 234 : « parler à quelqu'un du harcèlement » renvoyait au responsable, parfois l'auteur des faits.
+    unless: [
+      "harcèlement",
+      "harcelé",
+      "harcelée",
+      "harcèle",
+      "agression",
+      "agressé",
+      "agressée",
+      "insulte",
+      "insulté",
+      "insultée",
+      "racisme",
+      "raciste",
+      "attouchement",
+      "viol",
+      "menace",
+      "menacé",
+      "frappé",
+      "frappée",
+      "mal être",
+      "triste",
+      "déprime",
+      "idées noires",
+      "craque",
+      "problème grave",
+    ],
     text: "Pour vos horaires, vos heures ou votre paie, parlez à votre responsable : c'est lui qui peut les changer. Un problème avec l'application ? Montrez-lui l'écran, il peut écrire à ALTAIR.",
   },
   {
@@ -3855,6 +3967,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "partir du restaurant",
       "partir de ce restaurant",
       "quitter mon travail",
+      "quitte mon travail",
+      "quitte mon poste",
+      "quitte mon boulot",
+      "quitte le restaurant",
       "quitter mon poste",
       "quitter mon boulot",
       "arrêter de travailler ici",

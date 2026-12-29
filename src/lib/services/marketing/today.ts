@@ -549,6 +549,12 @@ async function adsAlerts(
       text: `Publicité Meta : des annonces tournent alors que le restaurant ${away.now ? `est fermé jusqu'au ${frDay(away.to)}` : `ferme du ${frDay(away.from)} au ${frDay(away.to)}`}. Mettez-les en pause dans Meta si vous ne voulez pas payer ces jours-là.`,
       href: `/marketing-aujourdhui/publicite?e=${establishmentId}`,
     });
+  if (ads?.state === "choisir")
+    alerts.push({
+      tone: "warning",
+      text: "Publicité Meta : compte publicitaire à choisir. En attendant, aucune dépense n'est lue.",
+      href: `/marketing-aujourdhui/publicite?e=${establishmentId}`,
+    });
   if (ads && (ads.state === "erreur" || ads.tokenSoon))
     alerts.push({
       tone: "warning",

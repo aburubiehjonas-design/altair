@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError } from "@/lib/services/team/team-commun";
+import { TeamError, checkContractYear } from "@/lib/services/team/team-commun";
 import {
   addContract,
   correctContract,
@@ -260,6 +260,7 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   );
   if (other) return { ...idle, status: "error", message: other };
   try {
+    checkContractYear({ startDate: str(f, "startDate"), endDate: str(f, "endDate") });
     const row = await addContract(s.ctx, employeeId, {
       ...contractValues(f),
       amendsId: str(f, "amendsId") || null,
@@ -298,6 +299,7 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
   );
   if (other) return { ...idle, status: "error", message: other };
   try {
+    checkContractYear({ startDate: str(f, "startDate"), endDate: str(f, "endDate") });
     const row = await correctContract(s.ctx, str(f, "correctId"), {
       ...contractValues(f),
       reason: str(f, "correctReason") || null,
@@ -335,7 +337,7 @@ function exitMessage(o: ExitOutcome): string {
         : o.membership === "kept_self"
           ? "Votre propre accès est conservé."
           : o.membership === "kept_admin"
-            ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
+            ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Réglages › Équipe et accès)."
             : o.membership === "kept_role"
               ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Réglages › Équipe et accès)."
               : o.membership === "kept_scope"
@@ -378,6 +380,7 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
+    checkContractYear({ endDate: str(f, "endDate") });
     const r = await endContract(s.ctx, str(f, "contractId"), {
       endDate: str(f, "endDate"),
       endReason: str(f, "endReason"),

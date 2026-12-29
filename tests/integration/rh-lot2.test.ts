@@ -333,6 +333,7 @@ describe("Embauche en 8 champs, le salarié complète sa fiche (R-13)", () => {
       "iban",
     ]);
     await expect(completeMyFile(me, { socialSecurity: "123" })).rejects.toThrow(/sécurité sociale invalide/);
+    await expect(completeMyFile(me, { birthDate: "2126-04-12" })).rejects.toThrow(/pas encore passée/);
     const filled = await completeMyFile(me, {
       birthDate: "1995-04-12",
       city: "Paris",

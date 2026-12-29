@@ -67,6 +67,19 @@ export async function assertCanReplace(ctx: AccessContext, dbx: DB = defaultDb) 
   if (row) throw new GoogleAccountError(REPLACE_SCOPE_MESSAGE);
 }
 
+/**
+ * Accès Google arrêté : compte à relier de nouveau, proposé d'office sur la page de Google. Choisir un autre compte par erreur
+ * retirait tous les avis, les notes et la publication automatique du restaurant (C04-421).
+ */
+export async function compteARelier(ctx: AccessContext, dbx: DB = defaultDb): Promise<string | null> {
+  assertPermission(ctx, "connect.manage");
+  const [row] = await dbx
+    .select({ status: IC.status, cfg: IC.publicConfig })
+    .from(IC)
+    .where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER)));
+  return row?.status === "error" ? ((row.cfg as { account?: string | null } | null)?.account ?? null) : null;
+}
+
 export type HttpFetcher = (
   url: string,
   init?: { method?: string; headers?: Record<string, string>; body?: string },
@@ -117,6 +130,7 @@ export function beginGoogleConnect(
   ctx: AccessContext,
   now: Date = new Date(),
   env: NodeJS.ProcessEnv = process.env,
+  compte: string | null = null,
 ): { url: string; cookie: string } {
   assertPermission(ctx, "connect.manage");
   const cfg = googleOAuthConfig(env);
@@ -134,6 +148,7 @@ export function beginGoogleConnect(
     state,
     code_challenge: pkceChallenge(verifier),
     code_challenge_method: "S256",
+    ...(compte ? { login_hint: compte } : {}),
   });
   const cookie: FlowCookie = {
     s: state,
@@ -166,7 +181,13 @@ export async function finishGoogleConnect(
   fetcher: HttpFetcher = defaultFetcher,
   now: Date = new Date(),
   env: NodeJS.ProcessEnv = process.env,
-): Promise<{ email: string; scopes: string[]; businessProfile: boolean }> {
+): Promise<{
+  email: string;
+  scopes: string[];
+  businessProfile: boolean;
+  /** Autre compte Google relié à la place : ce qui est parti avec l'ancien. */
+  remplace: { account: string | null; avis: number } | null;
+}> {
   assertPermission(ctx, "connect.manage");
   const cfg = googleOAuthConfig(env);
   if (!cfg.ok) throw new GoogleAccountError(cfg.reason);
@@ -293,11 +314,18 @@ export async function finishGoogleConnect(
       before: row ? { account: previous } : null,
       after: { account: email, scopes, ...(released ? { released } : {}) },
     });
-    return row && !sameAccount ? { account: previous, secretEnc: row.secretEnc } : null;
+    return row && !sameAccount
+      ? { account: previous, secretEnc: row.secretEnc, avis: released?.reviewsDeleted ?? 0 }
+      : null;
   });
   // L'ancien compte n'est plus utilisé ici : son accès est aussi retiré chez Google.
   if (replaced) await revokeUnused(replaced.account, replaced.secretEnc, dbx, fetcher);
-  return { email, scopes, businessProfile: publicConfig.businessProfile };
+  return {
+    email,
+    scopes,
+    businessProfile: publicConfig.businessProfile,
+    remplace: replaced && { account: replaced.account, avis: replaced.avis },
+  };
 }
 
 /**
