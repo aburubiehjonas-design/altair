@@ -1443,6 +1443,20 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     pages: ["/mon-planning/documents/signer/[id]"],
   },
   {
+    slug: "recevoir-un-rappel-avant-mon-service",
+    area: "salarie",
+    title: "Recevoir un rappel avant mon service",
+    steps: [
+      "Allumez « Me rappeler mes services ». C'est enregistré tout de suite.",
+      "Le rappel arrive 2 heures avant votre premier service, ou la veille au soir si vous commencez avant 10 h.",
+    ],
+    tip: "Rien n'arrive ? Autorisez les notifications dans les réglages du téléphone. Rien n'est envoyé les jours de repos ou d'absence.",
+    href: "/mon-planning/notifications/reglages",
+    open: "Notifications",
+    needs: ["self.view"],
+    words: ["rappel avant mon service", "me rappeler mes services", "rappel de service", "oublier mon service"],
+  },
+  {
     slug: "etre-prevenu-sur-mon-telephone",
     area: "salarie",
     title: "Être prévenu sur mon téléphone",

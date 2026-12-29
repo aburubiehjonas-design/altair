@@ -90,3 +90,50 @@ describe("tour 247 : un responsable qui a lui aussi un patron", () => {
   it("« mon chef boit au travail » reste une question de gérant", () =>
     expect(gerant("mon chef boit au travail")).not.toMatch(/autre responsable/));
 });
+
+describe("tour 247 : nouveautés 0.3462", () => {
+  it("malade pendant ses congés, des deux côtés", () => {
+    expect(gerant("un salarié est tombé malade pendant ses congés")).toMatch(/reviennent à son solde/);
+    expect(salarie("je suis tombé malade pendant mes vacances")).toMatch(/reviennent à votre solde/);
+    expect(salarie("mon patron m'appelle pendant mes vacances")).toMatch(/pas obligé/);
+  });
+  it("étudiant étranger et rappel avant service", () => {
+    expect(salarie("combien d'heures un étudiant étranger peut faire")).toMatch(/964 heures/);
+    expect(searchHelp("je veux un rappel avant mon service", SALARIE_GUIDES, 3).guides[0]?.slug).toBe(
+      "recevoir-un-rappel-avant-mon-service",
+    );
+  });
+});
+
+describe("tour 247 : relecture de la PR 3025", () => {
+  it.each([
+    ["mon chef m'a mis aux prud'hommes", /Ne répondez rien à chaud/],
+    ["mon chef m'attaque aux prud'hommes", /Ne répondez rien à chaud/],
+    ["mon chef me menace d'aller aux prud'hommes", /Ne répondez rien à chaud/],
+    ["mon chef me vole dans la caisse", /sans preuve/],
+    ["mon directeur me vole de l'argent", /sans preuve/],
+    ["mon chef me harcèle", /./],
+  ])("« %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it.each(["mon chef me demande une rupture conventionnelle", "mon chef me réclame son solde de tout compte"])(
+    "le gérant n'est pas renvoyé à son responsable : « %s »",
+    (q) => expect(gerant(q)).not.toMatch(/votre responsable/),
+  );
+  it.each([
+    "le chef a mis un coup de propre",
+    "le chef a mis un coup de neuf à la carte",
+    "le commis a mis un coup de torchon",
+    "le plongeur a donné un coup de serpillière",
+    "le chef a donné un coup de couteau dans la viande",
+  ])("pas une bagarre : « %s »", (q) => {
+    expect(gerant(q)).not.toMatch(/Séparez-les/);
+    expect(helpEmergency(q)).toBeNull();
+  });
+  it("un vrai coup reste une bagarre", () =>
+    expect(gerant("le chef a donné un coup de poing")).toMatch(/Séparez-les|accident du travail/));
+  it("un contrat de mutuelle n'est pas un contrat de travail", () =>
+    expect(gerant("un salarié sans contrat de mutuelle")).not.toMatch(/CDI/));
+  it("plaque touchée, coup de couteau reçu : une consigne d'urgence", () => {
+    expect(helpEmergency("j'ai touché la plaque avec la main")?.text).toMatch(/eau/);
+    expect(helpEmergency("un client a poignardé mon serveur")?.numbers.length).toBeGreaterThan(0);
+  });
+});

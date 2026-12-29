@@ -34,7 +34,10 @@ const RIGHT_NOW =
   / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu|convulse|perd connaissance|est inconscient\w*) /;
 /** « J'ai mis ma main sur la plaque » : une brûlure, sans le mot. */
 const TOUCHED_HOT =
-  / (?:mis|mise|met|pose|posee|touche|touchee) (?:.{1,12} )?(?:main|doigt|bra) (?:sur|dan|contre) (?:la |le |l |une? )?(?:plaque|four|friteuse|poele|grill|plancha|huile|casserole|marmite|salamandre|eau bouillante) /;
+  / (?:mis|mise|met|pose|posee|touche|touchee) (?:.{1,12} )?(?:main|doigt|bra) (?:sur|dan|contre) (?:la |le |l |une? )?(?:plaque|four|friteuse|poele|grill|plancha|huile|casserole|marmite|salamandre|eau bouillante) | (?:touche|touchee|attrape|attrapee) (?:la |le |l |une? )?(?:plaque|four|friteuse|poele|grill|plancha|casserole|marmite|salamandre) (?:.{1,12} )?(?:avec|a) (?:la |le |me |mon |ma )?(?:main|doigt|bra) /;
+/** Un coup de couteau reçu : la police et les secours, tout de suite. */
+const STABBED =
+  / poignarde\w* | coup de couteau (?:a|au|aux) (?:mon|ma|mes|un|une|la|l|le|notre) (?:serveu\w*|cuisinier\w*|chef|commi|plongeur|salarie\w*|collegue|client\w*|employe\w*) /;
 const NOT_NOW =
   / (?:en cas de?|autrefoi|hier|(?:l an|la semaine|le moi) (?:dernier|derniere)|exercice|formation|affich\w*) /;
 
@@ -71,6 +74,13 @@ export function helpEmergency(q: string): Emergency | null {
 function consigne(written: string): Emergency | null {
   const q = withoutSmokedFood(written);
   const asked = ` ${searchKey(q)} `;
+  // « Un coup de couteau dans la viande » : on cuisine.
+  if (
+    / coup de couteau (?:dan|sur|a) (?:la |le |l |une? )?(?:viande|poisson|poulet|pain|legume|plat|bois?|planche|sac|carton|entrecote) $/.test(
+      asked,
+    )
+  )
+    return null;
   const silent = SILENT.test(asked) && !BODY.test(asked);
   const now = RIGHT_NOW.test(asked) && !NOT_NOW.test(asked) && !silent;
   if ((PAPER.test(asked) && !now) || stolen.test(asked) || unreachable.test(asked) || SMOKER.test(asked)) return null;
@@ -83,6 +93,7 @@ function consigne(written: string): Emergency | null {
     emergencyFor(q) ??
     (smoke ? emergencyFor("la machine fume") : null) ??
     (TOUCHED_HOT.test(asked) && !NOT_NOW.test(asked) ? emergencyFor("je me suis brûlé la main") : null) ??
+    (STABBED.test(asked) && !NOT_NOW.test(asked) ? emergencyFor("on nous agresse avec un couteau") : null) ??
     (hurt ? emergencyFor("je ne me sens pas bien") : null)
   );
 }
