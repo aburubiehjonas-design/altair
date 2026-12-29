@@ -22,7 +22,7 @@ import {
   coverageFigure,
   THEORETICAL_MENTION,
 } from "@/lib/services/purchasing/sales-recipes";
-import { consumptionBetween } from "@/lib/services/purchasing/stock";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { DomainError } from "@/lib/errors";
 import { emptyOpenDays } from "@/lib/home/late-sales";

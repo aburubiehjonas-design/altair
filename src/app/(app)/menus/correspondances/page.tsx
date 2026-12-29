@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDays, type Period } from "@/lib/finance";
 import { listProductMappings, listSoldProducts } from "@/lib/services/purchasing/sales-recipes";
-import { listRecipes } from "@/lib/services/purchasing/recipes";
+import { listRecipes } from "@/lib/services/purchasing/recipes-lecture";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";

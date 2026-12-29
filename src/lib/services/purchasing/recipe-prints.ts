@@ -7,7 +7,8 @@ import { type DB, db as defaultDb } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { allergenMatrix, getAllergenPage } from "@/lib/services/haccp/allergen-matrix";
-import { COURSES, getRecipe, productionPlan } from "@/lib/services/purchasing/recipes";
+import { COURSES } from "@/lib/services/purchasing/recipes-commun";
+import { getRecipe, productionPlan } from "@/lib/services/purchasing/recipes-lecture";
 import {
   D,
   Money,

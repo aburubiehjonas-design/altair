@@ -9,7 +9,7 @@ import { addAccident, cancelAccident } from "@/lib/services/administratif/admini
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
-import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning-absences";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

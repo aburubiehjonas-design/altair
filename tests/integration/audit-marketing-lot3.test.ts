@@ -13,12 +13,12 @@ import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { listReviews } from "@/lib/services/marketing/reputation";
+import { listReviews } from "@/lib/services/marketing/reputation-lecture";
 import { createCustomer, exportCustomers, setConsent } from "@/lib/services/reservations/customers";
 import { createCampaign, sendCampaign } from "@/lib/services/marketing/marketing";
 import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations-services";
 import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
-import { saveSettings } from "@/lib/services/marketing/reputation";
+import { saveSettings } from "@/lib/services/marketing/reputation-reglages";
 import {
   QR_SCAN_IP_LIMIT,
   resolveReviewQr,

@@ -4,14 +4,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import {
-  createInventory,
-  listItems,
-  lastPricesUnchecked,
-  saveInventoryCounts,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
-import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import { cancelLoss, listLosses, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import {

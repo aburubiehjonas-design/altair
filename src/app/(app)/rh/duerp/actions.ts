@@ -8,15 +8,14 @@ import {
   archiveDuerpRisk,
   archiveDuerpUnit,
   completeDuerpAction,
-  copyDuerp,
-  loadDuerpTemplate,
-  markDuerpSent,
-  publishDuerp,
   restoreDuerpRisk,
   restoreDuerpUnit,
   saveDuerpRisk,
   saveDuerpUnit,
-} from "@/lib/services/compliance/compliance-duerp";
+} from "@/lib/services/compliance/compliance-duerp-saisie";
+import { copyDuerp, loadDuerpTemplate } from "@/lib/services/compliance/compliance-duerp-modele";
+import { markDuerpSent } from "@/lib/services/compliance/compliance-duerp";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";

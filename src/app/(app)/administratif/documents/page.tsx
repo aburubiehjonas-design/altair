@@ -10,7 +10,7 @@ import { adminBoard, toHandle } from "@/lib/services/administratif/administratif
 import { motsCherches } from "@/lib/format/sans-accent";
 import { wordsInDocuments } from "@/lib/services/administratif/administratif-contenu";
 import { documentExtras, type DocumentExtra } from "@/lib/services/administratif/administratif-documents";
-import { listDocuments } from "@/lib/services/finance/business-docs";
+import { listDocuments } from "@/lib/services/finance/business-docs-lecture";
 import { plain } from "@/lib/administratif/read-document";
 import { remindersOf } from "@/lib/administratif/echeances";
 import { todayParis } from "@/lib/web/scope";

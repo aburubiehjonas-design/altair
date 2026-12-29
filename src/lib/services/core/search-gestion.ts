@@ -15,7 +15,7 @@ import { codeSerre } from "@/lib/search/numbers";
 import { STATUSES, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { SOCIAL_STATUSES } from "@/lib/social/rules";
 import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
-import { CREDIT_STATUS_LABELS } from "@/lib/services/finance/credit-requests";
+import { CREDIT_STATUS_LABELS } from "@/lib/services/finance/credit-requests-commun";
 import type { FoundItem } from "@/lib/services/core/search-commun";
 import type { MoreFamily, MoreSearch } from "@/lib/services/core/search-more";
 

@@ -6,14 +6,14 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { saveAvailability } from "@/lib/services/team/employee-file";
 import { addShiftFromTemplate, saveShiftTemplate } from "@/lib/services/team/planning-rapide";
+import { createShift } from "@/lib/services/team/planning";
 import {
-  createShift,
   moveAbsences,
   planningFavoriteAbsences,
   prefillWeeklyRest,
   removeAbsence,
   setPlanningFavoriteAbsence,
-} from "@/lib/services/team/planning";
+} from "@/lib/services/team/planning-absences";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

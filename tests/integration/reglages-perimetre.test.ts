@@ -11,7 +11,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createEmployee } from "@/lib/services/team/team";
 import { teamNames } from "@/lib/services/team/team-lecture";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
-import { suggestionsFromInvoice, suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromInvoice, suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit Réglages RG-01 (16/12/2026) : un accès limité ne voit que les sociétés de ses établissements, jamais les participations.

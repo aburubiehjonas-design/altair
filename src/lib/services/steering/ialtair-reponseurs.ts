@@ -46,6 +46,11 @@ import { type Bloc } from "@/lib/ialtair/reponse";
 import * as finance from "@/lib/services/steering/ialtair-finance";
 import { ventesDe } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as terrainStock from "@/lib/services/steering/ialtair-terrain-stock";
+import * as terrainAchats from "@/lib/services/steering/ialtair-terrain-achats";
+import * as terrainEquipe from "@/lib/services/steering/ialtair-terrain-equipe";
+import * as terrainHaccp from "@/lib/services/steering/ialtair-terrain-haccp";
+import * as terrainAvis from "@/lib/services/steering/ialtair-terrain-avis";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
@@ -53,7 +58,11 @@ import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
+import * as presenceReservations from "@/lib/services/steering/ialtair-presence-reservations";
 import * as presence from "@/lib/services/steering/ialtair-presence";
+import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
+import * as presencePointages from "@/lib/services/steering/ialtair-presence-pointages";
+import * as presenceRepos from "@/lib/services/steering/ialtair-presence-repos";
 import * as personne from "@/lib/services/steering/ialtair-personne";
 import * as projets from "@/lib/services/steering/ialtair-projets";
 import {
@@ -85,7 +94,7 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
     (d.periode.period.from > d.today ||
       (d.periode.period.from === d.today && /(?<= |^)combien de tables?(?= |$)/.test(d.texte)))
       ? sujetOuvert(d, "reservations")
-        ? presence.reservations(d)
+        ? presenceReservations.reservations(d)
         : finance.prevision(d)
       : finance.couverts(d),
   // « Ma pire journée de novembre, il s'est passé quoi ? » : son compte rendu, pour qui a le droit de le lire.
@@ -103,7 +112,7 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
         ? presence.coutHoraire(d)
         : demandeCoutMoyen(d.texte)
           ? personne.coutMoyen(d)
-          : demandeHeuresSup(d.texte, d.periode !== null || presence.supDe(d.texte))
+          : demandeHeuresSup(d.texte, d.periode !== null || presenceCommun.supDe(d.texte))
             ? presence.heuresSup(d)
             : demandeHeures(d.texte)
               ? presence.heuresTravail(d)
@@ -111,7 +120,7 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
   matiere: finance.matiere,
   prime_cost: finance.primeCost,
   // « Marge sur le café gourmand » : la fiche du plat, et non la marge de tout le restaurant.
-  marge: (d) => (platDemande(d.texte) && sujetOuvert(d, "plats") ? terrain.plats(d) : finance.marge(d)),
+  marge: (d) => (platDemande(d.texte) && sujetOuvert(d, "plats") ? terrainStock.plats(d) : finance.marge(d)),
   resultat: async (d) => (await finance.resultatAVenir(d)) ?? finance.resultat(d),
   charges: finance.charges,
   tresorerie: finance.tresorerie,
@@ -131,26 +140,26 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
             ? achats.fournisseurs(d)
             : demandeFactures(d.texte)
               ? achats.factures(d)
-              : terrain.achats(d),
+              : terrainAchats.achats(d),
   hausses: (d) =>
-    demandeBaisses(d.texte) && !terrain.produitEnHausse(d.texte) ? achats.baisses(d) : terrain.hausses(d),
+    demandeBaisses(d.texte) && !terrainAchats.produitEnHausse(d.texte) ? achats.baisses(d) : terrainAchats.hausses(d),
   // « Combien rapporte le café ? », « le café hier » : la carte, et non un prix d'achat.
   prix_produit: (d) => {
-    if (platDemande(d.texte) && sujetOuvert(d, "plats")) return terrain.plats(d);
-    const vendu = d.periode && !terrain.produitDemande(d.texte) ? venduSeul(d.texte) : null;
-    return vendu && sujetOuvert(d, "ca") ? ventesDe(d, vendu, "article") : terrain.prixProduits(d);
+    if (platDemande(d.texte) && sujetOuvert(d, "plats")) return terrainStock.plats(d);
+    const vendu = d.periode && !terrainAchats.produitDemande(d.texte) ? venduSeul(d.texte) : null;
+    return vendu && sujetOuvert(d, "ca") ? ventesDe(d, vendu, "article") : terrainAchats.prixProduits(d);
   },
-  livraisons: terrain.livraisons,
-  avoirs: terrain.avoirs,
+  livraisons: terrainAchats.livraisons,
+  avoirs: terrainAchats.avoirs,
   stock: (d) =>
-    demandePertes(d.texte) ? achats.pertes(d) : demandeDlc(d.texte) ? achats.datesLimites(d) : terrain.stock(d),
+    demandePertes(d.texte) ? achats.pertes(d) : demandeDlc(d.texte) ? achats.datesLimites(d) : terrainStock.stock(d),
   allergenes: achats.allergenes,
   plats: (d) =>
     demandePrixCarte(d.texte)
       ? achats.prixCarte(d)
       : demandeCoutRecette(d.texte)
         ? achats.coutRecette(d)
-        : terrain.plats(d),
+        : terrainStock.plats(d),
   equipe_jour: async (d) =>
     (await rh.parPoste(d)) ??
     (/(?<= |^)ecart au contrat(?= |$)/.test(d.texte)
@@ -166,25 +175,29 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
               : demandeAnciennete(d.texte) || demandeNouveaux(d.texte)
                 ? rh.anciennete(d)
                 : demandePlanningFait(d.texte)
-                  ? presence.planningFait(d)
+                  ? presencePointages.planningFait(d)
                   : demandeSignatures(d.texte)
-                    ? presence.signaturesPlanning(d)
+                    ? presencePointages.signaturesPlanning(d)
                     : demandeRepos(d.texte)
-                      ? presence.repos(d)
+                      ? presenceRepos.repos(d)
                       : demandeEffectif(d.texte)
                         ? rh.effectif(d)
-                        : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d))),
+                        : ((await presenceRepos.horairesDe(d)) ?? terrainEquipe.equipeJour(d))),
   absences: async (d) =>
     (demandeReposDe(d.texte) ? await personne.reposDe(d) : null) ??
     (demandeCongesPris(d.texte) ? await rh.congesPris(d) : null) ??
-    (demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d)),
+    (demandeRepos(d.texte)
+      ? presenceRepos.repos(d)
+      : demandeSoldeConges(d.texte)
+        ? rh.soldeConges(d)
+        : terrainEquipe.absences(d)),
   retards: async (d) =>
     (demandePointageDe(d.texte) ? await personne.pointagesDe(d) : null) ??
-    (demandePointages(d.texte) ? presence.pointagesManquants(d) : presence.retards(d)),
+    (demandePointages(d.texte) ? presencePointages.pointagesManquants(d) : presencePointages.retards(d)),
   pannes: suivi.pannes,
   clients: suivi.clients,
-  reservations: presence.reservations,
-  planning_propose: terrain.planningPropose,
+  reservations: presenceReservations.reservations,
+  planning_propose: terrainEquipe.planningPropose,
   haccp: (d) =>
     demandeControleOfficiel(d.texte)
       ? dehors.controleOfficiel(d)
@@ -198,14 +211,14 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
               ? hygiene.dernierNettoyage(d)
               : demandeTemperatures(d.texte)
                 ? hygiene.temperatures(d)
-                : terrain.haccp(d),
+                : terrainHaccp.haccp(d),
   caisse,
   connexions: liaisons.connexions,
   acomptes: liaisons.acomptes,
   meteo: (d) => (demandePluieEtVentes(d.texte) && sujetOuvert(d, "ca") ? dehors.pluieEtVentes(d) : dehors.meteo(d)),
   quartier: dehors.quartier,
   echeances: dehors.echeances,
-  avis: terrain.avis,
+  avis: terrainAvis.avis,
   documents: async (d) => {
     // Une période écrite (« en janvier ») ou une personne : les dates des contrats, et non les seules échéances proches.
     if (d.periode && demandeFinContrat(d.texte) && hasPermission(d.ctx, "team.view")) return rh.finsDeContrat(d);

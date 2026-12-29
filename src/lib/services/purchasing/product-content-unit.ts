@@ -8,7 +8,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { moveRecipeDosesUnchecked } from "./recipe-doses";
 import { ProductError } from "@/lib/services/purchasing/products-commun";
-import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
+import { parisToday } from "@/lib/services/purchasing/stock-commun";
 import { orderPack } from "@/lib/purchasing/pack-count";
 
 /** Une autre fiche porte déjà ce nom dans la nouvelle unité. */

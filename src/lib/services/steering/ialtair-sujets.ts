@@ -57,7 +57,7 @@ import {
   prixChange,
   documentsQuiParlent,
 } from "@/lib/services/steering/ialtair-precision";
-import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as terrainStock from "@/lib/services/steering/ialtair-terrain-stock";
 import { produitCesJours, produitCompare, ventesDesServices } from "@/lib/services/steering/ialtair-services-jours";
 import { moisClasses } from "@/lib/services/steering/ialtair-mois";
 import * as calculs from "@/lib/services/steering/ialtair-calculs";
@@ -228,7 +228,7 @@ async function prixDuProduit(d: DemandeVue): Promise<Bloc[] | null> {
   const vente = prixDeVenteDemande(d.texte);
   if (vente && sujetOuvert(d, "ca")) return [await prixDeVente(d, vente)];
   const revient = prixDeRevientDemande(d.texte);
-  if (revient && sujetOuvert(d, "plats")) return [await terrain.plats({ ...d, texte: `marge sur le ${revient}` })];
+  if (revient && sujetOuvert(d, "plats")) return [await terrainStock.plats({ ...d, texte: `marge sur le ${revient}` })];
   if (/(?<= |^)prix de revient$/.test(d.texte) && sujetOuvert(d, "plats")) return [await achats.coutRecette(d)];
   return null;
 }

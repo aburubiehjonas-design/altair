@@ -20,7 +20,8 @@ import {
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/finance/figure";
 import { CancelInvoiceForm } from "./cancel-form";
-import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/finance/credit-requests";
+import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests-commun";
+import { creditRequestsFor } from "@/lib/services/finance/credit-requests-lecture";
 import { buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 

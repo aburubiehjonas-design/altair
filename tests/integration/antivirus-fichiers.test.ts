@@ -13,7 +13,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { addMarketingFile, listMarketingFiles } from "@/lib/services/marketing/marketing-files";
 import { finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
-import { processPriceListMail, receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
+import { processPriceListMail } from "@/lib/services/purchasing/price-list-inbox-traitement";
+import { receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox-recues";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360°, chantier 13, tour 50 (K-703) : antivirus allumé (faux clamd), un fichier infecté n'est gardé nulle part.

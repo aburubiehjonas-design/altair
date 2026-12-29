@@ -7,23 +7,26 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import {
   applyPendingPriceLines,
   assignReceivedPriceList,
-  PENDING_MAX,
+  groupReceivedPriceLists,
+  dismissPendingPriceLines,
+  receivedPriceListFile,
+  receivedPriceLists,
+} from "@/lib/services/purchasing/price-list-inbox-recues";
+import { PENDING_MAX, type InboxMessage } from "@/lib/services/purchasing/price-list-inbox-commun";
+import {
   createEstablishmentPriceListInbox,
   createGroupPriceListInbox,
   disableEstablishmentPriceListInbox,
   disableGroupPriceListInbox,
   groupPriceListInbox,
-  groupReceivedPriceLists,
-  dismissPendingPriceLines,
   establishmentPriceListInboxes,
+} from "@/lib/services/purchasing/price-list-inbox";
+import {
   processPriceListMail,
-  receivedPriceListFile,
-  receivedPriceLists,
   INBOX_MAILS_PER_DAY,
   mailsToRead,
   runPriceListInbox,
-  type InboxMessage,
-} from "@/lib/services/purchasing/price-list-inbox";
+} from "@/lib/services/purchasing/price-list-inbox-traitement";
 import { awaitsReview } from "@/lib/purchasing/price-list-inbox";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

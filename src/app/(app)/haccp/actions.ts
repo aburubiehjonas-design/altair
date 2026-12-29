@@ -49,17 +49,18 @@ import { cancelCleaningRecord, recordCleaning } from "@/lib/services/haccp/haccp
 import { cancelOilCheck, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import {
   UNIDENTIFIED_TRACE_LABEL,
-  readTraceLabel,
-  traceItemByBarcode,
   addTracePhotos,
-  cancelProductTemperature,
   cancelTrace,
   completeTrace,
   removeTracePhoto,
-  finishProductTemperature,
   recordTrace,
-  startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
+import { readTraceLabel, traceItemByBarcode } from "@/lib/services/haccp/haccp-trace-lecture";
+import {
+  cancelProductTemperature,
+  finishProductTemperature,
+  startProductTemperature,
+} from "@/lib/services/haccp/haccp-trace-temperatures";
 import { noterSortie, retirerSortie } from "@/lib/services/haccp/haccp-sorties";
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import { avisDatePassee } from "@/lib/haccp/date-passee";

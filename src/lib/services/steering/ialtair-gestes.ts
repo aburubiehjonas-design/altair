@@ -20,7 +20,7 @@ import { type Lien, type Reponse } from "@/lib/ialtair/reponse";
 import { pathHidden } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { coutEmbauche } from "@/lib/services/steering/ialtair-embauche";
-import * as presence from "@/lib/services/steering/ialtair-presence";
+import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
 import { uniques, motsUtiles, SALAIRE_DE } from "@/lib/services/steering/ialtair-periodes";
 import { bloc, sujetPermis, blocGuide } from "@/lib/services/steering/ialtair-exemples";
 import { ventesDesServeurs } from "@/lib/services/steering/ialtair-serveurs";
@@ -61,7 +61,7 @@ export function aidesPour(e: Echange): Aides {
     guidesPour(
       perte ? "declarer une perte" : site.texte || brut,
       (await vue.guides?.()) ?? [],
-      (mot) => !!personnes?.cites.some((p) => normaliser(presence.nomDe(p)).split(" ").includes(normaliser(mot))),
+      (mot) => !!personnes?.cites.some((p) => normaliser(presenceCommun.nomDe(p)).split(" ").includes(normaliser(mot))),
     );
   return { pages, guides, ecrit, dansDocuments, geste };
 }

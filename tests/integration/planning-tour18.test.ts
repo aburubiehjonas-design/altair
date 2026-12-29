@@ -6,15 +6,9 @@ import type { Permission } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  duplicateWeek,
-  moveAbsences,
-  setAbsence,
-  setWeekPublished,
-  updateShift,
-  whoWorks,
-} from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { duplicateWeek, setWeekPublished, whoWorks } from "@/lib/services/team/planning-publication";
+import { moveAbsences, setAbsence } from "@/lib/services/team/planning-absences";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { moveShift } from "@/lib/services/team/planning-rapide";

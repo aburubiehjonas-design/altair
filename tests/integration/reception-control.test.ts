@@ -8,7 +8,7 @@ import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasin
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { receptionControl, receptionGaps } from "@/lib/services/purchasing/orders-controle";
-import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

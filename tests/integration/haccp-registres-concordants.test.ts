@@ -22,7 +22,7 @@ import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
-import { finishProductTemperature, startProductTemperature } from "@/lib/services/haccp/haccp-trace";
+import { finishProductTemperature, startProductTemperature } from "@/lib/services/haccp/haccp-trace-temperatures";
 import { printKitchenLabel } from "@/lib/services/haccp/kitchen-labels";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

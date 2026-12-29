@@ -10,6 +10,22 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "haccp-trace-commun.ts":
+    "interne : photos ajoutées dans la transaction de recordTrace et addTracePhotos, qui vérifient le droit et tiennent le journal",
+  "reputation-commun.ts":
+    "interne : avis marqués signalés dans la transaction de applyReviewRules (reputation-regles.ts)",
+  "reputation-regles.ts":
+    "interne : règles appliquées dans la transaction de addReview, importReviews et syncGoogleReviews, qui vérifient le droit et tiennent le journal",
+  "price-requests-commun.ts":
+    "interne : liens créés dans la transaction de sendPriceRequest et supplierLink, qui vérifient le droit et tiennent le journal",
+  "registers-commun.ts": "aucune écriture en base : le seul « delete » retire un identifiant d'un ensemble",
+  "stock-prix.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une liste d'articles",
+  "planning-signatures-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une semaine",
+  "compliance-duerp-modele.ts": "journal tenu par audit() (compliance-duerp-commun.ts)",
+  "compliance-duerp-saisie.ts": "journal tenu par audit() (compliance-duerp-commun.ts)",
+  "compliance-duerp-versions.ts": "journal tenu par audit() (compliance-duerp-commun.ts)",
+  "business-docs-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'un fichier",
+  "planning-shifts-commun.ts": "interne : semaine marquée modifiée dans la transaction d'un geste déjà journalisé",
   "members-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'un accès",
   "haccp-corrective-rappels.ts": "rappel envoyé aux responsables, l'action corrective elle-même ne change pas",
   "haccp-jours-ouverts.ts": "aucune écriture en base : les seuls « delete » retirent un jour d'un ensemble en mémoire",

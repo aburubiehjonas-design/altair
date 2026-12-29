@@ -13,7 +13,7 @@ import { topicOf, WORKS_TOPIC, latestByTopic, proposedNextDue } from "@/lib/admi
 import { isSafetyTopic, openReworks, topicsOfDevices, SAFETY_TOPICS, retiredTopics } from "@/lib/admin/safety";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { seesAbsenceReason } from "@/lib/team/absence-privacy";
-import { listRegister } from "@/lib/services/compliance/registers";
+import { listRegister } from "@/lib/services/compliance/registers-lecture";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { stopsToDeclare, stopsAfterAccidents } from "./administratif-declaration";
 import { siteTopicsOff, siteAnswers } from "./administratif-site";

@@ -5,12 +5,11 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   addCreditPhoto,
-  closeCreditRequest,
-  createCreditRequest,
   listCreditPhotos,
   readCreditPhoto,
   removeCreditPhoto,
-} from "@/lib/services/finance/credit-requests";
+} from "@/lib/services/finance/credit-requests-photos";
+import { closeCreditRequest, createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

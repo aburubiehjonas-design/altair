@@ -15,12 +15,8 @@ import { createSensor, ingestSensorReading, SensorAuthError } from "@/lib/servic
 import { publicVisitForSigning, recordVisit } from "@/lib/services/haccp/pest-control";
 import { ensureSignupCode, publicSignup, signupInfo } from "@/lib/services/marketing/loyalty-cards";
 import { saveProgram } from "@/lib/services/marketing/loyalty";
-import {
-  answerPriceRequest,
-  createPriceRequest,
-  publicPriceRequest,
-  sendPriceRequest,
-} from "@/lib/services/purchasing/price-requests";
+import { answerPriceRequest, publicPriceRequest } from "@/lib/services/purchasing/price-requests-reponses";
+import { createPriceRequest, sendPriceRequest } from "@/lib/services/purchasing/price-requests";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { getOnlineSettings, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";

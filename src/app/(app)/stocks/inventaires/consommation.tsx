@@ -1,6 +1,7 @@
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
-import { consumptionBetween, listInventories } from "@/lib/services/purchasing/stock";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
+import { listInventories } from "@/lib/services/purchasing/stock";
 import { EXPENSE_CATEGORIES, Money, formatEUR } from "@/lib/finance";
 import { Alert, Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { countedOnce, firstNames } from "@/lib/purchasing/inventory-pair";

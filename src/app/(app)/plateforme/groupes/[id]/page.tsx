@@ -6,7 +6,8 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { listEstablishmentGroups, listGroupableClients } from "@/lib/services/account/establishment-groups";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
-import { groupPriceListInbox, groupReceivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
+import { groupPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
+import { groupReceivedPriceLists } from "@/lib/services/purchasing/price-list-inbox-recues";
 import { PriceListInboxAddress } from "@/components/purchasing/price-list-inbox-address";
 import {
   createGroupPriceListInboxAction,

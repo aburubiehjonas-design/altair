@@ -19,7 +19,7 @@ import {
   type Figure,
 } from "@/lib/finance";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
-import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { parisDate } from "@/lib/team/clock";
 import { isUuid, today, orgIsDemo } from "@/lib/services/purchasing/supplier-offers-commun";

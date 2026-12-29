@@ -5,7 +5,7 @@
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { isGooglePhotoUrl } from "@/lib/google/business";
-import { getReview } from "@/lib/services/marketing/reputation";
+import { getReview } from "@/lib/services/marketing/reputation-lecture";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 
 const MAX_BYTES = 3 * 1024 * 1024;

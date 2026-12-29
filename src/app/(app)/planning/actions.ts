@@ -19,17 +19,13 @@ import {
 } from "@/lib/services/team/planning-rapide";
 import {
   setPlanningFavoriteAbsence,
-  createShift,
   moveAbsences,
-  deleteShift,
-  duplicateWeek,
   removeAbsence,
-  saveDayNote,
   setAbsence,
-  setWeekPublished,
-  updateShift,
-  ShiftChangedError,
-} from "@/lib/services/team/planning";
+} from "@/lib/services/team/planning-absences";
+import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
+import { duplicateWeek, saveDayNote, setWeekPublished } from "@/lib/services/team/planning-publication";
+import { ShiftChangedError } from "@/lib/services/team/planning-shifts-commun";
 import { setWeekBudget, unvalidateShift, validateDay, validateShift } from "@/lib/services/team/planning-validation";
 import { removeAbsenceUntil } from "@/lib/services/team/planning-absence-suite";
 import { suggestReplacements } from "@/lib/services/team/planning-remplacant";

@@ -5,19 +5,19 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { transferEmployee } from "@/lib/services/team/employee-transfer";
-import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import {
   duePeriodStart,
-  monthSignatures,
   runPlanningSignatureAuto,
   setSignatureAuto,
   signatureAutoSetting,
-  weekContentHash,
-  weekSignatures,
-} from "@/lib/services/team/planning-signatures";
+} from "@/lib/services/team/planning-signatures-auto";
+import { monthSignatures, weekSignatures } from "@/lib/services/team/planning-signatures";
+import { weekContentHash } from "@/lib/services/team/planning-signatures-commun";
 import { parisDate } from "@/lib/team/clock";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-grille";

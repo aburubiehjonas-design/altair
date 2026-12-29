@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { readTraceLabel, traceItemByBarcode } from "@/lib/services/haccp/haccp-trace";
+import { readTraceLabel, traceItemByBarcode } from "@/lib/services/haccp/haccp-trace-lecture";
 import { db, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

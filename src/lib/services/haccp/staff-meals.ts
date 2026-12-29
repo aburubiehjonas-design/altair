@@ -15,7 +15,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, toDecimal } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { getRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";

@@ -14,13 +14,8 @@ import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
 import { listTrackedItems, priceHistory } from "@/lib/services/purchasing/purchases-analyse";
-import {
-  createInventory,
-  getInventory,
-  lastPricesUnchecked,
-  saveInventoryCounts,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
+import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { D, addDays } from "@/lib/finance";
 import { recordLoss, listLosses } from "@/lib/services/purchasing/stocks-pertes";

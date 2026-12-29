@@ -9,7 +9,8 @@ import { applyPriceList } from "@/lib/services/purchasing/price-import";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { deleteSuppliers, previewSupplierDeletion } from "@/lib/services/purchasing/supplier-deletion";
-import { createCreditRequest, creditRequestEmailText, getCreditRequest } from "@/lib/services/finance/credit-requests";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
+import { creditRequestEmailText, getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** La référence écrite à un fournisseur est la sienne, jamais celle d'un autre (CMD-338 à CMD-341). */

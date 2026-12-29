@@ -28,7 +28,7 @@ import { type Reponse } from "@/lib/ialtair/reponse";
 import { pathHidden } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { sansMotsDuCalcul } from "@/lib/ialtair/calculs";
-import * as presence from "@/lib/services/steering/ialtair-presence";
+import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
 import { SUR_UNE_PERSONNE, precise } from "@/lib/services/steering/ialtair-sujets";
 import {
   motsDePeriode,
@@ -355,17 +355,17 @@ export async function repondreSansSujet(e: Echange, c: Cloture, a: Aides, p: Por
       [
         bloc({
           sujet: "page",
-          titre: personnes.cites.map(presence.nomDe).join(", "),
+          titre: personnes.cites.map(presenceCommun.nomDe).join(", "),
           texte: personnes.cites
             .map(
               (e) =>
-                `${presence.nomDe(e)} est dans votre équipe (${[e.team, ...(tousSites.length > 1 ? tousSites.filter((s) => s.id === e.establishmentId).map((s) => s.name) : [])].join(", ")}).`,
+                `${presenceCommun.nomDe(e)} est dans votre équipe (${[e.team, ...(tousSites.length > 1 ? tousSites.filter((s) => s.id === e.establishmentId).map((s) => s.name) : [])].join(", ")}).`,
             )
             .join(" "),
           certitude: "sure",
           liens: personnes.cites
             .slice(0, 4)
-            .map((e) => ({ href: `/equipe/${e.id}`, label: `Fiche de ${presence.nomDe(e)}` })),
+            .map((e) => ({ href: `/equipe/${e.id}`, label: `Fiche de ${presenceCommun.nomDe(e)}` })),
           aSavoir: personnes.lus.map(phraseLue),
         }),
       ],

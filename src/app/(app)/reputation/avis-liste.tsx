@@ -1,7 +1,7 @@
 /** Page Avis : les avis, et le nombre affiché par page. */
 import Link from "next/link";
 import { sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
-import { assigneesGone } from "@/lib/services/marketing/reputation";
+import { assigneesGone } from "@/lib/services/marketing/reputation-attribution";
 import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { Badge, Card } from "@/components/ui/primitives";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";

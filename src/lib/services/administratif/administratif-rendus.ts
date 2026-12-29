@@ -10,7 +10,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { RegisterError, correctRegisterEntry } from "@/lib/services/compliance/registers";
+import { RegisterError } from "@/lib/services/compliance/registers-commun";
+import { correctRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 
 const G = schema.auditLog,
   R = schema.registerEntries,

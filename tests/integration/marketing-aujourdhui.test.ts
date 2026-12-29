@@ -8,7 +8,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { failedPosts } from "@/lib/services/marketing/social-suivi";
 import { marketingToday } from "@/lib/services/marketing/today";
-import { listReviews } from "@/lib/services/marketing/reputation";
+import { listReviews } from "@/lib/services/marketing/reputation-lecture";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
 import { marketingMonthlyReport } from "@/lib/services/marketing/monthly-report";
 import { reportMailText } from "@/lib/marketing/monthly-report";

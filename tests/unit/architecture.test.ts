@@ -39,6 +39,17 @@ const NO_PERMISSION: Record<string, string> = {
   "notification-envois.ts": "file d'envoi relue par le planificateur : aucune action d'une personne",
   "notification-essai.ts": "essai envoyé seulement aux appareils et à l'adresse de la personne connectée (ctx.userId)",
   "notification-preferences.ts": "chacun règle ses propres notifications : tout est filtré par ctx.userId",
+  "haccp-trace-commun.ts":
+    "interne : photos ajoutées dans la transaction de recordTrace et addTracePhotos, qui vérifient le droit et tiennent le journal",
+  "reputation-commun.ts":
+    "interne : avis marqués signalés dans la transaction de applyReviewRules (reputation-regles.ts)",
+  "reputation-regles.ts":
+    "interne : règles appliquées dans la transaction de addReview, importReviews et syncGoogleReviews, qui vérifient le droit et tiennent le journal",
+  "price-requests-commun.ts":
+    "interne : liens créés dans la transaction de sendPriceRequest et supplierLink, qui vérifient le droit et tiennent le journal",
+  "registers-commun.ts": "aucune écriture en base : le seul « delete » retire un identifiant d'un ensemble",
+  "stock-prix.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une liste d'articles",
+  "planning-signatures-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une semaine",
   "purchases-commun.ts": "article archivé rouvert dans la transaction d'un appelant qui a vérifié le droit",
   "invoices.ts":
     "factures de l'abonnement, émises par le planificateur ou par subscription.ts et collections.ts, déjà gardés",

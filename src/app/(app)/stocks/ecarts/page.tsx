@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
 import { valuationLabel } from "@/lib/finance";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
-import { StockError } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";

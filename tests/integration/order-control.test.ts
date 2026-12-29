@@ -7,11 +7,8 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
-import {
-  createCreditRequest,
-  markCreditRequestSent,
-  suggestionsFromOrder,
-} from "@/lib/services/finance/credit-requests";
+import { createCreditRequest, markCreditRequestSent } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { saveMailSettings } from "@/lib/services/core/mail";

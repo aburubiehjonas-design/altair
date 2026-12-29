@@ -6,14 +6,10 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import {
-  createInventory,
-  listItems,
-  saveInventoryCounts,
-  validateInventory,
-  StockError,
-} from "@/lib/services/purchasing/stock";
-import { recipeVersionHistory, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
+import { recipeVersionHistory } from "@/lib/services/purchasing/recipes-graphe";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import {
   SalesRecipeError,

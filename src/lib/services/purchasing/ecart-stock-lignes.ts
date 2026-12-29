@@ -8,7 +8,8 @@ import { allFor } from "@/lib/db/concurrency";
 import { COMP_LOSS_REASONS } from "@/lib/services/purchasing/stocks-niveaux";
 import { stockMovementsUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
-import { consumptionBetween, lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 import { day, type GapRow } from "@/lib/services/purchasing/ecart-stock-commun";
 

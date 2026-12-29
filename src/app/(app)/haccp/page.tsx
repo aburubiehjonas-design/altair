@@ -20,7 +20,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { listFryers } from "@/lib/services/haccp/haccp-huiles";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
-import { traceStats } from "@/lib/services/haccp/haccp-trace";
+import { traceStats } from "@/lib/services/haccp/haccp-trace-lecture";
 import { dayTasks } from "@/lib/services/steering/tasks";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";

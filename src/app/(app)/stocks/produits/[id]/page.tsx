@@ -22,7 +22,7 @@ import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primit
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker } from "../../family-picker";
 import { LossForm } from "../../loss-forms";
-import { recipesUsingItem } from "@/lib/services/purchasing/recipes";
+import { recipesUsingItem } from "@/lib/services/purchasing/recipes-lecture";
 import { archiveWarning } from "@/lib/recipes/archive-warning";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";

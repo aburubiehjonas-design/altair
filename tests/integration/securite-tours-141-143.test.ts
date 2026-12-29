@@ -16,7 +16,8 @@ import {
 } from "@/lib/services/administratif/administratif-registre-equipements";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
-import { addRegisterEntry, restoreRegisterEntry } from "@/lib/services/compliance/registers";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { restoreRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
