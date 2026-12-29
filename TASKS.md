@@ -618,6 +618,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.3329) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
 - [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.3329) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
 - [x] Audit 360°, chantier 07, Réglages, tours 147 et 148 (v0.3340) : groupe de plusieurs restaurants : ceux sans aucune vente sont nommés dans les totaux (C07-231), changer de restaurant depuis une fiche ne mène plus à « page introuvable » (C07-232).
+- [x] Audit 360°, chantier 07, Réglages, tours 149 à 152 (v0.3351) : envois en masse : adresses refusées, nuit et messages bloqués (C07-238 à C07-240) ; connexions : page Facebook du bon restaurant (C07-233), caisse en erreur jamais reliée deux fois (C07-234), compte Google commun (C07-235, C07-237), refus de Facebook expliqués (C07-236).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

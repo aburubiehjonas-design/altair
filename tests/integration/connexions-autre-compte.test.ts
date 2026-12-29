@@ -310,6 +310,19 @@ describe("Cashpad", () => {
     expect(await saveCashpadAccess(A.ctx, est2, acces("INST1"), db, caisse)).toMatchObject({ ok: true, anciennes: 0 });
   });
 
+  it("C07-234 : caisse en erreur qui a déjà lu des ventes, elle ne se relie pas ailleurs", async () => {
+    const IC = schema.integrationConnections;
+    const la = and(eq(IC.establishmentId, est2), eq(IC.provider, "cashpad"));
+    // Accès refusé un moment : la lecture automatique continue d'essayer.
+    await db.update(IC).set({ status: "error", lastError: "refus", lastSyncAt: new Date() }).where(la);
+    await expect(saveCashpadAccess(A.ctx, est, acces("INST1"), db, caisse)).rejects.toThrow(/déjà reliée à « Annexe »/);
+    // Faute de frappe jamais acceptée par Cashpad : elle ne bloque personne.
+    await db.update(IC).set({ lastSyncAt: null }).where(la);
+    expect(await saveCashpadAccess(A.ctx, est, acces("INST1"), db, caisse)).toMatchObject({ ok: true });
+    await disconnectCashpad(A.ctx, est);
+    await db.update(IC).set({ status: "connected", lastError: null }).where(la);
+  });
+
   it("C07-216 : autre caisse reliée, les clôtures de l'ancienne encore dans les ventes sont annoncées", async () => {
     const B = schema.salesImportBatches;
     const lues = await db.$count(B, and(eq(B.establishmentId, est), eq(B.source, "cashpad")));

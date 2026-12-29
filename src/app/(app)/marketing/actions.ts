@@ -15,6 +15,7 @@ import {
   type CampaignInput,
 } from "@/lib/services/marketing/marketing";
 import { ResendError, resendCampaign } from "@/lib/services/marketing/newsletter-renvoi";
+import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
@@ -110,9 +111,9 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   const id = str(f, "id");
-  let n: number;
+  let r: Awaited<ReturnType<typeof sendCampaign>>;
   try {
-    n = (await sendCampaign(s.ctx, id, todayParis(), undefined, str(f, "vue"))).recipients;
+    r = await sendCampaign(s.ctx, id, todayParis(), undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
@@ -120,7 +121,9 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/marketing", "layout");
   return {
     status: "success",
-    message: `Campagne envoyée à ${pluriel(n, "client")}. Les e-mails partent par lots de 50.`,
+    message: r.heldUntil
+      ? `Campagne prête pour ${pluriel(r.recipients, "client")}. Elle part à 9 h, pour ne réveiller personne.`
+      : `Campagne envoyée à ${pluriel(r.recipients, "client")}. Les e-mails partent par lots de 50.`,
   };
 }
 
@@ -129,6 +132,7 @@ export async function resendCampaignAction(_p: FormState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   let n: number;
+  const heldUntil = departNewsletter(new Date());
   try {
     n = (await resendCampaign(s.ctx, str(f, "id"))).requeued;
   } catch (e) {
@@ -138,6 +142,6 @@ export async function resendCampaignAction(_p: FormState, f: FormData): Promise<
   revalidatePath("/marketing", "layout");
   return {
     status: "success",
-    message: `${pluriel(n, "e-mail remis", "e-mails remis")} en file. Ils partent par lots de 50.`,
+    message: `${pluriel(n, "e-mail remis", "e-mails remis")} en file. ${heldUntil ? "Ils partent à 9 h." : "Ils partent par lots de 50."}`,
   };
 }

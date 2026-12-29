@@ -60,7 +60,12 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
           {st.connected && !apiPending && st.establishments.some((e) => !e.location) && (
             <GoogleConnectTutorial available canConnect={canConnect} connectHref={connectHref} step="location" />
           )}
-          <CompteRelie st={st} canConnect={canConnect} connectHref={connectHref} />
+          <CompteRelie
+            st={st}
+            canConnect={canConnect}
+            wholeAccount={s.ctx.establishmentIds === null}
+            connectHref={connectHref}
+          />
           <FichesGoogle
             st={st}
             lecture={{ locations, skipped, locError, apiPending }}
