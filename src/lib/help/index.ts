@@ -4,10 +4,11 @@
  */
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
+import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
-import { listen, voiceOf, type Voice } from "./voice";
+import { listen, listening, voiceOf, type Voice } from "./voice";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
@@ -260,21 +261,31 @@ const senses = (g: HelpGuide) => {
 };
 /** Les phrases de tous les guides, comptées une seule fois ; puis celles hors sujet. */
 let voice: { v: Voice; at: Map<string, number> } | undefined;
+function* sayings(): Generator<readonly string[], void, void> {
+  for (const g of HELP_GUIDES)
+    yield [
+      g.title,
+      ...g.words.filter((w) => w.includes(" ")),
+      ...phrasesOf(g.slug),
+      `${g.title} ${g.words.join(" ")}`,
+    ].map(explained);
+  yield* OFF_TOPIC;
+}
+const heardBy = (v: Voice) => ({ v, at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])) });
+/** Les phrases des guides, comptées d'avance et par petits morceaux ; sans cela, la première recherche les attend (C10-160). */
+export function* prepareHelp(): Generator<void, void, void> {
+  if (!voice) {
+    const v = yield* listening(sayings());
+    voice ??= heardBy(v);
+  }
+  for (const g of HELP_GUIDES) {
+    once(g, guideIndex);
+    senses(g);
+    yield;
+  }
+}
 const spoken = (question: string) => {
-  voice ??= {
-    v: listen([
-      ...HELP_GUIDES.map((g) =>
-        [
-          g.title,
-          ...g.words.filter((w) => w.includes(" ")),
-          ...phrasesOf(g.slug),
-          `${g.title} ${g.words.join(" ")}`,
-        ].map(explained),
-      ),
-      ...OFF_TOPIC,
-    ]),
-    at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])),
-  };
+  voice ??= heardBy(listen(sayings()));
   const said = voiceOf(voice.v, explained(question));
   if (!said) return null;
   const { at } = voice;
@@ -373,6 +384,7 @@ export type HelpHits = {
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
   /** Combien de guides, en tête, répondent vraiment : les suivants sont proposés à part (« Peut-être aussi »). */ sure?: number;
   /** Question dont on doute : guides à proposer à part, jamais comme une réponse. */ maybe?: HelpGuide[];
+  /** La question nomme un bouton ou un mot de l'écran : l'étape qui s'en sert est la réponse (tour 210). */ button?: ButtonUse;
 };
 
 const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
@@ -4153,6 +4165,8 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
+  const button = buttonHits(written, guides, limit, answers);
+  if (button) return button;
   let hits = twoQuestions(written, guides, limit, answers) ?? search(written, guides, limit, answers);
   // Rien trouvé, et des mots mal écrits : les guides se cherchent aussi avec la question relue.
   if (hits.offTopic && !hits.missing) {
@@ -4170,6 +4184,42 @@ export function searchHelp(
     terms: hits.terms,
     missing: null,
     unknown: [],
+  };
+}
+
+/** Le bouton nommé : ses guides d'abord, dans l'ordre où la phrase entière les aurait rangés. */
+function buttonHits(
+  written: string,
+  guides: readonly HelpGuide[],
+  limit: number,
+  answers: readonly Answer[],
+): HelpHits | null {
+  const found = buttonAsked(enToutesLettres(written), guides);
+  if (!found) return null;
+  const known = knownPhrase(written, guides);
+  if (known.length && !found.uses.some((u) => known.includes(u.guide))) return null;
+  // « C'est quoi le ticket moyen » demande un sens.
+  if (!found.sure && wordsDefined(` ${searchKey(enToutesLettres(written))} `).length) return null;
+  const of = (q: string, among: readonly HelpGuide[]) => search(q, among, guides.length, answers).guides;
+  const mine = found.uses.map((u) => u.guide);
+  const order = mine.length > 1 ? of(written, mine) : [];
+  const rank = (g: HelpGuide) => (order.includes(g) ? order.indexOf(g) : order.length);
+  const uses = [...found.uses].sort(
+    (a, b) => titleHas(b.guide, found.about) - titleHas(a.guide, found.about) || rank(a.guide) - rank(b.guide),
+  );
+  const placed = titleHas(uses[0]!.guide, found.about) > 0;
+  // Au-delà de cinq pages, ou quand la page nommée n'est aucune des siennes.
+  const vague = !placed && (uses.length > 5 || (uses.length > 1 && found.about.length > 0));
+  const list = uses.map((u) => u.guide).slice(0, Math.min(limit, 5));
+  // « Pointer » n'est cité que dans « sans internet » : les guides que ce mot trouve seul viennent après, à part.
+  const also = of(found.label, guides).filter((g) => !mine.includes(g));
+  return {
+    guides: [...list, ...also.slice(0, 2)].slice(0, limit),
+    sure: list.length,
+    terms: [],
+    missing: null,
+    unknown: [],
+    button: { ...found, uses, here: placed, vague },
   };
 }
 
@@ -4452,7 +4502,7 @@ const guidesFound = (all: number, sure: number): string => {
 };
 
 export const foundText = (hits: HelpHits): string =>
-  hits.missing || (hits.defined && hits.guides.length)
+  hits.missing || hits.button || (hits.defined && hits.guides.length)
     ? "Une réponse trouvée."
     : hits.guides.length
       ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)

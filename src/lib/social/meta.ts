@@ -229,6 +229,11 @@ export async function exchangeMetaCode(
     client_secret: app.appSecret,
     redirect_uri: app.redirectUri,
     code,
+  }).catch((e: unknown) => {
+    // Code déjà utilisé ou trop ancien (page de retour rechargée) : Meta répond par une phrase technique en anglais (C07-236).
+    if (e instanceof MetaError && !e.retryable && e.message.startsWith("Meta a refusé la requête"))
+      throw new MetaError("Facebook n'a pas confirmé la connexion : relancez-la.");
+    throw e;
   });
   const shortToken = str(short.access_token, 1000);
   if (!shortToken) throw new MetaError("Meta n'a pas rendu d'accès : relancez la connexion.");

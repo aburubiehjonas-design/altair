@@ -24,6 +24,7 @@ import {
   mergeContacts,
   personalize,
 } from "@/lib/marketing/rules";
+import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { Money, type Figure } from "@/lib/finance";
 import { eurFigure, missingFigure } from "@/lib/reports/closing";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -38,7 +39,7 @@ import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { liveBookingText } from "@/lib/services/reservations/booking-channels";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers-effacement";
-import { NO_DELIVERY, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
+import { NO_DELIVERY, adressesRefusees, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
 import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
 import { STAMP_LABEL, STAMP_VISIT_HOURS, stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
@@ -72,6 +73,8 @@ async function audience(
   today: string,
   dbx: DB,
   channel: "email" | "sms" = "email",
+  /** Seulement les adresses refusées par Gmail, écartées de l'envoi : pour les compter à l'écran. */
+  refused = false,
 ) {
   const c = schema.customers,
     r = schema.reservations;
@@ -151,16 +154,20 @@ async function audience(
   const awaited = await awaitedForGroup(ctx.organizationId, establishmentId, today, dbx);
   // Un SMS part d'un autre outil : ALTAIR ne sait pas qui l'a reçu, seul l'e-mail est limité.
   const solicited = channel === "email" ? await alreadySolicited(ctx, establishmentId, today, dbx) : null;
+  const refusees = channel === "email" ? await adressesRefusees(ctx.organizationId, dbx) : null;
   return mergeContacts(
-    rows.map((x) => {
+    rows.flatMap((x) => {
       const email = (x.email ?? "").toLowerCase();
-      return {
-        ...x,
-        upcoming: x.upcoming || awaited(x),
-        email,
-        loyalty: loyaltyOf(x.id),
-        solicited: solicited?.get(email) ?? [],
-      };
+      if (refusees && refusees.has(email) !== refused) return [];
+      return [
+        {
+          ...x,
+          upcoming: x.upcoming || awaited(x),
+          email,
+          loyalty: loyaltyOf(x.id),
+          solicited: solicited?.get(email) ?? [],
+        },
+      ];
     }),
     (x) => (channel === "email" ? x.email : x.phone!),
   ).filter((x) => inSegment(segment, x, today));
@@ -546,12 +553,18 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     ...c,
     establishment: est?.name ?? "",
     audienceCount: pending,
+    refusedCount:
+      c.status === "brouillon"
+        ? (await audience(ctx, c.establishmentId, c.segment, today, dbx, "email", true)).length
+        : null,
     /** Brouillon : fermeture proche, les clients liraient l'invitation pendant les congés (C04-301). */
     away: c.status === "brouillon" ? await closingSoon(ctx.organizationId, c.establishmentId, today, dbx) : null,
     /** Brouillon : le lien « Réserver » du message mène à une page fermée (C04-346). */
     bookingClosed: body.closed,
     smsAudienceCount,
     sms: c.smsText ? (await live(c.smsText)).text : null,
+    /** Validée la nuit : heure du matin où elle part, tant qu'elle n'est pas passée. */
+    heldUntil: heldUntil(c.sentAt),
     results: res,
     delivery:
       c.status === "envoyee"
@@ -562,6 +575,12 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
       unsubscribe: "(lien personnel de désabonnement)",
     }),
   };
+}
+
+/** Heure de départ d'une newsletter validée la nuit ; null dès qu'elle est passée, ou si elle est partie tout de suite. */
+function heldUntil(sentAt: Date | null, now = new Date()) {
+  const at = sentAt ? departNewsletter(sentAt) : null;
+  return at && at > now ? at : null;
 }
 
 /** Envoie un exemplaire de test à l'adresse donnée (sans lien de désabonnement réel). */
@@ -606,7 +625,8 @@ export async function sendCampaign(
   today: string,
   dbx: DB = defaultDb,
   vue?: string,
-): Promise<{ recipients: number }> {
+  now: Date = new Date(),
+): Promise<{ recipients: number; heldUntil: Date | null }> {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée.");
@@ -626,6 +646,7 @@ export async function sendCampaign(
       `${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`,
     );
   const cr = schema.campaignRecipients;
+  const notBefore = departNewsletter(now);
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -639,7 +660,7 @@ export async function sendCampaign(
     // Exactement le texte lu plus haut : une modification au même instant n'est ni perdue ni envoyée sans relecture.
     const claimed = await tx
       .update(schema.marketingCampaigns)
-      .set({ status: "envoyee", body, sentAt: new Date(), recipientsCount: list.length, updatedAt: new Date() })
+      .set({ status: "envoyee", body, sentAt: now, recipientsCount: list.length, updatedAt: new Date() })
       .where(
         and(
           eq(schema.marketingCampaigns.id, id),
@@ -696,6 +717,7 @@ export async function sendCampaign(
             trackLink: track ? (i) => `${cfg.appUrl}/api/campagne/lien/${track}/${i}` : undefined,
           }),
           listUnsubscribe: `${cfg.appUrl}/api/desabonnement?jeton=${encodeURIComponent(token)}`,
+          notBefore,
           trackingPixel: track ? `${cfg.appUrl}/api/campagne/ouverture/${track}` : null,
         },
         cfg,
@@ -710,7 +732,7 @@ export async function sendCampaign(
       after: { recipients: list.length, segment: c.segment, measured: list.filter((p) => p.tracking).length },
     });
   });
-  return { recipients: list.length };
+  return { recipients: list.length, heldUntil: notBefore };
 }
 
 /** Page publique de désabonnement : qui se désabonne (nom de l'établissement seulement, aucune donnée personnelle). */

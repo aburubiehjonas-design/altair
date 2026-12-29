@@ -1,6 +1,7 @@
 /** Parties de la page d'une newsletter : remise, aperçu, envoi et résultats. */
 import Link from "next/link";
 import { versionCampagne } from "@/lib/marketing/version-vue";
+import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { MAX_PER_CAMPAIGN, RESULT_DAYS, personalize, rate, smsParts } from "@/lib/marketing/rules";
 import type { getCampaign } from "@/lib/services/marketing/marketing";
 import { ActionForm } from "@/components/ui/action-form";
@@ -48,7 +49,11 @@ export function Remise({
       >
         {stopped &&
           "La boîte Gmail d'envoi ne répond plus : reliez-la dans Réglages › Connexions. Après 2 jours d'attente, rien ne part plus tout seul : vous aurez 7 jours après l'envoi pour renvoyer ces e-mails ici. "}
-        {delivery.pending > 0 && !stopped && "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. "}
+        {delivery.pending > 0 &&
+          !stopped &&
+          (c.heldUntil
+            ? "Validée la nuit : elle part à 9 h, pour ne réveiller personne. "
+            : "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. ")}
         {delivery.failed > 0 &&
           "Le détail est dans « Derniers e-mails » (Réglages › Connexions › Boîte Gmail d'envoi)."}
         {resend && delivery.resendable > 0 && (
@@ -266,6 +271,12 @@ export function Envoi({ c, mail, isDemo, email }: { c: Campagne; mail: boolean; 
         </span>{" "}
         {(c.audienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord dans ce segment aujourd&apos;hui.
       </p>
+      {!!c.refusedCount && (
+        <p className="text-sm text-muted" data-refused>
+          {pluriel(c.refusedCount, "adresse refusée", "adresses refusées")} par Gmail et hors de cet envoi : à corriger
+          sur la fiche du client.
+        </p>
+      )}
       {!mail && (
         <Alert tone="warning" title="Boîte d'envoi non configurée">
           <Link href={`/administration/connexions?e=${c.establishmentId}`} className="underline">
@@ -312,7 +323,7 @@ export function Envoi({ c, mail, isDemo, email }: { c: Campagne; mail: boolean; 
           hidden={{ ...hid, vue: versionCampagne(c) }}
           submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
           pending="Envoi…"
-          confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? L'envoi ne peut pas être annulé.`}
+          confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? ${departNewsletter(new Date()) ? "Elle partira à 9 h. " : ""}L'envoi ne peut pas être annulé.`}
           buttonClass="inline-flex h-11 w-full items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
         />
       )}

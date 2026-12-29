@@ -555,7 +555,7 @@
   "Caractère hors ISO-8859-1 dans la DPAE.",
   "Carte inconnue dans ce restaurant.",
   "Case non reconnue : rechargez la page, puis recommencez.",
-  "Cashpad a refusé la demande (succeeded = false) : vérifiez les accès avec le support Cashpad.",
+  "Cashpad a refusé la demande : vérifiez les accès avec le support Cashpad.",
   "Cashpad déconnecté : clé effacée. Les ventes déjà importées restent dans ALTAIR ; rien n'a été supprimé chez Cashpad.",
   "Cashpad lu : ….",
   "Cashpad lu : aucune nouvelle clôture depuis la dernière lecture.",

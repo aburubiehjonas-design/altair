@@ -4,7 +4,12 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { insecable } from "@/lib/format/espaces";
 import { requirePage } from "@/lib/auth/session";
-import { HISTORY_MODULES, haccpHistoryPage, isHistoryModule } from "@/lib/services/haccp/haccp-history";
+import {
+  filtreNonConformes,
+  HISTORY_MODULES,
+  haccpHistoryPage,
+  isHistoryModule,
+} from "@/lib/services/haccp/haccp-history";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass, SEARCH_INPUT } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -32,15 +37,18 @@ export default async function HaccpHistoryPage({
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
+  const veutNc = one("nc") === "1";
+  const nc = veutNc && filtreNonConformes(m);
   const h = await haccpHistoryPage(s.ctx, scope.establishmentIds, m, scope.period, {
     q: q || null,
     page: one("p"),
     size: PAGE_SIZE,
+    nc,
   });
   const { shown, page, pages } = h;
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
-  const href = (o: Record<string, string>) =>
-    `/haccp/historique?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}), ...o })}`;
+  const filtres = { m, ...(q ? { q } : {}), ...(nc ? { nc: "1" } : {}) };
+  const href = (o: Record<string, string>) => `/haccp/historique?${new URLSearchParams({ ...base, ...filtres, ...o })}`;
   return (
     <>
       <PageHeader
@@ -55,7 +63,7 @@ export default async function HaccpHistoryPage({
             selected={scope.selection}
             from={scope.period.from}
             to={scope.period.to}
-            hidden={{ m, ...(q ? { q } : {}) }}
+            hidden={filtres}
           />
         }
       />
@@ -72,7 +80,7 @@ export default async function HaccpHistoryPage({
         {HISTORY_MODULES.map((x) => (
           <Link
             key={x.code}
-            href={`/haccp/historique?${new URLSearchParams({ ...base, m: x.code })}`}
+            href={`/haccp/historique?${new URLSearchParams({ ...base, m: x.code, ...(veutNc ? { nc: "1" } : {}) })}`}
             aria-current={x.code === m ? "page" : undefined}
             className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg max-sm:order-first" : "border-border text-muted hover:border-accent"}`}
           >
@@ -80,11 +88,12 @@ export default async function HaccpHistoryPage({
           </Link>
         ))}
       </nav>
-      <form method="get" action="/haccp/historique" className="mb-4 flex items-end gap-2">
+      <form method="get" action="/haccp/historique" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={scope.selection} />
         <input type="hidden" name="from" value={scope.period.from} />
         <input type="hidden" name="to" value={scope.period.to} />
         <input type="hidden" name="m" value={m} />
+        {nc && <input type="hidden" name="nc" value="1" />}
         <div className="min-w-0 flex-1">
           <label htmlFor="h-q" className="mb-1.5 block text-meta font-medium text-fg">
             Recherche
@@ -105,6 +114,15 @@ export default async function HaccpHistoryPage({
         >
           Rechercher
         </button>
+        {filtreNonConformes(m) && (
+          <Link
+            href={href({ nc: nc ? "" : "1" })}
+            data-history-nc
+            className="inline-flex min-h-11 basis-full items-center text-meta font-semibold text-accent underline underline-offset-2 sm:min-h-10 sm:basis-auto"
+          >
+            {nc ? "Voir tous les enregistrements" : "Voir les non conformes seulement"}
+          </Link>
+        )}
       </form>
       <Card id="registre" className="scroll-mt-20">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -122,7 +140,7 @@ export default async function HaccpHistoryPage({
             )}
           </p>
           <a
-            href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`}
+            href={`/haccp/historique/export?${new URLSearchParams({ ...base, ...filtres })}`}
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg hover:border-border-strong hover:bg-surface-2"
           >
             <Download className="h-4 w-4" aria-hidden />
@@ -138,6 +156,8 @@ export default async function HaccpHistoryPage({
                   Effacer la recherche
                 </Link>
               </>
+            ) : nc ? (
+              "Aucune non-conformité sur la période."
             ) : (
               "Rien pour l'instant : aucun enregistrement sur la période."
             )}

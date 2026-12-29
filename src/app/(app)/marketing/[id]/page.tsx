@@ -56,7 +56,15 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       />
       <div className="mb-4">
         <Badge tone={draft ? "neutral" : c.delivery?.pending ? "warning" : "success"}>
-          {draft ? "Brouillon" : c.delivery?.pending ? (stopped ? "Envoi arrêté" : "Envoi en cours") : "Envoyée"}
+          {draft
+            ? "Brouillon"
+            : c.delivery?.pending
+              ? stopped
+                ? "Envoi arrêté"
+                : c.heldUntil
+                  ? "Part à 9 h"
+                  : "Envoi en cours"
+              : "Envoyée"}
         </Badge>
       </div>
       {c.delivery && c.delivery.pending + c.delivery.failed > 0 && (

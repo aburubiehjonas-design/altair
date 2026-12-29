@@ -133,7 +133,18 @@ export function AccesEnAttente({ platformAdmin }: { platformAdmin: boolean }) {
   );
 }
 
-export function CompteRelie({ st, canConnect, connectHref }: { st: Etat; canConnect: boolean; connectHref: string }) {
+export function CompteRelie({
+  st,
+  canConnect,
+  wholeAccount,
+  connectHref,
+}: {
+  st: Etat;
+  canConnect: boolean;
+  /** Le compte sert à tous les restaurants : qui n'en voit qu'une partie ne peut ni le remplacer ni le déconnecter. */
+  wholeAccount: boolean;
+  connectHref: string;
+}) {
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -159,7 +170,12 @@ export function CompteRelie({ st, canConnect, connectHref }: { st: Etat; canConn
           </Alert>
         </div>
       )}
-      {canConnect && (
+      {canConnect && !wholeAccount && (
+        <p className="mt-3 text-sm" data-google-whole-account>
+          Ce compte sert à tous les restaurants : seule une personne qui les voit tous peut le relier ou le déconnecter.
+        </p>
+      )}
+      {canConnect && wholeAccount && (
         <p className="mt-3 text-sm">
           {!st.connected && (
             <>

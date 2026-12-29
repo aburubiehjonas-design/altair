@@ -225,6 +225,11 @@ describe("comptes reliés en panne", () => {
     await db
       .delete(schema.integrationConnections)
       .where(inArray(schema.integrationConnections.provider, ["gmail", "meta_ads", "club_groupes"]));
+    // Compte Google commun à tous les restaurants : dit seulement à qui peut le relier (C07-235).
+    await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.provider, "google_business"));
+    await connection("google_account", { status: "error", lastError: "Accès retiré" });
+    expect(await keys(A.ctx)).toEqual(["google"]);
+    expect(await keys({ ...A.ctx, establishmentIds: [est] })).toEqual([]);
     // Module non coché : le compte ne sert plus, on n'en parle pas.
     expect(await brokenConnections(A.ctx, [est], ["haccp"])).toEqual([]);
   });

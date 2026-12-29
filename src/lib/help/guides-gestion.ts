@@ -565,7 +565,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Écrivez votre message. Tapez {prénom} et {restaurant}, avec les accolades : ALTAIR met le bon nom pour chaque client.",
       "Vous prenez des réservations en ligne ? Touchez « Ajouter le lien pour réserver ». Puis touchez « Enregistrer et relire ».",
       "Touchez « M'envoyer un test » et lisez-le sur votre téléphone.",
-      "Tout est bon ? Touchez le bouton « Envoyer à », suivi du nombre de clients, puis confirmez. Un e-mail parti ne se reprend pas.",
+      "Tout est bon ? Touchez le bouton « Envoyer à », suivi du nombre de clients, puis confirmez. Un e-mail parti ne se reprend pas. La nuit, l'envoi attend 9 h.",
     ],
     tip: "Seuls les clients qui ont donné leur accord reçoivent l'e-mail : c'est la loi.",
     href: "/marketing/nouvelle",

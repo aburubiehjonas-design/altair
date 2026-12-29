@@ -135,6 +135,170 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 168.
+  {
+    si: [/^temps de mise en place d un service$/],
+    dit: {
+      titre: "Le temps de mise en place",
+      texte:
+        "Je ne connais pas ce temps : il dépend de votre carte et de votre cuisine. Mesurez-le une fois : listez les tâches du matin, chronométrez-les et additionnez. Notez combien de portions vous avez préparées, puis comptez en proportion pour un autre nombre de couverts. Gardez une marge pour la livraison et le nettoyage. Écrivez la liste dans l'ordre, du plus long au plus court : elle sert ensuite à toute l'équipe.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^pieces a donner pour cloturer les comptes$/],
+    dit: {
+      titre: "Préparer le bilan avec votre comptable",
+      texte:
+        "En général, on vous demande : les factures d'achat et de vente de l'année, les relevés de banque, les clôtures de caisse, l'inventaire du stock au dernier jour, les tableaux des emprunts, les contrats de location, les fiches de paie, et ce que vous devez ou ce qu'on vous doit encore. Votre cabinet donne sa liste exacte. Commencez par l'inventaire : il se compte le jour de la clôture, pas après.",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^les salaries se plaignent des horaires$/],
+    dit: {
+      titre: "L'équipe se plaint du planning",
+      texte:
+        "Demandez des faits, une personne à la fois : quel jour, quelle coupure, quel repos. Les plaintes les plus courantes sont un planning donné trop tard, toujours les mêmes week-ends et des heures en plus non payées. Publiez-le au moins deux semaines avant, faites tourner les week-ends et les fermetures, et ne changez rien sans accord. Vérifiez aussi les repos et les heures dans la page Planning : elle signale ce qui ne respecte pas les règles.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tours 166 et 167.
+  {
+    si: [/^un client n aime pas le vin$/],
+    dit: {
+      titre: "Un client n'aime pas son vin",
+      texte:
+        "Goûtez ou sentez la bouteille à part. Si elle a un défaut, comme une odeur de carton mouillé ou de vinaigre, reprenez-la sans discuter et ouvrez-en une autre. Si le vin est bon mais ne plaît pas, vous n'êtes pas obligé de le changer, mais un verre d'un autre vin coûte moins cher qu'un mauvais avis. Notez la bouteille : si la même remarque revient, parlez-en au fournisseur.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^reglage du four a verifier$/],
+    dit: {
+      titre: "Un four qui chauffe trop ou pas assez",
+      texte:
+        "Posez un thermomètre de four au milieu, réglez sur 180 °C et attendez vingt minutes : vous saurez l'écart. Vérifiez aussi le joint de la porte et le ventilateur. En attendant, corrigez le réglage du même écart et contrôlez chaque cuisson à cœur avec une sonde. S'il dépasse son réglage sans s'arrêter, éteignez-le et ne l'utilisez plus : c'est le thermostat. Appelez le technicien et notez la panne.",
+      page: { href: "/maintenance/panne", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^refuser du monde quand on est complet$/],
+    dit: {
+      titre: "Refuser du monde un soir complet",
+      texte:
+        "Ne dites pas seulement non : prenez le nom et le téléphone, et annoncez une heure vraie, comme « une table se libère vers 21 h 30 ». Proposez le bar, un second service ou une date proche. Rappelez ces clients dès qu'une table s'annule. Notez combien de personnes vous refusez : si cela revient chaque semaine, ouvrez deux services ou demandez une confirmation la veille.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^rupture d un produit en plein service$/],
+    dit: {
+      titre: "Un produit manque en plein service",
+      texte:
+        "Prévenez la salle tout de suite, puis retirez les plats concernés de la carte et de la caisse. Donnez aux serveurs une phrase et un plat à proposer à la place, avec une marge proche. Si vous remplacez un ingrédient, vérifiez les allergènes et dites-le au client avant de servir. Après le service, notez l'heure de la rupture : c'est elle qui dit combien il fallait commander.",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^faire patienter les clients$/],
+    dit: {
+      titre: "Faire patienter les clients",
+      texte:
+        "Allez les voir avant qu'ils ne demandent, et donnez une minute exacte plutôt que « ça arrive ». Apportez du pain, de l'eau ou une petite bouchée dans les cinq minutes. Prenez les boissons tout de suite, et proposez le plat le plus rapide à ceux qui sont pressés. Si l'attente dépasse ce que vous avez promis, revenez vous excuser et faites un geste. Après le service, cherchez où cela a bloqué : cuisine, passe ou salle.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^raccourcir la journee du restaurant$/],
+    dit: {
+      titre: "Ouvrir plus tard ou fermer plus tôt",
+      texte:
+        "Oui, c'est votre choix, sauf si votre bail ou un centre commercial impose des horaires. Appelez les clients qui ont réservé, changez l'heure sur votre fiche Google et mettez un mot sur la porte. Prévenez l'équipe : les heures prévues que vous supprimez au dernier moment restent en général dues, demandez à votre cabinet de paie. Décalez aussi les livraisons et les relevés d'hygiène.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un salarie doit de l argent au restaurant$/],
+    dit: {
+      titre: "Un salarié vous doit de l'argent",
+      texte:
+        "Ne prenez pas la somme librement sur sa paie. Pour une avance que vous lui avez faite, la retenue est limitée à un dixième du salaire net à chaque paie. Pour un trou de caisse, de la casse ou une erreur, une retenue est en général interdite. Faites signer un papier avec la somme et les dates de remboursement. S'il part, ou s'il refuse, demandez à votre cabinet de paie ou à un avocat avant toute retenue.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un client malade demande de l argent$/],
+    dit: {
+      titre: "Un client malade vous demande de l'argent",
+      texte:
+        "Restez aimable, prenez des nouvelles, mais ne payez rien tout de suite et ne dites pas que c'est votre faute : la cause n'est pas encore connue. Demandez-lui un écrit avec la date, les plats, les signes et un papier du médecin. Déclarez-le à votre assurance responsabilité civile : c'est elle qui juge et qui paie. Gardez les étiquettes, les relevés de température et les bons de livraison de ces jours.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^appliquer une piste de rentabilite$/],
+    dit: {
+      titre: "Appliquer une piste",
+      texte:
+        "Prenez-en une seule, la plus grosse, et notez le chiffre de départ. Pour la nourriture : pesez les portions des cinq plats les plus vendus, comptez les pertes une semaine et comparez les prix d'achat. Pour les heures : allégez d'abord le service le plus calme. Pour l'addition : faites proposer un café ou un dessert à chaque table. Regardez le même chiffre quatre semaines plus tard : s'il n'a pas bougé, changez de méthode.",
+      page: { href: "/ialtair", label: "Poser une autre question" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 165.
+  {
+    si: [/^faire travailler un mineur le dimanche$/],
+    dit: {
+      titre: "Un mineur le dimanche",
+      texte:
+        "Un apprenti de moins de 18 ans peut travailler le dimanche en restauration. Pour un jeune salarié qui n'est pas apprenti, la page officielle ne donne pas de règle propre au dimanche : demandez à votre cabinet de paie ou à l'inspection du travail avant de l'inscrire au planning. Apprenti ou non, il lui faut deux jours de repos qui se suivent chaque semaine. Source : Service-Public.",
+      source: {
+        label: "Service-Public, durée du travail avant 18 ans",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2216",
+      },
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^refuser un grand groupe$/],
+    dit: {
+      titre: "Refuser un groupe",
+      texte:
+        "Oui, si vous avez une vraie raison : salle trop petite, cuisine déjà pleine ou équipe trop courte. Dites-le vite et proposez autre chose : un autre jour, deux services ou un menu unique choisi d'avance. Si vous acceptez, fixez par écrit le nombre de personnes, le menu, un acompte et la date limite pour changer. Ne refusez jamais un groupe pour son origine, sa religion ou un handicap : c'est un délit.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fixer le prix d un menu enfant$/],
+    dit: {
+      titre: "Le prix d'un menu enfant",
+      texte:
+        "Partez de votre coût, pas du voisin. Additionnez la petite portion, le dessert et la boisson, puis divisez par 0,30 pour garder des marchandises à 30 % du prix HT, et ajoutez la TVA. Exemple : 2,70 € de produits font 9 € HT, soit 9,90 € TTC avec une TVA à 10 %. Regardez ensuite les prix autour de vous. Demandez-moi « prix de vente pour un plat qui coûte 2,70 € » avec votre propre coût.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^donner les invendus aux salaries$/],
+    dit: {
+      titre: "Donner les invendus à l'équipe",
+      texte:
+        "Oui, si le produit est encore bon : jamais quitté la cuisine, resté au froid, date non dépassée. Ce qui revient d'une table se jette. Écrivez une règle simple et la même pour tous, sinon un départ avec de la nourriture finit en conflit. Notez ce qui sort comme une perte, pour garder un stock juste. Donné souvent, cela peut compter comme un avantage en nature sur la paie : posez la question à votre comptable.",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+      certitude: "partielle",
+    },
+  },
   // Tour 164.
   {
     si: [/^passer de 35 a 39 heures sur la paie$/],

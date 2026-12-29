@@ -122,9 +122,7 @@ async function cashpadGet(
     throw new CashpadError("Réponse illisible de Cashpad.");
   }
   if (body && typeof body === "object" && (body as { succeeded?: unknown }).succeeded === false)
-    throw new CashpadError(
-      "Cashpad a refusé la demande (succeeded = false) : vérifiez les accès avec le support Cashpad.",
-    );
+    throw new CashpadError("Cashpad a refusé la demande : vérifiez les accès avec le support Cashpad.");
   return body && typeof body === "object" && "data" in body ? (body as { data: unknown }).data : body;
 }
 
