@@ -70,6 +70,8 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["numero telephone tel portable adresse contact mail email siret siren", ["annuaire", "fournisseurs", "equipe"]],
   ["montant montants somme", ["factures", "pennylane", "operations"]],
   ["panne pannes reparation", ["pannes"]],
+  ["controle controles verification registre exercice evacuation", ["registre", "securite", "suivi"]],
+  ["risque risques duerp", ["duerp"]],
   ["avis", ["avis"]],
   ["fiche fiches", []],
   // Lu sur un papier (C08-248) : « EAN 3017… », « article 04512 », « BL 4587 », « total TTC 185,26 € ».

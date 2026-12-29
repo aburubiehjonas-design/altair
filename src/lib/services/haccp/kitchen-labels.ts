@@ -8,7 +8,7 @@
  */
 import { optLot } from "@/lib/services/haccp/haccp-commun";
 import { compareNoms } from "@/lib/format/ordre";
-import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
+import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes-graphe";
 import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
@@ -22,7 +22,10 @@ import { HaccpError } from "@/lib/haccp/errors";
 import {
   KITCHEN_LABEL_KINDS,
   LABEL_FORMATS,
+  joursMemorisables,
   MAX_LABEL_DAYS,
+  OPENED_MAX_DAYS,
+  THAWED_MAX_DAYS,
   THAW_STORAGE,
   allergensToCheck,
   buildComposition,
@@ -41,9 +44,6 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { personNames } from "@/lib/haccp/prenoms";
 import { motifSaisi } from "@/lib/format/motif";
 
-/** Durées mémorisées sur un produit (mêmes bornes que la base). */
-const OPENED_MAX_DAYS = 60,
-  THAWED_MAX_DAYS = 30;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const optText = (max: number) =>
@@ -414,8 +414,7 @@ function mustRemember(
   if (!remember) return false;
   assertPermission(ctx, "haccp.manage");
   // Au-delà, la base refusait et l'écran disait « Erreur technique » (C01-148).
-  const maxSaved =
-    data.kind === "production" ? MAX_LABEL_DAYS : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
+  const maxSaved = joursMemorisables(data.kind);
   if (data.days! > maxSaved)
     throw new HaccpError(
       `Durée mémorisée : ${maxSaved} jours au plus. Décochez « Mémoriser » pour imprimer quand même cette étiquette.`,

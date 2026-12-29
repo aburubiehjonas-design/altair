@@ -7,6 +7,7 @@ import { typedDay } from "@/lib/search/days";
 import { estIban, peutEtreUnLot, sansMesure } from "@/lib/search/numbers";
 import { EQUIPMENT_KINDS, equipmentKindLabel } from "@/lib/haccp/rules";
 import { type Recherche } from "@/lib/services/core/search-commun";
+import { visitedBy } from "@/lib/services/core/search-securite";
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
 const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
@@ -49,6 +50,7 @@ export function chercherHaccp(r: Recherche) {
           brand: E.brand,
           model: E.model,
           serial: E.serialNumber,
+          partner: E.servicePartner,
         })
         .from(E)
         .where(
@@ -61,6 +63,10 @@ export function chercherHaccp(r: Recherche) {
               // Lu sur la plaque de l'appareil, ou demandé par le dépanneur (C08-287).
               contientMots([E.name, E.brand, E.model, E.serialNumber], q),
               memeCode(E.serialNumber),
+              // « Froid Fictif » : tout ce que cette société suit ou a déjà réparé (C06-391).
+              ...(can("maintenance.view")
+                ? [contientMots([E.servicePartner], q), visitedBy(dbx, org, "equipment", E.id, q)]
+                : []),
               ...(kindLike.length ? [inArray(E.kind, kindLike as (typeof E.kind._.data)[])] : []),
             ),
           ),
@@ -79,7 +85,11 @@ export function chercherHaccp(r: Recherche) {
               x.location,
               ...(trouveMots(`${x.name} ${x.location ?? ""} ${equipmentKindLabel(x.kind)}`, q)
                 ? []
-                : [[x.brand, x.model].filter(Boolean).join(" "), x.serial && `n° de série ${x.serial}`]),
+                : [
+                    [x.brand, x.model].filter(Boolean).join(" "),
+                    x.serial && `n° de série ${x.serial}`,
+                    can("maintenance.view") && x.partner && trouveMots(x.partner, q) && `suivi par ${x.partner}`,
+                  ]),
             ]
               .filter(Boolean)
               .join(" · "),

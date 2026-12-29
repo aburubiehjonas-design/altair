@@ -8,7 +8,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { inviteMember, resendInvite } from "@/lib/services/account/members-invitations";
 import { createEmployee } from "@/lib/services/team/team";
 import { rectifyContract } from "@/lib/services/team/employee-file";
-import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";

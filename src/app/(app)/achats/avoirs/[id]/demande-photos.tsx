@@ -1,7 +1,7 @@
 /** Demande d'avoir : photos jointes. */
 import { AskForm } from "@/components/ui/ask-form";
 import { PhotoViewer } from "@/components/ui/photo-viewer";
-import { MAX_CREDIT_PHOTOS } from "@/lib/services/finance/credit-requests";
+import { MAX_CREDIT_PHOTOS } from "@/lib/services/finance/credit-requests-photos";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { CreditPhotoForm } from "../credit-forms";
 import { removeCreditPhotoAction } from "../actions";

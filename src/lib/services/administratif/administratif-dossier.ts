@@ -33,7 +33,7 @@ import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-per
 import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
 import { labOverview, readLabDocument } from "@/lib/services/haccp/lab-sampling";
 import { pestOverview, readPestDocument } from "@/lib/services/haccp/pest-control";
-import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
 import { listPostings, postingsPdf } from "@/lib/services/compliance/compliance-postings";
 import { rhInspectionDossier, rhPartOf, type RhPart } from "@/lib/services/team/rh-inspection";
 import {

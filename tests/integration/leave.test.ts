@@ -3,7 +3,8 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { postedAbsencesText } from "@/lib/team/planning";
-import { createShift, moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning-absences";
 import { absenceSuites, removeAbsenceUntil } from "@/lib/services/team/planning-absence-suite";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import {

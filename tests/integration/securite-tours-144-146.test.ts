@@ -10,7 +10,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { depositPiece, editDocument, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
 import { addSafetyTraining } from "@/lib/services/administratif/administratif-formations";
 import { addDocumentDetailed } from "@/lib/services/finance/business-docs";
-import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { visitDay } from "@/lib/services/compliance/maintenance-passages";

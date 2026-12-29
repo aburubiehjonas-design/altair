@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight, ListChecks, PenLine } from "lucide-react";
 import type { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { cn } from "@/components/ui/cn";
-import type { myPendingSignatures } from "@/lib/services/team/planning-signatures";
+import type { myPendingSignatures } from "@/lib/services/team/planning-signatures-salarie";
 import type { myQuizStatus } from "@/lib/services/administratif/administratif-qcm";
 import { fmtMark } from "@/lib/administratif/sales-steps";
 

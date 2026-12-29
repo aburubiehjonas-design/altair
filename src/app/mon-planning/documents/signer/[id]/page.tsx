@@ -1,7 +1,7 @@
 import { Img } from "@/components/ui/img";
 import { requirePage } from "@/lib/auth/session";
 import { SignerFlow } from "@/app/signer/signer-flow";
-import { mySignatureOnFile } from "@/lib/services/team/planning-signatures";
+import { mySignatureOnFile } from "@/lib/services/team/planning-signatures-salarie";
 import { mySignatures } from "@/lib/services/team/signatures-signataire";
 import { ActionForm } from "@/components/ui/action-form";
 import { signWithMySignatureAction } from "../../../actions";

@@ -7,7 +7,8 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { createProduct, getProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
-import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   applyPriceList,
   createItemsFromPriceList,

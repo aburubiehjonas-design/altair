@@ -5,7 +5,7 @@ import { Download, Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCoolingMethods, listCoolings } from "@/lib/services/haccp/haccp-cooling";
-import { productTempChoices } from "@/lib/services/haccp/haccp-trace";
+import { productTempChoices } from "@/lib/services/haccp/haccp-trace-temperatures";
 import {
   COOLING_METHODS,
   COOLING_RULE_SCOPE,

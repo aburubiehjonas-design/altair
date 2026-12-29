@@ -2,13 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
-import {
-  DEFAULT_TARGET_MARGIN_PCT,
-  duplicateRecipe,
-  getRecipe,
-  saveRecipe,
-  subRecipeOptions,
-} from "@/lib/services/purchasing/recipes";
+import { DEFAULT_TARGET_MARGIN_PCT, getRecipe, subRecipeOptions } from "@/lib/services/purchasing/recipes-lecture";
+import { duplicateRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { suggestedPrice } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -58,7 +53,7 @@ describe("Allergènes des produits", () => {
   it("garde les codes connus et retire des traces ce qui est déjà « contient »", async () => {
     const opts = await subRecipeOptions(A.ctx);
     expect(opts).toEqual([]);
-    const f = (await import("@/lib/services/purchasing/recipes")).recipeItemOptions;
+    const f = (await import("@/lib/services/purchasing/recipes-lecture")).recipeItemOptions;
     const items = await f(A.ctx);
     expect(items.find((i) => i.id === farine)).toMatchObject({
       allergens: ["gluten"],

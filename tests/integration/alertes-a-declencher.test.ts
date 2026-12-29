@@ -16,7 +16,7 @@ import {
   submitChecklist,
 } from "@/lib/services/haccp/haccp-listes-controle";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
-import { startProductTemperature } from "@/lib/services/haccp/haccp-trace";
+import { startProductTemperature } from "@/lib/services/haccp/haccp-trace-temperatures";
 import { revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { deleteEmployeeFile, uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import {

@@ -1,5 +1,5 @@
 /** Page Avis : chiffres clés, notes par mois et répartition. */
-import { reputationMonthly } from "@/lib/services/marketing/reputation";
+import { reputationMonthly } from "@/lib/services/marketing/reputation-comparaison";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { MonthlyRatingCard } from "./analysis-cards";
 import { FigureCard } from "@/components/finance/figure";

@@ -23,6 +23,9 @@ import {
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { fictionalSheetPdf } from "../fixtures/club-sheet";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2026-12-15T10:00:00Z");
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
 let page: ClubReadResult;

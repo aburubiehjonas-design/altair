@@ -24,7 +24,7 @@ import { acknowledgeSupplierGaps, supplierGaps } from "@/lib/services/purchasing
 import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { listAlerts } from "@/lib/services/core/alerts";
-import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { matches } from "@/lib/automations/rules";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";

@@ -30,7 +30,8 @@ import { saveActivity } from "@/lib/services/administratif/administratif-activit
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
-import { DocError, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { DocError } from "@/lib/services/finance/business-docs-commun";
+import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { addLabDocuments, recordLabVisit } from "@/lib/services/haccp/lab-sampling";
 import { createEmployee } from "@/lib/services/team/team";

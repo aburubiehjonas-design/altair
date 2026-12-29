@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { listRecipes } from "@/lib/services/purchasing/recipes";
+import { listRecipes } from "@/lib/services/purchasing/recipes-lecture";
 import { listStaffMeals, mealPeople, staffMealRecap } from "@/lib/services/haccp/staff-meals";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { mealValueFor } from "@/lib/team/meal-value";

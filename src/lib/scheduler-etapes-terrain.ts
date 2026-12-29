@@ -1,7 +1,7 @@
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { runMissedOutReminders } from "@/lib/services/team/missed-out";
-import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
+import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures-auto";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";

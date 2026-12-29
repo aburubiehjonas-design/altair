@@ -20,15 +20,13 @@ import {
 import { creditMailboxes } from "@/lib/purchasing/order-mailboxes";
 import {
   CreditRequestError,
-  MAX_CREDIT_PHOTOS,
-  addCreditPhoto,
   AUTO_CREDIT_COMMENT,
-  createCreditRequest,
   creditLineAmount,
-  creditRequestEmailText,
-  getCreditRequest,
-  suggestionsFromOrder,
-} from "@/lib/services/finance/credit-requests";
+} from "@/lib/services/finance/credit-requests-commun";
+import { MAX_CREDIT_PHOTOS, addCreditPhoto } from "@/lib/services/finance/credit-requests-photos";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
+import { creditRequestEmailText, getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import { logged } from "@/lib/fallback";
 import { connu } from "@/lib/format/dictionnaire";

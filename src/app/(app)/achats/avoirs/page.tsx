@@ -4,13 +4,8 @@ import { LienIci } from "@/components/ui/lien-ici";
 import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  CREDIT_STATUS_LABELS,
-  listCreditRequests,
-  pendingTotal,
-  remainingOf,
-  type CreditStatus,
-} from "@/lib/services/finance/credit-requests";
+import { CREDIT_STATUS_LABELS, remainingOf, type CreditStatus } from "@/lib/services/finance/credit-requests-commun";
+import { listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-requests-lecture";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { Money, formatEUR } from "@/lib/finance";
 import { Card, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";

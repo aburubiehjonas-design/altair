@@ -16,7 +16,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
-import { myDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { myDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
 import { uploadMyFileAction, withdrawMyFileAction } from "../actions";
 import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
 import { logged } from "@/lib/fallback";

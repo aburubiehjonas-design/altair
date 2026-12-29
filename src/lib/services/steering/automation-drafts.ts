@@ -38,7 +38,8 @@ import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/c
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { pickOffer } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
-import { suggestionsFromOrder, type CreditReason } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
+import { type CreditReason } from "@/lib/services/finance/credit-requests-commun";
 import { equipmentRegister } from "@/lib/services/compliance/maintenance";
 import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { parisDate } from "@/lib/team/clock";

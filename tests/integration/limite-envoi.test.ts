@@ -12,7 +12,8 @@ import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { decideAbsenceRequest } from "@/lib/services/team/employee-demandes";
-import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
+import { createShift, updateShift } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { missedNames, runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { createEmployee } from "@/lib/services/team/team";
 import { addDays, mondayOf } from "@/lib/team/planning";

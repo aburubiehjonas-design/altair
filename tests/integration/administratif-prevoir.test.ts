@@ -15,7 +15,7 @@ import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
-import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { saveSheetAction } from "@/app/(app)/administratif/pannes/actions";
 import { todayParis } from "@/lib/web/scope";

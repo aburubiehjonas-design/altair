@@ -25,7 +25,7 @@ import { LectureGardee } from "@/lib/cache/empreinte";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { db } from "@/lib/db/pool";
 import { allergenDishesUnchecked } from "@/lib/services/haccp/allergen-matrix";
-import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
+import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes-graphe";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;

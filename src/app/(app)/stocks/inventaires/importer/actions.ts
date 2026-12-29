@@ -12,7 +12,7 @@ import {
   type ApplyImportInput,
   type ImportPreviewRow,
 } from "@/lib/services/purchasing/inventory-import";
-import { StockError } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import { ProductError } from "@/lib/services/purchasing/products-commun";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";

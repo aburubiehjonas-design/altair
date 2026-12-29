@@ -9,6 +9,7 @@
  */
 const { AsyncLocalStorage, AsyncResource } = require("node:async_hooks");
 const cluster = require("node:cluster");
+const { readdirSync } = require("node:fs");
 const path = require("node:path");
 
 const n = Math.max(1, Math.min(8, Number.parseInt(process.env.ALTAIR_APP_WORKERS ?? "2", 10) || 1));
@@ -228,7 +229,48 @@ function arretSansAttente(http) {
     return close.apply(this, args);
   };
 }
-module.exports = { stripInternalHeaders, INTERNAL_HEADERS, chacunSesPages, arretSansAttente };
+/**
+ * Code et styles compressés d'avance (C10-152, scripts/compresser-statique.mjs) : un navigateur qui lit le Brotli reçoit le
+ * jumeau « .br » préparé à la construction, au lieu d'un gzip refait à chaque demande. Next sert le jumeau comme n'importe quel
+ * fichier de .next/static (même durée de conservation) ; seuls le type et la compression sont annoncés ici. Liste lue une fois
+ * au démarrage : sans jumeau (construction ancienne, développement), rien ne change.
+ */
+const TYPES_COMPRESSES = { ".js": "application/javascript; charset=UTF-8", ".css": "text/css; charset=UTF-8" };
+/** Un navigateur peut refuser une compression : « br;q=0 ». */
+const accepteBrotli = (entete) =>
+  String(entete ?? "")
+    .split(",")
+    .some((x) => /^\s*br\s*(?:;\s*q\s*=\s*(?!0(?:\.0*)?\s*$)[\d.]+\s*)?$/i.test(x));
+function fichiersCompresses(http, dossier) {
+  let jumeaux;
+  try {
+    jumeaux = new Set(
+      readdirSync(dossier, { recursive: true })
+        .filter((f) => f.endsWith(".br"))
+        .map((f) => `/_next/static/${f.slice(0, -3).split(path.sep).join("/")}`),
+    );
+  } catch {
+    return;
+  }
+  if (!jumeaux.size) return;
+  const emit = http.Server.prototype.emit;
+  http.Server.prototype.emit = function (event, req, res, ...rest) {
+    if (event === "request" && req.url.startsWith("/_next/static/") && !req.headers.range) {
+      const [adresse, ...demande] = req.url.split("?");
+      if (jumeaux.has(adresse)) {
+        // Un relais ne doit jamais rendre ce fichier à un navigateur qui ne sait pas le lire.
+        res.setHeader("Vary", "Accept-Encoding");
+        if (accepteBrotli(req.headers["accept-encoding"])) {
+          req.url = [`${adresse}.br`, ...demande].join("?");
+          res.setHeader("Content-Type", TYPES_COMPRESSES[path.extname(adresse)]);
+          res.setHeader("Content-Encoding", "br");
+        }
+      }
+    }
+    return emit.call(this, event, req, res, ...rest);
+  };
+}
+module.exports = { stripInternalHeaders, INTERNAL_HEADERS, chacunSesPages, arretSansAttente, fichiersCompresses };
 
 if (require.main !== module) {
   // Chargé par un test : rien ne démarre.
@@ -236,6 +278,7 @@ if (require.main !== module) {
   stripInternalHeaders(require("node:http"));
   chacunSesPages(require("node:http"));
   arretSansAttente(require("node:http"));
+  fichiersCompresses(require("node:http"), path.join(__dirname, ".next", "static"));
   require(path.join(__dirname, "server.js"));
 } else {
   // Mémoire des objets de courte durée doublée (16 → 32 Mo, audit vitesse 360°, lot 7) : une page en crée beaucoup, le

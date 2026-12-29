@@ -26,9 +26,9 @@ import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import {
   cancelProductTemperature,
   finishProductTemperature,
-  recordTrace,
   startProductTemperature,
-} from "@/lib/services/haccp/haccp-trace";
+} from "@/lib/services/haccp/haccp-trace-temperatures";
+import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { cancelLabVisit, recordLabVisit, setLabResult } from "@/lib/services/haccp/lab-sampling";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";

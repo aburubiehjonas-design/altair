@@ -19,7 +19,7 @@ import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { presenceMonths, presenceSheet } from "@/lib/services/team/presence-sheet";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
-import { setWeekPublished } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
 import { createEmployee } from "@/lib/services/team/team";

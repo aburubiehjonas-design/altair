@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { buildCostReport } from "@/lib/maintenance/rules";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
-import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { costLines } from "@/lib/services/compliance/maintenance-couts";
 import { addQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice } from "@/lib/services/compliance/maintenance-factures";

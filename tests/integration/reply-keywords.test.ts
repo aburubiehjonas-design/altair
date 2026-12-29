@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { getReview } from "@/lib/services/marketing/reputation";
+import { getReview } from "@/lib/services/marketing/reputation-lecture";
 import { saveSeoProfile } from "@/lib/services/marketing/seo";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

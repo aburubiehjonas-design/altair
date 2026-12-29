@@ -23,7 +23,8 @@ import { reorderOrder } from "@/lib/services/purchasing/orders-lecture";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
 import { addGroupEstablishment, createOrderGroup } from "@/lib/services/purchasing/order-groups";
 import { prepareFromTemplate, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
-import { processPriceListMail, type InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
+import { processPriceListMail } from "@/lib/services/purchasing/price-list-inbox-traitement";
+import { type InboxMessage } from "@/lib/services/purchasing/price-list-inbox-commun";
 import { runPaymentNoticesFor, setPaymentNoticesEnabled } from "@/lib/services/purchasing/supplier-payment-notices";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

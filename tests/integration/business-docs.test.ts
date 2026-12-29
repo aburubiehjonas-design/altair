@@ -6,18 +6,19 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   addDocument,
   addDocumentDetailed,
-  dueDocuments,
-  exportVault,
-  getDocument,
-  listDocuments,
-  planVaultExport,
-  readDocumentFile,
   renewDocument,
   renewDocumentDetailed,
   setDocumentArchived,
   updateDocument,
   updateDocumentDetailed,
 } from "@/lib/services/finance/business-docs";
+import {
+  dueDocuments,
+  getDocument,
+  listDocuments,
+  readDocumentFile,
+} from "@/lib/services/finance/business-docs-lecture";
+import { exportVault, planVaultExport } from "@/lib/services/finance/business-docs-export";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { globalSearch } from "@/lib/services/core/search";
 import { collectStream, zipStream } from "@/lib/files/zip";
@@ -587,7 +588,7 @@ describe("coffre : export ZIP", () => {
       .update(schema.businessDocuments)
       .set({ sensitivity: "restreint" })
       .where(eq(schema.businessDocuments.id, id));
-    const { streamVault } = await import("@/lib/services/finance/business-docs");
+    const { streamVault } = await import("@/lib/services/finance/business-docs-export");
     const zip = unzipSync(await collectStream(zipStream(streamVault(manager, plan))));
     expect(Object.keys(zip)).not.toContain(gone.path);
     const index = strFromU8(zip["index.csv"]!);

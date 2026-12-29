@@ -1,5 +1,5 @@
 /** Avis client : types, boutons et date communs aux blocs de la page (voir `page.tsx`). */
-import type { getReview } from "@/lib/services/marketing/reputation";
+import type { getReview } from "@/lib/services/marketing/reputation-lecture";
 import type { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 
 export type Fiche = Awaited<ReturnType<typeof getReview>>;

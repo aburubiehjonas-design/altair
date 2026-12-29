@@ -1,5 +1,5 @@
 /** Demande d'avoir : réponse à la dernière action et alertes. */
-import { claimsNotBilled } from "@/lib/services/finance/credit-requests";
+import { claimsNotBilled } from "@/lib/services/finance/credit-requests-propositions";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { AlreadyCounted } from "@/components/purchasing/already-counted";

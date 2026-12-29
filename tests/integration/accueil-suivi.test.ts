@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { traceStats } from "@/lib/services/haccp/haccp-trace";
+import { traceStats } from "@/lib/services/haccp/haccp-trace-lecture";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { runningPastDue } from "@/lib/services/haccp/haccp-attente";

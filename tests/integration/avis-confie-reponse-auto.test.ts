@@ -5,7 +5,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
-import { addReview, assignReview } from "@/lib/services/marketing/reputation";
+import { addReview } from "@/lib/services/marketing/reputation";
+import { assignReview } from "@/lib/services/marketing/reputation-attribution";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));

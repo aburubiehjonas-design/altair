@@ -23,7 +23,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automation-state";
-import { applyReviewRules } from "@/lib/services/marketing/reputation";
+import { applyReviewRules } from "@/lib/services/marketing/reputation-regles";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import {
   keepWithdrawnReplies,

@@ -4,7 +4,7 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import { pieceByCode } from "@/lib/administratif/catalogue";
 import { type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
 import { type DocumentExtra } from "@/lib/services/administratif/administratif-documents";
-import { listDocuments } from "@/lib/services/finance/business-docs";
+import { listDocuments } from "@/lib/services/finance/business-docs-lecture";
 import { cents } from "@/lib/administratif/objectives";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
