@@ -93,8 +93,9 @@ export async function quickHire(ctx: AccessContext, input: z.input<typeof quickH
       const r = await grantEmployeeAccess(ctx, employee.id, dbx, ["planning"]);
       access = { invited: !!r.token, emailed: r.emailed, token: r.token, error: null };
     } catch (e) {
-      if (!(e instanceof SpaceError)) throw e;
-      access = { invited: false, emailed: false, token: null, error: e.message };
+      if (!(e instanceof SpaceError)) console.error("[embauche] accès non créé", e);
+      const error = e instanceof SpaceError ? e.message : "L'accès n'a pas pu être créé. Réessayez depuis sa fiche.";
+      access = { invited: false, emailed: false, token: null, error };
     }
   }
   return { employee, access };

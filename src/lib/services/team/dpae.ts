@@ -5,6 +5,7 @@
  * tant que le porteur ne l'a pas ouvert (audit 60 métiers A-36).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { logged } from "@/lib/fallback";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
@@ -467,8 +468,9 @@ export async function sendDpae(
   if (!envoi.pris) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
   const result = envoi.valeur;
   if (!result.accepted) return { accepted: false, test: transport.test, fluxId: result.fluxId, registered: false };
-  // La DPAE envoyée, rangée dans le dossier (non visible du salarié).
-  const bytes = await renderPdf(
+  // La DPAE envoyée, rangée dans le dossier (non visible du salarié). Partie à l'URSSAF : une panne ici ne la dit pas refusée
+  // (C12-355), le journal en garde le numéro et l'accusé arrive dans le dossier.
+  await renderPdf(
     dpaeDoc(employer, personOf(e, "clair"), c as DpaeContract, new Date(), {
       fluxId: result.fluxId,
       test: transport.test,
@@ -478,19 +480,22 @@ export async function sendDpae(
       author: employer.companyName,
       footer: `${employer.companyName} · DPAE envoyée par ALTAIR · ${e.firstName} ${e.lastName}`,
     },
-  );
-  await uploadEmployeeFileDetailed(
-    ctx,
-    e.id,
-    {
-      category: "dpae_preparee",
-      title: `${transport.test ? "DPAE d'essai envoyée" : "DPAE envoyée à l'URSSAF"} · embauche le ${day(c.startDate)}`,
-      fileName: `dpae-${nomFichier(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`,
-      bytes,
-      visibleToEmployee: false,
-    },
-    dbx,
-  );
+  )
+    .then((bytes) =>
+      uploadEmployeeFileDetailed(
+        ctx,
+        e.id,
+        {
+          category: "dpae_preparee",
+          title: `${transport.test ? "DPAE d'essai envoyée" : "DPAE envoyée à l'URSSAF"} · embauche le ${day(c.startDate)}`,
+          fileName: `dpae-${nomFichier(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`,
+          bytes,
+          visibleToEmployee: false,
+        },
+        dbx,
+      ),
+    )
+    .catch(logged("dpae-dossier", null));
   // L'accusé est parfois déjà prêt : on essaie tout de suite, sinon le planificateur le range plus tard.
   let issue: "enregistree" | "rejetee" | null = null;
   try {
