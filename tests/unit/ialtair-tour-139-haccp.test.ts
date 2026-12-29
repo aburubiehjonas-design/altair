@@ -24,6 +24,10 @@ describe("questions de cuisine, tour 139", () => {
     ["c est a qui de nettoyer la plonge", "le nettoyage de la plonge est fait"],
     ["on peut faire le haccp sans internet", "comment faire un releve sans reseau"],
     ["un client avec un chien", "on peut refuser un chien"],
+    ["temps de contact du desinfectant", "comment utiliser un desinfectant"],
+    ["est ce que je peux valider le pms", "comment valider le pms"],
+    ["on a eu un controle ce matin", "que faire apres un controle d hygiene"],
+    ["la date de la vinaigrette est effacee", "un produit sans etiquette"],
     ["j ai du saumon rappele", "que faire d un lot rappele"],
     ["verifie les rappels", "les produits rappeles"],
     ["on a eu quelle note au controle", "quel est notre niveau alim confiance"],
@@ -48,6 +52,10 @@ describe("questions de cuisine, tour 139", () => {
 
   it("le verbe « montrer » n'est pas la montre du cuisinier", () => {
     expect(usageDemande("l ecran montre la cuisine")?.titre).not.toBe("Montre, alliance et vernis en cuisine");
+  });
+
+  it("le temps de pause reste celui de l'équipe", () => {
+    expect(enClair("temps de pause", true)).toBeNull();
   });
 
   it("la suite garde le registre d'avant", () => {
