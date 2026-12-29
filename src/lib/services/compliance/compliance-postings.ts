@@ -42,6 +42,8 @@ import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes-lecture";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
+import { todayParis } from "@/lib/web/scope";
+import { goneIn } from "@/lib/services/administratif/administratif-partis";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { parisDate } from "@/lib/team/clock";
@@ -204,7 +206,12 @@ const merged = (m: PostingModel, saved: Record<string, string> | null, pre: Reco
  * Consignes d'incendie et personnes chargées de les appliquer, telles qu'écrites sur l'affiche : le registre de sécurité les
  * reprend au lieu de les redemander (C06-282). `proposed` : consignes types d'ALTAIR, jamais relues par le restaurant.
  */
-export async function fireInstructions(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+export async function fireInstructions(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  today = todayParis(),
+) {
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [row] = await dbx
@@ -214,16 +221,24 @@ export async function fireInstructions(ctx: AccessContext, establishmentId: stri
       and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), eq(P.code, "incendie")),
     );
   const of = (k: string) => row?.values[k]?.trim() || null;
+  const lines = [
+    { key: "rassemblement", label: "Point de rassemblement", value: of("rassemblement") },
+    { key: "evacuation", label: "Dirige l'évacuation", value: of("evacuation") },
+    { key: "extincteurs", label: "Utilise les extincteurs", value: of("extincteurs") },
+    { key: "alerte", label: "Appelle les pompiers", value: of("alerte") },
+    { key: "handicap", label: "Aide aux personnes handicapées", value: of("handicap") },
+  ];
+  // Une affiche citait encore la personne partie pour diriger l'évacuation, sans un mot (C06-399).
+  const gone = await goneIn(
+    ctx.organizationId,
+    lines.map((l) => (l.key === "rassemblement" ? null : l.value)),
+    today,
+    dbx,
+  );
   return {
     rules: of("consignes") ?? PROPOSALS.fire_rules,
     proposed: !of("consignes"),
-    lines: [
-      { key: "rassemblement", label: "Point de rassemblement", value: of("rassemblement") },
-      { key: "evacuation", label: "Dirige l'évacuation", value: of("evacuation") },
-      { key: "extincteurs", label: "Utilise les extincteurs", value: of("extincteurs") },
-      { key: "alerte", label: "Appelle les pompiers", value: of("alerte") },
-      { key: "handicap", label: "Aide aux personnes handicapées", value: of("handicap") },
-    ],
+    lines: lines.map((l) => ({ ...l, gone: (l.key !== "rassemblement" && l.value && gone.get(l.value)) || null })),
   };
 }
 

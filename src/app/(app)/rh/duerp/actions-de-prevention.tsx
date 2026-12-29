@@ -10,7 +10,7 @@ import { opener, small } from "./styles";
 import { fr, type Duerp } from "./duerp-commun";
 
 /** Actions de prévention à mener, toutes unités réunies : la plus urgente d'abord, terminée en un geste. */
-export function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
+export function ActionsCard({ d, manage, gone }: { d: Duerp; manage: boolean; gone: ReadonlyMap<string, string> }) {
   const open = d.units
     .flatMap((u) => u.risks.map((r) => ({ ...r, unit: u.name })))
     .filter((r) => r.plannedAction && r.actionStatus !== "faite")
@@ -43,6 +43,14 @@ export function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {gone.has(r.id) && (
+                <p className="mt-1 text-xs text-warning" data-owner-gone>
+                  {gone.get(r.id)} n&apos;est plus dans l&apos;équipe.{" "}
+                  <a href={`#unite-${r.unitId}`} className="font-medium underline">
+                    Changer le responsable
+                  </a>
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {manage && (

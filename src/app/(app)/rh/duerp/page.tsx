@@ -5,6 +5,9 @@ import { DUERP_DISCLAIMER, hazardLabel } from "@/lib/compliance/duerp";
 import { duerpReview, getDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { duerpSources } from "@/lib/services/compliance/compliance-duerp-modele";
 import { removedFromDuerp } from "@/lib/services/compliance/compliance-duerp-saisie";
+import { orphanActions } from "@/lib/services/administratif/administratif-partis";
+import { todayParis } from "@/lib/web/scope";
+import { db } from "@/lib/db/pool";
 import { ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -36,6 +39,8 @@ export default async function DuerpPage({
     );
   const [d, removed] = await Promise.all([getDuerp(s.ctx, est.id), manage ? removedFromDuerp(s.ctx, est.id) : null]);
   const review = await duerpReview(s.ctx, d);
+  const orphans = manage ? await orphanActions(s.ctx.organizationId, est.id, todayParis(), db) : [];
+  const gone = new Map(orphans.map((o) => [o.id, o.owner]));
   const sources =
     manage && !d.units.length
       ? await duerpSources(
@@ -84,7 +89,7 @@ export default async function DuerpPage({
         />
       )}
 
-      <ActionsCard d={d} manage={manage} />
+      <ActionsCard d={d} manage={manage} gone={gone} />
 
       {!d.units.length && <Demarrer d={d} manage={manage} sources={sources} />}
 
