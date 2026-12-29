@@ -2,13 +2,12 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { eq, sql, type SQL } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { seal } from "@/lib/auth/secret-box";
 import { FILE_SEAL_MAGIC } from "@/lib/team/file-crypt";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
+import { migrerSansBloquer } from "../../scripts/migrations-sures";
 
 /** Empreinte des migrations : si elle change (autre branche, nouvelle migration), la base est reconstruite. */
 let fingerprint: string | null = null;
@@ -57,7 +56,7 @@ export async function resetTestDatabase() {
   await pool.query(
     `DROP SCHEMA IF EXISTS ${BASELINE} CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`,
   );
-  await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+  await migrerSansBloquer(pool);
   // Instantané des tables non vides juste après les migrations (référentiels, réglages de plateforme).
   const { rows } = await pool.query<{ t: string }>(
     `SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`,

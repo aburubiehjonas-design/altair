@@ -2283,6 +2283,13 @@
       "when": 1798512048914,
       "tag": "0328_lectures_longue_duree",
       "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1798524180953,
+      "tag": "0329_isolation_table_par_table",
+      "breakpoints": true
     }
   ]
 }
