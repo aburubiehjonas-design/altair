@@ -1236,7 +1236,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "Dans « Mes pointages », relisez vos arrivées et vos départs, jour par jour.",
       "Plus bas, lisez vos congés payés disponibles.",
     ],
-    tip: "C'est une indication : la fiche de paie fait foi.",
+    tip: "Vos heures de nuit et vos jours fériés y sont aussi. La paie compte des semaines entières : la page dit lesquelles. La fiche de paie fait foi.",
     href: "/mon-planning/heures",
     open: "Mes heures",
     needs: ["self.view"],

@@ -1,5 +1,6 @@
 # Feuille de route
 
+v0.23200.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
 v0.22900.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
 v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 **28/12/2026 (v0.3291)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
