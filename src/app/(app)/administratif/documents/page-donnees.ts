@@ -1,4 +1,5 @@
 /** Recherche et choix de dépôt de la page Administratif › Documents, sans affichage (découpée au tour 124 de l'audit 360°, chantier 12). */
+import { isSafetyReport } from "@/lib/admin/safety";
 import { motsDe } from "@/lib/administratif/mots-cherches";
 import { FAMILIES, pieceByCode } from "@/lib/administratif/catalogue";
 import { type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
@@ -80,6 +81,7 @@ export const familiesToDeposit = (
         many: !!pieceByCode(x.code)?.many,
         notedOn: x.notedOn,
         ages: !!pieceByCode(x.code)?.maxAgeDays,
+        control: isSafetyReport(pieceByCode(x.code)?.slots ?? []),
         replace: x.docs.some((d) => d.id === due?.id) ? due?.id : undefined,
         docs: x.docs.map((d) => ({
           id: d.id,

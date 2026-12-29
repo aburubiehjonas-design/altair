@@ -9,6 +9,7 @@ import { addControlVisit, addRegisterEntry, addHandover, alreadyThatDay } from "
 import {
   cancelRegisterEntry,
   correctRegisterEntry,
+  noteReportResult,
   restoreRegisterEntry,
 } from "@/lib/services/compliance/registers-corrections";
 import { type RegisterEntryInput } from "@/lib/services/compliance/registers-commun";
@@ -292,6 +293,19 @@ export async function correctEntryAction(_p: FormState, f: FormData): Promise<Fo
         already: await alreadyThatDay(ctx, [row]).catch(logged<string[]>("registre corrigé, doublon du jour", [])),
       };
     },
+  );
+}
+
+/** Résultat d'un rapport déposé, noté sur sa ligne (C06-424). */
+export async function noteResultAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const result = str(f, "result");
+  return run(
+    f,
+    result === "conforme"
+      ? "Résultat noté."
+      : "Résultat noté. Les défauts sont rappelés jusqu'au prochain contrôle conforme.",
+    (ctx) => noteReportResult(ctx, str(f, "id"), { result, observations: str(f, "observations") }),
   );
 }
 

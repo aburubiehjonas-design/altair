@@ -50,6 +50,7 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
           title: str(f, "title"),
           issuedOn: str(f, "issuedOn"),
           expiresOn: str(f, "expiresOn"),
+          result: str(f, "result"),
           // « remplacer:<document> » ou « suite:<document> » : la pièce peut en avoir plusieurs, la personne dit lequel.
           mode: (["ajouter", "remplacer", "suite"] as const).find((m) => mode.split(":")[0] === m) ?? null,
           replaceId: mode.split(":")[1] || null,
@@ -69,7 +70,11 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
               ? "Document enregistré, mais le fichier semble abîmé : ALTAIR n'arrive pas à l'ouvrir. Déposez une autre copie."
               : problem === "mot_de_passe"
                 ? "Document enregistré, mais ce PDF demande un mot de passe : un contrôleur ne pourra pas l'ouvrir."
-                : "Document enregistré.",
+                : r.noted === null
+                  ? "Document enregistré, mais pas son résultat : notez-le dans le registre de sécurité."
+                  : r.noted === "reserves" || r.noted === "non_conforme"
+                    ? "Document enregistré. Le registre de sécurité rappelle les défauts jusqu'au prochain contrôle conforme."
+                    : "Document enregistré.",
       };
     } catch (e) {
       return fail(e);

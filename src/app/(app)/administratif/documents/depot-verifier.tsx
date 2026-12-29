@@ -2,6 +2,7 @@
 /** Dépôt d'un document : nom et dates à vérifier avant d'enregistrer. */
 import { FilePlus2 } from "lucide-react";
 import { Input, Label, Select, buttonClass } from "@/components/ui/primitives";
+import { RESULTS } from "@/lib/admin/safety";
 import { MAX_PAGES } from "@/lib/web/photos-pdf";
 import type { Depot, DepotProps } from "./depot-etat";
 import { DejaDepose } from "./depot-existant";
@@ -12,6 +13,9 @@ export function VerifierDepot({ d, families }: { d: Depot } & Pick<DepotProps, "
     piece,
     dates,
     setDates,
+    result,
+    setResult,
+    seen,
     found,
     warn,
     left,
@@ -106,6 +110,30 @@ export function VerifierDepot({ d, families }: { d: Depot } & Pick<DepotProps, "
             onChange={(e) => setDates({ ...dates, expiresOn: e.target.value })}
           />
         </div>
+        {chosen?.control && dates.issuedOn && (
+          <div className="sm:col-span-2" data-deposit-result>
+            <Label htmlFor="d-result">Résultat du contrôle</Label>
+            <Select
+              id="d-result"
+              name="result"
+              value={result}
+              onChange={(e) => setResult(e.target.value)}
+              aria-describedby="d-result-why"
+            >
+              <option value="">Non précisé</option>
+              {RESULTS.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+            <p id="d-result-why" className="mt-1 text-xs text-muted">
+              {seen
+                ? "Le rapport semble relever des défauts. Vérifiez sa conclusion, puis corrigez si besoin."
+                : "Écrit dans la conclusion du rapport. Il va au registre de sécurité."}
+            </p>
+          </div>
+        )}
         {piece === "autre" && (
           <div className="sm:col-span-2">
             <Label htmlFor="d-title">Nom du document</Label>
