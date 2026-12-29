@@ -2,6 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
+import { GRAVES, MES_GRAVES } from "./questions-graves";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
@@ -394,7 +395,7 @@ export type HelpHits = {
 const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
 
 /** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
-type Answer = {
+export type Answer = {
   words: readonly string[];
   /** Mots qui montrent qu'on parle d'autre chose. */ unless?: readonly string[];
   /** Une tournure plutôt que des mots : reçoit la question nettoyée. */ when?: (asked: string) => boolean;
@@ -455,11 +456,12 @@ function toldToForge(asked: string): boolean {
   );
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
+  ...GRAVES,
   // Tour 236 : restes du contre-audit de la demande 2961.
   {
     words: [],
     when: (asked) =>
-      / (?:refuse\w*|obliger|oblige|impose\w*|forcer|droit) /.test(asked) &&
+      / (?:refuse\w*|veu\w* pas|obliger|oblige|impose\w*|forcer|droit) /.test(asked) &&
       / (?:salarie|employe|serveur|serveuse|cuisinier|equipe|apprenti|plongeur) /.test(asked) &&
       / (?:dimanche|week end|weekend) /.test(asked),
     // Service-Public F13887 (hôtels, cafés, restaurants), relu le 29/12/2026.
@@ -2250,6 +2252,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  ...MES_GRAVES,
   // Tour 236 : la détresse passe avant tout, et ne renvoie jamais au seul responsable.
   {
     words: [],

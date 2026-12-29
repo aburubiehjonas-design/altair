@@ -1,5 +1,7 @@
 # Feuille de route
 
+v0.27400.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
+
 v0.26500.0 (29/12/2026) : aide, tours 235 à 237 : page Assistance plus simple, étapes d'installation séparées, travail du dimanche et détresse.
 
 v0.26100.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
