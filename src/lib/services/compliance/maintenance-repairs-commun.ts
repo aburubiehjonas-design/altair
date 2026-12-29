@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, isCalendarDay } from "@/lib/format/date-heure";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR, toDecimal } from "@/lib/finance";
@@ -29,7 +29,7 @@ export const costAwaited = sql`(NOT EXISTS (
       AND mv.created_at > ${Q.decidedAt}
       AND mv.performed_on >= (${Q.decidedAt} AT TIME ZONE 'Europe/Paris')::date))`;
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+export const parisDay = (d: Date) => jourParis(d);
 export const optText = (max: number) =>
   z
     .string()

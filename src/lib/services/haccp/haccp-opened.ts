@@ -4,6 +4,7 @@
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
  */
+import { jourParis } from "@/lib/format/date-heure";
 import { and, asc, between, eq, gt, inArray, isNull, lte, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -12,7 +13,7 @@ import { addDaysIso } from "@/lib/haccp/kitchen-labels";
 import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const nextDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 export type OpenedStatus = "depassee" | "aujourdhui" | "demain" | "fermeture";

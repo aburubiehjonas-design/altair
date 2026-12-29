@@ -17,7 +17,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
 export class StaffMealError extends DomainError {
@@ -36,7 +36,7 @@ export type MealPricing = (typeof MEAL_PRICINGS)[number]["code"];
 export const mealPricingLabel = (c: string) => MEAL_PRICINGS.find((p) => p.code === c)?.label ?? c;
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const amountText = (v: string) => typedNumber(v);
 
 /**

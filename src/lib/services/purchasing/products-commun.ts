@@ -9,7 +9,7 @@ import { type AccessContext } from "@/lib/auth/permissions";
 import { EXPENSE_CATEGORIES, D, CONTENT_UNITS, isMeasureUnit } from "@/lib/finance";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { DomainError, isDuplicate } from "@/lib/errors";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, isCalendarDay } from "@/lib/format/date-heure";
 
 export class ProductError extends DomainError {}
 
@@ -149,7 +149,7 @@ export async function checkSupplier(ctx: AccessContext, id: string | null, dbx: 
 
 export const dupBarcode = (e: unknown) => isDuplicate(e, "purchase_items_org_barcode_uq");
 export const dup = (e: unknown) => isDuplicate(e, "purchase_items_org_name_unit_uq");
-export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+export const parisDay = (d: Date) => jourParis(d);
 export const today = () => parisDay(new Date());
 
 /* ───────────── Seuils de stock ───────────── */

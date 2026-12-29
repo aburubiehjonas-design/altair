@@ -1,3 +1,4 @@
+import { jourParis } from "@/lib/format/date-heure";
 import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -120,7 +121,7 @@ export const mergeConfig = (patch: Partial<PennylaneConfig>) =>
   sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`;
 
 /** Jour de Paris (AAAA-MM-JJ). */
-export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+export const parisDay = (d: Date) => jourParis(d);
 
 export type Connection = typeof schema.integrationConnections.$inferSelect;
 
