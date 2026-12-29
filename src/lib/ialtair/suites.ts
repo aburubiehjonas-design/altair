@@ -201,6 +201,34 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Combien me rapporte un client ? », puis « et si j'en ai 10 de plus par jour ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:si |avec )(?:j en ai |j en fais |on en a |on en fait |j en avais )?(\\d{1,3})(?: clients?| couverts?)? (?:de |en )plus(?: (?:par jour|chaque jour|tous les jours))?",
+    ),
+    dite: /(?<= |^)(?:clients?|couverts?|ticket moyen)(?= |$)/,
+    ecrite: true,
+    question: (_, m) => `combien rapportent ${m[1]} couverts de plus par jour`,
+  },
+  // « Combien je dépense en viande par mois ? », puis « ça fait combien par an ? » : les achats, pas les ventes.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:ca |cela )?(?:me |nous )?(?:fait|coute|donne)(?: combien)? )?(?:combien )?(?:par an|sur (?:l annee|un an)|a l annee)",
+    ),
+    apres: ["achats"],
+    question: (a) => {
+      // « Viande », « fromages » : la famille n'est pas un produit du catalogue, elle est lue dans la question.
+      const famille =
+        /(?<= )(?:en|de|d) (?!tout |achats? )([a-z]{3,})(?= (?:par|chaque|ce|cette|en|le|j ai|on a) |$)/.exec(
+          a.question,
+        )?.[1];
+      const quoi = a.produit ?? famille;
+      if (quoi) return `achats ${quoi} cette annee`;
+      return /^(?:mes |nos |les )?achats?(?: (?:ce|cette|en|du mois|le mois) ?.*)?$/.test(a.question)
+        ? "achats cette annee"
+        : null;
+    },
+  },
   // « Mes deux restaurants ont fait combien en novembre ? », puis « chacun ? ».
   {
     mots: seule("(?:pour )?(?:chacun|chacune)(?: d eux| des deux)?|(?:l )?un par un|separement"),
@@ -3814,6 +3842,10 @@ const SALAIRE_DE =
   /(?<= |^)(?:salaire|remuneration|paie|fiche de paie) (?:de |d )(?!la |le |les |l |mon |ma |mes )([a-z]{3,})$/;
 const VENTES_DE =
   /^combien ([a-z]{3,}) a (?:vendu|encaisse|fait)(?= |$)(?: de (?:ca|chiffre|ventes?))?|^(?:le |la |les |quel est le )?(?:chiffre|ca|ventes?|ticket moyen|part) (?:de |d )(?!la |le |les |l |mon |ma |mes )([a-z]{3,})(?= |$)/;
+/** « Un extra à 12 euros de l'heure pendant 6 heures » : le taux, puis les heures. */
+const EXTRA_PAYE =
+  /(?<= |^)extra (?:(?:[a-z]+di|dimanche|demain|payee?) ){0,2}a (\d+(?:[.,]\d+)?) ?(?:euros|€) (?:[a-z]+ ){0,6}(\d+(?:[.,]\d+)?) ?h(?:eures?)?(?= |$)/;
+
 const APRES_UNE_REGLE: readonly {
   mots: RegExp;
   dite: RegExp;
@@ -3824,6 +3856,62 @@ const APRES_UNE_REGLE: readonly {
     mots: seule("(?:est ce que )?(?:je |on )(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir)"),
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
+  },
+  // Tour 182 : « ça vaut le coup d'ouvrir le 31 décembre ? », puis « j'ai fait combien l'an dernier ce jour-là ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:j ai|on a|j avais|on avait) (?:fait|vendu) )?(?:combien )?(?:(?:j ai|on a|j avais|on avait) (?:fait|vendu) )?(?:l an dernier|l annee derniere)(?: (?:ce jour la|le meme jour|a la meme date))?(?: (?:j ai|on a|j avais|on avait) (?:fait|vendu) combien)?|(?:ce jour la|le meme jour|a la meme date) (?:de )?(?:l an dernier|l annee derniere)",
+    ),
+    dite: /(?<= )(?:ouvr\w+|ferm\w+)(?= |$).*(?<= )(?:1er|\d{1,2}) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/,
+    question: (_, derniere) =>
+      `ca du ${/(?<= )(?:1er|\d{1,2}) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/.exec(derniere)![0]} de l annee derniere`,
+  },
+  // « Un extra à 12 € de l'heure pendant 6 heures », puis « combien de ventes pour le rentabiliser ? » : son brut avec congés payés.
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle |je |on )?(?:doit |dois |faut )?(?:faire |vendre |il faut )?combien de ventes? (?:pour (?:le |la |l )?(?:etre rentable|rentabiliser|payer|couvrir)|il faut)",
+    ),
+    dite: EXTRA_PAYE,
+    question: (_, derniere) => {
+      const m = EXTRA_PAYE.exec(derniere)!;
+      const brut = toDecimal(m[1]!.replace(",", "."))
+        .times(toDecimal(m[2]!.replace(",", ".")))
+        .times(110)
+        .div(100);
+      return `combien de ventes pour payer un extra a ${brut.toFixed(2).replace(".", ",")} euros`;
+    },
+  },
+  // Un jour férié et le restaurant fermé : ce que l'équipe garde.
+  {
+    mots: seule(
+      "(?:et )?(?:meme )?si (?:le |mon )?(?:resto|restaurant|etablissement|on|je|c)(?: est)? (?:suis |est )?fermee?s?|(?:et )?si (?:je|on) ferme",
+    ),
+    dite: /(?<= |^)(?:feries?|1er (?:janvier|mai|novembre)|8 mai|14 juillet|15 aout|11 novembre|25 decembre|noel|payee? double)(?= |$)/,
+    question: "je ferme un jour ferie je paie mes salaries",
+  },
+  // « Je gagne assez pour embaucher un manager ? », puis « à 2 500 € brut ».
+  {
+    mots: seule(
+      "(?:et )?(?:a |pour |avec |paye )(?:un salaire de )?(\\d[\\d ]*?) ?(?:euros?|€)(?: (?:brut|net|par mois|mensuel|de salaire))*",
+    ),
+    dite: /(?<= |^)(?:embauch\w+|recrut\w+)(?= |$)/,
+    question: (m) => `combien de ventes pour payer un salarie a ${m[1]!.trim()} euros`,
+  },
+  // « Combien pour battre novembre ? », puis « c'est faisable ? » : la prévision du mois.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:c est |ce sera )?(?:faisable|jouable|realiste|possible|atteignable)|(?:je |on )(?:vais |va )?(?:y )?(?:arriver|arrive)",
+    ),
+    dite: /^(?=.*(?<= )(?:battre|depasser|egaler)(?= )).*(?<= )(?:mois|(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?= |$)/,
+    question: "prevision du ca ce mois ci",
+  },
+  // « Je fais l'inventaire quand ? », puis « pourquoi c'est important ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:pourquoi(?: (?:c est|est ce) (?:si )?(?:important|utile|obligatoire))?|a quoi (?:ca |cela )sert|ca sert a quoi|c est (?:utile|important))",
+    ),
+    dite: /(?<= |^)inventaires?(?= |$)/,
+    question: "a quoi sert un inventaire",
   },
   // Tour 180.
   {

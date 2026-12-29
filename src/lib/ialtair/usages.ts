@@ -135,6 +135,17 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 182.
+  {
+    si: [/^a quoi sert un inventaire$/],
+    dit: {
+      titre: "À quoi sert un inventaire",
+      texte:
+        "Il dit ce que vous avez vraiment en réserve. Sans lui, le coût de la nourriture suit vos achats, et non ce que vous avez consommé : un gros achat en fin de mois fausse la marge. Il montre aussi les pertes et les vols. Comptez le même jour chaque mois, avant une livraison. Il en faut un à la fin de l'exercice pour vos comptes : demandez la date à votre comptable.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
   // Tour 181.
   {
     si: [/^preter un salarie a mon autre restaurant$/],
