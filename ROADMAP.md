@@ -5,6 +5,10 @@ v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés 
 **29/12/2026 (v0.3372.0)** : Marketing, tour 147 : l'accueil lit la connexion Instagram et Facebook sans la modifier (C04-405).
 v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 v0.24500.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
+v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
+v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
+**29/12/2026 (v0.3372.0)** : Marketing, tour 147 : l'accueil lit la connexion Instagram et Facebook sans la modifier (C04-405).
 v0.3353.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 v0.3357.0 : l'aide explique les étiquettes d'état (« Sans commande », « Non fiable », « En échec »), audit 360°, chantier 17, tours 213 à 215.
 v0.3332.0 : Google, tours 123 à 125 de l'audit (les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291)).
