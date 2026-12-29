@@ -130,6 +130,9 @@ function beyondContract(
   return r;
 }
 
+/** Semaine entière avant l'embauche ou après le départ : rien n'y est attendu, elle n'est pas listée (tour 184). */
+const underContract = (monday: string, contractOn: (d: string) => unknown) => weekDates(monday).some(contractOn);
+
 /** Heures du mois `ym` (AAAA-MM) du salarié connecté, semaines publiées seulement. */
 export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = defaultDb): Promise<MyMonthHours | null> {
   assertPermission(ctx, "self.view");
@@ -317,13 +320,11 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   }
 
   const weekRows: MyWeekHours[] = [];
-  let unpublished = 0;
   for (let m = firstMonday; m <= to; m = addDays(m, 7)) {
     const mine = shifts.filter((s) => mondayOf(s.date) === m && shownShift(s));
     // Semaine de la mutation : complète quand les deux restaurants l'ont publiée.
     const complete = weekDates(m).every(shown);
     const published = complete || mine.length > 0;
-    if (!published) unpublished++;
     // Une semaine de congés affichait « - 35 h » au salarié, quand son responsable voyait un écart nul (C02-095).
     const due = weekDue(
       weekDates(m),
@@ -339,6 +340,9 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       contract: complete && due !== "inconnu" ? due : null,
     });
   }
+  const listed = contracts.length
+    ? weekRows.filter((w) => w.minutes > 0 || underContract(w.monday, contractOn))
+    : weekRows;
   holidays.sort((a, b) => a.date.localeCompare(b.date) || Number(b.eve) - Number(a.eve));
   const inCalendar = (d: { day: string }) => d.day >= from && d.day <= to;
   const payWeeks = weekRows.filter((w) => w.monday >= from);
@@ -369,7 +373,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
         counted: kind === "conge_paye" && counted && !counted.eq(String(days)) ? counted.toString() : null,
       }))
       .sort((a, b) => b.days - a.days),
-    weeks: weekRows,
+    weeks: listed,
     night: inMonth.reduce((n, d) => n + d.night, 0),
     holidays: holidays.filter(inCalendar),
     pay: {
@@ -381,7 +385,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       holidays: holidays.filter((h) => h.day >= payWeeks[0]!.monday && !inCalendar(h)),
     },
     beyond,
-    unpublished,
+    unpublished: listed.filter((w) => !w.published).length,
     clocked,
   };
 }
