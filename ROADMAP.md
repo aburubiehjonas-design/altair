@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
+v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 v0.24500.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 v0.3353.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 v0.3357.0 : l'aide explique les étiquettes d'état (« Sans commande », « Non fiable », « En échec »), audit 360°, chantier 17, tours 213 à 215.
