@@ -8,6 +8,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { MaintenanceError, equipmentSheet } from "@/lib/services/compliance/maintenance";
 import { listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import { equipmentInvoices, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
+import { partnerRetiredOn } from "@/lib/services/compliance/maintenance-contacts";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { otherEquipment } from "@/lib/services/compliance/maintenance-visite";
 import { Alert } from "@/components/ui/primitives";
@@ -40,12 +41,13 @@ export default async function EquipmentPage({
   // Un frigo suivi en température se retire dans HACCP, avec ses relevés et sa sonde.
   const canRetire = hasPermission(s.ctx, "haccp.manage") && (!!retired || !e.tempTracked);
   const menu = hasPermission(s.ctx, "compliance.view");
-  const [scope, issues, invoices, others, visit] = await Promise.all([
+  const [scope, issues, invoices, others, visit, partnerGone] = await Promise.all([
     loadScope(s.ctx, { e: e.establishmentId }, { allowAll: false }),
     listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }),
     costs ? equipmentInvoices(s.ctx, e.id) : [],
     manage ? otherEquipment(s.ctx, e.establishmentId, e.id) : [],
     retired ? null : plannedVisits(s.ctx.organizationId, "equipment", [e.id]).then((m) => m.get(e.id) ?? null),
+    retired ? null : partnerRetiredOn(s.ctx, e),
   ]);
   const q = `?e=${e.establishmentId}`;
   const today = todayParis();
@@ -93,6 +95,7 @@ export default async function EquipmentPage({
             <ServiceCard
               sheet={sheet}
               visit={visit}
+              partnerGone={partnerGone}
               today={today}
               costs={costs}
               manage={manage}

@@ -69,6 +69,17 @@ export async function markMetaRevoked(
   });
 }
 
+/** Clé de chiffrement changée ou accès abîmé : plus rien ne peut partir tant que la page n'est pas reliée de nouveau. */
+export async function markMetaUnreadable(c: typeof IC.$inferSelect, dbx: DB): Promise<void> {
+  await dbx
+    .update(IC)
+    .set({
+      status: "error",
+      lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
+    })
+    .where(connexionInchangee(c));
+}
+
 /** Un envoi a été refusé pour l'accès : relu aussitôt, pour ne pas couper la connexion sur un seul refus. */
 export async function confirmMetaRevoked(
   organizationId: string,
@@ -219,7 +230,8 @@ export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fet
         try {
           token = open(c.secretEnc!);
         } catch {
-          return; // Accès illisible : dit à la prochaine utilisation (`activeConnection`).
+          await markMetaUnreadable(c, dbx); // Dit même si personne n'ouvre une page Instagram d'ici là.
+          return;
         }
         const cfg = c.publicConfig as PageConfig;
         const app = metaAppConfig();

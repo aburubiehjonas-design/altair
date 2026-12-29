@@ -47,6 +47,7 @@ import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
 import { frDate } from "@/lib/format/date-heure";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -144,8 +145,11 @@ async function forgetInChats(tx: Tx, table: "employees" | "customers", org: stri
   );
 }
 
-/** Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées). */
-async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<void> {
+/**
+ * Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées).
+ * Rend les cartes de fidélité à vider aussi chez Google, une fois la transaction finie.
+ */
+async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<string[] | void> {
   const list = sql.join(
     ids.map((id) => sql`${id}::uuid`),
     sql`, `,
@@ -218,12 +222,18 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         sql`DELETE FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND id IN (${list})`,
       );
       return;
-    case "clients":
+    case "clients": {
       await forgetInChats(tx, "customers", org, list);
       await tx.execute(sql`UPDATE customers SET first_name = NULL, last_name = ${ANON}, phone = NULL, email = NULL, notes = NULL, allergies = NULL,
         preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false, consent_email_tracking = false,
         consent_at = ${n}, consent_source = 'effacement', anonymized_at = ${n}, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
-      return;
+      // Comme l'effacement demandé par le client : la carte de fidélité part aussi. Rangée dans Google Wallet, elle gardait son
+      // prénom chez Google après l'anonymisation (C12-356).
+      const { rows } = await tx.execute<{ id: string; google: boolean }>(
+        sql`DELETE FROM loyalty_cards WHERE organization_id = ${org} AND customer_id IN (${list}) RETURNING id, google_wallet_at IS NOT NULL AS google`,
+      );
+      return rows.filter((r) => r.google).map((r) => r.id);
+    }
     case "prospects":
       await tx.execute(sql`DELETE FROM leads WHERE organization_id = ${org} AND id IN (${list})`);
       return;
@@ -392,10 +402,11 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
   const elapsed = (d: Date | null) => !!d && now.getTime() - d.getTime() >= NOTICE_DAYS * DAY;
   const noticeOld = elapsed(firstNoticeAt);
   if (noticeOld) {
+    let google: string[] = [];
     applied = await dbx.transaction(async (tx) => {
       const ids = await dueIds(tx, key, org, cutoff);
       if (!ids.length) return 0;
-      await apply(tx, key, org, ids, now);
+      google = (await apply(tx, key, org, ids, now)) ?? [];
       await writeAudit(tx, {
         organizationId: org,
         userId: null,
@@ -406,6 +417,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
       });
       return ids.length;
     });
+    await closeGoogleCards({ organizationId: org, userId: null }, google, dbx);
   }
   await dbx
     .update(S)

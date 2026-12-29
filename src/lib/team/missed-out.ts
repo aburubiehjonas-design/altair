@@ -70,8 +70,9 @@ export function punchChoices(
   day: string,
   now: Date,
   shifts: readonly DatedShift[],
+  opener = false,
 ): { next: ClockKind[]; eve: boolean; overdue: { end: string; restart: string | null } | null } {
-  const { next, eve } = phoneNext(last?.kind ?? null, day, now);
+  const { next, eve } = phoneNext(last?.kind ?? null, day, now, opener);
   const overdue = last && last.kind !== "out" && !eve ? openAfterEnd(shifts, last.at, now) : null;
   return { next: overdue?.restart ? [...next, "in"] : next, eve, overdue };
 }
