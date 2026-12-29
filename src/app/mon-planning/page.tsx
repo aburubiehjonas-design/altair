@@ -105,7 +105,7 @@ export default async function MyPlanningApp({
       {toSign.length > 0 && <PlanningsASigner toSign={toSign} />}
       {quiz && <RappelQcm quiz={quiz} />}
       {tiles.length > 0 && <Compteurs tiles={tiles} />}
-      <ChoixSemaine monday={monday} thisWeek={thisWeek} />
+      <ChoixSemaine today={today} monday={monday} thisWeek={thisWeek} />
 
       {!w.published ? (
         <EmptyState title={monday < mondayOf(today) ? "Pas de planning publié" : "Planning pas encore publié"}>

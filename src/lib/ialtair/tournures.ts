@@ -2474,6 +2474,41 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 181 : plusieurs restaurants.
+  [
+    /^quel(?:le)? (restaurant|etablissement|adresse) (?:me )?coute le plus (?:cher )?en (?:personnel|salaires?|equipe)(?: (.+))?$/,
+    (m) => `masse salariale par ${m[1]} ${m[2] ?? ""}`.trim(),
+  ],
+  [
+    // « Envoyer un devis à un client », « déplacer Julie à midi » : ni un salarié prêté, ni un autre restaurant.
+    /^(?:est ce que )?(?:je peux |on peut )?(?:(?:preter|faire travailler) (?!de l |une? |mes |argent |materiel |vaisselle |tables? |chaises? )[a-z]+ (?:a|au|dans) (?:la |le |l |mon |ma )?(?:(?:autre |deuxieme |second )?(?:restaurant|etablissement|brasserie|cafe|bistrot?|pizzeria|creperie|resto)|autre adresse)|(?:envoyer|deplacer) (?!de l |une? |mes |commandes? |devis |contrats? |mails? |factures? |documents? |messages? |argent |materiel |vaisselle |stocks? |marchandises? |produits? |tables? |chaises? |reservations? )[a-z]+ (?:a|au|dans) (?:l |mon |ma |le |la )?(?:autre|deuxieme|second) (?:restaurant|etablissement|resto|adresse))(?: (?:demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|cette semaine|la semaine prochaine|ce soir))?$|^[a-z]+ peut (?:il |elle )?(?:travailler|aller|bosser) dans (?:mon |l |un )autre (?:restaurant|etablissement)$/,
+    "preter un salarie a mon autre restaurant",
+  ],
+  // Tour 180 : les réservations et les clients.
+  [
+    /^(?:un |une |mon |ma |le |la )(?:client|cliente|table) (?:a change d avis|change d avis|(?:veut |voudrait )?chang(?:e|er) (?:de |sa |son )(?:plat|commande|menu))(?: (?:apres avoir commande|au dernier moment))?$/,
+    "un client change de plat",
+  ],
+  [
+    /^(?:une? |la |le )?(?:client|cliente|reservation|table)s? (?:(?:qui )?a reserve )?(?:sur |par |via |de )?(?:(?:the ?fork|la ?fourchette|open ?table|google|digichef) )?(?:mais )?(?:(?:il |elle )?n est pas|n apparait pas|n est pas arrivee|manque|je ne (?:la|le) vois pas) (?:dans |sur )altair$|^(?:je ne vois pas|il manque) (?:mes|une|des|les) reservations?(?: (?:the ?fork|la ?fourchette|open ?table|google|digichef))?(?: dans altair)?$/,
+    "une reservation manque dans altair",
+  ],
+  [
+    /^(?:est ce que )?(?:mes |les )reservations (?:augmentent|baissent|montent|progressent|diminuent)(?: ce mois ci)?$|^(?:j ai |on a )(?:plus|moins) de reservations qu avant$/,
+    "reservations ce mois ci par rapport au mois dernier",
+  ],
+  [
+    /^d ou (?:viennent|arrivent) (?:mes |les )reservations(?: (ce mois ci|le mois dernier|cette annee|cette semaine))?$|^(?:mes |les )?reservations par (?:source|provenance|plateforme|canal)(?: (ce mois ci|le mois dernier|cette annee|cette semaine))?$/,
+    (m) => `provenance des reservations ${m[1] ?? m[2] ?? "ce mois ci"}`,
+  ],
+  [
+    /^(?:est ce que )?(?:je peux |on peut |comment )?(?:faire payer|facturer|debiter) (?:un |une |les |des )?(?:no shows?|clients? (?:absents?|(?:qui (?:n est|ne sont) )?pas venus?|qui (?:ne vient|ne viennent) pas)|tables? (?:non |pas )venues?|lapins?)$|^un client (?:qui a )?reserve n est pas venu je peux (?:le |lui )?(?:facturer|faire payer)$/,
+    "faire payer une table qui ne vient pas",
+  ],
+  [
+    /^(?:un |une |mon |la )?(?:client|cliente|table) (?:veut|demande|exige|reclame) (?:a )?(?:(?:parler|voir) )?(?:au |a parler au |le |la |a la )(?:patron|patronne|responsable|gerant|gerante|directeur|directrice|chef de salle|manager)$/,
+    "un client est mecontent",
+  ],
   // Tour 179 : les achats et les fournisseurs.
   [
     /^(?:est ce que )?le prix ((?:du |de la |de l |des )[a-z]+(?: [a-z]+)?) a (?:bouge|change|evolue)(?: (?:recemment|depuis|dernierement))?$/,

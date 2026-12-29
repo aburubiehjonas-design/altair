@@ -68,7 +68,8 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
       {b.status === "distribue" && without.length > 0 && (
         <div className="mt-3">
           <Alert tone="warning" title={`Sans accès à Mon planning : ${without.join(", ")}.`}>
-            Le bulletin est rangé dans le dossier : remettez-le vous-même, ou ouvrez l&apos;accès depuis la fiche.
+            Le bulletin est rangé dans le dossier : envoyez-le par e-mail depuis sa fiche, onglet Documents, ou
+            remettez-le vous-même.
           </Alert>
         </div>
       )}
