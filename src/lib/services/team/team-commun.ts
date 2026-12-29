@@ -266,7 +266,7 @@ export const employeeSchema = z.object({
     ),
 });
 export type EmployeeInput = z.input<typeof employeeSchema>;
-/** Refuse un téléphone ou un code postal mal tapé, case par case (C02-302). `before` : la fiche enregistrée. */
+/** Refuse une date de naissance, un téléphone ou un code postal mal tapé, case par case (C02-302). `before` : la fiche enregistrée. */
 export function checkFicheContact(...args: Parameters<typeof ficheContactErrors>) {
   const wrong = ficheContactErrors(...args);
   if (wrong.length)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  birthDateError,
   contactInputError,
   ficheContactErrors,
   isPhoneComplete,
@@ -51,5 +52,15 @@ describe("coordonnées tapées par le salarié", () => {
       [],
     );
     expect(fields({ phone: null, postalCode: null })).toEqual([]);
+  });
+  it("date de naissance : année en cours, date à venir ou siècle passé refusés (C02-303)", () => {
+    const day = "2026-12-29";
+    for (const ok of [null, "", "1995-03-01", "2013-12-29", "1926-12-29"]) expect(birthDateError(ok, day)).toBeNull();
+    expect(birthDateError("2027-01-01", day)).toContain("pas encore passée");
+    expect(birthDateError("2026-05-02", day)).toContain("aurait 0 an.");
+    expect(birthDateError("2013-12-30", day)).toContain("aurait 12 ans.");
+    expect(birthDateError("1905-05-02", day)).toContain("aurait 121 ans.");
+    const fields = (b: string | null) => ficheContactErrors({ birthDate: "2026-05-02" }, { birthDate: b }, day).length;
+    expect([fields(null), fields("2026-05-02")]).toEqual([1, 0]);
   });
 });

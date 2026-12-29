@@ -82,21 +82,43 @@ export function contactInputError(
   return null;
 }
 
-type FicheContact = { phone?: string | null; postalCode?: string | null; emergencyPhone?: string | null };
+/** Âge le plus bas d'une fiche : un stage d'observation commence au collège, à 13 ans. */
+const MIN_AGE = 13;
+/**
+ * Date de naissance d'un salarié : l'erreur, ou `null` (C02-303). L'année en cours, une date à venir ou une année à un chiffre
+ * près s'enregistraient sans un mot : la personne passait pour mineure et la déclaration d'embauche était refusée.
+ */
+export function birthDateError(v: string | null | undefined, today: string): string | null {
+  if (!v) return null;
+  if (v > today) return "Date de naissance : cette date n'est pas encore passée. Vérifiez l'année.";
+  const age = Number(today.slice(0, 4)) - Number(v.slice(0, 4)) - (today.slice(5) < v.slice(5) ? 1 : 0);
+  if (age >= MIN_AGE && age <= 100) return null;
+  return `Date de naissance : la personne aurait ${age} an${age > 1 ? "s" : ""}. Vérifiez l'année.`;
+}
+
+type FicheContact = {
+  birthDate?: string | null;
+  phone?: string | null;
+  postalCode?: string | null;
+  emergencyPhone?: string | null;
+};
 /** Un numéro complet dans la case, même suivi d'un second ou d'un prénom : le bouton « appeler » compose le bon. */
 const isCallable = (v: string) => isPhoneComplete(v) || isPhoneComplete(telHref(v).slice(4));
 
 /**
- * Coordonnées d'un salarié tapées par le responsable (C02-302) : une erreur par case fautive. « 7501 » ou « 0612 » s'enregistraient
+ * Naissance et coordonnées d'un salarié tapées par le responsable (C02-302, C02-303) : une erreur par case fautive. « 7501 » ou « 0612 » s'enregistraient
  * sans un mot. Une ancienne valeur laissée telle quelle ne bloque pas les autres champs.
  */
 export function ficheContactErrors(
   v: FicheContact,
   before: FicheContact = {},
+  today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }),
 ): { field: keyof FicheContact; message: string }[] {
   const wrong = (k: "phone" | "emergencyPhone") =>
     !!v[k] && normalizePhoneLikeDb(v[k]) !== normalizePhoneLikeDb(before[k]) && !isCallable(v[k]);
   const out: { field: keyof FicheContact; message: string }[] = [];
+  const birth = v.birthDate !== before.birthDate ? birthDateError(v.birthDate, today) : null;
+  if (birth) out.push({ field: "birthDate", message: birth });
   if (wrong("phone"))
     out.push({
       field: "phone",

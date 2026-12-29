@@ -108,6 +108,7 @@ describe("Fiche salarié : coordonnées tapées par le responsable (C02-302)", (
       "phone",
       "postalCode",
     ]);
+    expect(await refused(createEmployee(A.ctx, { ...base, birthDate: todayParis() }))).toEqual(["birthDate"]);
     const { id } = await createEmployee(A.ctx, { ...base, postalCode: "75 011", phone: "06 12 34 56 78" });
     expect(await refused(updateEmployee(A.ctx, id, { ...base, postalCode: "abc", emergencyPhone: "12" }))).toEqual([
       "postalCode",
