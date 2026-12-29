@@ -18,7 +18,8 @@ import { MaintenanceError } from "./maintenance";
 
 const G = schema.auditLog,
   E = schema.equipment,
-  I = schema.maintenanceInterventions;
+  I = schema.maintenanceInterventions,
+  P = schema.maintenanceIssues;
 const EQUIPMENT_ACTION = "equipment.visit";
 
 /** Jour d'un passage à venir. Un jour déjà passé ne s'annonce pas : l'intervention se note. */
@@ -42,7 +43,7 @@ export async function plannedVisits(
   const out = new Map<string, string>();
   if (!ids.length) return out;
   const target = of === "equipment" ? I.equipmentId : I.issueId;
-  const [rows, done, repaired] = await allFor(dbx, [
+  const [rows, done, repaired, retired] = await allFor(dbx, [
     () =>
       dbx
         .selectDistinctOn([G.entityId], {
@@ -92,8 +93,29 @@ export async function plannedVisits(
           ),
         )
         .groupBy(G.entityId),
+    // Même règle pour la panne d'un équipement retiré puis remis en service : son rendez-vous d'avant ne revient pas (C06-436).
+    () =>
+      of === "equipment"
+        ? []
+        : dbx
+            .select({ id: P.id, at: max(G.createdAt) })
+            .from(G)
+            .innerJoin(P, sql`${P.equipmentId}::text = ${G.entityId}`)
+            .where(
+              and(
+                eq(G.organizationId, organizationId),
+                eq(G.entityType, "equipment"),
+                eq(G.action, "equipment.archive"),
+                inArray(P.id, [...ids]),
+              ),
+            )
+            .groupBy(P.id),
   ]);
   const closed = new Map(repaired.map((r) => [r.id, r.at]));
+  for (const r of retired) {
+    const known = closed.get(r.id);
+    if (r.at && (!known || known < r.at)) closed.set(r.id, r.at);
+  }
   for (const r of rows) {
     if (!r.on) continue;
     const planned = todayParis(r.at);

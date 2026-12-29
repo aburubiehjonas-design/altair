@@ -69,7 +69,7 @@ export async function cadreTablette(
       {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
       <header
         // HACCP : l'en-tête défile avec la page, seul le bandeau des prénoms reste collé en haut (haccp-who-bar.tsx).
-        className={`brand-stripe ${s.tablet.device.mode === "haccp" ? "relative" : "sticky top-0"} z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8`}
+        className={`brand-stripe ${s.tablet.device.mode === "haccp" ? "relative" : "sticky top-0"} z-20 flex h-[calc(4rem+var(--encoche-haut,env(safe-area-inset-top)))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[var(--encoche-haut,env(safe-area-inset-top))] backdrop-blur lg:px-8`}
       >
         <AltairMark className="h-8 w-8 shrink-0" title="ALTAIR" />
         <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">

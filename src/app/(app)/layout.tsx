@@ -132,7 +132,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { nav, platformConsole, categories, tabs } = menuDeLaPage(s, { me, layout, billing, storeApp });
   const back = await requestPath();
   // Nouveau prestataire annoncé au propriétaire 30 jours avant (contrat de sous-traitance) ; disparaît seul à la date.
+  // Sur ordinateur seulement (demande de Jonas, 29/12/2026) : jamais au téléphone ni dans une application des stores.
   const annonceErreurs =
+    !storeApp &&
     s.ctx.role === "owner" &&
     !s.assistance &&
     annonceErreursUtile(s.org.createdAt, new Date()) &&

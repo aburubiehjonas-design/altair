@@ -181,7 +181,7 @@ export function Sidebar({
   return (
     <nav
       aria-label="Navigation principale"
-      className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+      className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[var(--encoche-haut,env(safe-area-inset-top))]"
     >
       <div className="flex h-16 shrink-0 items-center px-4 lg:h-[60px]">
         <Link
