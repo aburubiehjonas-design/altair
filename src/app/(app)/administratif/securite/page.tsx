@@ -904,7 +904,7 @@ export default async function SafetyPage({
             {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
           </div>
         </div>
-        <Card data-safety-history>
+        <Card id="historique" className="scroll-mt-24" data-safety-history>
           <CardTitle>Historique ({r.entries.length})</CardTitle>
           {!r.entries.length ? (
             <p className="text-sm text-muted">Aucune ligne pour l&apos;instant.</p>

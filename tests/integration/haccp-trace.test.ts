@@ -2,20 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addTracePhotos, cancelTrace, removeTracePhoto, recordTrace } from "@/lib/services/haccp/haccp-trace";
 import {
-  addTracePhotos,
   cancelProductTemperature,
-  cancelTrace,
   finishProductTemperature,
-  removeTracePhoto,
   listProductTemperatures,
-  listTraces,
-  readTracePhoto,
-  readTracePhotoThumb,
-  recordTrace,
   startProductTemperature,
-  traceStats,
-} from "@/lib/services/haccp/haccp-trace";
+} from "@/lib/services/haccp/haccp-trace-temperatures";
+import { listTraces, readTracePhoto, readTracePhotoThumb, traceStats } from "@/lib/services/haccp/haccp-trace-lecture";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";

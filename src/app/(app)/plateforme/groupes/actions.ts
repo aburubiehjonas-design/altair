@@ -13,11 +13,8 @@ import {
   setEstablishmentInGroup,
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
-import {
-  createGroupPriceListInbox,
-  disableGroupPriceListInbox,
-  PriceListInboxError,
-} from "@/lib/services/purchasing/price-list-inbox";
+import { createGroupPriceListInbox, disableGroupPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
+import { PriceListInboxError } from "@/lib/services/purchasing/price-list-inbox-commun";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";

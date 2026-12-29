@@ -31,7 +31,7 @@ import { demandeUneAugmentation, embaucheDemandee, salaireAugmente } from "@/lib
 import { usageDemande } from "@/lib/ialtair/usages";
 import { relance } from "@/lib/ialtair/relance";
 import { type Reponse } from "@/lib/ialtair/reponse";
-import * as presence from "@/lib/services/steering/ialtair-presence";
+import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
 import { blocDefinition, bloc } from "@/lib/services/steering/ialtair-exemples";
 import { MATERIEL } from "@/lib/services/steering/ialtair-limites";
 import { type Echange, type Cloture } from "@/lib/services/steering/ialtair-echange";
@@ -225,7 +225,7 @@ export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
     demandeAlertesPlanning(l.texte) ||
     demandeHeuresSup(
       l.texte,
-      (!!personnes?.cites.length && presence.supDe(l.texte)) || lirePeriode(l.texte, today) !== null,
+      (!!personnes?.cites.length && presenceCommun.supDe(l.texte)) || lirePeriode(l.texte, today) !== null,
     )
       ? null
       : regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);

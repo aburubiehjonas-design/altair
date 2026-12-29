@@ -2,7 +2,7 @@
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
 import { Mail } from "lucide-react";
-import { type CreditStatus } from "@/lib/services/finance/credit-requests";
+import { type CreditStatus } from "@/lib/services/finance/credit-requests-commun";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Button, Card, CardTitle } from "@/components/ui/primitives";
 import { CancelReceiptForm, CloseCreditForm, CreditReceiptForm, WaiveRemainderForm } from "../credit-forms";

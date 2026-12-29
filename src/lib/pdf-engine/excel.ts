@@ -34,6 +34,7 @@ import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
 import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
+import { levelPdf } from "./aside";
 import { uprightText } from "./upright";
 import { oneSheet } from "./one-sheet";
 import {
@@ -198,8 +199,9 @@ async function linksByRow(
 }
 
 export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
-  const source = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(source, "copy");
+  const received = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(received, "copy");
+  const { p: source, notes: straight } = await levelPdf(dir, received);
   refuseTooManyWords(source.seenText, "excel");
   const upright = await uprightText(dir, source.viewPath);
   const p = { ...source, viewPath: upright.path };
@@ -335,6 +337,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
               "Un nombre comme « 4,500 » peut valoir 4500 ou 4,5 : rien dans ce document ne le dit, ces nombres restent du texte.",
             ]
           : []),
+      ...straight,
       ...garbledNote(p.info),
       ...(lostLinks
         ? [

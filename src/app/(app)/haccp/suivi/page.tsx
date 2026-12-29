@@ -7,7 +7,7 @@ import { closedDaysSince, dailyStatus, haccpDailyGrid } from "@/lib/services/hac
 import { haccpDashboard, temperatureTotals, type ModuleStat } from "@/lib/services/haccp/haccp";
 import { WEEKLY_LIMITS, freshness } from "@/lib/haccp/rules";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
-import { traceStats } from "@/lib/services/haccp/haccp-trace";
+import { traceStats } from "@/lib/services/haccp/haccp-trace-lecture";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";

@@ -616,10 +616,10 @@ describe("contrôle de fin de mois", () => {
       seul({ overtimeYear: hours.map((h, i) => ({ id: `p${i}`, name: `N${i}`, hours: h })) }).severity;
     expect([heures(360), heures(360.5), heures(300, 361)]).toEqual(["orange", "rouge", "rouge"]);
     expect(seul({ extrasDays: sept((i) => ({ days: 50 + i })) }).detail).toMatch(
-      /^Ana 50 j, .*, Fay 55 j et 1 autre : /,
+      /^Gus 56 j, .*, Bob 51 j et 1 autre : /,
     );
     expect(seul({ overtimeYear: sept((i) => ({ hours: 300.5 + i })) }).detail).toMatch(
-      /^Ana 300,5 h, .*, Fay 305,5 h et 1 autre depuis/,
+      /^Gus 306,5 h, .*, Bob 301,5 h et 1 autre depuis/,
     );
   });
   it("du plus grave au moins grave", () => {

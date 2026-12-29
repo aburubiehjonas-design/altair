@@ -8,7 +8,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

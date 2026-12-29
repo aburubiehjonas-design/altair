@@ -2,12 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  archiveDuerpRisk,
-  publishDuerp,
-  saveDuerpRisk,
-  saveDuerpUnit,
-} from "@/lib/services/compliance/compliance-duerp";
+import { archiveDuerpRisk, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
 import { recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";

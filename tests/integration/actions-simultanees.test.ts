@@ -12,7 +12,7 @@ import { requestSignature, resendSignature } from "@/lib/services/team/signature
 import { sendSignatureCode } from "@/lib/services/team/signatures-signataire";
 import { createPayslipBatch, distributePayslipBatch } from "@/lib/services/team/payslip-batches";
 import { approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
-import { cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { cancelRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { login } from "@/lib/services/core/auth";
 import { noteLoginDevice } from "@/lib/services/account/login-devices";
 import { DomainError } from "@/lib/errors";

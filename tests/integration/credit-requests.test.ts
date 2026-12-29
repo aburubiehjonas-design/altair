@@ -10,18 +10,15 @@ import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { closeCreditRequest, createCreditRequest, markCreditRequestSent } from "@/lib/services/finance/credit-requests";
 import {
-  closeCreditRequest,
-  createCreditRequest,
   creditRequestEmailText,
   creditRequestsFor,
   getCreditRequest,
   listCreditRequests,
-  markCreditRequestSent,
   pendingTotal,
-  suggestionsFromInvoice,
-  suggestionsFromOrder,
-} from "@/lib/services/finance/credit-requests";
+} from "@/lib/services/finance/credit-requests-lecture";
+import { suggestionsFromInvoice, suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
-import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/finance/credit-requests";
+import { creditReasonLabel } from "@/lib/services/finance/credit-requests-commun";
+import { getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
+import { listCreditPhotos } from "@/lib/services/finance/credit-requests-photos";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "@/components/ui/print-button";
 

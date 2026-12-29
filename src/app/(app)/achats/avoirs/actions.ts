@@ -14,11 +14,10 @@ import {
   recordCreditReceipt,
   waiveCreditRemainder,
 } from "@/lib/services/finance/credit-receipts";
+import { CreditRequestError } from "@/lib/services/finance/credit-requests-commun";
+import { addCreditPhoto, removeCreditPhoto } from "@/lib/services/finance/credit-requests-photos";
 import {
-  CreditRequestError,
-  addCreditPhoto,
   closeCreditRequest,
-  removeCreditPhoto,
   createCreditRequest,
   markCreditRequestSent,
   type CreditRequestInput,

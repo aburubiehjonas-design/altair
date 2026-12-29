@@ -11,7 +11,8 @@ import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { createInventory, parisToday, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { parisToday } from "@/lib/services/purchasing/stock-commun";
 import { importCatalogue } from "@/lib/services/purchasing/supplier-import";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

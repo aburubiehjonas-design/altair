@@ -15,7 +15,7 @@ import {
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { type PriceSource, lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { type PriceSource, lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purchasing/sales-recipes";
 import { ProductError, qty, isUuid, today, parisDay } from "@/lib/services/purchasing/products-commun";

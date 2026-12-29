@@ -6,7 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { cancelIntervention, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { getIssue } from "@/lib/services/compliance/maintenance-lecture";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
-import { listRegister } from "@/lib/services/compliance/registers";
+import { listRegister } from "@/lib/services/compliance/registers-lecture";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

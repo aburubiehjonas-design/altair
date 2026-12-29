@@ -7,7 +7,8 @@ import { cancelStaffMeal, listStaffMeals, recordStaffMeals } from "@/lib/service
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { getRecipe, saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
 import { createEmployee } from "@/lib/services/team/team";

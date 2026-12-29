@@ -8,7 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Button, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { CancelOrderForm, ReorderForm, RescheduleForm } from "../order-forms";
 import { confirmOrderAction } from "../actions";
-import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests";
+import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests-commun";
 import { day } from "./order-format";
 import { proposedDelivery } from "@/lib/purchasing/order-day";
 import type { OrderView } from "./view-data";

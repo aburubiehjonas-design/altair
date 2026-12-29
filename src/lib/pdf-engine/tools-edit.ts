@@ -46,6 +46,7 @@ import { fillFields, hideAnswered } from "./form-fields";
 import { hideMasked, countUnder } from "./over-annots";
 import { pageView } from "./geometry";
 import { insidePage } from "./inside-page";
+import { renderPage } from "./page-raster";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import { plainFonts, type Written } from "./plain-font";
 import { drawnNotes, withoutNotes, openBlocks } from "./text-blocks";
@@ -62,7 +63,7 @@ import {
   rewriteClean,
   qpdfOk,
 } from "./helpers";
-import { splitPages, normalizedWords } from "./parse";
+import { pageList, splitPages, normalizedWords } from "./parse";
 import { type InputFile, preparePdf, requirePdfPermission, type PreparedPdf, visibleCopy } from "./prepare";
 import { logged } from "@/lib/fallback";
 import { removeLines, pushLines } from "./text-remove";
@@ -128,6 +129,14 @@ export async function modifier(dir: string, inputs: InputFile[], o: Opts): Promi
     ...(before ? { sourceTextPages: before } : {}),
     removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
   });
+  // Un ajout couvert par un champ ne se voit pas non plus : c'est dit plus bas, avec le bon conseil.
+  const unseen = under ? [] : await unseenDrawings(dir, p.path, out, edits);
+  if (unseen.length)
+    output.checks.push({
+      label: "Ajouts affichés",
+      status: "attention",
+      detail: `Peut ne pas se voir dans tous les lecteurs : ${pageList(unseen)}, écrite de façon abîmée. Passez le document dans « Réparer », puis recommencez.`,
+    });
   if (under)
     output.checks.push({
       label: "Ajouts visibles",
@@ -501,6 +510,24 @@ export async function applyEdits(
     edits.filter((e) => !oversized.some((c) => c === e)),
   );
   return { out: done, fontNotes, removed: [...removed], tight, kept, before, under, crowded, oversized };
+}
+
+/** Pages contrôlées ainsi, au plus, et leur résolution. */
+const [DRAWN_PAGES, DRAWN_DPI] = [30, 72];
+const DRAWN = new Set<Edit["t"]>(["image", "forme", "dessin", "surligner"]);
+
+/** Pages où un dessin a été ajouté sans que rien ne change à l'affichage : leur écriture s'arrête avant l'ajout. */
+async function unseenDrawings(dir: string, before: string, after: string, edits: Edit[]): Promise<number[]> {
+  const pages = [...new Set(edits.filter((e) => DRAWN.has(e.t)).map((e) => e.p))].slice(0, DRAWN_PAGES);
+  const same: number[] = [];
+  for (const n of pages) {
+    const [a, b] = [
+      await renderPage(dir, before, n, DRAWN_DPI, false),
+      await renderPage(dir, after, n, DRAWN_DPI, false),
+    ];
+    if (a && b && Buffer.compare(a.data, b.data) === 0) same.push(n);
+  }
+  return same;
 }
 
 /**

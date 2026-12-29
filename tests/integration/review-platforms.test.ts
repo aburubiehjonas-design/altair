@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveSettings } from "@/lib/services/marketing/reputation";
+import { saveSettings } from "@/lib/services/marketing/reputation-reglages";
 import {
   confirmPage,
   platformBoard,

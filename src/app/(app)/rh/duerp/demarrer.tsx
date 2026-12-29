@@ -1,6 +1,6 @@
 /** Document unique : partir du modèle ou d'un autre restaurant. */
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
-import { duerpSources } from "@/lib/services/compliance/compliance-duerp";
+import { duerpSources } from "@/lib/services/compliance/compliance-duerp-modele";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { copyDuerpAction, loadTemplateAction } from "./actions";

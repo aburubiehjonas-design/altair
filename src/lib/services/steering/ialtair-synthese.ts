@@ -39,7 +39,9 @@ import {
   type Demande,
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
-import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as terrainAchats from "@/lib/services/steering/ialtair-terrain-achats";
+import * as terrainHaccp from "@/lib/services/steering/ialtair-terrain-haccp";
+import * as terrainAvis from "@/lib/services/steering/ialtair-terrain-avis";
 import { aPayer, tresorerie } from "@/lib/services/steering/ialtair-tresorerie";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { objectif } from "@/lib/services/steering/ialtair-previsions";
@@ -587,11 +589,11 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   });
   const suite: [IntentionId, Reponseur][] = [
     ["objectif", objectif],
-    ["achats", terrain.achats],
+    ["achats", terrainAchats.achats],
     ["a_payer", aPayer],
     ["tresorerie", tresorerie],
-    ["haccp", terrain.haccp],
-    ["avis", terrain.avis],
+    ["haccp", terrainHaccp.haccp],
+    ["avis", terrainAvis.avis],
   ];
   // La situation du jour (factures à payer, banque, avis, points anormaux) n'a pas sa place dans le compte rendu d'une
   // période finie depuis plus d'une semaine. L'objectif est mensuel : il n'a de sens que dans un compte rendu du mois.

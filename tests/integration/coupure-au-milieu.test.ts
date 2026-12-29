@@ -14,7 +14,8 @@ import { approveOrder, createOrder, saveOrderDraft, sendOrRequestApproval } from
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { publishedPlanningPdf } from "@/lib/services/team/planning-impression";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";

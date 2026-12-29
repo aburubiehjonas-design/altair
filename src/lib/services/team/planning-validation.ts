@@ -23,7 +23,8 @@ import {
 } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { loadShift, ShiftChangedError, validationReason, sameVersion, openPeriod } from "@/lib/services/team/planning";
+import { loadShift, ShiftChangedError, sameVersion, openPeriod } from "@/lib/services/team/planning-shifts-commun";
+import { validationReason } from "@/lib/services/team/planning";
 import { PlanningError, todayParis, isoDate } from "@/lib/services/team/planning-commun";
 import { fullWeek, forViewer } from "@/lib/services/team/planning-semaine";
 

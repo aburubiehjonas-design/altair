@@ -10,7 +10,7 @@ import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { orderControlBoard, pendingCredits } from "@/lib/services/purchasing/order-control";
 import { alertingPriceRises } from "@/lib/services/purchasing/price-rise-alerts";
 import { recurringDrafts } from "@/lib/services/purchasing/order-templates";
-import { receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
+import { receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox-recues";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
 /** Réceptions attendues, avoirs, écarts à réclamer et hausses de prix. */

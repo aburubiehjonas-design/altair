@@ -5,13 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { importSalesFile, revertImport } from "@/lib/services/finance/sales";
-import {
-  createInventory,
-  listItems,
-  saveInventoryCounts,
-  validateInventory,
-  StockError,
-} from "@/lib/services/purchasing/stock";
+import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";

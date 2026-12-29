@@ -9,7 +9,7 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { dansLaDuree } from "@/lib/mail/duree-totale";
-import type { InboxFetcher, InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
+import type { InboxFetcher, InboxMessage } from "@/lib/services/purchasing/price-list-inbox-commun";
 import {
   INBOX_MAX_ATTACHMENT_BYTES,
   senderAuthenticated,

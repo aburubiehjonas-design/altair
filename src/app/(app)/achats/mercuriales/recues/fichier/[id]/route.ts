@@ -1,7 +1,7 @@
 import { extensionSure, nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { receivedPriceListFile } from "@/lib/services/purchasing/price-list-inbox";
+import { receivedPriceListFile } from "@/lib/services/purchasing/price-list-inbox-recues";
 
 const SAFE_TYPES = new Set([
   "application/pdf",

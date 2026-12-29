@@ -2,17 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  ReviewError,
-  addReview,
-  assignReview,
-  getReview,
-  importReviews,
-  listReviews,
-  reputationComparison,
-  reputationMonthly,
-  saveReply,
-} from "@/lib/services/marketing/reputation";
+import { ReviewError } from "@/lib/services/marketing/reputation-commun";
+import { addReview, importReviews } from "@/lib/services/marketing/reputation";
+import { assignReview } from "@/lib/services/marketing/reputation-attribution";
+import { getReview, listReviews } from "@/lib/services/marketing/reputation-lecture";
+import { reputationComparison, reputationMonthly } from "@/lib/services/marketing/reputation-comparaison";
+import { saveReply } from "@/lib/services/marketing/reputation-reponses";
 import {
   ReputationPolicyError,
   getReputationPolicy,

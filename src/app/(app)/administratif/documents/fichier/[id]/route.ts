@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { DocError, readDocumentFile } from "@/lib/services/finance/business-docs";
+import { DocError } from "@/lib/services/finance/business-docs-commun";
+import { readDocumentFile } from "@/lib/services/finance/business-docs-lecture";
 import { fileResponse, textResponse } from "@/lib/administratif/responses";
 import { requestIp } from "@/lib/web/request-ip";
 

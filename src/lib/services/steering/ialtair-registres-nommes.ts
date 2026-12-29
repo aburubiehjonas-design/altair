@@ -19,7 +19,7 @@ import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
-import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { listTraces } from "@/lib/services/haccp/haccp-trace-lecture";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";

@@ -9,11 +9,12 @@ import { addDays } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, getProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { applyPriceList, previewPriceList, recentPriceChanges } from "@/lib/services/purchasing/price-import";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import { parisToday } from "@/lib/services/purchasing/stock";
+import { parisToday } from "@/lib/services/purchasing/stock-commun";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

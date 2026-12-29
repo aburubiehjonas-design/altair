@@ -1,6 +1,6 @@
 /** Fiche technique : types et écritures communs aux blocs de la page (voir `page.tsx`). */
 import { D, PORTION_UNIT } from "@/lib/finance";
-import type { getRecipe } from "@/lib/services/purchasing/recipes";
+import type { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
 
 export type Donnees = NonNullable<Awaited<ReturnType<typeof getRecipe>>>;
 export type Recette = Donnees["recipe"];

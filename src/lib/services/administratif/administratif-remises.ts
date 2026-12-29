@@ -13,7 +13,7 @@ import { dueState } from "@/lib/business-docs/rules";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
+import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers-lecture";
 import { addDays } from "@/lib/team/planning";
 import { departedEmployees } from "./administratif-formations";
 import { returnedGear } from "./administratif-rendus";

@@ -142,10 +142,13 @@ export function TiacForm({
   establishments,
   selected,
   today,
+  repas,
 }: {
   establishments: { id: string; name: string }[];
   selected: string;
   today: string;
+  /** Jour proposé : à 0 h 30, le repas dont on parle est celui de la soirée, daté de la veille (tour 200). */
+  repas: string;
 }) {
   const [s, action, pending] = useEnvoiGarde(sansCoupure(tiacAction, { uneFois: true, attente: haccpWait }), idle);
   const envoyer = useKeptSubmit(s, action);
@@ -173,7 +176,7 @@ export function TiacForm({
             name="mealDate"
             required
             max={today}
-            defaultValue={today}
+            defaultValue={repas}
             className={`${input} mt-1.5 font-normal`}
           />
         </label>

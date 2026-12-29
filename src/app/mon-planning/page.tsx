@@ -8,7 +8,7 @@ import { parisHHMM } from "@/lib/team/clock";
 import { runningNightShift } from "@/lib/team/night-shift";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, EmptyState } from "@/components/ui/primitives";
-import { myPendingSignatures } from "@/lib/services/team/planning-signatures";
+import { myPendingSignatures } from "@/lib/services/team/planning-signatures-salarie";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { myCounters, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";

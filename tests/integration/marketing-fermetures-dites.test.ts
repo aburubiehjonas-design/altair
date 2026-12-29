@@ -1,5 +1,5 @@
 /** Appli MARKETING : ce que l'accueil du site signalait déjà, groupes un jour fermé, plat retiré, plateforme choisie (C04-347 à C04-351). */
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
 import { and, desc, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -14,6 +14,7 @@ import { saveBookingChannels, siteBookingUrl } from "@/lib/services/reservations
 import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations-services";
+import { aLaDate } from "../aides/horloge";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const ORIGIN = "https://altair.test";
@@ -128,6 +129,8 @@ it("groupe du Club reçu pour un jour fermé : dit dans l'alerte et dans l'appli
 
 it("groupe disparu du site du Club sans annulation : dit après un jour, jamais annulé par ALTAIR (C04-381)", async () => {
   const at = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+  // La liste écarte les groupes déjà passés à la vraie date : sans horloge fixe, l'essai échouerait dès le 22 janvier 2027.
+  onTestFinished(aLaDate(at(1).toISOString()));
   const lire = (h: number, ...groups: ReturnType<typeof group>[]) =>
     syncClub(A.ctx, est, at(h), db, { read: async () => ({ groups, pdfs: [] }) }, "auto");
   const reste = ["EX-1", "EX-4", "EX-5"].map((r, i) => group(r, `2027-02-0${i + 2}`));

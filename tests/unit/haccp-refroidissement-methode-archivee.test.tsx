@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/permissions", async (load) => ({
 vi.mock("@/app/(app)/scope-data", () => ({
   loadScope: async () => ({ establishments: [{ id: "e1", name: "Exemple" }], selection: "e1" }),
 }));
-vi.mock("@/lib/services/haccp/haccp-trace", () => ({ productTempChoices: async () => [] }));
+vi.mock("@/lib/services/haccp/haccp-trace-temperatures", () => ({ productTempChoices: async () => [] }));
 vi.mock("@/app/(app)/haccp/actions", () => ({ cancelProductTempAction: null }));
 vi.mock("@/app/(app)/haccp/cancel-form", () => ({ CancelForm: () => null }));
 vi.mock("@/app/(app)/haccp/refroidissement/actions", () => ({ cancelCoolingPointAction: null }));

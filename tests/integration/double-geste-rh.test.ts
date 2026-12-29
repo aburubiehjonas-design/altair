@@ -11,7 +11,9 @@ import { addLeaveAdjustment } from "@/lib/services/team/leave";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { addCoverage } from "@/lib/services/team/employee-file";
 import { requestAbsence } from "@/lib/services/team/employee-demandes";
-import { createShift, duplicateWeek, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { duplicateWeek, setWeekPublished } from "@/lib/services/team/planning-publication";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { aLaDate } from "../aides/horloge";
 

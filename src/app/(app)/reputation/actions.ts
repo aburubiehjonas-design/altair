@@ -3,14 +3,10 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  ReviewError,
-  assignReview,
-  deleteReview,
-  saveNote,
-  saveReply,
-  saveSettings,
-} from "@/lib/services/marketing/reputation";
+import { ReviewError } from "@/lib/services/marketing/reputation-commun";
+import { assignReview } from "@/lib/services/marketing/reputation-attribution";
+import { deleteReview, saveNote, saveReply } from "@/lib/services/marketing/reputation-reponses";
+import { saveSettings } from "@/lib/services/marketing/reputation-reglages";
 import { ReputationPolicyError } from "@/lib/services/marketing/reputation-policy";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import type { FormState } from "@/components/ui/action-form";

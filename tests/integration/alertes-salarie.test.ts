@@ -8,7 +8,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { decideAbsenceRequest, myAbsenceRequests, requestAbsence } from "@/lib/services/team/employee-demandes";
-import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning-absences";
 import { deleteEmployeeFile, uploadEmployeeFile, uploadMyFile } from "@/lib/services/team/employee-fichiers";
 import { addHourBankCorrection, setHourBank } from "@/lib/services/team/hour-bank";
 import { addLeaveAdjustment } from "@/lib/services/team/leave";

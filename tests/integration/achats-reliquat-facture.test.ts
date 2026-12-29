@@ -9,7 +9,7 @@ import { cancelOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/servi
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { receptionGaps } from "@/lib/services/purchasing/orders-controle";
 import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
-import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
 import { addDays } from "@/lib/finance";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { todayParis } from "@/lib/web/scope";

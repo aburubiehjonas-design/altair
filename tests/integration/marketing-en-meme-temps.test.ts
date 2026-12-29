@@ -19,6 +19,8 @@ import { disconnectMeta } from "@/lib/services/marketing/social-connexion";
 import * as en from "@/lib/services/marketing/social-engagement";
 import * as vi from "@/lib/services/marketing/social-video";
 import * as re from "@/lib/services/marketing/reputation";
+import * as reReglages from "@/lib/services/marketing/reputation-reglages";
+import * as reReponses from "@/lib/services/marketing/reputation-reponses";
 import * as me from "@/lib/services/marketing/media";
 import * as mf from "@/lib/services/marketing/marketing-files";
 import * as rc from "@/lib/services/marketing/review-card";
@@ -158,7 +160,7 @@ describe("créer trois fois au même instant", () => {
     expect(await compte("media_assets")).toBe(avant + 10);
   });
   it("les réglages jamais enregistrés", async () => {
-    propre(await ensemble(() => re.saveSettings(ctx, lieu, { signature: "L'équipe" })));
+    propre(await ensemble(() => reReglages.saveSettings(ctx, lieu, { signature: "L'équipe" })));
     propre(await ensemble(() => en.saveCompetitors(ctx, lieu, "bistrot.voisin")));
     propre(await ensemble(() => rc.saveCardLogo(ctx, lieu, "remove")));
     propre(await ensemble(() => disconnectMeta(ctx, lieu)));
@@ -197,7 +199,7 @@ describe("terminer trois fois au même instant", () => {
     const [f] = await db.select({ id: schema.marketingFiles.id }).from(schema.marketingFiles);
     propre(await ensemble(() => so.cancelPost(ctx, p!.id)));
     propre(await ensemble(() => gp.cancelGooglePost(ctx, g!.id)));
-    propre(await ensemble(() => re.deleteReview(ctx, a!.id)));
+    propre(await ensemble(() => reReponses.deleteReview(ctx, a!.id)));
     propre(await ensemble(() => mf.archiveMarketingFile(ctx, f!.id)));
     propre(await ensemble(() => me.setMediaArchived(ctx, photo, true)));
   });

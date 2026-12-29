@@ -5,7 +5,8 @@ import { db, pool } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective-rappels";
-import { UNIDENTIFIED_TRACE_LABEL, tracePage } from "@/lib/services/haccp/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
+import { tracePage } from "@/lib/services/haccp/haccp-trace-lecture";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

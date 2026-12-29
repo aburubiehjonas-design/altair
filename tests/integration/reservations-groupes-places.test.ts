@@ -19,6 +19,9 @@ import { homeTodo } from "@/lib/services/steering/home-todo";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { serviceBriefing } from "@/lib/services/steering/service-briefing";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2027-01-10T09:00:00Z");
 
 vi.mock("server-only", () => ({}));
 const TODAY = "2027-01-10",

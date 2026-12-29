@@ -4,13 +4,15 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
+import { PriceListInboxError } from "@/lib/services/purchasing/price-list-inbox-commun";
 import {
-  PriceListInboxError,
   applyPendingPriceLines,
   assignReceivedPriceList,
+  dismissPendingPriceLines,
+} from "@/lib/services/purchasing/price-list-inbox-recues";
+import {
   createEstablishmentPriceListInbox,
   disableEstablishmentPriceListInbox,
-  dismissPendingPriceLines,
 } from "@/lib/services/purchasing/price-list-inbox";
 import { PriceImportError } from "@/lib/services/purchasing/price-import";
 import { DomainError } from "@/lib/errors";

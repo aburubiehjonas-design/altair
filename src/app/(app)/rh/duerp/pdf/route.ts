@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
-import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (body: string, status: number) =>

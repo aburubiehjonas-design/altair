@@ -4,7 +4,7 @@ import { listAlerts } from "@/lib/services/core/alerts";
 import { nonConformLink } from "@/lib/haccp/non-conform";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
-import { traceStats } from "@/lib/services/haccp/haccp-trace";
+import { traceStats } from "@/lib/services/haccp/haccp-trace-lecture";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
