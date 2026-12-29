@@ -25,7 +25,7 @@ import { lastLines } from "@/lib/services/compliance/registers-dernieres";
 import { listRegister } from "@/lib/services/compliance/registers-lecture";
 import { movedSince } from "@/lib/services/compliance/demenagement";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
-import { stopsToDeclare, stopsAfterAccidents } from "./administratif-declaration";
+import { declaredAccidents, stopsToDeclare, stopsAfterAccidents } from "./administratif-declaration";
 import { siteTopicsOff, siteAnswers } from "./administratif-site";
 import { D, labelOf, hasRh, R, B, I, Q } from "@/lib/services/administratif/administratif-registre-commun";
 import { listAccidents, accidentsToErase } from "@/lib/services/administratif/administratif-registre-accidents";
@@ -156,7 +156,9 @@ async function withStops<T extends Parameters<typeof stopsAfterAccidents>[1][num
   const stops = seesAbsenceReason(ctx)
     ? await stopsAfterAccidents(ctx.organizationId, accidents, dbx)
     : new Map<string, string>();
-  return accidents.map((a) => ({ ...a, stopOn: stops.get(a.id) ?? null }));
+  const rows = accidents.map((a) => ({ ...a, stopOn: stops.get(a.id) ?? null }));
+  const declared = await declaredAccidents(ctx.organizationId, rows, dbx);
+  return rows.map((a) => ({ ...a, declared: declared.has(a.id) }));
 }
 
 /** Accident noté depuis la dernière version du DUERP : date de cette version, pour proposer de le relire (C06-047). */

@@ -41,6 +41,12 @@ export const ISSUE_STAGES = [
 ] as const;
 export type IssueStage = (typeof ISSUE_STAGES)[number]["code"];
 
+/** Panne prise en charge sans devis : la barre disait encore « Signalée », à côté du badge « Prise en charge » (C06-444). */
+export const stagesFor = (status: string): readonly { code: IssueStage; label: string }[] =>
+  status === "en_cours"
+    ? ISSUE_STAGES.map((x) => (x.code === "signalee" ? { ...x, label: "Prise en charge" } : x))
+    : ISSUE_STAGES;
+
 /**
  * Étapes lues par qui ne voit ni devis ni factures : une panne réparée sans devis y montrait « Devis reçu » et « Devis validé »
  * cochés (C06-271). Seul ce que la personne connaît est dit.
@@ -226,6 +232,10 @@ export interface CostReport {
   byEquipment: { id: string; name: string; months: string[]; bucket: CostBucket }[];
   byRepairer: { name: string; bucket: CostBucket }[];
 }
+
+/** Réparation sous garantie, facture à zéro : 0 € TTC, c'est aussi 0 € HT. Rien ne manque (C06-445). */
+export const knownHt = (ht: string | null, ttc: string | null) =>
+  ht === null && ttc !== null && new D(ttc).isZero() ? "0.00" : ht;
 
 /** Au moins un montant HT connu : sinon le total « 0,00 € » dirait que rien n'a été dépensé. */
 export const htKnown = (b: Pick<CostBucket, "count" | "ttcOnlyCount">) => b.count > b.ttcOnlyCount;

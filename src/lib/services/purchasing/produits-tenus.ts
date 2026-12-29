@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -27,4 +27,26 @@ export async function tenirProduitsUnchecked(
     .orderBy(asc(I.id))
     .for(modifier ? "no key update" : "key share");
   return new Map(rows.map((r) => [r.id, r.unit]));
+}
+
+/**
+ * Tient la fiche du fournisseur jusqu'à la fin du geste, avant les produits (C12-371) : la suppression d'un fournisseur prend sa
+ * fiche d'abord. Faux s'il vient d'être supprimé : le prix ou la commande s'enregistrait sur une fiche disparue, ou la personne
+ * recevait « Erreur technique ». Deux saisies chez le même fournisseur ne s'attendent pas.
+ *
+ * `retire` : un fournisseur retiré des listes, gardé pour ses pièces passées, convient aussi (facture reçue après coup).
+ */
+export async function tenirFournisseurUnchecked(
+  tx: Tx,
+  organizationId: string,
+  id: string,
+  retire = false,
+): Promise<boolean> {
+  const S = schema.suppliers;
+  const [s] = await tx
+    .select({ id: S.id })
+    .from(S)
+    .where(and(eq(S.organizationId, organizationId), eq(S.id, id), retire ? undefined : isNull(S.deletedAt)))
+    .for("key share");
+  return !!s;
 }

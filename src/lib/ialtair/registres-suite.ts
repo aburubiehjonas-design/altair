@@ -74,6 +74,7 @@ const DETAILLES: readonly Registre[] = [
   "ecarts",
   "oublis",
   "entames",
+  "analyses",
 ];
 /** « Et des frigos ? » après « quels écarts viennent des huiles ? » ; « et le nettoyage ? » après les jours oubliés (C01-443). */
 const AUTRE_CONTROLE =
@@ -85,6 +86,10 @@ const JETER =
   /^(?:et )?(?:(?:ca|cela) fait|depuis) (?:\d{1,2}|une|deux|trois|quatre|plusieurs) (?:heures?|h|jours?)$|^(?:et )?(?:je|on) (?:jette|garde) (?:quoi|tout)$|^(?:il )?faut (?:il )?tout jeter$/;
 const REDITES: readonly [RegExp, RegExp][] = [
   [/(?<= |^)lave (?:vaisselle|verres?)(?= |$)/, /^et (?:pour )?(?:le |au |du )?(?:rincage|lavage)$/],
+  [
+    /(?<= |^)rappel(?:s|ee?s?)?(?= |$)/,
+    /^(?:et )?(?:(?:on|j|je|il) en (?:a|ai|reste) (?:encore|toujours)|il en reste|lesquels|ou ca|quels? lots?)$/,
+  ],
   [/(?<= |^)plats? temoins?(?= |$)/, /^(?:et )?(?:pendant )?combien de (?:jours|temps)$/],
   [
     /(?<= |^)(?:allergi\w*|allergenes?)(?= |$)/,
@@ -127,6 +132,13 @@ function suiteDeLaRegle(texte: string, avant: string): string | null {
     // La question d'avant nomme l'appareil et son degré : sa réponse vaut mieux que la consigne générale du frigo.
     if (QUE_FAIRE.test(texte)) return avant;
   }
+  // « Et cette nuit ? » après la température d'un appareil (C01-539).
+  const froid =
+    /^(?:quelle est )?(?:la |les )?temperatures? (?:du |de la |de l |des )((?:frigo|congelateur|chambre|vitrine|armoire|cave)(?: [a-z0-9]+){0,4}?)(?: (?:ce matin|hier|aujourd hui|cette semaine))?$/.exec(
+      avant,
+    )?.[1];
+  if (froid && /^(?:et )?(?:pendant )?(?:cette nuit|la nuit(?: derniere)?)$/.test(texte))
+    return `les temperatures du ${froid} depuis hier`;
   // La réponse d'avant porte déjà le détail demandé : elle est redite, plutôt qu'un « je n'ai pas compris » (C01-521).
   if (REDITES.some(([sujet, suite]) => sujet.test(avant) && suite.test(texte))) return avant;
   if (/(?<= |^)temperatures?|(?<= |^)releves?/.test(avant) && /^(?:et )?(?:par |c est )?qui(?: ca)?$/.test(texte))
@@ -331,6 +343,8 @@ function suiteDuNom(texte: string, avant: string): string | null {
   // « Et hier ? » est une date, pas un nom : elle suit son chemin.
   if (DATE.test(texte)) return null;
   if (n.quoi === "formation" || n.quoi === "signature") {
+    if (/^(?:et )?comment (?:je |on )?(?:les |leur |lui )?(?:fais |fait |faire )?signer$/.test(texte))
+      return "comment faire signer les regles d hygiene";
     const signe = /^(?:et )?(?:est ce qu )?(?:il|elle) a signe(?: les regles(?: d hygiene)?)?$/.test(texte);
     const qui = /^([a-z]{3,}(?: [a-z]{3,})?) (?:est|a) /.exec(avant)?.[1];
     if (/^(?:et )?(?:qui )?(?:doit|doivent) (?:la |le |les )?(?:refaire|renouveler|repasser|faire|signer)$/.test(texte))

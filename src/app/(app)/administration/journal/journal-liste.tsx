@@ -21,8 +21,7 @@ function What({ r }: { r: ReadableAuditRow }) {
       </span>
       {r.entityName && r.entityName !== author(r) && (
         <span className="text-fg" data-audit-entity-name>
-          {" "}
-          · {r.entityName}
+          &nbsp;· {r.entityName}
         </span>
       )}
       {r.summary !== r.label && r.summary.includes("Modifié :") && (
@@ -38,8 +37,11 @@ function Suite({ lignes }: { lignes: ReadableAuditRow[] }) {
   if (!lignes.length) return null;
   const appareils = lignes.filter((r) => r.action === "auth.new_device").length;
   return (
-    <details className="mt-1 text-meta" data-audit-suite={lignes.length}>
-      <summary className="cursor-pointer text-accent">
+    <details
+      className="mt-1 text-meta max-md:pointer-coarse:-my-2 max-md:pointer-coarse:open:my-0"
+      data-audit-suite={lignes.length}
+    >
+      <summary className="w-fit cursor-pointer text-accent">
         {lignes.length === 1 ? "et 1 autre ligne à la suite" : `et ${lignes.length} autres lignes à la suite`}
         {/* Une alerte de sécurité ne se cache jamais sous un simple nombre. */}
         {appareils > 0 && `, dont ${pluriel(appareils, "nouvel appareil", "nouveaux appareils")}`}
@@ -162,7 +164,7 @@ function TableauJournal({ groupes }: { groupes: Groupe<ReadableAuditRow>[] }) {
 
 function PagesJournal({ res, params }: { res: Resultat; params: Params }) {
   return (
-    <nav className="mt-3 flex items-center gap-2 text-sm" aria-label="Pages">
+    <nav className="mt-3 flex items-center gap-2 text-sm max-sm:justify-between" aria-label="Pages">
       {res.page > 1 && (
         <Link
           className={buttonClass("secondary", "sm")}

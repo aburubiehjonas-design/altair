@@ -371,6 +371,14 @@ const ACCENTS: Record<string, string> = {
   entrecotes: "entrecôtes",
   creme: "crème",
   cremerie: "crèmerie",
+  hache: "haché",
+  hachee: "hachée",
+  haches: "hachés",
+  hachees: "hachées",
+  fraiche: "fraîche",
+  fraiches: "fraîches",
+  surgele: "surgelé",
+  surgeles: "surgelés",
 };
 const SANS_ACCENT = new RegExp(`(?<![\\p{L}\\d])(?:${Object.keys(ACCENTS).join("|")})(?![\\p{L}\\d])`, "gu");
 export const accentuer = (texte: string): string => texte.replace(SANS_ACCENT, (m) => ACCENTS[m]!);

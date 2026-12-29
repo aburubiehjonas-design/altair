@@ -11,17 +11,8 @@ import { logged } from "@/lib/fallback";
 import { compteur, type Morceaux, parMorceaux } from "@/lib/files/par-morceaux";
 import { runEngine } from "./exec";
 import { openFile } from "./open-pdf";
-import {
-  blockContent,
-  isType,
-  MAX_GLYPHS,
-  type Matrix,
-  mul,
-  numbers,
-  operators,
-  pageContentBytes,
-  setContent,
-} from "./page-objects";
+import { blockContent, isType, MAX_GLYPHS, pageContentBytes, setContent } from "./page-objects";
+import { type Matrix, mul, numbers, operators } from "./page-operators";
 import { pageList } from "./parse";
 import type { PreparedPdf } from "./prepare";
 import { CONTENT_MAX_BYTES } from "./stream-bytes";

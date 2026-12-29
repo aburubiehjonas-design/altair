@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createReceptionAction } from "../actions";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { dlcExpired } from "@/lib/haccp/rules";
+import { dlcExpired } from "@/lib/haccp/usages-dates";
 import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
 import { writeReceptionDraft, type ReceptionDraft } from "@/lib/haccp/reception-draft";

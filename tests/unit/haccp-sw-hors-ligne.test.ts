@@ -15,10 +15,14 @@ type Handler = (e: Record<string, unknown>) => void;
 function worker() {
   const store = new Map<string, Response>();
   const abs = (k: unknown) => new URL(typeof k === "string" ? k : (k as { url: string }).url, ORIGIN).href;
+  const stockage = { plein: false, refuse: false };
   const cache = {
     keys: async () => [...store.keys()].map((url) => ({ url })),
     match: async (k: unknown) => store.get(abs(k))?.clone(),
-    put: async (k: unknown, r: Response) => void store.set(abs(k), r),
+    put: async (k: unknown, r: Response) => {
+      if (stockage.plein) throw new DOMException("Quota exceeded.", "QuotaExceededError");
+      store.set(abs(k), r);
+    },
     delete: async (k: unknown) => store.delete(abs(k)),
   };
   const net = { up: true, asked: [] as string[], page: (p: string) => `<h1>${p}</h1>` };
@@ -39,7 +43,17 @@ function worker() {
   };
   vm.runInNewContext(readFileSync("public/sw.js", "utf8"), {
     self,
-    caches: { open: async () => cache, keys: async () => [], delete: async () => store.clear() },
+    caches: {
+      open: async () => {
+        if (stockage.refuse) throw new DOMException("Refusé.", "SecurityError");
+        return cache;
+      },
+      keys: async () => [],
+      delete: async () => {
+        if (stockage.refuse) throw new DOMException("Refusé.", "SecurityError");
+        store.clear();
+      },
+    },
     fetch: fetchFake,
     addEventListener: self.addEventListener,
     ...{ URL, Response, Headers, Request, AbortController, TypeError, Date, Set, Map, setTimeout, clearTimeout },
@@ -48,10 +62,10 @@ function worker() {
   const settle = async () => {
     while (wait.length) await wait.shift();
   };
-  const open = async (path: string) => {
+  const open = async (path: string, mode = "navigate", referrer = "") => {
     let out: Promise<Response> | undefined;
     on.fetch!({
-      request: { method: "GET", mode: "navigate", url: ORIGIN + path, headers: new Headers(), referrer: "" },
+      request: { method: "GET", mode, url: ORIGIN + path, headers: new Headers(), referrer },
       respondWith: (r: Promise<Response>) => (out = r),
       waitUntil: (p: Promise<unknown>) => wait.push(p),
     });
@@ -66,7 +80,7 @@ function worker() {
     });
     await settle();
   };
-  return { net, open, prepare, store };
+  return { net, open, prepare, stockage, store };
 }
 
 describe("service worker : écrans HACCP sans réseau", () => {
@@ -98,6 +112,18 @@ describe("service worker : écrans HACCP sans réseau", () => {
     expect(t).toContain("Pas de réseau");
     // Et propose de revenir au restaurant déjà ouvert, au lieu de rester bloqué là (tour 30).
     expect(t).toContain("Revenir au dernier restaurant ouvert");
+  });
+
+  it.each(["plein", "refuse"] as const)("stockage %s : avec du réseau, tout s'ouvre quand même", async (cas) => {
+    w.stockage[cas] = true;
+    for (const p of ["/haccp", "/haccp/releves", "/haccp/nuisibles", "/achats/accueil", "/tablette", "/mon-planning"])
+      expect(await w.open(p)).toBe(`<h1>${p}</h1>`);
+    expect(await w.open("/mon-planning/pointer")).toBe("<h1>/mon-planning/pointer</h1>");
+    const fichier = "/_next/static/chunks/a.js";
+    expect(await w.open(fichier, "cors", `${ORIGIN}/haccp`)).toBe(`<h1>${fichier}</h1>`);
+    await w.prepare(A);
+    w.net.up = false;
+    expect(await w.open("/haccp/releves")).toContain("Pas de réseau");
   });
 
   it("ne propose pas de retour quand rien n'est gardé", async () => {

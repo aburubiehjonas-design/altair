@@ -35,6 +35,8 @@ import { siteUrl } from "@/lib/site/url";
 import { personalize } from "@/lib/marketing/rules";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
 /** Pas deux tampons sur la même carte en moins de 2 heures (double scan). */
 export const STAMP_GAP_MINUTES = 120;
 /** Inscriptions par connexion : au plus 5 en 10 minutes. */
@@ -204,6 +206,17 @@ export async function publicSignup(
   });
 }
 
+/** Tient la fiche du client, avant sa carte. Rend la fiche du moment, ou rien si elle vient d'être fusionnée ou effacée. */
+async function tenirClient(tx: Tx, org: string, id: string) {
+  const c = schema.customers;
+  const [r] = await tx
+    .select()
+    .from(c)
+    .where(and(eq(c.organizationId, org), eq(c.id, id), isNull(c.anonymizedAt)))
+    .for("no key update");
+  return r ?? null;
+}
+
 async function inscrire(
   r: NonNullable<Awaited<ReturnType<typeof programBySignup>>>,
   d: z.output<typeof signupSchema>,
@@ -221,19 +234,32 @@ async function inscrire(
       d.email ? sql`lower(${c.email}) = ${d.email}` : undefined,
       d.phone ? eq(c.phone, d.phone) : undefined,
     ].filter((x) => x !== undefined);
-    const [found] = await tx
-      .select()
-      .from(c)
-      .where(and(eq(c.organizationId, org), isNull(c.anonymizedAt), or(...match)))
-      // Plusieurs fiches possibles (e-mail de l'une, téléphone de l'autre) : l'e-mail d'abord, car le lien de la carte y
-      // part ; puis la fiche qui a déjà sa carte ici, puis la plus ancienne. Jamais l'ordre de la base (C04-032).
-      .orderBy(
-        ...(d.email ? [sql`(lower(${c.email}) is not distinct from ${d.email}) desc`] : []),
-        sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${r.p.establishmentId}) desc`,
-        c.createdAt,
-        c.id,
-      )
-      .limit(1);
+    const chercher = () =>
+      tx
+        .select()
+        .from(c)
+        .where(and(eq(c.organizationId, org), isNull(c.anonymizedAt), or(...match)))
+        // Plusieurs fiches possibles (e-mail de l'une, téléphone de l'autre) : l'e-mail d'abord, car le lien de la carte y
+        // part ; puis la fiche qui a déjà sa carte ici, puis la plus ancienne. Jamais l'ordre de la base (C04-032).
+        .orderBy(
+          ...(d.email ? [sql`(lower(${c.email}) is not distinct from ${d.email}) desc`] : []),
+          sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${r.p.establishmentId}) desc`,
+          c.createdAt,
+          c.id,
+        )
+        .limit(1);
+    let [found] = await chercher();
+    // Fiche tenue puis cherchée de nouveau (C12-373) : fusionnée, l'inscription échouait ; effacée, la carte allait sur la fiche
+    // anonyme et un e-mail repartait vers l'adresse que la personne venait de faire effacer.
+    for (let essai = 0; found; essai++) {
+      const tenue = await tenirClient(tx, org, found.id);
+      if (tenue) {
+        found = tenue;
+        break;
+      }
+      if (essai === 5) throw new LoyaltyError("Réessayez dans un instant.");
+      [found] = await chercher();
+    }
     const consent = !!(d.consentEmail && d.email);
     const customer =
       found ??
@@ -404,17 +430,22 @@ export async function createCardForCustomer(
     .from(lp)
     .where(and(eq(lp.organizationId, ctx.organizationId), eq(lp.establishmentId, input.establishmentId)));
   if (!p) throw new LoyaltyError("Créez d'abord le programme de fidélité.");
-  const card = await cardFor(dbx, ctx.organizationId, input.establishmentId, cu.id, "equipe");
-  if (card.created)
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "loyalty.card_create",
-      entityType: "customer",
-      entityId: cu.id,
-      after: { establishmentId: input.establishmentId, source: "equipe" },
-    });
-  return card.code;
+  return dbx.transaction(async (tx) => {
+    // Relue sous verrou (C12-373) : effacée ou fusionnée pendant ce temps, la fiche ne reçoit plus de carte.
+    if (!(await tenirClient(tx, ctx.organizationId, cu.id)))
+      throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
+    const card = await cardFor(tx, ctx.organizationId, input.establishmentId, cu.id, "equipe");
+    if (card.created)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "loyalty.card_create",
+        entityType: "customer",
+        entityId: cu.id,
+        after: { establishmentId: input.establishmentId, source: "equipe" },
+      });
+    return card.code;
+  });
 }
 
 /* ───────────── Carte (page publique, Wallet) ───────────── */

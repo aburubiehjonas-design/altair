@@ -592,6 +592,7 @@ async function transition(
       after: { status: to },
     });
   });
+  return before;
 }
 
 async function recheck(ctx: AccessContext, p: PostRow, dbx: DB, now = new Date()) {
@@ -662,8 +663,8 @@ export const restoreGooglePost = (ctx: AccessContext, id: string, now = new Date
         throw new GooglePostError("Cette actualité ne se remet plus : touchez « Reprendre ce texte ».");
     },
   );
-export const cancelGooglePost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
-  transition(
+export const cancelGooglePost = async (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) => {
+  const p = await transition(
     ctx,
     id,
     [...EDITABLE],
@@ -672,6 +673,9 @@ export const cancelGooglePost = (ctx: AccessContext, id: string, now = new Date(
     () => ({ nextAttemptAt: null, lastError: ECARTEE, updatedAt: now }),
     dbx,
   );
+  // Google a pu la créer tout en répondant « indisponible » (C21-265) : « rien ne sera publié » serait faux (C04-422).
+  return { peutEtre: p.status === "echec" && !!p.nextAttemptAt };
+};
 /** Nouvel essai après un échec (compteur remis à zéro). */
 export const retryGooglePost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
   transition(

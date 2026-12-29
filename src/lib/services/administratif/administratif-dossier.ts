@@ -14,7 +14,7 @@ import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
-import { STATE_LABEL, cleanPieces, pieceByCode, type ControlDef } from "@/lib/administratif/catalogue";
+import { STATE_LABEL, cleanPieces, periodMatters, pieceByCode, type ControlDef } from "@/lib/administratif/catalogue";
 import { mustLogDownload } from "@/lib/business-docs/rules";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
@@ -195,7 +195,7 @@ async function summary(b: AdminBoard, given: PieceView[], o: DossierInput) {
     { kind: "title", text: `Dossier de contrôle · ${o.control.label}` },
     {
       kind: "subtitle",
-      text: `${b.establishment.name} · période : ${periodLabel(o.period.from, o.period.to)} · préparé le ${fr(todayParis(now))} par ${o.author}`,
+      text: `${b.establishment.name} ·${periodMatters(given.map((p) => p.code)) ? ` période : ${periodLabel(o.period.from, o.period.to)} ·` : ""} préparé le ${fr(todayParis(now))} par ${o.author}`,
     },
     { kind: "heading", text: `Pièces du dossier (${given.length})` },
     given.length

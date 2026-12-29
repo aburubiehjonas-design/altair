@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
@@ -100,6 +100,29 @@ describe("publications Instagram et Facebook en retard", () => {
     await retryPost(B.ctx, un!);
     expect(await runSocialPublisher(new Date(), URL_SITE)).toMatchObject({ published: 1, expired: 0 });
     expect(await read(un!)).toMatchObject({ status: "publie" });
+  });
+
+  it("trois en retard, dont une seulement pour Facebook : une alerte par page où les corriger (C04-426)", async () => {
+    const C = await db.select().from(schema.notifications);
+    const avant = new Set(C.map((n) => n.id));
+    const tard = { scheduledAt: ago(30), updatedAt: ago(30) };
+    const [, , seule] = await add(
+      post(B, relie, { ...tard, networks: ["instagram"] }),
+      post(B, relie, { ...tard, networks: ["instagram", "facebook"] }),
+      post(B, relie, tard),
+    );
+    expect(await runSocialPublisher(NOW, URL_SITE)).toMatchObject({ expired: 3 });
+    const dites = (await db.select().from(schema.notifications)).filter((n) => !avant.has(n.id));
+    expect(dites.map((n) => [n.title, n.href]).sort()).toEqual([
+      ["2 publications non parues à temps sur Instagram", `/instagram?e=${relie}#en-echec`],
+      ["Publication non parue à temps sur Facebook", `/reseaux-sociaux/${seule}`],
+    ]);
+    await db.delete(schema.notifications).where(
+      inArray(
+        schema.notifications.id,
+        dites.map((n) => n.id),
+      ),
+    );
   });
 
   it("validée hier soir pour une date passée : envoyée ; déjà en ligne sur un réseau : « publiée en partie »", async () => {

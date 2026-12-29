@@ -13,6 +13,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { D, packsFor } from "@/lib/finance";
 import { earliestDelivery, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { agreedDeliveryDate } from "@/lib/services/purchasing/orders-commun";
 import { createOrder, holdItemsUnchecked, orderPacksUnchecked, saveOrderDraft } from "@/lib/services/purchasing/orders";
@@ -157,6 +158,8 @@ export async function saveOrderTemplate(
   // La personne qui l'avait créée ne commande plus ici : celle qui l'enregistre reprend la préparation à son nom.
   const orphan = !!before && !(await canPrepare(before, dbx));
   return dbx.transaction(async (tx) => {
+    if (!(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.supplierId)))
+      throw new OrderTemplateError("Fournisseur introuvable.", { code: "introuvable" });
     let tid = id;
     if (before) {
       await tx

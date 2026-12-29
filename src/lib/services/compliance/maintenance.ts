@@ -205,7 +205,7 @@ export async function equipmentRegister(
         )}) AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${today}::date
           AND NOT ${billedVisit(sql`iv`)}
         UNION ALL
-        SELECT equipment_id, amount_ht AS cost, kind = 'reparation' AS repair FROM maintenance_invoices
+        SELECT equipment_id, CASE WHEN amount_ht IS NULL AND amount_ttc = 0 THEN 0 ELSE amount_ht END AS cost, kind = 'reparation' AS repair FROM maintenance_invoices
         WHERE equipment_id IN (${sql.join(
           ids.map((x) => sql`${x}::uuid`),
           sql`, `,

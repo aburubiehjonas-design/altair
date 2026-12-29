@@ -5,7 +5,6 @@
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { LectureParPortee } from "@/lib/cache/empreinte";
-import { groupBy } from "@/lib/cache/memo";
 import { allFor } from "@/lib/db/concurrency";
 import { schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -25,6 +24,7 @@ import {
 } from "@/lib/team/heures-legales";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf } from "@/lib/team/planning";
+import { rangerLong, souffleur } from "@/lib/web/souffleur";
 
 type SiteDay = { shifts: DayShift[]; events: DayClockEvent[] };
 type PastDay = Pick<DoneDay, "date" | "minutes" | "regime">;
@@ -151,11 +151,15 @@ async function doneBefore<T>(
         .orderBy(asc(C.at)),
   ] as const);
   const cell = (employee: string | null, day: string, site: string) => `${employee}|${day}|${site}`;
-  const shiftsBy = groupBy(shifts, (s) => cell(s.employeeId, s.date, s.establishmentId)),
-    eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day, e.establishmentId));
+  // 14 semaines pour une grande équipe : les autres pages passent pendant le calcul (C10-175).
+  const shiftsBy = await rangerLong(shifts, (s) => cell(s.employeeId, s.date, s.establishmentId)),
+    eventsBy = await rangerLong(events, (e) => cell(e.employeeId, e.day, e.establishmentId));
   const days = [...new Set([...shifts.map((s) => s.date), ...events.map((e) => e.day)])].sort();
-  return new Map(
-    people.map((p) => [
+  const souffler = souffleur(),
+    out = new Map<string, T[]>();
+  for (const p of people) {
+    await souffler();
+    out.set(
       p.id,
       days.flatMap((day) => {
         const d = lire(
@@ -168,8 +172,9 @@ async function doneBefore<T>(
         );
         return d ? [d] : [];
       }),
-    ]),
-  );
+    );
+  }
+  return out;
 }
 
 /**

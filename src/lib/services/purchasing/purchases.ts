@@ -19,6 +19,7 @@ import {
   Money,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -194,6 +195,8 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
   const dueDate = data.dueDate ?? dueDateFrom(data.invoiceDate, supplier.paymentTermsDays);
   try {
     return await dbx.transaction(async (tx) => {
+      if (!(await tenirFournisseurUnchecked(tx, ctx.organizationId, supplier.id, true)))
+        throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
       const [inv] = await tx
         .insert(schema.purchaseInvoices)
         .values({

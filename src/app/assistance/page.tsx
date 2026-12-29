@@ -58,10 +58,13 @@ function Question({
 }) {
   return (
     <details id={id} open={open} className="group scroll-mt-6" data-support-question>
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
-        <Icon className="h-4.5 w-4.5 shrink-0 text-accent" aria-hidden />
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-[8px] py-2 [&::-webkit-details-marker]:hidden">
+        <Icon className="h-[18px] w-[18px] shrink-0 text-accent" aria-hidden />
         <h3 className="min-w-0 flex-1 font-semibold">{title}</h3>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+        <ChevronDown
+          className="h-[16px] w-[16px] shrink-0 text-muted transition-transform group-open:rotate-180"
+          aria-hidden
+        />
       </summary>
       <div className="pb-4">{children}</div>
     </details>

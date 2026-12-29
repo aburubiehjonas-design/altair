@@ -25,6 +25,8 @@ export interface ReadDocument {
   consistent: boolean | null;
   /** Avoir (remboursement), pas une facture : ses montants ne sont pas une dépense (C06-126). */
   creditNote: boolean;
+  /** Le papier s'annonce comme un devis sans jamais parler de facture, ou l'inverse ; null dans le doute (C06-470). */
+  paper: "devis" | "facture" | null;
 }
 
 const AMOUNT = String.raw`(\d{1,3}(?:[ .  ]\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+\.\d{1,2}|\d+(?:[.,]\d{1,2})?)`;
@@ -136,6 +138,115 @@ function finish(base: Omit<ReadDocument, "ttcComputed" | "consistent">): ReadDoc
   return { ...base, totalTtc, ttcComputed, consistent };
 }
 
+const MOIS =
+  "janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre|janv|f[ée]vr?|avr|juil|sept?|oct|nov|d[ée]c";
+const MOIS_COURTS = ["jan", "fev", "mar", "avr", "mai", "juin", "juil", "aou", "sep", "oct", "nov", "dec"];
+/** « 3 décembre 2026 » et « 2026-12-03 » deviennent « 03/12/2026 » : une seule écriture à lire ensuite. */
+const datesEnChiffres = (text: string): string =>
+  text
+    .replace(
+      new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS})\.?\s+(\d{4})\b`, "giu"),
+      (_, d: string, m: string, y: string) => {
+        const mois = m
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+        const n = MOIS_COURTS.findIndex((x) => mois.startsWith(x)) + 1;
+        return `${d.padStart(2, "0")}/${String(n).padStart(2, "0")}/${y}`;
+      },
+    )
+    .replace(/\b(20\d{2})-(\d{2})-(\d{2})\b/g, "$3/$2/$1");
+
+const DATE_DITE = String.raw`(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})(?!\d)`;
+/** Le jour du paiement ou de la fin de validité n'est jamais la date de la pièce. */
+const AUTRE_JOUR =
+  /[ée]ch[ée]ance|valable|validit[ée]|jusqu|avant\s+le|limite|r[èe]glement|paiement|payable|garantie/iu;
+/** Un jour de travail, de commande ou de livraison : seulement faute de mieux. */
+const JOUR_DE_TRAVAIL = /intervention|commande|livraison|devis\s|bon\s|rendez/iu;
+
+/**
+ * Date de la facture ou du devis : écrite à côté de son mot, sinon la première qui n'est pas une échéance. « Échéance
+ * 31/01/2027 » avant « Émise le 28/12/2026 » datait la facture du jour où elle devait être payée (C06-467).
+ */
+function readDate(input: string): string | null {
+  const text = datesEnChiffres(input);
+  const iso = (m: RegExpMatchArray | null) => (m ? isoFromFr(m[1]!, m[2]!, m[3]!) : null);
+  const labelled = iso(
+    text.match(
+      new RegExp(
+        String.raw`(?:\bdate(?:\s*(?:de\s*(?:la\s*)?|du\s*)?(?:facture|devis|facturation|d['’][ée]mission|d['’][ée]dition))?|[ée](?:mis|tabli)e?\s+le|factur[ée]e?\s+le|fait\s+[^\d\n]{0,40}\ble)\s*:?\s*${DATE_DITE}`,
+        "iu",
+      ),
+    ),
+  );
+  if (labelled) return labelled;
+  let working: string | null = null;
+  for (const m of text.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/gu)) {
+    const before = text
+      .slice(Math.max(0, m.index - 40), m.index)
+      .split("\n")
+      .at(-1)!;
+    const day = iso(m);
+    if (!day || AUTRE_JOUR.test(before)) continue;
+    if (!JOUR_DE_TRAVAIL.test(before) || /devis\s*n/iu.test(before)) return day;
+    working ??= day;
+  }
+  return working;
+}
+
+const REFERENCE = String.raw`([A-Z0-9][A-Z0-9\-/_.]{0,30})`;
+/** « Facture n° F-12 », « N° de facture : 2026-044 », « FACTURE F-2026-113 » ; toujours un chiffre, jamais une date. */
+function readNumber(text: string): string | null {
+  const found = (re: string, ok: (ref: string) => boolean = () => true) => {
+    for (const m of text.matchAll(new RegExp(re, "giu"))) {
+      const ref = m[1]!.replace(/[.\-/_]+$/, "");
+      if (/\d/.test(ref) && !/^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/.test(ref) && ok(ref)) return ref;
+    }
+    return null;
+  };
+  const N = String.raw`(?:n\s*[°ºo]\.?|num[ée]ro|no\.?|#)`;
+  return (
+    found(String.raw`(?:facture|devis|invoice)\s*${N}\s*:?\s*${REFERENCE}`) ??
+    found(String.raw`${N}\s*(?:de\s*(?:la\s*)?|du\s*)?(?:facture|devis)\s*:?\s*${REFERENCE}`) ??
+    // Sans « n° » : une référence se reconnaît à ses lettres, à son tiret ou à sa longueur, pas « Facture 2026 ».
+    found(
+      String.raw`\b(?:facture|devis)[ \t]*:?[ \t]*${REFERENCE}(?=\s|$)`,
+      (x) => /[A-Z\-/_]/iu.test(x) || /^\d{5,}$/.test(x),
+    )
+  );
+}
+
+/** Auto-entrepreneur en franchise de TVA, ou TVA payée par le client : le prix HT est le prix à payer (C06-468). */
+const SANS_TVA =
+  /t\.?v\.?a\.?\s+non\s+applicable|\b293\s*-?\s*B\b|franchise\s+(?:en\s+base\s+)?de\s+t\.?v\.?a|autoliquidation/iu;
+function withoutVat(text: string, ht: string | null, vat: string | null, ttc: string | null) {
+  if (!SANS_TVA.test(text) || (vat !== null && !toDecimal(vat, "Montant").isZero())) return null;
+  // « Total : 250,00 € » tout court suffit alors : il n'y a qu'un seul prix.
+  const price = ht ?? ttc ?? lastAmountAfter(text, String.raw`(?<=^|\n)\s*(?:montant\s+)?total(?:\s+g[ée]n[ée]ral)?`);
+  if (!price || (ht && ttc && !close(ht, ttc))) return null;
+  return { totalHt: price, totalVat: "0.00", totalTtc: price };
+}
+
+/** « Devis n° D-42 » en tête d'un papier qui ne dit jamais « facture » est un devis ; et l'inverse. */
+function paperOf(input: string): ReadDocument["paper"] {
+  const says = (w: string) => new RegExp(String.raw`\b${w}`, "iu").test(input);
+  const head = input
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 15);
+  for (const [w, other] of [
+    ["devis", "factur"],
+    ["facture", "devis"],
+  ] as const)
+    if (!says(other) && head.some((l) => new RegExp(String.raw`^${w}\b`, "iu").test(l))) return w;
+  return null;
+}
+
+/** Première ligne du papier qui peut être un nom, pas « Facture n° F12 » ni une adresse électronique. */
+const PAS_UN_NOM =
+  /^(?:facture|devis|avoir|invoice|date|page|n\s*[°º]|client|t[ée]l|siret|siren|original|duplicata|[ée]mis|montant|total|d[ée]signation|r[ée]f[ée]rence)(?![\p{L}])|@|www\./iu;
+
 /** Montants, numéro, date et SIRET lus dans le texte d'un devis ou d'une facture. */
 export function parseInvoiceText(input: string): ReadDocument {
   // Suites de lignes vides réduites et longueur bornée : le texte vient d'un PDF ou d'une photo envoyés (C13-031).
@@ -148,16 +259,19 @@ export function parseInvoiceText(input: string): ReadDocument {
   );
   const totalHt = lastAmountAfter(
     text,
-    String.raw`total\s*h\.?t\.?(?!\w)|montant\s*h\.?t\.?(?!\w)|total\s*hors\s*taxes?|sous[-\s]?total\s*h\.?t\.?|base\s*h\.?t\.?(?!\w)`,
+    String.raw`(?:total|montant|base)\s*(?:net\s*)?h\.?t\.?(?!\w)(?:\s*(?:net|remis[ée]|apr[èe]s\s*remise))?|\bnet\s*h\.?t\.?(?!\w)|total\s*hors\s*taxes?|sous[-\s]?total\s*h\.?t\.?`,
   );
   const totalVat = readVat(text);
   const fullTtc = lastAmountAfter(
     text,
-    String.raw`total\s*t\.?t\.?c\.?|montant\s*t\.?t\.?c\.?|total\s*toutes\s*taxes\s*comprises`,
+    String.raw`total\s*t\.?t\.?c\.?|montant\s*t\.?t\.?c\.?|\bnet\s*t\.?t\.?c\.?|total\s*toutes\s*taxes\s*comprises`,
   );
   // « Net à payer » est le total, sauf quand un acompte en est déjà déduit : le prix de la réparation ne baisse pas parce
   // qu'une partie est déjà payée, et une facture soldée (0,00 €) n'est pas gratuite (C06-123). « Reste à payer » n'est jamais lu.
-  const net = lastAmountAfter(text, String.raw`(?:net|total)\s*[àa]\s*payer(?:\s*t\.?t\.?c\.?)?`);
+  const net = lastAmountAfter(
+    text,
+    String.raw`(?:net|total|montant|somme)\s*(?:total\s*)?(?:[àa]\s*(?:payer|r[ée]gler)|d[ûu]e?(?![\p{L}]))(?:\s*t\.?t\.?c\.?)?`,
+  );
   const netIsTotal =
     net !== null &&
     (totalHt && totalVat
@@ -166,19 +280,13 @@ export function parseInvoiceText(input: string): ReadDocument {
         ? toDecimal(net, "Montant").gte(toDecimal(totalHt, "Montant"))
         : toDecimal(net, "Montant").gt("0") && !/acompte|d[ée]j[àa]\s*(?:r[ée]gl|pay|vers)/iu.test(text));
   const totalTtc = fullTtc ?? (netIsTotal ? net : null);
-  const num = text.match(
-    /(?:facture|devis|invoice)\s*(?:n\s*[°ºo]\.?|num[ée]ro|no\.?|#)\s*:?\s*([A-Z0-9][A-Z0-9\-/_.]{1,30})/iu,
-  );
-  const dated =
-    text.match(
-      /date(?:\s*(?:de\s*(?:la\s*)?)?(?:facture|devis|d'[ée]mission|d'[ée]dition))?\s*:?\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})/iu,
-    ) ?? text.match(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/u);
+  const exempt = withoutVat(text, totalHt, totalVat, totalTtc);
   const siret = text.match(/\b(\d{3}\s?\d{3}\s?\d{3}\s?\d{5})\b/u)?.[1]?.replace(/\s/g, "") ?? null;
   const firstLine =
     input
       .split(/\n/)
       .map((l) => l.trim())
-      .find((l) => /[a-z]{3}/i.test(l)) ?? null;
+      .find((l) => /[a-z]{3}/i.test(l) && !PAS_UN_NOM.test(l)) ?? null;
   const title = text.search(/\bavoir\s*(?:n\s*[°ºo]|num[ée]ro|#)/iu);
   const invoiceTitle = text.search(/\bfacture\s*(?:n\s*[°ºo]|num[ée]ro|#)/iu);
   return finish({
@@ -186,13 +294,15 @@ export function parseInvoiceText(input: string): ReadDocument {
     creditNote:
       (title >= 0 && (invoiceTitle < 0 || title < invoiceTitle)) ||
       /(?:total|montant)\s*t\.?t\.?c\.?\s*:?\s*[-−]\s*\d/iu.test(text),
-    number: num?.[1]?.replace(/[.\-/]+$/, "") ?? null,
-    date: dated ? isoFromFr(dated[1]!, dated[2]!, dated[3]!) : null,
+    paper: paperOf(input),
+    number: readNumber(text),
+    date: readDate(text),
     seller: firstLine && firstLine.length <= 80 && input.includes("\n") ? firstLine : null,
     siret,
     totalHt,
     totalVat,
     totalTtc,
+    ...exempt,
   });
 }
 
@@ -222,8 +332,9 @@ export function parseFacturX(xml: string): ReadDocument | null {
   const siretRaw = sellerBlock.match(/<(?:\w+:)?ID\b[^>]*schemeID="0002"[^>]*>(\d{14})</u)?.[1] ?? null;
   return finish({
     method: "facturx",
-    // 381 : code officiel d'un avoir ; ses montants y sont écrits positifs.
-    creditNote: tag(xml, "TypeCode", "ExchangedDocument") === "381",
+    // 381, 261 et 396 : codes officiels d'un avoir ; ses montants y sont écrits positifs.
+    creditNote: ["381", "261", "396"].includes(tag(xml, "TypeCode", "ExchangedDocument") ?? ""),
+    paper: "facture",
     number: tag(xml, "ID", "ExchangedDocument"),
     date,
     seller: sellerBlock ? tag(sellerBlock, "Name") : null,

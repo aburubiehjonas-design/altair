@@ -96,6 +96,32 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const mois = p.locator("div:has(> [data-presence-month])").first();
     const cache = await mois.evaluate((e) => e.scrollWidth - e.clientWidth);
     assert.ok(cache <= 1, `feuille de présence : ${cache} px cachés à 1366 px`);
+    // C02-306 : sur tablette, où le mois défile, il s'ouvre sur aujourd'hui.
+    await p.setViewportSize({ width: 768, height: 1024 });
+    await p.goto(BASE + "/rh/presence?vue=mois");
+    await p.waitForFunction(() => {
+      const jour = document.querySelector("[data-presence-month] [aria-current=date]").getBoundingClientRect();
+      const cadre = document.querySelector("div:has(> [data-presence-month])").getBoundingClientRect();
+      return jour.left >= cadre.left && jour.right <= cadre.right + 1;
+    });
+    // C02-305 : les six onglets de la fiche se voient sans défiler, du téléphone à l'ordinateur.
+    await p.goto(BASE + "/equipe");
+    const fiche = await p.locator('main a[href^="/equipe/"]').evaluateAll((l) => {
+      const href = l.map((x) => x.getAttribute("href")).find((h) => /^\/equipe\/[0-9a-f-]{36}/.test(h));
+      return href.split("?")[0];
+    });
+    for (const width of [320, 390, 768, 1024, 1280]) {
+      await p.setViewportSize({ width, height: 800 });
+      await p.goto(BASE + fiche);
+      const onglets = p.getByRole("navigation", { name: "Sections de la fiche" });
+      const caches = await onglets.evaluate((n) => {
+        const r = n.getBoundingClientRect();
+        const liens = [...n.querySelectorAll("a")].map((x) => x.getBoundingClientRect());
+        return liens.length === 6 ? liens.filter((x) => x.right > r.right || x.left < r.left).length : -1;
+      });
+      assert.equal(caches, 0, `onglets de la fiche à ${width} px`);
+    }
+    await p.setViewportSize({ width: 1366, height: 768 });
     // C02-204 : une colonne vide pour toute l'équipe n'est pas montrée, une phrase le dit.
     await p.goto(BASE + "/pointeuse/paie");
     const paie = await p.locator("[data-payroll]").evaluate((t) => {

@@ -567,7 +567,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Touchez « M'envoyer un test » et lisez-le sur votre téléphone.",
       "Tout est bon ? Touchez le bouton « Envoyer à », suivi du nombre de clients, puis confirmez. Un e-mail parti ne se reprend pas. La nuit, l'envoi attend 9 h.",
     ],
-    tip: "Seuls les clients qui ont donné leur accord reçoivent l'e-mail : c'est la loi.",
+    tip: "Seuls les clients qui ont donné leur accord reçoivent l'e-mail : c'est la loi. Une erreur ? « Arrêter l'envoi » retient les e-mails encore en attente.",
     href: "/marketing/nouvelle",
     open: "Nouvel envoi",
     needs: ["marketing.manage"],

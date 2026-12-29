@@ -106,6 +106,7 @@ export async function listCoolingMethods(
 ) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
+  // Deux méthodes du même nom : la plus ancienne d'abord, sinon un plan signé passait « à revalider » (C12-370).
   return dbx
     .select({ method: M, equipmentName: schema.equipment.name })
     .from(M)
@@ -117,7 +118,7 @@ export async function listCoolingMethods(
         opts.includeArchived ? undefined : isNull(M.archivedAt),
       ),
     )
-    .orderBy(asc(M.position), asc(M.name));
+    .orderBy(asc(M.position), asc(M.name), asc(M.createdAt), asc(M.id));
 }
 
 /** Crée ou modifie une méthode (réglage, pas un registre : modifiable, chaque changement est tracé). */

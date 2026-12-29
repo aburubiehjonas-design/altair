@@ -19,7 +19,15 @@ import { wordRetention } from "@/lib/pdf-engine/retention";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
 import { paperLevel, turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
-import { distinct, leftoverTerms, nearHits, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
+import {
+  distinct,
+  guessHits,
+  leftoverTerms,
+  nearHits,
+  redactionHits,
+  scrubStrings,
+  unturn,
+} from "@/lib/pdf-engine/redact";
 import { pageList } from "@/lib/pdf-engine/parse";
 import { uncovered } from "@/lib/pdf-engine/ocr-unread";
 
@@ -332,6 +340,14 @@ describe("Caviarder : écriture mal lue", () => {
     expect(near("Paul Paol", "Paul")).toEqual([]);
     expect(near("12456 le 12/05/2027", "12345", "12/06/2027")).toEqual([]);
     expect(near("Dupont", "Dupont")).toEqual([]);
+  });
+  it("un mot lu sans aucune certitude : deux lettres changées, ajoutées ou perdues, une seule pour cinq lettres", () => {
+    const terms = ["Lefèvre", "Dupont", "Simon", "Paul", "FR7612"];
+    expect(guessHits("Aefèvne", terms)).toEqual(["Lefèvre"]);
+    expect(guessHits("Lefène", terms)).toEqual(["Lefèvre"]);
+    expect(["“Pont", "Rupon", "upon"].map((w) => guessHits(w, terms))).toEqual([["Dupont"], ["Dupont"], ["Dupont"]]);
+    expect(guessHits("sion", terms)).toEqual(["Simon"]);
+    expect(["son", "Poul", "FR7613", "po", "Aevne", "x".repeat(5000)].flatMap((w) => guessHits(w, terms))).toEqual([]);
   });
   it("un mot mal lu n'est désigné que si aucune lecture ne l'a su au même endroit", () => {
     const [a, b] = [

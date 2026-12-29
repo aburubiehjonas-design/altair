@@ -47,7 +47,7 @@ const opaque = (text: string) =>
     .update(`altair:accident-stop:v1:${text}`)
     .digest("hex")
     .slice(0, 32);
-const personKey = (s: AccidentStop) => opaque(`${s.employeeId}|${s.kind}`);
+const personKey = (s: Pick<AccidentStop, "employeeId" | "kind">) => opaque(`${s.employeeId}|${s.kind}`);
 
 /** Titre de l'alerte de la cloche : elle s'éteint quand tout est déclaré. */
 export const declareTitle = (establishment: string) => `${establishment} : accident à déclarer sous 48 h`.slice(0, 200);
@@ -218,4 +218,40 @@ export async function stopsAfterAccidents(
     if (mine[0]) out.set(a.id, mine[0].on);
   }
   return out;
+}
+
+/** Parmi ces accidents suivis d'un arrêt, ceux déjà notés comme déclarés : leur ligne ne le redemande plus (C06-460). */
+export async function declaredAccidents(
+  organizationId: string,
+  accidents: readonly { id: string; employeeId: string | null; stopOn: string | null }[],
+  dbx: DB,
+): Promise<Set<string>> {
+  const stopped = accidents.flatMap((a) =>
+    a.employeeId && a.stopOn
+      ? [{ id: a.id, on: a.stopOn, person: personKey({ employeeId: a.employeeId, kind: "accident_travail" }) }]
+      : [],
+  );
+  if (!stopped.length) return new Set();
+  const G = schema.auditLog;
+  const said = await dbx
+    .select({
+      person: G.entityId,
+      action: G.action,
+      from: sql<string>`${G.after}->>'from'`,
+      to: sql<string>`${G.after}->>'to'`,
+    })
+    .from(G)
+    .where(
+      and(
+        eq(G.organizationId, organizationId),
+        eq(G.entityType, "accident_stop"),
+        inArray(G.entityId, [...new Set(stopped.map((s) => s.person))]),
+        inArray(G.action, ["accident.declare", "accident.undeclare"]),
+      ),
+    )
+    .orderBy(asc(G.createdAt), asc(G.id));
+  const done = (s: (typeof stopped)[number]) =>
+    said.filter((x) => x.person === s.person && sameStop({ from: s.on, to: s.on }, x)).at(-1)?.action ===
+    "accident.declare";
+  return new Set(stopped.filter(done).map((s) => s.id));
 }

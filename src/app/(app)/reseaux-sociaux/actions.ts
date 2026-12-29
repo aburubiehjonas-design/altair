@@ -31,6 +31,7 @@ import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
+import { messageAnnulation } from "@/lib/social/en-ligne";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -326,11 +327,10 @@ export async function cancelPostAction(_p: FormState, f: FormData): Promise<Form
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
-    await cancelPost(s.ctx, str(f, "id"));
+    return done(messageAnnulation(await cancelPost(s.ctx, str(f, "id"))));
   } catch (e) {
     return fail(e);
   }
-  return done("Publication annulée.");
 }
 
 export async function restorePostAction(_p: FormState, f: FormData): Promise<FormState> {

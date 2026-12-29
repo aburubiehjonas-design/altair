@@ -15,6 +15,15 @@ export function newsText(n: { text: string; visitOn?: string | null }): string {
   return [visit, n.text].filter(Boolean).join(" : ");
 }
 
+/** Jour passé, rien de noté : la direction le note ; l'équipe, qui ne peut pas, lit qu'il reste à confirmer (C06-457). */
+export const pastVisitText = (canNote: boolean) => (canNote ? "à noter" : "à confirmer");
+
+/** Nouvelles d'une panne, la plus récente d'abord : un jour donné avant un autre est remplacé (C06-458). */
+export const withReplaced = <N extends { visitOn?: string | null }>(
+  notes: readonly N[],
+): (N & { replaced: boolean })[] =>
+  notes.map((n, i) => ({ ...n, replaced: !!n.visitOn && notes.slice(0, i).some((x) => x.visitOn !== undefined) }));
+
 export type VisitMoment = "passe" | "proche" | "prevu";
 /** Passé et pas encore noté, aujourd'hui ou demain, ou plus tard. */
 export const visitMoment = (on: string, today: string): VisitMoment =>

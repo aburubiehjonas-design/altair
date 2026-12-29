@@ -1,6 +1,7 @@
 "use client";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import {
   createCompanyAction,
@@ -27,7 +28,15 @@ const init: AdminState = { status: "idle", message: null };
 function Result({ s }: { s: AdminState }) {
   return (
     <div aria-live="polite">
-      {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+      {s.message && (
+        <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message}>
+          {s.suite && (
+            <Link href={s.suite.href} className="inline-flex min-h-11 items-center font-semibold text-accent underline">
+              {s.suite.label}
+            </Link>
+          )}
+        </Alert>
+      )}
     </div>
   );
 }
@@ -146,7 +155,7 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
           kind="address"
           oneLine
           defaultValue={values.registeredAddress ?? ""}
-          placeholder="Tapez l'adresse du siège : choisissez-la dans la liste"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>
@@ -351,7 +360,7 @@ export function EstablishmentForm({
           kind="address"
           defaultValue=""
           fill={{ postalCode: "e-cp", city: "e-city" }}
-          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>

@@ -142,6 +142,8 @@ const TEAM_KINDS = new Set([
   "absence_demande",
   "acompte_demande",
   "document_salarie",
+  "pret_absent",
+  "pret_disponible",
   "document_signe",
   "document_refuse",
   "signature_non_remise",

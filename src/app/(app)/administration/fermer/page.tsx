@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -9,7 +8,7 @@ import { Input, Label } from "@/components/ui/primitives";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ponctuation } from "@/lib/format/ponctuation";
 import { SettingsPage } from "@/components/ui/settings-list";
-import { cn } from "@/components/ui/cn";
+import { Etape, Etapes } from "@/components/admin/etapes";
 import { ReserveAuRestaurant } from "@/components/admin/reserve-au-restaurant";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
@@ -51,40 +50,6 @@ const Back = () => (
     </ol>
   </nav>
 );
-
-/** Étape numérotée : cochée une fois faite, en gris tant que la précédente manque. */
-function Step({
-  n,
-  title,
-  done,
-  waiting,
-  children,
-  ...data
-}: { n: number; title: string; done?: boolean; waiting?: boolean; children: ReactNode } & Record<
-  `data-${string}`,
-  boolean | undefined
->) {
-  return (
-    <li className={cn("flex gap-4 p-5", waiting && "bg-surface-2/60")} {...data}>
-      <span
-        aria-hidden
-        className={cn(
-          "grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold",
-          done ? "bg-success text-white" : waiting ? "bg-surface-2 text-muted" : "bg-accent text-white",
-        )}
-      >
-        {done ? <Check className="h-4 w-4" /> : n}
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className={cn("mb-2 text-lead font-semibold", waiting ? "text-muted" : "text-fg")}>
-          <span className="sr-only">Étape {n} : </span>
-          {title}
-        </h2>
-        {children}
-      </div>
-    </li>
-  );
-}
 
 /** Fermeture du compte par le propriétaire (AUTONOMIE-004) : archive, nom retapé, effacement 30 jours plus tard (annulable). */
 export default async function CloseAccountPage() {
@@ -192,15 +157,15 @@ export default async function CloseAccountPage() {
                 </div>
               )}
             </section>
-            <ol className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
-              <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
+            <Etapes>
+              <Etape n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
                 <ArchiveStep
                   archivedAt={fr(archivedAt)}
                   ancienne={archiveAncienne(archivedAt)}
                   assistance={!!s.assistance}
                 />
-              </Step>
-              <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt || !!subscription} data-closure-confirm>
+              </Etape>
+              <Etape n={2} title="Confirmez la fermeture" waiting={!archivedAt || !!subscription} data-closure-confirm>
                 {subscription ? (
                   <p className="text-sm text-muted">Possible une fois l&apos;abonnement terminé.</p>
                 ) : archivedAt ? (
@@ -208,7 +173,7 @@ export default async function CloseAccountPage() {
                     action={requestClosureAction}
                     submit={`Fermer dans ${CLOSURE_DAYS} jours`}
                     pending="Enregistrement…"
-                    buttonClass="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+                    buttonClass="inline-flex h-10 max-sm:w-full items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
                     confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}
                   >
                     <div>
@@ -229,8 +194,8 @@ export default async function CloseAccountPage() {
                     Téléchargez d&apos;abord l&apos;archive (étape 1).
                   </p>
                 )}
-              </Step>
-            </ol>
+              </Etape>
+            </Etapes>
           </div>
         </div>
       </ReserveAuRestaurant>

@@ -261,6 +261,8 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
     expect(await alerts()).toBeGreaterThan(0);
     await expect(withdrawMyFile(eva, first)).rejects.toThrow(/ne peut plus/);
     await withdrawMyFile(leo, first);
+    // Réponse perdue par une coupure, retrait refait (tour 199) : confirmé, pas renvoyé vers le responsable.
+    await withdrawMyFile(leo, first);
     // L'autre document attend encore le responsable : son alerte reste.
     expect(await alerts()).toBeGreaterThan(0);
     await withdrawMyFile(leo, second);

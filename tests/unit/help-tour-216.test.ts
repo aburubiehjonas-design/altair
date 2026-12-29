@@ -29,6 +29,12 @@ describe("tour 216 : l'aide explique une notification ou un e-mail recopié", ()
     expect(wrong(MY_NOTICES, salarie)).toEqual([]);
   }, 60_000);
 
+  it("une notification reçue avant un changement de nom est encore reconnue (C07-262)", () => {
+    const old = NOTICES.flatMap((n) => (n.anciens ?? []).map((t) => [t, n.label] as const));
+    expect(old.length).toBeGreaterThan(0);
+    for (const [t, label] of old) expect(gerant(pasted(t)).states?.label, t).toBe(label);
+  });
+
   it("chaque guide proposé existe dans le bon espace", () => {
     const missing = (list: readonly Notice[], guides: readonly { slug: string }[]) =>
       list.filter((n) => n.guide && !guides.some((g) => g.slug === n.guide)).map((n) => n.guide);

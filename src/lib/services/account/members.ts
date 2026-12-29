@@ -22,6 +22,7 @@ import {
 import { MODULE_ROLES, moduleRolesOf, permissionsForModuleRoles } from "@/lib/auth/module-roles";
 import { writeAudit } from "@/lib/services/core/audit";
 import { tellAccessClosed } from "@/lib/services/team/depart-annonce";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { takeOverDevices } from "@/lib/services/account/tablets";
 import {
@@ -93,6 +94,32 @@ export async function accessAdmins(ctx: AccessContext, dbx: DB = defaultDb): Pro
     )
     .map((r) => r.name)
     .slice(0, 3);
+}
+
+/**
+ * Membres limités à certains restaurants et qui ne voient pas celui-ci (C07-274). Zéro si l'on ne gère pas les accès. Les
+ * salariés n'y sont pas comptés : ils ne voient que leur propre planning.
+ */
+export async function membresSansAcces(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "members.manage")) return 0;
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const m = schema.memberships,
+    l = schema.membershipEstablishments;
+  const rows = await dbx
+    .select({ id: m.id })
+    .from(m)
+    .innerJoin(schema.users, eq(schema.users.id, m.userId))
+    .leftJoin(l, and(eq(l.membershipId, m.id), eq(l.establishmentId, establishmentId)))
+    .where(
+      and(
+        eq(m.organizationId, ctx.organizationId),
+        eq(m.allEstablishments, false),
+        ne(m.role, "staff"),
+        isNull(l.membershipId),
+        isNull(schema.users.disabledAt),
+      ),
+    );
+  return rows.length;
 }
 
 export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {

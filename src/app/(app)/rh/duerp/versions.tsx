@@ -59,8 +59,8 @@ export function Versions({ d, changes, manage }: { d: Duerp; changes: Review["ch
       {d.versions.length ? (
         <ul className="divide-y divide-border text-sm" data-testid="duerp-versions">
           {d.versions.map((v) => (
-            <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span>
+            <li key={v.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0 break-words">
                 <span className="font-medium">Version {v.versionNo}</span> ·{" "}
                 {v.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} · {v.publishedByName} ·{" "}
                 <span className="text-muted">
@@ -69,7 +69,7 @@ export function Versions({ d, changes, manage }: { d: Duerp; changes: Review["ch
                     ` · envoyée au service de santé au travail (${v.sentAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })})`}
                 </span>
               </span>
-              <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${v.versionNo}`} className={small}>
+              <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${v.versionNo}`} className={`${small} shrink-0`}>
                 PDF
               </a>
             </li>
