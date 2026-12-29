@@ -18,6 +18,7 @@ import {
 import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { purchasesByDay } from "@/lib/services/purchasing/purchases-analyse";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   SITES_MAX,
@@ -605,11 +606,17 @@ export async function ticketDuService(d: Demande, c: De<"ticket_service">): Prom
       ? ` Stable par rapport à la période d'avant (${periodeTexte(ref.avant)}).`
       : ` C'est ${ecart.isNegative() ? "en baisse" : "en hausse"} de ${pct(ecart.abs())} par rapport à la période d'avant (${formatEUR(passe!)}, ${periodeTexte(ref.avant)}).`
     : "";
+  // « Combien de couverts le midi en moyenne ? » : le total, et ce qu'il fait par jour de vente.
+  const jours = c.couverts && voulu.n ? (await ventes(d, p.period)).parJour.size : 0;
+  const parJour =
+    jours > 1
+      ? ` Soit ${voulu.flou ? "au moins " : ""}${toDecimal(voulu.n).div(jours).toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} par jour de vente (${jours} jours).`
+      : "";
   return blocChiffres("couverts", d, p, {
     titre: `${c.couverts ? "Couverts" : "Ticket moyen"} ${de(c.service)}`,
     texte: voulu.ticket
       ? c.couverts
-        ? `${voulu.flou ? "Au moins " : ""}${pluriel(voulu.n, "couvert")} ${de(c.service)}, ${formatEUR(voulu.ticket)} TTC par couvert. ${majuscule(de(autre.service))} : ${pluriel(autre.n, "couvert")}.${voulu.sansHeure ? ` ${pluriel(voulu.sansHeure, "autre couvert", "autres couverts")} de la caisse ${voulu.sansHeure > 1 ? "n'ont" : "n'a"} ni service ni heure : je ne sais pas où les ranger.` : ""}`
+        ? `${voulu.flou ? "Au moins " : ""}${pluriel(voulu.n, "couvert")} ${de(c.service)}, ${formatEUR(voulu.ticket)} TTC par couvert.${parJour} ${majuscule(de(autre.service))} : ${pluriel(autre.n, "couvert")}.${voulu.sansHeure ? ` ${pluriel(voulu.sansHeure, "autre couvert", "autres couverts")} de la caisse ${voulu.sansHeure > 1 ? "n'ont" : "n'a"} ni service ni heure : je ne sais pas où les ranger.` : ""}`
         : `${formatEUR(voulu.ticket)} TTC par couvert ${de(c.service)}${autre.ticket ? `, contre ${formatEUR(autre.ticket)} ${de(autre.service)}` : ""}.${evolue}`
       : voulu.flou
         ? `Je ne peux pas le calculer : des ventes ne sont rangées ni le midi ni le soir. Vérifiez que l'heure est dans l'import de la caisse et que vos services ont leurs horaires.`
