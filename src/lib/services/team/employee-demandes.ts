@@ -50,8 +50,23 @@ import {
 
 /** Ce qu'un salarié peut demander lui-même (la maladie se déclare par l'arrêt de travail transmis à la direction). */
 export const REQUESTABLE_KINDS = ABSENCE_KINDS.filter((k) =>
-  ["conge_paye", "repos_hebdo", "recuperation", "evenement_familial", "sans_solde", "indisponibilite"].includes(k.code),
+  [
+    "conge_paye",
+    "repos_hebdo",
+    "recuperation",
+    // Proposés seulement à qui a travaillé un férié ou de nuit (tour 169, `requestableFor`).
+    "recup_ferie",
+    "repos_comp_nuit",
+    "evenement_familial",
+    "sans_solde",
+    "indisponibilite",
+  ].includes(k.code),
 );
+/** Types montrés dans la liste : récupération de férié et repos de nuit seulement à qui en a gagné. */
+export const requestableFor = (rights: { holidays: unknown[]; night: unknown } | null) =>
+  REQUESTABLE_KINDS.filter(
+    (k) => (k.code !== "recup_ferie" || !!rights?.holidays.length) && (k.code !== "repos_comp_nuit" || !!rights?.night),
+  );
 export const REQUEST_STATUS_LABEL: Record<string, string> = {
   en_attente: "En attente",
   acceptee: "Acceptée",
