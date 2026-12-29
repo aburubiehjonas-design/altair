@@ -38,7 +38,7 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
       return n;
     });
   // Fin de pause oubliée (tour 132) : « Tout sélectionner » la laisse de côté tant que ses heures n'ont pas été regardées.
-  const bulk = selectable.filter((r) => !r.real?.breakUnended || drafts[r.key]);
+  const bulk = selectable.filter((r) => (!r.real?.breakUnended && !r.real?.farFromPlan) || drafts[r.key]);
   const allOn = bulk.length > 0 && bulk.every((r) => checked.has(r.key));
   const byHand = selectable.filter((r) => !bulk.includes(r) && !checked.has(r.key)).length;
   // Une ligne validée entre-temps par quelqu'un d'autre n'a plus de case : elle ne compte plus dans la sélection.

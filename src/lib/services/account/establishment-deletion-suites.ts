@@ -6,7 +6,7 @@
  *   l'effacement ne les emportait pas : un fournisseur pouvait recevoir une commande pour un restaurant effacé.
  * - Après : les membres qui y travaillaient, dont l'accès disparaissait sans un mot.
  */
-import { and, eq, gt, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -49,17 +49,11 @@ export async function stillExpected(dbx: DB | Tx, organizationId: string, ids: s
 export const RESTAURANT_GONE = "Restaurant supprimé avant l'envoi : cet e-mail n'est pas parti.";
 
 /**
- * E-mail qu'aucun envoi en cours ne tient. Pris par un envoi, il porte une heure une heure plus tard ; un nouvel essai (5 ou
- * 15 minutes, 4 heures) ou une attente jusqu'au matin aussi à venir partait encore pour un restaurant effacé (C07-224).
+ * Avant l'effacement, dans sa transaction. Une annulation déjà en file part toujours : le client ou le fournisseur l'attend.
+ * Un e-mail qu'un envoi tient déjà est arrêté aussi (CA07-02) : l'envoi relit la file avant chaque message, et s'il était
+ * trop tard il note « envoyé » par-dessus. Avant, il était reconnu à son heure, comme un nouvel essai une heure plus tard.
  */
-const libre = (now: Date) => {
-  const O = schema.emailOutbox;
-  const dans = (min: number) => new Date(now.getTime() + min * 60_000);
-  return or(isNull(O.nextAttemptAt), lte(O.nextAttemptAt, dans(20)), gt(O.nextAttemptAt, dans(61)));
-};
-
-/** Avant l'effacement, dans sa transaction. Une annulation déjà en file part toujours : le client ou le fournisseur l'attend. */
-export async function dropWaitingMails(tx: Tx, organizationId: string, ids: string[], now = new Date()) {
+export async function dropWaitingMails(tx: Tx, organizationId: string, ids: string[]) {
   if (!ids.length) return 0;
   const O = schema.emailOutbox;
   const here = (col: SQL) =>
@@ -74,7 +68,6 @@ export async function dropWaitingMails(tx: Tx, organizationId: string, ids: stri
       and(
         eq(O.organizationId, organizationId),
         eq(O.status, "en_attente"),
-        libre(now),
         or(
           and(
             eq(O.kind, "commande_fournisseur"),

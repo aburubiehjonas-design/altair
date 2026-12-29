@@ -2470,6 +2470,255 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 173.
+  [
+    /^(?:non )?(?:je voulais dire|je parlais d(?:e|u|es)?|je parle d(?:e|u|es)?|plutot) (.+?) (?:et )?(?:pas|et non)(?: pas)? .+$/,
+    (m) => `et ${m[1]}`,
+  ],
+  [
+    /^(?:je suis perdue? (?:avec|dans) (?:mes |les |tous ces )?chiffres(?: (?:par quoi|par ou) (?:je )?commence(?:r)?)?|(?:par quoi|par ou) (?:je )?commence(?:r)? (?:avec|dans|pour lire|pour comprendre) (?:mes |les )?chiffres|comment (?:lire|comprendre) mes chiffres|je (?:ne )?comprends rien (?:a |aux )(?:mes )?chiffres)$/,
+    "commencer avec ses chiffres",
+  ],
+  [
+    /^(?:bon |alors |ok )*on va parler (?:de |des |du |d )(?:la |les |l |mes )?(.+?) combien (?:ca|cela|ils|elles) (?:m a|nous a|m ont|nous ont) coutee?s? (.+)$/,
+    (m) => `combien m ont coute les ${m[1]} ${m[2]}`,
+  ],
+  [
+    /^(?:ca fait|depuis) .{1,14}(?:jours?|semaines?) que (?:personne|on|l equipe|le chef)(?: n)? (?:a |ne )?(?:rien |pas )?(?:fait|pris|releve|note|saisi|fait pas) (?:les |de |aucune |la )?(?:temperatures?|releves?(?: de temperature)?)(?: (?:c est grave|je fais quoi|que faire))?$/,
+    "on a oublie les releves de temperature",
+  ],
+  [
+    /^(?:le |la |un |une |mon |ma )?(?:nouveau|nouvelle|nouvel employe|recrue|nouveau salarie) (?:commence|arrive|demarre|debute)(?: .{1,16})? (?:j ai|est ce que j ai|on a) tout(?: ce qu il faut)?$/,
+    "preparer l arrivee d un nouveau salarie",
+  ],
+  [
+    /^(?:est ce que )?(samedi|dimanche|vendredi|jeudi|mercredi|mardi|lundi|hier)(?: (?:soir|midi))? (?:dernier )?(?:on etait|c etait|on a ete) (?:complets?|pleins?)(?: ou pas| ou non)?(?: je (?:m en |me )?(?:souviens|rappelle) (?:plus|pas))?$/,
+    (m) => `on etait complet ${m[1]}${m[1] === "hier" ? "" : " dernier"}`,
+  ],
+  [
+    /^avec (\d+) (?:couverts|clients) (?:de |en )plus (?:par|chaque) jour (?:je |on |ca me |ca )(?:gagne|fait|rapporte|ferait|gagnerais|rapporterait) combien(?: (?:de |en )plus)?(?: par (?:mois|semaine))?$/,
+    (m) => `si je fais ${m[1]} couverts de plus par jour je gagne combien`,
+  ],
+  [
+    /^(?:explique (?:moi )?)?(?:comme a un enfant |simplement )?pourquoi (?:mon |le )(?:resultat|benefice) (?:est|n est) (?:different|pas (?:pareil|egal|le meme)) (?:de |que |a )(?:ma |mon |la )?(?:banque|compte|solde|tresorerie)$/,
+    "pourquoi mon resultat n est pas egal a ma banque",
+  ],
+  [
+    /^si je (?:paie|paye|regle) (?:tou(?:t|s) )?(?:mes |les )?(?:fournisseurs|factures)(?: maintenant| aujourd hui| tout de suite)? .*(?:assez|reste).* salaires?$/,
+    "combien j ai en banque et les factures a payer et les salaires du mois",
+  ],
+  [
+    /^(?:(?:ma femme|mon mari|ma famille|mon medecin|on|tout le monde|mon conjoint|ma conjointe) (?:me )?dit que )?je (?:travaille|bosse) (?:beaucoup )?trop(?: (?:elle|il|ils|on) (?:a|ont) raison| c est vrai| (?:non|je fais quoi|que faire))?$/,
+    "le patron travaille trop",
+  ],
+  [
+    /^(?:c est quoi |quel est |donne moi )?(?:mon |le )resultat (?:et )?pourquoi (?:il a|a t il|ca a) (?:baisse|chute|diminue)$/,
+    "pourquoi mon resultat a baisse",
+  ],
+  [
+    /^(?:(?:je crois|je pense|j ai l impression|je trouve) que )?(?!(?:on|je|j|qui|il|elle|ca|tu|vous|nous|quel|quelle|personne)(?= ))([a-z]{2,}) a (?:beaucoup |bien )?trop (?:travaille|bosse)(?: (cette semaine|ce mois ci|ce mois|la semaine derniere|le mois dernier))?(?: (?:tu (?:peux )?)?verifier?| non| ou pas| je crois)?$/,
+    (m) => `combien d heures ${m[1]} a fait ${m[2] ?? "cette semaine"}`,
+  ],
+  [
+    /^(?:je (?:ne )?comprends pas )?pourquoi mon resultat est (?:de |a )?(?:\d+(?: \d+)? ?(?:%|pour cent)?)(?: (?:c est )?(?:enorme|trop|beaucoup|bizarre|impossible|faux))?$/,
+    "un resultat trop haut pour etre vrai",
+  ],
+  [
+    /^(?:on a|j ai|nous avons) (?:vendu|fait)(?: pour)? \d[\d ]*(?:€|euros?)? .*(?:avec|et) \w+ (?:serveurs?|personnes?|salaries?|cuisiniers?|employes?) .*(?:rentable|bien|normal|correct|assez)$|^(?:comment )?(?:savoir|voir) si (?:un|mon|le) service est rentable$|^(?:est ce que )?(?:le|mon) service (?:de ce |du |de |d hier )?(?:midi|soir)? ?(?:est|etait) rentable$/,
+    "juger si un service est rentable",
+  ],
+  [
+    /^(?:quand |si )?(?:le controleur|la controleuse|l inspecteur|l inspectrice|le controle)(?: d hygiene| sanitaire) (?:passe(?:ra)?|vient|viendra|arrive|arrivera) .*(?:montre|montrer|donne|donner|prepare|preparer)(?: \w+)*$|^(?:que|qu est ce que|quoi) (?:demande|regarde|verifie|controle|veut voir) (?:le controleur|l inspecteur)(?: d hygiene| sanitaire)$|^(?:qu est ce que )?(?:le controleur|l inspecteur)(?: d hygiene| sanitaire) (?:demande|regarde|verifie|controle|veut voir) quoi$/,
+    "quels documents montrer pendant un controle d hygiene",
+  ],
+  [
+    /^(?:quand |si )?(?:le controleur|la controleuse|l inspecteur|l inspectrice|le controle) (?:passe(?:ra)?|vient|viendra) .*(?:montre|montrer|donne|donner|prepare|preparer)(?: \w+)*$|^(?:que|qu est ce que|quoi) (?:demande|regarde|verifie|controle|veut voir) (?:le controleur|l inspecteur)$|^(?:qu est ce que )?(?:le controleur|l inspecteur) (?:demande|regarde|verifie|controle|veut voir) quoi$/,
+    "un controleur est annonce",
+  ],
+  [
+    /^(?:c est quoi |qu est ce qu |qu est ce que c est (?:qu )?)?(?:un )?bon resultat(?: net)? (?:pour|dans|en) (?:un |mon |la |le )?(?:restaurant|restauration|bar|cafe|brasserie)$|^(?:(?:mon |le )comptable (?:m a envoye|dit|m a dit|trouve) .*)?\d+(?: \d+)? ?(?:%|pour cent) de (?:resultat|benefice)(?: net)? (?:c est )?(?:correct|bien|bon|normal|peu|beaucoup)$/,
+    "un bon resultat pour un restaurant",
+  ],
+  [
+    /^(?:montre moi |donne moi )?(?:les |mes )?ventes (d hier|d avant hier|de samedi|de dimanche|de vendredi) (?:heure par heure|par heure) (?:et )?.*trop de (?:monde|personnel|serveurs)$/,
+    (m) => `ventes ${m[1]} heure par heure`,
+  ],
+  [
+    /^(?:je voudrais |je veux |j aimerais )?(?:faire |proposer |creer |lancer )?(?:une? )?(menu|formule|plat|dessert|entree|cocktail) a (\d+(?: \d+)?) ?(?:€|euros?)(?: avec .+?| entree .+?)? (?:il faut que ca me coute|ca doit me couter|il doit me couter|ca doit couter|il faut que ca coute) (?:combien|combien au maximum|combien max)$/,
+    (m) => `un ${m[1]} a ${m[2]} euros doit me couter combien`,
+  ],
+  [
+    /^(?:qu est ce que |que )?(?:tu (?:me |nous )?|me )?conseilles? (?:moi )?(?:tu )?(?:quoi )?pour (?:(?:le mois (?:de |d ))?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|le mois prochain)(?: prochain)?$|^(?:comment |quoi faire pour )?(?:bien )?(?:preparer|anticiper|aborder) (?:le mois (?:de |d ))?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|le mois prochain|un mois calme)(?: prochain)?$|^(?:quoi|que) faire en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    "preparer un mois a venir",
+  ],
+  [
+    /^(?:on est le combien|quel jour (?:on est|sommes nous)) (?:et )?(?:est ce qu )?on (?:ouvre|est ouverts?) (demain|aujourd hui|dimanche|lundi)$/,
+    (m) => `est ce qu on ouvre ${m[1]}`,
+  ],
+  // Un seul mot : les ventes de cette famille, et non tous les produits.
+  [/^(vins?|bieres?|desserts?|cocktails?|entrees|pizzas?|burgers?|softs?|sodas?)$/, (m) => `ventes de ${m[1]}`],
+  // Tour 172.
+  [
+    /^(?:c est quoi|qu est ce qu|qu est ce que c est|que veut dire|ca veut dire quoi)(?: un| c est un)? avenant$/,
+    "definition d un avenant",
+  ],
+  [
+    /^combien (?:est ce que )?(?:j economise|on economise|je gagne|on gagne|ca fait gagner) (?:si je |si on |en )(?:coupe|supprime|enleve|retire|supprimant|enlevant|retirant) (?:un |une )(?:poste|salariee?|serveu(?:r|se)|cuisini(?:er|ere)|personne|commis|plongeur)$/,
+    "economie en supprimant un poste",
+  ],
+  [
+    /^(?:est ce que )?(?:la mairie|le maire|la prefecture|le prefet|la police|l etat) (?:peut|a le droit de|peut elle|peut il) (?:me |nous )?fermer (?:mon |le |notre )?(?:restaurant|etablissement|bar)$|^qui peut (?:me |nous )?(?:faire )?fermer(?: (?:mon |le )restaurant)?$/,
+    "la mairie peut elle fermer le restaurant",
+  ],
+  [
+    /^(?:comment |combien de temps |je peux )?(?:est ce que )?(?:je |on )?(?:peux |peut )?(?:garder|conserver|garde|conserve|se garde)(?:r)? (?:un |une |le |la |du )?(?:vin|vin rouge|vin blanc|champagne|bouteille(?: de vin)?) (?:deja )?(?:ouverte?|entamee?)(?: combien de temps)?$/,
+    "garder un vin ouvert",
+  ],
+  [
+    /^(?:un |une )(?:clients?|clientes?|table) (?:paie|paye|veut payer|regle|veut regler) (?:avec |par |en )(?:un )?cheques?$/,
+    "accepter un cheque",
+  ],
+  [
+    /^(?:mes |les |un |une )?(?:salariee?s?|employee?s?|serveu(?:rs?|ses?)) (?:ont|a) droit a combien de (?:semaines?|jours?) de (?:vacances|conges(?: payes)?)$/,
+    "combien de conges payes par an",
+  ],
+  [
+    /^(?:mon |l |une |la )(?:imprimante)(?: de| de la| en)? ?(?:cuisine|caisse|tickets|bons|salle|bar)? (?:ne |n )?(?:sort|imprime|marche|fonctionne) (?:plus|pas)(?: (?:les |de |rien)(?:bons?|tickets?|commandes?)?)?$/,
+    "imprimante de cuisine en panne",
+  ],
+  [
+    /^(?:mon |ma |un |une |le |la )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|extra) (?:veut|voudrait|demande|reclame) (?:un |passer en |etre en )cdi$/,
+    "un salarie en cdd veut un cdi",
+  ],
+  [
+    /^(?:comment |je veux |je voudrais )?(?:mettre|je mets) (?:un |le |ce |mon )?(?:plat|dessert|vin|cocktail)(?: du jour)? en avant(?: comment)?$/,
+    "vendre plus de desserts",
+  ],
+  // Le fond de veau d'hier : une préparation de la veille, et non la liste des dates limites.
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit|peux|peut) (?:jeter|garder|servir|utiliser|reutiliser) (?:le |la |les |mon |ma |mes )(?:fond(?: de [a-z]+)?|bouillon|sauce(?: [a-z]+)?|soupe|puree|riz|pates|legumes cuits|viande cuite|gratin|ragout) (?:d hier|de la veille|d hier soir)$/,
+    "que faire des restes de la cuisine",
+  ],
+  // Tour 171.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|dois|doit) faire credit a (?:un |une |mon |ma |des )(?:habituee?s?|clients?|clientes?|amie?s?)$|^(?:un |une )(?:habituee?|cliente?) (?:veut|demande)(?: que je lui fasse)? (?:un )?credit$/,
+    "un client veut payer plus tard",
+  ],
+  [
+    /^combien (?:de |d )(?:cafes?|tasses?|expressos?)(?: de cafe)? (?:pour|dans|avec|par|je fais avec|on fait avec) (?:un |1 )?(?:kilo|kg|kilos|paquet d un kilo)(?: de (?:cafe|grains?))?$/,
+    "nombre de tasses de cafe par kilo",
+  ],
+  [
+    /^(?:quel (?:est le )?jour |quels jours |quels sont les jours )(?:ou |est ce que )?(?:je |on )(?:perds|perd) de l argent$/,
+    "quel jour je gagne le moins",
+  ],
+  [
+    /^(?:il faut |ca prend |il me faut )?(?:combien de (?:temps|mois)|au bout de combien de (?:temps|mois)) (?:il faut |faut il )?(?:pour |avant d )?(?:etre|devenir) rentable (?:quand on ouvre|apres (?:l |une )?ouverture|apres avoir ouvert|pour un nouveau restaurant|quand on demarre)$/,
+    "temps pour devenir rentable apres l ouverture",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )?(?:peux |peut |ai le droit de |veux )?(?:prendre |publier |mettre |poster |montrer )(?:une |la |les |des )?(?:photos?|videos?) (?:de |d |du |des )(?:mon |ma |mes |l |un |une |toute l )?(?:equipe|salariee?s?|serveu(?:r|se)s?|cuisini(?:er|ere)s?|commis|employee?s?)(?: (?:sur|pour) (?:instagram|facebook|les reseaux(?: sociaux)?|internet|le site|tiktok))?$|^(?:une )?photos? d un salarie sur les reseaux$/,
+    "publier la photo d un salarie",
+  ],
+  [
+    /^(?:combien de temps |en combien de temps |sous quel delai |quand )(?:est ce que )?(?:j ai |on a |je dois |on doit |il faut |faut il )?(?:pour )?repondre a (?:un |mes |les |des |l )avis(?: (?:client|google|negatifs?))?$|^delai (?:pour repondre a|de reponse a) un avis$/,
+    "delai de reponse a un avis client",
+  ],
+  [
+    /^(?:je veux |je voudrais |comment |il faut |on veut )?(?:faire )?(?:monter|augmenter|remonter|ameliorer) (?:mon |le |notre )(?:ticket moyen|panier moyen)(?: a \d{1,3} ?(?:€|euros?))?$/,
+    "comment augmenter le ticket moyen",
+  ],
+  [/^(?:quelle est |c est quoi )(?:la |ma )?prochaine echeance$/, "mes prochaines echeances fiscales"],
+  [
+    /^(?:je voudrais |je veux |peux tu )?compare[rz]? (?:le |les |mes |mon )?(?:ventes? du |ca du )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:et|avec|au|a) (?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/,
+    "ventes par jour de la semaine",
+  ],
+  [
+    /^(?:qu est ce que |que |quoi )?(?:je |on )?(?:dois |doit |faut il )?(?:verifier|controler|faire|regarder) (?:a la fermeture|avant de fermer|en fermant|le soir avant de partir)$/,
+    "fermer le restaurant apres le service du soir",
+  ],
+  [
+    /^(?:je suis|je me sens) (?:tres |trop |vraiment |completement )?(?:fatiguee?|crevee?|a bout|lessivee?|videe?)(?: en ce moment)?$/,
+    "je suis epuise",
+  ],
+  [
+    /^(?:est ce qu )?(?:un |une |des |le |la )(?:clients?|clientes?|tables?|groupes?) (?:veut|veulent|peut|peuvent|demande a|souhaite) (?:r ?amener|apporter|rapporter|amener|venir avec) (?:sa |son |leur |leurs |ses |une )(?:propres? )?(?:bouteilles?|vins?|champagnes?|alcool)(?: de vin)?$/,
+    "droit de bouchon",
+  ],
+  [
+    /^(?:mon |ma |le |la |un |une )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeu(?:r|se)|chef|barman) (?:a|souffre) (?:de l |d |une |des )(?:eczema|allergie aux (?:produits|gants|mains)|crevasses|mains abimees|plaies aux mains)(?: (?:aux|sur les) mains)?$/,
+    "un salarie a une allergie aux mains",
+  ],
+  [
+    /^(?:quelle est |c est quoi |quelles sont )(?:la |les )(?:regles?|loi|obligations?) (?:pour|sur|des) (?:les )?allergenes$/,
+    "obligation allergenes",
+  ],
+  // Tours 169 et 170.
+  [
+    /^combien de jours feries (?:est ce que )?(?:je |on )(?:dois|doit) (?:payer|donner)(?: aux salaries| a l equipe)?$|^(?:est ce que )?(?:je |on )(?:dois|doit) payer les jours feries$/,
+    "payer les jours feries",
+  ],
+  [
+    /^(?:les |quelles sont les |c est quoi les )?(?:regles?|droits?|loi) (?:pour |du |sur )(?:un |le |les )?(?:salariee?s? de nuit|travail(?:ler)? (?:de |la )nuit|travailleurs? de nuit)$|^(?:est ce que )?(?:je |on )(?:peux|peut) faire travailler (?:un salarie|quelqu un|mes salaries) la nuit$/,
+    "regles du travail de nuit d un salarie",
+  ],
+  [
+    /^(?:est ce que )?(?:(?:je |on )(?:peux|peut|ai le droit de|a le droit de) )?(?:servir|utiliser|mettre|faire) (?:des |les |mes |de la |une |un )?(?:oeufs? crus?|mayonnaise maison|mousse au chocolat maison|tiramisu maison|tartare avec (?:un )?oeuf)(?: .{2,30})?$/,
+    "servir des oeufs crus",
+  ],
+  [
+    /^(?:combien de temps |a quelle heure |combien d heures )(?:avant (?:l ouverture |d ouvrir |le service )?)?(?:est ce que )?(?:je |on |l equipe |la cuisine )?(?:dois|doit|faut il|il faut) (?:je |on )?(?:arriver|commencer|etre la)(?: (?:avant (?:l ouverture|d ouvrir|le service)|le matin))?$/,
+    "heure d arrivee avant l ouverture",
+  ],
+  [
+    /^(?:un |une |mon |ma )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|extra) (?:veut|voudrait|demande a|souhaite) (?:travailler plus|faire plus d heures|avoir plus d heures|plus d heures)$/,
+    "un salarie veut plus d heures",
+  ],
+  [
+    /^combien (?:d employes|de salaries|de personnes|de serveurs|d employees) (?:est ce que )?(?:je |on )(?:peux|peut|ai le droit d|a le droit d) ?(?:avoir|embaucher|prendre)(?: au (?:maximum|max|plus))?$/,
+    "nombre maximum de salaries",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut) (?:avancer (?:la paie|la paye|les salaires|les paies)|(?:payer|verser|faire|virer) (?:la paie|la paye|les salaires|les paies) (?:plus tot|en avance|avant la fin du mois))$/,
+    "payer la paie en avance",
+  ],
+  [
+    /^(?:je veux |je voudrais |je dois |comment |on peut )?(?:envoyer|ecrire|faire passer) (?:un |une |des )?(?:messages?|sms|infos?|consignes?|annonces?|mails?) (?:a |pour )(?:toute l |l |mon |toute mon )equipe$|^(?:comment |je veux |je dois )?(?:prevenir|contacter|joindre) (?:toute l |l |toute mon )equipe(?: d un coup)?$/,
+    "prevenir toute l equipe d un coup",
+  ],
+  // « Je vends quoi à 15 heures ? » : une heure de la journée, et non des heures de travail.
+  [
+    /^(?:je vends quoi|on vend quoi|qu est ce que je vends|combien (?:je vends|on vend|j ai vendu|je fais|j ai fait)|(?:mes |les )?ventes|(?:mon |le )?(?:ca|chiffre)) (?:a|de|vers) \d{1,2} ?(?:h|heures?)$/,
+    "ventes par heure",
+  ],
+  [
+    /^(?:quel est |c est quoi |combien (?:il )?(?:me )?reste (?:sur |de |a payer sur )?)?(?:le |les )?(?:montant |reste |solde )?(?:de |du |a payer (?:de |du |sur ))?(?:mon |mes |le |les )(?:credits?|prets?|emprunts?)(?: (?:bancaires?|a la banque))?$/,
+    "combien reste a rembourser sur mon emprunt",
+  ],
+  [
+    /^(?:est ce que )?(?:mes prix|je|ma carte) (?:sont|suis|est)(?: ils| elle| je)? (?:plus |moins |trop )?(?:chers?|eleves?|bas)(?: qu a cote| que (?:les (?:autres|concurrents|voisins)|mes concurrents|la concurrence|le voisin|a cote))$/,
+    "des concurrents moins chers",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:depense|depenses) plus (?:que|qu) (?:l an dernier|l annee derniere|avant|l annee d avant)$/,
+    "charges de cette annee par rapport a l an dernier",
+  ],
+  [
+    /^(?:le |la |mon |ma |les )(beurre|lait|creme|farine|huile|viande|poisson|poulet|pain|vin|biere|cafe|fromage|oeufs|legumes|fruits) (?:me |nous )(?:coute|coutent|revient|reviennent)(?: a)? combien (?:par|chaque) mois$/,
+    (m) => `achats de ${m[1]} le mois dernier`,
+  ],
+  [
+    /^(?:quand (?:est ce que )?|quel jour (?:est ce que )?)(?:je |on )(?:recois|recoit|paie|paye|vais recevoir|va recevoir) (?:la |ma |les )?(?:prochaine )?factures? (?:d )?(?:electricite|gaz|eau|energie|edf|engie)$/,
+    "date de ma prochaine facture d energie",
+  ],
+  [
+    /^(?:mon |le |notre )(?:tpe|terminal(?: de paiement| de carte)?|lecteur de carte|appareil a carte) (?:affiche une erreur|bugge?|bloque|est bloque|ne (?:marche|repond|fonctionne) (?:plus|pas)|se coupe|n imprime plus|a un probleme|est en erreur)$/,
+    "le terminal de paiement est en panne",
+  ],
+  [
+    /^combien (?:de |d )(?:couverts|clients|tables) (?:par|pour) (?:personnes? en salle|serveu(?:r|se)s?|un serveur)$/,
+    "couverts par serveur",
+  ],
   // Tour 168.
   [
     /^(?:sur )?(?:quels?|quelles?) (?:produits?|plats?|desserts?|articles?) (?:est ce que )?(?:je |on |me |nous )(?:fait |font )?(?:perds|perd|perdre) (?:de l argent|le plus d argent|de la marge)(?: dessus)?$|^(?:je |on )(?:perds|perd) de l argent sur (?:quels?|quelles?) (?:produits?|plats?|desserts?|articles?)$/,

@@ -8,13 +8,17 @@ import {
   NIGHT_SERVICE_MAX_MS,
   SERVICE_DAY_CUTOFF_HOUR,
   bestShift,
+  farFromPlan,
+  instantMinutes,
   parisDate,
   parisHHMM,
+  plannedRange,
   serviceDay,
   sessionRange,
   type ClockKind,
   type ClockSession,
 } from "./clock";
+import { workedMinutes } from "./heures-murales";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** « HH:MM » → minutes depuis le début de la journée de service (avant 5 h : +24 h). */
@@ -23,20 +27,9 @@ export function serviceMinutes(hhmm: string): number {
   return (h < SERVICE_DAY_CUTOFF_HOUR ? h + 24 : h) * 60 + m;
 }
 
-/** Instant → minutes de la journée de service, à l'heure de Paris. */
-export function instantMinutes(d: Date): number {
-  return serviceMinutes(parisHHMM(d));
-}
-
 export type PlannedShift = { id: string; startTime: string; endTime: string; breakMinutes: number };
 
-/** Début et fin d'un shift en minutes de journée de service (fin après minuit si besoin). */
-export function shiftRange(s: Pick<PlannedShift, "startTime" | "endTime">): { start: number; end: number } {
-  const start = serviceMinutes(s.startTime);
-  let end = serviceMinutes(s.endTime);
-  if (end <= start) end += 24 * 60;
-  return { start, end };
-}
+export { instantMinutes, plannedRange as shiftRange };
 
 /**
  * Rattache chaque période pointée (arrivée → départ) au shift prévu qui la recouvre le plus ;
@@ -47,17 +40,18 @@ export function assignSessions(
   shifts: PlannedShift[],
   sessions: ClockSession[],
   now: Date,
+  day?: string,
 ): { byShift: Map<string, ClockSession[]>; unassigned: ClockSession[] } {
   const byShift = new Map<string, ClockSession[]>(shifts.map((s) => [s.id, []]));
   const unassigned: ClockSession[] = [];
-  const nowMin = instantMinutes(now);
-  const ranges = shifts.map(shiftRange);
+  const nowMin = instantMinutes(now, day);
+  const ranges = shifts.map(plannedRange);
   for (const se of sessions) {
     if (!shifts.length) {
       unassigned.push(se);
       continue;
     }
-    const best = shifts[bestShift(sessionRange(se, nowMin), ranges)]!;
+    const best = shifts[bestShift(sessionRange(se, nowMin, day), ranges)]!;
     byShift.get(best.id)!.push(se);
   }
   return { byShift, unassigned };
@@ -94,13 +88,15 @@ export function kioskStatus(input: {
   shifts: PlannedShift[];
   last: { kind: ClockKind; at: Date } | null;
   now: Date;
+  /** Journée de ces shifts (sinon : une heure avant 5 h est la nuit de la veille). */
+  day?: string;
 }): KioskStatus {
-  const { shifts, last, now } = input;
+  const { shifts, last, now, day } = input;
   if (last?.kind === "in" || last?.kind === "break_end") return "en_cours";
   if (last?.kind === "break_start") return "en_pause";
-  const nowMin = instantMinutes(now);
-  const ranges = shifts.map(shiftRange).sort((x, y) => x.start - y.start);
-  const after = last ? instantMinutes(last.at) : -Infinity;
+  const nowMin = instantMinutes(now, day);
+  const ranges = shifts.map(plannedRange).sort((x, y) => x.start - y.start);
+  const after = last ? instantMinutes(last.at, day) : -Infinity;
   if (!shifts.length) return last ? "termine" : "sans_shift";
   // Shifts pas encore commencés par un pointage (après le dernier départ) ; on retient le premier qui n'est pas fini.
   const open = ranges.filter((r) => r.end > after && r.start > after - LATE_TOLERANCE_MINUTES);
@@ -122,12 +118,13 @@ export function missedShift(input: {
   shifts: PlannedShift[];
   last: { kind: ClockKind; at: Date } | null;
   now: Date;
+  day?: string;
 }): string | null {
   if (input.last) return null;
-  const nowMin = instantMinutes(input.now);
+  const nowMin = instantMinutes(input.now, input.day);
   const gone = input.shifts
-    .filter((s) => shiftRange(s).end <= nowMin)
-    .sort((a, b) => shiftRange(a).start - shiftRange(b).start);
+    .filter((s) => plannedRange(s).end <= nowMin)
+    .sort((a, b) => plannedRange(a).start - plannedRange(b).start);
   return gone[0]?.startTime.slice(0, 5) ?? null;
 }
 
@@ -138,12 +135,13 @@ export function forgottenArrival(input: {
   shifts: PlannedShift[];
   last: { kind: ClockKind; at: Date } | null;
   now: Date;
+  day?: string;
 }): string | null {
-  const nowMin = instantMinutes(input.now);
+  const nowMin = instantMinutes(input.now, input.day);
   // Le plus récent : en coupure, le service du soir compte plus que celui du midi.
   const shift = [...input.shifts]
-    .sort((a, b) => shiftRange(b).start - shiftRange(a).start)
-    .find((s) => shiftRange(s).start + FORGOTTEN_IN_MINUTES <= nowMin);
+    .sort((a, b) => plannedRange(b).start - plannedRange(a).start)
+    .find((s) => plannedRange(s).start + FORGOTTEN_IN_MINUTES <= nowMin);
   if (!shift) return null;
   const status = kioskStatus({ ...input, shifts: [shift] });
   return status === "en_retard" || status === "absent" ? shift.startTime.slice(0, 5) : null;
@@ -159,8 +157,10 @@ export type RealHours = {
   breakMinutes: number;
   breakClocked: boolean;
   breakUnended?: boolean;
+  /** Heure pointée à plus de deux heures du service prévu : à vérifier avant de valider (tour 177). */
+  farFromPlan?: string;
 };
-export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): RealHours | null {
+export function suggestReal(shift: PlannedShift, sessions: ClockSession[], day?: string): RealHours | null {
   if (!sessions.length || sessions.some((s) => !s.end)) return null;
   const sorted = [...sessions].sort((a, b) => a.start.getTime() - b.start.getTime());
   const first = sorted[0]!,
@@ -172,18 +172,22 @@ export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): Real
   const breakClocked = clockedBreak > 0;
   // La pause pointée est reprise en entier : ramenée à 4 h, une longue coupure devenait du temps payé (AP-103).
   const breakMinutes = breakClocked ? clockedBreak : Math.min(shift.breakMinutes, Math.max(0, span - 1));
+  const far = farFromPlan([shift], sorted, day)[0];
   return {
     start: parisHHMM(first.start),
     end: parisHHMM(last.end!),
     breakMinutes,
     breakClocked,
     ...(sorted.some((s) => s.breakUnended) ? { breakUnended: true } : {}),
+    ...(far ? { farFromPlan: far } : {}),
   };
 }
 
 /** Durée travaillée (minutes) d'heures réelles « HH:MM ». */
-export function realDuration(start: string, end: string, breakMinutes: number): number {
-  const r = shiftRange({ startTime: start, endTime: end });
+export function realDuration(start: string, end: string, breakMinutes: number, day?: string): number {
+  // Nuit du changement d'heure : le temps écoulé, comme la paie (tour 178).
+  if (day) return workedMinutes({ date: day, startTime: start, endTime: end, breakMinutes });
+  const r = plannedRange({ startTime: start, endTime: end });
   return Math.max(0, r.end - r.start - breakMinutes);
 }
 
@@ -195,7 +199,7 @@ export function overlappingKeys(
   lines: readonly { key: string; employeeId: string; start: string; end: string }[],
 ): Set<string> {
   const out = new Set<string>();
-  const ranges = lines.map((l) => ({ ...l, ...shiftRange({ startTime: l.start, endTime: l.end }) }));
+  const ranges = lines.map((l) => ({ ...l, ...plannedRange({ startTime: l.start, endTime: l.end }) }));
   for (const [i, a] of ranges.entries())
     for (const b of ranges.slice(i + 1))
       if (a.employeeId === b.employeeId && a.start < b.end && b.start < a.end) out.add(a.key).add(b.key);
@@ -260,8 +264,8 @@ export function emargementStatus(input: {
   if (openFrom.length && (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS))
     return "en_cours";
   if (day > today) return "a_venir";
-  if (day === today && !sessions.length && instantMinutes(now) < shiftRange(shift).end) {
-    return instantMinutes(now) > shiftRange(shift).start + LATE_TOLERANCE_MINUTES ? "en_retard" : "a_venir";
+  if (day === today && !sessions.length && instantMinutes(now, day) < plannedRange(shift).end) {
+    return instantMinutes(now, day) > plannedRange(shift).start + LATE_TOLERANCE_MINUTES ? "en_retard" : "a_venir";
   }
   return "a_traiter";
 }
@@ -298,14 +302,13 @@ export function matchesPlan(
 /** Oubli de pointage (audit RH R-18) : rappel un quart d'heure après le début prévu, et plus du tout passé 2 heures. */
 export const MISSED_CLOCK_AFTER_MINUTES = 15;
 export const MISSED_CLOCK_WINDOW_MINUTES = 120;
-/** Vrai si un shift commencé à `start` (HH:MM) mérite un rappel à `nowHHMM` (journée de service : après minuit = +24 h). */
-export function missedClockDue(start: string, nowHHMM: string): boolean {
-  const svc = (t: string) => {
-    const [h, m] = t.split(":").map(Number);
-    const v = (h ?? 0) * 60 + (m ?? 0);
-    return (h ?? 0) < SERVICE_DAY_CUTOFF_HOUR ? v + 1440 : v;
-  };
-  const late = svc(nowHHMM) - svc(start);
+/**
+ * Vrai si un shift commencé à `start` (HH:MM) mérite un rappel à `nowHHMM` (journée de service : après minuit = +24 h).
+ * `morning` : 4 h 50 est le matin même du shift (ouverture à 4 h 30), pas la nuit d'après.
+ */
+export function missedClockDue(start: string, nowHHMM: string, morning = false): boolean {
+  const late =
+    serviceMinutes(nowHHMM) - (morning ? 1440 : 0) - plannedRange({ startTime: start, endTime: start }).start;
   return late >= MISSED_CLOCK_AFTER_MINUTES && late <= MISSED_CLOCK_WINDOW_MINUTES;
 }
 

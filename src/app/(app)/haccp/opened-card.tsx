@@ -39,7 +39,7 @@ export function OpenedCard({
           {groupes.map((g) => (
             <li key={g.id} className="sm:flex sm:items-center sm:gap-3">
               <Link
-                href={`/haccp/tracabilite${query}&q=${encodeURIComponent(g.lots.length === 1 ? g.lots[0]! : g.nom)}#registre`}
+                href={`/haccp/tracabilite${query}&q=${encodeURIComponent(g.lots.length === 1 ? g.lots[0]! : g.nom)}&dlc=${g.dlc}#registre`}
                 className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 py-2 hover:text-accent"
               >
                 <span className="min-w-0">

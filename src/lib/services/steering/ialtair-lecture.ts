@@ -40,6 +40,9 @@ import { sansSites, trouverSite } from "@/lib/services/steering/ialtair-sites";
 import { suiteChiffree, suiteDe, rangDemande } from "@/lib/services/steering/ialtair-suites";
 import { type Demandeur, type Echange } from "@/lib/services/steering/ialtair-echange";
 
+const CHIFFRE_SEUL =
+  /^(?:(?:les? |la |mes |mon |ma )?(?:ventes|ca|chiffre d affaires|salaires|masse salariale|resultat|achats|couverts|ticket moyen|charges|marge))$/;
+
 /** « Au café », « le midi », « les desserts » écrits seuls après une réponse : la suite de la question, sans son « et ». */
 function avecEt(t: string, avant: Contexte, sites: readonly { name: string }[]): string | null {
   const mots = t.split(" ");
@@ -63,6 +66,8 @@ function avecEt(t: string, avant: Contexte, sites: readonly { name: string }[]):
     )
   )
     return "et tous les restaurants";
+  // « La semaine dernière », puis « ventes » : celles de cette semaine-là, comme « et les ventes ? ».
+  if (avant.periode && CHIFFRE_SEUL.test(t)) return `et ${t}`;
   if (mots.length > 3) return null;
   if (/^(?:(?:le|ce|au) )?(?:midi|soir|matin)$/.test(t)) return `et ${t}`;
   if (!avant.sujets.some((x) => MEME_QUESTION[x]) || !/^(?:les?|la|l|des|du|de la) \w+$/.test(t)) return null;

@@ -79,7 +79,7 @@ import {
 import { todayParis } from "@/lib/services/platform/platform-catalog-common";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
-import { itemHasHistory } from "@/lib/services/purchasing/price-import";
+import { itemHasHistory } from "@/lib/services/purchasing/deja-servi";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { writeAudit } from "@/lib/services/core/audit";
 

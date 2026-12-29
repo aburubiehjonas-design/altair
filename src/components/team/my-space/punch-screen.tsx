@@ -26,6 +26,21 @@ const LongBreakNotice = () => (
   </p>
 );
 
+/** Service fini sans départ pointé (tour 177) : toucher « Départ » maintenant compterait des heures jamais faites. */
+const OverdueNotice = ({ end, restart }: { end: string; restart: string | null }) => (
+  <p className="mt-2 text-sm" data-overdue-out>
+    Votre service finissait à {end.replace(":", "\u00a0h\u00a0")} et votre départ n&apos;est pas pointé.{" "}
+    {restart
+      ? `Vous commencez celui de ${restart.replace(":", "\u00a0h\u00a0")} ? Touchez « Arrivée », puis dites`
+      : "Vous étiez déjà parti ? Ne touchez pas « Départ » : dites"}{" "}
+    votre heure de départ dans{" "}
+    <Link href="/mon-planning/heures" className="text-accent underline">
+      Mes heures
+    </Link>
+    .
+  </p>
+);
+
 /** Arrivée d'hier sans départ : quoi toucher selon que le service est fini ou non. */
 const EveNotice = () => (
   <p className="mt-3 text-sm" data-eve>
@@ -92,7 +107,8 @@ export async function PunchScreen({
               <p className="text-lg font-semibold">Bonjour {info.firstName}</p>
               <p className="text-sm text-muted">{info.establishmentName}</p>
               {info.eve && <EveNotice />}
-              {info.longBreak && !info.eve && <LongBreakNotice />}
+              {info.overdue && <OverdueNotice {...info.overdue} />}
+              {info.longBreak && !info.eve && !info.overdue && <LongBreakNotice />}
               <QrPunch
                 userId={s.user.id}
                 establishmentId={est}
@@ -138,7 +154,8 @@ export async function PunchScreen({
               </p>
               {p.phoneEnabled && p.eve && <EveNotice />}
               {p.phoneEnabled && p.forgottenIn && !p.eve && <ForgottenInNotice start={p.forgottenIn} />}
-              {p.phoneEnabled && p.longBreak && !p.eve && <LongBreakNotice />}
+              {p.phoneEnabled && p.overdue && <OverdueNotice {...p.overdue} />}
+              {p.phoneEnabled && p.longBreak && !p.eve && !p.overdue && <LongBreakNotice />}
             </NotFromCopy>
             {p.phoneEnabled ? (
               <PhonePunch

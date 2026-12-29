@@ -93,7 +93,7 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     months: 36,
     action: "anonymiser",
     effect:
-      "Nom, téléphone, e-mail, allergies, anniversaire et notes retirés (« Client anonymisé »). Les réservations passées gardent leurs couverts.",
+      "Nom, téléphone, e-mail, allergies, anniversaire et notes retirés (« Client anonymisé »), carte de fidélité supprimée, y compris dans Google Wallet. Les réservations passées gardent leurs couverts.",
     source: CNIL_COM,
   },
   {

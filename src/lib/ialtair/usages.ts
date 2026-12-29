@@ -135,6 +135,266 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 173.
+  {
+    si: [/^un resultat trop haut pour etre vrai$/],
+    dit: {
+      titre: "Un résultat trop haut pour être vrai",
+      texte:
+        "Au-dessus de 20 % des ventes, il manque presque toujours des charges. Vérifiez dans l'ordre : les factures d'achat du mois pas encore rentrées, le loyer et l'énergie, les cotisations, puis votre propre salaire. En cours de mois, les ventes sont connues avant les factures : le chiffre baisse ensuite. Le dernier mois terminé est plus juste. Demandez-moi « Quel est mon résultat du mois dernier ? » ou « Y a-t-il des anomalies dans mes chiffres ? ».",
+      page: { href: "/achats/factures", label: "Ouvrir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^commencer avec ses chiffres$/],
+    dit: {
+      titre: "Par quel chiffre commencer",
+      texte:
+        "Quatre suffisent, dans cet ordre. Les ventes HT de la semaine, comparées à celle d'avant. La part des salaires, 35 % en repère. La part des marchandises, 30 % en repère. Puis l'argent en banque et ce qu'il reste à payer. Le résultat vient ensuite, une fois toutes les factures du mois rentrées. Regardez-les le même jour chaque semaine. Commencez maintenant : demandez-moi « Ventes, salaires et trésorerie ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un controleur est annonce$/],
+    dit: {
+      titre: "Préparer la venue d'un contrôleur",
+      texte:
+        "Tout dépend de qui vient : demandez sa carte et l'objet du contrôle. Pour l'hygiène : relevés de température, traçabilité, nettoyage, huile, allergènes et formation. Pour le travail ou l'Urssaf : registre du personnel, déclarations d'embauche, contrats, plannings et fiches de paie. Pour la sécurité : registre de sécurité et vérifications du gaz, de l'électricité et des extincteurs. Préparez ces dossiers au même endroit et prévenez l'équipe de qui les montre.",
+      page: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^juger si un service est rentable$/],
+    dit: {
+      titre: "Un service est-il rentable",
+      texte:
+        "Partez des ventes HT du service. Retirez les marchandises, 30 % en repère, puis le coût des heures de toute l'équipe, charges comprises, cuisine et plonge aussi. Ce qui reste doit payer la part du loyer, de l'énergie et des autres frais de ce service. Si l'équipe coûte plus de 35 % des ventes, il y avait trop de monde ou trop peu de clients. Un seul service ne suffit pas pour juger : comparez les mêmes jours sur un mois. Demandez-moi « Quel jour le personnel coûte le plus ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un bon resultat pour un restaurant$/],
+    dit: {
+      titre: "Un bon résultat pour un restaurant",
+      texte:
+        "Repère souvent cité dans le métier : entre 5 et 10 % des ventes HT avant impôt, une fois tout payé, dont votre salaire. Au-dessus de 10 %, c'est bien. Ce n'est pas une norme : le loyer, le concept et la paie du patron changent tout. Avant de comparer, vérifiez que toutes les factures d'achat sont comptées et que votre salaire est dedans. Votre comptable a le chiffre officiel. Demandez-moi « Quel est mon résultat du mois dernier ? » pour l'estimation d'ALTAIR.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^preparer un mois a venir$/],
+    dit: {
+      titre: "Préparer un mois à venir",
+      texte:
+        "Regardez d'abord le même mois un an plus tôt : ventes, jours forts, jours vides. Fixez l'objectif du mois, puis calez le planning dessus, avec les congés déjà posés. Réduisez les commandes si le mois est calme, et servez-vous-en pour l'entretien, l'inventaire et la formation. Notez les jours fériés, les fêtes et les vacances scolaires, et annoncez vos menus assez tôt. Demandez-moi « Quelles ventes sont prévues le mois prochain ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le patron travaille trop$/],
+    dit: {
+      titre: "Quand le patron travaille trop",
+      texte:
+        "Je ne peux pas en juger : ALTAIR ne connaît pas toutes vos heures. Un signe compte plus qu'un chiffre : un sommeil court, des erreurs, aucun jour sans le restaurant. Bloquez un jour de repos par semaine dans le planning, comme pour un salarié. Confiez une tâche à la fois, par écrit : les commandes, les relevés ou la fermeture. Si la fatigue dure, parlez-en à votre médecin.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 172.
+  {
+    si: [/^definition d un avenant$/],
+    dit: {
+      titre: "Un avenant au contrat",
+      texte:
+        "C'est un écrit qui change un contrat de travail déjà signé : les heures, le salaire, le poste ou le lieu, par exemple. Il se signe à deux, avant la date du changement, et chacun garde un exemplaire. Le salarié peut refuser une modification importante : rien ne change alors sans son accord. Écrivez ce qui change, la date de début et, si c'est provisoire, la date de fin.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^economie en supprimant un poste$/],
+    dit: {
+      titre: "Ce que fait gagner un poste en moins",
+      texte:
+        "Comptez le salaire brut du poste et ses charges patronales sur douze mois, puis retirez ce que vous perdrez : des ventes si le service ralentit, des heures supplémentaires pour les autres. Essayez d'abord sans rupture : un départ non remplacé, des horaires allégés les jours calmes, une carte plus courte. Un licenciement demande un motif sérieux, une procédure et des indemnités : voyez-le avec un avocat ou votre comptable avant d'en parler à la personne. Demandez-moi « Quel jour le personnel coûte le plus ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^la mairie peut elle fermer le restaurant$/],
+    dit: {
+      titre: "Qui peut fermer votre restaurant",
+      texte:
+        "Le plus souvent, c'est le préfet : pour un danger d'hygiène, un trouble à l'ordre public, de l'alcool vendu malgré les règles ou du travail non déclaré. Le maire peut aussi agir, surtout pour la sécurité des lieux qui reçoivent du public. En général, un courrier vous dit d'abord ce qui ne va pas et vous laisse répondre, sauf urgence. Lisez le délai, corrigez, gardez les preuves et appelez un avocat si une fermeture est annoncée.",
+      page: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^garder un vin ouvert$/],
+    dit: {
+      titre: "Garder un vin ouvert",
+      texte:
+        "Rebouchez tout de suite et mettez la bouteille au froid, debout, même un rouge. Repères courants : blanc et rosé 2 à 3 jours, rouge 3 à 5 jours, bulles 1 à 2 jours avec un bouchon à pression. Une pompe à vide ou un gaz allonge un peu ces durées. Écrivez la date d'ouverture sur la bouteille et goûtez avant de servir. Un vin passé ne se sert pas : il peut finir en cuisine s'il n'a pas de défaut.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 171.
+  {
+    si: [/^nombre de tasses de cafe par kilo$/],
+    dit: {
+      titre: "Combien de cafés dans un kilo",
+      texte:
+        "Entre 110 et 140 cafés, selon la dose : 1 000 g divisés par 7 g font 142 tasses, par 9 g 111 tasses. Un double compte pour deux. Retirez environ 5 % pour les réglages du matin et les cafés ratés. Pour votre coût par tasse, divisez le prix du kilo par ce nombre : à 20 € le kilo et 8 g la dose, un café coûte 0,16 € de grains.",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^temps pour devenir rentable apres l ouverture$/],
+    dit: {
+      titre: "Le temps pour devenir rentable",
+      texte:
+        "Je ne peux pas donner une date : cela dépend du loyer, de l'équipe et des travaux à rembourser. Beaucoup de restaurants ont besoin de plusieurs mois, parfois plus d'un an. Regardez deux choses chaque semaine : les ventes à atteindre pour ne rien perdre, et l'argent qui reste en banque pour tenir jusque-là. Demandez-moi « Mon seuil de rentabilité » et « Combien de mois je tiens avec ma trésorerie ? ».",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^publier la photo d un salarie$/],
+    dit: {
+      titre: "Publier la photo d'un salarié",
+      texte:
+        "Demandez d'abord l'accord écrit de chaque personne, en disant où la photo sera montrée et pour combien de temps. Chacun peut refuser sans avoir à se justifier, et peut demander le retrait plus tard. Pour un mineur, il faut aussi l'accord des parents. Évitez les photos avec des clients reconnaissables. Gardez les accords signés, et retirez les photos d'une personne qui part si elle le demande.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^delai de reponse a un avis client$/],
+    dit: {
+      titre: "Répondre à un avis : quand",
+      texte:
+        "Aucune règle ne fixe de délai. Le mieux est de répondre en un ou deux jours, surtout à un avis négatif : les futurs clients lisent votre réponse autant que l'avis. Laissez passer la colère avant d'écrire, remerciez, reprenez le problème précis et dites ce que vous avez changé. Une réponse tardive vaut mieux que pas de réponse. Demandez-moi « Combien d'avis attendent une réponse ? ».",
+      page: { href: "/reputation", label: "Ouvrir les avis" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^droit de bouchon$/],
+    dit: {
+      titre: "Un client apporte sa bouteille",
+      texte:
+        "C'est vous qui décidez : vous pouvez refuser, ou accepter contre un droit de bouchon. S'il est payant, le prix doit être affiché ou dit avant. Beaucoup de restaurants demandent entre 10 et 25 € par bouteille, pour le service et les verres. Vérifiez que votre licence couvre l'alcool servi chez vous, et ne servez jamais un mineur. Pour un groupe, écrivez-le sur le devis.",
+      page: { href: "/menus", label: "Ouvrir la carte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un salarie a une allergie aux mains$/],
+    dit: {
+      titre: "De l'eczéma ou des plaies aux mains",
+      texte:
+        "Une peau abîmée peut contaminer les plats : il ne touche pas aux aliments prêts à manger tant que la peau est ouverte. Pour une petite plaie, un pansement étanche et un gant changé souvent. L'eczéma vient souvent des produits de nettoyage, de l'eau ou du latex : donnez des gants en nitrile et changez-le de poste. Demandez une visite au médecin du travail : cela peut être reconnu comme une maladie professionnelle. Si la peau gonfle vite ou qu'il respire mal, appelez le 15.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  // Tours 169 et 170.
+  {
+    si: [/^date de ma prochaine facture d energie$/],
+    dit: {
+      titre: "La date de la facture d'énergie",
+      texte:
+        "Je ne connais pas cette date : elle n'est écrite dans aucune donnée que je lis. Regardez votre dernière facture, qui annonce souvent la suivante, ou votre espace client chez le fournisseur. Le montant payé chaque mois, lui, je le donne : demandez-moi « Ma facture d'électricité ».",
+      page: { href: "/achats/factures", label: "Ouvrir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^regles du travail de nuit d un salarie$/],
+    dit: {
+      titre: "Le travail de nuit",
+      texte:
+        "Le travail de nuit se place entre 21 h et 7 h : l'heure exacte de début dépend de votre convention. Un salarié qui travaille souvent la nuit a droit à une durée de travail limitée, à du repos en plus ou à une autre compensation, et à un suivi médical adapté. Finir un service à minuit de temps en temps ne suffit pas forcément à en faire un travailleur de nuit : demandez à votre cabinet de paie ce que prévoit la convention des hôtels, cafés et restaurants. Avant 18 ans, d'autres règles s'appliquent. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, le travail de nuit",
+        url: "https://code.travail.gouv.fr/fiche-ministere-travail/le-travail-de-nuit",
+      },
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^servir des oeufs crus$/],
+    dit: {
+      titre: "Servir des œufs crus",
+      texte:
+        "C'est possible, avec prudence : près de la moitié des intoxications à la salmonelle viennent des œufs et des plats à l'œuf cru, comme la mayonnaise, la mousse au chocolat ou le tiramisu. Préparez-les au dernier moment, mettez-les tout de suite au froid et jetez-les au bout de 24 heures. Ne lavez pas les œufs avant de les ranger. Prévenez les clients fragiles : femmes enceintes, jeunes enfants, personnes âgées ou malades. Des œufs pasteurisés enlèvent presque tout le risque. Source : Anses.",
+      source: {
+        label: "Anses, la salmonellose et comment l'éviter",
+        url: "https://www.anses.fr/en/article/salmonellosis-and-how-you-can-prevent-it",
+      },
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^heure d arrivee avant l ouverture$/],
+    dit: {
+      titre: "Arriver avant l'ouverture",
+      texte:
+        "Je ne connais pas ce temps : il dépend de votre mise en place. Partez de l'heure d'ouverture et remontez : contrôle des températures, réception des livraisons, préparations, salle, repas de l'équipe. Chronométrez-les un matin normal, puis ajoutez une petite marge. Ce temps est du travail : il doit être au planning et payé.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un salarie veut plus d heures$/],
+    dit: {
+      titre: "Un salarié veut travailler plus",
+      texte:
+        "Regardez d'abord si vous avez vraiment ces heures à donner toute l'année. Pour un temps partiel, faites signer un avenant avec les nouvelles heures ; quelques heures de plus de temps en temps restent possibles dans les limites de son contrat. Pour un temps plein, ce sont des heures supplémentaires, payées plus cher. Dans tous les cas, gardez 11 h de repos entre deux journées, et vérifiez les durées maximales. Si un poste à temps plein se libère, proposez-le-lui.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^nombre maximum de salaries$/],
+    dit: {
+      titre: "Le nombre de salariés",
+      texte:
+        "Aucune règle ne fixe un maximum de salariés. Ce sont vos ventes qui le fixent : le repère courant est un coût du personnel autour de 35 % du CA HT. Certaines obligations changent avec l'effectif, par exemple à partir de 11 salariés pour les élus du personnel : voyez-les avec votre comptable avant d'embaucher. Demandez-moi « Ma masse salariale » pour voir où vous en êtes.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^payer la paie en avance$/],
+    dit: {
+      titre: "Payer les salaires plus tôt",
+      texte:
+        "Oui, vous pouvez virer les salaires avant la date habituelle, pour toute l'équipe ou pour une personne qui le demande. Vérifiez que votre compte reste positif jusqu'à la fin du mois : demandez-moi « Mon solde prévu dans 30 jours ». Si le mois n'est pas fini, c'est un acompte : notez-le pour le retirer de la paie. Prévenez votre cabinet de paie. Je ne fais aucun virement à votre place.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^prevenir toute l equipe d un coup$/],
+    dit: {
+      titre: "Prévenir toute l'équipe",
+      texte:
+        "ALTAIR n'a pas de messagerie entre membres. Pour une consigne du jour, dites-la au point avant le service et affichez-la en cuisine. Pour un message urgent, utilisez le téléphone ou le groupe que l'équipe a déjà. Pour les horaires, publiez le planning : chacun voit le sien dans son espace.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 168.
   {
     si: [/^temps de mise en place d un service$/],

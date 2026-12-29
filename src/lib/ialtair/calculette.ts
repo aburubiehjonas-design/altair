@@ -714,6 +714,43 @@ const REGLES: readonly Regle[] = [
           };
     },
   ],
+  // « 3 500 €, c'est combien de % de 40 000 ? »
+  [
+    new RegExp(
+      `^${N}${E}? (?:c est |ca fait |ca represente |font )?(?:combien|quel(?:le)?) (?:de |en |d )?(?:%|pour ?cents?|pourcentage|part) (?:de |sur |d )${N}${E}?$|^${N}${E}? (?:sur|de) ${N}${E}? (?:c est |ca fait |ca represente )?(?:combien|quel(?:le)?) (?:de |en )?(?:%|pour ?cents?|pourcentage)$`,
+    ),
+    (m) => {
+      const [part, tout] = [lire(m[1] ?? m[3]!), lire(m[2] ?? m[4]!)];
+      if (tout.isZero()) return null;
+      return {
+        titre: "Pourcentage",
+        texte: `${dit(part.div(tout).times(100), 1)} %.`,
+        detail: [`${dit(part)} ÷ ${dit(tout)} × 100`],
+      };
+    },
+  ],
+  // « Je paie 3 500 € de loyer pour 40 000 € de ventes, c'est trop ? » : la part, puis le repère.
+  [
+    new RegExp(
+      `^(?:je |on )?(?:paie |paye |depense |ai )?${N}${E}(?: de| d)? (matieres?|marchandises?|achats?|personnel|salaires?|loyer) (?:pour|sur|avec) ${N}${E}(?: ht)?(?: de (?:ventes?|ca|chiffre(?: d affaires)?))? (?:c est |est ce que c est |est ce )?(?:trop|normal|bien|bon|correct|cher|beaucoup)(?: cher| eleve)?$`,
+    ),
+    (m) => {
+      const v = lire(m[3]!);
+      if (v.isZero()) return null;
+      const taux = dit(lire(m[1]!).div(v).times(100), 1);
+      const quoi = /^(?:marchandise|achat)/.test(m[2]!) ? "marchandises" : m[2]!;
+      const juge = jugerTaux(quoi, taux);
+      return (
+        juge && {
+          ...juge,
+          detail: [
+            `${eur(lire(m[1]!))} ÷ ${eur(v)} = ${taux} %, à compter tous les deux hors taxes et sur la même durée`,
+            ...juge.detail,
+          ],
+        }
+      );
+    },
+  ],
   // « 300 € de matière pour 1 000 € de ventes, ça fait quel ratio »
   [
     new RegExp(

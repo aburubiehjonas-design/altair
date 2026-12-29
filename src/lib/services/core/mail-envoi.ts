@@ -277,11 +277,13 @@ function masqueApresEnvoi(m: Mail): Partial<Pick<Mail, "subject" | "text">> {
   return { text: maskLinkKeys(m.text) };
 }
 
+const encoreEnFile = (id: string) => and(eq(schema.emailOutbox.id, id), eq(schema.emailOutbox.status, "en_attente"));
+
 /** Note l'e-mail refusé : nouvel essai plus tard, ou échec définitif dit à la personne concernée. */
 async function noterRefus(organizationId: string, dbx: DB, now: Date, m: Mail, e: unknown) {
   const attempts = m.attempts + 1;
   const final = attempts >= MAX_ATTEMPTS || isPermanentRefusal(e);
-  await dbx
+  const notes = await dbx
     .update(schema.emailOutbox)
     .set({
       attempts,
@@ -292,8 +294,9 @@ async function noterRefus(organizationId: string, dbx: DB, now: Date, m: Mail, e
       // Jamais renvoyé (le salarié en redemande un) : inutile de garder le code.
       ...(final && m.kind === "signature_code" ? { subject: CODE_SUBJECT, text: SCRUBBED_TEXT } : {}),
     })
-    .where(eq(schema.emailOutbox.id, m.id));
-  if (final) {
+    .where(encoreEnFile(m.id))
+    .returning({ id: schema.emailOutbox.id });
+  if (final && notes.length) {
     const { tellUndelivered } = await import("@/lib/services/core/mail-retours");
     const mail = { id: m.id, org: organizationId, kind: m.kind, to: m.toEmail, request: m.signatureRequestId };
     await dbx
@@ -379,6 +382,11 @@ async function deliverOutboxUnscoped(organizationId: string, dbx: DB = defaultDb
       // Serveur très lent : la suite attend la passe suivante, sinon la réservation expirerait et l'e-mail partirait deux fois.
       if (Date.now() > stopAt) break;
       try {
+        // Arrêté depuis la réservation (restaurant supprimé…) : il ne part plus, et un refus ne le remet pas en file (CA07-02).
+        if (!(await dbx.$count(schema.emailOutbox, encoreEnFile(m.id)))) {
+          done.add(m.id);
+          continue;
+        }
         const t = ouvrir(viaPlat);
         refusSimule(m.toEmail);
         await envoyer(t, composer(m, pieces, boites, org?.name, isPlatformOrg));
@@ -412,7 +420,7 @@ async function deliverOutboxUnscoped(organizationId: string, dbx: DB = defaultDb
         await dbx
           .update(schema.emailOutbox)
           .set({ lastError: explain(e), nextAttemptAt: reprise })
-          .where(eq(schema.emailOutbox.id, m.id));
+          .where(encoreEnFile(m.id));
         if (!isLoginRefused(e)) continue;
         // Boîte de la plateforme refusée : on n'abîme pas l'état de la boîte du restaurant ; l'exploitant voit l'attente dans sa console.
         if (viaPlat) refusee = reprise;

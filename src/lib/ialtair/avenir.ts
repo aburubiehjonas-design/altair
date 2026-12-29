@@ -9,7 +9,7 @@ const FUTUR =
 
 /** « Je vais regarder les ventes de juillet », « j'aurai besoin du CA d'octobre » : le futur ne porte pas sur le chiffre. */
 export const DEMANDE_POLIE =
-  /(?<= |^)(?:(?:vais|va|allons) (?:\w+ ){0,2}(?:voir|regarder|consulter|verifier|comparer|analyser|avoir besoin)|(?:voudrai|aimerai|souhaiterai|pourrai|pourra)(?= )|aurai besoin)/;
+  /(?<= |^)(?:(?:vais|va|allons) (?:\w+ ){0,2}(?:parler|discuter|voir|regarder|consulter|verifier|comparer|analyser|avoir besoin)|(?:voudrai|aimerai|souhaiterai|pourrai|pourra)(?= )|aurai besoin)/;
 
 /** « Quel était mon bénéfice prévu en novembre ? » : une prévision d'alors (CA15-150). */
 const AU_PASSE = /(?<= |^)(?:etait|etaient|avait|avais|avions|avaient)(?= |$)/;
