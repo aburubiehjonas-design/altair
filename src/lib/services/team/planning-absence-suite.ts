@@ -5,7 +5,7 @@ import { addDays } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { tellLeaveRemoved } from "@/lib/services/team/alertes-salarie";
+import { tellLeaveRemoved, tellPastAbsence } from "@/lib/services/team/alertes-salarie";
 import { isUuid, isoDate, PlanningError } from "@/lib/services/team/planning-commun";
 import { markAbsenceChanged, openAbsencePeriod } from "@/lib/services/team/planning";
 
@@ -105,6 +105,7 @@ export async function removeAbsenceUntil(ctx: AccessContext, id: string, untilIn
       before: { from, until, kind, part, dates },
     });
     await tellLeaveRemoved(tx, ctx, employeeId, dates);
+    await tellPastAbsence(tx, ctx, employeeId, dates);
     return { removed: dates.length };
   });
 }

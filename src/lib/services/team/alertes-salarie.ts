@@ -7,6 +7,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { jourParis } from "@/lib/format/date-heure";
+import { MOIS } from "@/lib/format/mois-saisi";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { employeesWithAccess, frDay } from "@/lib/services/team/employee-commun";
 import { addDays, mondayOf } from "@/lib/team/planning";
@@ -66,6 +67,48 @@ export async function tellPunchCorrected(tx: Tx, ctx: AccessContext, punch: { em
     bellOnly: [userId],
   });
 }
+/**
+ * Absence ajoutée, changée ou retirée sur une semaine déjà finie (tour 162) : la surveillance du planning ne regarde que la
+ * semaine en cours et les suivantes, et les heures du salarié changeaient sans un mot. Seulement si la semaine lui avait été
+ * publiée. Cloche seulement, une alerte non lue par mois, sans le motif.
+ */
+export async function tellPastAbsence(tx: Tx, ctx: AccessContext, employeeId: string, dates: readonly string[]) {
+  const thisWeek = mondayOf(jourParis());
+  const days = [...new Set(dates)].filter((d) => d < thisWeek).sort();
+  if (!days.length) return;
+  const userId = await accountToTell(tx, ctx, employeeId);
+  if (!userId) return;
+  const NT = schema.planningNotices;
+  const told = new Set(
+    (
+      await tx
+        .select({ monday: NT.weekStart })
+        .from(NT)
+        .where(
+          and(
+            eq(NT.organizationId, ctx.organizationId),
+            eq(NT.employeeId, employeeId),
+            inArray(NT.weekStart, [...new Set(days.map(mondayOf))]),
+          ),
+        )
+    ).map((x) => x.monday),
+  );
+  const kind = "absence_corrigee";
+  for (const month of new Set(days.filter((d) => told.has(mondayOf(d))).map((d) => d.slice(0, 7)))) {
+    const href = `/mon-planning/heures?mois=${month}`;
+    await settleNotifications(tx, ctx.organizationId, { kinds: [kind], href, userIds: [userId] });
+    await dispatchNotification(tx, ctx.organizationId, [userId], {
+      category: "absences",
+      kind,
+      title: `Absences corrigées par votre responsable : ${MOIS[Number(month.slice(5)) - 1]!.toLowerCase()} ${month.slice(0, 4)}`,
+      body: "Votre responsable a ajouté, changé ou retiré une absence sur un jour passé. Vérifiez vos heures, et parlez-en ensemble si elles vous paraissent fausses.",
+      href,
+      email: false,
+      bellOnly: [userId],
+    });
+  }
+}
+
 /** Début du texte, suivi des jours : relu pour y ajouter le suivant. */
 const DAYS = "Pointage ajouté ou annulé : ";
 

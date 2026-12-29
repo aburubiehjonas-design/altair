@@ -2,7 +2,8 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { tellLeaveRemoved, tellLeaveRestored } from "@/lib/services/team/alertes-salarie";
+import { answerByPlanning } from "@/lib/services/team/absence-reponse";
+import { tellLeaveRemoved, tellLeaveRestored, tellPastAbsence } from "@/lib/services/team/alertes-salarie";
 import { logged } from "@/lib/fallback";
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { allFor } from "@/lib/db/concurrency";
@@ -523,6 +524,20 @@ export async function setAbsence(
       after: { from, until, kind: input.kind, part, ...(kept.length ? { kept } : {}) },
     });
     await tellLeaveRestored(tx, ctx, e.id, days);
+    if (!opts.keepExisting) {
+      // Reposée à l'identique : rien n'a changé pour le salarié.
+      const same = (d: string) => {
+        const on = existing.filter((x) => x.date === d);
+        return on.length === 1 && on[0]!.kind === input.kind && on[0]!.part === part;
+      };
+      await tellPastAbsence(
+        tx,
+        ctx,
+        e.id,
+        days.filter((d) => !same(d)),
+      );
+      await answerByPlanning(tx, ctx, e.id, { kind: input.kind, days });
+    }
     return { kept, replaced: opts.keepExisting ? [] : replacedParts(plain, part), posted: posted.length };
   });
   // Congé payé posé sur un jour férié : compté comme un congé, le responsable en est averti (audit 360°, C02-011).
@@ -564,7 +579,12 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
   await requireEstablishment(ctx, a.est, dbx);
   await openAbsencePeriod(dbx, ctx, a.a.employeeId, a.est, { from: a.a.date, to: a.a.date });
   await dbx.transaction(async (tx) => {
-    await tx.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, id));
+    // Deux appuis en même temps : le second ne retire rien et ne prévient pas une seconde fois.
+    const gone = await tx
+      .delete(schema.planningAbsences)
+      .where(eq(schema.planningAbsences.id, id))
+      .returning({ id: schema.planningAbsences.id });
+    if (!gone.length) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
     await markAbsenceChanged(tx, ctx, a.a.employeeId, a.est, [a.a.date]);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -575,6 +595,7 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
       before: a.a,
     });
     await tellLeaveRemoved(tx, ctx, a.a.employeeId, [a.a.date]);
+    await tellPastAbsence(tx, ctx, a.a.employeeId, [a.a.date]);
   });
 }
 
@@ -859,6 +880,10 @@ export async function moveAbsences(
       employeeId,
       moves.map((m) => m.date),
     );
+    const left = to.copy ? [] : rows.map((r) => r.a.date),
+      arrived = moves.map((m) => m.date);
+    if (target) await tellPastAbsence(tx, ctx, from.a.employeeId, left);
+    await tellPastAbsence(tx, ctx, employeeId, target ? arrived : [...left, ...arrived]);
     return { moved: moves.length, replaced };
   });
 }

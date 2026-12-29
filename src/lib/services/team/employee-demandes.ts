@@ -1,4 +1,3 @@
-import { deNom } from "@/lib/format/lieu";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
@@ -21,11 +20,17 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { removedLeaveDays } from "@/lib/services/team/alertes-salarie";
-import { opensMySpace } from "@/lib/services/team/planning-notices";
-import { activeMailConfig, enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
-import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import {
+  absenceAskedMail,
+  absenceTitle,
+  type NotTold,
+  settleAbsence,
+  tellAbsenceAnswer,
+} from "@/lib/services/team/absence-reponse";
+import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { absenceRequestMail, absenceDecisionMail, keptDaysText, pointerMail } from "@/lib/mail/messages";
+import { absenceRequestMail, pointerMail } from "@/lib/mail/messages";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { contractEndedBefore } from "@/lib/team/hr";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -401,26 +406,6 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
   });
 }
 
-/** Demande traitée ou annulée : elle n'est plus « non lue » chez les responsables. */
-const settleAbsence = (
-  tx: Parameters<typeof settleNotifications>[0],
-  organizationId: string,
-  e: { firstName: string; lastName: string },
-  r: Parameters<typeof describeRequest>[0],
-) =>
-  settleNotifications(tx, organizationId, {
-    kinds: ["absence_demande"],
-    title: absenceTitle(e),
-    body: describeRequest(r),
-  });
-export const absenceAskedMail = (e: { firstName: string; lastName: string }) =>
-  pointerMail(
-    `Demande d'absence ${deNom(`${e.firstName} ${e.lastName}`)}`,
-    `${e.firstName} ${e.lastName} attend votre réponse à sa demande d'absence.`,
-  );
-export const absenceTitle = (e: { firstName: string; lastName: string }) =>
-  `Demande d'absence : ${e.firstName} ${e.lastName}`;
-
 /**
  * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
  * jour de congé ; un férié travaillé par le restaurant en est un : c'est au responsable de le dire en acceptant.
@@ -619,6 +604,10 @@ export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultD
   return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;
 }
 
+/** Demande refusée que le responsable peut encore accorder : l'absence n'est pas finie. */
+export const canStillAccept = (r: { status: string; endDate: string }) =>
+  r.status === "refusee" && r.endDate >= todayParis();
+
 /**
  * Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif.
  * Une absence déjà posée (arrêt maladie, férié…) reste : la demande ne prend que les jours libres, et `kept` dit ce qui a
@@ -631,7 +620,7 @@ export async function decideAbsenceRequest(
   note?: string | null,
   dbx: DB = defaultDb,
   opts: { holidaysOff?: boolean } = {},
-): Promise<{ kept: PostedAbsence[]; notTold: "limite" | "sans_email" | "envoi" | null }> {
+): Promise<{ kept: PostedAbsence[]; notTold: NotTold }> {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -646,10 +635,12 @@ export async function decideAbsenceRequest(
     .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
   if (!r) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.est, dbx);
-  if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
+  // Refusée puis accordée (tour 163) : le responsable change d'avis tant que l'absence n'est pas finie.
+  const from = r.r.status;
+  if (from !== "en_attente" && !(accept && canStillAccept(r.r)))
+    throw new SpaceError("Cette demande a déjà été traitée.");
   const decisionNote = note?.trim().slice(0, 500) || null;
   let kept: PostedAbsence[] = [];
-  // Réponse que le salarié n'a reçue nulle part (C16-198) : la personne qui décide l'apprend et le lui dit elle-même.
   const notTold = await dbx.transaction(async (tx) => {
     // Garde sur le statut : une annulation ou une autre décision arrivée entre-temps l'emporte, rien n'est posté au planning.
     const [done] = await tx
@@ -659,11 +650,35 @@ export async function decideAbsenceRequest(
         and(
           eq(schema.absenceRequests.id, id),
           eq(schema.absenceRequests.organizationId, ctx.organizationId),
-          eq(schema.absenceRequests.status, "en_attente"),
+          eq(schema.absenceRequests.status, from),
         ),
       )
       .returning({ id: schema.absenceRequests.id });
     if (!done) throw new SpaceError("Cette demande a déjà été traitée.");
+    if (from === "refusee") {
+      const R = schema.absenceRequests;
+      const [newer] = await tx
+        .select()
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            eq(R.employeeId, r.r.employeeId),
+            ne(R.id, id),
+            inArray(R.status, ["en_attente", "acceptee"]),
+            lte(R.startDate, r.r.endDate),
+            gte(R.endDate, r.r.startDate),
+            r.r.part === "journee" ? undefined : inArray(R.part, ["journee", r.r.part]),
+          ),
+        )
+        .limit(1);
+      if (newer)
+        throw new SpaceError(
+          newer.status === "en_attente"
+            ? `Le salarié a refait une demande pour ces jours (${describeRequest(newer)}) : répondez à celle-là.`
+            : `Une autre demande est déjà acceptée sur ces jours (${describeRequest(newer)}).`,
+        );
+    }
     // Dans la même transaction : si la suite échoue, l'absence n'est pas posée et la demande reste en attente.
     if (accept) {
       const set = await setAbsence(
@@ -700,65 +715,7 @@ export async function decideAbsenceRequest(
       after: { id, note: decisionNote, ...(accept && opts.holidaysOff ? { holidaysOff: true } : {}) },
     });
     const keptDays = new Set(kept.map((k) => k.date)).size;
-    const cfg = await teamMailConfig(ctx.organizationId, tx);
-    const [e] = await tx
-      .select({
-        email: schema.employees.email,
-        firstName: schema.employees.firstName,
-        lastName: schema.employees.lastName,
-        userId: schema.employees.userId,
-      })
-      .from(schema.employees)
-      .where(eq(schema.employees.id, r.r.employeeId));
-    if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
-    // Sa propre demande : la réponse vient de lui (C16-313).
-    if (e?.userId === ctx.userId) return null;
-    if (e?.userId && (await opensMySpace(tx, ctx.organizationId, r.r.employeeId))) {
-      // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
-      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
-        category: "absences",
-        kind: "absence_reponse",
-        title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
-        body: `${describeRequest(r.r)}${keptDays ? ` · ${keptDaysText(keptDays)}` : ""}${decisionNote ? ` · ${decisionNote}` : ""}`,
-        // Absences de Mon espace : « /moi/profil » renvoyait un compte « Mon planning » à son planning, sans la réponse.
-        href: "/mon-planning/absences",
-        email: ({ cfg: c }) =>
-          absenceDecisionMail({
-            firstName: e.firstName,
-            what: describeRequest(r.r),
-            accepted: accept,
-            note: decisionNote,
-            keptDays,
-            link: `${c.appUrl}/mon-planning/absences`,
-            sender: c.senderName,
-          }),
-      });
-      // Rien de parti : alertes d'absence coupées par le salarié lui-même, pas d'e-mail à l'adresse de sa fiche malgré son choix.
-      return null;
-    }
-    if (!e?.email) return "sans_email" as const;
-    const queued =
-      !!cfg &&
-      (await enqueueMail(
-        tx,
-        ctx.organizationId,
-        {
-          kind: "absence_reponse",
-          to: e.email,
-          ...absenceDecisionMail({
-            firstName: e.firstName,
-            what: describeRequest(r.r),
-            accepted: accept,
-            note: decisionNote,
-            keptDays,
-            link: null,
-            sender: cfg.senderName,
-          }),
-        },
-        cfg,
-      ));
-    if (queued) return null;
-    return (await mailLimitReached(ctx.organizationId, tx)) ? ("limite" as const) : ("envoi" as const);
+    return tellAbsenceAnswer(tx, ctx, r.r, { accept, note: decisionNote, keptDays });
   });
   return { kept, notTold };
 }
