@@ -1,7 +1,7 @@
 /**
  * Rappels de pannes et d'entretien (audit 360°, chantier 06, tour 5) : panne bloquante, panne que personne n'a prise en
  * charge, panne qui dure, devis à valider, facture attendue après une réparation, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
- * Les pannes d'un équipement archivé ne sont plus rappelées.
+ * Les pannes d'un équipement archivé ne sont plus rappelées ; la facture d'une réparation déjà faite, si.
  */
 import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { chacun } from "@/lib/ops/chacun";
@@ -127,8 +127,8 @@ async function remindersOf(
               eq(Q.establishmentId, establishmentId),
               eq(Q.status, "valide"),
               eq(P.status, "resolu"),
+              // Machine remplacée depuis : la réparation faite se paie quand même (C06-385).
               lte(P.resolvedAt, repairedBefore),
-              isNull(E.archivedAt),
               costAwaited,
             ),
           )

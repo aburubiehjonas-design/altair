@@ -95,6 +95,7 @@
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
 - [x] v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
+- [x] v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).
 - [x] v0.3166.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 141 à 143. Défibrillateur retiré sans rappel (C06-339), date d'un rapport corrigée sans perte ni doublon (C06-340, C06-341), restaurant sans gaz ou sans hotte (C06-342, C06-343).
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
@@ -595,8 +596,8 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 131 et 132 (v0.3275.0) : un lien vers un restaurant hors de ses accès le dit (C07-201) ; rôles limités, création et suppression d'un restaurant vérifiés en base
 - [x] Audit 360°, chantier 07, Réglages, tours 133 et 134 (v0.3283) : rappel HACCP perdu après 4 h (C07-202), planning envoyé la nuit aux salariés sans accès (C07-203), chaque case de « Mes notifications » essayée.
 - [x] Audit 360°, chantier 07, Réglages, tours 135 et 136 (v0.3297) : premiers réglages d'un nouveau restaurant puis changement, heures de relevé expliquées (C07-204, C07-205), nom du compte qui suit la société (C07-206), motif de plage (C07-207), Paramètres HACCP complets (C07-208).
-- [x] Audit 360°, chantier 07, Réglages, tours 135 et 136 (v0.21800) : premiers réglages d'un nouveau restaurant puis changement, heures de relevé expliquées (C07-204, C07-205), nom du compte qui suit la société (C07-206), motif de plage (C07-207), Paramètres HACCP complets (C07-208).
 - [x] Audit 360°, chantier 07, Réglages, tours 137 et 138 (v0.3299) : comptes débranchés, expirés ou rebranchés sur un autre : publications, avis de paiement, biens, coefficient de charges, caisse, états affichés (C07-209 à C07-217).
+- [x] Audit 360°, chantier 07, Réglages, tours 139 et 140 (v0.3305) : aucun envoi ancien ou en masse après un réglage rallumé, un import ou une reconnexion : avis Google, avis de paiement, newsletter (C07-218 à C07-222).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

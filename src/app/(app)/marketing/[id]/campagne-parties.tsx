@@ -47,7 +47,7 @@ export function Remise({
           .join(" · ")}
       >
         {stopped &&
-          "La boîte Gmail d'envoi ne répond plus : reliez-la dans Réglages › Connexions dans les 7 jours après l'envoi, sinon ces e-mails ne partiront pas. "}
+          "La boîte Gmail d'envoi ne répond plus : reliez-la dans Réglages › Connexions. Après 2 jours d'attente, rien ne part plus tout seul : vous aurez 7 jours après l'envoi pour renvoyer ces e-mails ici. "}
         {delivery.pending > 0 && !stopped && "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. "}
         {delivery.failed > 0 &&
           "Le détail est dans « Derniers e-mails » (Réglages › Connexions › Boîte Gmail d'envoi)."}
