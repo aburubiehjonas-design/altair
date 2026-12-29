@@ -173,6 +173,7 @@ export default async function ExpiryPage({
                   </Label>
                   <ProductPicker
                     id="x-item"
+                    unitName="unit"
                     items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))}
                     required
                   />

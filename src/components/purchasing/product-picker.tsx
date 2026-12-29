@@ -17,6 +17,7 @@ export function ProductPicker({
   id,
   label,
   name = "itemId",
+  unitName,
   items,
   value,
   onChange,
@@ -28,6 +29,8 @@ export function ProductPicker({
   label?: string;
   /** Vide : champ hors du formulaire (liste « Ajouter un produit »). */
   name?: string;
+  /** Envoie aussi l'unité affichée du produit choisi, sous ce nom. */
+  unitName?: string;
   items: readonly { id: string; name: string; unit?: string }[];
   value?: string;
   onChange?: (id: string) => void;
@@ -90,6 +93,9 @@ export function ProductPicker({
             if (q.trim() && hits.length === 1) choose(hits[0]!.id);
           }}
         />
+      )}
+      {unitName && (
+        <input type="hidden" name={unitName} value={items.find((i) => i.id === selected)?.unit ?? ""} readOnly />
       )}
       <Select
         ref={select}

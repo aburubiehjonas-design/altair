@@ -15,6 +15,7 @@ import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { motifSaisi } from "@/lib/format/motif";
 import { isoDate, LOSS_REASONS, optText, today, ProductError, isUuid } from "@/lib/services/purchasing/products-commun";
+import { uniteChangeeUnchecked } from "@/lib/services/purchasing/stock-commun";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 
@@ -77,6 +78,12 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   const beyondStock = known && known.lt(quantity) ? { known, quantity, unit: item.unit } : null;
   const countedOn = await countCovering(ctx, data.establishmentId, data.lossDate, dbx);
   return dbx.transaction(async (tx) => {
+    const moved = await uniteChangeeUnchecked(tx, ctx.organizationId, new Map([[item.id, item.unit]]));
+    if (moved)
+      throw new ProductError(
+        `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${item.unit} : déclarez de nouveau cette perte.`,
+        { code: "conflit" },
+      );
     const [row] = await tx
       .insert(schema.stockLosses)
       .values({
