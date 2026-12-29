@@ -1,0 +1,368 @@
+/**
+ * Les questions graves (tour 238) : droit du travail, vol, arnaque, alarme. Quatre-vingts questions essayées, une vingtaine
+ * recevaient un guide sans rapport ou une réponse écrite pour l'autre côté : « j'ai été viré par SMS » parlait de newsletter,
+ * « mon patron veut que je démissionne » expliquait comment démissionner. Lues avant toutes les autres réponses.
+ * Les urgences vitales restent dans `urgence.ts`. Textes comparés : `searchKey` retire l's final des mots de plus de 3 lettres.
+ */
+import type { Answer } from "./index";
+
+const STAFF =
+  / (?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|apprenti|extra) /;
+const BOSS = / (?:patron|patronne|chef|cheffe|responsable|employeur|gerant|gerante|directeur|directrice|on) /;
+
+/** « Virer l'argent à mon salarié » : un paiement, pas un renvoi. */
+export const PAYS_BY_TRANSFER =
+  / virer (?:de l |l |le |la |un |une |son |sa |leur )?(?:argent|salaire|paie|acompte|avance|prime|somme|indemnite) /;
+
+/** Nouveautés 0.3400 à 0.3417 : questions simples, rangées ici pour ne pas alourdir `index.ts` (tour 240). */
+const NOUVEAUTES: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) =>
+      / code postal /.test(asked) &&
+      / (?:refuse\w*|marche|accepte|faux|fau|erreur|incomplet|etranger|belgique|suisse|passe) /.test(asked),
+    text: "En France, un code postal a 5 chiffres : il manque souvent le 0 du début, comme 01000. Une adresse à l'étranger ? Écrivez la lettre du pays devant, par exemple B-1050 pour la Belgique ou CH-1200 pour la Suisse.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / report\w* /.test(asked) &&
+      / (?:heure|automatique|pointage) /.test(asked) &&
+      / (?:pas|attend|toujour|retard) /.test(asked) &&
+      !/ avi /.test(asked),
+    gerant: true,
+    text: "Le report automatique attend la fin du service de nuit et le départ des personnes encore au travail. Un départ oublié ? Il attend quatre heures, puis passe pour les autres. Pressé ? Touchez « Reporter les heures pointées ».",
+    guide: "reporter-les-heures-pointees",
+  },
+];
+
+/** Du côté du responsable. */
+export const GRAVES: readonly Answer[] = [
+  ...NOUVEAUTES,
+  {
+    words: [],
+    when: (asked) =>
+      / dimanche /.test(asked) &&
+      / (?:paye|payer|paie|majore|majoration|double|prime) /.test(asked) &&
+      !/ (?:client|facture|fournisseur) /.test(asked),
+    unless: ["férié", "fermé"],
+    text: "Dans un restaurant, la loi n'oblige pas à payer plus le dimanche. Regardez le contrat ou un accord écrit : s'il prévoit une majoration, elle est due. Les heures en trop de la semaine, elles, se paient toujours plus cher.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      STAFF.test(asked) &&
+      / (?:triste|pleure|deprime\w*|va mal|ne va pas bien|mal etre|craque|epuise|epuisee) /.test(asked),
+    gerant: true,
+    text: "Prenez cinq minutes avec cette personne, au calme, et écoutez sans juger. Proposez une visite à la médecine du travail et allégez son service. Des idées noires ? Le 3114, gratuit, jour et nuit. Danger immédiat : le 15.",
+    guide: "suivre-les-visites-medicales",
+  },
+  {
+    words: [],
+    when: (asked) => / (?:ecrire a|contacter|joindre|appeler|numero d) altair $/.test(asked),
+    text: "Ouvrez la page Assistance, à l'adresse altair.paris/assistance : l'e-mail et le téléphone y sont, et le message est déjà commencé. Donnez le nom du restaurant, la page concernée et, si possible, une capture d'écran.",
+    guide: "demander-de-laide",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      STAFF.test(asked) &&
+      / (?:touchee?|embrassee?|geste deplace\w*|main baladeuse\w*) /.test(asked) &&
+      / par | dit /.test(asked),
+    gerant: true,
+    text: "Écoutez la personne, notez les faits et les dates, et ne la laissez plus seule avec celle qu'elle met en cause. Vous devez faire une enquête. Ne sanctionnez jamais la personne qui a parlé. En danger, appelez le 17.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      STAFF.test(asked) &&
+      / (?:vole|volent|volait|a vole|voleur|voleuse) /.test(asked) &&
+      !/ (?:par|a ete) /.test(asked),
+    gerant: true,
+    text: "N'accusez personne sans preuve et ne fouillez personne. Notez la date, la somme et les témoins, et gardez les images. Vous pouvez porter plainte à la police ou à la gendarmerie. Avant toute sanction, demandez conseil à un avocat.",
+    guide: "savoir-qui-a-fait-un-changement",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:refuse\w*|veu\w* pas) (?:de )?(?:payer|regler) /.test(asked) &&
+      !/ facture /.test(asked),
+    gerant: true,
+    text: "Restez calme et demandez pourquoi : une erreur sur l'addition se corrige. Sinon, notez son nom s'il le donne, sans le retenir de force. Manger sans vouloir payer est un délit : appelez le 17, puis portez plainte.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:controleur|inspecteur|inspection|hygiene|prefecture|mairie|police) /.test(asked) &&
+      / (?:fermer|ferme) (?:mon|le) (?:restaurant|resto|etablissement) /.test(asked),
+    gerant: true,
+    text: "Demandez ce qui ne va pas et notez tout. Corrigez devant lui ce qui peut l'être : jeter, nettoyer, réparer. Une fermeture se fait par un écrit de la préfecture : il dit quoi corriger pour rouvrir. Voyez vite un avocat.",
+    guide: "traiter-une-action-corrective",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:peu\w*|arrive|arrivon) (?:plu|pas)(?: a)? (?:payer|verser) /.test(asked) &&
+      / (?:salaire|paie|equipe|salarie) /.test(asked),
+    gerant: true,
+    text: "Appelez votre comptable aujourd'hui, avant la date de paie, et parlez-en à l'équipe. Si la caisse ne suffit plus à payer ce qui est dû, la loi donne 45 jours pour le dire au tribunal : une garantie peut payer les salaires.",
+    guide: "suivre-la-tresorerie",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / verre /.test(asked) &&
+      / (?:casse|cassee|brise|eclat) /.test(asked) &&
+      / (?:glace|glacon|buffet|plat|bac) /.test(asked),
+    gerant: true,
+    text: "Jetez tout le contenu du bac, même si vous ne voyez pas d'éclat. Videz, faites fondre le reste à l'eau chaude, nettoyez et essuyez avec du papier jetable. Déjà servi ? Reprenez les verres et prévenez les clients.",
+    guide: "declarer-une-perte",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:pirat\w*|hack\w*) .*(?:compte|altair|mot de passe) /.test(asked) ||
+      / (?:quelqu un|inconnu|autre) .*(?:connecte\w*|entre\w*) .*(?:mon|notre) compte /.test(asked),
+    unless: ["instagram", "facebook", "google", "banque", "tiktok"],
+    text: "Changez d'abord votre mot de passe. Ouvrez ensuite « Appareils connectés » dans votre compte : déconnectez ceux que vous ne reconnaissez pas. Prévenez aussi votre restaurant. Un doute reste ? Écrivez à ALTAIR.",
+    guide: "deconnecter-un-appareil-perdu",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:fau|fausse|bizarre|suspect|louche|arnaque) (?:.* )?(?:sms|texto) | (?:sms|texto) (?:.* )?(?:fau|bizarre|suspect|louche|arnaque|amende|coli) /.test(
+        asked,
+      ),
+    text: "Ne touchez pas le lien et ne répondez pas. Transférez le message au 33700, gratuit, puis effacez-le. Un doute ? Ouvrez vous-même le vrai site. Vous avez donné votre carte ? Appelez votre banque tout de suite.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / fournisseur /.test(asked) &&
+      / (?:iban|rib|compte bancaire|coordonnee bancaire) /.test(asked) &&
+      !/ (?:changer|je change|modifier|ou|comment|saisir|ajouter) /.test(asked) &&
+      / (?:change|nouveau|nouvel|modifie) /.test(asked),
+    gerant: true,
+    text: "Attention, c'est une arnaque courante. Avant de payer, appelez le fournisseur au numéro que vous connaissez déjà, jamais celui du mail. Il confirme ? Changez alors l'IBAN sur sa fiche. Sinon, ne payez rien.",
+    guide: "changer-la-fiche-dun-fournisseur",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:escroc|escroquerie|arnaque|arnaqueur|fau fournisseur|fau rib|fau iban) /.test(asked) &&
+      / (?:virement|paye|payer|argent|envoye|verse) /.test(asked),
+    text: "Appelez votre banque maintenant et demandez le rappel du virement : chaque heure compte. Gardez les mails et les papiers, puis portez plainte. Le site 17cyber.gouv.fr vous aide, gratuitement, jour et nuit.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:alarme|alerte) /.test(asked) &&
+      / (?:incendie|feu|fumee) /.test(asked) &&
+      / (?:sonne|sonnent|declenche\w*|hurle) /.test(asked),
+    unless: ["pas", "jamais", "essai", "test", "exercice"],
+    text: "Faites sortir tout le monde, sans ascenseur, et vérifiez les toilettes et les réserves si c'est sans danger. Feu ou fumée ? Appelez le 18 ou le 112. Fausse alerte ? Cherchez la cause avant de couper, puis notez-la au registre.",
+    guide: "tenir-le-registre-de-securite",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:licencier|virer|renvoyer) /.test(asked) &&
+      !PAYS_BY_TRANSFER.test(asked) &&
+      / (?:malade|maladie|en arret|arret de travail) /.test(asked),
+    gerant: true,
+    text: "Jamais parce que la personne est malade : le renvoi serait annulé. Après un accident du travail, la protection est encore plus forte. Son absence désorganise tout le restaurant ? Voyez un avocat avant toute lettre.",
+    guide: "trouver-un-remplacant",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:police|gendarme|gendarmerie|policier) /.test(asked) &&
+      / (?:camera|image|video|videosurveillance) /.test(asked),
+    gerant: true,
+    text: "ALTAIR ne gère pas les caméras. Pour une enquête, la police peut demander les images : lisez sa demande écrite, notez le nom et la date, gardez-en une copie. Ne les donnez à personne d'autre, même à un client.",
+  },
+  {
+    words: [],
+    // « Contrats sans papier pour mes salariés », c'est le zéro papier : la règle ne vaut que si la personne EST sans papiers.
+    when: (asked) =>
+      (/ (?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|apprenti|extra|etranger|personne|quelqu un) (?:etranger |etrangere )?(?:qui )?(?:est |sont |a |n a )?(?:san|pas de) papier /.test(
+        asked,
+      ) ||
+        (STAFF.test(asked) && / (?:est|sont) (?:un |une )?san papier /.test(asked))) &&
+      !/ (?:contrat|fiche|paie|bulletin|planning|emargement|facture|pointage|pointeuse|signature|signer|releve|registre|document|conge|commande|badge|zero|gestion|gerer) /.test(
+        asked,
+      ),
+    gerant: true,
+    text: "Il est interdit d'employer une personne étrangère sans titre qui permet de travailler. Avant l'embauche, demandez à la préfecture de vérifier le titre, au moins 2 jours ouvrables avant. Déjà dans l'équipe ? Voyez vite un avocat.",
+    guide: "suivre-un-titre-de-sejour",
+  },
+];
+
+/** Du côté du salarié : jamais seulement « parlez à votre responsable » quand c'est lui le problème. */
+export const MES_GRAVES: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) =>
+      / (?:il|elle|patron|patronne|chef|cheffe|responsable|gerant|gerante|directeur|directrice|collegue|cuisinier|serveur|serveuse|client|cliente|quelqu un|on) (?:.* )?(?:me|m|m a|m ont) (?:deja |encore |toujour |souvent )?(?:touche|touchee|embrasse|embrassee|caresse|caressee|pelote|pelotee|frappe|frappee|gifle|giflee|tape|tapee|cogne|cognee)(?: (?!un mot|deux mot|dan l oeil|un message|mon|le salaire)| $)/.test(
+        asked,
+      ),
+    text: "Ce n'est pas votre faute, et c'est interdit. En danger, appelez le 17, ou écrivez au 114 sans parler. Notez le jour, l'heure et les témoins. Le 116 006 vous écoute gratuitement. La médecine et l'inspection du travail vous aident aussi.",
+  },
+  {
+    words: [],
+    when: (asked) => / dernier jour /.test(asked) && / (?:minuit|pointer|pointe|nuit) /.test(asked),
+    text: "Oui : votre accès reste ouvert jusqu'au lendemain midi. Pointez votre départ comme d'habitude, même après minuit. Avant de partir, téléchargez vos fiches de paie et vos documents.",
+    guide: "telecharger-mes-donnees",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:conge|vacance) /.test(asked) &&
+      // « Avant de partir en vacances » n'est pas quitter le restaurant.
+      !/ (?:par|part|partir|depart) (?:en|pour) /.test(asked) &&
+      ((/ (?:pas pri\w*|reste|restant|non pri) /.test(asked) &&
+        / (?:quitte\w*|fin de contrat|fin de mon contrat|demission\w*|dernier jour) /.test(asked)) ||
+        (/ (?:pas pri\w*|non pri) /.test(asked) && / (?:par|part|partir|depart) /.test(asked))),
+    text: "Les congés acquis et non pris sont payés avec votre dernier salaire. Regardez la ligne sur votre dernière fiche de paie. Elle manque ? Demandez-la à votre responsable par écrit.",
+    guide: "trouver-ma-fiche-de-paie",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:notification|alerte|sonnerie) /.test(asked) &&
+      / (?:plu|pas|moin) /.test(asked) &&
+      / (?:arret|conge maternite|longue absence) /.test(asked),
+    text: "C'est voulu : pendant une longue absence, le planning publié arrive sans sonnerie ni e-mail. Vous le retrouvez dans la cloche. Un planning à signer attend votre retour.",
+    guide: "voir-mon-planning",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      (/ (?:jamai|depui) /.test(asked) || !/ on /.test(asked)) &&
+      BOSS.test(asked) &&
+      (/ (?:me|m a|m ont) (?:pas|jamai|plu) (?:paye|paie|paient) /.test(asked) ||
+        / (?:me|m) (?:paye|paie|paient) (?:pas|plu|jamai) /.test(asked)),
+    unless: ["heures", "heure", "acompte", "transport", "repas", "quand"],
+    text: "Demandez votre salaire par écrit, avec la date et la somme, et gardez une copie. Un salaire se paie chaque mois. Rien ne vient ? L'inspection du travail répond gratuitement, et les prud'hommes peuvent le faire payer vite.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) => / (?:au (?:noir|black)|pas declare|pas declaree|san me declarer) /.test(asked),
+    text: "Refusez : vous devez être déclaré avant le premier jour. Sinon, vous perdez le chômage, la retraite et une protection en cas d'accident. L'amende est pour l'employeur. Notez vos heures ; l'inspection du travail vous aide.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:1[2-9]|douze|treize|quatorze|quinze|seize) ?h(?:eure)? (?:par|dan la|chaque|de travail|d affilee|a la) ?/.test(
+        asked,
+      ) &&
+      // « Je commence à 12h chaque jour » : une heure de la journée, pas une durée.
+      !/ (?:a|ver|avant|apre|jusqu a|commence|debute|embauche|fini|termine|arrive|service de|service du|pause de) (?:1[2-9]|douze|treize|quatorze|quinze|seize) ?h/.test(
+        asked,
+      ),
+    unless: ["semaine", "mois", "repos", "férié"],
+    text: "C'est trop. Dans un restaurant, une journée ne dépasse pas 10 à 12 heures selon le poste, et il faut 11 heures de repos avant le lendemain. Notez vos heures. Rien ne change ? L'inspection du travail répond gratuitement.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:chef|patron|patronne|responsable|cheffe) /.test(asked) &&
+      / (?:boi\w*|bu|ivre|saoul|soul|alcool|drogue\w*|bourre) /.test(asked) &&
+      !/ (?:eau|cafe|the) /.test(asked),
+    text: "Restez loin de lui près des couteaux, du feu et de la friteuse. Quelqu'un est en danger ou va mal ? Appelez le 15 ou le 17. Sinon, prévenez un autre responsable ou la médecine du travail, en privé, avec le jour et l'heure.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:vire|viree|licencie|licenciee|renvoye|renvoyee) (?:par|avec) (?:sms|texto|message|mail|whatsapp|telephone) /.test(
+        asked,
+      ),
+    text: "Un renvoi se fait par lettre, après un entretien. Gardez le message et ne signez rien. Écrivez que vous restez disponible pour travailler. Vous avez 12 mois pour aller aux prud'hommes. L'inspection du travail vous renseigne.",
+    guide: "telecharger-mes-donnees",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      BOSS.test(asked) &&
+      / (?:veu\w*|force|forcent|oblige|obligent|pousse|poussent|demande|demandent) /.test(asked) &&
+      / demission\w* /.test(asked) &&
+      !(
+        / ma demission /.test(asked) &&
+        / (?:lettre|ecrit|preavi|date|papier) /.test(asked) &&
+        !/ (?:force|forcent|oblige|obligent|pousse|poussent) /.test(asked)
+      ),
+    text: "Personne ne peut vous obliger à démissionner. Ne signez rien : en général, une démission fait perdre le droit au chômage. Notez ce qu'on vous dit et gardez les messages. L'inspection du travail vous renseigne gratuitement.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      BOSS.test(asked) &&
+      / (?:garde|gardent|rend|rendent|confisque) /.test(asked) &&
+      / (?:mes|mon|ma) (?:papier|passeport|carte d identite|titre de sejour) /.test(asked),
+    text: "Vos papiers sont à vous : votre employeur peut en faire une copie, jamais garder l'original. Demandez-les par écrit. Il refuse ? Appelez l'inspection du travail, ou allez à la police.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / pourboire /.test(asked) &&
+      BOSS.test(asked) &&
+      / (?:garde|gardent|prend|prennent|vole|rend|donne|recupere) /.test(asked),
+    text: "Les pourboires sont pour l'équipe qui sert les clients : l'employeur ne peut rien garder pour lui. Demandez comment ils sont partagés. Rien ne change ? L'inspection du travail répond gratuitement.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:malade|arret maladie|en arret|fievre) /.test(asked) &&
+      BOSS.test(asked) &&
+      / (?:veu\w*|oblige|force|demande) .*(?:vien\w*|venir|revien\w*|revenir|travaille|travailler|reprenne|reprendre) /.test(
+        asked,
+      ),
+    text: "Voyez un médecin : lui seul décide. Avec un arrêt de travail, vous ne devez pas travailler et personne ne peut vous y obliger. Envoyez l'arrêt sous 48 heures. En cuisine, être malade peut aussi rendre les clients malades.",
+    guide: "envoyer-mon-arret-maladie",
+  },
+  {
+    words: ["prud'hommes", "prudhommes", "prud'homme"],
+    unless: ["reçu", "convocation"],
+    text: "C'est gratuit et l'avocat n'est pas obligatoire. Vous avez 12 mois après un renvoi, 3 ans pour un salaire. Rassemblez contrat, fiches de paie, plannings et messages. Commencez par l'inspection du travail : elle vous guide.",
+    guide: "telecharger-mes-donnees",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:j ai|ai|toujour) mal (?:au|a la|a l|aux) (?:bra|dos|epaule|poignet|main|genou|jambe|pied|coude|cou)\w* /.test(
+        asked,
+      ) && / (?:depui|toujour|tout le temp|chaque jour|tou le jour) /.test(asked),
+    unless: ["chute", "tombé", "tombée", "accident", "coup", "choc", "glissé", "glissade"],
+    text: "Voyez votre médecin et dites-lui votre métier : un mal qui dure peut être reconnu comme maladie du travail. Demandez aussi une visite à la médecine du travail (numéro dans « Affichage du restaurant »), qui peut adapter le poste.",
+    guide: "lire-laffichage-du-restaurant",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      BOSS.test(asked) &&
+      / (?:li|lit|lire|lisent|voi|voit|fouille|regarde) (?:dan )?(?:mes|mon) (?:message|sms|telephone|mail|whatsapp) /.test(
+        asked,
+      ),
+    text: "ALTAIR ne montre à votre responsable que vos demandes, vos papiers envoyés et vos heures. Vos messages personnels et votre téléphone sont privés : il n'a pas le droit de les ouvrir. Un doute ? L'inspection du travail vous renseigne.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / vole /.test(asked) &&
+      / (?:mon|ma|mes) (?:telephone|portable|sac|argent|affaire|manteau|portefeuille) /.test(asked),
+    text: "Prévenez votre responsable et portez plainte à la police ou à la gendarmerie. Téléphone volé ? Faites bloquer la ligne par votre opérateur, puis déconnectez ce téléphone d'ALTAIR et changez votre mot de passe.",
+    guide: "deconnecter-mon-telephone-perdu",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / enceinte /.test(asked) && / (?:lourd\w*|porte|porter|charge|debout|nuit|fatigue\w*) /.test(asked),
+    text: "Dites-le à votre responsable : votre poste peut être adapté, sans perte de salaire. Demandez une visite à la médecine du travail, elle peut l'imposer. Douleurs ou saignements ? Arrêtez-vous et appelez le 15.",
+    guide: "envoyer-un-papier-a-mon-responsable",
+  },
+];

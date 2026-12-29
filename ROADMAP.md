@@ -3,6 +3,7 @@
 **29/12/2026 (v0.3441.0)** : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 
 **29/12/2026 (v0.3431.0)** : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
+v0.3442.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 
 **29/12/2026 (v0.3419.0)** : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
