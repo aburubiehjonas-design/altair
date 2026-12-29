@@ -106,18 +106,21 @@ export async function listCoolingMethods(
 ) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  return dbx
-    .select({ method: M, equipmentName: schema.equipment.name })
-    .from(M)
-    .leftJoin(schema.equipment, eq(schema.equipment.id, M.equipmentId))
-    .where(
-      and(
-        eq(M.organizationId, ctx.organizationId),
-        eq(M.establishmentId, establishmentId),
-        opts.includeArchived ? undefined : isNull(M.archivedAt),
-      ),
-    )
-    .orderBy(asc(M.position), asc(M.name));
+  return (
+    dbx
+      .select({ method: M, equipmentName: schema.equipment.name })
+      .from(M)
+      .leftJoin(schema.equipment, eq(schema.equipment.id, M.equipmentId))
+      .where(
+        and(
+          eq(M.organizationId, ctx.organizationId),
+          eq(M.establishmentId, establishmentId),
+          opts.includeArchived ? undefined : isNull(M.archivedAt),
+        ),
+      )
+      // Deux méthodes du même nom : toujours la plus ancienne d'abord, sinon un plan signé passait « à revalider » (C12-370).
+      .orderBy(asc(M.position), asc(M.name), asc(M.createdAt), asc(M.id))
+  );
 }
 
 /** Crée ou modifie une méthode (réglage, pas un registre : modifiable, chaque changement est tracé). */

@@ -5,6 +5,7 @@ import { populateDemoOrganization } from "@/lib/demo/build";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import { todayParis } from "@/lib/web/scope";
 import {
+  changees,
   copierRestaurant,
   fichesDuRestaurant,
   lecturesDunRestaurant,
@@ -29,6 +30,8 @@ const TOUTE_LA_SOCIETE: Record<string, string> = {
   "team/planning-semaine.ts getWeek": "salariés des autres restaurants que l'on peut prêter",
   "team/planning-semaine.ts fullWeek": "salariés des autres restaurants que l'on peut prêter",
   "team/planning-validation.ts weekPerformance": "salariés des autres restaurants que l'on peut prêter",
+  "team/planning-semaine-lectures.ts lireSemaine":
+    "services de toute l'équipe au bord de la semaine (repos entre deux restaurants), triés ensuite par salarié",
   "team/planning-notices.ts loadWeek":
     "absences de toute l'équipe, un salarié prêté compris ; seules celles des présents sont lues",
 };
@@ -64,11 +67,10 @@ it("un second restaurant ne change aucune lecture du premier (C12-369)", async (
   const lectures = lecturesDunRestaurant();
   const avant = await toutLire(dbx, lieu, lectures);
   const rates = await copierRestaurant(pool, lieu.est.id);
-  const apres = await toutLire(dbx, lieu, lectures);
+  const differentes = await changees(dbx, lieu, lectures, avant);
 
-  const changees = [...avant.keys()].filter((k) => avant.get(k) !== apres.get(k));
   // Celles-ci doivent changer : sinon le second restaurant n'est pas vu, et l'essai ne prouverait rien.
-  expect(changees.sort()).toEqual(Object.keys(TOUTE_LA_SOCIETE).sort());
+  expect(differentes).toEqual(Object.keys(TOUTE_LA_SOCIETE).sort());
   // L'essai garde sa portée : presque toutes les tables remplies et copiées, la plupart des lectures avec une réponse.
   expect(vides).toEqual([]);
   expect(rates).toEqual([]);

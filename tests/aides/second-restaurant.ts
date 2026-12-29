@@ -8,6 +8,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import type pg from "pg";
 import ts from "typescript";
+import { sql } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import type { DB } from "@/lib/db/pool";
@@ -25,7 +26,8 @@ type Schema = {
   regles: Map<string, string>;
 };
 const lire = async (c: pg.Client | pg.PoolClient, q: string, p: unknown[] = []) =>
-  (await c.query(q, p)).rows as Record<string, never>[] as unknown as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- colonnes lues dans le catalogue de la base
+  (await c.query(q, p)).rows as Record<string, any>[];
 
 async function lireSchema(c: pg.PoolClient): Promise<Schema> {
   const colonnes: Record<string, Colonne[]> = {};
@@ -142,6 +144,8 @@ function valeur(s: Schema, t: string, x: Colonne, jour: string): unknown {
   if (x.t === "jsonb") return /s$|snapshot/.test(x.c) ? "[]" : "{}";
   if (x.t === "uuid") return crypto.randomUUID();
   if (x.t.startsWith("_")) return [];
+  // Une heure qu'aucun shift de la démonstration n'a : deux lignes à égalité sortiraient dans un ordre variable.
+  if (x.c === "start_time") return "09:07";
   if (/(^|_)time$|^time_(from|to)$|^(actual|resume)_(start|end)$/.test(x.c)) return "10:00";
   if (/^month(_|$)|(^|_)period$/.test(x.c)) return jour.slice(0, 7);
   return "x";
@@ -195,6 +199,7 @@ async function remplir(c: pg.PoolClient, s: Schema, org: string, est: string, jo
     return parents.get(t)!;
   };
   const vides = new Set(cibles);
+  const rangs = new Map<string, number>();
   for (let tour = 0; tour < 2; tour++)
     for (const t of cibles) {
       const cols = s.colonnes[t]!.filter((x) => !x.calcule);
@@ -203,11 +208,12 @@ async function remplir(c: pg.PoolClient, s: Schema, org: string, est: string, jo
         {},
         ...etats.flatMap((x) => s.permises.get(`${t}.${x.c}`)!.map((v) => ({ [x.c]: v }))),
       ];
-      let rang = 0;
+      let rang = rangs.get(t) ?? 0;
       for (const plein of [true, false])
         for (const force of essais) {
           // Une date et une heure d'enregistrement par ligne : l'ordre des listes ne dépend pas du hasard.
-          const quand = addDays(jour, -(rang++ % 20));
+          const quand = addDays(jour, -(rang++ % 59));
+          rangs.set(t, rang);
           const ligne = new Map<string, unknown>();
           for (const x of cols) {
             const lien = s.liens.find((k) => k.t === t && k.c === x.c && k.rc === "id");
@@ -220,7 +226,8 @@ async function remplir(c: pg.PoolClient, s: Schema, org: string, est: string, jo
             if (force[x.c] === undefined && exacte !== undefined)
               ligne.set(x.c, typeof exacte === "function" ? exacte(quand) : exacte);
             else if (x.c === "id") ligne.set(x.c, x.t === "uuid" ? crypto.randomUUID() : undefined);
-            else if (x.c === "created_at") ligne.set(x.c, new Date(Date.parse(`${jour}T06:00:00Z`) + rang));
+            else if (x.c === "created_at" || (x.defaut && x.t === "timestamptz"))
+              ligne.set(x.c, new Date(Date.parse(`${jour}T06:00:00Z`) + rang));
             else if (x.c === "organization_id") ligne.set(x.c, org);
             else if (x.c === "establishment_id") ligne.set(x.c, est);
             else if (force[x.c] !== undefined) ligne.set(x.c, force[x.c]);
@@ -486,19 +493,53 @@ function comparable(v: unknown): string {
   return brut === undefined ? "rien" : JSON.stringify(trier(JSON.parse(brut)));
 }
 
+/** Façons de lire la base : tables ou index, et trois manières de les réunir. L'ordre de deux lignes à égalité en dépend. */
+const CHEMINS = ["indexscan", "bitmapscan", "hashjoin", "mergejoin", "nestloop"];
+const FACONS = [
+  ["hashjoin", "mergejoin"],
+  ["indexscan", "bitmapscan", "nestloop", "mergejoin"],
+  ["nestloop", "mergejoin"],
+  ["indexscan", "bitmapscan", "hashjoin", "nestloop"],
+  ["hashjoin", "nestloop"],
+  ["indexscan", "bitmapscan"],
+];
+const facon = (arret: string[]) =>
+  sql.raw(CHEMINS.map((x) => `SET LOCAL enable_${x} = ${arret.includes(x) ? "off" : "on"}`).join("; "));
+export const nomDe = (l: Lecture) => `${l.fichier.replace("src/lib/services/", "")} ${l.nom}`;
+
+/**
+ * Lectures changées par la copie. Deux fiches fictives du même jour sortent dans un ordre variable : une lecture qui redonne
+ * son premier résultat quand la base s'y prend autrement n'a reçu aucune ligne de l'autre restaurant.
+ */
+export async function changees(dbx: DB, lieu: Lieu, lectures: Lecture[], avant: Map<string, string>) {
+  const garder = (apres: Map<string, string>, l: Lecture) => avant.get(nomDe(l)) !== apres.get(nomDe(l));
+  const premier = await toutLire(dbx, lieu, lectures);
+  let reste = lectures.filter((l) => garder(premier, l));
+  for (const arret of FACONS) {
+    const encore = await toutLire(dbx, lieu, reste, arret);
+    reste = reste.filter((l) => garder(encore, l));
+  }
+  return reste.map(nomDe).sort();
+}
+
 /** Résultat de chaque lecture ; ce qu'elle écrirait quand même est annulé. */
-export async function toutLire(dbx: DB, lieu: Lieu, lectures: Lecture[]): Promise<Map<string, string>> {
+export async function toutLire(
+  dbx: DB,
+  lieu: Lieu,
+  lectures: Lecture[],
+  arret: string[] = [],
+): Promise<Map<string, string>> {
   const res = new Map<string, string>();
   for (const l of lectures) {
     const m = (await import(/* @vite-ignore */ `../../${l.fichier}`)) as Record<string, (...x: unknown[]) => unknown>;
     const annule = new Error("lecture annulée");
     await dbx
       .transaction(async (tx) => {
+        if (arret.length) await tx.execute(facon(arret));
         const a = arguments_(l, lieu, tx as unknown as DB);
-        const cle = `${l.fichier.replace("src/lib/services/", "")} ${l.nom}`;
         if (a)
           res.set(
-            cle,
+            nomDe(l),
             await Promise.resolve()
               .then(() => m[l.nom]!(...a))
               .then(comparable, (e: Error) => `refus : ${e.message}`),
