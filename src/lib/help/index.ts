@@ -441,6 +441,61 @@ function toldToForge(asked: string): boolean {
 const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [
+      "régime simplifié",
+      "ca12",
+      "ca3",
+      "tva change",
+      "tva tous les trois mois",
+      "tva tous les mois",
+      "tva par trimestre",
+      "déclarer la tva quand",
+    ],
+    unless: ["taux", "prix", "carte"],
+    text: "Le régime simplifié s'arrête le 1er janvier 2027, sans démarche. Jusqu'à 1 million d'euros de ventes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. La dernière déclaration annuelle part au plus tard le 4 mai 2027. Voyez avec votre comptable.",
+    guide: "prevoir-la-tva",
+    gerant: true,
+  },
+  {
+    words: ["code ape", "code naf", "naf 2025"],
+    text: "Le 1er janvier 2027, chaque restaurant reçoit un nouveau code APE, sans rien demander. ALTAIR le relit tout seul dans l'annuaire public, à partir du SIRET. Il s'écrit sur les fiches de paie : prévenez votre comptable.",
+    guide: "changer-la-fiche-du-restaurant",
+    gerant: true,
+  },
+  {
+    words: ["smic augmente", "smic en janvier", "nouveau smic", "augmentation du smic"],
+    text: "Le SMIC a augmenté le 1er décembre 2026. Aucune autre hausse n'est prévue pour janvier 2027. ALTAIR suit le montant officiel et le dit sur la fiche d'un salarié payé en dessous du minimum.",
+    guide: "payer-au-minimum-legal",
+    gerant: true,
+  },
+  {
+    words: [
+      "avant le 1er janvier",
+      "avant la fin de l'année",
+      "début d'année",
+      "clôturer l'année",
+      "terminer l'année",
+      "nouvelle année",
+    ],
+    unless: ["congé", "congés", "vacances", "vœux", "client", "clients", "menu", "salaire", "prime"],
+    text: "Comptez le stock le 31 décembre après le service. Notez les jours fermés de janvier. Regardez les papiers qui expirent bientôt. Quand toutes les factures de décembre sont arrivées, figez le mois : ses chiffres ne bougent plus.",
+    guide: "figer-un-mois",
+    gerant: true,
+  },
+  {
+    words: [],
+    when: (asked) =>
+      /\b(ticket|titre|cheque|carte)s? rest(?:o|au)\w*\b.*\b(dimanche|ferie|papier|plafond|maximum|2027|2028|change\w*|nouvelle regle)\b/.test(
+        asked,
+      ) || /\b(dimanche|ferie|papier|plafond|maximum)\b.*\b(ticket|titre|cheque|carte)s? rest(?:o|au)\w*\b/.test(asked),
+    text: "Aujourd'hui : 25 € par jour au plus, et pas le dimanche ni les jours fériés, sauf pour quelqu'un qui travaille ces jours-là. À partir de janvier 2028, ils servent tous les jours et le papier disparaît. Un nouveau plafond pour les restaurants sera fixé.",
+  },
+  {
+    words: [],
+    when: (asked) => /\bpourboire\b/.test(asked) && /\b(impot|impose\w*|declar\w*|cotisation|taxe\w*)\b/.test(asked),
+    text: "Jusqu'à fin 2028, les pourboires ne paient ni impôt ni cotisations pour une personne au contact des clients qui gagne moins de 1,6 fois le SMIC. Au-dessus, ils sont imposés. Une question sur la fiche de paie ? Demandez au comptable.",
+  },
+  {
+    words: [
       "facture électronique obligatoire",
       "factures électroniques",
       "facturation électronique",
@@ -2059,6 +2114,26 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: ["smic augmente", "smic en janvier", "nouveau smic", "augmentation du smic"],
+    text: "Le SMIC a augmenté le 1er décembre 2026, et aucune autre hausse n'est prévue pour janvier 2027. Le taux de l'heure est écrit sur votre fiche de paie : comparez-le avec le montant officiel. Il est plus bas ? Montrez-le à votre responsable.",
+    guide: "trouver-ma-fiche-de-paie",
+  },
+  {
+    words: [
+      "droit à des tickets resto",
+      "droit aux tickets resto",
+      "droit à des titres-restaurant",
+      "pas de tickets resto",
+    ],
+    text: "Votre employeur n'est pas obligé d'en donner. Dans un restaurant, il doit en général vous nourrir pendant le service ou vous verser une indemnité de repas : regardez votre fiche de paie, ou demandez-lui.",
+  },
+  {
+    words: [],
+    when: (asked) => /\bconge\b.*\b(perdu|perdue|perd|perdre)\b|\b(perdre|perd)\b.*\bconge\b/.test(asked),
+    text: "Les congés se comptent du 1er juin au 31 mai, pas de janvier à décembre. Dans Absences, « Solde N-1 » montre ceux à prendre d'abord. Demandez-les avant fin mai. Vous étiez malade ou on vous les a refusés ? Parlez-en à votre responsable.",
+    guide: "demander-une-absence",
+  },
   {
     words: [
       "nouveau congé de naissance",

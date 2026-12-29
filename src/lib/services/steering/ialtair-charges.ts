@@ -418,7 +418,7 @@ function chargesDuDernierMois({ d, p, fixes, variables, retire }: Lues, dite: Po
           : la;
     if (retire || !vues.length) return null;
     const de = dite ? minuscule(vues[0]!.label) : `charges${fixes ? " fixes" : variables ? " variables" : ""}`;
-    return `${formatEUR(Money.sum(vues.map((x) => Money.of(x.amountHt))))} HT de ${de}`;
+    return `${formatEUR(Money.sum(vues.map((x) => Money.of(x.amountHt))))} HT ${/^[aeiouyéèêh]/.test(de) ? "d'" : "de "}${de}`;
   });
 }
 

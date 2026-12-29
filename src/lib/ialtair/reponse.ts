@@ -46,6 +46,8 @@ export interface Bloc {
   titre: string;
   /** Période et établissements réellement utilisés. */
   portee: string | null;
+  /** Une autre période a répondu (« le mois dernier ») : la question suivante part d'elle. */
+  repond?: string;
   texte: string;
   points?: string[];
   chiffres?: Chiffre[];

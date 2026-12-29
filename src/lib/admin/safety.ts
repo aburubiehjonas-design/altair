@@ -20,6 +20,15 @@ export const deviceLabel = (c: string) => DEVICE_KINDS.find((k) => k.code === c)
 const HACCP_TOPICS = ["deratisation", "analyses"];
 export const SAFETY_TOPICS = TOPICS.controle.filter((t) => !HACCP_TOPICS.includes(t.code));
 export const isSafetyTopic = (code: string) => SAFETY_TOPICS.some((t) => t.code === code);
+/** Contrôles qui portent sur les locaux et leurs installations : à refaire après un déménagement (C06-393). */
+export const PREMISES_TOPICS = [
+  "electricite",
+  "gaz",
+  "hotte",
+  "alarme",
+  "eclairage_securite",
+  "commission_securite",
+] as const;
 /** Contrôles qu'une intervention d'entretien peut noter au registre en même temps (C06-057). */
 export const REGISTER_CHOICES = SAFETY_TOPICS.filter(
   (t) => !isNamedTopic(t.code) && t.code !== "commission_securite",
