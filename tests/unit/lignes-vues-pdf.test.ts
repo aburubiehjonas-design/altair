@@ -77,6 +77,7 @@ describe("totaux en ligne sous leurs titres", () => {
   });
   it("une TVA sans son taux est lue, un taux seul ou un numéro de TVA non", () => {
     expect(lu("Total HT 450,00\nTVA 90,00\nTotal TTC 540,00").totalVat).toBe("90.00");
+    expect(lu("TOTAL H.T. EUR 1 450,00\nT.V.A. : EUR 1 290,00\nTotal TTC 2 740,00").totalVat).toBe("1290.00");
     expect(lu("Total HT 450,00\nTVA 20,00 %\nTVA FR12 123 456 789\nTotal TTC 540,00").totalVat).toBeNull();
   });
 });
@@ -96,6 +97,7 @@ describe("rapport de contrôle", () => {
   it("« Non conforme » dans la case d'un tableau est proposé, un nombre de défauts aussi", () => {
     expect(readResult("N° Type Résultat\n1 Eau Conforme\n2 CO2 Non conforme")).toBe("non_conforme");
     expect(readResult("Résultat Non conforme")).toBe("non_conforme");
+    expect(readResult("Extincteur n° 10 Non conforme")).toBe("non_conforme");
     expect(readResult("Nombre de non-conformités 2")).toBe("reserves");
     expect(readResult("Nombre total d'anomalies relevées : 3")).toBe("reserves");
   });
@@ -107,6 +109,13 @@ describe("rapport de contrôle", () => {
       "C : conforme NC : non conforme",
       "Conforme Sans objet Non conforme",
       "Nombre de non conforme",
+      "Aucun élément non conforme",
+      "Aucun appareil non conforme.",
+      "Il n'y a pas d'extincteur non conforme",
+      "Pas de point non conforme",
+      "Installation sans élément non conforme",
+      "Zéro point non conforme",
+      "0 non conforme",
       "Cocher la case si non conforme",
       "Nombre de non-conformités 0",
       "Nombre d'anomalies 0/12",

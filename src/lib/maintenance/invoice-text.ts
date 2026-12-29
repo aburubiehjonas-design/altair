@@ -93,9 +93,7 @@ function readVat(text: string): string | null {
   if (byRate.size) return [...byRate.values()].reduce(sum);
   // « TVA 90,00 » sans son taux ; « TVA 20,00 % » seul n'est pas un montant.
   const alone = [
-    ...text.matchAll(
-      /^[ \t]*t\.?v\.?a\.?[ \t]*:?[ \t]*(?:EUR|€)?[ \t]*([\d .\u00a0\u202f]*\d[.,]\d{2})(?!\d|[ \t]*%)/gimu,
-    ),
+    ...text.matchAll(/^ ?t\.?v\.?a\.?(?: ?:)?(?: ?(?:EUR\b|€))? ?(\d[\d .\u00a0\u202f]{0,14}[.,]\d{2})(?!\d| ?%)/gimu),
   ];
   return alone.length === 1 ? parseFrenchAmount(alone[0]![1]!) : null;
 }

@@ -101,6 +101,8 @@ const HOURS_LINE = /^[ \t•*-]*hs ?[:=] ?\d+(?:[.,]\d+)? ?h(?:eures?)?\b/gim;
  */
 const CELL =
   /^(?!.*\b(?:nombre|nb|total|legende|colonnes?|cocher|cases?|si|tout|toute)\b).*[a-z0-9)] (?::? ?)non.?conformes?\.?$/;
+/** « Aucun élément non conforme », « 0 non conforme » : la phrase d'un bon rapport. */
+const CELL_DENIED = /\b(?:aucune?s?|pas|sans|zero|ni|jamais|0)\b[^.;,]*non.?conforme/;
 const COUNT = new RegExp(
   `\\b(?:nombre|nb|total) (?:total )?(?:de |d')?${DEFECT}(?: [a-z]+){0,2} ?:? ?[1-9]\\d{0,2}\\b(?! ?(?:/|[.,]\\d))`,
 );
@@ -110,7 +112,7 @@ function cellFailed(raw: string): boolean {
     let line = plain(l).trim();
     if (/(?<!\bnon[ -])\bconformes?\b/.test(line)) return false;
     for (const p of [...FORM, ...RULE, ...NOTHING]) line = line.replace(p, " ; ").trim();
-    return CELL.test(line);
+    return CELL.test(line) && !CELL_DENIED.test(line);
   });
 }
 
