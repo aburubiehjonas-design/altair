@@ -81,6 +81,14 @@ grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoir
 # Panne du 13/12/2026 (ADR-283) : 1,5 Go laissait trop peu de marge hors du tas JavaScript (photos, rendu) ; passage à 2 Go.
 grep -q '^ALTAIR_APP_MEM=1536m$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoire de l'application : 2 Go"
 grep -q '^ALTAIR_APP_CPUS=1.0$' .env && set_var ALTAIR_APP_CPUS 2.0 && echo "Processeur de l'application : 2 vCPU (2 copies)"
+# 3 copies (C12-337, 28/12/2026) : 2,5 vCPU et 3 Go, toujours dans le plafond de 3 vCPU / 6 Go. Fait une seule fois, tant que le
+# nombre de copies n'est pas écrit dans .env et que les deux autres valeurs sont celles d'avant. Retour arrière : ALTAIR_APP_WORKERS=2,
+# ALTAIR_APP_CPUS=2.0 et ALTAIR_APP_MEM=2g dans .env, gardés ensuite.
+if grep -q '^ALTAIR_MODE=shared$' .env && ! grep -q '^ALTAIR_APP_WORKERS=' .env \
+  && ! grep '^ALTAIR_APP_CPUS=' .env | grep -qv '=2.0$' && ! grep '^ALTAIR_APP_MEM=' .env | grep -qv '=2g$'; then
+  set_var ALTAIR_APP_CPUS 2.5; set_var ALTAIR_APP_MEM 3g; set_var ALTAIR_APP_WORKERS 3
+  echo "Application : 3 copies, 2,5 vCPU, 3 Go"
+fi
 
 # Application Google d'ALTAIR (connexion en un clic) : écrite seulement si les deux valeurs ont la forme attendue.
 if [[ "$GOOGLE_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] && [[ "$GOOGLE_SECRET" =~ ^[A-Za-z0-9_-]{10,100}$ ]]; then

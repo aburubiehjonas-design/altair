@@ -8,6 +8,58 @@ import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { recordDpaeAction } from "../actions";
 import { sendDpaeAction } from "../dpae-actions";
 import { day } from "./contrats-donnees";
+/** Où en est la DPAE. */
+function EtatDpae({
+  st,
+  contract,
+  o,
+}: {
+  st: Awaited<ReturnType<typeof dpaeState>>;
+  contract: {
+    id: string;
+    startDate: string;
+    hireTime: string | null;
+    dpaeStatus: string | null;
+    dpaeDeclaredOn: string | null;
+    dpaeReference: string | null;
+    dpaeNote: string | null;
+  };
+  o: DpaeOverview | null;
+}) {
+  return (
+    <p className="flex flex-wrap items-center gap-2">
+      <span className="font-medium">DPAE</span>
+      <Badge
+        className="max-w-full !whitespace-normal"
+        tone={
+          st === "enregistree"
+            ? "success"
+            : st === "non_concernee_declaree"
+              ? "info"
+              : st === "non_enregistree_contrat_commence"
+                ? "warning"
+                : "neutral"
+        }
+      >
+        {DPAE_STATE_LABEL[st]}
+      </Badge>
+      {contract.dpaeDeclaredOn && <span className="text-muted">le {day(contract.dpaeDeclaredOn)}</span>}
+      {contract.dpaeReference && <span className="text-muted">· n° {contract.dpaeReference}</span>}
+      {contract.dpaeNote && <span className="text-muted">· {contract.dpaeNote}</span>}
+      {o?.receipt && (
+        <a href={`/fichiers/${o.receipt.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">
+          Accusé de réception
+        </a>
+      )}
+      {o?.prepared && (
+        <a href={`/fichiers/${o.prepared.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">
+          DPAE préparée le {o.prepared.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
+        </a>
+      )}
+    </p>
+  );
+}
+
 /** DPAE du contrat initial (ADR-094) : constat sur ce qui est enregistré dans ALTAIR, sans délai légal. */
 export function DpaeBlock({
   contract,
@@ -37,36 +89,7 @@ export function DpaeBlock({
       className="mb-2 scroll-mt-24 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs"
       data-dpae={st}
     >
-      <p className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">DPAE</span>
-        <Badge
-          className="max-w-full !whitespace-normal"
-          tone={
-            st === "enregistree"
-              ? "success"
-              : st === "non_concernee_declaree"
-                ? "info"
-                : st === "non_enregistree_contrat_commence"
-                  ? "warning"
-                  : "neutral"
-          }
-        >
-          {DPAE_STATE_LABEL[st]}
-        </Badge>
-        {contract.dpaeDeclaredOn && <span className="text-muted">le {day(contract.dpaeDeclaredOn)}</span>}
-        {contract.dpaeReference && <span className="text-muted">· n° {contract.dpaeReference}</span>}
-        {contract.dpaeNote && <span className="text-muted">· {contract.dpaeNote}</span>}
-        {o?.receipt && (
-          <a href={`/fichiers/${o.receipt.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">
-            Accusé de réception
-          </a>
-        )}
-        {o?.prepared && (
-          <a href={`/fichiers/${o.prepared.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">
-            DPAE préparée le {o.prepared.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
-          </a>
-        )}
-      </p>
+      <EtatDpae st={st} contract={contract} o={o} />
       {o && o.notApplicable && <p className="mt-1 text-muted">{o.notApplicable}</p>}
       {o?.lastSend && (
         <p className="mt-1 text-muted" data-dpae-envoi={o.lastSend.result}>

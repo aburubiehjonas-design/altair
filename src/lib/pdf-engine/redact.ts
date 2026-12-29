@@ -694,6 +694,39 @@ export function redactionTerms(input: string): { terms: string[]; refused: strin
   return { terms: all, refused };
 }
 
+/** Ce que la personne doit savoir du fichier caviardé. */
+function deliveryNotes({
+  pages,
+  flattened,
+  unseen,
+  blurredNote,
+  attached,
+  scrubbed,
+}: {
+  pages: number[];
+  flattened: number[];
+  unseen: number[];
+  blurredNote: string | null | undefined;
+  attached: boolean;
+  scrubbed: number;
+}): string[] {
+  return [
+    ...(pages.length
+      ? [
+          `${pageList(pages).replace(/^p/, "P")} : ${pages.length > 1 ? "transformées" : "transformée"} en image avec les mots noircis. Leur texte n'est plus sélectionnable : c'est ce qui rend le masquage définitif.`,
+        ]
+      : []),
+    ...(flattened.length ? [`Contenu caché retiré (calque éteint ou hors du cadre) : ${pageList(flattened)}.`] : []),
+    ...(unseen.length
+      ? [
+          `Un mot à masquer était dans une image recouverte ou rognée, retirée du fichier : ${pageList(unseen)}. Vérifiez ${unseen.length > 1 ? "ces pages" : "cette page"} à l'œil.`,
+        ]
+      : []),
+    ...(blurredNote ? [blurredNote] : []),
+    `Retirés aussi : titre, auteur et autres informations cachées${attached ? ", pièces jointes" : ""}${scrubbed ? `, ${pluriel(scrubbed, "mention")} dans les signets, notes ou champs` : ""}.`,
+  ];
+}
+
 export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
@@ -879,26 +912,16 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       status: "attention",
       detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou, très pâle ou très petit peut échapper à la lecture.`,
     });
-  const many = targets.length > 1;
   return {
     outputs: [res],
-    notes: [
-      ...(targets.length
-        ? [
-            `${pageList(targets.map((t) => t.page)).replace(/^p/, "P")} : ${many ? "transformées" : "transformée"} en image avec les mots noircis. Leur texte n'est plus sélectionnable : c'est ce qui rend le masquage définitif.`,
-          ]
-        : []),
-      ...(found.flattened.length
-        ? [`Contenu caché retiré (calque éteint ou hors du cadre) : ${pageList(found.flattened)}.`]
-        : []),
-      ...(unseen.length
-        ? [
-            `Un mot à masquer était dans une image recouverte ou rognée, retirée du fichier : ${pageList(unseen)}. Vérifiez ${unseen.length > 1 ? "ces pages" : "cette page"} à l'œil.`,
-          ]
-        : []),
-      ...(blurredNote ? [blurredNote] : []),
-      `Retirés aussi : titre, auteur et autres informations cachées${attached ? ", pièces jointes" : ""}${scrubbed ? `, ${pluriel(scrubbed, "mention")} dans les signets, notes ou champs` : ""}.`,
-    ],
+    notes: deliveryNotes({
+      pages: targets.map((t) => t.page),
+      flattened: found.flattened,
+      unseen,
+      blurredNote,
+      attached,
+      scrubbed,
+    }),
     engines: ["Poppler", "pdf-lib", "qpdf", ...(toRead.length ? ["Tesseract"] : [])],
   };
 }

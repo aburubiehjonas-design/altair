@@ -29,6 +29,7 @@ import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { dansLeDelai } from "@/lib/delai";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = { title: "Recherche" };
 
@@ -47,6 +48,77 @@ const ItemList = ({ items }: { items: SearchGroup["items"] }) => (
     ))}
   </ul>
 );
+
+/** Rien ici : chercher dans les autres rubriques. */
+function ChercherPartout({
+  didYouMean,
+  more,
+  total,
+  q,
+  family,
+  groups,
+}: {
+  didYouMean: "" | ReactNode | null;
+  more: boolean;
+  total: number;
+  q: string;
+  family: Awaited<ReturnType<typeof searchFamily>>;
+  groups: Awaited<ReturnType<typeof openSearchGroups>>;
+}) {
+  return (
+    <>
+      {didYouMean}
+      <p className="mb-3 text-meta text-muted" role="status" data-search-count>
+        {more ? "Plus de " : ""}
+        {pluriel(total, "résultat")} pour « {q} »{" "}
+        {family && (
+          <Link
+            href={`/recherche?${new URLSearchParams({ q })}`}
+            className="ml-2 inline-flex min-h-11 items-center font-semibold text-accent sm:min-h-6"
+          >
+            Chercher partout
+          </Link>
+        )}
+      </p>
+      {groups.some((g) => g.split) && (
+        <p className="mb-3 text-sm text-fg" data-search-split>
+          {SPLIT_NOTICE}
+        </p>
+      )}
+      <div
+        className={family ? "max-w-3xl" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"}
+        data-search-results
+      >
+        {groups.map((g) => (
+          <Card key={g.key} data-search-group={g.key}>
+            <CardTitle hint={g.more ? `${g.items.length} premiers résultats` : undefined}>{g.label}</CardTitle>
+            <ItemList items={family ? g.items : g.items.slice(0, SEARCH_LIMIT)} />
+            {!family && g.items.length > SEARCH_LIMIT && (
+              <details data-search-rest={g.key}>
+                <summary className="flex min-h-11 cursor-pointer items-center text-meta font-semibold text-accent sm:min-h-8">
+                  Voir {pluriel(g.items.length - SEARCH_LIMIT, "autre")}
+                </summary>
+                <ItemList items={g.items.slice(SEARCH_LIMIT)} />
+              </details>
+            )}
+            {g.more &&
+              (family ? (
+                <p className="mt-2 text-meta text-muted">Ajoutez un mot à la recherche pour trouver les autres.</p>
+              ) : (
+                <Link
+                  href={`/recherche?${new URLSearchParams({ q, famille: g.key })}`}
+                  data-search-all={g.key}
+                  className="mt-1 inline-flex min-h-11 items-center text-meta font-semibold text-accent sm:min-h-8"
+                >
+                  Voir tous<span className="sr-only"> les résultats : {g.label}</span>
+                </Link>
+              ))}
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
 
 /** Recherche globale (pages du menu, clients, équipe, factures, HACCP, fournisseurs, produits, fiches, réservations, devis, demandes, documents) selon les droits. */
 export default async function SearchPage({
@@ -249,57 +321,7 @@ export default async function SearchPage({
           <div className="mt-6">{shortcuts}</div>
         </>
       ) : (
-        <>
-          {didYouMean}
-          <p className="mb-3 text-meta text-muted" role="status" data-search-count>
-            {more ? "Plus de " : ""}
-            {pluriel(total, "résultat")} pour « {q} »{" "}
-            {family && (
-              <Link
-                href={`/recherche?${new URLSearchParams({ q })}`}
-                className="ml-2 inline-flex min-h-11 items-center font-semibold text-accent sm:min-h-6"
-              >
-                Chercher partout
-              </Link>
-            )}
-          </p>
-          {groups.some((g) => g.split) && (
-            <p className="mb-3 text-sm text-fg" data-search-split>
-              {SPLIT_NOTICE}
-            </p>
-          )}
-          <div
-            className={family ? "max-w-3xl" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"}
-            data-search-results
-          >
-            {groups.map((g) => (
-              <Card key={g.key} data-search-group={g.key}>
-                <CardTitle hint={g.more ? `${g.items.length} premiers résultats` : undefined}>{g.label}</CardTitle>
-                <ItemList items={family ? g.items : g.items.slice(0, SEARCH_LIMIT)} />
-                {!family && g.items.length > SEARCH_LIMIT && (
-                  <details data-search-rest={g.key}>
-                    <summary className="flex min-h-11 cursor-pointer items-center text-meta font-semibold text-accent sm:min-h-8">
-                      Voir {pluriel(g.items.length - SEARCH_LIMIT, "autre")}
-                    </summary>
-                    <ItemList items={g.items.slice(SEARCH_LIMIT)} />
-                  </details>
-                )}
-                {g.more &&
-                  (family ? (
-                    <p className="mt-2 text-meta text-muted">Ajoutez un mot à la recherche pour trouver les autres.</p>
-                  ) : (
-                    <Link
-                      href={`/recherche?${new URLSearchParams({ q, famille: g.key })}`}
-                      data-search-all={g.key}
-                      className="mt-1 inline-flex min-h-11 items-center text-meta font-semibold text-accent sm:min-h-8"
-                    >
-                      Voir tous<span className="sr-only"> les résultats : {g.label}</span>
-                    </Link>
-                  ))}
-              </Card>
-            ))}
-          </div>
-        </>
+        <ChercherPartout didYouMean={didYouMean} more={more} total={total} q={q} family={family} groups={groups} />
       )}
     </>
   );

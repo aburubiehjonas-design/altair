@@ -773,26 +773,10 @@ const PLAUSIBLE: Record<InfoField, RegExp> = {
   reseau: /^@?[\w.]+$|[/@]/,
 };
 
-function applyClause(
-  card: ReviewCard,
-  n: string,
-  original: string,
-  d: CardDefaults,
-): { card: ReviewCard; reply: string | null } {
-  const c = card;
-  if (/reinitialis|par defaut|recommence|repars de zero/.test(n))
-    return { card: defaultCard(d), reply: "Carte remise comme au départ." };
-  if (/couleurs? (du logo|de (la|ma|notre) charte|de (la|ma) marque)/.test(n)) {
-    if (!d.brand)
-      return {
-        card: c,
-        reply: "Aucune charte enregistrée : dites par exemple « fond bleu marine ».",
-      };
-    c.colors = { ...c.colors, fond: d.brand.fond, texte: d.brand.texte, accent: d.brand.accent };
-    return { card: c, reply: "Couleurs de votre charte appliquées." };
-  }
+type Clause = { card: ReviewCard; reply: string | null };
 
-  // Format.
+/** Taille de la carte. */
+function applyFormat(c: ReviewCard, n: string): Clause | null {
   const dims = n.match(/(\d{1,3}(?:[.,]\d)?)\s*(?:mm|cm)?\s*(?:x|×|sur)\s*(\d{1,3}(?:[.,]\d)?)\s*(mm|cm)?/);
   if (dims && !/\bqr\b/.test(n)) {
     const k = dims[3] === "cm" ? 10 : 1;
@@ -816,8 +800,11 @@ function applyClause(
     c.format = "carte";
     return { card: c, reply: "Format carte de visite 85 × 55 mm." };
   }
+  return null;
+}
 
-  // QR code.
+/** Taille du QR code. */
+function applyQr(c: ReviewCard, n: string): Clause | null {
   if (/\bqr\b|qrcode|code qr/.test(n)) {
     const mm = n.match(/(\d{1,2}(?:[.,]\d)?)\s*(mm|cm)/);
     let next = c.qrMm;
@@ -838,8 +825,11 @@ function applyClause(
     const limit = next > fitMax + 0.5 ? ` (le plus grand possible sur ce format)` : "";
     return { card: c, reply: `QR code à ${shown} mm${limit}.${advice}` };
   }
+  return null;
+}
 
-  // Police.
+/** Police et taille des textes. */
+function applyFont(c: ReviewCard, n: string): Clause | null {
   if (/police|ecriture|typo|caractere/.test(n)) {
     const f = FONT_WORDS.find(([re]) => re.test(n));
     if (f) {
@@ -856,12 +846,13 @@ function applyClause(
 
   const BIGGER = /(?:texte|lettre|nom|titre|phrase)s?\b.*\bplus (?:grand|gros)/;
   if (BIGGER.test(n)) return { card: c, reply: TEXT_FULL };
+  return null;
+}
 
-  // Couleurs.
+/** Couleur du fond, des textes, des détails ou du verso. */
+function applyColor(c: ReviewCard, n: string, original: string): Clause | null {
   const color = findColor(n);
-  const removing = REMOVE.test(n),
-    adding = !removing && ADD.test(n);
-  if (color && !removing) {
+  if (color) {
     const set = (k: keyof ReviewCard["colors"], label: string) => {
       c.colors[k] = color;
       return { card: c, reply: `${label} : ${colorName(color)}.` };
@@ -880,63 +871,87 @@ function applyClause(
       return { card: c, reply: `Fond : ${colorName(color)}.` };
     }
   }
+  return null;
+}
 
-  // Ajouter ou retirer un élément.
-  if (removing || adding) {
-    const t = TARGETS.find(([re]) => re.test(n));
-    if (t) {
-      const target = t[1];
-      if (target === "stars") {
-        c.stars = adding;
-        return { card: c, reply: adding ? "Étoiles affichées." : "Étoiles retirées." };
-      }
-      if (target === "logo") {
-        c.logo = adding;
-        return {
-          card: c,
-          reply: adding ? "Logo affiché (ajoutez-le plus bas s'il n'est pas encore enregistré)." : "Logo retiré.",
-        };
-      }
-      if (target === "verso") {
-        c.verso = adding;
-        return { card: c, reply: adding ? "Verso imprimé." : "Pas de verso : la carte s'imprime d'un seul côté." };
-      }
-      if (target === "phrase") {
-        if (adding) {
-          c.phrase = c.phrase || DEFAULT_PHRASE;
-          return { card: c, reply: "Phrase remise." };
-        }
-        c.phrase = "";
-        return { card: c, reply: "Phrase retirée." };
-      }
-      // Information du verso : « ajoute instagram @lesoleildor » donne la valeur après le mot.
-      if (adding) {
-        const after = original
-          .replace(
-            /^.*?(adresse|num[ée]ro(?: de t[ée]l[ée]phone)?|t[ée]l[ée]phone|\btel\b|horaires?|site(?: web| internet)?|instagram|insta|r[ée]seaux?)\s*/i,
-            "",
-          )
-          .replace(/\s*\b(?:au|sur le) (?:verso|dos)\s*$/i, "")
-          .trim();
-        const fallback =
-          target === "adresse"
-            ? d.adresse
-            : target === "telephone" || target === "site" || target === "reseau"
-              ? (d[target] ?? "")
-              : "";
-        const value = after && !original.trim().startsWith(after) && PLAUSIBLE[target].test(after) ? after : fallback;
-        if (value.length > SETTER_MAX[target]) return { card: c, reply: tropLong(value.length, SETTER_MAX[target]) };
-        if (!value)
-          return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
-        c.infos[target] = value;
-        c.verso = true;
-        return { card: c, reply: `${ADDED[target]} au verso : ${value}.` };
-      }
-      c.infos[target] = "";
-      return { card: c, reply: `${REMOVED[target]} du verso.` };
-    }
+/** Information du verso : « ajoute instagram @lesoleildor » donne la valeur après le mot. */
+function addInfo(c: ReviewCard, target: InfoField, original: string, d: CardDefaults): Clause {
+  const after = original
+    .replace(
+      /^.*?(adresse|num[ée]ro(?: de t[ée]l[ée]phone)?|t[ée]l[ée]phone|\btel\b|horaires?|site(?: web| internet)?|instagram|insta|r[ée]seaux?)\s*/i,
+      "",
+    )
+    .replace(/\s*\b(?:au|sur le) (?:verso|dos)\s*$/i, "")
+    .trim();
+  const fallback =
+    target === "adresse"
+      ? d.adresse
+      : target === "telephone" || target === "site" || target === "reseau"
+        ? (d[target] ?? "")
+        : "";
+  const value = after && !original.trim().startsWith(after) && PLAUSIBLE[target].test(after) ? after : fallback;
+  if (value.length > SETTER_MAX[target]) return { card: c, reply: tropLong(value.length, SETTER_MAX[target]) };
+  if (!value) return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
+  c.infos[target] = value;
+  c.verso = true;
+  return { card: c, reply: `${ADDED[target]} au verso : ${value}.` };
+}
+
+/** Ajouter ou retirer un élément. */
+function applyElement(c: ReviewCard, n: string, original: string, d: CardDefaults, adding: boolean): Clause | null {
+  const target = TARGETS.find(([re]) => re.test(n))?.[1];
+  if (!target) return null;
+  if (target === "stars") {
+    c.stars = adding;
+    return { card: c, reply: adding ? "Étoiles affichées." : "Étoiles retirées." };
   }
-  return { card: c, reply: null };
+  if (target === "logo") {
+    c.logo = adding;
+    return {
+      card: c,
+      reply: adding ? "Logo affiché (ajoutez-le plus bas s'il n'est pas encore enregistré)." : "Logo retiré.",
+    };
+  }
+  if (target === "verso") {
+    c.verso = adding;
+    return { card: c, reply: adding ? "Verso imprimé." : "Pas de verso : la carte s'imprime d'un seul côté." };
+  }
+  if (target === "phrase") {
+    if (adding) {
+      c.phrase = c.phrase || DEFAULT_PHRASE;
+      return { card: c, reply: "Phrase remise." };
+    }
+    c.phrase = "";
+    return { card: c, reply: "Phrase retirée." };
+  }
+  if (adding) return addInfo(c, target, original, d);
+  c.infos[target] = "";
+  return { card: c, reply: `${REMOVED[target]} du verso.` };
+}
+
+function applyClause(card: ReviewCard, n: string, original: string, d: CardDefaults): Clause {
+  const c = card;
+  if (/reinitialis|par defaut|recommence|repars de zero/.test(n))
+    return { card: defaultCard(d), reply: "Carte remise comme au départ." };
+  if (/couleurs? (du logo|de (la|ma|notre) charte|de (la|ma) marque)/.test(n)) {
+    if (!d.brand)
+      return {
+        card: c,
+        reply: "Aucune charte enregistrée : dites par exemple « fond bleu marine ».",
+      };
+    c.colors = { ...c.colors, fond: d.brand.fond, texte: d.brand.texte, accent: d.brand.accent };
+    return { card: c, reply: "Couleurs de votre charte appliquées." };
+  }
+
+  const removing = REMOVE.test(n),
+    adding = !removing && ADD.test(n);
+  const done =
+    applyFormat(c, n) ??
+    applyQr(c, n) ??
+    applyFont(c, n) ??
+    (removing ? null : applyColor(c, n, original)) ??
+    (removing || adding ? applyElement(c, n, original, d, adding) : null);
+  return done ?? { card: c, reply: null };
 }
 
 const fontLabel = (f: PosterFont) =>

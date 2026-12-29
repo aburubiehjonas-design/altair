@@ -158,7 +158,7 @@ services:
       ALTAIR_ENV: production
       # Antivirus des fichiers reçus (K-703) : écrit par deploy/antivirus.sh on ; vide = éteint, rien n'est appelé.
       ALTAIR_ANTIVIRUS_HOST: ${ALTAIR_ANTIVIRUS_HOST:-}
-      # Copies du serveur (scripts/cluster-server.cjs) et mémoire de chacune : 2 × 700 Mo tiennent dans le conteneur de 2 Go (700 recommandés par le test de charge, audit OPS-06) (marge pour la mémoire hors tas : photos, rendu).
+      # Copies du serveur (scripts/cluster-server.cjs) et mémoire de chacune : 2 × 700 Mo tiennent dans le conteneur de 2 Go, 3 × 700 Mo dans 3 Go (700 recommandés par le test de charge, audit OPS-06) (marge pour la mémoire hors tas : photos, rendu).
       ALTAIR_APP_WORKERS: ${ALTAIR_APP_WORKERS:-2}
       ALTAIR_APP_WORKER_HEAP_MB: ${ALTAIR_APP_WORKER_HEAP_MB:-700}
     depends_on:

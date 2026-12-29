@@ -3,8 +3,8 @@ import { quand, avec, jours, METIER, ARTICLE } from "./mots";
 import { relireFroid } from "./froid";
 import { chargePayee } from "./charge-payee";
 
-/** L'embauche, la TVA, les offerts, l'ouverture d'un service et la paie d'un poste. La première règle reconnue répond. */
-export function lecture9(texte: string): string | null {
+/** L'embauche, la TVA, les offerts, l'ouverture d'un service et les tables réservées. */
+function embaucheEtSalle(texte: string): string | null {
   // « Est-ce que je gagne assez pour embaucher un cuisinier ? »
   if (
     /(?<= |^)(?:gagne|ai|a|avons|rentre) (?:assez|les moyens)(?= ).*(?<= )(?:embauch\w*|recrut\w*|prendre quelqu un)(?= |$)/.test(
@@ -83,7 +83,11 @@ export function lecture9(texte: string): string | null {
 
   const froid = relireFroid(texte);
   if (froid) return froid;
+  return null;
+}
 
+/** Les pertes, les livraisons attendues, le ménage et la paie d'un poste. */
+function pertesEtPaie(texte: string): string | null {
   // « Et si je perds 10 % de mes ventes »
   const perte =
     /^(?:et )?si (?:je |on |nous )(perds?|perd|gagne) (\d{1,2}(?:,\d+)? ?(?:%|pour ?cents?)) (?:de |d )(?:mes |mon )?(?:ventes?|clients?|ca|chiffre(?: d affaires)?|couverts?)$/.exec(
@@ -163,4 +167,9 @@ export function lecture9(texte: string): string | null {
       texte,
     )?.[1];
   return pourquoi ? `pourquoi ${pourquoi}` : null;
+}
+
+/** L'embauche, la TVA, les offerts, l'ouverture d'un service et la paie d'un poste. La première règle reconnue répond. */
+export function lecture9(texte: string): string | null {
+  return embaucheEtSalle(texte) ?? pertesEtPaie(texte);
 }

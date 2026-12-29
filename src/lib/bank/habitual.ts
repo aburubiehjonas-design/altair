@@ -94,6 +94,54 @@ function slotsOf(payments: Payment[], total: Money, amount: Money): Payment[] {
   return [...others, { on: main.on, amount: rest }].sort((x, y) => x.on.localeCompare(y.on));
 }
 
+interface Paid {
+  total: Money;
+  payments: Payment[];
+}
+
+/** Paiements d'une catégorie, rangés par mois payé. */
+function paiementsParMois(past: readonly PastTx[], category: BankCategory, keyOf: (d: string) => string) {
+  const byMonth = new Map<string, Paid>();
+  const own = past
+    .filter((t) => t.category === category && !t.invoiced && Money.of(t.amount).isNegative())
+    .map((t) => ({ date: t.date, amount: Money.of(t.amount).negate() }))
+    .sort((x, y) => x.date.localeCompare(y.date));
+  for (const t of own) {
+    let key = keyOf(t.date),
+      on = t.date;
+    // C19-023 : un loyer de décembre payé dès le 30 novembre, alors que novembre a déjà le sien, appartient à décembre.
+    if (SINGLE.has(category) && Number(t.date.slice(8, 10)) >= 25) {
+      const next = addMonths(key, 1, 1);
+      const twin = byMonth.get(key)?.payments.some((x) => near(x.amount, t.amount) && days(x.on, t.date) >= 14);
+      const paidNext = own.some((x) => keyOf(x.date) === next && days(next, x.date) < 24 && near(x.amount, t.amount));
+      if (twin && !paidNext) {
+        key = next;
+        on = next;
+      }
+    }
+    const cur = byMonth.get(key) ?? { total: Money.zero(), payments: [] };
+    cur.total = cur.total.add(t.amount);
+    cur.payments.push({ on, amount: t.amount });
+    byMonth.set(key, cur);
+  }
+  return byMonth;
+}
+
+/** Ce qui reste dû va d'abord aux dernières échéances : un acompte déjà payé ne revient pas. */
+function resteParEcheance(slots: readonly Payment[], reste: Money) {
+  let left = reste;
+  const open: { on: string; due: Money }[] = [];
+  for (const slot of [...slots].reverse()) {
+    const due = left.compare(slot.amount) < 0 ? left : slot.amount;
+    left = left.sub(due);
+    if (due.isZero()) continue;
+    const latest = open[0];
+    if (latest && due.compare(slot.amount.mul("0.2")) < 0) latest.due = latest.due.add(due);
+    else open.push({ on: slot.on, due });
+  }
+  return open;
+}
+
 /**
  * Sorties mensuelles et trimestrielles à venir entre `today` et `end`.
  * - mensuelle : présente dans chacun des deux derniers mois complets couverts par l'historique ; montant moyen de ces mois,
@@ -113,33 +161,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     if (skip.has(category)) continue;
     const shift = shiftOf(category);
     const keyOf = (d: string) => monthStart(addDays(d, -shift));
-    interface Paid {
-      total: Money;
-      payments: { on: string; amount: Money }[];
-    }
-    const byMonth = new Map<string, Paid>();
-    const own = past
-      .filter((t) => t.category === category && !t.invoiced && Money.of(t.amount).isNegative())
-      .map((t) => ({ date: t.date, amount: Money.of(t.amount).negate() }))
-      .sort((x, y) => x.date.localeCompare(y.date));
-    for (const t of own) {
-      let key = keyOf(t.date),
-        on = t.date;
-      // C19-023 : un loyer de décembre payé dès le 30 novembre, alors que novembre a déjà le sien, appartient à décembre.
-      if (SINGLE.has(category) && Number(t.date.slice(8, 10)) >= 25) {
-        const next = addMonths(key, 1, 1);
-        const twin = byMonth.get(key)?.payments.some((x) => near(x.amount, t.amount) && days(x.on, t.date) >= 14);
-        const paidNext = own.some((x) => keyOf(x.date) === next && days(next, x.date) < 24 && near(x.amount, t.amount));
-        if (twin && !paidNext) {
-          key = next;
-          on = next;
-        }
-      }
-      const cur = byMonth.get(key) ?? { total: Money.zero(), payments: [] };
-      cur.total = cur.total.add(t.amount);
-      cur.payments.push({ on, amount: t.amount });
-      byMonth.set(key, cur);
-    }
+    const byMonth = paiementsParMois(past, category, keyOf);
     if (!byMonth.size) continue;
     const current = keyOf(today);
     let m1 = addMonths(current, -1, 1),
@@ -169,17 +191,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
         // Mois à venir compris : un loyer de janvier déjà payé le 30 décembre était encore annoncé jusqu'au 31 (C12-320).
         const paid = byMonth.get(key)?.total ?? Money.zero();
         if (paid.compare(amount.mul("0.8")) >= 0) continue;
-        let left = amount.sub(paid);
-        // Le reste du mois va d'abord aux dernières échéances : un acompte déjà payé ne revient pas.
-        const open: { on: string; due: Money }[] = [];
-        for (const slot of [...slots].reverse()) {
-          const due = left.compare(slot.amount) < 0 ? left : slot.amount;
-          left = left.sub(due);
-          if (due.isZero()) continue;
-          const latest = open[0];
-          if (latest && due.compare(slot.amount.mul("0.2")) < 0) latest.due = latest.due.add(due);
-          else open.push({ on: slot.on, due });
-        }
+        const open = resteParEcheance(slots, amount.sub(paid));
         for (const o of open) {
           let date = dateIn(key, o.on, byMonth.get(m2)!.payments);
           const late = key <= current && date < today;

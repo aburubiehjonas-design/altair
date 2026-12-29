@@ -27,9 +27,9 @@ export type Contexte = {
   userAgent?: string | null;
 };
 
-/** Offre gratuite de Sentry : 5 000 erreurs par mois. Plafonds par processus et par jour (2 copies du serveur). */
+/** Offre gratuite de Sentry : 5 000 erreurs par mois. Plafonds par processus et par jour (3 copies du serveur). */
 export const MAX_PAR_ERREUR = 5;
-export const MAX_PAR_JOUR: Record<"serveur" | "navigateur", number> = { serveur: 50, navigateur: 25 };
+export const MAX_PAR_JOUR: Record<"serveur" | "navigateur", number> = { serveur: 33, navigateur: 17 };
 const JOUR = 86_400_000;
 let jour = 0;
 const total = { serveur: 0, navigateur: 0 };

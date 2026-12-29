@@ -16,6 +16,54 @@ import {
 import { loadScope } from "../../scope-data";
 import { one, flatColumn, afterTaxCard, briefOf } from "./mon-argent-commun";
 
+type Argent = Awaited<ReturnType<typeof myMoney>>;
+type Annee = Argent["years"][number];
+
+/** « En bref » : le résumé, puis ce qui le rend incomplet (ventes commencées en cours de période, coûts manquants). */
+function argentEnBref({
+  cur,
+  y1,
+  b,
+  starts,
+  scope,
+  afterTax,
+}: {
+  cur: Annee | undefined;
+  y1: Annee | undefined;
+  b: Argent["breakdown"] | undefined;
+  starts: Awaited<ReturnType<typeof salesStarts>>;
+  scope: Awaited<ReturnType<typeof loadScope>>;
+  afterTax: ReturnType<typeof afterTaxCard> | null;
+}) {
+  // C19-237 : des coûts connus l'an dernier ne le sont pas encore : la hausse du bénéfice n'est pas une bonne nouvelle.
+  const unknown = b ? missingCosts(b.total.line, b.total.compare?.line) : [];
+  // C19-295 : l'an dernier, les ventes n'ont commencé qu'en cours de période : pas de « +305 % ».
+  const started =
+    cur && y1 && !y1.withBooks
+      ? lateStartsNotice(
+          starts,
+          new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name])),
+        )
+      : null;
+  const brief = cur ? briefOf(cur, started ? undefined : y1, afterTax?.cur ?? null) : [];
+  if (brief.length && started) brief.push(`En ${y1!.label}, ${started.charAt(0).toLowerCase()}${started.slice(1)}`);
+  const estime = !!b && b.total.line.profitBeforeTax.value !== null;
+  if (brief.length && unknown.length) brief.push(missingCostsText(unknown, estime));
+  // C19-292 : un coût jamais noté, ni cette année ni la précédente, est dit aussi.
+  const uncounted = b ? uncountedCosts(b.total.line, b.total.compare?.line) : [];
+  if (brief.length && uncounted.length) brief.push(uncountedCostsText(uncounted, estime));
+  return { brief, unknown };
+}
+
+/** Achats comparés à l'an dernier, à ventes égales. */
+function ecartDAchats(cur: Annee, y1: Annee) {
+  const amt = (y: Annee, k: string) => y.cards.find((c) => c.key === k)?.amount.value ?? null;
+  return purchasesGap(
+    { purchasesHt: amt(cur, "purchases"), revenueHt: amt(cur, "revenue") },
+    { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
+  );
+}
+
 /** Page Mon argent : tout ce qu'elle affiche, lu une seule fois. */
 export async function myMoneyPageData(
   s: Awaited<ReturnType<typeof requirePage>>,
@@ -66,32 +114,9 @@ export async function myMoneyPageData(
       : undefined;
   const idle = b ? chargesWithoutSales(b.rows, b.total.line, granularity) : null;
   const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
-  // C19-237 : des coûts connus l'an dernier ne le sont pas encore : la hausse du bénéfice n'est pas une bonne nouvelle.
-  const unknown = b ? missingCosts(b.total.line, b.total.compare?.line) : [];
-  // C19-295 : l'an dernier, les ventes n'ont commencé qu'en cours de période : pas de « +305 % ».
-  const started =
-    cur && y1 && !y1.withBooks
-      ? lateStartsNotice(
-          starts,
-          new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name])),
-        )
-      : null;
-  const brief = cur ? briefOf(cur, started ? undefined : y1, afterTax?.cur ?? null) : [];
-  if (brief.length && started) brief.push(`En ${y1!.label}, ${started.charAt(0).toLowerCase()}${started.slice(1)}`);
-  const estime = !!b && b.total.line.profitBeforeTax.value !== null;
-  if (brief.length && unknown.length) brief.push(missingCostsText(unknown, estime));
-  // C19-292 : un coût jamais noté, ni cette année ni la précédente, est dit aussi.
-  const uncounted = b ? uncountedCosts(b.total.line, b.total.compare?.line) : [];
-  if (brief.length && uncounted.length) brief.push(uncountedCostsText(uncounted, estime));
+  const { brief, unknown } = argentEnBref({ cur, y1, b, starts, scope, afterTax });
   // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
-  const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
-  const gap =
-    cur && y1
-      ? purchasesGap(
-          { purchasesHt: amt(cur, "purchases"), revenueHt: amt(cur, "revenue") },
-          { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
-        )
-      : null;
+  const gap = cur && y1 ? ecartDAchats(cur, y1) : null;
   const incomplete = !!gap || unknown.length > 0;
   const empty =
     !!data &&

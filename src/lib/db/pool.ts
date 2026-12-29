@@ -93,6 +93,10 @@ export function poolLimits(env: Record<string, string | undefined> = process.env
   const statementTimeout = Number.isInteger(raw) && raw >= 1000 ? Math.min(raw, 120_000) : 30_000;
   return {
     max: 10,
+    // Base sur SSD et tenue en mémoire : aller chercher une ligne au hasard y coûte à peine plus que lire à la suite (4 par
+    // défaut, prévu pour un disque à plateaux). Avec 4, PostgreSQL relisait toutes les lignes de l'entreprise pour compter
+    // celles de chaque commande (C12-339, 15 % de temps de base en moins sur 11 pages).
+    options: "-c random_page_cost=1.1",
     statement_timeout: statementTimeout,
     idle_in_transaction_session_timeout: 60_000,
     connectionTimeoutMillis: 15_000,
