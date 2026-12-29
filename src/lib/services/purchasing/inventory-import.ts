@@ -290,7 +290,8 @@ export const applyImportSchema = z.object({
   lines: z
     .array(
       z.union([
-        z.object({ itemId: z.string().uuid(), quantity: qty }),
+        /** `unit` : unité de stock montrée à la relecture ; le produit a pu passer en litres depuis (C12-364). */
+        z.object({ itemId: z.string().uuid(), quantity: qty, unit: z.string().max(40).optional() }),
         z.object({
           create: z.object({
             name: z.string().trim().min(2).max(120),
@@ -330,11 +331,14 @@ export async function applyInventoryImport(ctx: AccessContext, input: ApplyImpor
   return dbx.transaction(async (tx) => {
     const t = tx;
     let created = 0;
-    const totals = new Map<string, D>();
+    const totals = new Map<string, D>(),
+      shown = new Map<string, string>();
     for (const l of data.lines) {
       let itemId: string;
-      if ("itemId" in l) itemId = l.itemId;
-      else {
+      if ("itemId" in l) {
+        itemId = l.itemId;
+        if (l.unit) shown.set(itemId, l.unit);
+      } else {
         const key = normalizeLabel(l.create.name) + "|" + l.create.unit;
         const found = known.get(key);
         if (found) itemId = found;
@@ -381,7 +385,11 @@ export async function applyInventoryImport(ctx: AccessContext, input: ApplyImpor
     const n = await saveInventoryCounts(
       ctx,
       inv.id,
-      [...totals].map(([itemId, q]) => ({ itemId, quantity: q.toDecimalPlaces(4).toString() })),
+      [...totals].map(([itemId, q]) => ({
+        itemId,
+        quantity: q.toDecimalPlaces(4).toString(),
+        unit: shown.get(itemId),
+      })),
       t,
     );
     await writeAudit(tx, {
