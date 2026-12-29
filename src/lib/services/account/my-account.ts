@@ -10,7 +10,7 @@ import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { CATEGORIES, CHANNELS } from "@/lib/notify/catalog";
-import { LEAVE_PREF, NIGHT_PREF } from "@/lib/notify/priority";
+import { LEAVE_PREF, NIGHT_PREF, SHIFT_PREF } from "@/lib/notify/priority";
 import { MODULES } from "@/lib/modules/registry";
 import { describeAction } from "@/lib/compliance/journal-labels";
 import { connu } from "@/lib/format/dictionnaire";
@@ -121,6 +121,7 @@ const CELLULE_MAX = 32_000;
 function choixLisible(categorie: string, canal: string): string {
   if (categorie === NIGHT_PREF) return "La nuit, seulement les urgences";
   if (categorie === LEAVE_PREF) return "Pendant mes congés, seulement les urgences";
+  if (categorie === SHIFT_PREF) return "Me rappeler mes services";
   const sujet = CATEGORIES.find((c) => c.code === categorie)?.label ?? "Sujet retiré";
   return `${sujet}, ${(CHANNELS.find((c) => c.code === canal)?.label ?? "autre").toLocaleLowerCase("fr").replace("altair", "ALTAIR")}`;
 }

@@ -31,10 +31,11 @@ const salarie = (p: Partial<HourBankEmployee>): HourBankEmployee => ({
   adjustments: [],
   ...p,
 });
-const bande = (p: object) =>
+const bande = (p: object, ends: string | null = null) =>
   texte(
     <MaBande
       today="2026-12-20"
+      ends={ends}
       bank={{
         balance: 960,
         daysToPost: 2,
@@ -90,4 +91,13 @@ it("espace du salarié : solde expliqué, report annoncé au lieu d'une remise �
   expect(bande({ year: 2027, opening: 300, previous: { balance: 720, reported: 300 } })).toContain(
     "Fin 2026 : +12h, dont +5h reporté sur 2027.",
   );
+});
+
+it("contrat qui se termine : les heures restantes sont à régler, et rien n'est à ramener à 0 en janvier (tour 218)", () => {
+  expect(bande({}, "2026-12-31")).toMatch(/se termine le 31\/12\/2026.*comment ces heures seront réglées/);
+  expect(bande({}, "2026-12-31")).not.toContain("À ramener à 0");
+  expect(bande({}, "2026-12-15")).toContain("s'est terminé le 15/12/2026");
+  expect(bande({ balance: 0, daysToPost: 0 }, "2026-12-31")).not.toContain("réglées");
+  expect(bande({}, "2027-06-30")).not.toContain("réglées");
+  expect(bande({}, "2027-06-30")).toContain("À ramener à 0");
 });

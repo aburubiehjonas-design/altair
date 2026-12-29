@@ -1,5 +1,6 @@
 /** Mon espace, onglet Moi : contrat, identité et santé au travail. */
 import { CORRECTION_FIELDS } from "@/lib/services/team/employee-demandes";
+import { youngRules } from "@/lib/team/mineurs";
 import { categoryLabel, contractDuration, contractKindLabel } from "@/lib/team/hr";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -40,6 +41,23 @@ export function MonContrat({ p }: { p: Profil }) {
       ) : (
         <p className="text-sm text-muted">{noCurrentContractText(p.contracts[0] ?? null, todayParis())}</p>
       )}
+    </section>
+  );
+}
+
+/** Tour 211 : le salarié mineur connaît ses règles, et peut les dire à son responsable. */
+export function AvantDixHuitAns({ p }: { p: Profil }) {
+  const rules = youngRules(p.employee.birthDate, todayParis());
+  if (!rules.length || p.employee.archivedAt) return null;
+  return (
+    <section className={card} data-young-rules>
+      <h3 className="mb-1 text-body font-bold text-fg">Avant 18 ans, la loi vous protège</h3>
+      <ul className="list-disc space-y-1.5 pl-5 text-sm text-fg">
+        {rules.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted">Un horaire ne les respecte pas ? Parlez-en à votre responsable.</p>
     </section>
   );
 }
