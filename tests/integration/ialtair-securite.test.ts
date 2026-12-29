@@ -1,6 +1,7 @@
 /** IA.LTAIR lit les contrôles de sécurité là où ils sont notés : le registre, et pas seulement les documents déposés. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
@@ -52,6 +53,29 @@ describe("contrôles de sécurité (C06-127)", () => {
         certitude: "sure",
         liens: [{ href: "/administratif/securite" }],
       });
+  });
+  it("C06-430 : « conformes ? » donne le résultat noté, pas seulement les dates", async () => {
+    for (const q of ["Les extincteurs sont-ils conformes ?", "Quel est le résultat du contrôle des extincteurs ?"])
+      expect((await bloc(q)).texte, q).toBe(
+        "Dernière fois le 04/05/2026. Prochaine date : 04/05/2027. Résultat noté : conforme.",
+      );
+    expect((await bloc("Le gaz est-il conforme ?")).texte).toMatch(/non conforme, à reprendre/);
+  });
+  it("C06-430 : un rapport rangé sans résultat le dit", async () => {
+    const { id } = await addRegisterEntry(
+      A.ctx,
+      { establishmentId: est, kind: "controle", topic: "alarme", performedOn: "2026-06-01", nextDueOn: "2027-06-01" },
+      T,
+    );
+    const R = schema.registerEntries;
+    const q = async () => (await bloc("Quand est le prochain contrôle de l'alarme ?")).texte;
+    // Noté à la main sans résultat : la personne l'a écrit elle-même.
+    expect(await q()).toBe("Dernière fois le 01/06/2026. Prochaine date : 01/06/2027.");
+    await db.update(R).set({ source: "document" }).where(eq(R.id, id));
+    expect(await q()).toBe(
+      "Dernière fois le 01/06/2026. Prochaine date : 01/06/2027. Le résultat du rapport n'est pas noté.",
+    );
+    await db.update(R).set({ cancelledAt: NOW, cancelledBy: A.ctx.userId, cancelReason: "Essai" }).where(eq(R.id, id));
   });
   it("un retard et un défaut ouvert sont dits", async () => {
     expect((await bloc("Quand faire le dégraissage de la hotte ?")).texte).toBe(
