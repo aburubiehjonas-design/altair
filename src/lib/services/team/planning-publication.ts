@@ -11,6 +11,7 @@ import {
   loadWeek,
   guestWeek,
   clearNotices,
+  dejaAlertes,
   type NoticeMail,
   employeeWeek,
   replaceWeekNotice,
@@ -23,6 +24,7 @@ import { changedDays } from "@/lib/team/planning-notices";
 import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isoDate, PlanningError, type Tx } from "@/lib/services/team/planning-commun";
+import { employeesWithAccess } from "@/lib/services/team/employee-commun";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { weekPlanningPdf } from "@/lib/services/team/planning-impression";
 import { openPeriod, markChanged } from "@/lib/services/team/planning-shifts-commun";
@@ -450,13 +452,30 @@ async function notifyWeek(
       cur: guestWeek(monday, e, week, publishedTeams),
     })),
   ];
+  const alertes = await dejaAlertes(
+    tx,
+    organizationId,
+    monday,
+    people.map((p) => p.e),
+  );
+  const ouvrent = await employeesWithAccess(
+    organizationId,
+    people.flatMap((p) => (p.e.userId ? [p.e.id] : [])),
+    tx as unknown as DB,
+  );
   return countMails(people, async ({ e, place, changed, cur }) => {
     const prev = versionOf(e.id);
     // v0.395 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
     if (cur.empty && !prev?.lines.length) return null;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
     if (changed && prev && !days.length) return null;
-    const news = await replaceWeekNotice(tx, organizationId, e, { monday, place, days, before: prev?.changedDays });
+    const news = await replaceWeekNotice(
+      tx,
+      organizationId,
+      e,
+      { monday, place, days, before: prev?.changedDays },
+      alertes,
+    );
     await saveNotice(tx, {
       organizationId,
       establishmentId,
@@ -476,6 +495,7 @@ async function notifyWeek(
       cfg,
       place,
       away: cur.away,
+      ouvrent,
     });
   });
 }

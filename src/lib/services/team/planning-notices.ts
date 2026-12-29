@@ -12,7 +12,7 @@ import { weekAway } from "@/lib/team/long-leave";
 import { aLieu } from "@/lib/format/lieu";
 import { jourParis } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, isNotNull, isNull, like, lte, ne, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, like, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { employeesWithAccess } from "@/lib/services/team/employee-commun";
@@ -155,6 +155,38 @@ const weekTitle = (state: "publié" | "modifié" | "retiré", monday: string, pl
   `Planning ${state}${place ? ` ${aLieu(place)}` : ""} : semaine du ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
 
 /**
+ * Comptes qui ont déjà une alerte ou un envoi pour cette semaine, tous restaurants. Publier pour 100 personnes cherchait
+ * trois anciennes alertes pour chacune, presque toujours en vain (C10-177).
+ */
+export async function dejaAlertes(
+  dbx: DB | Tx,
+  organizationId: string,
+  monday: string,
+  people: readonly { userId: string | null }[],
+): Promise<Set<string>> {
+  const ids = [...new Set(people.flatMap((e) => (e.userId ? [e.userId] : [])))];
+  if (!ids.length) return new Set();
+  const N = schema.notifications,
+    D = schema.notificationDeliveries,
+    href = weekHref(monday);
+  const [recues, envois] = await allFor(dbx, [
+    () =>
+      dbx
+        .selectDistinct({ id: N.userId })
+        .from(N)
+        .where(and(eq(N.organizationId, organizationId), inArray(N.userId, ids), eq(N.href, href))),
+    () =>
+      dbx
+        .selectDistinct({ id: D.userId })
+        .from(D)
+        .where(
+          and(eq(D.organizationId, organizationId), inArray(D.userId, ids), sql`${D.payload} ->> 'href' = ${href}`),
+        ),
+  ]);
+  return new Set([...recues, ...envois].flatMap((x) => (x.id ? [x.id] : [])));
+}
+
+/**
  * Alertes déjà envoyées pour cette semaine et pas encore lues : la nouvelle les remplace. Renvoie les jours à annoncer, avec
  * ceux que le salarié n'avait pas encore vus. Avant, trois modifications laissaient trois alertes « non lues ».
  */
@@ -163,8 +195,10 @@ export async function replaceWeekNotice(
   organizationId: string,
   e: Employee,
   o: { monday: string; place?: string | null; days: string[]; before?: string[] | null },
+  /** Comptes déjà alertés pour cette semaine (`dejaAlertes`) : pour les autres, rien à chercher. */
+  alertes?: ReadonlySet<string>,
 ): Promise<string[]> {
-  if (!e.userId) return o.days;
+  if (!e.userId || (alertes && !alertes.has(e.userId))) return o.days;
   let unread = 0;
   for (const state of ["publié", "modifié", "retiré"] as const)
     unread += await settleNotifications(dbx, organizationId, {
@@ -233,6 +267,8 @@ export async function sendWeekNotice(
     unsigned?: boolean;
     /** Arrêt, maternité… toute la semaine : la cloche suffit (tour 188). */
     away?: boolean;
+    /** Salariés qui ouvrent Mon planning, lus ensemble par l'appelant ; sinon lu ici. */
+    ouvrent?: ReadonlySet<string>;
   },
 ): Promise<NoticeMail> {
   if (!e.email && !e.userId) return null;
@@ -259,7 +295,7 @@ export async function sendWeekNotice(
   const told = o.changed ? o.changedDays : o.lines.map((l) => l.date);
   const past = weekOver(o.monday) || (told.length > 0 && told.every((d) => d < today));
   const nightOk = touchesTonight(o.changedDays.length ? o.changedDays : weekDays(o.monday));
-  if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
+  if (e.userId && (o.ouvrent ? o.ouvrent.has(e.id) : await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
       bellOnly: past || o.away ? [e.userId] : [],
