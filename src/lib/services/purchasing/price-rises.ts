@@ -111,7 +111,8 @@ async function firstPricesInWindow(
         lte(schema.purchaseOrders.receivedDate, today),
         inArray(schema.purchaseOrderLines.itemId, itemIds),
       ),
-    );
+    )
+    .orderBy(schema.purchaseOrders.receivedDate, schema.purchaseOrderLines.createdAt, schema.purchaseOrderLines.id);
   for (const r of rec)
     if (r.price && r.date)
       cand.push({ itemId: r.itemId, price: r.price, date: r.date, source: "reception", supplier: r.supplier });

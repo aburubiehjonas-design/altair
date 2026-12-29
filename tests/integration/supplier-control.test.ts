@@ -25,6 +25,7 @@ import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-cont
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { addDays } from "@/lib/finance";
 import { matches } from "@/lib/automations/rules";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
@@ -468,10 +469,26 @@ describe("Facture Pennylane comparée à la commande", () => {
       receivedDate: TODAY,
       lines: [{ lineId: l2, receivedQuantity: "10", receivedUnitPriceHt: "2.80" }],
     });
+    // La facture est déjà celle de la première livraison du jour : jamais réclamée une deuxième fois (C12-345).
+    expect((await pennylaneInvoiceControl(A.ctx, po)).invoice?.number).toBe("PF-77");
+    expect((await pennylaneInvoiceControl(A.ctx, po2)).state).toBe("aucune_facture");
+    expect((await suggestionsFromOrder(A.ctx, po2))!.pennylane).toBeNull();
+    // Deuxième facture du même fournisseur, du jour, avec les seules tomates ; la première est de la veille.
+    const R = schema.pennylaneRecords;
+    const [pf77] = await db.select().from(R).where(eq(R.number, "PF-77"));
+    await db
+      .update(R)
+      .set({ date: addDays(TODAY, -1) })
+      .where(eq(R.id, pf77!.id));
+    const lines = (pf77!.lines as { label: string }[]).filter((l) => /tomate/i.test(l.label));
+    expect(lines).toHaveLength(1);
+    await db
+      .insert(R)
+      .values({ ...pf77!, id: crypto.randomUUID(), externalId: "pf-78", number: "PF-78", lines: lines as never });
     const r = (await suggestionsFromOrder(A.ctx, po2))!;
     expect(
       r.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.quantity, x.unitPriceHt, x.note]),
-    ).toEqual([["Tomates grappe", "10", "0.1", "Facture Pennylane PF-77 : 2,9 € au lieu de 2,8 € commandé"]]);
-    expect(r.pennylane).toEqual({ number: "PF-77", added: 1 });
+    ).toEqual([["Tomates grappe", "10", "0.1", "Facture Pennylane PF-78 : 2,9 € au lieu de 2,8 € commandé"]]);
+    expect(r.pennylane).toEqual({ number: "PF-78", added: 1 });
   });
 });

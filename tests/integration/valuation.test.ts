@@ -105,4 +105,31 @@ describe("Méthode de valorisation", () => {
       );
     expect(audits.length).toBe(3);
   });
+
+  it("deux achats du même jour à des prix différents : le dernier saisi reste en stock (C12-345)", async () => {
+    await setValuationMethod(A.ctx, "fifo");
+    const creme = (await createProduct(A.ctx, { name: "Crème", unit: "kg", category: "food" })).id;
+    for (const [invoiceNumber, price] of [
+      ["C1", "3.00"],
+      ["C2", "4.00"],
+    ] as const)
+      await createInvoice(A.ctx, {
+        establishmentId: est,
+        supplierId: sup,
+        invoiceNumber,
+        invoiceDate: "2026-11-21",
+        lines: [{ ...line(price, "5"), label: "Crème" }],
+      });
+    await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: creme,
+      lossDate: "2026-11-22",
+      quantity: "5",
+      unit: "kg",
+      reason: "autre",
+    });
+    const value = async () =>
+      (await stockLevels(A.ctx, est, { asOf: "2026-11-23" })).find((r) => r.item.id === creme)!.value!.toFixed();
+    expect(await value()).toBe("20.00");
+  });
 });

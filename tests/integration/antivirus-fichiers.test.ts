@@ -54,7 +54,8 @@ const journal = () =>
   db
     .select()
     .from(schema.auditLog)
-    .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.infected")));
+    .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.infected")))
+    .orderBy(schema.auditLog.createdAt, schema.auditLog.chainSeq);
 
 describe("fichier infecté", () => {
   it("formulaire : refusé par le contrôle habituel, rien n'est enregistré, le journal nomme le virus et pas le fichier", async () => {
