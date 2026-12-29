@@ -201,6 +201,67 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « CA du troisième trimestre », puis « par rapport au deuxième ? » : un trimestre face à un trimestre.
+  {
+    mots: /^(?:et )?(?:compare a|par rapport a|contre|vs|face a) ?(?:u |l |le |au )?(premier|deuxieme|second|troisieme|quatrieme|[1-4]e)(?: trimestre)?$|^(?:et )?par rapport au (premier|deuxieme|second|troisieme|quatrieme|[1-4]e)(?: trimestre)?$/,
+    dite: /(?<= |^)(?:premier|deuxieme|second|troisieme|quatrieme|[1-4]e) trimestre$/,
+    ecrite: true,
+    question: (a, m) => `${a.derniere ?? a.question} par rapport au ${m[1] ?? m[2]} trimestre`,
+  },
+  // « Les cinq derniers samedis », puis « la moyenne ? » : la moyenne de ces jours-là.
+  {
+    mots: /^(?:et )?(?:la |en )?moyenne$/,
+    dite: /^(?:ca des |les |mes )?(?:deux|trois|quatre|cinq|six|\d{1,2}) derniers (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s$/,
+    ecrite: true,
+    question: (a) => `ca moyen des ${(a.derniere ?? "").replace(/^(?:ca des |les |mes )/, "")}`,
+  },
+  // Tour 177. « Combien de couverts un samedi en moyenne ? », puis « et en décembre ? » : ce jour-là, pendant ce mois.
+  {
+    mots: /^(?:et )?en (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    dite: /(?<= |^)couverts?(?= |$).*(?<= )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/,
+    ecrite: true,
+    question: (a, m) => {
+      const jour = /(?<= )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (midi|soir))?/.exec(
+        a.derniere ?? "",
+      );
+      return jour ? `couverts le ${jour[0]} en ${m[1]}` : null;
+    },
+  },
+  // « Combien de jours au-dessus de 9 000 € ce mois-ci ? », puis « lesquels ? » : la même liste, sans autre chiffre.
+  {
+    mots: /^(?:et )?(?:lesquels|quels jours|quelles dates|donne moi les (?:dates|jours)|c etait (?:quand|quels jours))$/,
+    dite: /^combien de jours (?:.* )?\d/,
+    ecrite: true,
+    question: (a) => a.derniere ?? a.question,
+  },
+  // « CA de la première semaine de décembre », puis « comparé à la première de novembre » : une semaine face à une semaine.
+  {
+    mots: /^(?:et )?(?:compare(?:e)? a|par rapport a|contre|vs|face a) (?:la |celle )?(?:(premiere|deuxieme|troisieme|derniere) )?(?:semaine )?(?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    dite: /(?<= |^)(?:premiere|deuxieme|troisieme|derniere) semaine (?:de |d )(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/,
+    ecrite: true,
+    question: (a, m) => {
+      const semaine =
+        /(premiere|deuxieme|troisieme|derniere) semaine (?:de |d )(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)/.exec(
+          a.derniere ?? a.question,
+        );
+      return semaine ? `ca de la ${semaine[0]} par rapport a la ${m[1] ?? semaine[1]} semaine de ${m[2]}` : null;
+    },
+  },
+  // « CA cumulé depuis janvier », puis « il m'en manque combien pour 2,5 millions ? » : sur l'année, et non le mois.
+  {
+    mots: /^(?:et )?(?:il )?(?:m en |en |me )?manque (?:encore )?combien pour (?:faire |atteindre |arriver a )?(.*\d.*)$|^(?:et )?combien (?:il )?(?:m en |en |me )?manque(?: t il)? pour (?:faire |atteindre |arriver a )?(.*\d.*)$/,
+    dite: /(?<= |^)(?:depuis (?:janvier|le (?:1er|debut (?:de l annee|d annee)))|cette annee|de l annee|annee)(?= |$)/,
+    ecrite: true,
+    question: (_a, m) => `il me manque combien pour faire ${m[1] ?? m[2]} cette annee`,
+  },
+  // « La moyenne des trois derniers mois », puis « c'est mieux que l'an dernier ? » : ces mois-là.
+  {
+    mots: /^(?:et )?(?:c est |c etait )?(?:mieux|plus|moins(?: bien)?|en hausse) (?:que|par rapport a) (?:l an dernier|l annee derniere)$/,
+    dite: /(?<= |^)(?:deux|trois|quatre|six|\d{1,2}) derniers mois$/,
+    ecrite: true,
+    question: (a) =>
+      `ca des ${/((?:deux|trois|quatre|six|\d{1,2}) derniers mois)$/.exec(a.derniere ?? a.question)?.[1] ?? "trois derniers mois"} par rapport a l an dernier`,
+  },
   // « Ça vient d'où ? », « tu trouves ça où ? » : la source du chiffre donné, et non un autre chiffre.
   {
     mots: seule(
@@ -3735,6 +3796,33 @@ const APRES_UNE_REGLE: readonly {
     mots: seule("(?:est ce que )?(?:je |on )(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir)"),
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
+  },
+  // Tour 176.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:fais|fait|sers|sert|cuisine) quoi(?: a manger)?)|(?:et )?quoi (?:cuisiner|servir)",
+    ),
+    dite: /(?<= |^)(?:coupure|panne|plus) (?:de |d )gaz(?= |$)/,
+    question: "quoi cuisiner sans gaz",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:declare|dois declarer) (?:quoi|comment|l accident)|(?:et )?(?:la )?declaration"),
+    dite: /(?<= |^)(?:serveu(?:r|se)|salariee?|employee?|cuisini(?:er|ere)|commis|plongeur|barman|chef) .*(?:tombee?|blessee?|coupee?|brulee?|glisse)(?= |$)/,
+    question: "comment declarer un accident du travail",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |est ce )?(?:mon |l |notre )?assurance (?:qui )?(?:paie|paye|rembourse)|(?:et )?qui (?:paie|paye|rembourse)",
+    ),
+    dite: /(?<= |^)cliente? .*(?:dent|tombee?|blessee?|coupee?|glisse|brulee?)(?= |$)/,
+    question: "chute d un client qui paie",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il faut que |est ce que |faut il que )?(?:je |on )(?:dois |doit )?(?:le |la )?rembourse[r]?|(?:et )?qui (?:paie|rembourse)",
+    ),
+    dite: /^un vetement de client a disparu$/,
+    question: "un vetement de client a disparu",
   },
   // Tour 175.
   {
