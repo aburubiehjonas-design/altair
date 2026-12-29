@@ -30,7 +30,7 @@ export function AccessCard({
       <CardTitle hint="Ce que la personne voit, et où. Changer son rôle ou ses établissements la déconnecte.">
         Accès
       </CardTitle>
-      <ActionForm action={updateMemberAction} hidden={{ id: m.id, shown }} submit="Enregistrer l'accès">
+      <ActionForm action={updateMemberAction} hidden={{ id: m.id, shown }} submit="Enregistrer l'accès" large>
         <RoleScope
           prefix={`m-${m.id}`}
           ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}

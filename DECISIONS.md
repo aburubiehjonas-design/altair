@@ -1172,6 +1172,14 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - **Écarté** : un index de recherche en base (`pg_trgm`, extension à installer, et index à tenir sur chaque texte) ; une colonne sans accents (une migration par table).
 - **Retour arrière** : `triRapide` qui renvoie `null` et `ticketPossible` qui renvoie `true` rendent l'ancien comportement.
 
+## ADR-600 : les grosses réponses de la base et les longs calculs laissent passer les autres pages (C10-175, 29/12/2026)
+
+- **Constat** : pour 100 salariés, une année d'heures fait plus de 60 000 lignes. Node lisait la réponse d'une traite, Drizzle rangeait toutes les lignes d'un coup, puis le calcul suivait : tout le site attendait jusqu'à 0,5 s.
+- **Décision** : pause d'un tour après chaque morceau de 16 Ko ou plus (`lireParMorceaux`), rangement par paquets de 500 lignes (correctif de Drizzle), calculs de l'année parcourus avec `parcourir`, `convertir` ou `rangerLong` (`src/lib/web/souffleur.ts`).
+- **Règle** : une boucle sur les services ou les pointages d'une année utilise ces trois fonctions, jamais un `map` direct.
+- **Écarté** : un processus à part pour les calculs (copier les lignes d'un processus à l'autre coûte autant que les lire).
+- **Retour arrière** : retirer l'appel à `lireParMorceaux` dans `src/lib/db/pool.ts` ; le reste est sans effet sur les résultats.
+
 ## ADR-590 : un long document rend la main toutes les 3 ms (C10-171, 29/12/2026)
 - **Constat** : pendant le dossier HACCP d'une année très remplie, une page légère d'un autre restaurant attendait jusqu'à 0,49 s. Les registres étaient préparés d'un trait, puis la main n'était rendue que toutes les 10 ms, alors qu'une page fait des dizaines d'allers-retours avec la base.
 - **Décision** : `souffleur()` passe de 10 à 3 ms pour tous les documents et exports ; le dossier prépare ses registres par 50 lignes (`parMorceaux`) et la recherche des lettres étrangères d'un PDF s'arrête aussi. Durée des documents : égale à 10 % près.

@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  REFUSED_KEPT,
+  addRefused,
   BATCH_CHARS,
   BATCH_ITEMS,
   agoText,
   clockOffset,
   forToday,
+  kioskCards,
   nextBatch,
   reloadHour,
   withQueued,
@@ -75,6 +78,80 @@ describe("Borne de pointage : règles de l'écran", () => {
     expect(forToday(cards, "2026-12-23", new Date("2026-12-24T01:00:00Z"))).toEqual({ cards, stale: false });
   });
 
+  describe("coupure d'internet qui dure jusqu'au lendemain (tour 24)", () => {
+    const now = new Date("2026-12-24T09:00:00Z"); // 10 h à Paris
+    const show = (queue: Queued[], c = card(), boardDay = "2026-12-23", at = now) =>
+      kioskCards([c], boardDay, queue, at);
+    const yesterday = [q("in", "2026-12-23T10:00:00Z"), q("out", "2026-12-23T14:00:00Z")];
+
+    it("la journée finie hier ne s'affiche pas comme celle d'aujourd'hui", () => {
+      const r = show(yesterday);
+      expect(r.stale).toBe(true);
+      expect(r.cards[0]).toMatchObject({
+        status: "sans_shift",
+        next: ["in"],
+        planned: [],
+        clocked: { in: null, out: null },
+      });
+    });
+    it("départ oublié hier : l'arrivée du matin est proposée, puis la journée suit son cours", () => {
+      const open = yesterday.slice(0, 1);
+      expect(show(open).cards[0]).toMatchObject({ next: ["break_start", "out", "in"], eve: true });
+      expect(show([...open, q("in", "2026-12-24T08:55:00Z")]).cards[0]).toMatchObject({
+        status: "en_cours",
+        eve: false,
+        next: ["break_start", "out"],
+        clocked: { in: "09:55", out: null },
+      });
+    });
+    it("nuit finie après 5 h : le départ ferme le service de la veille", () => {
+      const r = show([q("in", "2026-12-23T21:00:00Z"), q("out", "2026-12-24T04:30:00Z")]);
+      expect(r.cards[0]).toMatchObject({ next: ["in"], status: "termine", clocked: { in: "22:00", out: "05:30" } });
+    });
+    it("trois jours de coupure : l'heure affichée est celle du dernier service", () => {
+      const r = show(
+        [...yesterday, q("in", "2026-12-24T17:00:00Z")],
+        card(),
+        "2026-12-23",
+        new Date("2026-12-25T09:00:00Z"),
+      );
+      expect(r.cards[0]).toMatchObject({ eve: true, clocked: { in: "18:00", out: null } });
+    });
+    it("tableau du jour reçu, pointages d'hier pas encore partis : le shift prévu reste affiché", () => {
+      const fresh = card({ status: "a_venir" });
+      expect(show(yesterday, fresh, "2026-12-24").cards[0]).toBe(fresh);
+      expect(show(yesterday.slice(0, 1), fresh, "2026-12-24").cards[0]).toMatchObject({
+        planned: fresh.planned,
+        eve: true,
+        next: ["break_start", "out", "in"],
+      });
+      const night = card({
+        eve: true,
+        status: "en_cours",
+        next: ["break_start", "out", "in"],
+        clocked: { in: "18:00", out: null, breakMinutes: null },
+      });
+      expect(show(yesterday.slice(1), night, "2026-12-24").cards[0]).toMatchObject({
+        eve: false,
+        status: "a_venir",
+        next: ["in"],
+        clocked: { in: null },
+      });
+      // Déjà arrivé aujourd'hui, connu d'ALTAIR : rien ne change.
+      const here = card({
+        status: "en_cours",
+        next: ["break_start", "out"],
+        clocked: { in: "09:30", out: null, breakMinutes: null },
+      });
+      expect(show(yesterday, here, "2026-12-24").cards[0]).toBe(here);
+    });
+    it("même jour : rien ne change", () => {
+      expect(show(yesterday, card(), "2026-12-23", new Date("2026-12-23T16:00:00Z")).cards).toEqual(
+        withQueued([card()], yesterday),
+      );
+    });
+  });
+
   it("la file part par paquets bornés, sans jamais bloquer sur une grosse signature", () => {
     const many = Array.from({ length: 100 }, (_, i) => q("in", `2026-12-23T10:00:${String(i % 60).padStart(2, "0")}Z`));
     expect(nextBatch(many)).toHaveLength(BATCH_ITEMS);
@@ -115,5 +192,26 @@ describe("Borne de pointage : règles de l'écran", () => {
   it("les bornes ouvertes avant la v0.894 gardent leurs actions sur les deux pages de la borne", () => {
     for (const f of ["src/app/tablette/page.tsx", "src/app/(app)/pointeuse/borne/page.tsx"])
       expect(readFileSync(f, "utf8")).toContain("compat={ANCIENNES_ACTIONS}");
+  });
+
+  it("longue coupure : aucun pointage refusé n'est oublié, dans l'ordre des heures et sans doublon (tour 25)", () => {
+    const refus = (n: number) => ({
+      establishmentId: "r1",
+      employeeId: `e${n % 20}`,
+      kind: "in" as const,
+      at: new Date(Date.UTC(2026, 11, 1, 8, n)).toISOString(),
+      name: `Salarié ${n % 20}`,
+      reason: "trop ancien",
+    });
+    const all = Array.from({ length: 130 }, (_, n) => refus(n));
+    const kept = addRefused(all.slice(60), all.slice(0, 70));
+    expect(kept).toEqual(all);
+    expect(addRefused(kept, all)).toHaveLength(130);
+    expect(
+      addRefused(
+        [],
+        Array.from({ length: REFUSED_KEPT + 5 }, (_, n) => refus(n)),
+      ),
+    ).toHaveLength(REFUSED_KEPT);
   });
 });

@@ -6,7 +6,15 @@ import { useLatest } from "@/lib/react/use-latest";
 import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { AppareilRetire, demanderBorne } from "./envoi";
 import type { OfflineResult } from "./requetes";
-import { clockOffset, nextBatch, reloadHour, sameQueued, type Queued, type Refused } from "@/lib/team/borne";
+import {
+  addRefused,
+  clockOffset,
+  nextBatch,
+  reloadHour,
+  sameQueued,
+  type Queued,
+  type Refused,
+} from "@/lib/team/borne";
 import { type Board } from "./borne-commun";
 import {
   BOARD_KEY,
@@ -124,6 +132,7 @@ export function useSynchroBorne({ establishmentId, initial, version, device, flo
     // Minuterie, retour du réseau et bouton « Actualiser » peuvent tomber ensemble : un seul envoi à la fois.
     if (flushing.current) return;
     flushing.current = true;
+    let refusals: Refused[] | null = null;
     try {
       for (;;) {
         // PEO-01 (v0.563) : par paquets, et seuls les pointages envoyés quittent la tablette.
@@ -132,21 +141,23 @@ export function useSynchroBorne({ establishmentId, initial, version, device, flo
         const r = await demanderBorne<OfflineResult>("file", { items: batch }, SEND_WAIT_MS);
         if (r.refused.length) {
           // Gardés à l'écran, avec le nom et l'heure, jusqu'à ce que le responsable les ait notés.
-          const list = [
-            ...parseList<Refused>(stored(REFUSED_KEY)),
-            ...r.refused.flatMap(({ index, message }) => {
+          refusals = addRefused(
+            refusals ?? parseList<Refused>(stored(REFUSED_KEY)),
+            r.refused.flatMap(({ index, message }) => {
               const q = batch[index];
               if (!q) return [];
               const { signature: _s, ...rest } = q;
               const name = cardsRef.current.find((c) => c.employeeId === q.employeeId)?.name ?? "Un salarié";
               return [{ ...rest, name, reason: message }];
             }),
-          ].slice(-50);
-          writeRefused(list);
-          setRefusedState(list);
+          );
+          writeRefused(refusals);
+          setRefusedState(refusals);
         }
         const settled = batch.filter((_, i) => !r.retry.includes(i));
         writeQueue(readQueue().filter((x) => !settled.some((b) => sameQueued(b, x))));
+        // Mémoire pleine : la file vient de libérer de la place, les refus sont écrits de nouveau.
+        if (r.refused.length) writeRefused(refusals!);
         setOnline(true);
         if (r.retry.length) break;
       }

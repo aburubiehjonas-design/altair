@@ -181,6 +181,13 @@ function rienAProposer(days: Jour[], monday: string, today: string) {
   return "Rien à ajouter : le planning de cette semaine couvre déjà le besoin prévu.";
 }
 
+/**
+ * 100 salariés : plus de mille shifts sur 38 écrans. Hors de l'écran, une ligne n'est ni mise en page ni peinte
+ * (audit 360°, chantier 10, tour 204). Hauteurs mesurées au téléphone, sur tablette et sur ordinateur.
+ */
+const DIFFERES =
+  "[&>li]:[contain-intrinsic-size:auto_78px] [&>li]:[content-visibility:auto] md:[&>li]:[contain-intrinsic-size:auto_62px] xl:[&>li]:[contain-intrinsic-size:auto_87px]";
+
 function ShiftPropose({ x, canManage }: { x: Shift; canManage: boolean }) {
   return (
     <li className="text-sm" data-auto-shift={x.employeeId ?? "a-pourvoir"}>
@@ -261,7 +268,7 @@ export function ShiftsProposes({
                   <h3 className="mb-2 text-meta font-semibold text-fg">
                     {DAY_LABELS[p.days.indexOf(d)]} {shortDate(d.date)}
                   </h3>
-                  <ul className="space-y-1.5">
+                  <ul className={cn("space-y-1.5", DIFFERES)}>
                     {byDay(d.date).map((x) => (
                       <ShiftPropose key={x.key} x={x} canManage={canManage} />
                     ))}

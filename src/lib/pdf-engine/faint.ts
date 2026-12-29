@@ -11,16 +11,8 @@ import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 import { compteur, type Morceaux, parMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { openFile } from "./open-pdf";
-import {
-  blockContent,
-  isType,
-  MAX_GLYPHS,
-  numbers,
-  operators,
-  pageContentBytes,
-  replaceParts,
-  setContent,
-} from "./page-objects";
+import { blockContent, isType, MAX_GLYPHS, pageContentBytes, replaceParts, setContent } from "./page-objects";
+import { numbers, operators } from "./page-operators";
 import { CONTENT_MAX_BYTES } from "./stream-bytes";
 
 /** Couleurs transparentes différentes, blocs ouverts et blocs l'un dans l'autre, au plus. */

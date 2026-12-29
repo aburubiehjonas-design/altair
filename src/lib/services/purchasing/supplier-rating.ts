@@ -12,6 +12,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { scoreSupplier, type SupplierScore } from "@/lib/finance/supplier-score";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { souffleur } from "@/lib/web/souffleur";
 import { agreedDeliveryDate } from "@/lib/services/purchasing/orders-commun";
 
 /** Période observée par défaut : 6 mois. */
@@ -185,7 +186,9 @@ async function ratingsUncached(
   // Réglages de l'établissement livré, comme à la réception et au contrôle : ceux de l'organisation comptaient en « non
   // conforme » une livraison que la réception venait d'accepter (CMD-357).
   const settingsOf = (establishmentId: string) => control.get(establishmentId) ?? control.org;
+  const souffler = souffleur();
   for (const s of suppliers) {
+    await souffler();
     const series = new Map<string, { first: string; last: string; n: number; riseThresholdPct: string }>();
     for (const l of invoiceLinesOf(s.id)) {
       if (!l.itemId) continue;

@@ -32,11 +32,37 @@ export {
 } from "./payroll-tracking-commun";
 
 export function computePayrollTracking(input: PayrollTrackingInput): PayrollTracking {
+  const calcul = etapesDuSuivi(input);
+  for (;;) {
+    const etape = calcul.next();
+    if (etape.done) return etape.value;
+  }
+}
+
+/** Le même calcul, qui laisse passer les autres pages entre deux étapes (`souffler`, C10-175). */
+export async function computePayrollTrackingLong(
+  input: PayrollTrackingInput,
+  souffler: () => Promise<void>,
+): Promise<PayrollTracking> {
+  const calcul = etapesDuSuivi(input);
+  for (;;) {
+    const etape = calcul.next();
+    if (etape.done) return etape.value;
+    await souffler();
+  }
+}
+
+function* etapesDuSuivi(input: PayrollTrackingInput): Generator<void, PayrollTracking> {
   const lignes = lireLignes(input);
+  yield;
   const heures = situerLesHeures(input, lignes);
+  yield;
   const couts = calculerLesCouts(input, heures);
+  yield;
   const jours = jourParJour(input, { ...lignes, ...couts });
+  yield;
   const groupes = regrouper({ ...lignes, ...couts });
+  yield;
   const totaux = totaliser(input, { ...lignes, ...couts, ...jours });
   const avis = avertir(input, { ...lignes, ...heures, ...totaux });
   const montantsAffiches = montants(input, { ...lignes, ...totaux, ...avis });

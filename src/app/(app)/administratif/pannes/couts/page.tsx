@@ -142,44 +142,30 @@ export default async function RepairCostsPage({
         </div>
       ) : (
         <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
-          <Card className="min-w-0" data-cost-months>
-            <CardTitle hint={`${year - 1} pour comparer, mois sans dépense non listés`}>Par mois</CardTitle>
-            <ul className="divide-y divide-border">
-              {months.map(({ label, bucket: b, before }) => (
-                <li key={label} className="py-2 text-sm">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium">{label}</span>
-                    <span className="num font-semibold">{amount(b)}</span>
-                  </span>
-                  <span className="mt-1 flex items-center gap-3">
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
-                      <span
-                        className="block h-full rounded-full bg-[var(--mod-administratif)]"
-                        style={{ width: max.gt(0) ? `${new D(b.totalHt).div(max).times(100).toFixed(0)}%` : "0%" }}
-                      />
-                    </span>
-                    <span className="num text-xs text-muted">
-                      {year - 1} : {amount(before)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
           <div className="grid min-w-0 gap-5">
-            <Card className="min-w-0" data-cost-equipment>
-              <CardTitle>Par équipement</CardTitle>
-              <LongList
-                rows={r.report.byEquipment.map((x) => (
-                  <Row
-                    key={x.id}
-                    label={x.name}
-                    href={`/administratif/pannes/${x.id}`}
-                    bucket={x.bucket}
-                    hint={lines(x.bucket)}
-                  />
+            <Card className="min-w-0" data-cost-months>
+              <CardTitle hint={`${year - 1} pour comparer, mois sans dépense non listés`}>Par mois</CardTitle>
+              <ul className="divide-y divide-border">
+                {months.map(({ label, bucket: b, before }) => (
+                  <li key={label} className="py-2 text-sm">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium">{label}</span>
+                      <span className="num font-semibold">{amount(b)}</span>
+                    </span>
+                    <span className="mt-1 flex items-center gap-3">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+                        <span
+                          className="block h-full rounded-full bg-[var(--mod-administratif)]"
+                          style={{ width: max.gt(0) ? `${new D(b.totalHt).div(max).times(100).toFixed(0)}%` : "0%" }}
+                        />
+                      </span>
+                      <span className="num text-xs text-muted">
+                        {year - 1} : {amount(before)}
+                      </span>
+                    </span>
+                  </li>
                 ))}
-              />
+              </ul>
             </Card>
             <Card className="min-w-0" data-cost-repairers>
               <CardTitle>Par réparateur</CardTitle>
@@ -196,6 +182,22 @@ export default async function RepairCostsPage({
                   <Row key={k.kind} label={k.label} bucket={k.bucket} hint={lines(k.bucket)} />
                 ))}
               </ul>
+            </Card>
+          </div>
+          <div className="grid min-w-0 gap-5">
+            <Card className="min-w-0" data-cost-equipment>
+              <CardTitle>Par équipement</CardTitle>
+              <LongList
+                rows={r.report.byEquipment.map((x) => (
+                  <Row
+                    key={x.id}
+                    label={x.name}
+                    href={`/administratif/pannes/${x.id}`}
+                    bucket={x.bucket}
+                    hint={lines(x.bucket)}
+                  />
+                ))}
+              />
             </Card>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { thermoCheck, thermoStatus } from "@/lib/haccp/thermometers";
+import { thermoCheck } from "@/lib/haccp/thermometer-check";
+import { thermoStatus } from "@/lib/haccp/thermometers";
 import { labelDateShort, labelDateTitle, labelDlc } from "@/lib/haccp/kitchen-labels";
 
 describe("thermomètres : eau glacée à 0 °C, tolérance ± 1 °C", () => {

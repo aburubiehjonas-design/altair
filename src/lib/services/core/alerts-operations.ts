@@ -1,4 +1,5 @@
 import { pluriel } from "@/lib/format/pluriel";
+import { deadlinesOf } from "@/lib/admin/calendar";
 import { nonConformLink } from "@/lib/haccp/non-conform";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
@@ -252,7 +253,7 @@ export async function complianceRegisterAlerts(a: AlertScope, out: AlertItem[]):
   // Échéances fiscales et sociales des 7 prochains jours (règles à valider).
   const cal = await adminCalendar(ctx, today, 1, dbx);
   const limit = addDaysIso(today, 7);
-  for (const d of cal.deadlines.filter((x) => x.date <= limit))
+  for (const d of deadlinesOf(cal.companies, establishmentIds, cal.deadlines).filter((x) => x.date <= limit))
     out.push({
       kind: "echeance",
       severity: "warning",

@@ -27,6 +27,7 @@ export function ActionForm({
   reset,
   className,
   buttonClass,
+  large,
   hidden,
   confirm,
   uneFois,
@@ -42,6 +43,8 @@ export function ActionForm({
   reset?: boolean;
   className?: string;
   buttonClass?: string;
+  /** Bouton principal sur toute la largeur du téléphone, comme les autres fiches des Réglages. */
+  large?: boolean;
   hidden?: Record<string, string>;
   confirm?: string | ConfirmOptions;
   /** Création ou envoi : un renvoi après coupure ou un double toucher n'exécute l'action qu'une fois (`uneSeuleFois`). */
@@ -72,10 +75,11 @@ export function ActionForm({
           type="submit"
           disabled={p}
           aria-label={quoi && !p ? `${submit} : ${quoi}` : undefined}
-          className={
+          className={cn(
             buttonClass ??
-            "inline-flex min-h-10 pointer-coarse:min-h-12 py-1 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
-          }
+              "inline-flex min-h-10 pointer-coarse:min-h-12 py-1 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50",
+            large && "max-sm:w-full",
+          )}
         >
           {p ? pending : submit}
         </button>

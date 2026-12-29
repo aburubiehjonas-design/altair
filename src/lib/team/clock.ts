@@ -1,4 +1,4 @@
-import { formatDiffere } from "@/lib/format/format-differe";
+import { SERVICE_DAY_CUTOFF_HOUR, parisDate, parisHHMM, serviceDay } from "./heure-paris";
 import { workedMinutes as shiftMinutes } from "./heures-murales";
 
 /**
@@ -6,6 +6,8 @@ import { workedMinutes as shiftMinutes } from "./heures-murales";
  * Les durées sont des minutes entières (aucun montant ici).
  * Journée de service : un pointage entre minuit et 5 h compte pour la veille (fermetures tardives).
  */
+
+export { SERVICE_DAY_CUTOFF_HOUR, parisDate, parisHHMM, serviceDay };
 
 export const CLOCK_KINDS = ["in", "break_start", "break_end", "out"] as const;
 export type ClockKind = (typeof CLOCK_KINDS)[number];
@@ -25,84 +27,13 @@ export const CLOCK_SOURCE_LABEL: Record<string, string> = {
   telephone: "Téléphone",
 };
 
-/** Heure (Paris) avant laquelle un pointage compte pour la journée de la veille. */
-export const SERVICE_DAY_CUTOFF_HOUR = 5;
 /** Tolérance avant de signaler un retard ou un départ anticipé. */
 export const LATE_TOLERANCE_MINUTES = 5;
-/** Un pointage hors ligne de plus de 24 h n'est plus accepté. */
+/** Un pointage gardé sur un téléphone n'est plus accepté après 24 h. */
 export const OFFLINE_MAX_AGE_HOURS = 24;
-
-// Créé une seule fois : un Intl.DateTimeFormat coûte cher à construire et la page Planning l'appelait des centaines de fois.
-const PARIS_PARTS = formatDiffere("en-GB", {
-  timeZone: "Europe/Paris",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-type ParisParts = { y: string; m: string; d: string; h: number; min: number };
-const computeParts = (d: Date | number): ParisParts => {
-  const p = PARIS_PARTS.formatToParts(d);
-  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
-  return { y: g("year"), m: g("month"), d: g("day"), h: Number(g("hour")), min: Number(g("minute")) };
-};
-/**
- * Le décalage de Paris est gardé en mémoire pour chaque jour UTC, puis l'heure s'en déduit sans appeler Intl. La mémoire
- * d'avant, par quart d'heure, ne tenait que 83 jours : trois ans de pointages la vidaient sans cesse. Un jour de
- * changement d'heure (`null`), ou avant 1912 (décalage de 9 min 21 s), le calcul reste direct.
- */
+/** Sur la borne, 7 jours (tour 25) : une coupure de deux jours faisait refuser toute la première journée, avec ses signatures. */
+export const KIOSK_OFFLINE_MAX_AGE_DAYS = 7;
 const DAY = 86_400_000;
-const SINCE_1912 = Date.UTC(1912, 0, 1);
-const offsets = new Map<number, number | null>();
-const offsetAt = (t: number) => {
-  const p = computeParts(t);
-  return Date.UTC(Number(p.y), Number(p.m) - 1, Number(p.d), p.h, p.min) - t;
-};
-const two = (n: number) => String(n).padStart(2, "0");
-const parts = (d: Date): ParisParts => {
-  const t = d.getTime();
-  if (!(t >= SINCE_1912)) return computeParts(d);
-  const day = Math.floor(t / DAY);
-  let offset = offsets.get(day);
-  if (offset === undefined) {
-    const start = offsetAt(day * DAY);
-    offset = start === offsetAt((day + 1) * DAY) ? start : null;
-    // Un jour tient en quelques octets : 20 000 jours font 54 ans.
-    if (offsets.size >= 20_000) offsets.clear();
-    offsets.set(day, offset);
-  }
-  if (offset === null) return computeParts(d);
-  const local = new Date(t + offset);
-  return {
-    y: String(local.getUTCFullYear()),
-    m: two(local.getUTCMonth() + 1),
-    d: two(local.getUTCDate()),
-    h: local.getUTCHours(),
-    min: local.getUTCMinutes(),
-  };
-};
-
-/** Heure de Paris « HH:MM ». */
-export function parisHHMM(d: Date): string {
-  const p = parts(d);
-  return `${String(p.h).padStart(2, "0")}:${String(p.min).padStart(2, "0")}`;
-}
-
-/** Date de Paris « AAAA-MM-JJ ». */
-export function parisDate(d: Date): string {
-  const p = parts(d);
-  return `${p.y}-${p.m}-${p.d}`;
-}
-
-/** Journée de service d'un pointage (avant 5 h : la veille). L'HACCP a sa propre limite (src/lib/haccp/service-time.ts). */
-export function serviceDay(at: Date, cutoffHour: number = SERVICE_DAY_CUTOFF_HOUR): string {
-  const p = parts(at);
-  if (p.h >= cutoffHour) return `${p.y}-${p.m}-${p.d}`;
-  const prev = new Date(Date.UTC(Number(p.y), Number(p.m) - 1, Number(p.d) - 1));
-  return prev.toISOString().slice(0, 10);
-}
 
 /** État d'un salarié d'après son dernier pointage valable. */
 export type ClockState = "absent" | "present" | "pause" | "parti";
@@ -146,6 +77,15 @@ export function phoneNext(
   const next = allowedNext(last);
   const eve = last !== null && last !== "out" && day < (opener ? parisDate(now) : serviceDay(now));
   return { next: eve ? [...next, "in"] : next, eve };
+}
+
+/**
+ * Suite proposée après un pointage encore gardé sur le téléphone. Gardé la veille et resté ouvert (coupure jusqu'au lendemain,
+ * départ oublié) : l'arrivée du matin est proposée en plus (tour 24). `today` : journée de service en cours.
+ */
+export function nextAfterKept(kept: { kind: ClockKind; at: string }, today: string): ClockKind[] {
+  const next = allowedNext(kept.kind);
+  return kept.kind !== "out" && serviceDay(new Date(kept.at)) < today ? [...next, "in"] : next;
 }
 
 /**
